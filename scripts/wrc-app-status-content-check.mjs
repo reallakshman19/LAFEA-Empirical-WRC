@@ -3,9 +3,9 @@
  *  - every entry has its required fields, a unique id and a known severity, size or state;
  *  - facts the page states match their sources: the tabulated γ rows, the KNOWN-check count in
  *    scripts/known-upstream-failures.json, and the PV Elite WRC 297 ratios recorded in docs;
- *  - the universal canvas is "partial" (steps A1–A3 and A6: the sketch, several attachments, moving them on
- *    an unrolled view, a 3-D preview) and the page does not claim more: sizes and loads are typed, A4 and A5
- *    are still to come.
+ *  - the universal canvas is "partial" (steps A1–A4 and A6: the sketch, several attachments, moving them on
+ *    an unrolled view, warnings on the layout, a 3-D preview) and the page does not claim more: sizes and loads
+ *    are typed, the spacing rule is the app's and only a warning, A5 is still to come.
  * The file name contains "wrc" so check:all picks it up.
  */
 import assert from 'node:assert/strict';
@@ -33,8 +33,13 @@ assert.match(canvas.text, /A1/u);
 assert.match(canvas.text, /A3: attachments are moved on an unrolled view/u, 'the canvas row says attachments can be moved on the drawing');
 assert.match(canvas.text, /Sizes and loads are still typed in the form/u, 'and does not claim more than moving');
 assert.match(canvas.text, /A6: a 3-D preview of the vessel, view only/u, 'the 3-D preview is done and only a view');
-assert.match(canvas.text, /Still to come:[^.]*A4[^.]*A5/u, 'A4 and A5 named as still to come');
-assert.doesNotMatch(canvas.text.slice(canvas.text.indexOf('Still to come')), /A6/u, 'A6 no longer listed as to come');
+assert.match(canvas.text, /A4: warnings on the layout/u, 'A4 is done');
+assert.match(canvas.text, /2\.5·√\(Rm·T\)[^.]*amber\. The spacing rule is the app's \(WRC 537 has none\); it is a warning only/u,
+  'the spacing rule is named, is not claimed for WRC 537, and is only a warning');
+assert.match(canvas.text, /Still to come: loads in vessel axes \(A5/u, 'A5 named as still to come');
+assert.doesNotMatch(canvas.text.slice(canvas.text.indexOf('Still to come')), /A4|A6/u, 'A4 and A6 no longer listed as to come');
+assert.ok(!OPEN_DECISIONS.some((d) => /spacing/iu.test(d)), 'the spacing decision is no longer open');
+assert.ok(DECISIONS_MADE.some((d) => /2\.5·√\(Rm·T\)/u.test(d)), 'and is recorded as made');
 
 unique(KNOWN_ISSUES.map((i) => i.id), 'known issues');
 for (const item of KNOWN_ISSUES) {

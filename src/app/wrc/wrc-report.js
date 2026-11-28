@@ -178,6 +178,7 @@ ${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / lon
 <div class="muted">Generated ${esc(generatedAt.toISOString().replace('T', ' ').slice(0, 19))} UTC · LAFEA + Empirical/WRC ${esc(appVersion)}</div>
 ${u.id === 'SI' ? '' : `<div class="muted">Units: ${u.length} and ${u.stress}; loads in the units entered. Calculated in mm, N and MPa and converted for this report.</div>`}
 ${vessel && vessel.count > 1 ? `<div class="muted">Attachment ${esc(vessel.name || '')}, one of ${vessel.count} on this shell. Each attachment is checked on its own; WRC 537 does not cover two attachments close together.</div>` : ''}
+${vessel?.spacing ? `<div class="muted" data-role="report-spacing">${vessel.spacing}</div>` : ''}
 <div class="tier"><b>Method:</b> WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(WRC_TIER_TEXT[ref.tier])}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
 
 <h2>1. Geometry and design data</h2>

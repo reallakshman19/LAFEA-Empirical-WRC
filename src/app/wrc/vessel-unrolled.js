@@ -111,9 +111,10 @@ export function positionText(layout, c, how = null) {
 /**
  * The view as HTML: an SVG and a readout. `cases` are every attachment's case (one shell), `active` the
  * selected one's index. `layout` (from unrolledLayout) may be passed to hold the scale; `how` is the last
- * snap while moving (snapMove's result), drawn as guide lines.
+ * snap while moving (snapMove's result), drawn as guide lines. `flags[i]` (canvas A4, vesselChecks) colours an
+ * attachment: 'bad' (not calculated) or 'close' (under the spacing limit from another).
  */
-export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases), how = null } = {}) {
+export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases), how = null, flags = [] } = {}) {
   if (!layout.ok) {
     return '<p class="vsketch__empty" data-role="unrolled-empty">Enter the shell\'s outside diameter and thickness to lay out the attachments.</p>';
   }
@@ -157,7 +158,7 @@ export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases
   }
 
   // Attachments in their order, so Tab goes N1, N2, … (where two overlap, the panel grabs the selected one).
-  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active)));
+  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active, flags[i] ?? null)));
 
   const n = cases.length;
   const label = `Unrolled shell: position along runs left to right from the first end, angle around runs top to bottom from 0° at the top to 360°. ${n} attachment${n > 1 ? 's' : ''}. Focus one and use the arrow keys to move it.`;
@@ -172,7 +173,9 @@ export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases
 }
 
 /** One attachment: pad and footprint at true size, repeated across the cut at 0°/360°, with its name. */
-function attachmentHtml(L, c, index, selected) {
+const FLAG_TEXT = Object.freeze({ bad: ', not calculated', close: ', too close to another attachment' });
+
+function attachmentHtml(L, c, index, selected, flag) {
   const g = sketchGeometry(c);
   if (!g.attachmentOk) return '';
   const p = positionOf(L, c);
@@ -202,7 +205,7 @@ function attachmentHtml(L, c, index, selected) {
   const right = px + hx + 8 + 7 * g.name.length <= L.W;
   const name = g.name ? `<text class="vunroll__name" x="${r2(right ? px + hx + 8 : px - hx - 8)}" y="${r2(py + 4)}" text-anchor="${right ? 'start' : 'end'}" data-name="${esc(g.name)}">${esc(g.name)}</text>` : '';
   const where = p.placed ? `${lengthLabel(p.x, L.u)} along` : 'no position along yet';
-  const aria = `${g.name || 'Attachment'}: ${where}, ${angleLabel(g.angle)} around${selected ? ', selected' : ''}. Arrow keys move it to the next grid line; with Shift, a small step.`;
-  return `<g class="vunroll__att${selected ? ' is-active' : ''}" data-move="${index}" tabindex="0" role="button" aria-roledescription="movable attachment" aria-label="${esc(aria)}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
+  const aria = `${g.name || 'Attachment'}: ${where}, ${angleLabel(g.angle)} around${selected ? ', selected' : ''}${FLAG_TEXT[flag] ?? ''}. Arrow keys move it to the next grid line; with Shift, a small step.`;
+  return `<g class="vunroll__att${selected ? ' is-active' : ''}${FLAG_TEXT[flag] ? ` is-${flag}` : ''}" data-move="${index}"${FLAG_TEXT[flag] ? ` data-flag="${flag}"` : ''} tabindex="0" role="button" aria-roledescription="movable attachment" aria-label="${esc(aria)}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
     <g clip-path="url(#vunroll-clip)">${parts.join('')}</g>${hit}${ring}${name}</g>`;
 }

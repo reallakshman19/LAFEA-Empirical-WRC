@@ -81,6 +81,20 @@
 .wrc__atts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .wrc__atts button small { color: var(--wrc-muted); font-weight: 400; margin-left: 4px; }
 .wrc__atts button.is-active { background: var(--ui-control-active); border-color: var(--ui-accent); }
+/* Canvas A4: attachments flagged by the layout checks, and the list of what was found. */
+.wrc__atts button[data-flag="close"] { border-color: var(--ui-warn); }
+.wrc__atts button[data-flag="bad"] { border-color: var(--ui-bad); }
+.wrc__attflag { font-style: normal; font-size: 12px; margin-left: 4px; }
+.wrc__atts button[data-flag="close"] .wrc__attflag { color: var(--ui-warn-text); }
+.wrc__atts button[data-flag="bad"] .wrc__attflag { color: var(--ui-bad-text); }
+.wrc__vchecks { list-style: none; margin: 8px 0 4px; padding: 0; font-size: 13px; }
+.wrc__vcheck { padding: 2px 0; }
+.wrc__vcheck > span { display: inline-block; width: 1.2em; font-weight: 700; }
+.wrc__vcheck--bad > span { color: var(--ui-bad-text); }
+.wrc__vcheck--close > span { color: var(--ui-warn-text); }
+.wrc__vcheck--ok > span { color: var(--ui-ok-text); }
+.wrc__vcheck--note, .wrc__vcheck--ok { color: var(--wrc-muted); }
+.wrc__warn { color: var(--ui-warn-text); font-weight: 600; }
 .wrc__canvas > .wrc__fieldhelp { margin: 6px 0 8px; }
 .wrc__canvas { min-width: 0; }
 .wrc__vessel-wrap { overflow-x: auto; margin-top: 10px; }
@@ -113,6 +127,10 @@
 .vunroll__pad { fill: var(--ui-warn, #c99a2e); fill-opacity: 0.25; stroke: var(--ui-warn, #c99a2e); stroke-width: 1; }
 .vunroll__att.is-active .vunroll__foot { fill: var(--ui-accent, #4c8dff); fill-opacity: 0.35; stroke: var(--ui-accent, #4c8dff); stroke-width: 1.6; }
 .vunroll__att.is-active .vunroll__pad { fill-opacity: 0.5; }
+.vunroll__att.is-close .vunroll__foot, .vunroll__att.is-close .vunroll__pad { stroke: var(--ui-warn-text, #e0b955); stroke-width: 2.4; }
+.vunroll__att.is-bad .vunroll__foot, .vunroll__att.is-bad .vunroll__pad { stroke: var(--ui-bad, #d0524f); stroke-width: 2.4; }
+.vunroll__att.is-close .vunroll__name { fill: var(--ui-warn-text, #e0b955); }
+.vunroll__att.is-bad .vunroll__name { fill: var(--ui-bad-text, #f08a87); }
 .vunroll__hit { fill: transparent; }
 .vunroll__ring { fill: none; stroke: var(--ui-accent, #4c8dff); stroke-width: 2; stroke-opacity: 0; }
 .vunroll__att:focus-visible .vunroll__ring { stroke-opacity: 1; }

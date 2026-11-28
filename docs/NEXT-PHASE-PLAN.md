@@ -81,7 +81,7 @@ Grid snapping, polar and object snaps, dimension lines and a library-free 3-D re
 | A1 | **Sketch:** a dimensioned side view and end section of the calculator's inputs, live, in SI or US, and in the report. **Done 2026-11-28.** | S–M | nothing |
 | A2 | **Several attachments** on one shell, each with its type, size, pad, station, angle around and load cases. A table gives the governing result per attachment. A `.vessel.json` model file; an old `.wrc.json` opens as one attachment. **Done 2026-11-28**, in the Empirical tab above the form (decision 7), file empirical only (decision 8) | M | nothing |
 | A3 | **Edit on the drawing:** an unrolled view (along × around, wrapping at 360°); select and drag with grid and 15° snaps; arrow keys do the same. **Done 2026-11-28**: also lines up with the other attachments, Shift holds one axis, Esc cancels | M (S–M with the Pdf-Hub port) | A2 |
-| A4 | **Range checks on the model:** γ and β out of range, too close to an end (§4.5.2), too close to another attachment, coloured on the drawing | S–M | decision 9 |
+| A4 | **Range checks on the model:** γ and β out of range, too close to an end (§4.5.2), too close to another attachment, coloured on the drawing. **Done 2026-11-28**: spacing is an edge gap of at least 2.5·√(Rm·T) (decision 9), a warning only | S–M | decision 9 |
 | A5 | **Loads in vessel axes** (optional): converted to each attachment's WRC axes from its angle | M | decision 10 |
 | A6 | **3-D preview** (optional), view only, loaded only when opened. **Done 2026-11-28** | S–M | nothing |
 
@@ -156,9 +156,9 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 7. **Where the canvas lives (stage A):** *decided 2026-11-28: in the Empirical tab, above the calculator form.*
 8. **Canvas model file:** *decided 2026-11-28: empirical only.* LAFEA does not read or write `.vessel.json`; FE
    may later import its geometry one way.
-9. **Spacing between attachments (A4):** WRC 537 has no rule for two attachments close together. Which
-   criterion should the warning use, for example a centre spacing in multiples of √(Rm·T), or your company rule?
-   Until then it can only be a labelled warning.
+9. **Spacing between attachments (A4):** *decided 2026-11-28: an edge gap of at least 2.5·√(Rm·T)* between
+   footprints (pads where fitted), on the shell laid flat. WRC 537 has no such rule, so the app names it as its
+   own; a warning only.
 10. **Vessel axes for loads (A5):** which axis convention (for example CAESAR II, Y up), and a case converted by a
     piping program to check against.
 
@@ -166,5 +166,6 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 
 5.1, then 5.2, then 5.3 (all done 2026-11-26), then PL-01, PL-03 and PL-04 (done 2026-11-27). PL-06 (the UI) is
 done: parts 1 and 2 on 2026-11-27 and part 3 on 2026-11-28 (decision 6: keep the advanced workflow's example).
-Canvas steps A1 (the sketch), A2 (several attachments), A3 (moving them on the unrolled shell) and A6 (the 3-D
-preview) were done on 2026-11-28. What is left of stage A needs you: A4 needs decision 9 and A5 decision 10. PL-02 and PL-05 start as soon as your runs or your standard arrive.
+Canvas steps A1 (the sketch), A2 (several attachments), A3 (moving them on the unrolled shell), A4 (warnings on
+the layout) and A6 (the 3-D preview) were done on 2026-11-28. What is left of stage A needs you: A5 needs
+decision 10. PL-02 and PL-05 start as soon as your runs or your standard arrive.
