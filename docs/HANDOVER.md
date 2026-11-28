@@ -250,6 +250,22 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Camera:** azimuth 0 looks from −y (the 90° side), positive elevation looks down. The view fits the scene's
   box; `zoom` scales that fit.
 
+### 3.3h Canvas step A4: warnings on the layout (`src/app/wrc/vessel-checks.js`)
+
+- **The rule is the owner's (decision 9), not WRC 537's:** edge gap ≥ 2.5·√(Rm·T), with Rm and T from
+  `deriveWrcGeometry` (the corroded shell). Every text that states it says WRC 537 has none. Keep it a warning:
+  never block a result or combine two attachments because of it.
+- **Gap:** footprints are rounded rectangles (`footprint`: core hx × hs, radius r; the pad where fitted).
+  `edgeGap` is exact for these shapes; around is arc on the mean radius, the shorter way round. The unrolled
+  view draws on the outside circumference, so the two differ by T/2 over Rm (under 1% for γ ≥ 50).
+- **Range flags reuse the calculator's reasons** from `checkVessel`'s batches; vessel-checks adds no limits of its
+  own. 'bad' outranks 'close'.
+- **Panel:** `renderCanvas()` sets `checks` before drawing; the list (`[data-slot=vesselChecks]`) sits above the
+  sketch so it shows with the layout folded. With one attachment nothing is listed (the results say it), but the
+  layout is still coloured. `buildUnrolledHtml(…, { flags })` adds `is-close`/`is-bad` and `data-flag`; without
+  flags its markup is unchanged.
+- **Report:** `vessel.spacing` is HTML from `spacingSentence` (names escaped there).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

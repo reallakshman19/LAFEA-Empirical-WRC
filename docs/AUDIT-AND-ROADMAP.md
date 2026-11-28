@@ -846,6 +846,49 @@ Checks:
 - `scripts/wrc-app-status-content-check.mjs`: the canvas row says A6 is done and only a view, and lists A4 and
   A5 as still to come.
 
+**2026-11-28: the unrolled layout starts folded** (PR #23), like the 3-D preview, which takes about 500 px off
+the Vessel box on a tablet.
+
+**2026-11-28: canvas step A4, warnings on the layout.** Owner decision 9: the spacing warning uses an edge gap
+of at least 2.5·√(Rm·T). WRC 537 has no spacing rule (§4.5), so the app names the rule as its own. It is a
+warning only: each attachment is still checked on its own, and nothing is combined.
+- `src/app/wrc/vessel-checks.js` reads the cases and never changes them:
+  - **spacing:** each footprint (the pad where fitted) is a rectangle core grown by a radius: a lug is a core
+    with r = 0, a round attachment a point with r = D/2. The edge gap between two of them is the gap between
+    their cores less both radii, which is exact for these shapes. It is measured on the shell laid flat: along,
+    and around as arc on the mean radius, the shorter way round (so across 0°/360°). Rm and T are the corroded
+    shell's, from `deriveWrcGeometry`. An attachment with no position along is not checked, and the list says so;
+  - **range:** an attachment the calculator refuses for some load case is flagged with the calculator's own
+    reasons, each listed once: γ, β, the §4.5.2 length and end-distance rules, or input errors. Not calculated
+    outranks too close.
+- Panel:
+  - a list above the sketch, in view while the layout is folded: not calculated (red ✕), too close or
+    overlapping (amber !), no position along (note), or a ✓ line when every pair clears the limit. Nothing is
+    listed for a single attachment: the results already explain it;
+  - flagged attachment buttons say "not calculated" or "too close";
+  - the unrolled view colours them, and their names for screen readers say why;
+  - the table gains a "Nearest, edge gap" column, amber under the limit;
+  - the report gives the selected attachment's nearest gap and the rule;
+  - all of it updates live while dragging.
+
+Checks:
+- new `scripts/wrc-vessel-checks-check.mjs` (in `check:all`, 7 checks):
+  - the limit, with a corroded wall;
+  - edge gaps by hand: circles, rectangles, rectangle to circle, across 0° and the short way round, pads,
+    touching and overlapping;
+  - the worked vessel by hand. N2 moved to 2850 mm and 170° is 10.06 mm from L1, and both are flagged; also an
+    overlap, and positions 0.5 mm either side of the limit;
+  - β and §4.5.2 reasons, each given once;
+  - no position along, and no length;
+  - the messages in SI and US, and the report sentence with names escaped;
+  - the view's classes and labels, with the cases and the WRC 537 results unchanged;
+- new `e2e/wrc-vessel-checks.spec.js` (2 tests):
+  - typing N2 next to L1 flags both on the list, buttons, table, layout and report; then N1 made too large is
+    red with its reason; putting both back clears every flag;
+  - dragging N2 onto L1 shows the overlap while it is still held, and Esc clears it;
+- `scripts/wrc-app-status-content-check.mjs`: A4 done, the rule named as the app's and only a warning, A5 still
+  to come, and decision 9 moved from open to made.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

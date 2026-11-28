@@ -11,6 +11,7 @@ import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
+import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import {
   EXAMPLE_VESSELS, MAX_ATTACHMENTS, MAX_CASES, addAttachment, caseFor, checkVessel, cleanAngle, normalizeCase, normalizeVessel,
   removeAttachment, vesselFile, vesselFromCase, vesselFromFile, withCase,
@@ -95,6 +96,7 @@ export function mountWrcCalculator(host) {
   let vessel = loadSavedVessel() ?? vesselFromCase(loadSaved() ?? DEFAULT_CASE);
   let state = caseFor(vessel);
   let check = null;
+  let checks = null; // canvas A4: spacing and range checks on the layout (vessel-checks.js)
   let batch = null;
   let result = null;
   let fe = null; // { key, status: 'running' | 'done' | 'error', reference, result, error }
@@ -133,6 +135,7 @@ export function mountWrcCalculator(host) {
       <h2 class="wrc__canvas-h" id="wrc-canvas-heading">Vessel</h2>
       <div class="wrc__atts" role="group" aria-label="Attachments on this shell" aria-describedby="wrc-help-attachments" data-slot="attachments"></div>
       <p class="wrc__fieldhelp" id="wrc-help-attachments">Pick an attachment to edit it in the form below. The shell, pressure, allowables and method settings are shared by all of them; type, size, pad, position, Kn/Kb and load cases belong to each one.</p>
+      <div data-slot="vesselChecks"></div>
       <details class="wrc__sketch" open><summary>Sketch</summary><div data-slot="sketch"></div></details>
       <details class="wrc__unrolled"><summary>Layout: the shell unrolled (drag attachments to move them)</summary>
         <p class="wrc__fieldhelp" id="wrc-help-unrolled">Drag an attachment to move it, or focus it and use the arrow keys. It snaps to the grid and lines up with the other attachments; hold Shift to move only along or only around, Alt to move freely. Esc while dragging puts it back. This changes its position along and around, as in the form.</p>
@@ -406,16 +409,19 @@ export function mountWrcCalculator(host) {
         : `${focusedAtt.closest('.wrc__vessel') ? '.wrc__vessel' : '.wrc__atts'} [data-attachment="${focusedAtt.dataset.attachment}"]`;
     }
     const cases = allCases();
+    checks = vesselChecks(cases, check.rows.map((r) => r.batch));
     $('[data-slot="unrolled"]').innerHTML = buildUnrolledHtml(cases, vessel.active, {
-      layout: unrolledLayout(cases, { span: drag?.span }), how: drag?.how ?? null,
+      layout: unrolledLayout(cases, { span: drag?.span }), how: drag?.how ?? null, flags: checks.flags,
     });
     const n = vessel.attachments.length;
+    const flagWord = { bad: 'not calculated', close: 'too close' };
     $('[data-slot="attachments"]').innerHTML = `${vessel.attachments.map((a, i) => `
-      <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}">${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small></button>`).join('')}
+      <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}"${checks.flags[i] ? ` data-flag="${checks.flags[i]}"` : ''}>${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small>${checks.flags[i] ? ` <em class="wrc__attflag">${flagWord[checks.flags[i]]}</em>` : ''}</button>`).join('')}
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
       ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}`;
     $('[data-slot="sketch"]').innerHTML = buildVesselSketchHtml(state, { others: otherCases(), count: n });
     $('[data-slot="vesselTable"]').innerHTML = n > 1 ? vesselTableHtml() : '';
+    $('[data-slot="vesselChecks"]').innerHTML = vesselChecksHtml(cases);
     if (preview3d && $('[data-role="preview3d"]').open) preview3d.update(cases, vessel.active);
     if (focusSel && !focusedAtt.isConnected) $(focusSel)?.focus({ preventScroll: true });
   }
@@ -425,6 +431,25 @@ export function mountWrcCalculator(host) {
     const len = (mm) => (mm === '' || !Number.isFinite(Number(mm)) ? '?' : `${Number(roundSig(Number(mm) / u.mmPer, u.id === 'SI' ? 6 : 4))}`);
     if (isRectangular(c)) return `${attachmentNoun(c)} ${len(c.attachmentLength)} × ${len(c.attachmentWidth)} ${u.length}`;
     return `${attachmentNoun(c)} Ø${len(c.attachmentOutsideDiameter)} ${u.length}`;
+  }
+  /** Canvas A4: what the checks found, worst first; nothing with one attachment that is calculated. */
+  function vesselChecksHtml(cases) {
+    const messages = vesselMessages(cases, checks);
+    if (!messages.length) return '';
+    const mark = { bad: '✕', close: '!', note: '·', ok: '✓' };
+    const items = messages.map((m) => `<li class="wrc__vcheck wrc__vcheck--${m.level}" data-level="${m.level}"><span aria-hidden="true">${mark[m.level]}</span> ${escapeHtml(m.text)}</li>`).join('');
+    const why = checks.close.length
+      ? '<p class="wrc__fieldhelp">WRC 537 has no rule for attachments close together, so this app uses an edge gap of at least 2.5·√(Rm·T). Each attachment is still checked on its own, and nothing is combined: for these, consider FE (LAFEA) or your company rule.</p>'
+      : '';
+    return `<ul class="wrc__vchecks" data-role="vessel-checks" aria-label="Checks on the layout">${items}</ul>${why}`;
+  }
+  function nearestCell(i) {
+    const near = checks.nearest[i];
+    if (!near) return '—';
+    const other = escapeHtml(vessel.attachments[near.other].attachmentName);
+    if (near.overlap) return `<span class="wrc__bad">overlaps ${other}</span>`;
+    const text = `${other}, ${gapLabel(near.gap, U())}`;
+    return near.gap < checks.rule.limit ? `<span class="wrc__warn">${text}</span>` : text;
   }
   function vesselTableHtml() {
     const rows = check.rows.map((row) => {
@@ -436,15 +461,16 @@ export function mountWrcCalculator(host) {
       return `<tr data-attachment-row="${row.index}" class="${row.index === vessel.active ? 'is-active' : ''}${govRow ? ' is-gov' : ''}">
         <td><button type="button" class="wrc__linkbtn" data-attachment="${row.index}"${row.index === vessel.active ? ' aria-current="true"' : ''}>${escapeHtml(row.name)}</button></td>
         <td>${escapeHtml(attachmentSize(c))}</td><td>${station}</td><td>${fmt(cleanAngle(c.attachmentAngle), 0)}°</td>
+        <td data-col="nearest">${nearestCell(row.index)}</td>
         <td>${gov ? `<b>${S(gov.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
         <td>${gov ? `${gov.location}${gov.locationId && gov.locationId !== 'ATTACHMENT' ? ` <small>${SHORT_LOCATION[gov.locationId]}</small>` : ''}` : '—'}</td>
         <td>${gov ? escapeHtml(gov.name) : '—'}</td>
         <td>${cc ? `<span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'pass' : 'FAIL'}</span>` : '—'}</td></tr>`;
     }).join('');
     const g = check.governingIndex === null ? null : check.rows[check.governingIndex];
-    return `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vessel"><thead><tr><th>Attachment</th><th>Type and size</th><th>Along (${U().length})</th><th>Around</th><th>Governing SI (${U().stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr></thead>
+    return `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vessel"><thead><tr><th>Attachment</th><th>Type and size</th><th>Along (${U().length})</th><th>Around</th><th>Nearest, edge gap</th><th>Governing SI (${U().stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr></thead>
       <tbody>${rows}</tbody>
-      <caption>All attachments on this shell, the worst load case of each. Pick one to edit it.${g ? ` Highest: ${escapeHtml(g.name)}, ${S(g.governing.stressIntensity, 2)} ${U().stress}.` : ''} Each attachment is checked on its own: WRC 537 does not cover two attachments close together.</caption></table></div>`;
+      <caption>All attachments on this shell, the worst load case of each. Pick one to edit it.${g ? ` Highest: ${escapeHtml(g.name)}, ${S(g.governing.stressIntensity, 2)} ${U().stress}.` : ''} Each attachment is checked on its own: WRC 537 does not cover two attachments close together.${checks.rule ? ` The nearest edge gap is amber under 2.5·√(Rm·T) = ${gapLabel(checks.rule.limit, U())}.` : ''}</caption></table></div>`;
   }
   function selectAttachment(index) {
     sync();
@@ -913,7 +939,7 @@ export function mountWrcCalculator(host) {
     return buildWrcReportHtml(r, {
       appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
       fe: currentFe,
-      vessel: { name: state.attachmentName, count: vessel.attachments.length, others: otherCases() },
+      vessel: { name: state.attachmentName, count: vessel.attachments.length, others: otherCases(), spacing: spacingSentence(allCases(), checks, vessel.active) },
     });
   }
   function printReport(r) {

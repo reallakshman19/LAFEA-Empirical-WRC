@@ -43,7 +43,7 @@ export const STATUS_TODAY = Object.freeze([
   Object.freeze({ area: 'Shell-FE cross-check', state: 'USABLE', text: 'Solves the same nozzle, trunnion or lug with LAFEA shell elements in about 30 s, compares the 8 points and draws a stress-intensity contour. Reports a ratio, not a pass/fail. For a lug WRC 537 refuses (a thin plate, torsion), it gives the only answer.' }),
   Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Plane-stress rectangular plate, with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt. SI or US units (in, psi), help text on every input.' }),
   Object.freeze({ area: 'LAFEA workbench', state: 'PARTIAL', text: 'Worked cantilever example and the plate form go end to end. Other geometry needs stage JSON. Shell and trunnion stages are not wired to a form. Same look as the rest of the app; internal codes and custody text stay hidden until you tick "Technical details".' }),
-  Object.freeze({ area: 'Universal canvas', state: 'PARTIAL', text: 'Steps A1 and A2 done, above the WRC calculator form: one shell with up to 20 attachments (nozzles, trunnions, lugs), each with its own position along and around the shell, size, pad and load cases. A dimensioned side view and end section show all of them, live, in SI or US, and in the report. A table gives the governing result of every attachment, each checked on its own. Saved as a vessel file; older case files still open. Step A3: attachments are moved on an unrolled view of the shell, by dragging or with the arrow keys, snapped to a grid and lined up with each other. Sizes and loads are still typed in the form. Step A6: a 3-D preview of the vessel, view only, turned by dragging or with the arrow keys, loaded only when opened. Still to come: range and spacing warnings on the drawing (A4, needs your spacing rule) and loads in vessel axes (A5, needs your axis convention).' }),
+  Object.freeze({ area: 'Universal canvas', state: 'PARTIAL', text: 'Steps A1 and A2 done, above the WRC calculator form: one shell with up to 20 attachments (nozzles, trunnions, lugs), each with its own position along and around the shell, size, pad and load cases. A dimensioned side view and end section show all of them, live, in SI or US, and in the report. A table gives the governing result of every attachment, each checked on its own. Saved as a vessel file; older case files still open. Step A3: attachments are moved on an unrolled view of the shell, by dragging or with the arrow keys, snapped to a grid and lined up with each other. Sizes and loads are still typed in the form. Step A6: a 3-D preview of the vessel, view only, turned by dragging or with the arrow keys, loaded only when opened. Step A4: warnings on the layout, live as attachments move: an attachment the calculator refuses (γ, β, the §4.5.2 end rules) is red with its reason, and two attachments closer than an edge gap of 2.5·√(Rm·T) are amber. The spacing rule is the app\'s (WRC 537 has none); it is a warning only, and nothing is combined. Still to come: loads in vessel axes (A5, needs your axis convention).' }),
 ]);
 
 export const STATUS_STATES = Object.freeze({
@@ -251,7 +251,6 @@ export const OPEN_DECISIONS = Object.freeze([
   'Benchmarks: can you supply WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles?',
   'Lug benchmark (PL-02): can you run the 3 cases in docs/LUG-BENCHMARK-REQUEST.md in PV Elite (or similar) with WRC 537?',
   'Thin plate lugs (PL-05): do you have EN 13445-3 or PD 5500, and which should the app follow?',
-  'Canvas spacing check (A4): WRC 537 has no rule for two attachments close together. What criterion should the warning use, for example a centre spacing in multiples of √(Rm·T), or your company rule?',
   'Canvas loads in vessel axes (A5): which axis convention (for example CAESAR II, Y up), and do you have a converted case to check against?',
 ]);
 
@@ -269,6 +268,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-11-28: canvas step A1 (the sketch) started; A2–A6 stay proposed until you approve each one. Grid, snapping, dimension and 3-D code is ported from Pdf-Hub (MIT) as plain JS, with no React, Konva or three.js.',
   '2026-11-28: the canvas lives in the Empirical tab, above the calculator form.',
   '2026-11-28: the canvas model file (.vessel.json) is empirical only. LAFEA does not read or write it; FE may later import its geometry one way.',
+  '2026-11-28: the canvas spacing warning (A4) uses an edge gap of at least 2.5·√(Rm·T) between footprints (pads where fitted), on the shell laid flat. A warning only; each attachment is still checked on its own.',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {
