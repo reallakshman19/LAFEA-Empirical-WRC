@@ -1024,6 +1024,31 @@ Checks:
   overlap after the spacing warning;
 - `scripts/wrc-app-status-content-check.mjs`: B4 done, overlaps named as outside WRC 537.
 
+**2026-11-29: PL-07, evidence for interpolated γ (a one-time FE sweep for the empirical side).** The WRC 537
+calculator does not change and runs no FE; FE built data once, as the owner allows.
+- `scripts/wrc-gamma-sweep-run.mjs` (run once, about 30 minutes; not in `check:all`): the app's own nozzle shell-FE
+  model with the cross-check's settings (plug factor 4), Rm = 1000 mm, γ = 15, 20, 30, 40, 50, 62, 75, 100 and
+  β = 0.1, 0.2, 0.3, one load at a time (P, Mc, ML: the loads read on the curves). It stores the maximum stress
+  intensity over the 8 points from FE and from WRC 537 in `validation/wrc-gamma-sweep/gamma-sweep-v1.json`.
+- The test: at each interpolated γ, the FE/WRC ratio against the line (in log γ) between the ratios at the
+  neighbouring rows (15, 50, 100). The FE model has no rows, so a poor interpolation shows as a jump. The criterion,
+  fixed before the run: within 10%.
+- Found:
+  - **linear in γ (the default):** all 30 deviations negative, −0.8% to −15.4%: WRC 537 is at or above the FE trend,
+    so the interpolation is conservative. The 10% criterion is **not met** at β 0.3, ML, γ 30 (−15.4%) and
+    γ 40 (−13.2%), both conservative;
+  - **log γ:** all 30 within −6.8% … +0.5%.
+  - **coverage:** the FE model could not solve three thin-shell geometries (its iterative solver stalls, KI-13):
+    γ 75 at β 0.1, γ 100 at β 0.2 and 0.3. So 30 of 45 interpolated points are tested, and γ 50–100 only at β 0.1.
+    A first attempt with the FE module's default plug (20 × T, stiffer than the app uses) did not converge at all.
+- Decision 12 for the owner: keep linear γ as the default, or switch to log γ.
+
+Checks:
+- new `scripts/wrc-gamma-sweep-check.mjs` (in `check:all`, 4 checks, no FE): the record is complete and its WRC 537
+  values and tiers are what the calculator gives now; the three unsolved geometries and the 30 tested points; linear
+  γ never above the FE trend by more than 1%, outside 10% only at the two points named; log γ within 10% everywhere;
+- `scripts/wrc-app-status-content-check.mjs`: PL-07 states the findings as frozen, and decision 12 is open.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

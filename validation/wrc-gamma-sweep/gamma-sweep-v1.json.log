@@ -1,0 +1,24 @@
+γ 15 β 0.1: 102 s, 12040 DOF/nodes
+γ 20 β 0.1: 112 s, 12040 DOF/nodes
+γ 30 β 0.1: 106 s, 12040 DOF/nodes
+γ 40 β 0.1: 103 s, 12040 DOF/nodes
+γ 50 β 0.1: 102 s, 12040 DOF/nodes
+γ 62 β 0.1: 105 s, 12040 DOF/nodes
+γ 75 β 0.1: FAILED NOZZLE_FE_NOT_ACCEPTED: A load case failed numerical qualification
+γ 100 β 0.1: 109 s, 12040 DOF/nodes
+γ 15 β 0.2: 68 s, 9670 DOF/nodes
+γ 20 β 0.2: 70 s, 9670 DOF/nodes
+γ 30 β 0.2: 69 s, 9670 DOF/nodes
+γ 40 β 0.2: 71 s, 9670 DOF/nodes
+γ 50 β 0.2: 73 s, 9670 DOF/nodes
+γ 62 β 0.2: 74 s, 9670 DOF/nodes
+γ 75 β 0.2: 76 s, 9670 DOF/nodes
+γ 100 β 0.2: FAILED NOZZLE_FE_NOT_ACCEPTED: A load case failed numerical qualification
+γ 15 β 0.3: 43 s, 8290 DOF/nodes
+γ 20 β 0.3: 49 s, 8290 DOF/nodes
+γ 30 β 0.3: 51 s, 8290 DOF/nodes
+γ 40 β 0.3: 52 s, 8290 DOF/nodes
+γ 50 β 0.3: 54 s, 8290 DOF/nodes
+γ 62 β 0.3: 58 s, 8290 DOF/nodes
+γ 75 β 0.3: 60 s, 8290 DOF/nodes
+γ 100 β 0.3: FAILED NOZZLE_FE_NOT_ACCEPTED: A load case failed numerical qualification
