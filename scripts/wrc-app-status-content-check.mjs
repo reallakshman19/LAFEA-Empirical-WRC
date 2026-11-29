@@ -41,6 +41,9 @@ assert.match(canvas.text, /A5: a load case can be entered in global axes/u, 'A5 
 assert.match(canvas.text, /CAESAR II with Y up by default; the vertical axis, the shell axis and the 0° direction are settings/u, 'decision 10: CAESAR II, Y up, configurable');
 assert.match(canvas.text, /other orientations have not been checked against a piping program/u, 'the page does not claim more checking than the one CAESAR II case');
 assert.doesNotMatch(canvas.text, /Still to come/u, 'nothing of stage A is listed as to come');
+assert.match(canvas.text, /B1: one report for the whole vessel/u, 'stage B1 is done');
+assert.ok(OPEN_DECISIONS.some((d) => /B3/u.test(d) && /estimate/u.test(d)), 'the stress-map question is on the page');
+assert.ok(DECISIONS_MADE.some((d) => /starts with B1/u.test(d)), 'and B1 recorded as started');
 assert.ok(!OPEN_DECISIONS.some((d) => /spacing|vessel axes/iu.test(d)), 'the spacing and axes decisions are no longer open');
 assert.ok(DECISIONS_MADE.some((d) => /2\.5·√\(Rm·T\)/u.test(d)), 'the spacing decision is recorded as made');
 assert.ok(DECISIONS_MADE.some((d) => /CAESAR II's axes, Y up, by default, and the axes are configurable/u.test(d)), 'and the axes decision');

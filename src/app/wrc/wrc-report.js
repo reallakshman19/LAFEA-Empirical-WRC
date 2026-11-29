@@ -115,7 +115,11 @@ ${rows.join('')}
 </table>`;
 }
 
-export function buildWrcReportHtml(run, { generatedAt = new Date(), appVersion = '', fe = null, vessel = null } = {}) {
+/**
+ * One attachment's report in parts: `head` (title and dates), `body` (its sections, h2 and below) and
+ * `limitations` (list items, HTML). `inVessel` leaves out what the vessel report says once for all.
+ */
+export function attachmentReportParts(run, { generatedAt = new Date(), appVersion = '', fe = null, vessel = null, inVessel = false } = {}) {
   const batch = run.cases
     ? { ...run, cases: run.cases.map((c) => ({ ...c, result: asAttachment(c.result) })) }
     : { cases: [{ name: 'Case 1', result: asAttachment(run) }], governing: null, codeCheck: null };
@@ -172,27 +176,10 @@ ${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / lon
 <table><tr><th>Family</th><th>Term</th><th>Figure</th>${g.rectangular ? '<th class="n">β used</th><th class="n">Table factor</th>' : ''}<th class="n">|ordinate|</th><th>Source</th></tr>${rows}</table>`;
   }).join('\n') : '';
 
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>WRC 537 local stress: ${esc(i.title || 'calculation')}</title>
-<style>
-  :root{color-scheme:light} html{background:#fff}
-  body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;margin:24px;max-width:900px}
-  h1{font-size:18px;margin:0 0 4px} h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:2px} h3{font-size:13px;margin:14px 0 4px} h4{font-size:12px;margin:10px 0 2px}
-  table{border-collapse:collapse;width:100%;margin:4px 0} th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}
-  th{background:#eee} th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
-  .tier{padding:6px 8px;border:1px solid #888;background:#f4f4f4;margin:8px 0}
-  .gov{font-weight:700;background:#fff3c4} .muted{color:#555} ul{margin:4px 0 4px 18px;padding:0}
-  .pass{color:#13703f;font-weight:600} .fail{color:#b3261e;font-weight:700}
-  .sign{display:flex;gap:40px;margin-top:28px} .sign div{flex:1;border-top:1px solid #333;padding-top:4px}
-  .contour{margin:8px 0;break-inside:avoid} .contour svg{max-width:100%;height:auto}
-  .sketch{margin:8px 0;break-inside:avoid} .sketch figure{margin:0} .vsketch__views{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;color:#333}
-  .vsketch__view{max-width:100%;height:auto} .vsketch__caption{color:#555;margin-top:4px}
-  @media print{body{margin:10mm} h3,h4{break-after:avoid} table{break-inside:avoid}}
-</style></head><body>
-<h1>WRC 537 local stress: ${esc(i.title || 'Attachment on cylindrical shell')}</h1>
-<div class="muted">Generated ${esc(generatedAt.toISOString().replace('T', ' ').slice(0, 19))} UTC · LAFEA + Empirical/WRC ${esc(appVersion)}</div>
-${u.id === 'SI' ? '' : `<div class="muted">Units: ${u.length} and ${u.stress}; loads in the units entered. Calculated in mm, N and MPa and converted for this report.</div>`}
-${vessel && vessel.count > 1 ? `<div class="muted">Attachment ${esc(vessel.name || '')}, one of ${vessel.count} on this shell. Each attachment is checked on its own; WRC 537 does not cover two attachments close together.</div>` : ''}
+  const head = `<h1>WRC 537 local stress: ${esc(i.title || 'Attachment on cylindrical shell')}</h1>
+${generatedLine(generatedAt, appVersion)}
+${unitsLine()}`;
+  const body = `${vessel && vessel.count > 1 && !inVessel ? `<div class="muted">Attachment ${esc(vessel.name || '')}, one of ${vessel.count} on this shell. Each attachment is checked on its own; WRC 537 does not cover two attachments close together.</div>` : ''}
 ${vessel?.spacing ? `<div class="muted" data-role="report-spacing">${vessel.spacing}</div>` : ''}
 <div class="tier"><b>Method:</b> WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(WRC_TIER_TEXT[ref.tier])}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
 
@@ -239,18 +226,61 @@ ${curveSections}` : ''}
 
 ${fe?.result ? feSection(fe, ref.ok ? (multi ? '6' : '5') : (multi ? '5' : '4')) : ''}
 
-${warnings.length ? `<h2>Notes</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+${warnings.length ? `<h2>Notes</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`;
 
-<h2>Limitations</h2>
-<ul>
-<li>Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated.</li>
-${padded ? '<li>The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge). WRC 537 has no pad rule; this is common practice, and it assumes the pad is fully welded and acts with the shell.</li>' : ''}
-${g0.rectangular ? '<li>Rectangular attachment: WRC 537 gives no method for torsion M<sub>T</sub> (§4.3.4), so torsion is not accepted. Tables 6–8 hold approximately for 0.25 ≤ β<sub>1</sub>/β<sub>2</sub> ≤ 4; factors between the printed rows are interpolated (engineering judgement). Torsion and footprints outside that range can be run with the shell FE model alone, which models the footprint as a stiff plate; its corner values depend on the mesh. Stresses in the lug, its welds or its pad are not calculated.</li>' : ''}
-<li>Pressure adds the thin-shell membrane stress only. ${trunnion ? 'A trunnion does not open the shell; the local stress from it restraining the shell\'s pressure growth is not included.' : 'The extra pressure stress at the edge of the opening is not included.'}</li>
-${trunnion ? '<li>Trunnion: WRC 537 §4.2.2 has no solid/hollow selector for cylindrical shells, so the shell stress depends only on the outside diameter. The attachment is treated as rigid at the shell.</li>' : ''}
-<li>${allowable ? 'The code check is a screening check with user-entered allowables and the ASME VIII-2 Part 5 stress categories. It is not a full code assessment (no fatigue, ratcheting or nozzle reinforcement check).' : 'No code acceptance check has been made, because no allowable stress was entered.'}</li>
-<li>Interpolated γ and the assumed β limit for γ above 5 are engineering judgement, not WRC rules.</li>
-</ul>
-<div class="sign"><div>Prepared by / date</div><div>Checked by / date</div></div>
+  const limitations = [
+    `Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated.`,
+    padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge). WRC 537 has no pad rule; this is common practice, and it assumes the pad is fully welded and acts with the shell.' : '',
+    g0.rectangular ? 'Rectangular attachment: WRC 537 gives no method for torsion M<sub>T</sub> (§4.3.4), so torsion is not accepted. Tables 6–8 hold approximately for 0.25 ≤ β<sub>1</sub>/β<sub>2</sub> ≤ 4; factors between the printed rows are interpolated (engineering judgement). Torsion and footprints outside that range can be run with the shell FE model alone, which models the footprint as a stiff plate; its corner values depend on the mesh. Stresses in the lug, its welds or its pad are not calculated.' : '',
+    `Pressure adds the thin-shell membrane stress only. ${trunnion ? 'A trunnion does not open the shell; the local stress from it restraining the shell\'s pressure growth is not included.' : 'The extra pressure stress at the edge of the opening is not included.'}`,
+    trunnion ? 'Trunnion: WRC 537 §4.2.2 has no solid/hollow selector for cylindrical shells, so the shell stress depends only on the outside diameter. The attachment is treated as rigid at the shell.' : '',
+    allowable ? 'The code check is a screening check with user-entered allowables and the ASME VIII-2 Part 5 stress categories. It is not a full code assessment (no fatigue, ratcheting or nozzle reinforcement check).' : 'No code acceptance check has been made, because no allowable stress was entered.',
+    'Interpolated γ and the assumed β limit for γ above 5 are engineering judgement, not WRC rules.',
+  ].filter(Boolean);
+  return { title: i.title, head, body, limitations, units: u };
+}
+
+/** The report's look: black on white, for print. Shared by the attachment report and the vessel report. */
+export const REPORT_STYLE = `
+  :root{color-scheme:light} html{background:#fff}
+  body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;margin:24px;max-width:900px}
+  h1{font-size:18px;margin:0 0 4px} h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:2px} h3{font-size:13px;margin:14px 0 4px} h4{font-size:12px;margin:10px 0 2px} h5{font-size:12px;margin:8px 0 2px;font-style:italic}
+  table{border-collapse:collapse;width:100%;margin:4px 0} th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}
+  th{background:#eee} th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tier{padding:6px 8px;border:1px solid #888;background:#f4f4f4;margin:8px 0}
+  .gov{font-weight:700;background:#fff3c4} .muted{color:#555} ul{margin:4px 0 4px 18px;padding:0}
+  .pass{color:#13703f;font-weight:600} .fail{color:#b3261e;font-weight:700}
+  .sign{display:flex;gap:40px;margin-top:28px} .sign div{flex:1;border-top:1px solid #333;padding-top:4px}
+  .contour{margin:8px 0;break-inside:avoid} .contour svg{max-width:100%;height:auto}
+  .sketch{margin:8px 0;break-inside:avoid} .sketch figure{margin:0} .vsketch__views{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;color:#333}
+  .vsketch__view{max-width:100%;height:auto} .vsketch__caption{color:#555;margin-top:4px}
+  @media print{body{margin:10mm} h3,h4{break-after:avoid} table{break-inside:avoid}}
+`;
+
+/** A whole report page: `title` is plain text, `content` HTML. */
+export function reportDocument(title, content, style = REPORT_STYLE) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>${style}</style></head><body>
+${content}
 </body></html>`;
+}
+
+/** The limitations list (each item HTML), and the signature lines. */
+export function limitationsHtml(items) {
+  return `<h2>Limitations</h2>\n<ul>\n${items.map((x) => `<li>${x}</li>`).join('\n')}\n</ul>`;
+}
+export const SIGN_HTML = '<div class="sign"><div>Prepared by / date</div><div>Checked by / date</div></div>';
+
+export function generatedLine(generatedAt, appVersion) {
+  return `<div class="muted">Generated ${esc(generatedAt.toISOString().replace('T', ' ').slice(0, 19))} UTC · LAFEA + Empirical/WRC ${esc(appVersion)}</div>`;
+}
+function unitsLine() {
+  return u.id === 'SI' ? '' : `<div class="muted">Units: ${u.length} and ${u.stress}; loads in the units entered. Calculated in mm, N and MPa and converted for this report.</div>`;
+}
+
+/** The report for one attachment (its load cases), as a page. */
+export function buildWrcReportHtml(run, options = {}) {
+  const p = attachmentReportParts(run, options);
+  return reportDocument(`WRC 537 local stress: ${p.title || 'calculation'}`, `${p.head}\n${p.body}\n\n${limitationsHtml(p.limitations)}\n${SIGN_HTML}`);
 }

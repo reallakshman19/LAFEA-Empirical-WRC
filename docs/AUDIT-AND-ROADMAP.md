@@ -926,6 +926,32 @@ Checks:
 - `scripts/wrc-app-status-content-check.mjs`: A5 done, CAESAR II with Y up and configurable, checked on one
   CAESAR II case only, nothing of stage A left to come, and decision 10 moved from open to made.
 
+**2026-11-29: stage B, step B1, the vessel report.** Stage B (the empirical solver on the canvas) starts with
+one report for the whole vessel. Nothing in the calculation changes.
+- `src/app/wrc/wrc-report.js` is split into parts: `attachmentReportParts` gives an attachment's sections and
+  limitations, and `buildWrcReportHtml` puts them in a page as before. The vessel report reuses the same sections,
+  so both reports always agree.
+- `src/app/wrc/vessel-report.js`:
+  - the shell, with its corroded T, Rm and γ, pressure and allowables;
+  - a summary table: each attachment's size, position, nearest edge gap, governing stress intensity, point and
+    load case, and code check, with the highest marked; a verdict line (the highest, how many are calculated,
+    and which fail the code check);
+  - the checks on the layout and the spacing rule, named as the app's;
+  - the unrolled layout in print colours, as a picture (`buildUnrolledHtml` gains `interactive: false`);
+  - each attachment's full calculation, numbered under it (4, 4.1, …), with its own spacing sentence and, where
+    used, its loads in global axes; the limitations once, for all.
+- Panel: "Print vessel report" and "Download vessel report" under the attachments table (two or more
+  attachments). The bar's report still gives the selected attachment alone.
+
+Checks:
+- new `scripts/wrc-vessel-report-check.mjs` (in `check:all`, 6 checks): the worked vessel (summary against
+  `checkVessel`, the layout has nothing focusable, each section has its own report's governing line); too close;
+  not calculated; allowables pass and fail; US units, global loads and escaping; the single report keeps its parts
+  and the vessel is not changed;
+- new `e2e/wrc-vessel-report.spec.js` (1 test): no vessel report with one attachment; with three, the download
+  holds the summary, the warning, the layout and the three sections, and the bar's report is still one attachment;
+- `scripts/wrc-app-status-content-check.mjs`: B1 done, the stress-map question (decision 11) open.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
