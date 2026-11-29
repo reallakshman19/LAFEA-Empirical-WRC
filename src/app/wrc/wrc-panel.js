@@ -8,6 +8,7 @@ import {
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
+import { buildVesselReportHtml } from './vessel-report.js';
 import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
@@ -474,7 +475,12 @@ export function mountWrcCalculator(host) {
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
       ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}`;
     $('[data-slot="sketch"]').innerHTML = buildVesselSketchHtml(state, { others: otherCases(), count: n });
-    $('[data-slot="vesselTable"]').innerHTML = n > 1 ? vesselTableHtml() : '';
+    $('[data-slot="vesselTable"]').innerHTML = n > 1 ? `${vesselTableHtml()}
+      <div class="wrc__vreport" data-role="vessel-report-actions">
+        <button type="button" data-act="printVessel">Print vessel report</button>
+        <button type="button" data-act="downloadVessel">Download vessel report</button>
+        <span class="wrc__fieldhelp">Every attachment in one report: the shell, a summary, the layout, and each attachment's full calculation. "Print report" above gives the selected attachment only.</span>
+      </div>` : '';
     $('[data-slot="vesselChecks"]').innerHTML = vesselChecksHtml(cases);
     if (preview3d && $('[data-role="preview3d"]').open) preview3d.update(cases, vessel.active);
     if (focusSel && !focusedAtt.isConnected) $(focusSel)?.focus({ preventScroll: true });
@@ -857,6 +863,8 @@ export function mountWrcCalculator(host) {
     if (act === 'save') downloadFile(`${slug(state.title)}.vessel.json`, JSON.stringify(vesselFile(sync()), null, 2), 'application/json');
     if (act === 'open') $('[data-act="file"]').click();
     if (act === 'print') printReport(batch);
+    if (act === 'printVessel') printHtml(vesselReportHtml(), `${slug(state.title)}-vessel-report.html`);
+    if (act === 'downloadVessel') downloadFile(`${slug(state.title)}-vessel-report.html`, vesselReportHtml(), 'text/html');
     if (act === 'download') downloadFile(`${slug(state.title)}-wrc537-report.html`, reportHtml(batch), 'text/html');
   });
   $('[data-act="example"]').addEventListener('change', (event) => {
@@ -1022,11 +1030,19 @@ export function mountWrcCalculator(host) {
       },
     });
   }
-  function printReport(r) {
+  /** Stage B1: every attachment in one report; the FE cross-check goes in when it was run on the current inputs. */
+  function vesselReportHtml() {
+    const currentFe = fe?.status === 'done' && fe.key === feKey()
+      ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }
+      : null;
+    return buildVesselReportHtml(sync(), { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', fe: currentFe });
+  }
+  function printReport(r) { printHtml(reportHtml(r), `${slug(state.title)}-wrc537-report.html`); }
+  function printHtml(html, fallbackName) {
     const win = doc.defaultView.open('', '_blank');
-    if (!win) { downloadFile(`${slug(state.title)}-wrc537-report.html`, reportHtml(r), 'text/html'); return; }
+    if (!win) { downloadFile(fallbackName, html, 'text/html'); return; }
     win.document.open();
-    win.document.write(reportHtml(r));
+    win.document.write(html);
     win.document.close();
     win.focus();
     setTimeout(() => win.print(), 250);

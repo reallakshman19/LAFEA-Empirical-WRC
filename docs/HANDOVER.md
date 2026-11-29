@@ -288,6 +288,22 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   `change` listener before the other inputs.
 - **Drawings** still show every shell lying down with 0° at the top, even a vertical one; the frame line says so.
 
+### 3.3j Stage B1: the vessel report (`src/app/wrc/vessel-report.js`)
+
+- **One source for an attachment's calculation:** `attachmentReportParts(run, options)` in `wrc-report.js` returns
+  `{ head, body, limitations }`; `buildWrcReportHtml` puts them in a page (`reportDocument`, `REPORT_STYLE`,
+  `limitationsHtml`, `SIGN_HTML`). The vessel report uses the same `body` for every attachment, so a change to the
+  single report shows in both. `inVessel: true` leaves out the "one of n on this shell" line.
+- **Numbering:** `attachmentSection` renumbers an attachment's `<h2>1. …` to `<h2>4.1 …` and moves every heading
+  one level down (h2 → h3 … h4 → h5). Keep the single report's section headings as plain `<h2>n. Title</h2>`.
+- **Summary and checks** come from `checkVessel` and `vesselChecks`, as the panel's table does; the report reads
+  the vessel and never changes it. The layout is `buildUnrolledHtml(…, { interactive: false })` with active = −1:
+  no focus, keys or readout, and `UNROLLED_PRINT_STYLE` gives it print colours (the app's theme variables are
+  not in a report).
+- **Panel:** the buttons (`data-act="printVessel"`, `"downloadVessel"`) are under the attachments table, so they
+  show only with two or more attachments. An FE cross-check run on the current inputs goes in the selected
+  attachment's section.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -114,7 +114,7 @@ export function positionText(layout, c, how = null) {
  * snap while moving (snapMove's result), drawn as guide lines. `flags[i]` (canvas A4, vesselChecks) colours an
  * attachment: 'bad' (not calculated) or 'close' (under the spacing limit from another).
  */
-export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases), how = null, flags = [] } = {}) {
+export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases), how = null, flags = [], interactive = true } = {}) {
   if (!layout.ok) {
     return '<p class="vsketch__empty" data-role="unrolled-empty">Enter the shell\'s outside diameter and thickness to lay out the attachments.</p>';
   }
@@ -158,24 +158,23 @@ export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases
   }
 
   // Attachments in their order, so Tab goes N1, N2, … (where two overlap, the panel grabs the selected one).
-  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active, flags[i] ?? null)));
+  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active, flags[i] ?? null, interactive)));
 
   const n = cases.length;
-  const label = `Unrolled shell: position along runs left to right from the first end, angle around runs top to bottom from 0° at the top to 360°. ${n} attachment${n > 1 ? 's' : ''}. Focus one and use the arrow keys to move it.`;
+  const label = `Unrolled shell: position along runs left to right from the first end, angle around runs top to bottom from 0° at the top to 360°. ${n} attachment${n > 1 ? 's' : ''}.${interactive ? ' Focus one and use the arrow keys to move it.' : ''}`;
   const stretch = L.stretch > 1.05 ? ` Around the shell is stretched ×${Number(roundSig(L.stretch, 2))} to fit; along is to scale.` : ' To scale.';
   return `<svg class="vunroll__svg" data-view="unrolled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(L.W)} ${r2(L.H)}" width="${r2(L.W)}" height="${r2(L.H)}" role="group" aria-label="${esc(label)}">
   <title>Unrolled shell</title>
   ${out.join('\n  ')}
   <text class="vunroll__tick" x="${r2(x0)}" y="${r2(L.H - 5)}">Along (${u.length}) →</text>
 </svg>
-<p class="vunroll__readout" data-role="unrolled-readout">${esc(sel ? positionText(L, sel, how) : '')}</p>
-<p class="vunroll__caption">Grid ${esc(lengthLabel(L.grid.x, u))} along × ${ANGLE_STEP}° around.${stretch}</p>`;
+${interactive ? `<p class="vunroll__readout" data-role="unrolled-readout">${esc(sel ? positionText(L, sel, how) : '')}</p>\n` : ''}<p class="vunroll__caption">Grid ${esc(lengthLabel(L.grid.x, u))} along × ${ANGLE_STEP}° around.${stretch}</p>`;
 }
 
 /** One attachment: pad and footprint at true size, repeated across the cut at 0°/360°, with its name. */
 const FLAG_TEXT = Object.freeze({ bad: ', not calculated', close: ', too close to another attachment' });
 
-function attachmentHtml(L, c, index, selected, flag) {
+function attachmentHtml(L, c, index, selected, flag, interactive = true) {
   const g = sketchGeometry(c);
   if (!g.attachmentOk) return '';
   const p = positionOf(L, c);
@@ -205,7 +204,11 @@ function attachmentHtml(L, c, index, selected, flag) {
   const right = px + hx + 8 + 7 * g.name.length <= L.W;
   const name = g.name ? `<text class="vunroll__name" x="${r2(right ? px + hx + 8 : px - hx - 8)}" y="${r2(py + 4)}" text-anchor="${right ? 'start' : 'end'}" data-name="${esc(g.name)}">${esc(g.name)}</text>` : '';
   const where = p.placed ? `${lengthLabel(p.x, L.u)} along` : 'no position along yet';
-  const aria = `${g.name || 'Attachment'}: ${where}, ${angleLabel(g.angle)} around${selected ? ', selected' : ''}${FLAG_TEXT[flag] ?? ''}. Arrow keys move it to the next grid line; with Shift, a small step.`;
-  return `<g class="vunroll__att${selected ? ' is-active' : ''}${FLAG_TEXT[flag] ? ` is-${flag}` : ''}" data-move="${index}"${FLAG_TEXT[flag] ? ` data-flag="${flag}"` : ''} tabindex="0" role="button" aria-roledescription="movable attachment" aria-label="${esc(aria)}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
+  const aria = `${g.name || 'Attachment'}: ${where}, ${angleLabel(g.angle)} around${selected ? ', selected' : ''}${FLAG_TEXT[flag] ?? ''}.${interactive ? ' Arrow keys move it to the next grid line; with Shift, a small step.' : ''}`;
+  // A printed view (the vessel report) is a picture: nothing to focus or move.
+  const handle = interactive
+    ? ` tabindex="0" role="button" aria-roledescription="movable attachment" aria-label="${esc(aria)}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"`
+    : ` role="img" aria-label="${esc(aria)}"`;
+  return `<g class="vunroll__att${selected ? ' is-active' : ''}${FLAG_TEXT[flag] ? ` is-${flag}` : ''}" data-move="${index}"${FLAG_TEXT[flag] ? ` data-flag="${flag}"` : ''}${handle}>
     <g clip-path="url(#vunroll-clip)">${parts.join('')}</g>${hit}${ring}${name}</g>`;
 }
