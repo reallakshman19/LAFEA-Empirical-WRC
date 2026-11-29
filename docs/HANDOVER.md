@@ -357,6 +357,9 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   recorded as `failed`. Use the app's plug factor (4); the module default (20) does not converge here.
 - **Filling the gap** (γ 50–100 at β 0.2–0.3) needs a solver that handles thin shells (PL-08); delete those three
   `failed` entries and re-run.
+- **Decision 12 (2026-11-29):** linear γ stays the default (`DEFAULT_CASE.coordinate = 'LINEAR_GAMMA'`), with log γ
+  selectable; the status check asserts both. Don't change the default on the sweep's evidence alone: it is one
+  in-house FE model with a coverage gap, and log γ is the less conservative choice.
 
 ### 3.4 CI and Pages
 

@@ -193,9 +193,10 @@ export const PLANNED_IMPROVEMENTS = Object.freeze([
     'Thin plates welded straight to the shell are the most common lug and are outside WRC 537; a code method written for them is a cheaper everyday answer than FE.',
     ['Confirm the method\'s range and formulas from your copy', 'Implement it as a separate, labelled route next to WRC 537',
       'Check it against the standard\'s worked example, if it has one, and against the lug FE model (PL-04, done)']),
-  plan('PL-07', 'Evidence for interpolated γ', 'M', 'Your decision 12 (which interpolation by default); optional: WRC 537 output from your program',
-    'Turns interpolated γ from judgement into evidence (Phase 5.4). The shell-FE sweep is done (2026-11-29): linear in γ, the default, was never below the FE trend (conservative) but up to 15% above it (β 0.3, ML, γ 30–40); log γ stayed within 7%. 30 of 45 points tested: the FE model could not solve γ 100 at β 0.2–0.3.',
+  plan('PL-07', 'Evidence for interpolated γ', 'M', 'Optional: WRC 537 output from your program',
+    'Turns interpolated γ from judgement into evidence (Phase 5.4). The shell-FE sweep is done (2026-11-29): linear in γ, the default, was never below the FE trend (conservative) but up to 15% above it (β 0.3, ML, γ 30–40); log γ stayed within 7%. 30 of 45 points tested: the FE model could not solve γ 100 at β 0.2–0.3. Decision 12: linear γ stays the default.',
     ['Done: shell-FE sweep across γ 15–100 at β 0.1, 0.2, 0.3, frozen and checked on every run (no FE at run time)',
+      'Done: decision 12, linear γ stays the default and log γ stays selectable',
       'Still open: γ 50–100 at β 0.2–0.3, once the FE solver handles thin shells (PL-08)',
       'A WRC 537 rerun of the 36-inch PV Elite nozzle, if available (adds two cases at once)',
       'Search the CAESAR II conference paper for more worked examples']),
@@ -252,7 +253,6 @@ export const OPEN_DECISIONS = Object.freeze([
   'Benchmarks: can you supply WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles?',
   'Lug benchmark (PL-02): can you run the 3 cases in docs/LUG-BENCHMARK-REQUEST.md in PV Elite (or similar) with WRC 537?',
   'Thin plate lugs (PL-05): do you have EN 13445-3 or PD 5500, and which should the app follow?',
-  'Interpolated γ (PL-07): the FE sweep found linear-in-γ interpolation (the default) conservative but up to 15% above the FE trend, and log γ within 7% of it. Keep linear as the default, or switch to log γ?',
 ]);
 
 /** Decisions already made, with their date. */
@@ -273,6 +273,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-11-29: canvas loads in global axes (A5) use CAESAR II\'s axes, Y up, by default, and the axes are configurable (vertical Y or Z, the shell axis, the 0° direction).',
   '2026-11-29: stage B (the empirical solver on the canvas) starts with B1, one report for the whole vessel; each later step on your go-ahead.',
   '2026-11-29: stage B3 shows a stress map between the 8 WRC 537 points, clearly labelled as the app\'s estimate, not WRC 537.',
+  '2026-11-29: interpolated γ (PL-07, decision 12): linear in γ stays the default, with log γ selectable. It was conservative at every point the FE sweep tested; log γ would lower some stresses by up to 15% on in-house FE evidence alone, with γ 50–100 at β 0.2–0.3 untested.',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {
