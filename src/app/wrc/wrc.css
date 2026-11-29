@@ -92,6 +92,7 @@
 /* Canvas A4: attachments flagged by the layout checks, and the list of what was found. */
 .wrc__atts button[data-flag="close"] { border-color: var(--ui-warn); }
 .wrc__atts button[data-flag="bad"] { border-color: var(--ui-bad); }
+.wrc__atts button[data-flag="fe"] { border-color: var(--ui-accent); border-style: dashed; }
 .wrc__attflag { font-style: normal; font-size: 12px; margin-left: 4px; }
 .wrc__atts button[data-flag="close"] .wrc__attflag { color: var(--ui-warn-text); }
 .wrc__atts button[data-flag="bad"] .wrc__attflag { color: var(--ui-bad-text); }
@@ -100,6 +101,17 @@
 .wrc__vcheck > span { display: inline-block; width: 1.2em; font-weight: 700; }
 .wrc__vcheck--bad > span { color: var(--ui-bad-text); }
 .wrc__vcheck--close > span { color: var(--ui-warn-text); }
+.wrc__vcheck--fe > span { color: var(--ui-accent); }
+/* Stage B2: the method for each attachment, in the table. */
+.wrc__method { white-space: nowrap; }
+/* The cell holds its screen-reader sentence, so that sentence cannot widen the page past the table's scroll box. */
+.wrc__vessel td[data-col="method"] { position: relative; }
+.wrc__method--warn { color: var(--ui-warn-text); }
+.wrc__method--fe { color: var(--ui-accent); }
+.wrc__method--bad { color: var(--ui-bad-text); }
+.wrc__vessel td[data-col="method"] small { display: block; color: var(--wrc-muted); font-size: 11px; max-width: 26ch; white-space: normal; }
+.vunroll__att.is-fe .vunroll__foot, .vunroll__att.is-fe .vunroll__pad { stroke: var(--ui-accent, #4c8dff); stroke-width: 2.4; stroke-dasharray: 5 3; }
+.vunroll__att.is-fe .vunroll__name { fill: var(--ui-accent, #4c8dff); }
 .wrc__vcheck--ok > span { color: var(--ui-ok-text); }
 .wrc__vcheck--note, .wrc__vcheck--ok { color: var(--wrc-muted); }
 .wrc__warn { color: var(--ui-warn-text); font-weight: 600; }

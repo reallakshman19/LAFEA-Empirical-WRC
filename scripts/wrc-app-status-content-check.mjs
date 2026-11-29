@@ -42,6 +42,8 @@ assert.match(canvas.text, /CAESAR II with Y up by default; the vertical axis, th
 assert.match(canvas.text, /other orientations have not been checked against a piping program/u, 'the page does not claim more checking than the one CAESAR II case');
 assert.doesNotMatch(canvas.text, /Still to come/u, 'nothing of stage A is listed as to come');
 assert.match(canvas.text, /B1: one report for the whole vessel/u, 'stage B1 is done');
+assert.match(canvas.text, /B2: each attachment's method and why/u, 'stage B2 is done');
+assert.match(canvas.text, /FE only for a lug WRC 537 refuses only for limits the shell FE model has not got/u, 'FE only is named for what it is');
 assert.ok(OPEN_DECISIONS.some((d) => /B3/u.test(d) && /estimate/u.test(d)), 'the stress-map question is on the page');
 assert.ok(DECISIONS_MADE.some((d) => /starts with B1/u.test(d)), 'and B1 recorded as started');
 assert.ok(!OPEN_DECISIONS.some((d) => /spacing|vessel axes/iu.test(d)), 'the spacing and axes decisions are no longer open');
