@@ -66,6 +66,11 @@
 .wrc__row em, .wrc__loads em { color: var(--wrc-muted); font-style: normal; font-size: 12px; }
 .wrc__row small, .wrc__loads small { color: var(--wrc-muted); }
 .wrc__units { display: flex; gap: 12px; margin: 2px 0 6px; color: var(--wrc-muted); }
+/* Canvas A5: loads entered in global axes. */
+.wrc__global { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-lg); }
+.wrc__axes { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--wrc-muted); }
+.wrc__frame { margin: 4px 0; font-size: 12px; color: var(--wrc-muted); }
+.wrc__loads input[readonly] { background: transparent; border-style: dashed; }
 .wrc__loads label { display: grid; grid-template-columns: 1fr 130px 44px; gap: 8px; align-items: center; margin: 4px 0; }
 .wrc__help { color: var(--wrc-muted); font-size: 12px; margin: 6px 0 0; }
 /* Help under each input (PL-06 part 2). "Help text" in the bar hides it; screen readers still get it. */

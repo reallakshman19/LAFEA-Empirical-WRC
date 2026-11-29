@@ -10,8 +10,23 @@ import {
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
-import { feFieldIn, lengthText, stressText, unitSystem } from './wrc-units.js';
+import { feFieldIn, lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 import { buildVesselSketchHtml } from './vessel-sketch.js';
+import { CHECKED_TEXT, CONVERSION_TEXT, GLOBAL_KEYS, FORCE_KEYS, axesText, cleanAxes, cosineText, frameAt } from './vessel-axes.js';
+
+/** Canvas A5: the loads as entered in global axes, the axes, and how they were converted. */
+function globalLoadsSection(global, i, name) {
+  const f = frameAt(global.axes, global.angle);
+  const rows = global.cases.map((c) => `<tr><td>${esc(c.name)}</td>${c.global
+    ? GLOBAL_KEYS.map((k) => `<td class="n">${esc(roundSig(Number(c.global[k] ?? 0), 10))}</td>`).join('')
+    : `<td colspan="6">entered in WRC 537 axes</td>`}</tr>`).join('');
+  return `<h3>Loads as entered, in global axes</h3>
+<table data-role="report-global">
+<tr><th>Case</th>${GLOBAL_KEYS.map((k) => `<th class="n">${k} (${esc(FORCE_KEYS.includes(k) ? i.forceUnit : i.momentUnit)})</th>`).join('')}</tr>
+${rows}
+</table>
+<div class="muted" data-role="report-axes">Global axes: ${esc(axesText(cleanAxes(global.axes)))}. Direction cosines: shell axis ${cosineText(f.L)}, ${esc(name || 'attachment')} ${cosineText(f.n)}. Converted to the WRC 537 loads above by ${esc(CONVERSION_TEXT)}. ${esc(CHECKED_TEXT)}</div>`;
+}
 
 // The report is written in the case's display units (SI or US customary; wrc-units.js). Results are in
 // mm and MPa; L() and S() convert and format them. `u` is set at the start of buildWrcReportHtml.
@@ -204,9 +219,10 @@ ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</
 <h2>2. Load cases at the attachment (WRC 537 axes)</h2>
 <table>
 <tr><th>Case</th>${LOAD_KEYS.map((k) => `<th class="n">${k} (${esc(['P', 'Vc', 'Vl'].includes(k) ? i.forceUnit : i.momentUnit)})</th>`).join('')}</tr>
-${batch.cases.map((c) => `<tr><td>${esc(c.name)}</td>${LOAD_KEYS.map((k) => `<td class="n">${esc(c.result.input.loads?.[k] ?? 0)}</td>`).join('')}</tr>`).join('')}
+${batch.cases.map((c) => `<tr><td>${esc(c.name)}</td>${LOAD_KEYS.map((k) => `<td class="n">${esc(roundSig(Number(c.result.input.loads?.[k] ?? 0), 10))}</td>`).join('')}</tr>`).join('')}
 </table>
 <div class="muted">Signs follow the WRC 537 Figure 2 convention. This is the same convention CAESAR II uses for WRC input, confirmed against a CAESAR II benchmark.${padded ? ' The same loads are applied at both locations.' : ''}</div>
+${vessel?.global ? globalLoadsSection(vessel.global, i, vessel.name) : ''}
 
 ${multi ? `<h2>3. Envelope of load cases</h2>
 <table><tr><th>Case</th><th class="n">Governing SI (${u.stress})</th><th>Point</th>${padded ? '<th>Location</th>' : ''}${allowable ? '<th class="n">Worst ratio</th>' : ''}</tr>

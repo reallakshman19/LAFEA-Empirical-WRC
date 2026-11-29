@@ -11,6 +11,7 @@
  */
 import { DEFAULT_CASE, EXAMPLE_CASES, calculateWrc537Cases } from './wrc-calc.js';
 import { UNIT_SYSTEMS, convertCaseUnits } from './wrc-units.js';
+import { cleanAxes, cleanGlobal, withGlobalLoads } from './vessel-axes.js';
 
 export const VESSEL_SCHEMA = 'lafea-emp-app/vessel/v1';
 export const CASE_SCHEMA = 'lafea-emp-app/wrc537-case/v1';
@@ -20,7 +21,7 @@ export const MAX_ATTACHMENTS = 20;
 /** Inputs one shell shares. Everything else in a case belongs to its attachment. */
 export const SHELL_KEYS = Object.freeze([
   'title', 'units', 'shellOutsideDiameter', 'shellThickness', 'corrosionAllowance', 'cylinderLength',
-  'designPressure', 'allowableS', 'allowableSps', 'bendingClass', 'coordinate',
+  'designPressure', 'allowableS', 'allowableSps', 'bendingClass', 'coordinate', 'axes',
 ]);
 const SHELL = new Set(SHELL_KEYS);
 
@@ -35,14 +36,17 @@ export function normalizeCase(c) {
   merged.loadCases = cases.slice(0, MAX_CASES).map((x, i) => ({
     name: String(x.name || `Case ${i + 1}`).slice(0, 60),
     loads: Object.fromEntries(Object.keys(DEFAULT_CASE.loads).map((k) => [k, Number(x.loads?.[k] ?? 0) || 0])),
+    // Canvas A5: a case entered in global axes keeps those; its WRC loads are worked out from them.
+    ...(x.global && typeof x.global === 'object' ? { global: cleanGlobal(x.global) } : {}),
   }));
   merged.activeCase = Number.isInteger(src.activeCase) && src.activeCase >= 0 && src.activeCase < merged.loadCases.length ? src.activeCase : 0;
   delete merged.loads;
   merged.attachmentName = cleanName(src.attachmentName) || 'N1';
   merged.attachmentAngle = cleanAngle(src.attachmentAngle);
+  merged.axes = cleanAxes(src.axes);
   // Cases saved before units existed are SI. Load units from the other system (an edited file) are converted.
   merged.units = UNIT_SYSTEMS[merged.units] ? merged.units : 'SI';
-  return convertCaseUnits(merged, merged.units);
+  return withGlobalLoads(convertCaseUnits(merged, merged.units));
 }
 
 /** Degrees around the shell, clockwise from the top seen from the end where the station is measured: 0 ≤ a < 360. */
@@ -67,9 +71,9 @@ export function vesselFromCase(c) {
   return { shell, attachments: [attachment], active: 0 };
 }
 
-/** Attachment `i` as the calculator's case, in the vessel's units. */
+/** Attachment `i` as the calculator's case, in the vessel's units, with loads entered in global axes converted. */
 export function caseFor(vessel, i = vessel.active) {
-  return convertCaseUnits({ ...clone(vessel.shell), ...clone(vessel.attachments[i]) }, vessel.shell.units);
+  return withGlobalLoads(convertCaseUnits({ ...clone(vessel.shell), ...clone(vessel.attachments[i]) }, vessel.shell.units));
 }
 
 /** The vessel with attachment `i` replaced by case `c`; the shell part of `c` becomes the shell for all. */
@@ -159,6 +163,27 @@ export const EXAMPLE_VESSELS = Object.freeze({
       Object.freeze({ attachmentName: 'N2', attachmentAngle: 90, attachmentType: 'ROUND', attachmentOutsideDiameter: 168.3, attachmentStation: 2400,
         forceUnit: 'N', momentUnit: 'N·m', loadCases: [{ name: 'Operating', loads: { P: -1500, Vc: 400, Vl: -600, Mc: 900, Ml: -1200, Mt: 500 } }] }),
       Object.freeze({ ...EXAMPLE_CASES.LUG_200X100, attachmentName: 'L1', attachmentAngle: 180, attachmentStation: 3000, title: undefined }),
+    ]),
+    active: 0,
+  }),
+  /**
+   * Canvas A5 check case: the CAESAR II γ = 48 nozzle (docs/emp1, pages 25–29) with its three load cases
+   * entered as the global loads CAESAR II imported. A vertical vessel along +Y, the nozzle along +X. The
+   * converted loads are the WRC loads CAESAR II printed; the sustained case is the CAESAR_GAMMA48 example.
+   */
+  CAESAR_GLOBAL: Object.freeze({
+    shell: Object.freeze({
+      ...splitCase(normalizeCase(EXAMPLE_CASES.CAESAR_GAMMA48)).shell,
+      title: 'CAESAR II check case, loads in global axes (vertical vessel, Y up)',
+      axes: Object.freeze({ up: 'Y', axis: '+Y', zero: '+X' }),
+    }),
+    attachments: Object.freeze([
+      Object.freeze({ ...splitCase(normalizeCase(EXAMPLE_CASES.CAESAR_GAMMA48)).attachment, attachmentName: 'N1', attachmentAngle: 0, momentUnit: 'N·m',
+        loadCases: [
+          { name: 'Sustained', global: { Fx: -161, Fy: -2109, Fz: 53, Mx: 775, My: -121, Mz: -33 } },
+          { name: 'Expansion', global: { Fx: 1085, Fy: -1636, Fz: -4936, Mx: -8657, My: -3933, Mz: -3031 } },
+          { name: 'Occasional', global: { Fx: 1162, Fy: -330, Fz: -107, Mx: 416, My: 1175, Mz: -1486 } },
+        ] }),
     ]),
     active: 0,
   }),

@@ -208,7 +208,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   not visited since a units switch still hold their old load units in the stored vessel. That is fine: loads
   are stored with their units.
 - **Each attachment is checked on its own** (`checkVessel`). Do not combine attachments' stresses: WRC 537
-  does not cover it. The angle around the shell is for the drawing only until A5.
+  does not cover it. The angle around the shell is for the drawing, and since A5 for converting loads
+  entered in global axes (§3.3i).
 - **Storage:** `lafea-emp-app/wrc-vessel`; the old `lafea-emp-app/wrc-case` is read only when there is no vessel
   yet. `normalizeCase` moved from the panel into `vessel-model.js`.
 - **Click targets:** attachment buttons use `data-attachment`, load cases `data-case`; the click handler
@@ -265,6 +266,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   layout is still coloured. `buildUnrolledHtml(…, { flags })` adds `is-close`/`is-bad` and `data-flag`; without
   flags its markup is unchanged.
 - **Report:** `vessel.spacing` is HTML from `spacingSentence` (names escaped there).
+
+### 3.3i Canvas step A5: loads in global axes (`src/app/wrc/vessel-axes.js`)
+
+- **Owner decision 10:** CAESAR II's axes, Y up, by default, and configurable. `axes` = { up: 'Y' | 'Z', axis:
+  '±X' | '±Y' | '±Z' (the shell axis from the station end), zero: the 0° direction, at right angles to `axis` }.
+  It is a shell key (`SHELL_KEYS`), so every attachment shares it. `cleanAxes` fixes a bad value; `withUp`
+  swaps the up axis keeping a vertical vessel vertical and a top 0° on top.
+- **Data:** a load case entered in global axes has `global` { Fx Fy Fz Mx My Mz } beside `loads`, in the
+  attachment's force and moment units (`convertCaseUnits` converts both). `loads` is always the WRC loads the
+  calculator takes; `withGlobalLoads` recomputes it from `global`, the axes and the angle. `caseFor`,
+  `normalizeCase` and the panel's `sync()` call it, so moving an attachment or changing the axes converts again.
+  The WRC 537 core is not touched.
+- **The rule** (`toWrcLoads`): P = F·n, Vc = −F·c, Vl = F·L, Mc = −M·L, Ml = −M·c, Mt = −M·n, with c = n × L. It
+  reproduces CAESAR II's printed WRC loads exactly on the docs/emp1 check case (vessel +Y, nozzle +X; SUS, EXP,
+  OCC), which is the `CAESAR_GLOBAL` example vessel. Only that orientation is checked against a piping program;
+  every text that states the rule says so. Do not add pressure thrust silently.
+- **Panel:** the "Loads entered in" select (`data-act="loadAxes"`) is per load case; switching to global fills
+  `global` from the current loads with `toGlobalLoads`, so nothing changes physically. In global mode the WRC
+  boxes are read-only and show the conversion (`renderGlobal`). The axes selects are `data-axes`, handled in the
+  `change` listener before the other inputs.
+- **Drawings** still show every shell lying down with 0° at the top, even a vertical one; the frame line says so.
 
 ### 3.4 CI and Pages
 
