@@ -11,6 +11,7 @@ import { checkVessel } from './vessel-model.js';
 import { gapLabel, ruleText, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { buildUnrolledHtml, unrolledLayout } from './vessel-unrolled.js';
 import { usesGlobal } from './vessel-axes.js';
+import { stressMap, stressMapNote } from './vessel-stressmap.js';
 import { REPORT_STYLE, SIGN_HTML, attachmentReportParts, generatedLine, limitationsHtml, reportDocument } from './wrc-report.js';
 import { lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 
@@ -31,6 +32,12 @@ const UNROLLED_PRINT_STYLE = `
   .vunroll__name{font-size:11px;fill:#111;font-weight:600} .vunroll__att.is-close .vunroll__name{fill:#b06a00} .vunroll__att.is-bad .vunroll__name{fill:#b3261e}
   .vunroll__att.is-fe .vunroll__foot,.vunroll__att.is-fe .vunroll__pad{stroke:#2f5fb3;stroke-width:2.4;stroke-dasharray:5 3} .vunroll__att.is-fe .vunroll__name{fill:#2f5fb3}
   .vunroll__caption{color:#555;margin-top:4px} .warn{color:#b06a00;font-weight:600} .fe{color:#2f5fb3;font-weight:600} td small{color:#555}
+  .vmap__b1{fill:#b7d3f6;background:#b7d3f6} .vmap__b2{fill:#86b6ef;background:#86b6ef} .vmap__b3{fill:#5598e7;background:#5598e7}
+  .vmap__b4{fill:#2a78d6;background:#2a78d6} .vmap__b5{fill:#1c5cab;background:#1c5cab} .vmap__b6{fill:#104281;background:#104281} .vmap__b7{fill:#0d366b;background:#0d366b}
+  .vmap__b0{background:#fff;border:1px solid #999} .vmap__legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px;color:#444}
+  .vmap__legend b{flex-basis:100%;color:#111} .vmap__key{display:inline-flex;align-items:center;gap:4px} .vmap__sw{display:inline-block;width:12px;height:12px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .vunroll__svg--map .vunroll__surface{fill:#fff} .vunroll__svg--map .vunroll__foot{fill:#fff;fill-opacity:1;stroke:#222} .vunroll__svg--map .vunroll__grid{stroke-opacity:.2}
+  .vunroll__svg--map .vunroll__name{paint-order:stroke;stroke:#fff;stroke-width:3px} .vmap rect{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .att{break-before:page} @media screen{.att{border-top:3px double #999;margin-top:28px}}
 `;
 
@@ -123,10 +130,12 @@ ${messages.length ? `<h3>Checks on the layout</h3>
 <ul data-role="vessel-report-checks">${messages.map((m) => `<li class="${{ bad: 'fail', close: 'warn', fe: 'fe' }[m.level] ?? ''}">${esc(m.text)}</li>`).join('')}</ul>` : ''}
 <div class="muted">Method: read from the calculator's own result for each attachment. WRC 537 round (Table 5) for nozzles and trunnions, WRC 537 rectangular (§4.2.2, Tables 6–8) for lugs; FE only where WRC 537 refuses a lug only for limits the shell FE model does not have (run it in the form); not calculated otherwise, with the reason.</div>`;
 
-  // 3. The layout.
+  // 3. The layout, with the estimated stress map (stage B3).
+  const plan = unrolledLayout(cases);
+  const map = stressMap(cases, check.rows.map((r) => r.batch), plan);
   const layout = `<h2>3. Layout</h2>
-<div class="layout">${buildUnrolledHtml(cases, -1, { layout: unrolledLayout(cases), flags: checks.flags, methods: checks.methods, interactive: false })}</div>
-<div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
+<div class="layout">${buildUnrolledHtml(cases, -1, { layout: plan, flags: checks.flags, methods: checks.methods, interactive: false, map, mapNote: map ? stressMapNote(map, u) : '' })}</div>
+<div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${map ? ' The blue shading is the estimated stress map described under the drawing: an estimate by this app, not a WRC 537 result.' : ''}${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
 
   // 4…: each attachment's full report.
   const limitations = new Set();
@@ -147,6 +156,7 @@ ${messages.length ? `<h3>Checks on the layout</h3>
 
   const all = [
     'Each attachment is checked on its own. WRC 537 does not cover two attachments close together, so their stresses are not combined; the spacing warning is this app\'s rule, not WRC 537\'s.',
+    ...(map ? ['The stress map in the layout is this app\'s estimate between the eight WRC 537 points, not a WRC 537 result and not a shell maximum: the stresses to rely on are the eight points in each attachment\'s section.'] : []),
     ...limitations,
   ];
   const content = `<h1>WRC 537 local stress, whole vessel: ${esc(title)}</h1>

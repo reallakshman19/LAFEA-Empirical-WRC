@@ -976,6 +976,31 @@ Checks:
   table, button, list, drawing and report, and back;
 - `scripts/wrc-app-status-content-check.mjs`: B2 done, FE only named for what it is.
 
+**2026-11-29: stage B, step B3, the estimated stress map.** Owner decision 11: show a map between the 8 WRC 537
+points, labelled as the app's estimate. Nothing in the calculation changes.
+- `src/app/wrc/vessel-stressmap.js`:
+  - at an attachment's edge (the pad edge where fitted): cos²ψ·SI(A, B) + sin²ψ·SI(C, D), with the larger of A
+    and B and of C and D, on either surface, over every load case. A/B and C/D are not placed on a side (the app
+    does not define which end A is), so the estimate is symmetric about the attachment. Its peak equals the
+    governing SI;
+  - away from the edge: decays as exp(−d/√(Rm·T)) to the bare shell's pressure membrane intensity; d is the edge
+    gap on the shell laid flat, as the A4 spacing rule measures it (2.5·√(Rm·T) leaves 8% of the excess);
+  - several attachments: the larger estimate, never the sum; none for attachments not calculated, FE only or
+    without a position along.
+- Drawn on the unrolled view under the grid and attachments, in 7 bands of the reference sequential blue ramp
+  (below an eighth of the scale is bare shell), as row runs of 3 px cells; a legend in the case's units and the
+  caption. On by default; "Stress map" hides it. The vessel report draws it in print colours, with a note in the
+  layout and a line in the limitations.
+
+Checks:
+- new `scripts/wrc-vessel-stressmap-check.mjs` (in `check:all`, 7 checks): the edge equals the WRC 537 values and
+  the peak the governing SI; the cos² blend, symmetry and the 0°/360° wrap; exp decay to p·Rm/T; no value inside a
+  footprint and the pad edge as the start; the larger, not the sum, where zones meet; no map where nothing is
+  calculated; the drawing, legend, caption and report, with no result changed;
+- new `e2e/wrc-vessel-stressmap.spec.js` (1 test): drawn and labelled, follows a moved attachment and US units,
+  hides and returns, and is in the vessel report;
+- `scripts/wrc-app-status-content-check.mjs`: B3 done and not claimed as WRC 537, decision 11 made.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

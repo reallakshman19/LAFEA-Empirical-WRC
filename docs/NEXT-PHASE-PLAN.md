@@ -162,8 +162,8 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 10. **Vessel axes for loads (A5):** *decided 2026-11-29: CAESAR II's global axes, Y up, by default, and
     configurable* (the vertical axis Y or Z, the shell axis, the 0° direction). The check case is the CAESAR II
     nozzle already in `docs/emp1` (global loads and CAESAR II's converted WRC loads, three load cases).
-11. **Stress map (stage B3):** WRC 537 gives stresses at 8 points only. Show a map between them, labelled as the
-    app's estimate, or keep the drawing to the 8 points?
+11. **Stress map (stage B3):** *decided 2026-11-29: show a map between the 8 points, labelled as the app's
+    estimate.* WRC 537 gives stresses at 8 points only.
 
 ## Suggested start
 
@@ -172,8 +172,8 @@ done: parts 1 and 2 on 2026-11-27 and part 3 on 2026-11-28 (decision 6: keep the
 Canvas steps A1 (the sketch), A2 (several attachments), A3 (moving them on the unrolled shell), A4 (warnings on
 the layout) and A6 (the 3-D preview) were done on 2026-11-28, and A5 (loads in global axes, decision 10) on
 2026-11-29, which completes the canvas steps of stage A. Stage B (the empirical solver on the canvas) started on
-2026-11-29 with B1, one report for the whole vessel, and B2, the method per attachment (both done). B3 (a stress
-map between the 8 points) needs decision 11, and B4 (probe readout, overlapping zones) follows B3. PL-02 and PL-05
+2026-11-29 with B1, one report for the whole vessel, B2, the method per attachment, and B3, the stress map
+labelled as an estimate (decision 11); all done. B4 (probe readout, overlapping zones) is next and needs nothing. PL-02 and PL-05
 start as soon as your runs or your standard arrive.
 
 ### Stage B plan (2026-11-29)
@@ -182,5 +182,5 @@ start as soon as your runs or your standard arrive.
 |---|---|---|---|
 | B1 | **One report for the whole vessel:** the shell, a summary of every attachment's governing result, the checks on the layout, the unrolled layout, then each attachment's full calculation. **Done 2026-11-29** | M | nothing |
 | B2 | **Method per attachment, with the reason**, in the table and on the drawing: WRC 537 round, WRC 537 rectangular, FE only, or not calculated and why. **Done 2026-11-29**, also in the vessel report | S | nothing |
-| B3 | **Stress map around each attachment** on the unrolled view, from the 8 WRC points and the decay length √(Rm·T) | M | decision 11 |
+| B3 | **Stress map around each attachment** on the unrolled view, from the 8 WRC points and the decay length √(Rm·T). **Done 2026-11-29**: labelled as the app's estimate (decision 11), the larger where zones meet, also in the vessel report | M | decision 11 |
 | B4 | **Probe readout** (estimated stress, nearest attachment, governing case) and a warning where two zones overlap | S–M | B3 |

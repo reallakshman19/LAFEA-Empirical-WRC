@@ -316,6 +316,23 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   (Method column, `.fe` colour, `is-fe` on the layout) and the unrolled view (`methods` option: `data-method`, a
   `<title>` tooltip and the label in `aria-label`). Without `methods` the view is unchanged.
 
+### 3.3l Stage B3: the estimated stress map (`src/app/wrc/vessel-stressmap.js`)
+
+- **Owner decision 11: an estimate, labelled as one.** Every place the map shows (the legend, the caption
+  `MAP_CAPTION`, the vessel report's layout note and limitations) says it is the app's estimate, not WRC 537. Keep
+  that wording with the map; the stresses to rely on are still the eight points.
+- **Model:** `attachmentField` takes the attachment's footprint (the pad where fitted, from `footprint` in
+  vessel-checks), the largest A/B and C/D stress intensity over every calculated case at the pad edge (or the
+  attachment), the bare shell's pressure membrane intensity, Rm and √(Rm·T). `fieldAt` blends by cos²ψ and decays
+  as exp(−gap/√(Rm·T)); `null` inside the footprint. An attachment with any refused load case, FE only, or no
+  position along has no field.
+- **Drawing:** `stressMap(cases, batches, layout)` samples 3 px cells of the unrolled layout, takes the largest
+  field (never a sum), puts it in 7 bands of max/8 (below max/8 is bare shell) and merges each row into runs, so the
+  SVG stays small (about 100 rects on the worked vessel). `buildUnrolledHtml(…, { map, mapNote })` draws it under
+  the grid and attachments, and footprints become plain holes (`vunroll__svg--map`). Colours are the reference
+  sequential blue ramp: darkest step lowest on the dark screen (`wrc.css`), lightest lowest in the report.
+- **Panel:** `mapOn` (checkbox `data-act="mapToggle"`), recomputed in `renderCanvas()` on every change and move.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
