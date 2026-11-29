@@ -47,6 +47,8 @@ assert.match(canvas.text, /FE only for a lug WRC 537 refuses only for limits the
 assert.match(canvas.text, /B3: a stress map on the unrolled shell, labelled as the app's estimate, not WRC 537/u, 'B3 is done and not claimed as WRC 537');
 assert.match(canvas.text, /where zones meet it shows the larger, never the sum/u, 'and nothing is combined');
 assert.ok(!OPEN_DECISIONS.some((d) => /B3/u.test(d)), 'the stress-map question is no longer open');
+assert.match(canvas.text, /B4: point at the shell \(or tap it\) to read the estimate there/u, 'B4 is done');
+assert.match(canvas.text, /where two attachments' zones overlap the map is hatched and the pair is listed, as WRC 537 does not cover it/u, 'overlaps named as outside WRC 537');
 assert.ok(DECISIONS_MADE.some((d) => /stage B3 shows a stress map/u.test(d)), 'and is recorded as made');
 assert.ok(DECISIONS_MADE.some((d) => /starts with B1/u.test(d)), 'and B1 recorded as started');
 assert.ok(!OPEN_DECISIONS.some((d) => /spacing|vessel axes/iu.test(d)), 'the spacing and axes decisions are no longer open');

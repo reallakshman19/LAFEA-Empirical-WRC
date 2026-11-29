@@ -131,6 +131,11 @@ export function buildUnrolledHtml(cases, active, {
   // Stage B3: the estimated stress map, under the grid and the attachments. A picture: the legend says what it is.
   if (map?.runs?.length) {
     out.push(`<g class="vmap" data-role="stress-map" clip-path="url(#vunroll-clip)" aria-hidden="true">${map.runs.map((c) => `<rect class="vmap__b${c.band}" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
+    // Stage B4: where two attachments' zones overlap, hatched over the shading.
+    if (map.overlapRuns?.length) {
+      out.push(`<defs><pattern id="vmap-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="vmap__hatch" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>`);
+      out.push(`<g class="vmap__overlap" data-role="stress-map-overlap" clip-path="url(#vunroll-clip)" aria-hidden="true">${map.overlapRuns.map((c) => `<rect fill="url(#vmap-hatch)" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
+    }
   }
 
   // Grid: every step along (when at least 5 px apart), every 15° around; labels where they fit.

@@ -1001,6 +1001,29 @@ Checks:
   hides and returns, and is in the vessel report;
 - `scripts/wrc-app-status-content-check.mjs`: B3 done and not claimed as WRC 537, decision 11 made.
 
+**2026-11-29: stage B, step B4, the probe and overlapping zones.** Nothing in the calculation changes.
+- `vessel-stressmap.js`:
+  - an attachment's zone is where its estimate is at least one band of the map (an eighth of the scale above the
+    far field) above the far field; cells where two zones meet are drawn hatched and the pair is listed:
+    "their estimated stress zones overlap … WRC 537 does not cover this; each is checked on its own and nothing is
+    added." The list item is in the panel's checks (≈) and in the vessel report;
+  - `probeAt` reads the map at a point: inside a footprint (pointing to the 8 WRC points), or the estimate, the
+    attachment it comes from, the gap to that edge, and the zones covering the point; outside every zone no
+    attachment is named.
+- Panel: a line under the unrolled drawing follows the pointer (or a tap) and says, for example, "estimated
+  107.8 MPa, from L1, 15 mm from its edge (its WRC 537 governing value: 153.38 MPa at Au, Case 1). Zones of N2 and
+  L1 overlap here …". With the map hidden it asks for it, and the overlap stays listed.
+
+Checks:
+- new `scripts/wrc-vessel-probe-check.mjs` (in `check:all`, 4 checks): no overlap as given; N2 next to L1 overlaps,
+  each overlap cell in both zones, hatched and keyed; the probe inside, at an edge (the WRC 537 value), between
+  two zones and outside every zone, agreeing with `fieldAt`; the messages and report, no result changed;
+- new `e2e/wrc-vessel-probe.spec.js` (1 test): the probe with the mouse, the hatching and listed overlap, the map
+  hidden, and moved apart again;
+- `scripts/wrc-vessel-report-check.mjs` and `e2e/wrc-vessel-checks.spec.js`: the checks list now also carries the
+  overlap after the spacing warning;
+- `scripts/wrc-app-status-content-check.mjs`: B4 done, overlaps named as outside WRC 537.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

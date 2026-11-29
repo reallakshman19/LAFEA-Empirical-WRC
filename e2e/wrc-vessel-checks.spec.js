@@ -25,8 +25,9 @@ test('attachments too close or not calculated are flagged on the layout, the but
   await atts.nth(1).click();
   await calc.locator('[data-k="attachmentStation"]').fill('2850');
   await calc.locator('[data-k="attachmentAngle"]').fill('170');
-  await expect(list.locator('li')).toHaveText(['! N2 and L1 are 10 mm apart edge to edge, under 2.5·√(Rm·T) = 236 mm.']);
-  await expect(list.locator('li')).toHaveAttribute('data-level', 'close');
+  // Stage B4 adds the overlap of their estimated stress zones after it.
+  await expect(list.locator('li')).toHaveText(['! N2 and L1 are 10 mm apart edge to edge, under 2.5·√(Rm·T) = 236 mm.', /^≈ N2 and L1: their estimated stress zones overlap/u]);
+  await expect(list.locator('li').first()).toHaveAttribute('data-level', 'close');
   await expect(calc.locator('[data-slot="vesselChecks"]')).toContainText('WRC 537 has no rule for attachments close together');
   await expect(atts.nth(1)).toHaveAttribute('data-flag', 'close');
   await expect(atts.nth(2)).toContainText('too close');
