@@ -889,6 +889,43 @@ Checks:
 - `scripts/wrc-app-status-content-check.mjs`: A4 done, the rule named as the app's and only a warning, A5 still
   to come, and decision 9 moved from open to made.
 
+**2026-11-29: canvas step A5, loads in global axes.** Owner decision 10: CAESAR II's global axes, Y up, by
+default, and configurable. The WRC 537 core does not change: it still takes WRC loads.
+- `src/app/wrc/vessel-axes.js`:
+  - the axes are shared by the shell: the vertical axis (Y or Z), the shell axis (±X, ±Y, ±Z from the station
+    end) and the 0° direction, at right angles to the shell axis. The default is a horizontal vessel along +X,
+    0° at the top (+Y). At angle θ, clockwise looking from the station end, the attachment points along
+    n = cos θ·zero + sin θ·(axis × zero);
+  - the conversion is P = F·n, Vc = −F·c, Vl = F·L, Mc = −M·L, Ml = −M·c, Mt = −M·n, with c = n × L. It gives
+    exactly the WRC loads CAESAR II printed on the check case in `docs/emp1` (vessel along +Y, nozzle along +X)
+    for all three load cases. It uses only n and L, so it does not depend on how the vessel sits in the global
+    axes; but only that orientation has been checked against a piping program, and the texts say so. Pressure
+    thrust is not added.
+- Model: `axes` is a shell key; a load case may carry `global` { Fx … Mz } beside `loads`, in its force and moment
+  units. `caseFor`, `normalizeCase` and the panel's `sync()` recompute `loads` from it, so the WRC loads follow
+  the attachment when it moves and when the axes change. Unit switches convert both. Files keep both.
+- Panel: a "Loads entered in" choice per load case (WRC 537 axes, or global axes, converted). Switching keeps
+  the physical loads. In global mode the axes, the direction cosines (as CAESAR II shows them) and six global
+  boxes appear, and the WRC boxes are read-only and show the result. A new example vessel, "Check case: CAESAR
+  II loads in global axes", holds the check case's three load cases as CAESAR II imported them.
+- Report: the loads as entered, the axes, the direction cosines and the conversion, under the WRC load table.
+- The drawings still show every shell lying down, with 0° at the top.
+
+Checks:
+- new `scripts/wrc-vessel-axes-check.mjs` (in `check:all`, 7 checks):
+  - CAESAR II's numbers exactly, three load cases;
+  - the same nozzle at 90° from another 0° direction, and the whole set-up turned to Z up, give the same loads;
+  - hand cases on a horizontal vessel: the top, side and bottom nozzles;
+  - WRC → global → WRC every 15° on three set-ups;
+  - the axes' defaults and repairs, and Y ↔ Z up;
+  - the model: the check vessel's sustained case gives the γ = 48 example's stresses; moving, units and files;
+  - the report;
+- new `e2e/wrc-vessel-axes.spec.js` (2 tests): the check vessel shows CAESAR II's WRC loads read-only, follows a
+  quarter turn and a typed global load, and the report lists it all; a case switched to global axes keeps its
+  loads, Z up keeps the vessel horizontal, and switching back makes the boxes editable again;
+- `scripts/wrc-app-status-content-check.mjs`: A5 done, CAESAR II with Y up and configurable, checked on one
+  CAESAR II case only, nothing of stage A left to come, and decision 10 moved from open to made.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

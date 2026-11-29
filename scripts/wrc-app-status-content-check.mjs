@@ -3,9 +3,10 @@
  *  - every entry has its required fields, a unique id and a known severity, size or state;
  *  - facts the page states match their sources: the tabulated γ rows, the KNOWN-check count in
  *    scripts/known-upstream-failures.json, and the PV Elite WRC 297 ratios recorded in docs;
- *  - the universal canvas is "partial" (steps A1–A4 and A6: the sketch, several attachments, moving them on
- *    an unrolled view, warnings on the layout, a 3-D preview) and the page does not claim more: sizes and loads
- *    are typed, the spacing rule is the app's and only a warning, A5 is still to come.
+ *  - the universal canvas is "partial" (steps A1–A6: the sketch, several attachments, moving them on an
+ *    unrolled view, warnings on the layout, loads in global axes, a 3-D preview) and the page does not claim
+ *    more: sizes and loads are typed, the spacing rule is the app's and only a warning, and the global-axes
+ *    conversion is checked against one CAESAR II case only.
  * The file name contains "wrc" so check:all picks it up.
  */
 import assert from 'node:assert/strict';
@@ -36,10 +37,13 @@ assert.match(canvas.text, /A6: a 3-D preview of the vessel, view only/u, 'the 3-
 assert.match(canvas.text, /A4: warnings on the layout/u, 'A4 is done');
 assert.match(canvas.text, /2\.5·√\(Rm·T\)[^.]*amber\. The spacing rule is the app's \(WRC 537 has none\); it is a warning only/u,
   'the spacing rule is named, is not claimed for WRC 537, and is only a warning');
-assert.match(canvas.text, /Still to come: loads in vessel axes \(A5/u, 'A5 named as still to come');
-assert.doesNotMatch(canvas.text.slice(canvas.text.indexOf('Still to come')), /A4|A6/u, 'A4 and A6 no longer listed as to come');
-assert.ok(!OPEN_DECISIONS.some((d) => /spacing/iu.test(d)), 'the spacing decision is no longer open');
-assert.ok(DECISIONS_MADE.some((d) => /2\.5·√\(Rm·T\)/u.test(d)), 'and is recorded as made');
+assert.match(canvas.text, /A5: a load case can be entered in global axes/u, 'A5 is done');
+assert.match(canvas.text, /CAESAR II with Y up by default; the vertical axis, the shell axis and the 0° direction are settings/u, 'decision 10: CAESAR II, Y up, configurable');
+assert.match(canvas.text, /other orientations have not been checked against a piping program/u, 'the page does not claim more checking than the one CAESAR II case');
+assert.doesNotMatch(canvas.text, /Still to come/u, 'nothing of stage A is listed as to come');
+assert.ok(!OPEN_DECISIONS.some((d) => /spacing|vessel axes/iu.test(d)), 'the spacing and axes decisions are no longer open');
+assert.ok(DECISIONS_MADE.some((d) => /2\.5·√\(Rm·T\)/u.test(d)), 'the spacing decision is recorded as made');
+assert.ok(DECISIONS_MADE.some((d) => /CAESAR II's axes, Y up, by default, and the axes are configurable/u.test(d)), 'and the axes decision');
 
 unique(KNOWN_ISSUES.map((i) => i.id), 'known issues');
 for (const item of KNOWN_ISSUES) {

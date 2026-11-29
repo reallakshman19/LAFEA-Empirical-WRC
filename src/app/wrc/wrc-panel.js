@@ -13,6 +13,10 @@ import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } 
 import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import {
+  CHECKED_TEXT, DIRECTIONS, FORCE_KEYS, GLOBAL_KEYS, UP_AXES, axesText, cleanAxes, cosineText, frameAt, isVertical, toGlobalLoads,
+  usesGlobal, withGlobalLoads, withUp, zeroChoices,
+} from './vessel-axes.js';
+import {
   EXAMPLE_VESSELS, MAX_ATTACHMENTS, MAX_CASES, addAttachment, caseFor, checkVessel, cleanAngle, normalizeCase, normalizeVessel,
   removeAttachment, vesselFile, vesselFromCase, vesselFromFile, withCase,
 } from './vessel-model.js';
@@ -51,7 +55,7 @@ const FIELDS = [
   { group: 'Attachment', key: 'attachmentWidth', label: 'Width around the shell (2·c1)', kind: 'length', only: 'RECTANGULAR',
     help: 'Footprint width around the shell. For a plate welded straight to the shell: plate thickness plus both weld legs.' },
   { group: 'Attachment', key: 'attachmentAngle', label: 'Position around the shell', unit: '°',
-    help: 'Degrees clockwise from the top, looking from the end the position along is measured from. Used for the drawing only: the loads are in this attachment\'s own WRC 537 axes.' },
+    help: 'Degrees clockwise from the top, looking from the end the position along is measured from. Used for the drawing, and to convert loads entered in global axes.' },
   { group: 'Reinforcing pad (optional)', key: 'padOutsideDiameter', label: 'Pad outside diameter', kind: 'length', optional: true, only: 'ROUND TRUNNION',
     help: 'Blank for no pad. With a pad, the shell is also checked at the pad edge.' },
   { group: 'Reinforcing pad (optional)', key: 'padLength', label: 'Pad length along the shell', kind: 'length', optional: true, only: 'RECTANGULAR',
@@ -122,6 +126,7 @@ export function mountWrcCalculator(host) {
         <option value="TRUNNION_10IN">Trunnion, 10-inch on a 24-inch pipe</option>
         <option value="LUG_200X100">Lug, 200 × 100 mm footprint</option>
         <option value="VESSEL:TWO_NOZZLES_LUG">Vessel: two nozzles and a lug</option>
+        <option value="VESSEL:CAESAR_GLOBAL">Check case: CAESAR II loads in global axes</option>
       </select>
       <span class="ui-sr-only" id="wrc-help-example">Replaces the whole vessel with a worked case. The units you chose are kept.</span>
       <span class="wrc__spacer"></span>
@@ -155,7 +160,7 @@ export function mountWrcCalculator(host) {
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Inputs">
         <div data-slot="fields"></div>
         <fieldset class="wrc__group">
-          <legend>Load cases at the attachment (WRC 537 axes)</legend>
+          <legend>Load cases at the attachment</legend>
           <div class="wrc__cases" data-slot="caseTabs"></div>
           <label class="wrc__row wrc__row--name"><span>Case name</span><input data-casename type="text" maxlength="60" aria-describedby="wrc-help-casename"></label>
           <p class="wrc__fieldhelp" id="wrc-help-casename">Shown in the envelope table and the report.</p>
@@ -164,6 +169,23 @@ export function mountWrcCalculator(host) {
             <label>Moment <select data-k="momentUnit" aria-describedby="wrc-help-loadunits"></select></label>
           </div>
           <p class="wrc__fieldhelp" id="wrc-help-loadunits">The units of the numbers below, for every load case. Changing one does not convert the numbers.</p>
+          <label class="wrc__row"><span>Loads entered in</span>
+            <select data-act="loadAxes" aria-describedby="wrc-help-loadaxes"><option value="WRC">WRC 537 axes (P, Vc, Vl, Mc, Ml, Mt)</option><option value="GLOBAL">Global axes (Fx … Mz), converted</option></select></label>
+          <p class="wrc__fieldhelp" id="wrc-help-loadaxes">For this load case. Global axes: type the forces and moments your piping program reports for this nozzle. They are converted to this attachment's WRC 537 loads from its position around the shell, and the WRC boxes show the result.</p>
+          <div class="wrc__global" data-slot="global" data-role="global-loads" hidden>
+            <div class="wrc__axes" role="group" aria-label="Global axes, shared by every attachment on this shell">
+              <label>Vertical <select data-axes="up">${Object.entries(UP_AXES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+              <label>Shell axis <select data-axes="axis">${DIRECTIONS.map((d) => `<option>${d}</option>`).join('')}</select></label>
+              <label>0° around <select data-axes="zero"></select></label>
+            </div>
+            <p class="wrc__fieldhelp">Shared by every attachment on this shell. Shell axis: the global direction from the end the position along is measured from. 0° around: the global direction of an attachment at 0°, at right angles to the shell axis (the top for a horizontal vessel, a plan direction for a vertical one).</p>
+            <p class="wrc__frame" data-role="frame"></p>
+            <div class="wrc__loads">${GLOBAL_KEYS.map((k) => `
+              <label><span><b>${k}</b> <small>global ${FORCE_KEYS.includes(k) ? 'force' : 'moment'}</small></span>
+                <input data-gload="${k}" type="number" step="any" inputmode="decimal" aria-describedby="wrc-help-gloads"><em data-gunit="${k}"></em></label>`).join('')}
+            </div>
+            <p class="wrc__help" id="wrc-help-gloads">${CHECKED_TEXT}</p>
+          </div>
           <div class="wrc__loads">${LOADS.map((l) => `
             <label><span><b>${l.label}</b> <small>${l.hint}</small></span>
               <input data-load="${l.key}" type="number" step="any" inputmode="decimal" aria-describedby="wrc-help-load-${l.key} wrc-help-signs"><em data-unit="${l.key}"></em></label>
@@ -270,7 +292,33 @@ export function mountWrcCalculator(host) {
   function writeCase() {
     for (const el of host.querySelectorAll('[data-load]')) el.value = loadShown(activeCase().loads?.[el.dataset.load]);
     $('[data-casename]').value = activeCase().name;
+    writeGlobal();
     renderCaseTabs();
+  }
+  /** Canvas A5: the load case's entry (WRC or global axes), the shell's global axes and the global loads. */
+  function writeGlobal() {
+    const g = activeCase().global;
+    $('[data-act="loadAxes"]').value = g ? 'GLOBAL' : 'WRC';
+    const axes = cleanAxes(state.axes);
+    $('[data-axes="up"]').value = axes.up;
+    $('[data-axes="axis"]').value = axes.axis;
+    const zero = $('[data-axes="zero"]');
+    zero.innerHTML = zeroChoices(axes.axis).map((d) => `<option value="${d}">${d}${d === `+${axes.up}` ? ' (up)' : ''}</option>`).join('');
+    zero.value = axes.zero;
+    if (g) for (const el of host.querySelectorAll('[data-gload]')) el.value = loadShown(g[el.dataset.gload]);
+  }
+  /** Shows the global loads when this case uses them, the WRC boxes as their result, and the attachment's direction. */
+  function renderGlobal() {
+    const g = activeCase().global;
+    $('[data-slot="global"]').hidden = !g;
+    for (const el of host.querySelectorAll('[data-load]')) {
+      el.readOnly = !!g;
+      if (g) el.value = loadShown(activeCase().loads?.[el.dataset.load]);
+    }
+    if (!g) return;
+    for (const k of GLOBAL_KEYS) $(`[data-gunit="${k}"]`).textContent = FORCE_KEYS.includes(k) ? state.forceUnit : state.momentUnit;
+    const f = frameAt(state.axes, state.attachmentAngle);
+    $('[data-role="frame"]').innerHTML = `${escapeHtml(axesText(state.axes))}. Direction cosines, as CAESAR II shows them: shell axis ${cosineText(f.L)}, ${escapeHtml(state.attachmentName)} at ${fmt(cleanAngle(state.attachmentAngle), 1)}° ${cosineText(f.n)}.${isVertical(state.axes) ? ' The drawings show the shell lying down, with 0° at the top.' : ''}`;
   }
   /** Drawing the case buttons again drops the keyboard focus: note which case button had it… */
   function caseFocus() {
@@ -301,7 +349,7 @@ export function mountWrcCalculator(host) {
   /** The form as a case: lengths back to mm and stresses to MPa. The system itself changes only in switchUnits. */
   function readForm() {
     const u = unitSystem(state);
-    const next = { ...state, loadCases: state.loadCases.map((c) => ({ ...c, loads: { ...c.loads } })) };
+    const next = { ...state, loadCases: state.loadCases.map((c) => ({ ...c, loads: { ...c.loads }, ...(c.global ? { global: { ...c.global } } : {}) })) };
     for (const el of host.querySelectorAll('[data-k]')) {
       const key = el.dataset.k;
       if (key === 'units') continue;
@@ -310,17 +358,22 @@ export function mountWrcCalculator(host) {
       next[key] = KIND[key] && value !== '' ? (String(value) === String(shown(key, u)) ? state[key] : fromDisplay(KIND[key], value, u)) : value;
     }
     const current = next.loadCases[next.activeCase];
-    const stored = state.loadCases[state.activeCase].loads ?? {};
-    for (const el of host.querySelectorAll('[data-load]')) {
+    // Loads entered in global axes: those boxes are read, and the WRC boxes only show their conversion.
+    const [boxes, key, stored] = current.global
+      ? ['[data-gload]', 'gload', state.loadCases[state.activeCase].global ?? {}]
+      : ['[data-load]', 'load', state.loadCases[state.activeCase].loads ?? {}];
+    const into = current.global ?? current.loads;
+    for (const el of host.querySelectorAll(boxes)) {
       const typed = el.value === '' ? 0 : Number(el.value);
       // An untouched box keeps the exact stored load (a converted one has more figures than it shows).
-      current.loads[el.dataset.load] = String(typed) === String(loadShown(stored[el.dataset.load])) ? stored[el.dataset.load] : typed;
+      into[el.dataset[key]] = String(typed) === String(loadShown(stored[el.dataset[key]])) ? stored[el.dataset[key]] : typed;
     }
     current.name = $('[data-casename]').value || `Case ${next.activeCase + 1}`;
     return next;
   }
 
   function sync() {
+    state = withGlobalLoads(state); // canvas A5: loads entered in global axes follow the attachment's angle
     vessel = withCase(vessel, vessel.active, state);
     return vessel;
   }
@@ -339,6 +392,7 @@ export function mountWrcCalculator(host) {
     for (const l of LOADS) {
       host.querySelector(`[data-unit="${l.key}"]`).textContent = ['P', 'Vc', 'Vl'].includes(l.key) ? state.forceUnit : state.momentUnit;
     }
+    renderGlobal();
     const chipSets = result.locations.length
       ? result.locations.map((l) => ({ id: l.id, label: result.padded ? l.label : '', g: l.result.geometry }))
       : [{ id: 'ATTACHMENT', label: '', g: deriveWrcGeometry(state) }];
@@ -711,7 +765,7 @@ export function mountWrcCalculator(host) {
   }
 
   // The inputs are in the form and the bar (case title, units), so listen on the whole panel.
-  const isInput = (el) => el.matches('[data-k], [data-load], [data-casename]');
+  const isInput = (el) => el.matches('[data-k], [data-load], [data-gload], [data-casename]');
   host.addEventListener('input', (event) => {
     if (!isInput(event.target)) return;
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
@@ -722,6 +776,28 @@ export function mountWrcCalculator(host) {
   // 'input' has already drawn the result; a 'change' on leaving a box that changes nothing must not draw it
   // again, or the case button the keyboard focus is moving to is replaced under it.
   host.addEventListener('change', (event) => {
+    // Canvas A5: this load case in WRC or global axes. Switching keeps the physical loads.
+    if (event.target.matches('[data-act="loadAxes"]')) {
+      state = readForm();
+      const lc = activeCase();
+      if (event.target.value === 'GLOBAL' && !lc.global) {
+        const g = toGlobalLoads(lc.loads, frameAt(state.axes, state.attachmentAngle));
+        lc.global = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, roundSig(v, 10)]));
+      }
+      if (event.target.value === 'WRC') delete lc.global;
+      writeCase();
+      render();
+      return;
+    }
+    // The shell's global axes: every attachment's loads entered in global axes are converted again.
+    if (event.target.matches('[data-axes]')) {
+      state = readForm();
+      const { axes: key } = event.target.dataset;
+      state.axes = key === 'up' ? withUp(state.axes, event.target.value) : cleanAxes({ ...cleanAxes(state.axes), [key]: event.target.value });
+      writeGlobal();
+      render();
+      return;
+    }
     if (!isInput(event.target)) return;
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
     const next = readForm();
@@ -768,7 +844,8 @@ export function mountWrcCalculator(host) {
       return;
     }
     if (act === 'addCase' && state.loadCases.length < MAX_CASES) {
-      state.loadCases.push({ name: `Case ${state.loadCases.length + 1}`, loads: { ...activeCase().loads } });
+      const from = activeCase();
+      state.loadCases.push({ name: `Case ${state.loadCases.length + 1}`, loads: { ...from.loads }, ...(from.global ? { global: { ...from.global } } : {}) });
       selectCase(state.loadCases.length - 1);
       $('[data-casename]').focus();
     }
@@ -939,7 +1016,10 @@ export function mountWrcCalculator(host) {
     return buildWrcReportHtml(r, {
       appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
       fe: currentFe,
-      vessel: { name: state.attachmentName, count: vessel.attachments.length, others: otherCases(), spacing: spacingSentence(allCases(), checks, vessel.active) },
+      vessel: {
+        name: state.attachmentName, count: vessel.attachments.length, others: otherCases(), spacing: spacingSentence(allCases(), checks, vessel.active),
+        global: usesGlobal(state) ? { axes: state.axes, angle: state.attachmentAngle, cases: state.loadCases } : null,
+      },
     });
   }
   function printReport(r) {

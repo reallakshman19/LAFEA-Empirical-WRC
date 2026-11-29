@@ -151,13 +151,26 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
     the report gives the selected one's;
   - WRC 537 has no spacing rule (§4.5), so this one is the app's (owner decision 9). It is a warning only:
     each attachment is still checked on its own, and nothing is combined.
+- **Loads in global axes** (canvas step A5, `src/app/wrc/vessel-axes.js`, owner decision 10):
+  - any load case can be entered as global forces and moments (Fx Fy Fz, Mx My Mz), as a piping program
+    reports them for the nozzle. They are converted to that attachment's WRC 537 loads from its angle around
+    the shell, shown in the WRC boxes, and converted again when the attachment moves;
+  - the axes are shared by the shell: CAESAR II with Y up by default (a horizontal vessel along +X, 0° at the
+    top). The vertical axis (Y or Z), the shell axis (±X, ±Y, ±Z from the station end) and the 0° direction
+    are settings, so a vertical vessel works too. The direction cosines are shown as CAESAR II shows them;
+  - the rule is P = F·n, Vc = −F·c, Vl = F·L, Mc = −M·L, Ml = −M·c, Mt = −M·n (L the shell axis, n the
+    attachment direction, c = n × L). It gives exactly the WRC loads CAESAR II printed on its check case in
+    `docs/emp1` (a vertical vessel, sustained, expansion and occasional). Other orientations follow from the
+    same rule but have not been checked against a piping program. Pressure thrust is not added;
+  - the report lists the loads as entered, the axes, the direction cosines and the conversion. The drawings
+    still show the shell lying down.
 - **Inputs:**
   - shell OD, thickness and corrosion allowance;
   - attachment type: nozzle or trunnion (OD; a trunnion is a solid bar or a pipe), or rectangular (length along
     and width around the shell);
   - optional reinforcing pad (round: outside diameter; rectangular: length and width; and thickness);
   - optional cylinder length and attachment position;
-  - P, Vc, Vl, Mc, Ml and Mt in WRC axes, as **up to 20 named load cases**;
+  - P, Vc, Vl, Mc, Ml and Mt in WRC axes, or global forces and moments (A5), as **up to 20 named load cases**;
   - design pressure, and stress concentration factors Kn and Kb;
   - optional allowables S and SPS.
 - **Live results:** T, Rm, γ and β are shown live, with range badges. Results update as you type.
@@ -304,19 +317,19 @@ dependencies**.
 
 ## Tests
 
-Results after canvas step A4 (2026-11-28), on Windows with Node 22 and Chrome:
+Results after canvas step A5 (2026-11-29), on Windows with Node 22 and Chrome:
 
 | Suite | Command | Result |
 |---|---|---|
-| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **315 pass** in CI, 0 fail, 13 skipped as KNOWN (10 real gaps, 2 slow, 1 helper). Locally 313 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
+| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **316 pass** in CI, 0 fail, 13 skipped as KNOWN (10 real gaps, 2 slow, 1 helper). Locally 314 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
 | Shell-FE cross-checks (in `check:all`) | `node scripts/wrc-nozzle-fe-check.mjs` (P, Mc, Ml), `node scripts/wrc-nozzle-fe-shear-check.mjs` (Vc, Vl, Mt, contour field), `node scripts/wrc-lug-fe-check.mjs` (lug model, all six loads), `node scripts/wrc-lug-fe-route-check.mjs` (FE-only route, square vs round) | pass, about 1 min each |
 | Plate form and mesher (in `check:all`) | `node scripts/lafea-plate-form-check.mjs` (validation, Kt = 3.047 against 3.025, plain plate against σL/E), `node scripts/lafea-mesher-speed-check.mjs` (same flips as the original, h = 10 mesh in seconds, SHA-256 against `node:crypto`) | pass, about 45 s and 4 s |
-| Browser e2e (30 specs, 75 tests) | `npx playwright test` (dev server) | The app specs below all pass; the 18 upstream specs were last run for PL-06 part 3 (32 pass, 8 fail) and are not touched by the canvas. The 8 also fail upstream. They run on the original `lafea.html` entry or the `e2e/fixtures/lafea-guided-workbench.html` fixture, not the app. |
-| App e2e (WRC calculator, WRC units and help text, WRC sketch, vessel with several attachments, moving them on the unrolled shell, warnings on the layout, 3-D preview, LAFEA example, plate form, workbench look/technical details/keyboard, status page, tabs/layouts/keyboard) | `npx playwright test e2e/wrc-calculator.spec.js e2e/wrc-units-help.spec.js e2e/wrc-sketch.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-3d.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/lafea-workbench-ui.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js` | **35 pass** on the dev server. The plate test takes about 1 min; on a busy machine it can pass its 7-minute limit, so run it alone. |
+| Browser e2e (31 specs, 77 tests) | `npx playwright test` (dev server) | The app specs below all pass; the 18 upstream specs were last run for PL-06 part 3 (32 pass, 8 fail) and are not touched by the canvas. The 8 also fail upstream. They run on the original `lafea.html` entry or the `e2e/fixtures/lafea-guided-workbench.html` fixture, not the app. |
+| App e2e (WRC calculator, WRC units and help text, WRC sketch, vessel with several attachments, moving them on the unrolled shell, warnings on the layout, loads in global axes, 3-D preview, LAFEA example, plate form, workbench look/technical details/keyboard, status page, tabs/layouts/keyboard) | `npx playwright test e2e/wrc-calculator.spec.js e2e/wrc-units-help.spec.js e2e/wrc-sketch.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-3d.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/lafea-workbench-ui.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js` | **37 pass** on the dev server. The plate test takes about 1 min; on a busy machine it can pass its 7-minute limit, so run it alone. |
 | Isolation | `npm run check:boundary` | pass for both `src/lafea-app/main.js` and `src/app/main.js` |
 | WRC calculator | `npm run check:wrc` | pass (γ = 5 hand calc exact; CAESAR II γ = 48 within 2.0%; PV Elite WRC 297 reference: stress intensities, signs and shear agree) |
 | Build | `npm run build`, `npm run build:lafea` | pass |
-| First-load size | `npm run check:bundle-size` (after `build`) | pass: 222.7 kB of JS (limit 500 kB); the 3-D preview (11.4 kB) loads when opened; the LAFEA workbench is lazy-loaded |
+| First-load size | `npm run check:bundle-size` (after `build`) | pass: 231.3 kB of JS (limit 500 kB); the 3-D preview (11.4 kB) loads when opened; the LAFEA workbench is lazy-loaded |
 
 `scripts/known-upstream-failures.json` lists the 13 KNOWN checks that `check:all`
 skips, each with a plain reason:

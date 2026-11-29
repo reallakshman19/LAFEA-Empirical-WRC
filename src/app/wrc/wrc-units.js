@@ -94,15 +94,16 @@ export function convertCaseUnits(c, toId) {
   if (forceUnit === c.forceUnit && momentUnit === c.momentUnit) return { ...c, units: u.id };
   const f = (FORCE_UNITS[c.forceUnit] ?? 1) / FORCE_UNITS[forceUnit];
   const m = (MOMENT_UNITS[c.momentUnit] ?? 1) / MOMENT_UNITS[momentUnit];
+  // WRC loads (P, Vc, Vl forces) and loads in global axes (canvas A5: Fx, Fy, Fz forces).
   const convert = (loads) => Object.fromEntries(Object.entries(loads ?? {}).map(([k, v]) => [k,
-    Number(v) * (['P', 'Vc', 'Vl'].includes(k) ? f : m) || 0]));
+    Number(v) * (['P', 'Vc', 'Vl', 'Fx', 'Fy', 'Fz'].includes(k) ? f : m) || 0]));
   return {
     ...c,
     units: u.id,
     forceUnit,
     momentUnit,
     ...(c.loads ? { loads: convert(c.loads) } : {}),
-    ...(Array.isArray(c.loadCases) ? { loadCases: c.loadCases.map((lc) => ({ ...lc, loads: convert(lc.loads) })) } : {}),
+    ...(Array.isArray(c.loadCases) ? { loadCases: c.loadCases.map((lc) => ({ ...lc, loads: convert(lc.loads), ...(lc.global ? { global: convert(lc.global) } : {}) })) } : {}),
   };
 }
 
