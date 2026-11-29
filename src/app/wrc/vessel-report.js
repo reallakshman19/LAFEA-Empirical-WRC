@@ -29,7 +29,8 @@ const UNROLLED_PRINT_STYLE = `
   .vunroll__att.is-close .vunroll__foot,.vunroll__att.is-close .vunroll__pad{stroke:#b06a00;stroke-width:2.4}
   .vunroll__att.is-bad .vunroll__foot,.vunroll__att.is-bad .vunroll__pad{stroke:#b3261e;stroke-width:2.4}
   .vunroll__name{font-size:11px;fill:#111;font-weight:600} .vunroll__att.is-close .vunroll__name{fill:#b06a00} .vunroll__att.is-bad .vunroll__name{fill:#b3261e}
-  .vunroll__caption{color:#555;margin-top:4px} .warn{color:#b06a00;font-weight:600}
+  .vunroll__att.is-fe .vunroll__foot,.vunroll__att.is-fe .vunroll__pad{stroke:#2f5fb3;stroke-width:2.4;stroke-dasharray:5 3} .vunroll__att.is-fe .vunroll__name{fill:#2f5fb3}
+  .vunroll__caption{color:#555;margin-top:4px} .warn{color:#b06a00;font-weight:600} .fe{color:#2f5fb3;font-weight:600} td small{color:#555}
   .att{break-before:page} @media screen{.att{border-top:3px double #999;margin-top:28px}}
 `;
 
@@ -99,7 +100,9 @@ ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</
     }
     const station = c.attachmentStation === '' || c.attachmentStation === null || c.attachmentStation === undefined ? '—' : L(Number(c.attachmentStation), 0);
     const where = gov?.locationId && gov.locationId !== 'ATTACHMENT' ? ` (${SHORT_LOCATION[gov.locationId]})` : '';
-    return `<tr data-row="${row.index}"${row.index === check.governingIndex ? ' class="gov"' : ''}><td>${esc(nameOf(c, row.index))}</td><td>${esc(attachmentSizeText(c))}</td><td class="n">${station}</td><td class="n">${fmt(Number(c.attachmentAngle) || 0, 0)}°</td><td>${nearText}</td>`
+    const m = checks.methods[row.index];
+    const method = `<td data-method="${m.kind}"><span class="${{ warn: 'warn', fe: 'fe', bad: 'fail' }[m.tone] ?? ''}">${esc(m.label)}</span><br><small>${esc(m.short)}</small></td>`;
+    return `<tr data-row="${row.index}"${row.index === check.governingIndex ? ' class="gov"' : ''}><td>${esc(nameOf(c, row.index))}</td><td>${esc(attachmentSizeText(c))}</td>${method}<td class="n">${station}</td><td class="n">${fmt(Number(c.attachmentAngle) || 0, 0)}°</td><td>${nearText}</td>`
       + `<td class="n">${gov ? S(gov.stressIntensity, 2) : '<span class="fail">not calculated</span>'}</td><td>${gov ? `${gov.location}${where}` : '—'}</td><td>${gov ? esc(gov.name) : '—'}</td>`
       + `<td>${cc ? `<span class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'pass' : 'FAIL'}</span>` : '—'}</td></tr>`;
   }).join('\n');
@@ -109,7 +112,7 @@ ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</
   const messages = vesselMessages(cases, checks);
   const summary = `<h2>2. Summary of the attachments</h2>
 <table data-role="vessel-summary">
-<tr><th>Attachment</th><th>Type and size</th><th class="n">Along (${u.length})</th><th class="n">Around</th><th>Nearest, edge gap</th><th class="n">Governing SI (${u.stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr>
+<tr><th>Attachment</th><th>Type and size</th><th>Method</th><th class="n">Along (${u.length})</th><th class="n">Around</th><th>Nearest, edge gap</th><th class="n">Governing SI (${u.stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr>
 ${rows}
 </table>
 <p data-role="vessel-verdict"><b>${govRow ? `Highest stress intensity: ${esc(nameOf(govRow.input, govRow.index))}, ${S(govRow.governing.stressIntensity, 2)} ${u.stress} at ${govRow.governing.location} (${esc(govRow.governing.name)}).` : 'No attachment could be calculated.'}</b>
@@ -117,12 +120,13 @@ ${calculated === n ? `All ${n} attachments are calculated for every load case.` 
 ${allowable ? (failing.length ? ` Code check: <b class="fail">FAIL</b> at ${failing.join(', ')}.` : ' Code check: <b class="pass">every attachment passes</b>.') : ''}</p>
 <div class="muted">Each attachment is checked on its own, with its own load cases: WRC 537 does not cover two attachments close together, so no stresses are combined.${checks.rule ? ` Spacing rule used by this app (WRC 537 has none): ${esc(ruleText(checks.rule, u))}; a warning only.` : ''}</div>
 ${messages.length ? `<h3>Checks on the layout</h3>
-<ul data-role="vessel-report-checks">${messages.map((m) => `<li class="${m.level === 'bad' ? 'fail' : m.level === 'close' ? 'warn' : ''}">${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
+<ul data-role="vessel-report-checks">${messages.map((m) => `<li class="${{ bad: 'fail', close: 'warn', fe: 'fe' }[m.level] ?? ''}">${esc(m.text)}</li>`).join('')}</ul>` : ''}
+<div class="muted">Method: read from the calculator's own result for each attachment. WRC 537 round (Table 5) for nozzles and trunnions, WRC 537 rectangular (§4.2.2, Tables 6–8) for lugs; FE only where WRC 537 refuses a lug only for limits the shell FE model does not have (run it in the form); not calculated otherwise, with the reason.</div>`;
 
   // 3. The layout.
   const layout = `<h2>3. Layout</h2>
-<div class="layout">${buildUnrolledHtml(cases, -1, { layout: unrolledLayout(cases), flags: checks.flags, interactive: false })}</div>
-<div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${checks.flags.some(Boolean) ? ' Red: not calculated; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
+<div class="layout">${buildUnrolledHtml(cases, -1, { layout: unrolledLayout(cases), flags: checks.flags, methods: checks.methods, interactive: false })}</div>
+<div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
 
   // 4…: each attachment's full report.
   const limitations = new Set();

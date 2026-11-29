@@ -116,10 +116,14 @@ ok(() => {
   const ce = vesselChecks(casesOf(e));
   assert.equal(ce.flags[1], 'bad');
   assert.match(ce.blocked[1][0], /WRC 537 §4\.5\.2 does not allow Mc or Ml there/u);
-  // Not calculated outranks too close.
-  const both = moved(moved(worked, 1, { attachmentStation: 2850, attachmentAngle: 170 }), 2, { attachmentWidth: 2000 });
-  assert.deepEqual(vesselChecks(casesOf(both)).flags.slice(1), ['close', 'bad']);
-}, 'range: β, §4.5.2 end distance, reasons once, bad outranks close');
+  // Not calculated outranks too close: N2 next to L1 and made too large for WRC 537.
+  const both = moved(worked, 1, { attachmentStation: 2850, attachmentAngle: 170, attachmentOutsideDiameter: 900 });
+  assert.deepEqual(vesselChecks(casesOf(both)).flags.slice(1), ['bad', 'close']);
+  // Stage B2: a lug WRC 537 refuses only for limits the FE model has not got (here β1/β2 outside 0.25–4) is
+  // "FE only", which also outranks too close.
+  const wide = moved(moved(worked, 1, { attachmentStation: 2850, attachmentAngle: 170 }), 2, { attachmentWidth: 2000 });
+  assert.deepEqual(vesselChecks(casesOf(wide)).flags.slice(1), ['close', 'fe']);
+}, 'range: β, §4.5.2 end distance, reasons once, bad and FE only outrank close');
 
 // 5. No position along.
 ok(() => {

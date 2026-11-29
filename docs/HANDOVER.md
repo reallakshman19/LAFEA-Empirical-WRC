@@ -304,6 +304,18 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   show only with two or more attachments. An FE cross-check run on the current inputs goes in the selected
   attachment's section.
 
+### 3.3k Stage B2: method per attachment (`src/app/wrc/vessel-methods.js`)
+
+- **Read, never decided:** `attachmentMethod(c, batch)` looks only at the calculator's results: every case
+  calculated → WRC 537 round or rectangular, with the tier, β and pad; refused cases that are all the
+  calculator's FE-only route (`wrcFeReference(...).feMode === FE_ONLY`) → FE only; otherwise not calculated with
+  the first reason. Do not add rules of its own here.
+- **`vesselChecks` carries it** as `methods[i]`, and an FE-only attachment's flag is `'fe'`, not `'bad'`
+  (A4 called every refused attachment "not calculated"). `vesselMessages` lists it at level `'fe'` (mark ◇).
+- **Shown in** the table (`td[data-col=method]`, the sentence in `title` and for screen readers), the vessel report
+  (Method column, `.fe` colour, `is-fe` on the layout) and the unrolled view (`methods` option: `data-method`, a
+  `<title>` tooltip and the label in `aria-label`). Without `methods` the view is unchanged.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

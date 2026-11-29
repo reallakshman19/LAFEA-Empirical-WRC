@@ -466,10 +466,10 @@ export function mountWrcCalculator(host) {
     const cases = allCases();
     checks = vesselChecks(cases, check.rows.map((r) => r.batch));
     $('[data-slot="unrolled"]').innerHTML = buildUnrolledHtml(cases, vessel.active, {
-      layout: unrolledLayout(cases, { span: drag?.span }), how: drag?.how ?? null, flags: checks.flags,
+      layout: unrolledLayout(cases, { span: drag?.span }), how: drag?.how ?? null, flags: checks.flags, methods: checks.methods,
     });
     const n = vessel.attachments.length;
-    const flagWord = { bad: 'not calculated', close: 'too close' };
+    const flagWord = { bad: 'not calculated', fe: 'FE only', close: 'too close' };
     $('[data-slot="attachments"]').innerHTML = `${vessel.attachments.map((a, i) => `
       <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}"${checks.flags[i] ? ` data-flag="${checks.flags[i]}"` : ''}>${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small>${checks.flags[i] ? ` <em class="wrc__attflag">${flagWord[checks.flags[i]]}</em>` : ''}</button>`).join('')}
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
@@ -496,7 +496,7 @@ export function mountWrcCalculator(host) {
   function vesselChecksHtml(cases) {
     const messages = vesselMessages(cases, checks);
     if (!messages.length) return '';
-    const mark = { bad: '✕', close: '!', note: '·', ok: '✓' };
+    const mark = { bad: '✕', fe: '◇', close: '!', note: '·', ok: '✓' };
     const items = messages.map((m) => `<li class="wrc__vcheck wrc__vcheck--${m.level}" data-level="${m.level}"><span aria-hidden="true">${mark[m.level]}</span> ${escapeHtml(m.text)}</li>`).join('');
     const why = checks.close.length
       ? '<p class="wrc__fieldhelp">WRC 537 has no rule for attachments close together, so this app uses an edge gap of at least 2.5·√(Rm·T). Each attachment is still checked on its own, and nothing is combined: for these, consider FE (LAFEA) or your company rule.</p>'
@@ -511,6 +511,10 @@ export function mountWrcCalculator(host) {
     const text = `${other}, ${gapLabel(near.gap, U())}`;
     return near.gap < checks.rule.limit ? `<span class="wrc__warn">${text}</span>` : text;
   }
+  /** Stage B2: the method and why, in a cell; the whole sentence for the pointer and screen readers. */
+  function methodCell(m) {
+    return `<td data-col="method" data-method="${m.kind}" title="${escapeHtml(m.reason)}"><span class="wrc__method wrc__method--${m.tone}">${escapeHtml(m.label)}</span><small>${escapeHtml(m.short)}</small><span class="ui-sr-only">. ${escapeHtml(m.reason)}</span></td>`;
+  }
   function vesselTableHtml() {
     const rows = check.rows.map((row) => {
       const c = row.input;
@@ -520,7 +524,7 @@ export function mountWrcCalculator(host) {
       const govRow = row.index === check.governingIndex;
       return `<tr data-attachment-row="${row.index}" class="${row.index === vessel.active ? 'is-active' : ''}${govRow ? ' is-gov' : ''}">
         <td><button type="button" class="wrc__linkbtn" data-attachment="${row.index}"${row.index === vessel.active ? ' aria-current="true"' : ''}>${escapeHtml(row.name)}</button></td>
-        <td>${escapeHtml(attachmentSize(c))}</td><td>${station}</td><td>${fmt(cleanAngle(c.attachmentAngle), 0)}°</td>
+        <td>${escapeHtml(attachmentSize(c))}</td>${methodCell(checks.methods[row.index])}<td>${station}</td><td>${fmt(cleanAngle(c.attachmentAngle), 0)}°</td>
         <td data-col="nearest">${nearestCell(row.index)}</td>
         <td>${gov ? `<b>${S(gov.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
         <td>${gov ? `${gov.location}${gov.locationId && gov.locationId !== 'ATTACHMENT' ? ` <small>${SHORT_LOCATION[gov.locationId]}</small>` : ''}` : '—'}</td>
@@ -528,7 +532,7 @@ export function mountWrcCalculator(host) {
         <td>${cc ? `<span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'pass' : 'FAIL'}</span>` : '—'}</td></tr>`;
     }).join('');
     const g = check.governingIndex === null ? null : check.rows[check.governingIndex];
-    return `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vessel"><thead><tr><th>Attachment</th><th>Type and size</th><th>Along (${U().length})</th><th>Around</th><th>Nearest, edge gap</th><th>Governing SI (${U().stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr></thead>
+    return `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vessel"><thead><tr><th>Attachment</th><th>Type and size</th><th>Method</th><th>Along (${U().length})</th><th>Around</th><th>Nearest, edge gap</th><th>Governing SI (${U().stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr></thead>
       <tbody>${rows}</tbody>
       <caption>All attachments on this shell, the worst load case of each. Pick one to edit it.${g ? ` Highest: ${escapeHtml(g.name)}, ${S(g.governing.stressIntensity, 2)} ${U().stress}.` : ''} Each attachment is checked on its own: WRC 537 does not cover two attachments close together.${checks.rule ? ` The nearest edge gap is amber under 2.5·√(Rm·T) = ${gapLabel(checks.rule.limit, U())}.` : ''}</caption></table></div>`;
   }

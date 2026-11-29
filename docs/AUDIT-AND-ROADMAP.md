@@ -952,6 +952,30 @@ Checks:
   holds the summary, the warning, the layout and the three sections, and the bar's report is still one attachment;
 - `scripts/wrc-app-status-content-check.mjs`: B1 done, the stress-map question (decision 11) open.
 
+**2026-11-29: stage B, step B2, the method per attachment.** Nothing in the calculation changes.
+- `src/app/wrc/vessel-methods.js`: `attachmentMethod` reads the calculator's results for an attachment:
+  - every load case calculated: WRC 537 round (Table 5) or rectangular (§4.2.2, Tables 6–8), with how γ was read
+    (the γ = 5 row, a tabulated row, or interpolated, shown amber), β or β1/β2, and "pad: 2 locations";
+  - refused only through the calculator's FE-only route (a lug with torsion, β1/β2 outside 0.25–4, Mc or ML below
+    γ 15, a term β): FE only, with those reasons; with some cases calculated, "WRC 537 rectangular / FE only";
+  - otherwise not calculated, with the calculator's first reason.
+- `vesselChecks` returns `methods`; an FE-only attachment is flagged `'fe'` (blue, dashed) rather than `'bad'`, and
+  listed as "WRC 537 has no result (…); FE only".
+- Shown in the attachments table (a Method column with the short reason, the sentence on hover and for screen
+  readers), on the attachment buttons ("FE only"), on the unrolled view (label, tooltip, `data-method`) and in the
+  vessel report (Method column and layout).
+
+Checks:
+- new `scripts/wrc-vessel-methods-check.mjs` (in `check:all`, 7 checks): the worked vessel; γ read as the γ = 5 row,
+  a tabulated row (γ = 50) or interpolated; pad and trunnion; a lug with torsion FE only, and mixed load cases;
+  a nozzle with β out of range not calculated with the calculator's reason; every example agrees with the
+  calculator and no result changes; the view and the report;
+- `scripts/wrc-vessel-checks-check.mjs`: the widened lug that A4 called not calculated is now FE only; a nozzle
+  made too large still is, and both outrank too close;
+- new `e2e/wrc-vessel-methods.spec.js` (1 test): the Method column; torsion on the lug turns it FE only on the
+  table, button, list, drawing and report, and back;
+- `scripts/wrc-app-status-content-check.mjs`: B2 done, FE only named for what it is.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

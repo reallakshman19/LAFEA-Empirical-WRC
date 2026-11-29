@@ -15,6 +15,7 @@
 import { calculateWrc537Cases, deriveWrcGeometry } from './wrc-calc.js';
 import { sketchGeometry } from './vessel-sketch.js';
 import { unitSystem } from './wrc-units.js';
+import { attachmentMethod } from './vessel-methods.js';
 
 export const SPACING_FACTOR = 2.5;
 
@@ -57,7 +58,9 @@ export function edgeGap(a, b, Rm) {
  * - nearest[i]: { other, gap, overlap } or null;
  * - unplaced: indices with no size or no position along (their spacing is not checked);
  * - blocked[i]: the calculator's reasons, without repeats, over the load cases it refuses ([] when none);
- * - flags[i]: 'bad' (not calculated), 'close' (too close to another), or null.
+ * - flags[i]: 'bad' (not calculated), 'fe' (FE only: a lug WRC 537 refuses for limits FE has not got),
+ *   'close' (too close to another), or null;
+ * - methods[i]: the method for the attachment and why (stage B2, vessel-methods.js).
  */
 export function vesselChecks(cases, batches = cases.map((c) => calculateWrc537Cases(c))) {
   const n = cases.length;
@@ -78,12 +81,15 @@ export function vesselChecks(cases, batches = cases.map((c) => calculateWrc537Ca
     .reduce((best, p) => (best && best.gap <= p.gap ? best : { other: p.a === i ? p.b : p.a, gap: p.gap, overlap: p.overlap }), null));
   const blocked = batches.map((batch) => [...new Set(batch.cases.filter((c) => !c.result.ok).flatMap((c) => c.result.reasons.map((r) => r.text)))]);
   const close = pairs.filter((p) => p.close);
+  // Stage B2: the method for each attachment. A lug WRC 537 refuses only for limits the FE model has not got is
+  // "FE only", not "not calculated".
+  const methods = cases.map((c, i) => attachmentMethod(c, batches[i]));
   const flags = cases.map((_, i) => {
-    if (blocked[i].length) return 'bad';
+    if (blocked[i].length) return methods[i].kind === 'FE_ONLY' ? 'fe' : 'bad';
     return close.some((p) => p.a === i || p.b === i) ? 'close' : null;
   });
   const unplaced = n > 1 ? feet.map((f, i) => (f ? null : i)).filter((i) => i !== null) : [];
-  return { rule, pairs, close, nearest, unplaced, blocked, flags };
+  return { rule, pairs, close, nearest, unplaced, blocked, flags, methods };
 }
 
 /** A length for these messages: whole mm in SI, 0.1 in in US. */
@@ -109,6 +115,10 @@ export function vesselMessages(cases, checks) {
   if (cases.length < 2) return out;
   checks.blocked.forEach((reasons, i) => {
     if (!reasons.length) return;
+    if (checks.methods?.[i]?.kind === 'FE_ONLY') {
+      out.push({ level: 'fe', attachments: [i], text: `${nameOf(cases, i)}: WRC 537 has no result (${checks.methods[i].short}); FE only.` });
+      return;
+    }
     const more = reasons.length > 1 ? ` (and ${reasons.length - 1} more reason${reasons.length > 2 ? 's' : ''})` : '';
     out.push({ level: 'bad', attachments: [i], text: `${nameOf(cases, i)} is not calculated: ${reasons[0]}${more}` });
   });
