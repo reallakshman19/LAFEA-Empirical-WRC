@@ -114,8 +114,12 @@ export function positionText(layout, c, how = null) {
  * snap while moving (snapMove's result), drawn as guide lines. `flags[i]` (canvas A4, vesselChecks) colours an
  * attachment: 'bad' (not calculated), 'fe' (FE only) or 'close' (under the spacing limit from another).
  * `methods[i]` (stage B2, attachmentMethod) names the method in the attachment's label and tooltip.
+ * `map` (stage B3, stressMap for this layout) is drawn under the attachments, and `mapNote` (its legend and
+ * caption, HTML) under the drawing.
  */
-export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases), how = null, flags = [], interactive = true, methods = [] } = {}) {
+export function buildUnrolledHtml(cases, active, {
+  layout = unrolledLayout(cases), how = null, flags = [], interactive = true, methods = [], map = null, mapNote = '',
+} = {}) {
   if (!layout.ok) {
     return '<p class="vsketch__empty" data-role="unrolled-empty">Enter the shell\'s outside diameter and thickness to lay out the attachments.</p>';
   }
@@ -124,6 +128,10 @@ export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases
   const out = [];
   out.push(`<defs><clipPath id="vunroll-clip"><rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(plotW)}" height="${r2(plotH)}"/></clipPath></defs>`);
   out.push(`<rect class="vunroll__surface" x="${r2(x0)}" y="${r2(y0)}" width="${r2(plotW)}" height="${r2(plotH)}"/>`);
+  // Stage B3: the estimated stress map, under the grid and the attachments. A picture: the legend says what it is.
+  if (map?.runs?.length) {
+    out.push(`<g class="vmap" data-role="stress-map" clip-path="url(#vunroll-clip)" aria-hidden="true">${map.runs.map((c) => `<rect class="vmap__b${c.band}" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
+  }
 
   // Grid: every step along (when at least 5 px apart), every 15° around; labels where they fit.
   const gx = L.grid.x * L.s;
@@ -164,12 +172,12 @@ export function buildUnrolledHtml(cases, active, { layout = unrolledLayout(cases
   const n = cases.length;
   const label = `Unrolled shell: position along runs left to right from the first end, angle around runs top to bottom from 0° at the top to 360°. ${n} attachment${n > 1 ? 's' : ''}.${interactive ? ' Focus one and use the arrow keys to move it.' : ''}`;
   const stretch = L.stretch > 1.05 ? ` Around the shell is stretched ×${Number(roundSig(L.stretch, 2))} to fit; along is to scale.` : ' To scale.';
-  return `<svg class="vunroll__svg" data-view="unrolled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(L.W)} ${r2(L.H)}" width="${r2(L.W)}" height="${r2(L.H)}" role="group" aria-label="${esc(label)}">
+  return `<svg class="vunroll__svg${map?.runs?.length ? ' vunroll__svg--map' : ''}" data-view="unrolled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(L.W)} ${r2(L.H)}" width="${r2(L.W)}" height="${r2(L.H)}" role="group" aria-label="${esc(label)}">
   <title>Unrolled shell</title>
   ${out.join('\n  ')}
   <text class="vunroll__tick" x="${r2(x0)}" y="${r2(L.H - 5)}">Along (${u.length}) →</text>
 </svg>
-${interactive ? `<p class="vunroll__readout" data-role="unrolled-readout">${esc(sel ? positionText(L, sel, how) : '')}</p>\n` : ''}<p class="vunroll__caption">Grid ${esc(lengthLabel(L.grid.x, u))} along × ${ANGLE_STEP}° around.${stretch}</p>`;
+${interactive ? `<p class="vunroll__readout" data-role="unrolled-readout">${esc(sel ? positionText(L, sel, how) : '')}</p>\n` : ''}<p class="vunroll__caption">Grid ${esc(lengthLabel(L.grid.x, u))} along × ${ANGLE_STEP}° around.${stretch}</p>${mapNote}`;
 }
 
 /** One attachment: pad and footprint at true size, repeated across the cut at 0°/360°, with its name. */

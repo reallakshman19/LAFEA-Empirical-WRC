@@ -13,6 +13,7 @@ import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
+import { stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
   CHECKED_TEXT, DIRECTIONS, FORCE_KEYS, GLOBAL_KEYS, UP_AXES, axesText, cleanAxes, cosineText, frameAt, isVertical, toGlobalLoads,
   usesGlobal, withGlobalLoads, withUp, zeroChoices,
@@ -107,6 +108,7 @@ export function mountWrcCalculator(host) {
   let fe = null; // { key, status: 'running' | 'done' | 'error', reference, result, error }
   let drag = null; // canvas A3: an attachment being moved on the unrolled view
   let snapOn = true;
+  let mapOn = true; // stage B3: the estimated stress map on the unrolled view
   let preview3d = null; // canvas A6: the 3-D preview, loaded the first time it is opened
 
   host.classList.add('wrc');
@@ -146,6 +148,7 @@ export function mountWrcCalculator(host) {
       <details class="wrc__unrolled"><summary>Layout: the shell unrolled (drag attachments to move them)</summary>
         <p class="wrc__fieldhelp" id="wrc-help-unrolled">Drag an attachment to move it, or focus it and use the arrow keys. It snaps to the grid and lines up with the other attachments; hold Shift to move only along or only around, Alt to move freely. Esc while dragging puts it back. This changes its position along and around, as in the form.</p>
         <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="snapToggle" checked> Snap to the grid and the other attachments</label>
+        <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="mapToggle" checked> Stress map (an estimate between the WRC 537 points)</label>
         <div class="vunroll" data-slot="unrolled" aria-describedby="wrc-help-unrolled"></div>
       </details>
       <details class="wrc__preview3d" data-role="preview3d"><summary>3-D preview</summary>
@@ -465,8 +468,10 @@ export function mountWrcCalculator(host) {
     }
     const cases = allCases();
     checks = vesselChecks(cases, check.rows.map((r) => r.batch));
+    const layout = unrolledLayout(cases, { span: drag?.span });
+    const map = mapOn ? stressMap(cases, check.rows.map((r) => r.batch), layout) : null;
     $('[data-slot="unrolled"]').innerHTML = buildUnrolledHtml(cases, vessel.active, {
-      layout: unrolledLayout(cases, { span: drag?.span }), how: drag?.how ?? null, flags: checks.flags, methods: checks.methods,
+      layout, how: drag?.how ?? null, flags: checks.flags, methods: checks.methods, map, mapNote: map ? stressMapNote(map, U()) : '',
     });
     const n = vessel.attachments.length;
     const flagWord = { bad: 'not calculated', fe: 'FE only', close: 'too close' };
@@ -842,6 +847,7 @@ export function mountWrcCalculator(host) {
     }
     if (act === 'runFe') { runFe(); return; }
     if (act === 'snapToggle') { snapOn = event.target.checked; return; }
+    if (act === 'mapToggle') { mapOn = event.target.checked; renderCanvas(); return; }
     if (act === 'helpToggle') {
       showHelp = event.target.checked;
       try { globalThis.localStorage?.setItem(HELP_KEY, showHelp ? 'on' : 'off'); } catch { /* storage optional */ }

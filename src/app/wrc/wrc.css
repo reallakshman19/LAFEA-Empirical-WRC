@@ -66,6 +66,22 @@
 .wrc__row em, .wrc__loads em { color: var(--wrc-muted); font-style: normal; font-size: 12px; }
 .wrc__row small, .wrc__loads small { color: var(--wrc-muted); }
 .wrc__units { display: flex; gap: 12px; margin: 2px 0 6px; color: var(--wrc-muted); }
+/* Stage B3: the estimated stress map. One blue ramp (the reference sequential palette); on this dark surface the
+   lowest band is the darkest step, so near-zero recedes into the shell. Footprints become plain holes over it. */
+.vmap__b1 { fill: #0d366b; background: #0d366b; } .vmap__b2 { fill: #104281; background: #104281; }
+.vmap__b3 { fill: #1c5cab; background: #1c5cab; } .vmap__b4 { fill: #2a78d6; background: #2a78d6; }
+.vmap__b5 { fill: #5598e7; background: #5598e7; } .vmap__b6 { fill: #86b6ef; background: #86b6ef; }
+.vmap__b7 { fill: #b7d3f6; background: #b7d3f6; }
+.vmap__legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--wrc-muted); }
+.vmap__legend b { color: var(--ui-text); font-weight: 600; flex-basis: 100%; }
+.vmap__key { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.vmap__sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.vmap__b0 { background: transparent; border: 1px solid var(--ui-line); }
+.vunroll__svg--map .vunroll__surface { fill-opacity: 0.06; }
+.vunroll__svg--map .vunroll__grid { stroke-opacity: 0.12; }
+.vunroll__svg--map .vunroll__foot { fill: var(--ui-panel, #07101f); fill-opacity: 1; stroke: var(--ui-text-soft, #c9d6ea); }
+.vunroll__svg--map .vunroll__att.is-active .vunroll__foot { fill: var(--ui-panel, #07101f); fill-opacity: 1; stroke: var(--ui-text, #dbe5f4); stroke-width: 2.2; }
+.vunroll__svg--map .vunroll__name { fill: var(--ui-text, #dbe5f4); paint-order: stroke; stroke: var(--ui-panel, #07101f); stroke-width: 3px; }
 /* Stage B1: the whole vessel's report. */
 .wrc__vreport { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 6px; }
 .wrc__vreport .wrc__fieldhelp { flex-basis: 100%; margin: 0; }
