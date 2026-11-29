@@ -80,6 +80,10 @@ for (const item of ROADMAP) {
 }
 assert.match(ROADMAP[0].title, /canvas/iu);
 assert.ok(OPEN_DECISIONS.length > 0 && OPEN_DECISIONS.every(text));
+// PL-07: the page states the γ sweep's findings as scripts/wrc-gamma-sweep-check.mjs freezes them, and asks decision 12.
+const pl07 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-07');
+assert.match(pl07.why, /linear in γ, the default, was never below the FE trend \(conservative\) but up to 15% above it \(β 0\.3, ML, γ 30–40\); log γ stayed within 7%\. 30 of 45 points tested/u);
+assert.ok(OPEN_DECISIONS.some((d) => /^Interpolated γ \(PL-07\)/u.test(d) && /switch to log γ\?$/u.test(d)), 'decision 12 is open');
 assert.ok(DECISIONS_MADE.length > 0 && DECISIONS_MADE.every((d) => /^\d{4}-\d{2}-\d{2}: /u.test(d)), 'decisions need a date');
 // The owner's first production scope: cylindrical shells with nozzles, trunnions and lugs.
 const stageA = ROADMAP.find((s) => s.id === 'A').items.join(' ');

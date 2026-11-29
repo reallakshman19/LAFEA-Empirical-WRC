@@ -346,6 +346,18 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - The overlap test is cell-based, so a pair that only just touches can come and go with the layout's scale; it is a
   note, not a rule, and A4's spacing warning is the rule.
 
+### 3.3n PL-07: the γ sweep (`scripts/wrc-gamma-sweep-run.mjs`, `wrc-gamma-sweep-check.mjs`)
+
+- **FE once, never at run time:** the run script is the only one that calls the FE model; it is named `-run` so
+  `check:all` does not pick it up. The check reads the frozen JSON and recomputes only the WRC side, so a change to
+  the curves or the interpolation fails it, and the findings (which interpolation is conservative, where the 10%
+  criterion is missed, which geometries FE could not solve) are asserted exactly. If you change the WRC tables or
+  the interpolation on purpose, re-read the findings before updating the assertions.
+- **Re-running** is resumable: geometries already in the JSON are skipped, and a geometry FE cannot solve is
+  recorded as `failed`. Use the app's plug factor (4); the module default (20) does not converge here.
+- **Filling the gap** (γ 50–100 at β 0.2–0.3) needs a solver that handles thin shells (PL-08); delete those three
+  `failed` entries and re-run.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
