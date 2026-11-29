@@ -13,7 +13,7 @@ import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
-import { stressMap, stressMapNote } from './vessel-stressmap.js';
+import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
   CHECKED_TEXT, DIRECTIONS, FORCE_KEYS, GLOBAL_KEYS, UP_AXES, axesText, cleanAxes, cosineText, frameAt, isVertical, toGlobalLoads,
   usesGlobal, withGlobalLoads, withUp, zeroChoices,
@@ -109,6 +109,7 @@ export function mountWrcCalculator(host) {
   let drag = null; // canvas A3: an attachment being moved on the unrolled view
   let snapOn = true;
   let mapOn = true; // stage B3: the estimated stress map on the unrolled view
+  let lastMap = null; // …as last worked out, for the probe and the overlap warnings (stage B4)
   let preview3d = null; // canvas A6: the 3-D preview, loaded the first time it is opened
 
   host.classList.add('wrc');
@@ -150,6 +151,7 @@ export function mountWrcCalculator(host) {
         <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="snapToggle" checked> Snap to the grid and the other attachments</label>
         <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="mapToggle" checked> Stress map (an estimate between the WRC 537 points)</label>
         <div class="vunroll" data-slot="unrolled" aria-describedby="wrc-help-unrolled"></div>
+        <p class="vunroll__probe" data-role="stress-probe">Point at the shell (or tap it) to read the estimated stress there.</p>
       </details>
       <details class="wrc__preview3d" data-role="preview3d"><summary>3-D preview</summary>
         <div class="v3d" data-slot="preview3d"></div>
@@ -469,7 +471,9 @@ export function mountWrcCalculator(host) {
     const cases = allCases();
     checks = vesselChecks(cases, check.rows.map((r) => r.batch));
     const layout = unrolledLayout(cases, { span: drag?.span });
-    const map = mapOn ? stressMap(cases, check.rows.map((r) => r.batch), layout) : null;
+    // The map is worked out even when hidden: its overlapping zones (stage B4) are listed with the checks.
+    lastMap = stressMap(cases, check.rows.map((r) => r.batch), layout);
+    const map = mapOn ? lastMap : null;
     $('[data-slot="unrolled"]').innerHTML = buildUnrolledHtml(cases, vessel.active, {
       layout, how: drag?.how ?? null, flags: checks.flags, methods: checks.methods, map, mapNote: map ? stressMapNote(map, U()) : '',
     });
@@ -499,9 +503,9 @@ export function mountWrcCalculator(host) {
   }
   /** Canvas A4: what the checks found, worst first; nothing with one attachment that is calculated. */
   function vesselChecksHtml(cases) {
-    const messages = vesselMessages(cases, checks);
+    const messages = [...vesselMessages(cases, checks), ...overlapMessages(cases, lastMap)];
     if (!messages.length) return '';
-    const mark = { bad: '✕', fe: '◇', close: '!', note: '·', ok: '✓' };
+    const mark = { bad: '✕', fe: '◇', close: '!', zone: '≈', note: '·', ok: '✓' };
     const items = messages.map((m) => `<li class="wrc__vcheck wrc__vcheck--${m.level}" data-level="${m.level}"><span aria-hidden="true">${mark[m.level]}</span> ${escapeHtml(m.text)}</li>`).join('');
     const why = checks.close.length
       ? '<p class="wrc__fieldhelp">WRC 537 has no rule for attachments close together, so this app uses an edge gap of at least 2.5·√(Rm·T). Each attachment is still checked on its own, and nothing is combined: for these, consider FE (LAFEA) or your company rule.</p>'
@@ -933,6 +937,30 @@ export function mountWrcCalculator(host) {
     for (const key of ['attachmentStation', 'attachmentAngle']) $(`[data-k="${key}"]`).value = shown(key, U());
     render();
   }
+  // Stage B4: the probe. Pointing at the shell (a mouse moving, or a tap) reads the estimated stress there.
+  const probe = $('[data-role="stress-probe"]');
+  const PROBE_IDLE = probe.textContent;
+  function readProbe(event) {
+    if (drag) return;
+    const layout = layoutNow();
+    const at = pointerAt(event, layout);
+    if (!at || at.x < 0 || at.x > layout.span || at.y < 0 || at.y > 360) { probe.textContent = PROBE_IDLE; return; }
+    if (!mapOn || !lastMap) { probe.textContent = 'Turn the stress map on to read it here.'; return; }
+    const u = U();
+    const angle = ((at.y % 360) + 360) % 360;
+    const p = probeAt(lastMap, at.x, angle);
+    probe.textContent = probeText(p, {
+      at: `${gapLabel(at.x, u)} along, ${Math.round(angle)}° around`,
+      name: (i) => vessel.attachments[i].attachmentName,
+      stress: (mpa) => `${S(mpa, 1)} ${u.stress}`,
+      length: (mm) => gapLabel(mm, u),
+      governing: (i) => { const g = check.rows[i].governing; return g ? `${S(g.stressIntensity, 2)} ${u.stress} at ${g.location}, ${g.name}` : 'not calculated'; },
+    });
+  }
+  unrolled.addEventListener('pointermove', readProbe);
+  unrolled.addEventListener('pointerdown', readProbe);
+  unrolled.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse' && !drag) probe.textContent = PROBE_IDLE; });
+
   unrolled.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('[data-move]') || event.button !== 0 || drag) return;
     // Where attachments overlap, the selected one is grabbed first.

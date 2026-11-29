@@ -173,7 +173,8 @@ Canvas steps A1 (the sketch), A2 (several attachments), A3 (moving them on the u
 the layout) and A6 (the 3-D preview) were done on 2026-11-28, and A5 (loads in global axes, decision 10) on
 2026-11-29, which completes the canvas steps of stage A. Stage B (the empirical solver on the canvas) started on
 2026-11-29 with B1, one report for the whole vessel, B2, the method per attachment, and B3, the stress map
-labelled as an estimate (decision 11); all done. B4 (probe readout, overlapping zones) is next and needs nothing. PL-02 and PL-05
+labelled as an estimate (decision 11), and B4, the probe and overlapping zones; the four steps of stage B are
+done. PL-02 and PL-05
 start as soon as your runs or your standard arrive.
 
 ### Stage B plan (2026-11-29)
@@ -183,4 +184,4 @@ start as soon as your runs or your standard arrive.
 | B1 | **One report for the whole vessel:** the shell, a summary of every attachment's governing result, the checks on the layout, the unrolled layout, then each attachment's full calculation. **Done 2026-11-29** | M | nothing |
 | B2 | **Method per attachment, with the reason**, in the table and on the drawing: WRC 537 round, WRC 537 rectangular, FE only, or not calculated and why. **Done 2026-11-29**, also in the vessel report | S | nothing |
 | B3 | **Stress map around each attachment** on the unrolled view, from the 8 WRC points and the decay length √(Rm·T). **Done 2026-11-29**: labelled as the app's estimate (decision 11), the larger where zones meet, also in the vessel report | M | decision 11 |
-| B4 | **Probe readout** (estimated stress, nearest attachment, governing case) and a warning where two zones overlap | S–M | B3 |
+| B4 | **Probe readout** (estimated stress, nearest attachment, governing case) and a warning where two zones overlap. **Done 2026-11-29** | S–M | B3 |

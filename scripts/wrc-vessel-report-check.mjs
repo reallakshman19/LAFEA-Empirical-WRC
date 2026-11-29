@@ -65,7 +65,8 @@ ok(() => {
 // 2. Too close.
 ok(() => {
   const html = report(moved(worked, 1, { attachmentStation: 2850, attachmentAngle: 170 }));
-  assert.match(html, /<ul data-role="vessel-report-checks"><li class="warn">N2 and L1 are 10 mm apart edge to edge, under 2\.5·√\(Rm·T\) = 236 mm\.<\/li><\/ul>/u);
+  assert.match(html, /<ul data-role="vessel-report-checks"><li class="warn">N2 and L1 are 10 mm apart edge to edge, under 2\.5·√\(Rm·T\) = 236 mm\.<\/li>/u);
+  assert.match(html, /<li class="">N2 and L1: their estimated stress zones overlap \(hatched on the stress map\)\./u, 'stage B4: and their zones overlap');
   assert.match(summaryRow(html, 1), /<span class="warn">L1, 10 mm<\/span>/u);
   assert.match(html, /class="vunroll__att is-close" data-move="1" data-flag="close"/u);
   assert.match(section(html, 5), /N2 is 10 mm from the nearest attachment, L1: too close\./u, 'and in N2\'s own section');

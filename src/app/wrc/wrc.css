@@ -77,6 +77,10 @@
 .vmap__key { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .vmap__sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
 .vmap__b0 { background: transparent; border: 1px solid var(--ui-line); }
+/* Stage B4: overlapping zones, hatched in the text colour so it shows on every band. */
+.vmap__hatch { stroke: var(--ui-text, #dbe5f4); stroke-width: 1.4; }
+.vmap__swhatch { background: repeating-linear-gradient(45deg, var(--ui-text, #dbe5f4) 0 1.5px, transparent 1.5px 4px); border: 1px solid var(--ui-line); }
+.vunroll__probe { margin: 4px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 1.4em; }
 .vunroll__svg--map .vunroll__surface { fill-opacity: 0.06; }
 .vunroll__svg--map .vunroll__grid { stroke-opacity: 0.12; }
 .vunroll__svg--map .vunroll__foot { fill: var(--ui-panel, #07101f); fill-opacity: 1; stroke: var(--ui-text-soft, #c9d6ea); }

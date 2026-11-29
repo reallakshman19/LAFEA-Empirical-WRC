@@ -333,6 +333,19 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   sequential blue ramp: darkest step lowest on the dark screen (`wrc.css`), lightest lowest in the report.
 - **Panel:** `mapOn` (checkbox `data-act="mapToggle"`), recomputed in `renderCanvas()` on every change and move.
 
+### 3.3m Stage B4: probe and overlapping zones (same module)
+
+- **Zones:** an attachment's zone is where its own estimate is at least (max − far)/8 above the far field, the
+  map's first band. `stressMap` records cells where two or more zones meet as `overlapRuns` (drawn hatched with
+  the `vmap-hatch` pattern) and the pairs as `overlaps`; `overlapMessages` turns them into checks-list items at level
+  `'zone'` (mark ≈). The panel keeps `lastMap` even when the map is hidden, so the warning stays.
+- **Probe:** `probeAt(map, x, angle)` uses `fieldAt`, so it agrees with the drawing; `probeText` words it. The
+  panel reads it on `pointermove` and `pointerdown` over the unrolled slot (not while dragging), in
+  `[data-role="stress-probe"]`, which sits outside the slot so a redraw does not clear it. Outside every zone no
+  attachment is named.
+- The overlap test is cell-based, so a pair that only just touches can come and go with the layout's scale; it is a
+  note, not a rule, and A4's spacing warning is the rule.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -11,7 +11,7 @@ import { checkVessel } from './vessel-model.js';
 import { gapLabel, ruleText, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { buildUnrolledHtml, unrolledLayout } from './vessel-unrolled.js';
 import { usesGlobal } from './vessel-axes.js';
-import { stressMap, stressMapNote } from './vessel-stressmap.js';
+import { overlapMessages, stressMap, stressMapNote } from './vessel-stressmap.js';
 import { REPORT_STYLE, SIGN_HTML, attachmentReportParts, generatedLine, limitationsHtml, reportDocument } from './wrc-report.js';
 import { lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 
@@ -37,6 +37,7 @@ const UNROLLED_PRINT_STYLE = `
   .vmap__b0{background:#fff;border:1px solid #999} .vmap__legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px;color:#444}
   .vmap__legend b{flex-basis:100%;color:#111} .vmap__key{display:inline-flex;align-items:center;gap:4px} .vmap__sw{display:inline-block;width:12px;height:12px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .vunroll__svg--map .vunroll__surface{fill:#fff} .vunroll__svg--map .vunroll__foot{fill:#fff;fill-opacity:1;stroke:#222} .vunroll__svg--map .vunroll__grid{stroke-opacity:.2}
+  .vmap__hatch{stroke:#111;stroke-width:1.2} .vmap__swhatch{background:repeating-linear-gradient(45deg,#111 0 1.5px,transparent 1.5px 4px);border:1px solid #999}
   .vunroll__svg--map .vunroll__name{paint-order:stroke;stroke:#fff;stroke-width:3px} .vmap rect{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .att{break-before:page} @media screen{.att{border-top:3px double #999;margin-top:28px}}
 `;
@@ -116,7 +117,10 @@ ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</
   const govRow = check.governingIndex === null ? null : check.rows[check.governingIndex];
   const calculated = check.rows.filter((r) => r.batch.allCalculated).length;
   const failing = check.rows.filter((r) => r.batch.codeCheck && !r.batch.codeCheck.pass).map((r) => esc(nameOf(r.input, r.index)));
-  const messages = vesselMessages(cases, checks);
+  // The layout and its estimated stress map (stage B3), whose overlapping zones (stage B4) join the checks.
+  const plan = unrolledLayout(cases);
+  const map = stressMap(cases, check.rows.map((r) => r.batch), plan);
+  const messages = [...vesselMessages(cases, checks), ...overlapMessages(cases, map)];
   const summary = `<h2>2. Summary of the attachments</h2>
 <table data-role="vessel-summary">
 <tr><th>Attachment</th><th>Type and size</th><th>Method</th><th class="n">Along (${u.length})</th><th class="n">Around</th><th>Nearest, edge gap</th><th class="n">Governing SI (${u.stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr>
@@ -131,8 +135,6 @@ ${messages.length ? `<h3>Checks on the layout</h3>
 <div class="muted">Method: read from the calculator's own result for each attachment. WRC 537 round (Table 5) for nozzles and trunnions, WRC 537 rectangular (§4.2.2, Tables 6–8) for lugs; FE only where WRC 537 refuses a lug only for limits the shell FE model does not have (run it in the form); not calculated otherwise, with the reason.</div>`;
 
   // 3. The layout, with the estimated stress map (stage B3).
-  const plan = unrolledLayout(cases);
-  const map = stressMap(cases, check.rows.map((r) => r.batch), plan);
   const layout = `<h2>3. Layout</h2>
 <div class="layout">${buildUnrolledHtml(cases, -1, { layout: plan, flags: checks.flags, methods: checks.methods, interactive: false, map, mapNote: map ? stressMapNote(map, u) : '' })}</div>
 <div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${map ? ' The blue shading is the estimated stress map described under the drawing: an estimate by this app, not a WRC 537 result.' : ''}${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
