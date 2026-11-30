@@ -1,4 +1,8 @@
-import { solveDeterministicJacobiPcg } from '../lafea-linear-solve/index.js';
+import {
+  factorEnvelopeCholesky,
+  solveDeterministicJacobiPcg,
+  solveEnvelopeCholesky,
+} from '../lafea-linear-solve/index.js';
 import { FORMULA_IDS } from './constants.js';
 import { numericalError, singularError } from './errors.js';
 import { resolveImposedDisplacementIndices } from './imposed-displacement-loads.js';
@@ -12,6 +16,8 @@ import {
 } from './sparse-matrix.js';
 
 const DENSE_CHOLESKY_REFINEMENT_STEPS = 3;
+/** Iterations without a better true residual after which PCG hands over to the direct solve (PL-08 step 2). */
+const PCG_STAGNATION_LIMIT = 2000;
 
 export function solvePartitioned(model, mesh, load) {
   const constraints = constraintData(model, mesh.dofOrdering, load);
@@ -319,8 +325,16 @@ function conjugateGradientSolve(matrix, rightHandSide, profile) {
       multiply: (vector) => sparseMatrixVectorRaw(matrix, vector),
       diagonalTolerance,
       residualTolerance,
+      // With a direct fallback, stop a stalled PCG early instead of running to the iteration limit.
+      stagnationLimit: PCG_STAGNATION_LIMIT,
     });
   } catch (error) {
+    // PL-08 step 2: where Jacobi PCG meets its floating-point floor (KI-13), solve directly instead. Every
+    // system PCG solves keeps exactly its PCG result and evidence; only systems that failed before take this path.
+    if (error?.code === 'PCG_DID_NOT_CONVERGE') {
+      const direct = sparseDirectSolve(matrix, rightHandSide, profile, error.evidence);
+      if (direct) return direct;
+    }
     mapSharedPcgError(error, matrix, diagonalTolerance, residualTolerance);
   }
   return {
@@ -328,6 +342,101 @@ function conjugateGradientSolve(matrix, rightHandSide, profile) {
       canonicalNumber(value, 'solved sparse displacement')),
     evidence: continuumPcgEvidence(solved.evidence),
   };
+}
+
+/**
+ * Sparse direct fallback (PL-08 step 2): RCM-ordered envelope Cholesky, then up to DENSE_CHOLESKY_REFINEMENT_STEPS
+ * of iterative refinement with compensated residuals, as the dense path does. Returns null when the envelope is
+ * too large, so the caller reports the original PCG failure. Pivot failures are reported as the dense path does.
+ */
+function sparseDirectSolve(matrix, rightHandSide, profile, pcgEvidence) {
+  const rows = Array.from({ length: matrix.size }, (_, row) => {
+    const out = [];
+    for (let offset = matrix.rowPointers[row]; offset < matrix.rowPointers[row + 1]; offset += 1) {
+      out.push([matrix.columnIndices[offset], matrix.values[offset]]);
+    }
+    return out;
+  });
+  const scale = Math.max(1, ...matrix.diagonal.map((value) => Math.abs(value)));
+  const limit = tolerance(profile, 'choleskyPivot', scale);
+  let factor;
+  try {
+    factor = factorEnvelopeCholesky(matrix.size, rows, { pivotTolerance: limit });
+  } catch (error) {
+    if (error?.code === 'ENVELOPE_TOO_LARGE') return null;
+    if (error?.code === 'ENVELOPE_NEGATIVE_PIVOT') {
+      throw singularError('INDEFINITE_FREE_STIFFNESS', 'solver', `Negative Cholesky pivot ${error.evidence?.pivot}.`);
+    }
+    if (error?.code === 'ENVELOPE_SMALL_PIVOT') {
+      throw singularError('UNDER_CONSTRAINED_OR_SINGULAR_SYSTEM', 'solver', `Cholesky pivot ${error.evidence?.pivot} does not exceed ${limit}.`);
+    }
+    throw error;
+  }
+  let solution = solveEnvelopeCholesky(factor, rightHandSide);
+  let residual = sparseCompensatedResidual(matrix, rightHandSide, solution);
+  let currentInfinity = maxAbs(residual);
+  const residualHistory = [currentInfinity];
+  let stepsPerformed = 0;
+  for (let step = 0; step < DENSE_CHOLESKY_REFINEMENT_STEPS; step += 1) {
+    if (currentInfinity === 0) break;
+    const correction = solveEnvelopeCholesky(factor, residual);
+    if (correction.some((value) => !Number.isFinite(value))) {
+      throw numericalError('CHOLESKY_REFINEMENT_NONFINITE_CORRECTION', 'solver',
+        'Sparse Cholesky iterative refinement produced a non-finite correction.');
+    }
+    const candidate = solution.map((value, index) => value + correction[index]);
+    const candidateResidual = sparseCompensatedResidual(matrix, rightHandSide, candidate);
+    const candidateInfinity = maxAbs(candidateResidual);
+    if (!(candidateInfinity < currentInfinity)) break;
+    solution = candidate;
+    residual = candidateResidual;
+    currentInfinity = candidateInfinity;
+    stepsPerformed += 1;
+    residualHistory.push(candidateInfinity);
+  }
+  const pivots = Array.from(factor.pivots);
+  const minimum = Math.min(...pivots);
+  const maximum = Math.max(...pivots);
+  return {
+    solution: solution.map((value) => canonicalNumber(value, 'solved sparse displacement')),
+    evidence: {
+      ...pivotEvidence(scale, limit, pivots, minimum, maximum),
+      factorStorage: 'SPARSE_ENVELOPE',
+      factorization: factor.evidence,
+      fallbackFrom: {
+        method: 'DETERMINISTIC_JACOBI_PCG',
+        reason: 'PCG_DID_NOT_CONVERGE',
+        iterations: pcgEvidence?.iterations ?? null,
+        finalResidualInfinity: canonicalNumber(pcgEvidence?.finalResidualInfinity ?? 0),
+        convergenceTarget: canonicalNumber(pcgEvidence?.convergenceTarget ?? 0),
+      },
+      iterativeRefinement: {
+        method: 'DETERMINISTIC_CHOLESKY_ITERATIVE_REFINEMENT',
+        maximumSteps: DENSE_CHOLESKY_REFINEMENT_STEPS,
+        stepsPerformed,
+        initialResidualInfinity: canonicalNumber(residualHistory[0]),
+        finalResidualInfinity: canonicalNumber(currentInfinity),
+        residualHistory: residualHistory.map((value) => canonicalNumber(value)),
+        accepted: true,
+      },
+    },
+  };
+}
+
+function sparseCompensatedResidual(matrix, rightHandSide, solution) {
+  const output = Array(matrix.size);
+  for (let row = 0; row < matrix.size; row += 1) {
+    let sum = rightHandSide[row];
+    let compensation = 0;
+    for (let offset = matrix.rowPointers[row]; offset < matrix.rowPointers[row + 1]; offset += 1) {
+      const term = -matrix.values[offset] * solution[matrix.columnIndices[offset]];
+      const next = sum + term;
+      compensation += Math.abs(sum) >= Math.abs(term) ? (sum - next) + term : (term - next) + sum;
+      sum = next;
+    }
+    output[row] = sum + compensation;
+  }
+  return output;
 }
 
 function mapSharedPcgError(error, matrix, diagonalTolerance, residualTolerance) {

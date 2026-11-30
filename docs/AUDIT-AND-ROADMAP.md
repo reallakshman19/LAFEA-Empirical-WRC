@@ -1082,6 +1082,25 @@ Checks:
   fixed; PL-07 states the 45-point findings;
 - the frozen nozzle and lug FE checks (`wrc-nozzle-fe*`, `wrc-lug-fe*`) pass unchanged on the new solver.
 
+**2026-11-30: PL-08 step 2, a direct sparse solve where the continuum's iterative solve stalls (KI-13).**
+- `src/core/lafea-linear-solve/envelope-cholesky.js` (new): reverse Cuthill-McKee ordering and an envelope
+  Cholesky, fail-closed on pivots, with a 3e7-entry memory bound checked before allocation.
+- `src/core/local-continuum/solver.js`: when Jacobi PCG fails to converge, solve directly, then refine with
+  compensated residuals (as the dense path does). Systems PCG solves are untouched. PCG now gives up after 2,000
+  iterations without improvement (`stagnationLimit`, new and opt-in in `pcg.js`) instead of running to its limit.
+- **The slender cantilever passes:** `lafea-bucket-01-cantilever-check.mjs` leaves the KNOWN list and runs in
+  `check:all` (36 s; 328 s without the early exit). Its oracle's L4 `solverMethod` field changes from Jacobi PCG to
+  Cholesky; the expected values do not. L4 deflection ratio 0.99760, monotonic with L1–L3.
+- **The thick cylinder** now solves, but its check stops on a separate finding (strongly distorted Q8, ν 0.3,
+  probe LAME-R90-T30-SX: oscillatory convergence). It stays KNOWN with that reason.
+
+Checks:
+- new `scripts/lafea-pl08-direct-solve-check.mjs` (5 checks): exact on a randomly numbered Laplacian with the natural
+  bandwidth recovered, the same as a dense Cholesky on a random SPD matrix, disconnected parts and determinism,
+  fail-closed cases, and the PCG early exit (stops a stalled solve, leaves a converging one unchanged);
+- `scripts/wrc-app-status-content-check.mjs`: KI-13 fixed for the cantilever and not claimed for the thick
+  cylinder; the cantilever no longer KNOWN; PL-08 step 2 done.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

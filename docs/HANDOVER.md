@@ -376,9 +376,30 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   with a growing diagonal shift if a pivot breaks down. The shell solver asks for `refinement: 1000`: PCG aims 1000×
   below the target, keeps the best true residual, and stops after 1000 iterations without improvement. That is what
   made γ 75 β 0.1 pass: its Mc moment check had missed by 2% (103 vs 101 N·mm) on the loose Jacobi solve.
-- **Not fixed: KI-13.** On the slender continuum cantilever IC(0) stalls at 3.3e-9 against 1.1e-10; it looks like a
-  floating-point floor, so step 2 is a direct sparse solve for small models (with compensated residual refinement,
-  as the dense path does below 1,536 DOF). The cantilever's oracle also pins the solver method name.
+- **KI-13 was not fixed by IC(0)** (the cantilever stalls at 3.3e-9 against 1.1e-10: a floating-point floor); step 2
+  below fixes it.
+
+### 3.3p PL-08 step 2: the direct fallback (`src/core/lafea-linear-solve/envelope-cholesky.js`)
+
+- **Fallback only.** The continuum solver (`src/core/local-continuum/solver.js`) still tries Jacobi PCG first on
+  sparse systems (over 1,536 DOF). Only if PCG fails with `PCG_DID_NOT_CONVERGE` does it solve with
+  `factorEnvelopeCholesky` (reverse Cuthill-McKee ordering, envelope storage, fail-closed pivots), then up to 3
+  steps of refinement with compensated residuals, as the dense path does. So every system PCG solves keeps its
+  exact result, evidence and hashes; only systems that used to fail change. The evidence says
+  `method: 'DETERMINISTIC_CHOLESKY'`, `factorStorage: 'SPARSE_ENVELOPE'` and `fallbackFrom` (the PCG attempt).
+- **Early exit:** the continuum PCG call passes `stagnationLimit: 2000`, so a stalled PCG gives up after 2,000
+  iterations without a better true residual instead of running to its limit (34,816 on the cantilever). This is
+  what brought the cantilever check from 328 s to 36 s. A solve that converges is unchanged
+  (`scripts/lafea-pl08-direct-solve-check.mjs` asserts it).
+- **Memory bound:** `ENVELOPE_MAXIMUM_ENTRIES` = 3e7 (about 240 MB). A larger envelope is refused before
+  allocation, and the original PCG failure is reported.
+- **The cantilever** (`lafea-bucket-01-cantilever-check.mjs`) passes and is back in `check:all`. Its oracle pinned
+  `solverMethod: DETERMINISTIC_JACOBI_PCG` for L4, the level that never converged; that one field now reads
+  `DETERMINISTIC_CHOLESKY`. The expected values are unchanged. L4's tip deflection is 0.99760 of the Timoshenko
+  value, continuing the monotonic L1–L3 trend.
+- **The thick cylinder** (`lafea-plane-strain-bbar-lame-check.mjs`, 120 solves, about 24 minutes) now solves, but
+  stops on a separate finding: on the strongly distorted Q8 mesh at ν 0.3, probe LAME-R90-T30-SX converges in an
+  oscillating way. It stays KNOWN with that reason; it is a mesh-convergence question, not a solver one.
 
 ### 3.4 CI and Pages
 

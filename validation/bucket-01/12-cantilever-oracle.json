@@ -59,7 +59,7 @@
       "nx": 32,
       "ny": 8,
       "elementCount": 512,
-      "solverMethod": "DETERMINISTIC_JACOBI_PCG"
+      "solverMethod": "DETERMINISTIC_CHOLESKY"
     }
   ],
   "expected": {

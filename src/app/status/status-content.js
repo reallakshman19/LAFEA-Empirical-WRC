@@ -136,12 +136,14 @@ export const KNOWN_ISSUES = Object.freeze([
     + 'elements at the finest level. No 3-D, no general outlines, no point loads (singular in 2-D).',
     'Other shapes need stage JSON in the workbench.',
     'Replaced by the universal canvas (roadmap stage A).'),
-  issue('KI-13', 'LAFEA', 'MEDIUM', 'Solver stalls on very slender models',
-    'On a slender fine-mesh cantilever the solver stops at residual 1.2e-8 against a 1.1e-10 target after '
-    + '34,816 iterations. A thick plane-strain cylinder stalls the same way. The default and tested plates converge.',
-    'Use a coarser mesh or a less slender plate.',
-    'PL-08 step 1 (2026-11-30) fixed the thin-shell stall in the WRC FE cross-check, but not this one: incomplete '
-    + 'Cholesky only gets the cantilever to 3.3e-9. Planned: a direct sparse solve for small models (PL-08 step 2).'),
+  issue('KI-13', 'LAFEA', 'LOW', 'Solver stalls on very slender models',
+    'On a slender fine-mesh cantilever the iterative solver stopped at residual 1.2e-8 against a 1.1e-10 target '
+    + 'after 34,816 iterations, and a thick plane-strain cylinder stalled the same way: a floating-point floor, '
+    + 'not a weak preconditioner (incomplete Cholesky only reached 3.3e-9).',
+    'None needed now.',
+    'Fixed 2026-11-30 (PL-08 step 2): where the iterative solver stalls, the continuum solver now solves directly '
+    + '(sparse Cholesky). The cantilever check passes. The thick cylinder now solves too, but its check stops on a '
+    + 'separate finding: on the strongly distorted Q8 mesh one probe converges in an oscillating way.'),
   issue('KI-14', 'LAFEA', 'LOW', 'Kt is not the convergence-study point',
     'The hole edge is meshed by its curvature at every level, so stress there moves 1–2% between meshes and '
     + 'the study rightly refuses it. The study uses an edge displacement; Kt is read from the finest and coarsest mesh.',
@@ -172,7 +174,7 @@ export const KNOWN_ISSUES = Object.freeze([
     'Planned: one project file.'),
   issue('KI-19', 'Whole app', 'LOW', 'Some inherited tests do not run or fail',
     '8 browser tests of the original single-view LAFEA page fail here and upstream. Two full B02D production '
-    + 'checks are too slow to run, so their result is unknown. 13 checks in all are listed as known, each with a reason.',
+    + 'checks are too slow to run, so their result is unknown. 12 checks in all are listed as known, each with a reason.',
     'None for users.',
     'Tracked in scripts/known-upstream-failures.json.'),
 ]);
@@ -205,9 +207,10 @@ export const PLANNED_IMPROVEMENTS = Object.freeze([
   plan('PL-08', 'Stronger FE solver', 'M', 'Nothing',
     'Fixes the stall on slender models (KI-13) and the loosened shell tolerances (KI-11). Step 1 is done (2026-11-30): '
     + 'the WRC shell FE cross-check uses incomplete-Cholesky CG, about twice as fast with the same stresses, and it '
-    + 'solves the thin shells (γ 75–100) Jacobi could not.',
+    + 'solves the thin shells (γ 75–100) Jacobi could not. Step 2 is done (2026-11-30): where Jacobi CG stalls, '
+    + 'the continuum solver falls back to a direct sparse Cholesky, which fixes the slender-cantilever stall (KI-13).',
     ['Done: incomplete Cholesky, IC(0), for the shell FE cross-check; the other FE routes keep Jacobi CG unchanged',
-      'Next: a direct sparse solve for small models, for the slender continuum stall (KI-13), which IC(0) does not fix',
+      'Done: a direct sparse solve (RCM-ordered envelope Cholesky) as the continuum fallback; systems Jacobi CG solves keep their result',
       'Keep every frozen result within its tolerance']),
   plan('PL-09', 'Kt through the convergence study', 'S', 'Nothing',
     'Lets the study certify the peak stress itself (KI-14).',
