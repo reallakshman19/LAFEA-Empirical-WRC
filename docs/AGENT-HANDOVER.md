@@ -73,6 +73,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/lafea/lug-shell.js` | The same for a rectangular footprint (lugs). |
 | `src/app/lafea/nozzle-worker.js` | Web Worker that runs the FE off the main thread; picks nozzle or lug by `geometry.rectangular`. |
 | `src/app/lafea/lafea-plate.js`, `lafea-example.js`, `lafea-view.js`, `tech-details.js` | Plate form, cantilever example, LAFEA tab, "Technical details" toggle. |
+| `src/app/project/*` | Phase 6: the project file (`project-file.js`, pure), the Project menu (`project-actions.js`), the combined report and the CSV export (loaded on first use), and the plate's storage (`plate-store.js`). |
 | `src/app/status/*` | Status page data and panel. |
 | `scripts/*-check.mjs` (those starting `wrc-`, and the `lafea-` ones listed in `ci.yml`'s lint step) | This app's checks. |
 | `e2e/wrc-*.spec.js`, `e2e/lafea-example|plate|workbench-ui.spec.js`, `e2e/app-*.spec.js` | This app's browser tests (all in CI's e2e job). |
@@ -97,7 +98,8 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 - Files: `*.wrc.json` (a single-attachment case, older format; still opens) and `*.vessel.json` (the canvas
   model: shell + attachments + load cases). **The vessel file is empirical only** (decision 8): LAFEA does not read it.
-- localStorage: `lafea-emp-app/active-view`, `lafea-emp-app/wrc-case`, `lafea-emp-app/lafea-plate`. Per tab, per browser (KI-18).
+- `*.lafea-project.json` (Phase 6): both tabs' inputs in separate sections, `wrc` (a vessel file's content) and `lafea` (the plate inputs); each tab reads only its own (decision 13). See HANDOVER §3.3q.
+- localStorage: `lafea-emp-app/active-view`, `lafea-emp-app/empirical-subview`, `lafea-emp-app/wrc-vessel` (the canvas), `lafea-emp-app/wrc-case` (pre-canvas fallback), `lafea-emp-app/lafea-plate`, `lafea-emp-app/wrc-help`. Per tab, per browser (KI-18).
 
 ---
 
@@ -171,14 +173,14 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 | What | Command | Expect (2026-11-30) |
 |---|---|---|
-| All node checks | `npm run check:all` | **322 pass** locally (324 in CI), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper), 2 SKIPPED locally (python3). |
+| All node checks | `npm run check:all` | **324 pass** locally (326 in CI), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper), 2 SKIPPED locally (python3). |
 | One check | `node scripts/<name>.mjs`, or `node scripts/run-all-checks.mjs <substring>` | — |
 | WRC only | `npm run check:wrc` | pass: γ = 5 hand calc exact (Au = 72.67 MPa); CAESAR II γ 48 within 2.0%; PV Elite WRC 297 reference |
 | Lint | `npx eslint <files>` (CI lints the list in `ci.yml`) | clean |
 | Isolation | `npm run check:boundary` | pass |
 | Build | `npm run build`, `npm run build:lafea` | pass |
-| First-load size | `npm run check:bundle-size` after `build` | about 254.5 kB (limit 500 kB) |
-| App e2e | the spec list in `ci.yml`'s e2e job (41 tests) | all pass |
+| First-load size | `npm run check:bundle-size` after `build` | about 262.2 kB (limit 500 kB) |
+| App e2e | the spec list in `ci.yml`'s e2e job (45 tests) | all pass |
 | FE checks (in `check:all`) | `wrc-nozzle-fe-check`, `wrc-nozzle-fe-shear-check`, `wrc-lug-fe-check`, `wrc-lug-fe-route-check` | pass, 1–5 min each |
 
 - **`check:all`** runs every `scripts/*{-check,-self-test,-source-guard,-falsifiers,-handcalc,-refreeze}.mjs`
@@ -248,8 +250,11 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
   one to follow.
 - **Stage D spheres** need their licensed WRC 537 bulletin's spherical curves.
 
-**Ready to plan, no input needed:** PL-09 (Kt through the convergence study), PL-10 (one project file and one
-report), Stage C (empirical and FE side by side). See [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md).
+**Phase 6 (PL-10, one project file and one report) is done** (2026-11-30, decision 13).
+
+**Ready to plan, no input needed:** Phase 7 (stage C's first half, empirical and FE side by side; decision 14
+first) and Phase 8 (PL-09 and LAFEA reach; decision 15 before its plate shapes). See
+[PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md).
 
 **Known issues that matter most** (all 19 are on the status page):
 - **KI-01**, interpolated γ is judgement (evidence: PL-07). **KI-03**, cylinders only.

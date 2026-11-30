@@ -1102,6 +1102,10 @@ export function mountWrcCalculator(host) {
     getResult: () => result,
     getBatch: () => batch,
     getFe: () => fe,
+    /** Phase 6: the shell-FE cross-check if it was run on the current inputs (as the vessel report uses it), else null. */
+    getCurrentFe: () => (fe?.status === 'done' && fe.key === feKey()
+      ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }
+      : null),
     setCase,
     setVessel,
     destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc'); },

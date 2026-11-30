@@ -1101,6 +1101,49 @@ Checks:
 - `scripts/wrc-app-status-content-check.mjs`: KI-13 fixed for the cantilever and not claimed for the thick
   cylinder; the cantilever no longer KNOWN; PL-08 step 2 done.
 
+**2026-11-30: Phase 6 (PL-10), one project file and one report.** On the owner's go-ahead, with decision 13 as
+proposed.
+- **The Project menu** in the app bar:
+  - **Save project / Open project…:** `*.lafea-project.json`, with a `wrc` section (exactly a vessel file) and a
+    `lafea` section (the plate inputs). Each tab reads only its own. Inputs only. Vessel and pre-canvas case
+    files still open. A wrong file is refused before the confirmation.
+  - **Print project report:** Part A, WRC 537 (the vessel report as on its own, no FE); Part B, the FE
+    cross-check (only if run on the current inputs; a ratio); Part C, the plate (results only if solved on those
+    inputs). No number moves between parts.
+  - **Export tables (CSV):** the vessel summary, every eight-point table, and the plate convergence study, in
+    display units.
+- **Saving or opening does not download the LAFEA workbench:** when the LAFEA tab was never opened, the plate
+  inputs go through browser storage. The report and CSV modules load on first use. First load 262.2 kB (was
+  254.5).
+- **Refactors:**
+  - `vessel-report.js` gains `vesselReportContent`; `buildVesselReportHtml` wraps it, with unchanged output;
+  - `wrc-report.js` gains `feChapterHtml`;
+  - the plate labels moved to `lafea/plate-labels.js` (re-exported);
+  - `lafea-view.js` gains `setPlateInput` / `getPlateResult` and uses `project/plate-store.js` for its storage.
+- **One deviation from the plan:** a single "Export tables (CSV)" item downloads every table (one file each),
+  rather than a button per table.
+
+Checks:
+- new `scripts/wrc-project-file-check.mjs` (5):
+  - round trip, with the same results;
+  - the frozen vessel and case files open (`validation/project/`);
+  - refusals;
+  - separate sections;
+  - plate comparison;
+- new `scripts/wrc-project-report-check.mjs` (6):
+  - Part A identical to the vessel report's summary, with no FE in it;
+  - parts present only when due;
+  - Part C only when solved on the current inputs;
+  - headings;
+  - CSV round trip in SI and US;
+  - quoting and refused cases;
+- new `e2e/app-project.spec.js` (4):
+  - save, change, open, both tabs restored (LAFEA tab closed, then open);
+  - report and CSV downloads;
+  - a wrong file refused with nothing changed;
+  - phone layout;
+- `scripts/wrc-app-status-content-check.mjs`: PL-10 done, decision 13, KI-18 eased.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

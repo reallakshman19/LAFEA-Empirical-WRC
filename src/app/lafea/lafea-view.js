@@ -31,9 +31,9 @@ import {
 import {
   UNIT_SYSTEMS, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
 } from '../wrc/wrc-units.js';
+import { readStoredPlate, writeStoredPlate } from '../project/plate-store.js';
 
 const STAGE = 'LAFEA.3';
-const PLATE_STORAGE_KEY = 'lafea-emp-app/lafea-plate';
 // One help-text choice for the whole app: the WRC calculator's "Help text" box uses the same key.
 const HELP_KEY = 'lafea-emp-app/wrc-help';
 const EDGE_LABEL = { LEFT: 'Left (x = 0)', RIGHT: 'Right (x = L)', BOTTOM: 'Bottom (y = 0)', TOP: 'Top (y = H)' };
@@ -199,6 +199,7 @@ export function mountLafeaView(host, options = {}) {
   // ---- Plate form -------------------------------------------------------------------------
 
   let plateInput = loadPlateInput();
+  let lastPlate = null; // { input, summary } of the last plate solve (Phase 6: the project report)
   plateForm.innerHTML = `
     <summary><b>Set up a plate</b> <span>rectangular plate or plate with a hole: dimensions, material, edge supports and loads, mesh size</span></summary>
     <form class="app-plate__form" autocomplete="off" novalidate>
@@ -414,6 +415,7 @@ export function mountLafeaView(host, options = {}) {
         ${kt !== null ? `<p class="app-plate__kt"><b>Kt = σmax / σnominal = ${S(peakFine)} / ${S(built.nominalStress)} ${u.stress} = ${fmt(kt, 3)}</b>
           ${ref ? ` · reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)} (finite-width plate in tension, gross section; 3.0 for an infinite plate), so FE is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' · no reference value: the loading is not uniaxial tension.'}</p>
           <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. The hole edge is meshed by its curvature (15° segments) on every level, so the peak is read on each mesh rather than put through the convergence study, which checks the displacement.</p>` : ''}`;
+      lastPlate = { input: normalizePlateInput(built.input), summary };
       setStatus(`Plate: convergence ${passed ? 'passed' : 'not passed'} (${summary.classification}). `
         + `${quantity.label} at the result point: ${valueText(fine)} ${shownUnit}${kt !== null ? `; Kt = ${fmt(kt, 3)}` : ''}. `
         + `${summary.resultReady ? 'Results are published.' : 'Results are not yet publishable.'}`, passed && summary.resultReady ? 'ok' : 'warn');
@@ -478,6 +480,16 @@ export function mountLafeaView(host, options = {}) {
     loadPlate,
     solvePlate,
     getPlateInput: () => normalizePlateInput(plateInput),
+    /** Phase 6: replace the plate inputs without building a model (null: the default Kt example). */
+    setPlateInput(raw) {
+      plateInput = normalizePlateInput(raw ?? { ...PLATE_DEFAULTS, units: plateInput.units });
+      writePlateForm(); savePlateInput(plateInput); showPlateErrors([]); syncPlateVisibility();
+      $p('[data-plate-result]').innerHTML = '';
+      lastPlate = null;
+      return normalizePlateInput(plateInput);
+    },
+    /** Phase 6: the last solved plate, { input, summary }, or null. */
+    getPlateResult: () => (lastPlate ? JSON.parse(JSON.stringify(lastPlate)) : null),
     getState: () => controller.getState(),
     destroy() {
       controller.destroy();
@@ -487,12 +499,7 @@ export function mountLafeaView(host, options = {}) {
 }
 
 function loadPlateInput() {
-  try {
-    const saved = JSON.parse(globalThis.localStorage?.getItem(PLATE_STORAGE_KEY) ?? 'null');
-    if (saved && typeof saved === 'object') return normalizePlateInput(saved);
-  } catch { /* storage optional */ }
-  return normalizePlateInput(PLATE_DEFAULTS);
+  const saved = readStoredPlate();
+  return normalizePlateInput(saved ?? PLATE_DEFAULTS);
 }
-function savePlateInput(input) {
-  try { globalThis.localStorage?.setItem(PLATE_STORAGE_KEY, JSON.stringify(input)); } catch { /* storage optional */ }
-}
+function savePlateInput(input) { writeStoredPlate(input); }

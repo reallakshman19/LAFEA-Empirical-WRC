@@ -97,6 +97,14 @@ const knownNames = JSON.parse(readFileSync(new URL('./known-upstream-failures.js
 assert.ok(!knownNames.includes('lafea-bucket-01-cantilever-check.mjs'), 'the cantilever check runs in check:all again');
 assert.ok(knownNames.includes('lafea-plane-strain-bbar-lame-check.mjs'), 'the thick-cylinder check is still known');
 assert.match(pl08.why, /Step 2 is done \(2026-11-30\)/u);
+// Phase 6 (PL-10): the project file, report and CSV are done; decision 13 recorded; KI-18 eased, not closed.
+const pl10 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-10');
+assert.match(pl10.why, /Done 2026-11-30 \(Phase 6\)/u);
+assert.equal(pl10.items.every((item) => item.startsWith('Done: ')), true);
+assert.ok(DECISIONS_MADE.some((d) => /^2026-11-30: Phase 6 \(PL-10\) started on your go-ahead, with decision 13/u.test(d)), 'decision 13 recorded');
+assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-18').status, /^Eased 2026-11-30 \(PL-10\)/u);
+const { PROJECT_SCHEMA } = await import('../src/app/project/project-file.js');
+assert.equal(PROJECT_SCHEMA, 'lafea-emp-app/project/v1', 'the project file the page describes exists');
 assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-11-29: interpolated γ \(PL-07, decision 12\): linear in γ stays the default, with log γ selectable\./u.test(d)), 'decision 12 recorded');
 assert.equal(DEFAULT_CASE.coordinate, 'LINEAR_GAMMA', 'decision 12: the calculator defaults to linear γ');

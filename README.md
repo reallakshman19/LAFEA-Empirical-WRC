@@ -40,6 +40,20 @@ the build in CI if the first-load JS grows past 500 kB. `globalThis.LafeaEmpApp`
 - **Keyboard.** The tabs work with the arrow keys and Enter, and "Skip to content" is the first Tab stop. In
   the LAFEA model view the whole mesh is one Tab stop; the arrow keys move between its elements.
 - **Screen readers.** They hear the governing result as one sentence when typing pauses.
+- **Project menu** (Phase 6, `src/app/project/`), at the right of the bar:
+  - **Save project / Open project…:** one `*.lafea-project.json` file holds both tabs' inputs, in separate
+    sections: the vessel (WRC) and the plate (LAFEA). Each tab reads only its own (decision 13). Inputs only:
+    results are recomputed on opening, and FE results are not saved. Vessel and older case files open too.
+    A wrong file is refused before anything is replaced.
+  - **Print project report:** one report in three independent parts.
+    - Part A, the WRC 537 vessel report as on its own;
+    - Part B, the shell-FE cross-check, only if it was run on the current inputs, as a ratio;
+    - Part C, the plate, with its results only if they were solved on those inputs.
+    No number moves between the parts.
+  - **Export tables (CSV):** the vessel summary, every eight-point table, and the plate's convergence study,
+    in the display units, with the unit in each column heading.
+  - Saving or opening a project does not download the LAFEA workbench: when that tab was never opened, the plate
+    inputs are read and written in browser storage.
 
 ## LAFEA example
 
@@ -354,19 +368,19 @@ dependencies**.
 
 ## Tests
 
-Results after PL-08 step 2, the direct solve (2026-11-30), on Windows with Node 22 and Chrome:
+Results after Phase 6, the project file (2026-11-30), on Windows with Node 22 and Chrome:
 
 | Suite | Command | Result |
 |---|---|---|
-| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **324 pass** in CI, 0 fail, 12 skipped as KNOWN (9 real gaps, 2 slow, 1 helper). Locally 322 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
+| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **326 pass** in CI, 0 fail, 12 skipped as KNOWN (9 real gaps, 2 slow, 1 helper). Locally 324 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
 | Shell-FE cross-checks (in `check:all`) | `node scripts/wrc-nozzle-fe-check.mjs` (P, Mc, Ml), `node scripts/wrc-nozzle-fe-shear-check.mjs` (Vc, Vl, Mt, contour field), `node scripts/wrc-lug-fe-check.mjs` (lug model, all six loads), `node scripts/wrc-lug-fe-route-check.mjs` (FE-only route, square vs round) | pass, about 1 min each |
 | Plate form and mesher (in `check:all`) | `node scripts/lafea-plate-form-check.mjs` (validation, Kt = 3.047 against 3.025, plain plate against σL/E), `node scripts/lafea-mesher-speed-check.mjs` (same flips as the original, h = 10 mesh in seconds, SHA-256 against `node:crypto`) | pass, about 45 s and 4 s |
 | Browser e2e (35 specs, 81 tests) | `npx playwright test` (dev server) | The app specs below all pass; the 18 upstream specs were last run for PL-06 part 3 (32 pass, 8 fail) and are not touched by the canvas. The 8 also fail upstream. They run on the original `lafea.html` entry or the `e2e/fixtures/lafea-guided-workbench.html` fixture, not the app. |
-| App e2e (WRC calculator, WRC units and help text, WRC sketch, vessel with several attachments, moving them on the unrolled shell, warnings on the layout, loads in global axes, vessel report, method per attachment, stress map, probe, 3-D preview, LAFEA example, plate form, workbench look/technical details/keyboard, status page, tabs/layouts/keyboard) | `npx playwright test e2e/wrc-calculator.spec.js e2e/wrc-units-help.spec.js e2e/wrc-sketch.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-vessel-report.spec.js e2e/wrc-vessel-methods.spec.js e2e/wrc-vessel-stressmap.spec.js e2e/wrc-vessel-probe.spec.js e2e/wrc-3d.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/lafea-workbench-ui.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js` | **41 pass** on the dev server. The plate test takes about 1 min; on a busy machine it can pass its 7-minute limit, so run it alone. |
+| App e2e (WRC calculator, WRC units and help text, WRC sketch, vessel with several attachments, moving them on the unrolled shell, warnings on the layout, loads in global axes, vessel report, method per attachment, stress map, probe, 3-D preview, LAFEA example, plate form, workbench look/technical details/keyboard, status page, tabs/layouts/keyboard, project file/report/CSV) | `npx playwright test e2e/wrc-calculator.spec.js e2e/wrc-units-help.spec.js e2e/wrc-sketch.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-vessel-report.spec.js e2e/wrc-vessel-methods.spec.js e2e/wrc-vessel-stressmap.spec.js e2e/wrc-vessel-probe.spec.js e2e/wrc-3d.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/lafea-workbench-ui.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js e2e/app-project.spec.js` | **45 pass** on the dev server. The plate test takes about 1 min; on a busy machine it can pass its 7-minute limit, so run it alone. |
 | Isolation | `npm run check:boundary` | pass for both `src/lafea-app/main.js` and `src/app/main.js` |
 | WRC calculator | `npm run check:wrc` | pass (γ = 5 hand calc exact; CAESAR II γ = 48 within 2.0%; PV Elite WRC 297 reference: stress intensities, signs and shear agree) |
 | Build | `npm run build`, `npm run build:lafea` | pass |
-| First-load size | `npm run check:bundle-size` (after `build`) | pass: 254.5 kB of JS (limit 500 kB); the 3-D preview (11.4 kB) loads when opened; the LAFEA workbench is lazy-loaded |
+| First-load size | `npm run check:bundle-size` (after `build`) | pass: 262.2 kB of JS (limit 500 kB); the 3-D preview (11.4 kB) loads when opened; the LAFEA workbench is lazy-loaded |
 
 `scripts/known-upstream-failures.json` lists the 12 KNOWN checks that `check:all`
 skips, each with a plain reason:

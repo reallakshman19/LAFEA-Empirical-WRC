@@ -1,0 +1,38 @@
+{
+  "schema": "lafea-emp-app/wrc537-case/v1",
+  "case": {
+    "title": "Nozzle on cylinder",
+    "shellOutsideDiameter": 1000,
+    "shellThickness": 12,
+    "corrosionAllowance": 0,
+    "attachmentType": "ROUND",
+    "trunnionConstruction": "SOLID",
+    "attachmentOutsideDiameter": 219.1,
+    "attachmentLength": "",
+    "attachmentWidth": "",
+    "padOutsideDiameter": "",
+    "padLength": "",
+    "padWidth": "",
+    "padThickness": "",
+    "cylinderLength": 3000,
+    "attachmentStation": 1500,
+    "units": "SI",
+    "forceUnit": "N",
+    "momentUnit": "N·m",
+    "loads": {
+      "P": -2000,
+      "Vc": 500,
+      "Vl": -800,
+      "Mc": 1500,
+      "Ml": -2500,
+      "Mt": 1000
+    },
+    "coordinate": "LINEAR_GAMMA",
+    "designPressure": 0,
+    "Kn": 1,
+    "Kb": 1,
+    "allowableS": "",
+    "allowableSps": "",
+    "bendingClass": "Q"
+  }
+}

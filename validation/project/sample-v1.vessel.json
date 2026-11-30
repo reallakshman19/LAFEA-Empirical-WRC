@@ -1,0 +1,88 @@
+{
+  "schema": "lafea-emp-app/vessel/v1",
+  "vessel": {
+    "shell": {
+      "title": "Vessel with two nozzles and a lug",
+      "units": "SI",
+      "shellOutsideDiameter": 1500,
+      "shellThickness": 12,
+      "corrosionAllowance": 0,
+      "cylinderLength": 4000,
+      "designPressure": 0,
+      "allowableS": "",
+      "allowableSps": "",
+      "bendingClass": "Q",
+      "coordinate": "LINEAR_GAMMA"
+    },
+    "attachments": [
+      {
+        "attachmentName": "N1",
+        "attachmentAngle": 0,
+        "attachmentType": "ROUND",
+        "attachmentOutsideDiameter": 219.1,
+        "attachmentStation": 1000,
+        "forceUnit": "N",
+        "momentUnit": "N·m",
+        "loadCases": [
+          {
+            "name": "Operating",
+            "loads": {
+              "P": -2000,
+              "Vc": 500,
+              "Vl": -800,
+              "Mc": 1500,
+              "Ml": -2500,
+              "Mt": 1000
+            }
+          }
+        ]
+      },
+      {
+        "attachmentName": "N2",
+        "attachmentAngle": 90,
+        "attachmentType": "ROUND",
+        "attachmentOutsideDiameter": 168.3,
+        "attachmentStation": 2400,
+        "forceUnit": "N",
+        "momentUnit": "N·m",
+        "loadCases": [
+          {
+            "name": "Operating",
+            "loads": {
+              "P": -1500,
+              "Vc": 400,
+              "Vl": -600,
+              "Mc": 900,
+              "Ml": -1200,
+              "Mt": 500
+            }
+          }
+        ]
+      },
+      {
+        "shellOutsideDiameter": 1500,
+        "shellThickness": 12,
+        "corrosionAllowance": 0,
+        "attachmentType": "RECTANGULAR",
+        "attachmentLength": 200,
+        "attachmentWidth": 100,
+        "cylinderLength": 4000,
+        "attachmentStation": 3000,
+        "forceUnit": "N",
+        "momentUnit": "N·m",
+        "loads": {
+          "P": -5000,
+          "Vc": 1000,
+          "Vl": -3000,
+          "Mc": 1000,
+          "Ml": -4000,
+          "Mt": 0
+        },
+        "coordinate": "LINEAR_GAMMA",
+        "attachmentName": "L1",
+        "attachmentAngle": 180
+      }
+    ],
+    "active": 0
+  }
+}

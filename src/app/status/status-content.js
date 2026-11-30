@@ -39,7 +39,7 @@ export const STATUS_VISION = Object.freeze({
 
 /** What can be used today, one line per area. */
 export const STATUS_TODAY = Object.freeze([
-  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion), six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard.' }),
+  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion), six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
   Object.freeze({ area: 'Shell-FE cross-check', state: 'USABLE', text: 'Solves the same nozzle, trunnion or lug with LAFEA shell elements in about 30 s, compares the 8 points and draws a stress-intensity contour. Reports a ratio, not a pass/fail. For a lug WRC 537 refuses (a thin plate, torsion), it gives the only answer.' }),
   Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Plane-stress rectangular plate, with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt. SI or US units (in, psi), help text on every input.' }),
   Object.freeze({ area: 'LAFEA workbench', state: 'PARTIAL', text: 'Worked cantilever example and the plate form go end to end. Other geometry needs stage JSON. Shell and trunnion stages are not wired to a form. Same look as the rest of the app; internal codes and custody text stay hidden until you tick "Technical details".' }),
@@ -168,10 +168,9 @@ export const KNOWN_ISSUES = Object.freeze([
     'Use the WRC calculator and the plate form for everyday work.',
     'Technical details switch added 2026-11-28. The example is unchanged: 19 checks and the γ = 5 hand calculation are built on it (open decision).'),
   issue('KI-18', 'Whole app', 'LOW', 'Work is saved per tab, in this browser',
-    'WRC cases and plate inputs are kept in browser storage, and WRC cases can be saved as files. '
-    + 'There is no single project file for both tabs.',
-    'Save WRC case files; note plate inputs separately.',
-    'Planned: one project file.'),
+    'Inputs are kept in browser storage per tab. Results are recomputed on opening, and FE results are not saved.',
+    'Project menu → Save project: one file with both tabs\' inputs (the vessel and the plate). Open it in any browser.',
+    'Eased 2026-11-30 (PL-10): one project file for both tabs. Browser storage is still per tab and per browser.'),
   issue('KI-19', 'Whole app', 'LOW', 'Some inherited tests do not run or fail',
     '8 browser tests of the original single-view LAFEA page fail here and upstream. Two full B02D production '
     + 'checks are too slow to run, so their result is unknown. 12 checks in all are listed as known, each with a reason.',
@@ -216,9 +215,12 @@ export const PLANNED_IMPROVEMENTS = Object.freeze([
     'Lets the study certify the peak stress itself (KI-14).',
     ['Mesh-profile option tying the hole-edge arc length to h', 'Study point on the hole edge']),
   plan('PL-10', 'One project file and one report', 'M', 'Nothing',
-    'A job should open and print as one thing.',
-    ['Save and open both tabs\' inputs together', 'Combined report: WRC table, FE cross-check, plate results',
-      'Export tables as CSV']),
+    'A job should open and print as one thing. Done 2026-11-30 (Phase 6): the Project menu saves and opens one file for '
+    + 'both tabs, prints one report in three separate parts (WRC 537; the FE cross-check; the LAFEA plate), and '
+    + 'exports the tables as CSV.',
+    ['Done: save and open both tabs\' inputs together (separate sections, decision 13); vessel and case files still open',
+      'Done: combined report: Part A WRC 537, Part B FE cross-check (a ratio, only if run on the current inputs), Part C plate',
+      'Done: tables as CSV (vessel summary, eight-point stresses, plate convergence), in the display units']),
 ]);
 /** Longer-term stages toward the universal canvas and the empirical solver. */
 export const ROADMAP = Object.freeze([
@@ -282,6 +284,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-11-29: stage B (the empirical solver on the canvas) starts with B1, one report for the whole vessel; each later step on your go-ahead.',
   '2026-11-29: stage B3 shows a stress map between the 8 WRC 537 points, clearly labelled as the app\'s estimate, not WRC 537.',
   '2026-11-29: interpolated γ (PL-07, decision 12): linear in γ stays the default, with log γ selectable. It was conservative at every point the FE sweep tested; log γ would lower some stresses by up to 15% on in-house FE evidence alone, with γ 50–100 at β 0.2–0.3 untested.',
+  '2026-11-30: Phase 6 (PL-10) started on your go-ahead, with decision 13 as proposed: one project file with separate WRC and LAFEA sections; each tab reads only its own, so the vessel data stays empirical only (decision 8).',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {

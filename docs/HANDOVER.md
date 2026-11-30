@@ -405,6 +405,36 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   stops on a separate finding: on the strongly distorted Q8 mesh at ν 0.3, probe LAME-R90-T30-SX converges in an
   oscillating way. It stays KNOWN with that reason; it is a mesh-convergence question, not a solver one.
 
+### 3.3q Phase 6: the project file, report and CSV (`src/app/project/`)
+
+- **Modules:**
+  - `project-file.js` (pure; in the first load): `buildProject`, `readProject`, `cleanPlate`, `samePlate`,
+    `projectFileName`, `PROJECT_SCHEMA` (`lafea-emp-app/project/v1`);
+  - `plate-store.js`: the plate form's storage key, shared with `lafea-view.js`;
+  - `project-report.js` and `csv-export.js`, loaded with `import()` on first use;
+  - `project-actions.js`: the menu, and the glue between the tabs.
+- **Decision 13:** the file has `wrc` (exactly a `.vessel.json` content) and `lafea` (`{schema, plate}` or null).
+  Each tab reads and writes only its own section. `readProject` returns `hasPlateSection: false` for a vessel or
+  case file, so those leave the plate form alone. A project with `lafea: null` clears it.
+- **Without loading LAFEA:** if the LAFEA tab was never opened, the plate inputs come from and go to browser
+  storage (`plate-store.js`). If it is open, `lafea-view.js`'s `getPlateInput` / `setPlateInput` (no model build)
+  / `getPlateResult` are used. `main.js` mounts the WRC panel hidden if needed (`ensureMounted`).
+- **Opening a file:** it is read and checked first (`readProject`); only then comes the confirmation, so a
+  wrong file is refused before anything is asked or replaced.
+- **Report:** `vesselReportContent` (split out of `buildVesselReportHtml`) gives Part A with `fe: null`.
+  `feChapterHtml` (in `wrc-report.js`) gives Part B from the panel's `getCurrentFe()`, the same rule the vessel
+  report uses: only if it was run on the current inputs. Part C uses `getPlateResult()` only when `samePlate`
+  says it was solved on the current plate inputs. Headings in each part are demoted one level under the part's h1.
+- **Plate labels:** these moved to `src/app/lafea/plate-labels.js` (plain data, re-exported by `lafea-plate.js`),
+  so the report can label a plate without the FE core.
+- **CSV:** RFC 4180 quoting, a UTF-8 BOM, numbers in display units to 6 significant figures, the unit in each
+  heading. `parseCsv` is there for the checks. One menu item downloads every table (one file each). That is
+  simpler than the plan's button per table.
+- **Checks:** `scripts/wrc-project-file-check.mjs` (5), `scripts/wrc-project-report-check.mjs` (6),
+  `e2e/app-project.spec.js` (4). Frozen old-format samples are in `validation/project/`.
+- **Public API (for tests and scripts):** `LafeaEmpApp.project.snapshot()`, `.apply(parsed)`, `.reportHtml()`,
+  `.csvFiles()`.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

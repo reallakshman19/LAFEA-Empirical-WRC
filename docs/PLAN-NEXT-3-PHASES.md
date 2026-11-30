@@ -13,13 +13,17 @@ estimate without changing any empirical number. Phase 8 is LAFEA only.
 
 | Phase | Goal | Size | Needs from the owner |
 |---|---|---|---|
-| **6** | One project file and one report (PL-10, eases KI-18) | M | Decision 13 (below): the project file holds both tabs' inputs in separate sections |
+| **6** | One project file and one report (PL-10, eases KI-18). **Done 2026-11-30** (HANDOVER §3.3q) | M | Decision 13: taken as proposed with the go-ahead |
 | **7** | Stage C, first half: FE check of the whole canvas, side by side | L | Decision 14: per-attachment FE models (recommended) or one whole-vessel model |
 | **8** | LAFEA accuracy and reach: Kt in the study (PL-09), the distorted-Q8 finding, a wider plate form (KI-12) | M–L | Decision 15: which plate shapes come first |
 
 ---
 
-## Phase 6: one project file and one report (PL-10)
+## Phase 6: one project file and one report (PL-10): done 2026-11-30
+
+**Done** on the owner's go-ahead, with decision 13 as proposed. One deviation: step 6.4 has one menu item,
+"Export tables (CSV)", which downloads every table (one file each), not a button per table. Details are in
+HANDOVER §3.3q, and the checks in AUDIT-AND-ROADMAP (2026-11-30).
 
 **Why now:** a job should open, save and print as one thing. Today each tab saves on its own (KI-18), and there are
 three reports: per attachment, per vessel, and the plate form. Everyday value is high and the risk is low.
