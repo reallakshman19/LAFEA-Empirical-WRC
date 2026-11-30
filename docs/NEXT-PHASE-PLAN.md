@@ -164,9 +164,10 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     nozzle already in `docs/emp1` (global loads and CAESAR II's converted WRC loads, three load cases).
 11. **Stress map (stage B3):** *decided 2026-11-29: show a map between the 8 points, labelled as the app's
     estimate.* WRC 537 gives stresses at 8 points only.
-12. **Interpolated γ (PL-07):** the shell-FE sweep (2026-11-29) found the default, linear in γ, conservative
-    everywhere tested but up to 15% above the FE trend between rows (β 0.3, ML, γ 30–40), and log γ within 7% of
-    it. Keep linear γ as the default, or switch the default to log γ? Either way both stay selectable.
+12. **Interpolated γ (PL-07):** *decided 2026-11-29: linear in γ stays the default, with log γ selectable.* The
+    shell-FE sweep found linear γ conservative everywhere tested but up to 15% above the FE trend between rows
+    (β 0.3, ML, γ 30–40), and log γ within 7% of it. No published source prescribes either interpolation, and
+    switching would lower some stresses on in-house FE evidence alone, with γ 50–100 at β 0.2–0.3 untested.
 
 ## Suggested start
 
@@ -177,8 +178,7 @@ the layout) and A6 (the 3-D preview) were done on 2026-11-28, and A5 (loads in g
 2026-11-29, which completes the canvas steps of stage A. Stage B (the empirical solver on the canvas) started on
 2026-11-29 with B1, one report for the whole vessel, B2, the method per attachment, and B3, the stress map
 labelled as an estimate (decision 11), and B4, the probe and overlapping zones; the four steps of stage B are
-done. PL-07's shell-FE sweep for interpolated γ is done (decision 12 asks which interpolation should be the
-default); its gap at γ 50–100, β 0.2–0.3 waits for PL-08. PL-02 and PL-05 start as soon as your runs or your
+done. PL-07's shell-FE sweep for interpolated γ is done (decision 12: linear γ stays the default); its gap at γ 50–100, β 0.2–0.3 waits for PL-08. PL-02 and PL-05 start as soon as your runs or your
 standard arrive.
 
 ### Stage B plan (2026-11-29)

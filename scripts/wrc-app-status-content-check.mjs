@@ -15,7 +15,7 @@ import {
   DECISIONS_MADE, KNOWN_ISSUES, OPEN_DECISIONS, PLANNED_IMPROVEMENTS, ROADMAP, SEVERITIES, STATUS_STATES, STATUS_TODAY,
   STATUS_UPDATED, STATUS_VISION,
 } from '../src/app/status/status-content.js';
-import { WRC_GAMMA_GRID } from '../src/app/wrc/wrc-calc.js';
+import { DEFAULT_CASE, WRC_COORDINATES, WRC_GAMMA_GRID } from '../src/app/wrc/wrc-calc.js';
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 const unique = (ids, label) => assert.equal(new Set(ids).size, ids.length, `${label}: duplicate id`);
@@ -80,10 +80,14 @@ for (const item of ROADMAP) {
 }
 assert.match(ROADMAP[0].title, /canvas/iu);
 assert.ok(OPEN_DECISIONS.length > 0 && OPEN_DECISIONS.every(text));
-// PL-07: the page states the γ sweep's findings as scripts/wrc-gamma-sweep-check.mjs freezes them, and asks decision 12.
+// PL-07: the page states the γ sweep's findings as scripts/wrc-gamma-sweep-check.mjs freezes them. Decision 12
+// (2026-11-29): linear γ stays the default, and the calculator's default says so.
 const pl07 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-07');
 assert.match(pl07.why, /linear in γ, the default, was never below the FE trend \(conservative\) but up to 15% above it \(β 0\.3, ML, γ 30–40\); log γ stayed within 7%\. 30 of 45 points tested/u);
-assert.ok(OPEN_DECISIONS.some((d) => /^Interpolated γ \(PL-07\)/u.test(d) && /switch to log γ\?$/u.test(d)), 'decision 12 is open');
+assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-11-29: interpolated γ \(PL-07, decision 12\): linear in γ stays the default, with log γ selectable\./u.test(d)), 'decision 12 recorded');
+assert.equal(DEFAULT_CASE.coordinate, 'LINEAR_GAMMA', 'decision 12: the calculator defaults to linear γ');
+assert.ok('LOG_GAMMA' in WRC_COORDINATES, 'decision 12: log γ stays selectable');
 assert.ok(DECISIONS_MADE.length > 0 && DECISIONS_MADE.every((d) => /^\d{4}-\d{2}-\d{2}: /u.test(d)), 'decisions need a date');
 // The owner's first production scope: cylindrical shells with nozzles, trunnions and lugs.
 const stageA = ROADMAP.find((s) => s.id === 'A').items.join(' ');

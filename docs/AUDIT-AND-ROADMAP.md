@@ -1049,6 +1049,13 @@ Checks:
   γ never above the FE trend by more than 1%, outside 10% only at the two points named; log γ within 10% everywhere;
 - `scripts/wrc-app-status-content-check.mjs`: PL-07 states the findings as frozen, and decision 12 is open.
 
+**2026-11-29: decision 12, linear γ stays the default.** The owner kept linear-in-γ interpolation as the default,
+with log γ still selectable. Reasons: it was conservative at every point the sweep tested; no published source
+prescribes either interpolation; and switching would lower some stresses by up to 15% on in-house FE evidence
+alone, with γ 50–100 at β 0.2–0.3 untested. No calculation changes.
+- `scripts/wrc-app-status-content-check.mjs`: decision 12 is recorded as made and no longer open, the calculator's
+  default case uses linear γ, and log γ is still offered.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
