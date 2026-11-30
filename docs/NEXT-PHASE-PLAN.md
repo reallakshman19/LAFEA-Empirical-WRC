@@ -186,6 +186,13 @@ points); step 2 (2026-11-30), a direct sparse solve where the continuum's iterat
 slender-cantilever stall (KI-13). PL-02 and PL-05 start as soon
 as your runs or your standard arrive.
 
+**Next (proposed 2026-11-30, each on your yes):** [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md):
+- Phase 6, one project file and one report (PL-10);
+- Phase 7, stage C's first half: FE for the whole canvas, side by side with the estimate;
+- Phase 8, LAFEA accuracy and reach (PL-09, the distorted-Q8 finding, a wider plate form).
+
+Decisions 13–15 are asked there.
+
 ### Stage B plan (2026-11-29)
 
 | Step | What you can do when it is done | Size | Needs |

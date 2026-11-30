@@ -1,5 +1,9 @@
 # Handover report: LAFEA + Empirical/WRC
 
+> **Current entry point: [AGENT-HANDOVER.md](AGENT-HANDOVER.md) (2026-11-30).** In this file, the component notes
+> in §3 (3.1 … 3.3p) and §3.4 are kept current. §1, §2 and §4–§7 describe the state on 2026-11-26 and are history.
+> §8's rules are restated, complete, in AGENT-HANDOVER.md §3.
+
 Written 2026-11-26 at the end of the first agent's sessions. `main` is at `d15e7e5`, CI is green and Pages is
 deployed. Read this file, then [NEXT-PHASE-PLAN.md](NEXT-PHASE-PLAN.md) and
 [AUDIT-AND-ROADMAP.md](AUDIT-AND-ROADMAP.md).
