@@ -51,6 +51,7 @@ export function solveDeterministicJacobiPcg(options) {
   let iterations = 0;
   let reliableResidualReplacements = 0;
   let bestIteration = null;
+  let stagnated = false;
 
   if (finalResidualInfinity > convergenceTarget / input.refinement) {
     ({
@@ -59,6 +60,7 @@ export function solveDeterministicJacobiPcg(options) {
       iterations,
       reliableResidualReplacements,
       bestIteration,
+      stagnated,
     } = iterate({
       ...input,
       solution,
@@ -80,6 +82,7 @@ export function solveDeterministicJacobiPcg(options) {
         convergenceTarget,
         residualTolerance: input.residualTolerance,
         iterations,
+        ...(stagnated ? { stagnated: true } : {}),
       },
     );
   }
@@ -124,6 +127,11 @@ function iterate(input) {
   const aimTarget = input.aimTarget ?? convergenceTarget;
   const refining = aimTarget < convergenceTarget;
   let best = refining ? { residualInfinity: Number.POSITIVE_INFINITY, solution: null, iteration: 0 } : null;
+  // Opt-in early exit (PL-08 step 2): give up once the true residual has not improved for stagnationLimit iterations,
+  // for callers with a direct fallback. It ends only solves that would otherwise run on and fail at the limit.
+  const stagnationLimit = input.stagnationLimit ?? null;
+  let stagnation = stagnationLimit ? { residualInfinity: Number.POSITIVE_INFINITY, iteration: 0 } : null;
+  let stagnated = false;
   let residual = input.residual;
   let preconditioned = input.precondition(residual);
   let direction = [...preconditioned];
@@ -158,6 +166,9 @@ function iterate(input) {
       const reliableResidual = exactResidual(multiply, rightHandSide, solution);
       const reliableResidualInfinity = maxAbs(reliableResidual);
       finalResidualInfinity = reliableResidualInfinity;
+      if (stagnation && reliableResidualInfinity < stagnation.residualInfinity) {
+        stagnation = { residualInfinity: reliableResidualInfinity, iteration: iterations };
+      }
       if (refining && reliableResidualInfinity < best.residualInfinity) {
         best = { residualInfinity: reliableResidualInfinity, solution: [...solution], iteration: iterations };
       }
@@ -171,6 +182,10 @@ function iterate(input) {
       }
       if (refining && best.residualInfinity <= convergenceTarget
         && iterations - best.iteration >= PCG_REFINEMENT_PATIENCE) break;
+      if (stagnation && reliableResidualInfinity > aimTarget && iterations - stagnation.iteration >= stagnationLimit) {
+        stagnated = true;
+        break;
+      }
       if (recursiveResidualInfinity <= aimTarget) {
         residual = reliableResidual;
         preconditioned = input.precondition(residual);
@@ -195,7 +210,7 @@ function iterate(input) {
   if (refining && best.solution) {
     for (let index = 0; index < solution.length; index += 1) solution[index] = best.solution[index];
   }
-  return { residual, finalResidualInfinity, iterations, reliableResidualReplacements, bestIteration: best?.iteration ?? null };
+  return { residual, finalResidualInfinity, iterations, reliableResidualReplacements, bestIteration: best?.iteration ?? null, stagnated };
 }
 
 function validateInput(options) {
@@ -215,9 +230,13 @@ function validateInput(options) {
   }
   const custom = preconditioner ?? null;
   const refinement = options.refinement ?? 1;
+  const stagnationLimit = options.stagnationLimit ?? null;
+  if (stagnationLimit !== null && !(Number.isInteger(stagnationLimit) && stagnationLimit >= PCG_RELIABLE_RESIDUAL_INTERVAL)) {
+    invalid(`stagnationLimit must be an integer of at least ${PCG_RELIABLE_RESIDUAL_INTERVAL}`);
+  }
   if (!Number.isFinite(refinement) || refinement < 1) invalid('refinement must be a finite number of at least 1');
   const precondition = custom ? (residual) => custom.apply(residual) : (residual) => applyJacobi(diagonal, residual);
-  return { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance, custom, precondition, refinement };
+  return { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance, custom, precondition, refinement, stagnationLimit };
 }
 
 function rejectInvalidDiagonal(minimumDiagonal, diagonalTolerance) {

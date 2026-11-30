@@ -182,7 +182,8 @@ the layout) and A6 (the 3-D preview) were done on 2026-11-28, and A5 (loads in g
 labelled as an estimate (decision 11), and B4, the probe and overlapping zones; the four steps of stage B are
 done. PL-07's shell-FE sweep for interpolated γ is done (decision 12: linear γ stays the default). PL-08 step 1
 (2026-11-30), incomplete Cholesky for the shell FE, solved the thin shells and filled the sweep's gap (all 45
-points); step 2, a direct solve for the slender continuum stall (KI-13), is next. PL-02 and PL-05 start as soon
+points); step 2 (2026-11-30), a direct sparse solve where the continuum's iterative solve stalls, fixed the
+slender-cantilever stall (KI-13). PL-02 and PL-05 start as soon
 as your runs or your standard arrive.
 
 ### Stage B plan (2026-11-29)

@@ -89,7 +89,14 @@ assert.match(pl07.why, /linear in γ, the default, was never below the FE trend 
 const pl08 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-08');
 assert.match(pl08.why, /Step 1 is done \(2026-11-30\)/u);
 assert.equal(NOZZLE_FE_DEFAULTS.preconditioner, 'IC0', 'PL-08: the WRC FE cross-check solves with IC(0)');
-assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-13').status, /does not fix|but not this one/u, 'KI-13 is not claimed fixed');
+// PL-08 step 2: KI-13 fixed for the cantilever, and the page does not claim the thick-cylinder check passes.
+const ki13 = KNOWN_ISSUES.find((i) => i.id === 'KI-13');
+assert.match(ki13.status, /^Fixed 2026-11-30 \(PL-08 step 2\)/u);
+assert.match(ki13.status, /thick cylinder now solves too, but its check stops/u);
+const knownNames = JSON.parse(readFileSync(new URL('./known-upstream-failures.json', import.meta.url))).scripts.map((k) => k.name);
+assert.ok(!knownNames.includes('lafea-bucket-01-cantilever-check.mjs'), 'the cantilever check runs in check:all again');
+assert.ok(knownNames.includes('lafea-plane-strain-bbar-lame-check.mjs'), 'the thick-cylinder check is still known');
+assert.match(pl08.why, /Step 2 is done \(2026-11-30\)/u);
 assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-11-29: interpolated γ \(PL-07, decision 12\): linear in γ stays the default, with log γ selectable\./u.test(d)), 'decision 12 recorded');
 assert.equal(DEFAULT_CASE.coordinate, 'LINEAR_GAMMA', 'decision 12: the calculator defaults to linear γ');
