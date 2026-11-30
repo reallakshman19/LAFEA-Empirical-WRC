@@ -9,7 +9,10 @@
  * intensity over the 8 WRC points from the app's shell FE model (the cross-check's own model and settings) and
  * from WRC 537, and their ratio. Rm = 1000 mm, T = Rm/γ, r0 = β·Rm/0.875, L = 8·Rm, the nozzle at mid-length.
  *
- * Usage: node scripts/wrc-gamma-sweep-run.mjs [out.json]   (default validation/wrc-gamma-sweep/gamma-sweep-v1.json)
+ * Records: gamma-sweep-v1.json was run with Jacobi CG (2026-11-29; three thin shells unsolved); gamma-sweep-v2.json
+ * with the PL-08 incomplete-Cholesky solver, now the nozzle model's default (2026-11-30; all 24 geometries).
+ *
+ * Usage: node scripts/wrc-gamma-sweep-run.mjs [out.json]   (default validation/wrc-gamma-sweep/gamma-sweep-v2.json)
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { NOZZLE_FE_DEFAULTS, solveNozzleShell, wrcLoadsToShell } from '../src/app/lafea/nozzle-shell.js';
@@ -22,7 +25,7 @@ export const SWEEP = Object.freeze({
   unit: Object.freeze({ P: 10000, Mc: 1e7, Ml: 1e7 }), // N and N·mm
 });
 const ZERO = { P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 };
-/** The app's own cross-check settings (wrc-panel.js passes plugFactor 4 to the FE worker). */
+/** The app's own cross-check settings (wrc-panel.js passes plugFactor 4 to the FE worker; the solver is the default). */
 const FE_OPTIONS = Object.freeze({ plugFactor: 4 });
 
 /** The WRC 537 case for one sweep point, in the calculator's own input form. */
@@ -93,5 +96,5 @@ function save(out, points, started, complete) {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/gu, '/').split('/').pop())) {
-  run(process.argv[2] ?? 'validation/wrc-gamma-sweep/gamma-sweep-v1.json');
+  run(process.argv[2] ?? 'validation/wrc-gamma-sweep/gamma-sweep-v2.json');
 }

@@ -16,6 +16,7 @@ import {
   STATUS_UPDATED, STATUS_VISION,
 } from '../src/app/status/status-content.js';
 import { DEFAULT_CASE, WRC_COORDINATES, WRC_GAMMA_GRID } from '../src/app/wrc/wrc-calc.js';
+import { NOZZLE_FE_DEFAULTS } from '../src/app/lafea/nozzle-shell.js';
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 const unique = (ids, label) => assert.equal(new Set(ids).size, ids.length, `${label}: duplicate id`);
@@ -83,7 +84,12 @@ assert.ok(OPEN_DECISIONS.length > 0 && OPEN_DECISIONS.every(text));
 // PL-07: the page states the γ sweep's findings as scripts/wrc-gamma-sweep-check.mjs freezes them. Decision 12
 // (2026-11-29): linear γ stays the default, and the calculator's default says so.
 const pl07 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-07');
-assert.match(pl07.why, /linear in γ, the default, was never below the FE trend \(conservative\) but up to 15% above it \(β 0\.3, ML, γ 30–40\); log γ stayed within 7%\. 30 of 45 points tested/u);
+assert.match(pl07.why, /linear in γ, the default, was never below the FE trend \(conservative\) but up to 15% above it \(β 0\.3, ML, γ 30–40\); log γ stayed within 8\.1%\. All 45 points tested/u);
+// PL-08 step 1: the nozzle FE model uses IC(0) by default; KI-13 stays open for the continuum stall.
+const pl08 = PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-08');
+assert.match(pl08.why, /Step 1 is done \(2026-11-30\)/u);
+assert.equal(NOZZLE_FE_DEFAULTS.preconditioner, 'IC0', 'PL-08: the WRC FE cross-check solves with IC(0)');
+assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-13').status, /does not fix|but not this one/u, 'KI-13 is not claimed fixed');
 assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-11-29: interpolated γ \(PL-07, decision 12\): linear in γ stays the default, with log γ selectable\./u.test(d)), 'decision 12 recorded');
 assert.equal(DEFAULT_CASE.coordinate, 'LINEAR_GAMMA', 'decision 12: the calculator defaults to linear γ');

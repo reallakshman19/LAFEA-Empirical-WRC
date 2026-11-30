@@ -2,6 +2,8 @@ import { LafeaLinearSolveError } from './errors.js';
 
 export const DETERMINISTIC_JACOBI_PCG_REVISION = 'DETERMINISTIC_JACOBI_PCG_RELIABLE_RESIDUAL_V2';
 export const PCG_RELIABLE_RESIDUAL_INTERVAL = 100;
+/** Iterations without improvement after which an opt-in refinement stops (PL-08). */
+export const PCG_REFINEMENT_PATIENCE = 1000;
 
 /**
  * Factor by which the iterative solve is driven tighter than the caller's
@@ -48,18 +50,21 @@ export function solveDeterministicJacobiPcg(options) {
   let finalResidualInfinity = initialResidualInfinity;
   let iterations = 0;
   let reliableResidualReplacements = 0;
+  let bestIteration = null;
 
-  if (finalResidualInfinity > convergenceTarget) {
+  if (finalResidualInfinity > convergenceTarget / input.refinement) {
     ({
       residual,
       finalResidualInfinity,
       iterations,
       reliableResidualReplacements,
+      bestIteration,
     } = iterate({
       ...input,
       solution,
       residual,
       convergenceTarget,
+      aimTarget: convergenceTarget / input.refinement,
       iterationLimit,
     }));
   }
@@ -82,7 +87,7 @@ export function solveDeterministicJacobiPcg(options) {
   return Object.freeze({
     solution: Object.freeze([...solution]),
     evidence: Object.freeze({
-      method: 'DETERMINISTIC_JACOBI_PCG',
+      method: input.custom ? `DETERMINISTIC_${input.custom.kind}_PCG` : 'DETERMINISTIC_JACOBI_PCG',
       algorithmRevision: DETERMINISTIC_JACOBI_PCG_REVISION,
       pivotScale: null,
       pivotTolerance: null,
@@ -90,7 +95,9 @@ export function solveDeterministicJacobiPcg(options) {
       minimumPivot: null,
       maximumPivot: null,
       pivotRatio: null,
-      preconditioner: 'JACOBI',
+      preconditioner: input.custom ? input.custom.kind : 'JACOBI',
+      ...(input.custom?.evidence ? { preconditionerEvidence: input.custom.evidence } : {}),
+      ...(input.refinement > 1 ? { refinement: input.refinement, aimTarget: convergenceTarget / input.refinement, bestIteration } : {}),
       iterationLimit,
       iterations,
       reliableResidualInterval: PCG_RELIABLE_RESIDUAL_INTERVAL,
@@ -111,9 +118,14 @@ export function solveDeterministicJacobiPcg(options) {
 }
 
 function iterate(input) {
-  const { diagonal, multiply, rightHandSide, solution, convergenceTarget, iterationLimit } = input;
+  const { multiply, rightHandSide, solution, convergenceTarget, iterationLimit } = input;
+  // Refinement (PL-08, opt-in): iterate on toward aimTarget, keep the best true residual seen, and stop once it
+  // has not improved for PCG_REFINEMENT_PATIENCE iterations and already meets convergenceTarget. Default: aim = target.
+  const aimTarget = input.aimTarget ?? convergenceTarget;
+  const refining = aimTarget < convergenceTarget;
+  let best = refining ? { residualInfinity: Number.POSITIVE_INFINITY, solution: null, iteration: 0 } : null;
   let residual = input.residual;
-  let preconditioned = applyJacobi(diagonal, residual);
+  let preconditioned = input.precondition(residual);
   let direction = [...preconditioned];
   let rho = dotVector(residual, preconditioned);
   requirePositive(rho, 'PCG_NON_POSITIVE_INITIAL_PRODUCT');
@@ -142,11 +154,14 @@ function iterate(input) {
     const recursiveResidualInfinity = maxAbs(residual);
     finalResidualInfinity = recursiveResidualInfinity;
     const reliableResidualDue = iterations % PCG_RELIABLE_RESIDUAL_INTERVAL === 0;
-    if (recursiveResidualInfinity <= convergenceTarget || reliableResidualDue) {
+    if (recursiveResidualInfinity <= aimTarget || reliableResidualDue) {
       const reliableResidual = exactResidual(multiply, rightHandSide, solution);
       const reliableResidualInfinity = maxAbs(reliableResidual);
       finalResidualInfinity = reliableResidualInfinity;
-      if (reliableResidualInfinity <= convergenceTarget) {
+      if (refining && reliableResidualInfinity < best.residualInfinity) {
+        best = { residualInfinity: reliableResidualInfinity, solution: [...solution], iteration: iterations };
+      }
+      if (reliableResidualInfinity <= aimTarget) {
         residual = reliableResidual;
         break;
       }
@@ -154,9 +169,11 @@ function iterate(input) {
         residual = reliableResidual;
         reliableResidualReplacements += 1;
       }
-      if (recursiveResidualInfinity <= convergenceTarget) {
+      if (refining && best.residualInfinity <= convergenceTarget
+        && iterations - best.iteration >= PCG_REFINEMENT_PATIENCE) break;
+      if (recursiveResidualInfinity <= aimTarget) {
         residual = reliableResidual;
-        preconditioned = applyJacobi(diagonal, residual);
+        preconditioned = input.precondition(residual);
         direction = [...preconditioned];
         rho = dotVector(residual, preconditioned);
         reliableResidualReplacements += reliableResidualDue ? 0 : 1;
@@ -165,7 +182,7 @@ function iterate(input) {
       }
     }
 
-    preconditioned = applyJacobi(diagonal, residual);
+    preconditioned = input.precondition(residual);
     const nextRho = dotVector(residual, preconditioned);
     requirePositive(nextRho, 'PCG_NON_POSITIVE_RESIDUAL_PRODUCT');
     const beta = nextRho / rho;
@@ -175,19 +192,32 @@ function iterate(input) {
     }
   }
 
-  return { residual, finalResidualInfinity, iterations, reliableResidualReplacements };
+  if (refining && best.solution) {
+    for (let index = 0; index < solution.length; index += 1) solution[index] = best.solution[index];
+  }
+  return { residual, finalResidualInfinity, iterations, reliableResidualReplacements, bestIteration: best?.iteration ?? null };
 }
 
 function validateInput(options) {
   if (!options || typeof options !== 'object') invalid('options must be an object');
-  const { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance } = options;
+  const { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance, preconditioner } = options;
   if (!Number.isInteger(size) || size < 1) invalid('size must be a positive integer');
   requireVector(diagonal, size, 'diagonal');
   requireVector(rightHandSide, size, 'rightHandSide');
   if (typeof multiply !== 'function') invalid('multiply must be a function');
   if (!Number.isFinite(diagonalTolerance) || diagonalTolerance < 0) invalid('diagonalTolerance must be finite and non-negative');
   if (!Number.isFinite(residualTolerance) || !(residualTolerance > 0)) invalid('residualTolerance must be finite and positive');
-  return { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance };
+  // Optional (PL-08): a preconditioner object { kind, apply(residual), evidence }, e.g. from
+  // buildIncompleteCholesky. Without one the solve is the original Jacobi PCG, unchanged.
+  if (preconditioner !== undefined && preconditioner !== null
+    && (typeof preconditioner.apply !== 'function' || typeof preconditioner.kind !== 'string')) {
+    invalid('preconditioner must have a kind and an apply function');
+  }
+  const custom = preconditioner ?? null;
+  const refinement = options.refinement ?? 1;
+  if (!Number.isFinite(refinement) || refinement < 1) invalid('refinement must be a finite number of at least 1');
+  const precondition = custom ? (residual) => custom.apply(residual) : (residual) => applyJacobi(diagonal, residual);
+  return { size, diagonal, rightHandSide, multiply, diagonalTolerance, residualTolerance, custom, precondition, refinement };
 }
 
 function rejectInvalidDiagonal(minimumDiagonal, diagonalTolerance) {

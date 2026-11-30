@@ -1,0 +1,753 @@
+{
+  "schema": "lafea-emp-app/wrc-gamma-sweep/v1",
+  "purpose": "PL-07: one-time shell-FE evidence for WRC 537 interpolated γ (FE builds data once; the WRC calculator does not run FE).",
+  "geometry": "Round nozzle, Rm = 1000 mm, T = Rm/γ, r0 = β·Rm/0.875, L = 8·Rm, nozzle at mid-length, clamped ends.",
+  "feModel": {
+    "source": "src/app/lafea/nozzle-shell.js",
+    "options": {
+      "patchFactor": 2.5,
+      "patchDivisions": 16,
+      "rings": 10,
+      "ringGrading": 1.7,
+      "plugRings": 3,
+      "loadRing": 1,
+      "plugFactor": 4,
+      "outerGrowth": 1.35,
+      "maxOuterElement": 400,
+      "elasticModulus": 200000,
+      "poissonRatio": 0.3,
+      "preconditioner": "IC0"
+    }
+  },
+  "unitLoads": {
+    "P": 10000,
+    "Mc": 10000000,
+    "Ml": 10000000
+  },
+  "coordinate": "LINEAR_GAMMA",
+  "measure": "Maximum stress intensity over the 8 WRC points (MPa), one load at a time; ratio = FE / WRC 537.",
+  "seconds": 1923,
+  "complete": true,
+  "points": [
+    {
+      "gamma": 15,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 18.2055,
+      "wrcMax": 14.4967,
+      "wrcLocation": "Cu",
+      "ratio": 1.2558
+    },
+    {
+      "gamma": 15,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 12.2625,
+      "wrcMax": 12.8455,
+      "wrcLocation": "Au",
+      "ratio": 0.9546
+    },
+    {
+      "gamma": 15,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 3.6827,
+      "wrcMax": 2.6764,
+      "wrcLocation": "Au",
+      "ratio": 1.376
+    },
+    {
+      "gamma": 20,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 32.252,
+      "wrcMax": 25.6905,
+      "wrcLocation": "Cu",
+      "ratio": 1.2554
+    },
+    {
+      "gamma": 20,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 20.9038,
+      "wrcMax": 22.2469,
+      "wrcLocation": "Au",
+      "ratio": 0.9396
+    },
+    {
+      "gamma": 20,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 6.046,
+      "wrcMax": 4.5307,
+      "wrcLocation": "Au",
+      "ratio": 1.3344
+    },
+    {
+      "gamma": 30,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 72.0945,
+      "wrcMax": 56.9528,
+      "wrcLocation": "Cu",
+      "ratio": 1.2659
+    },
+    {
+      "gamma": 30,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 43.5023,
+      "wrcMax": 46.9428,
+      "wrcLocation": "Au",
+      "ratio": 0.9267
+    },
+    {
+      "gamma": 30,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 12.1044,
+      "wrcMax": 9.2892,
+      "wrcLocation": "Au",
+      "ratio": 1.3031
+    },
+    {
+      "gamma": 40,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 127.3441,
+      "wrcMax": 99.3069,
+      "wrcLocation": "Cu",
+      "ratio": 1.2823
+    },
+    {
+      "gamma": 40,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 71.9249,
+      "wrcMax": 77.5113,
+      "wrcLocation": "Au",
+      "ratio": 0.9279
+    },
+    {
+      "gamma": 40,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 19.7785,
+      "wrcMax": 15.0099,
+      "wrcLocation": "Au",
+      "ratio": 1.3177
+    },
+    {
+      "gamma": 50,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 197.6727,
+      "wrcMax": 151.8631,
+      "wrcLocation": "Cu",
+      "ratio": 1.3017
+    },
+    {
+      "gamma": 50,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 105.0193,
+      "wrcMax": 111.5707,
+      "wrcLocation": "Au",
+      "ratio": 0.9413
+    },
+    {
+      "gamma": 50,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 28.8952,
+      "wrcMax": 21.1678,
+      "wrcLocation": "Au",
+      "ratio": 1.3651
+    },
+    {
+      "gamma": 62,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 301.5291,
+      "wrcMax": 227.76,
+      "wrcLocation": "Cu",
+      "ratio": 1.3239
+    },
+    {
+      "gamma": 62,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 149.709,
+      "wrcMax": 160.6481,
+      "wrcLocation": "Au",
+      "ratio": 0.9319
+    },
+    {
+      "gamma": 62,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 41.5593,
+      "wrcMax": 30.5572,
+      "wrcLocation": "Au",
+      "ratio": 1.3601
+    },
+    {
+      "gamma": 75,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 437.454,
+      "wrcMax": 323.8286,
+      "wrcLocation": "Cu",
+      "ratio": 1.3509
+    },
+    {
+      "gamma": 75,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 203.0618,
+      "wrcMax": 217.2794,
+      "wrcLocation": "Au",
+      "ratio": 0.9346
+    },
+    {
+      "gamma": 75,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 57.2408,
+      "wrcMax": 41.8014,
+      "wrcLocation": "Au",
+      "ratio": 1.3694
+    },
+    {
+      "gamma": 100,
+      "beta": 0.1,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 765.2604,
+      "wrcMax": 542.4541,
+      "wrcLocation": "Cu",
+      "ratio": 1.4107
+    },
+    {
+      "gamma": 100,
+      "beta": 0.1,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 316.569,
+      "wrcMax": 324.0785,
+      "wrcLocation": "Au",
+      "ratio": 0.9768
+    },
+    {
+      "gamma": 100,
+      "beta": 0.1,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 92.7139,
+      "wrcMax": 64.9818,
+      "wrcLocation": "Au",
+      "ratio": 1.4268
+    },
+    {
+      "gamma": 15,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 8.6545,
+      "wrcMax": 6.7397,
+      "wrcLocation": "Cu",
+      "ratio": 1.2841
+    },
+    {
+      "gamma": 15,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 4.5812,
+      "wrcMax": 4.8346,
+      "wrcLocation": "Au",
+      "ratio": 0.9476
+    },
+    {
+      "gamma": 15,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 2.2034,
+      "wrcMax": 1.6445,
+      "wrcLocation": "Au",
+      "ratio": 1.3399
+    },
+    {
+      "gamma": 20,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 15.1546,
+      "wrcMax": 11.6346,
+      "wrcLocation": "Cu",
+      "ratio": 1.3026
+    },
+    {
+      "gamma": 20,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 7.2101,
+      "wrcMax": 8.0303,
+      "wrcLocation": "Au",
+      "ratio": 0.8979
+    },
+    {
+      "gamma": 20,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 3.534,
+      "wrcMax": 2.7122,
+      "wrcLocation": "Au",
+      "ratio": 1.303
+    },
+    {
+      "gamma": 30,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 33.1995,
+      "wrcMax": 24.5525,
+      "wrcLocation": "Cu",
+      "ratio": 1.3522
+    },
+    {
+      "gamma": 30,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 13.238,
+      "wrcMax": 15.4438,
+      "wrcLocation": "Au",
+      "ratio": 0.8572
+    },
+    {
+      "gamma": 30,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 6.8625,
+      "wrcMax": 5.3366,
+      "wrcLocation": "Au",
+      "ratio": 1.2859
+    },
+    {
+      "gamma": 40,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 57.6284,
+      "wrcMax": 40.7037,
+      "wrcLocation": "Cu",
+      "ratio": 1.4158
+    },
+    {
+      "gamma": 40,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 19.8769,
+      "wrcMax": 22.7158,
+      "wrcLocation": "Au",
+      "ratio": 0.875
+    },
+    {
+      "gamma": 40,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 11.0127,
+      "wrcMax": 8.2897,
+      "wrcLocation": "Au",
+      "ratio": 1.3285
+    },
+    {
+      "gamma": 50,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 88.077,
+      "wrcMax": 58.9626,
+      "wrcLocation": "Cu",
+      "ratio": 1.4938
+    },
+    {
+      "gamma": 50,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 26.8294,
+      "wrcMax": 28.534,
+      "wrcLocation": "Au",
+      "ratio": 0.9403
+    },
+    {
+      "gamma": 50,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 15.8842,
+      "wrcMax": 11.184,
+      "wrcLocation": "Au",
+      "ratio": 1.4203
+    },
+    {
+      "gamma": 62,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 132.1476,
+      "wrcMax": 86.7311,
+      "wrcLocation": "Cu",
+      "ratio": 1.5236
+    },
+    {
+      "gamma": 62,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 35.3461,
+      "wrcMax": 39.3656,
+      "wrcLocation": "Au",
+      "ratio": 0.8979
+    },
+    {
+      "gamma": 62,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 22.5604,
+      "wrcMax": 15.6643,
+      "wrcLocation": "Cu",
+      "ratio": 1.4402
+    },
+    {
+      "gamma": 75,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 188.7232,
+      "wrcMax": 120.9758,
+      "wrcLocation": "Cu",
+      "ratio": 1.56
+    },
+    {
+      "gamma": 75,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 44.5954,
+      "wrcMax": 51.4273,
+      "wrcLocation": "Au",
+      "ratio": 0.8672
+    },
+    {
+      "gamma": 75,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 30.7006,
+      "wrcMax": 21.0071,
+      "wrcLocation": "Cu",
+      "ratio": 1.4614
+    },
+    {
+      "gamma": 100,
+      "beta": 0.2,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 321.8927,
+      "wrcMax": 195.5163,
+      "wrcLocation": "Cu",
+      "ratio": 1.6464
+    },
+    {
+      "gamma": 100,
+      "beta": 0.2,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 62.0176,
+      "wrcMax": 72.8272,
+      "wrcLocation": "Au",
+      "ratio": 0.8516
+    },
+    {
+      "gamma": 100,
+      "beta": 0.2,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 48.6991,
+      "wrcMax": 31.6188,
+      "wrcLocation": "Cl",
+      "ratio": 1.5402
+    },
+    {
+      "gamma": 15,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 5.3106,
+      "wrcMax": 4.112,
+      "wrcLocation": "Cu",
+      "ratio": 1.2915
+    },
+    {
+      "gamma": 15,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 2.1397,
+      "wrcMax": 2.4187,
+      "wrcLocation": "Au",
+      "ratio": 0.8846
+    },
+    {
+      "gamma": 15,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 1.5047,
+      "wrcMax": 1.1025,
+      "wrcLocation": "Au",
+      "ratio": 1.3648
+    },
+    {
+      "gamma": 20,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 9.1604,
+      "wrcMax": 6.9995,
+      "wrcLocation": "Cu",
+      "ratio": 1.3087
+    },
+    {
+      "gamma": 20,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 3.1677,
+      "wrcMax": 3.9106,
+      "wrcLocation": "Au",
+      "ratio": 0.81
+    },
+    {
+      "gamma": 20,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 2.3731,
+      "wrcMax": 1.7709,
+      "wrcLocation": "Au",
+      "ratio": 1.34
+    },
+    {
+      "gamma": 30,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 19.63,
+      "wrcMax": 14.4693,
+      "wrcLocation": "Cu",
+      "ratio": 1.3567
+    },
+    {
+      "gamma": 30,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 5.3084,
+      "wrcMax": 7.1209,
+      "wrcLocation": "Au",
+      "ratio": 0.7455
+    },
+    {
+      "gamma": 30,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 4.4832,
+      "wrcMax": 3.3743,
+      "wrcLocation": "Cu",
+      "ratio": 1.3286
+    },
+    {
+      "gamma": 40,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 33.5122,
+      "wrcMax": 23.5544,
+      "wrcLocation": "Cu",
+      "ratio": 1.4228
+    },
+    {
+      "gamma": 40,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 7.4414,
+      "wrcMax": 9.742,
+      "wrcLocation": "Au",
+      "ratio": 0.7638
+    },
+    {
+      "gamma": 40,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 7.048,
+      "wrcMax": 5.1551,
+      "wrcLocation": "Cu",
+      "ratio": 1.3672
+    },
+    {
+      "gamma": 50,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 50.5051,
+      "wrcMax": 33.481,
+      "wrcLocation": "Cu",
+      "ratio": 1.5085
+    },
+    {
+      "gamma": 50,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 9.5008,
+      "wrcMax": 10.8054,
+      "wrcLocation": "Au",
+      "ratio": 0.8793
+    },
+    {
+      "gamma": 50,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 9.9904,
+      "wrcMax": 6.8416,
+      "wrcLocation": "Cu",
+      "ratio": 1.4602
+    },
+    {
+      "gamma": 62,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 74.6721,
+      "wrcMax": 49.6695,
+      "wrcLocation": "Cu",
+      "ratio": 1.5034
+    },
+    {
+      "gamma": 62,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 11.8362,
+      "wrcMax": 14.6394,
+      "wrcLocation": "Au",
+      "ratio": 0.8085
+    },
+    {
+      "gamma": 62,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 13.9174,
+      "wrcMax": 9.8244,
+      "wrcLocation": "Cu",
+      "ratio": 1.4166
+    },
+    {
+      "gamma": 75,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "INTERPOLATED",
+      "feMax": 105.1679,
+      "wrcMax": 70.0769,
+      "wrcLocation": "Cu",
+      "ratio": 1.5007
+    },
+    {
+      "gamma": 75,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "INTERPOLATED",
+      "feMax": 14.1783,
+      "wrcMax": 18.8492,
+      "wrcLocation": "Au",
+      "ratio": 0.7522
+    },
+    {
+      "gamma": 75,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "INTERPOLATED",
+      "feMax": 18.5584,
+      "wrcMax": 14.0936,
+      "wrcLocation": "Cl",
+      "ratio": 1.3168
+    },
+    {
+      "gamma": 100,
+      "beta": 0.3,
+      "load": "Mc",
+      "tier": "TABULATED_ROW",
+      "feMax": 175.3619,
+      "wrcMax": 116.3632,
+      "wrcLocation": "Cu",
+      "ratio": 1.507
+    },
+    {
+      "gamma": 100,
+      "beta": 0.3,
+      "load": "Ml",
+      "tier": "TABULATED_ROW",
+      "feMax": 18.1196,
+      "wrcMax": 26.1625,
+      "wrcLocation": "Au",
+      "ratio": 0.6926
+    },
+    {
+      "gamma": 100,
+      "beta": 0.3,
+      "load": "P",
+      "tier": "TABULATED_ROW",
+      "feMax": 28.34,
+      "wrcMax": 21.1445,
+      "wrcLocation": "Cu",
+      "ratio": 1.3403
+    }
+  ]
+}
