@@ -69,7 +69,13 @@ ${demoted}
  * The whole vessel's report as a page. `fe` (optional): a shell-FE cross-check run on the current inputs of
  * attachment `fe.index` ({ index, caseName, reference, result }); it is shown in that attachment's section.
  */
-export function buildVesselReportHtml(vessel, { generatedAt = new Date(), appVersion = '', fe = null } = {}) {
+export function buildVesselReportHtml(vessel, options = {}) {
+  const { title, content, style } = vesselReportContent(vessel, options);
+  return reportDocument(title, content, style);
+}
+
+/** The vessel report's page title, body HTML and style, for embedding (Phase 6: the project report). */
+export function vesselReportContent(vessel, { generatedAt = new Date(), appVersion = '', fe = null } = {}) {
   const check = checkVessel(vessel);
   const cases = check.rows.map((r) => r.input);
   const checks = vesselChecks(cases, check.rows.map((r) => r.batch));
@@ -171,5 +177,5 @@ ${layout}
 ${sections}
 ${limitationsHtml(all)}
 ${SIGN_HTML}`;
-  return reportDocument(`WRC 537 vessel report: ${title}`, content, REPORT_STYLE + UNROLLED_PRINT_STYLE);
+  return { title: `WRC 537 vessel report: ${title}`, content, style: REPORT_STYLE + UNROLLED_PRINT_STYLE };
 }

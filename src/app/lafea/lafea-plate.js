@@ -32,22 +32,9 @@ import { requireLafeaStageComposition } from '../../workspace/lafea-stage-compos
 import { issueLafeaSourceAuthority } from '../../workspace/lafea-source-authority.js';
 import { MM_PER_IN } from '../wrc/wrc-units.js';
 
-export const PLATE_EDGES = Object.freeze(['LEFT', 'RIGHT', 'BOTTOM', 'TOP']);
-export const PLATE_SUPPORTS = Object.freeze({
-  FREE: 'Free',
-  FIXED: 'Fixed (ux = uy = 0)',
-  ROLLER_X: 'Roller: ux = 0 (slides along y)',
-  ROLLER_Y: 'Roller: uy = 0 (slides along x)',
-});
-export const PLATE_PROBE_QUANTITIES = Object.freeze({
-  PRINCIPAL_MAXIMUM: { label: 'Maximum principal stress', units: 'MPa' },
-  VON_MISES: { label: 'Von Mises stress', units: 'MPa' },
-  STRESS_SIGMA_X: { label: 'σx', units: 'MPa' },
-  STRESS_SIGMA_Y: { label: 'σy', units: 'MPa' },
-  DISPLACEMENT_X: { label: 'Displacement ux', units: 'mm' },
-  DISPLACEMENT_Y: { label: 'Displacement uy', units: 'mm' },
-  DISPLACEMENT_MAGNITUDE: { label: 'Displacement (total)', units: 'mm' },
-});
+// The labels are plain data in plate-labels.js, so the project report can use them without the FE core.
+export { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
+import { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
 
 const LOAD_CASE = 'L1';
 const STAGE = 'LAFEA.3';

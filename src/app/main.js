@@ -25,6 +25,7 @@ import { mountWrcCalculator } from './wrc/wrc-panel.js';
 import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
+import { createProjectActions } from './project/project-actions.js';
 
 const APP_TITLE = 'LAFEA + Empirical/WRC';
 
@@ -213,7 +214,14 @@ export function mountApp(root) {
   tablist.className = 'app-nav__tabs';
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-label', 'Application views');
-  nav.append(brand, tablist);
+  // Phase 6: one project file and one report for both tabs (the Project menu, at the right of the bar).
+  const project = createProjectActions({
+    doc,
+    getCalculator: () => ensureMounted('EMPIRICAL').calculator,
+    getLafea: () => controllers.get('LAFEA') ?? null,
+    appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
+  });
+  nav.append(brand, tablist, project.createMenu());
 
   const views = doc.createElement('div');
   views.className = 'app-views';
@@ -244,6 +252,15 @@ export function mountApp(root) {
     return { view, button, host };
   });
   wireTabKeys(tablist, () => entries.map((entry) => entry.button));
+
+  /** Mount a plain (not lazy-loaded) view without showing it; the project menu needs the WRC panel. */
+  function ensureMounted(viewId) {
+    if (!controllers.has(viewId) && VIEW_MOUNTERS[viewId]) {
+      const entry = entries.find((e) => e.view.id === viewId);
+      controllers.set(viewId, VIEW_MOUNTERS[viewId](entry.host));
+    }
+    return controllers.get(viewId) ?? null;
+  }
 
   function activate(viewId) {
     const target = entries.find((entry) => entry.view.id === viewId) ?? entries[0];
@@ -287,6 +304,8 @@ export function mountApp(root) {
       return controller;
     },
     getActiveViewId: () => entries.find((e) => !e.host.hidden)?.view.id ?? null,
+    /** Phase 6: the project file and report (snapshot, apply, reportHtml, csvFiles), for scripts and tests. */
+    project: Object.freeze({ snapshot: project.snapshot, apply: project.apply, reportHtml: project.reportHtml, csvFiles: project.csvFiles }),
     destroy() {
       globalThis.removeEventListener?.('hashchange', onHashChange);
       for (const controller of controllers.values()) controller.destroy();

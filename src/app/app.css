@@ -82,9 +82,58 @@ body {
   color: #ffffff;
 }
 
+/* Phase 6: the Project menu, at the right end of the bar. */
+.app-project {
+  margin-left: auto;
+  position: relative;
+  flex: none;
+}
+.app-project__summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--ui-radius);
+  color: var(--ui-text-soft);
+  white-space: nowrap;
+}
+.app-project__summary::-webkit-details-marker { display: none; }
+.app-project__summary::after { content: ' ▾'; }
+.app-project[open] > .app-project__summary { background: var(--ui-control-hover); color: #ffffff; }
+.app-project__list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(260px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.app-project__list button {
+  appearance: none;
+  text-align: left;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-control);
+  color: var(--ui-text);
+  font: inherit;
+  cursor: pointer;
+}
+.app-project__list button:hover { background: var(--ui-control-hover); }
+.app-project__note { margin: 4px 2px 0; color: var(--ui-text-soft); font-size: 12px; line-height: 1.35; }
+
 /* Phones: the tabs need the whole bar. */
 @media (max-width: 560px) {
   .app-nav__brand { display: none; }
+  .app-project__summary { padding: 7px 8px; }
 }
 
 .app-views,

@@ -170,6 +170,9 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     switching would lower some stresses on in-house FE evidence alone, with γ 50–100 at β 0.2–0.3 untested. The
     rerun with the PL-08 solver (2026-11-30) tested those too: linear γ still conservative at all 45 points, log γ
     within 8.1%.
+13. **Project file (Phase 6):** *decided 2026-11-30, as proposed, with your go-ahead for Phase 6: one
+    `*.lafea-project.json` with separate `wrc` and `lafea` sections.* Each tab reads only its own, so decision 8
+    holds: the vessel data stays empirical only.
 
 ## Suggested start
 
@@ -185,6 +188,13 @@ done. PL-07's shell-FE sweep for interpolated γ is done (decision 12: linear γ
 points); step 2 (2026-11-30), a direct sparse solve where the continuum's iterative solve stalls, fixed the
 slender-cantilever stall (KI-13). PL-02 and PL-05 start as soon
 as your runs or your standard arrive.
+
+**Next (proposed 2026-11-30, each on your yes):** [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md):
+- Phase 6, one project file and one report (PL-10): **done 2026-11-30** (decision 13);
+- Phase 7, stage C's first half: FE for the whole canvas, side by side with the estimate;
+- Phase 8, LAFEA accuracy and reach (PL-09, the distorted-Q8 finding, a wider plate form).
+
+Decisions 14 and 15 are asked there.
 
 ### Stage B plan (2026-11-29)
 

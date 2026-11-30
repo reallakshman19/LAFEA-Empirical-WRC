@@ -92,6 +92,15 @@ ${r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
 <p class="muted">${esc(r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE)}</p>`;
 }
 
+/**
+ * Phase 6: the shell-FE cross-check section on its own, for the project report's FE part. `units`: the case's
+ * input (or anything with `units`), so the section is written in the same display units.
+ */
+export function feChapterHtml(fe, number, units) {
+  u = unitSystem(units);
+  return feSection(fe, number);
+}
+
 function locationTable(r, isGov) {
   return `<table>
 <tr><th>Point</th><th class="n">σ<sub>φ</sub> circumferential</th><th class="n">σ<sub>x</sub> longitudinal</th><th class="n">τ shear</th><th class="n">P<sub>L</sub> membrane SI</th><th class="n">Total SI</th></tr>
