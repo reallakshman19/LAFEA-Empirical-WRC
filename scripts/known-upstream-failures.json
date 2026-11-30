@@ -31,7 +31,7 @@
     {
       "name": "lafea-bucket-01-cantilever-check.mjs",
       "kind": "REAL_GAP",
-      "reason": "The Jacobi-preconditioned CG solver stalls on the slender fine-mesh cantilever: residual 1.2e-8 against a 1.1e-10 target after 34,816 iterations. A slender plate in the app's plate form could hit the same limit."
+      "reason": "The Jacobi-preconditioned CG solver stalls on the slender fine-mesh cantilever: residual 1.2e-8 against a 1.1e-10 target after 34,816 iterations. A slender plate in the app's plate form could hit the same limit. The PL-08 incomplete-Cholesky preconditioner was tried (2026-11-30) and only reaches 3.3e-9; a direct solve for small models is the planned fix."
     },
     {
       "name": "lafea-plane-strain-bbar-lame-check.mjs",

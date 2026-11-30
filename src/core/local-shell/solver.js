@@ -1,4 +1,5 @@
 import {
+  buildIncompleteCholesky,
   partitionSparseSystem,
   solveDeterministicJacobiPcg,
   sparseMultiply,
@@ -23,11 +24,11 @@ const STRUCTURAL_PCG_FAILURES = new Set([
   'PCG_NON_POSITIVE_RESIDUAL_PRODUCT',
 ]);
 
-export function solveLoadCase(model, assembly, loadEvidence) {
+export function solveLoadCase(model, assembly, loadEvidence, options = {}) {
   const partition = buildPartition(model, assembly);
   const solved = partition.freeIndices.length === 0
     ? fullyConstrainedEvidence()
-    : solvePartitionedSystem(model, assembly, loadEvidence.forceVector, partition);
+    : solvePartitionedSystem(model, assembly, loadEvidence.forceVector, partition, options);
   const displacement = reconstructDisplacement(partition, solved.solution, assembly.dofOrdering.length);
   const reaction = globalStiffnessAction(assembly, displacement)
     .map((value, index) => cleanNumber(value - loadEvidence.forceVector[index]));
@@ -66,9 +67,9 @@ function buildPartition(model, assembly) {
   return { freeIndices, constrainedIndices, constrainedValues, prescribedMap };
 }
 
-function solvePartitionedSystem(model, assembly, force, partition) {
+function solvePartitionedSystem(model, assembly, force, partition, options) {
   if (assembly.stiffnessStorage === SPARSE_SHELL_STIFFNESS_STORAGE) {
-    return sparseSolve(assembly.stiffness, force, partition, model.qualificationProfile);
+    return sparseSolve(assembly.stiffness, force, partition, model.qualificationProfile, options);
   }
   const rightHandSide = effectiveRightHandSide(assembly.stiffness, force, partition);
   return denseCholeskySolve(
@@ -92,7 +93,7 @@ function partitionedMatrix(stiffness, indices) {
   return indices.map((row) => indices.map((column) => stiffness[row][column]));
 }
 
-function sparseSolve(stiffness, force, partition, profile) {
+function sparseSolve(stiffness, force, partition, profile, options = {}) {
   const reduced = partitionSparseSystem(stiffness, force, partition.prescribedMap);
   if (!sameIndices(reduced.freeIndices, partition.freeIndices)) {
     throw new ShellSingularSystemError('Sparse partition changed free-DOF ordering unexpectedly.');
@@ -111,6 +112,9 @@ function sparseSolve(stiffness, force, partition, profile) {
       multiply: (vector) => sparseMultiply(reduced.freeMatrix, vector),
       diagonalTolerance,
       residualTolerance,
+      ...(options.preconditioner === 'IC0'
+        ? { preconditioner: incompleteCholeskyFor(stiffness, partition, reduced.freeMatrix), refinement: IC0_REFINEMENT }
+        : {}),
     });
   } catch (error) {
     mapPcgFailure(error);
@@ -120,6 +124,29 @@ function sparseSolve(stiffness, force, partition, profile) {
     evidence: pcgEvidence(solved.evidence),
     executed: true,
   };
+}
+
+// With IC(0) the solve aims this much tighter than it must (it stops early once no longer improving), so the
+// summed equilibrium checks have margin: a small per-DOF residual times a long lever arm adds up (KI-11).
+const IC0_REFINEMENT = 1000;
+
+// One IC(0) factor per stiffness matrix and constraint set, reused across load cases (PL-08).
+const incompleteCholeskyCache = new WeakMap();
+function incompleteCholeskyFor(stiffness, partition, freeMatrix) {
+  const key = partition.freeIndices.join(',');
+  const cached = incompleteCholeskyCache.get(stiffness);
+  if (cached?.key === key) return cached.factor;
+  let factor;
+  try {
+    factor = buildIncompleteCholesky(freeMatrix.size, freeMatrix.rows);
+  } catch (error) {
+    if (error?.code === 'IC_NON_POSITIVE_DIAGONAL') {
+      throw new ShellSingularSystemError('Free sparse stiffness system has a non-positive diagonal', error.evidence);
+    }
+    throw error;
+  }
+  incompleteCholeskyCache.set(stiffness, { key, factor });
+  return factor;
 }
 
 function mapPcgFailure(error) {

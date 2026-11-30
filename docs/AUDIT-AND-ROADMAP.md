@@ -1056,6 +1056,32 @@ alone, with γ 50–100 at β 0.2–0.3 untested. No calculation changes.
 - `scripts/wrc-app-status-content-check.mjs`: decision 12 is recorded as made and no longer open, the calculator's
   default case uses linear γ, and log γ is still offered.
 
+**2026-11-30: PL-08 step 1, incomplete Cholesky for the shell FE, and the γ sweep completed.** FE work only; the
+WRC 537 calculator does not change.
+- `src/core/lafea-linear-solve/incomplete-cholesky.js` (new): IC(0) on the diagonally scaled matrix, with a diagonal
+  shift if a pivot breaks down. `pcg.js` takes it as an optional `preconditioner`, plus an optional `refinement` (aim
+  tighter than required, keep the best true residual, stop on stagnation). Without them the Jacobi PCG is unchanged.
+- The WRC nozzle FE model (`solveNozzleShell`) now uses it by default, through an execution option of
+  `calculateLocalShell` (no change to model hashes). Measured on the γ sweep: the same FE stresses to 1e-4 at all
+  63 points both solvers solved, 1.5–3× faster, and the three thin shells Jacobi could not solve now solve. One of
+  them (γ 75, β 0.1) had in fact converged but missed the moment-equilibrium check by 2% (KI-11); the tighter solve
+  passes it with a wide margin. The acceptance tolerances are unchanged.
+- **Not fixed: KI-13.** On the slender continuum cantilever IC(0) reaches 3.3e-9 against a 1.1e-10 target (Jacobi:
+  1.2e-8). Step 2, a direct sparse solve for small models, is the planned fix. The continuum solver is unchanged.
+- **γ sweep v2** (`validation/wrc-gamma-sweep/gamma-sweep-v2.json`, about 25 minutes, one-time FE for the empirical
+  side): all 24 geometries, so all 45 interpolated points. Findings: linear γ still never below the FE trend
+  (−0.3% … −15.4%) and outside 10% only at β 0.3, ML, γ 30 and 40; log γ within −8.1% … +0.5% (worst β 0.3, P,
+  γ 75, a new point). Decision 12 stands.
+
+Checks:
+- new `scripts/lafea-pl08-ic0-pcg-check.mjs` (7 checks): exact on a tridiagonal matrix, same answer as Jacobi with at
+  least 2× fewer iterations on a 2-D Laplacian, invariant to diagonal scaling, the shift on Kershaw's matrix, the
+  refinement and its stagnation stop, the Jacobi evidence keys unchanged, bad input fails closed;
+- `scripts/wrc-gamma-sweep-check.mjs`: reads v2, checks v2 against v1, and asserts the 45-point findings;
+- `scripts/wrc-app-status-content-check.mjs`: PL-08 step 1 done, the nozzle FE default is IC(0), KI-13 not claimed
+  fixed; PL-07 states the 45-point findings;
+- the frozen nozzle and lug FE checks (`wrc-nozzle-fe*`, `wrc-lug-fe*`) pass unchanged on the new solver.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

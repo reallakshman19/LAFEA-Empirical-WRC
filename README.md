@@ -213,7 +213,7 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   |---|---|
   | exactly 5 | WRC 537 source-qualified range |
   | 15, 50, 100 or 300 | tabulated WRC row; β limit 0.05–0.5 assumed, because the source does not print it |
-  | between those rows | **interpolated** between the two nearest rows; linear in γ by default (conservative) or log γ. Labelled engineering judgement, not a WRC rule. A one-time shell-FE sweep (PL-07) found linear γ never below the FE trend and up to 15% above it, and log γ within 7% of it (30 of 45 points, γ 15–100, β 0.1–0.3; see `scripts/wrc-gamma-sweep-check.mjs`). |
+  | between those rows | **interpolated** between the two nearest rows; linear in γ by default (conservative) or log γ. Labelled engineering judgement, not a WRC rule. A one-time shell-FE sweep (PL-07) found linear γ never below the FE trend and up to 15% above it, and log γ within 8.1% of it (all 45 points, γ 15–100, β 0.1–0.3; see `scripts/wrc-gamma-sweep-check.mjs`). |
   | below 5 or above 300, β outside 0.05–0.5, or §4.5.2 length/end-distance limits not met | **not calculated**, with a plain reason and a suggested fix |
 
 - **Output:** circumferential, longitudinal and shear stress, membrane stress intensity (PL)
@@ -350,11 +350,11 @@ dependencies**.
 
 ## Tests
 
-Results after PL-07, the γ sweep (2026-11-29), on Windows with Node 22 and Chrome:
+Results after PL-08 step 1, the shell-FE solver (2026-11-30), on Windows with Node 22 and Chrome:
 
 | Suite | Command | Result |
 |---|---|---|
-| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **321 pass** in CI, 0 fail, 13 skipped as KNOWN (10 real gaps, 2 slow, 1 helper). Locally 319 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
+| Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **322 pass** in CI, 0 fail, 13 skipped as KNOWN (10 real gaps, 2 slow, 1 helper). Locally 320 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
 | Shell-FE cross-checks (in `check:all`) | `node scripts/wrc-nozzle-fe-check.mjs` (P, Mc, Ml), `node scripts/wrc-nozzle-fe-shear-check.mjs` (Vc, Vl, Mt, contour field), `node scripts/wrc-lug-fe-check.mjs` (lug model, all six loads), `node scripts/wrc-lug-fe-route-check.mjs` (FE-only route, square vs round) | pass, about 1 min each |
 | Plate form and mesher (in `check:all`) | `node scripts/lafea-plate-form-check.mjs` (validation, Kt = 3.047 against 3.025, plain plate against σL/E), `node scripts/lafea-mesher-speed-check.mjs` (same flips as the original, h = 10 mesh in seconds, SHA-256 against `node:crypto`) | pass, about 45 s and 4 s |
 | Browser e2e (35 specs, 81 tests) | `npx playwright test` (dev server) | The app specs below all pass; the 18 upstream specs were last run for PL-06 part 3 (32 pass, 8 fail) and are not touched by the canvas. The 8 also fail upstream. They run on the original `lafea.html` entry or the `e2e/fixtures/lafea-guided-workbench.html` fixture, not the app. |
@@ -368,7 +368,7 @@ Results after PL-07, the γ sweep (2026-11-29), on Windows with Node 22 and Chro
 skips, each with a plain reason:
 
 - **10 `REAL_GAP`**: real upstream limitations, with what each means for the app.
-  Examples: the Jacobi-PCG solver stalls on a slender fine-mesh cantilever; the
+  Examples: the iterative solver stalls on a slender fine-mesh cantilever (Jacobi and IC(0) both); the
   LAFEA.4 shell mesher fails on shells with holes (not used by the app).
 - **2 `SLOW`**: the full B02D production runs, too long for `check:all`.
 - **1 `HELPER`**: a script another check runs with arguments.

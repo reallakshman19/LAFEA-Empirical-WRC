@@ -355,11 +355,30 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   the interpolation on purpose, re-read the findings before updating the assertions.
 - **Re-running** is resumable: geometries already in the JSON are skipped, and a geometry FE cannot solve is
   recorded as `failed`. Use the app's plug factor (4); the module default (20) does not converge here.
-- **Filling the gap** (γ 50–100 at β 0.2–0.3) needs a solver that handles thin shells (PL-08); delete those three
-  `failed` entries and re-run.
+- **Two records:** `gamma-sweep-v1.json` (2026-11-29, Jacobi CG; three thin shells failed) and `gamma-sweep-v2.json`
+  (2026-11-30, the PL-08 IC(0) solver; all 24 geometries, about 25 minutes). The check reads v2 for the findings
+  and asserts v2 reproduces v1 wherever v1 solved. The run script now writes v2 by default; to re-run into a fresh
+  file, give a new path.
 - **Decision 12 (2026-11-29):** linear γ stays the default (`DEFAULT_CASE.coordinate = 'LINEAR_GAMMA'`), with log γ
   selectable; the status check asserts both. Don't change the default on the sweep's evidence alone: it is one
-  in-house FE model with a coverage gap, and log γ is the less conservative choice.
+  in-house FE model, and log γ is the less conservative choice. Filling the gap (v2) left the findings as they were:
+  linear γ conservative at all 45 points, log γ within −8.1% … +0.5%.
+
+### 3.3o PL-08 step 1: incomplete Cholesky for the shell FE (`src/core/lafea-linear-solve/incomplete-cholesky.js`)
+
+- **Opt-in, per caller.** `solveDeterministicJacobiPcg` takes an optional `preconditioner` (`buildIncompleteCholesky`)
+  and `refinement`. Without them the Jacobi PCG and its evidence are exactly as before, so every frozen FE result
+  and evidence hash outside the nozzle model is untouched (`scripts/lafea-pl08-ic0-pcg-check.mjs` asserts the keys).
+- **Who uses it:** only `solveNozzleShell` (`NOZZLE_FE_DEFAULTS.preconditioner = 'IC0'`, `'JACOBI'` to opt out),
+  through `calculateLocalShell(model, { preconditioner: 'IC0' })`, an execution option that does not enter the model
+  hash. The continuum solver and the LAFEA workbench still use Jacobi.
+- **How it works:** IC(0) on D^-1/2 A D^-1/2 (translational and rotational stiffness differ by orders of magnitude),
+  with a growing diagonal shift if a pivot breaks down. The shell solver asks for `refinement: 1000`: PCG aims 1000×
+  below the target, keeps the best true residual, and stops after 1000 iterations without improvement. That is what
+  made γ 75 β 0.1 pass: its Mc moment check had missed by 2% (103 vs 101 N·mm) on the loose Jacobi solve.
+- **Not fixed: KI-13.** On the slender continuum cantilever IC(0) stalls at 3.3e-9 against 1.1e-10; it looks like a
+  floating-point floor, so step 2 is a direct sparse solve for small models (with compensated residual refinement,
+  as the dense path does below 1,536 DOF). The cantilever's oracle also pins the solver method name.
 
 ### 3.4 CI and Pages
 

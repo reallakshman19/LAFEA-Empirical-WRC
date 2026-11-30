@@ -5,7 +5,7 @@
  * docs/AUDIT-AND-ROADMAP.md, docs/NEXT-PHASE-PLAN.md and scripts/known-upstream-failures.json.
  */
 
-export const STATUS_UPDATED = '2026-11-29';
+export const STATUS_UPDATED = '2026-11-30';
 
 export const STATUS_VISION = Object.freeze({
   title: 'Where this app is going',
@@ -128,7 +128,8 @@ export const KNOWN_ISSUES = Object.freeze([
     'The iterative solver (Jacobi-preconditioned CG) cannot meet the core\'s default 1e-8 equilibrium tolerance '
     + 'on thin shells, so the cross-check uses 0.5 N / 1e-6 for forces and 1e-5 for moments.',
     'None needed for the cross-check; the results are mesh-independent within 2%.',
-    'Planned: a better solver (see KI-13).'),
+    'Eased 2026-11-30 (PL-08): the cross-check now solves with incomplete-Cholesky CG aimed 1000× tighter, so its '
+    + 'equilibrium residuals sit far inside these tolerances. The tolerances themselves are unchanged.'),
   // LAFEA
   issue('KI-12', 'LAFEA', 'MEDIUM', 'Plate form covers one shape family',
     'Plane stress only; a rectangle with at most one central round hole; uniform edge loads; about 4,000 '
@@ -139,7 +140,8 @@ export const KNOWN_ISSUES = Object.freeze([
     'On a slender fine-mesh cantilever the solver stops at residual 1.2e-8 against a 1.1e-10 target after '
     + '34,816 iterations. A thick plane-strain cylinder stalls the same way. The default and tested plates converge.',
     'Use a coarser mesh or a less slender plate.',
-    'Planned: stronger preconditioner or a direct solver for small models.'),
+    'PL-08 step 1 (2026-11-30) fixed the thin-shell stall in the WRC FE cross-check, but not this one: incomplete '
+    + 'Cholesky only gets the cantilever to 3.3e-9. Planned: a direct sparse solve for small models (PL-08 step 2).'),
   issue('KI-14', 'LAFEA', 'LOW', 'Kt is not the convergence-study point',
     'The hole edge is meshed by its curvature at every level, so stress there moves 1–2% between meshes and '
     + 'the study rightly refuses it. The study uses an edge displacement; Kt is read from the finest and coarsest mesh.',
@@ -194,15 +196,18 @@ export const PLANNED_IMPROVEMENTS = Object.freeze([
     ['Confirm the method\'s range and formulas from your copy', 'Implement it as a separate, labelled route next to WRC 537',
       'Check it against the standard\'s worked example, if it has one, and against the lug FE model (PL-04, done)']),
   plan('PL-07', 'Evidence for interpolated γ', 'M', 'Optional: WRC 537 output from your program',
-    'Turns interpolated γ from judgement into evidence (Phase 5.4). The shell-FE sweep is done (2026-11-29): linear in γ, the default, was never below the FE trend (conservative) but up to 15% above it (β 0.3, ML, γ 30–40); log γ stayed within 7%. 30 of 45 points tested: the FE model could not solve γ 100 at β 0.2–0.3. Decision 12: linear γ stays the default.',
+    'Turns interpolated γ from judgement into evidence (Phase 5.4). The shell-FE sweep is done: linear in γ, the default, was never below the FE trend (conservative) but up to 15% above it (β 0.3, ML, γ 30–40); log γ stayed within 8.1%. All 45 points tested (2026-11-30, with the PL-08 solver; 30 on 2026-11-29). Decision 12: linear γ stays the default.',
     ['Done: shell-FE sweep across γ 15–100 at β 0.1, 0.2, 0.3, frozen and checked on every run (no FE at run time)',
       'Done: decision 12, linear γ stays the default and log γ stays selectable',
-      'Still open: γ 50–100 at β 0.2–0.3, once the FE solver handles thin shells (PL-08)',
+      'Done: the 15 points the first run could not test (γ 50–100 at β 0.2–0.3, γ 75 at β 0.1), rerun with the PL-08 solver',
       'A WRC 537 rerun of the 36-inch PV Elite nozzle, if available (adds two cases at once)',
       'Search the CAESAR II conference paper for more worked examples']),
   plan('PL-08', 'Stronger FE solver', 'M', 'Nothing',
-    'Fixes the stall on slender models (KI-13) and the loosened shell tolerances (KI-11).',
-    ['Better preconditioner (incomplete Cholesky or SSOR)', 'Direct sparse solve for small models',
+    'Fixes the stall on slender models (KI-13) and the loosened shell tolerances (KI-11). Step 1 is done (2026-11-30): '
+    + 'the WRC shell FE cross-check uses incomplete-Cholesky CG, about twice as fast with the same stresses, and it '
+    + 'solves the thin shells (γ 75–100) Jacobi could not.',
+    ['Done: incomplete Cholesky, IC(0), for the shell FE cross-check; the other FE routes keep Jacobi CG unchanged',
+      'Next: a direct sparse solve for small models, for the slender continuum stall (KI-13), which IC(0) does not fix',
       'Keep every frozen result within its tolerance']),
   plan('PL-09', 'Kt through the convergence study', 'S', 'Nothing',
     'Lets the study certify the peak stress itself (KI-14).',

@@ -43,6 +43,9 @@ export const NOZZLE_FE_DEFAULTS = Object.freeze({
   maxOuterElement: 400, // mm
   elasticModulus: 200000,
   poissonRatio: 0.3,
+  // PL-08: incomplete-Cholesky PCG ('IC0'), or 'JACOBI' for the original solver. Same stresses to 4 decimals on the
+  // gamma sweep, about twice as fast, and it solves thin shells (γ 75–100) where Jacobi stalled.
+  preconditioner: 'IC0',
 });
 
 const LOCATIONS = ['Au', 'Al', 'Bu', 'Bl', 'Cu', 'Cl', 'Du', 'Dl'];
@@ -244,7 +247,9 @@ export function buildNozzleShellSource(geometry, loads, options = {}) {
 export function solveNozzleShell(geometry, loads, options = {}) {
   const { source, mesh } = buildNozzleShellSource(geometry, loads, options);
   const model = createCanonicalLocalShellModel(source);
-  const result = calculateLocalShell(model);
+  const preconditioner = options.preconditioner ?? NOZZLE_FE_DEFAULTS.preconditioner;
+  if (!['IC0', 'JACOBI'].includes(preconditioner)) throw new Error(`NOZZLE_FE_BAD_OPTION: preconditioner must be IC0 or JACOBI, not ${preconditioner}`);
+  const result = calculateLocalShell(model, preconditioner === 'IC0' ? { preconditioner: 'IC0' } : {});
   if (!result.qualification?.accepted) {
     const error = new Error(`NOZZLE_FE_NOT_ACCEPTED: ${result.qualification?.summary ?? result.qualification?.state}`);
     error.result = result;
