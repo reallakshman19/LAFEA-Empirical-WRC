@@ -302,6 +302,10 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   selected attachment only). Each attachment has its own FE model (decision 14). A table shows WRC 537 and FE
   side by side with FE / WRC. Results are kept while the page is open, so an unchanged run is not solved
   again, and the single cross-check reuses them. No WRC 537 number changes.
+- **FE next to the estimate (Phase 7.2):** on the unrolled layout, tick "Shell FE next to the estimate" to draw the
+  FE stress field of every attachment solved, on the estimate's colours (FE above the estimate's top has its own
+  colour). Each element shows the larger surface over the load cases solved. The probe reads the estimate and
+  the FE at the same point. The FE has no pressure or Kn/Kb and covers only a patch around each attachment.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

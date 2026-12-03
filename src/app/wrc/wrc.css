@@ -72,6 +72,7 @@
 .vmap__b3 { fill: #1c5cab; background: #1c5cab; } .vmap__b4 { fill: #2a78d6; background: #2a78d6; }
 .vmap__b5 { fill: #5598e7; background: #5598e7; } .vmap__b6 { fill: #86b6ef; background: #86b6ef; }
 .vmap__b7 { fill: #b7d3f6; background: #b7d3f6; }
+.vmap__bover { fill: #f0b429; background: #f0b429; } /* Phase 7.2: FE above the estimate's top band */
 .vmap__legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--wrc-muted); }
 .vmap__legend b { color: var(--ui-text); font-weight: 600; flex-basis: 100%; }
 .vmap__key { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
@@ -252,3 +253,7 @@
 .wrc__vfe-actions { display: flex; gap: 8px; margin: 6px 0; }
 .wrc__vfe button[disabled] { opacity: .55; cursor: default; }
 .wrc__vfetable td small { color: var(--wrc-muted); }
+
+/* Phase 7.2: the shell-FE field next to the estimate */
+.vunroll--fe { margin-top: 8px; }
+.vunroll__feh { margin: 6px 0 2px; font-size: 13px; }

@@ -17,6 +17,7 @@ import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from '.
 import {
   FE_RUN_STATUS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feRunKey, vesselFeRuns,
 } from './vessel-fe.js';
+import { FE_MAP_CAPTION, feCoverageText, feFields, feMapLegendHtml, feMapPaths, feProbeAt, sharedScaleMax } from './vessel-fe-map.js';
 import {
   CHECKED_TEXT, DIRECTIONS, FORCE_KEYS, GLOBAL_KEYS, UP_AXES, axesText, cleanAxes, cosineText, frameAt, isVertical, toGlobalLoads,
   usesGlobal, withGlobalLoads, withUp, zeroChoices,
@@ -120,6 +121,8 @@ export function mountWrcCalculator(host) {
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
+  let feMapOn = false; // Phase 7.2: the shell-FE field drawn next to the estimate
+  let lastFe = null; // …as last drawn: { fields, cases }, for the probe
 
   host.classList.add('wrc');
   host.innerHTML = `
@@ -161,6 +164,8 @@ export function mountWrcCalculator(host) {
         <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="mapToggle" checked> Stress map (an estimate between the WRC 537 points)</label>
         <div class="vunroll" data-slot="unrolled" aria-describedby="wrc-help-unrolled"></div>
         <p class="vunroll__probe" data-role="stress-probe">Point at the shell (or tap it) to read the estimated stress there.</p>
+        <label class="wrc__helptoggle wrc__snap"><input type="checkbox" data-act="feMapToggle"> Shell FE next to the estimate (from "Shell FE for every attachment", below)</label>
+        <div class="vunroll vunroll--fe" data-slot="feMap" data-role="fe-map-view" hidden></div>
       </details>
       <details class="wrc__preview3d" data-role="preview3d"><summary>3-D preview</summary>
         <div class="v3d" data-slot="preview3d"></div>
@@ -772,7 +777,32 @@ export function mountWrcCalculator(host) {
         : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}, ${left} still to solve: about ${Math.max(1, Math.round(seconds / 60))} min (a rough guide).`;
   }
   /** The table: every run on the current inputs, with its FE result if one is kept; then the runs that cannot be made. */
+  /** Phase 7.2: the shell-FE field on the unrolled shell, on the estimate's colours, from the FE results kept. */
+  function renderFeMap() {
+    const slot = $('[data-slot="feMap"]');
+    slot.hidden = !feMapOn;
+    if (!feMapOn) { lastFe = null; return; }
+    if (drag) return; // redrawn when the attachment is let go
+    const cases = allCases();
+    const { runs } = vesselFeRuns(vessel);
+    const solved = runs.filter((r) => feCache.has(r.key)).map((r) => ({ index: r.index, caseIndex: r.caseIndex, run: r, result: feCache.get(r.key) }));
+    const counts = vessel.attachments.map((a) => a.loadCases.length);
+    const fields = feFields(solved, counts);
+    const layout = unrolledLayout(cases);
+    const max = sharedScaleMax(mapOn ? lastMap : null, fields);
+    lastFe = { fields, cases };
+    if (!fields.length || !layout.ok || !max) {
+      slot.innerHTML = '<p class="vsketch__empty" data-role="fe-map-empty">No shell FE results on the current inputs yet. Run them under "Shell FE for every attachment", below the vessel table.</p>';
+      return;
+    }
+    const name = (i) => vessel.attachments[i].attachmentName;
+    const note = `${feMapLegendHtml(max, fields, U())}<p class="vunroll__caption vmap__caption" data-role="fe-map-caption">${escapeHtml(feCoverageText(fields, counts, name))} ${escapeHtml(FE_MAP_CAPTION)}${mapOn && lastMap ? '' : ' The estimate is off or has no values, so the FE\'s own peak sets the colours.'}</p>`;
+    slot.innerHTML = `<h4 class="vunroll__feh">Shell FE</h4>${buildUnrolledHtml(cases, vessel.active, {
+      layout, flags: checks?.flags ?? [], methods: checks?.methods ?? [], interactive: false, fe: { paths: feMapPaths(fields, cases, layout, max) }, id: 'vunroll-fe', mapNote: note,
+    })}`;
+  }
   function renderVesselFe() {
+    renderFeMap();
     const box = $('[data-role="vessel-fe"]');
     const running = Boolean(vfe);
     $('[data-act="runVesselFe"]').disabled = running || fe?.status === 'running';
@@ -994,6 +1024,7 @@ export function mountWrcCalculator(host) {
     if (act === 'runVesselFe') { runVesselFe(); return; }
     if (act === 'cancelVesselFe') { feQueue.cancel(); return; }
     if (act === 'vfeOnly') { vfeOnly = event.target.checked; renderVesselFe(); return; }
+    if (act === 'feMapToggle') { feMapOn = event.target.checked; renderFeMap(); return; }
     if (act === 'snapToggle') { snapOn = event.target.checked; return; }
     if (act === 'mapToggle') { mapOn = event.target.checked; renderCanvas(); return; }
     if (act === 'helpToggle') {
@@ -1056,8 +1087,8 @@ export function mountWrcCalculator(host) {
   const clean = (v) => Math.round(v * 1e6) / 1e6;
   function layoutNow() { return unrolledLayout(allCases(), { span: drag?.span }); }
   /** The pointer on the shell (mm along, degrees around), through the SVG's own scaling. */
-  function pointerAt(event, layout) {
-    const m = unrolled.querySelector('svg')?.getScreenCTM?.();
+  function pointerAt(event, layout, svg = unrolled.querySelector('svg')) {
+    const m = svg?.getScreenCTM?.();
     if (!m) return null;
     const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(m.inverse());
     return toModel(layout, pt.x, pt.y);
@@ -1087,23 +1118,36 @@ export function mountWrcCalculator(host) {
   function readProbe(event) {
     if (drag) return;
     const layout = layoutNow();
-    const at = pointerAt(event, layout);
+    const at = pointerAt(event, layout, event.currentTarget.querySelector('svg'));
     if (!at || at.x < 0 || at.x > layout.span || at.y < 0 || at.y > 360) { probe.textContent = PROBE_IDLE; return; }
-    if (!mapOn || !lastMap) { probe.textContent = 'Turn the stress map on to read it here.'; return; }
     const u = U();
     const angle = ((at.y % 360) + 360) % 360;
+    // Phase 7.2: with the FE drawing shown, the FE value at the same point, from its own model.
+    let feText = '';
+    if (feMapOn && lastFe?.fields.length) {
+      const f = feProbeAt(lastFe.fields, lastFe.cases, layout, at.x, angle);
+      const who = (i) => vessel.attachments[i].attachmentName;
+      feText = !f ? ' Shell FE: none here (outside every FE patch).'
+        : f.inside ? ` Shell FE: inside ${who(f.index)}.`
+          : ` Shell FE: ${S(f.value, 1)} ${u.stress}, from ${who(f.index)}'s model (no pressure or Kn/Kb).`;
+    }
+    if (!mapOn || !lastMap) { probe.textContent = `${feText ? `${gapLabel(at.x, u)} along, ${Math.round(angle)}° around.${feText}` : 'Turn the stress map on to read it here.'}`; return; }
     const p = probeAt(lastMap, at.x, angle);
-    probe.textContent = probeText(p, {
+    probe.textContent = `${probeText(p, {
       at: `${gapLabel(at.x, u)} along, ${Math.round(angle)}° around`,
       name: (i) => vessel.attachments[i].attachmentName,
       stress: (mpa) => `${S(mpa, 1)} ${u.stress}`,
       length: (mm) => gapLabel(mm, u),
       governing: (i) => { const g = check.rows[i].governing; return g ? `${S(g.stressIntensity, 2)} ${u.stress} at ${g.location}, ${g.name}` : 'not calculated'; },
-    });
+    })}${feText}`;
   }
   unrolled.addEventListener('pointermove', readProbe);
   unrolled.addEventListener('pointerdown', readProbe);
   unrolled.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse' && !drag) probe.textContent = PROBE_IDLE; });
+  const feMapSlot = $('[data-slot="feMap"]');
+  feMapSlot.addEventListener('pointermove', readProbe);
+  feMapSlot.addEventListener('pointerdown', readProbe);
+  feMapSlot.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') probe.textContent = PROBE_IDLE; });
 
   unrolled.addEventListener('pointerdown', (event) => {
     if (!event.target.closest('[data-move]') || event.button !== 0 || drag) return;

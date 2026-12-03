@@ -1174,9 +1174,37 @@ attachment. FE work only; no WRC 537 number changes.
 - `scripts/wrc-app-status-content-check.mjs`: decision 14, and the FE line on the status page.
 
 **Not in this step:**
-- 7.2, the FE field next to the estimate on the unrolled shell;
+- 7.2, the FE field next to the estimate on the unrolled shell (done the same day, below);
 - 7.3, the FE comparison in the reports;
 - 7.4, the benchmark page.
+
+**2026-12-03: Phase 7 step 7.2, the FE field next to the estimate.** On the owner's go-ahead. FE work only: the
+estimate's drawing, the WRC 537 results and the vessel are unchanged.
+
+**What was built:**
+- "Shell FE next to the estimate" on the unrolled layout draws every solved attachment's FE stress field on
+  the shell, under the estimate. It uses the estimate's colours: a colour is the same stress in both, and FE
+  above the estimate's top has its own colour.
+- Each element shows the larger surface over the load cases solved. The caption gives the coverage, and says
+  that the FE has no pressure or Kn/Kb and covers only a patch around each attachment.
+- The probe reads both drawings at the same point.
+
+**Checks:**
+- new `scripts/wrc-vessel-fe-map-check.mjs` (7):
+  - the envelope and coverage;
+  - the shared scale, the "above" band, and the FE-peak scale without an estimate;
+  - placement and the cut;
+  - **direction: FE +s is the way the angle increases, for all 48 axes settings and angles tested**;
+  - the probe;
+  - the estimate's drawing unchanged by the new options;
+  - a real N2 FE run: 1,280 elements, element peak 90.41 MPa (73.83 at the 8 points), estimate top 153.38 MPa.
+- new `e2e/wrc-vessel-fe-map.spec.js` (1):
+  - an empty message before any run;
+  - N2 solved and drawn, with nothing to move;
+  - the legend and coverage caption;
+  - the estimate's HTML identical before and after;
+  - the probe over both drawings, and far from every patch.
+- `scripts/wrc-app-status-content-check.mjs`: the 7.2 line on the status page.
 
 ## Roadmap
 

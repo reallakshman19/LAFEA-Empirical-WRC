@@ -62,8 +62,10 @@ and only add the combined report.
 
 ## Phase 7: stage C, first half: FE check of the whole canvas, side by side
 
-**Decision 14 taken 2026-12-03: one FE model per attachment.** Step 7.1 is done (HANDOVER §3.3r). Steps 7.2–7.4
-each start on the owner's yes.
+**Decision 14 taken 2026-12-03: one FE model per attachment.** Steps 7.1 and 7.2 are done (HANDOVER §3.3r, §3.3s).
+Steps 7.3 and 7.4 each start on the owner's yes. 7.2 deviation: the FE drawing sits under the estimate rather than
+beside it (the unrolled view is wide), and uses the estimate's colour scale, with FE above its top in its own
+colour, so the estimate's drawing stays exactly as it was.
 
 **Why:** the roadmap's stage C, "check the empirical answer, or go beyond it". The single-attachment FE
 cross-check exists, and PL-08 made it about twice as fast and able to solve thin shells. This phase runs it for
