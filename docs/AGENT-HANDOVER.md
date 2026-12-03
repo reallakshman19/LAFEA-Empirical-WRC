@@ -69,6 +69,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/vessel-stressmap.js` | B3/B4: the estimated stress map, `probeAt`, overlaps, legend. **Labelled as the app's estimate, not WRC 537.** |
 | `src/app/wrc/vessel-report.js` | B1 whole-vessel report. |
 | `src/app/wrc/fe-contour.js` | Draws the FE stress-intensity contour around one attachment. |
+| `src/app/wrc/vessel-fe-map.js` | Phase 7.2: the FE field on the unrolled shell: the envelope per attachment (`feFields`), the shared scale (`sharedScaleMax`, `feBand`), the drawing (`feMapPaths`), the probe (`feProbeAt`), legend and caption. Pure. |
 | `src/app/wrc/vessel-fe.js` | Phase 7.1: FE for every attachment: the runs (`vesselFeRuns`), the cache key (`feRunKey`), the queue with cancel (`createFeQueue`), FE / WRC (`feComparison`). Pure; the panel supplies the worker. |
 | `src/app/lafea/nozzle-shell.js` | **The nozzle shell-FE model** (`buildNozzleShellSource`, `solveNozzleShell`, `crossCheckWrc537`, `wrcLoadsToShell`, `NOZZLE_FE_DEFAULTS`). |
 | `src/app/lafea/lug-shell.js` | The same for a rectangular footprint (lugs). |
@@ -254,8 +255,8 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 **Phase 6 (PL-10, one project file and one report) is done** (2026-11-30, decision 13).
 
 **Phase 7 (stage C's first half):** decision 14 taken 2026-12-03 (one FE model per attachment). Step 7.1 (FE for
-every attachment: queue, cache, cancel) is done, see HANDOVER §3.3r. Steps 7.2 (FE next to the estimate on the
-unrolled shell), 7.3 (report chapter) and 7.4 (benchmark page) each wait on the owner's yes.
+every attachment: queue, cache, cancel) is done, see HANDOVER §3.3r. Step 7.2 (FE next to the estimate on the
+unrolled shell) is done, see §3.3s. Steps 7.3 (report chapter) and 7.4 (benchmark page) each wait on the owner's yes.
 
 **Ready to plan, no input needed:** Phase 8 (PL-09 and LAFEA reach; decision 15 before its plate shapes). See
 [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md).

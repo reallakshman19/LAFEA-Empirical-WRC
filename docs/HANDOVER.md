@@ -466,9 +466,37 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     queue, equal to the single cross-check: N2 of the example vessel, WRC 58.64, FE 73.83 MPa at Du, FE/WRC 1.26;
   - `e2e/wrc-vessel-fe.spec.js` (2 tests): one nozzle solved, and cancel on the whole vessel.
 - **Not yet (later Phase 7 steps):**
-  - 7.2: the FE field on the unrolled shell next to the estimate;
+  - 7.2: done, §3.3s;
   - 7.3: the FE comparison in the vessel or project report (the report still takes the single cross-check only);
   - 7.4: the benchmark page.
+
+### 3.3s Phase 7.2: the FE field next to the estimate (`src/app/wrc/vessel-fe-map.js`)
+
+- **What:** on the unrolled layout, "Shell FE next to the estimate" draws a second, non-interactive unrolled
+  drawing under the estimate (`buildUnrolledHtml(..., { fe: { paths }, id: 'vunroll-fe', interactive: false })`).
+  It shows the FE field of every attachment with a kept FE result on the current inputs.
+- **Envelope:** `feFields(solved, caseCounts)` takes, per attachment, the larger of the two surfaces (`u`, `l`)
+  element by element, over the load cases solved (the same mesh for every case of one attachment). The caption
+  says which cases each attachment covers ("2 of 3 load cases"), and which have no FE yet.
+- **Placement:** x = station + x, angle = angle + (s / Rm)·180/π, with Rm the FE model's mean radius. FE +s is
+  positive Vc, and that is the direction the angle increases: dn/dθ = L × n = −c, and Vc = −F·c. FE +x is +L, the
+  direction the station increases. The check confirms this for every axes setting. An element is moved a whole
+  turn so its centre is on the drawing, and the drawing clips at the cut.
+- **One scale:** the estimate's bands (stressMap `max`, BANDS + 1 steps), so the estimate's drawing is untouched.
+  FE above the estimate's top gets `vmap__bover` (amber), and the legend gives the FE peak. If there is no
+  estimate (map off, or no attachment has WRC 537 values), the FE's own peak sets the scale, and the caption says so.
+- **Probe:** `readProbe` works over either drawing (`pointerAt` takes the drawing's own SVG). With the FE shown,
+  it adds "Shell FE: X MPa, from N2's model (no pressure or Kn/Kb)", "inside N2", or "none here (outside every FE
+  patch)". `feProbeAt` uses fe-contour's `triangleAt` and `insideAttachment`; where patches overlap it gives the
+  larger.
+- **Not the same quantity as the estimate:** the FE has no pressure and no Kn/Kb, and covers only its patch,
+  about 2.5 attachment radii. The caption says so.
+- **Redrawn:** with every render (from `renderVesselFe`), except while an attachment is being dragged.
+- **Checks:**
+  - `scripts/wrc-vessel-fe-map-check.mjs` (7 checks). One of them is a real N2 FE run: 1,280 elements, element
+    peak 90.41 MPa against 73.83 at the 8 points, because the peak is between them. It is drawn in 4 bands, and
+    the probe at the peak element reads the peak;
+  - `e2e/wrc-vessel-fe-map.spec.js` (1 test).
 
 ### 3.4 CI and Pages
 

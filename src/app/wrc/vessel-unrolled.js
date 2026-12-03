@@ -116,9 +116,12 @@ export function positionText(layout, c, how = null) {
  * `methods[i]` (stage B2, attachmentMethod) names the method in the attachment's label and tooltip.
  * `map` (stage B3, stressMap for this layout) is drawn under the attachments, and `mapNote` (its legend and
  * caption, HTML) under the drawing.
+ * `fe` (Phase 7.2, vessel-fe-map.js: { paths: [{ band, d }] }) draws the shell-FE field instead of the estimate;
+ * `id` keeps a second drawing's clip path apart from the first.
  */
 export function buildUnrolledHtml(cases, active, {
   layout = unrolledLayout(cases), how = null, flags = [], interactive = true, methods = [], map = null, mapNote = '',
+  fe = null, id = 'vunroll',
 } = {}) {
   if (!layout.ok) {
     return '<p class="vsketch__empty" data-role="unrolled-empty">Enter the shell\'s outside diameter and thickness to lay out the attachments.</p>';
@@ -126,15 +129,19 @@ export function buildUnrolledHtml(cases, active, {
   const L = layout;
   const { x0, y0, plotW, plotH, u } = L;
   const out = [];
-  out.push(`<defs><clipPath id="vunroll-clip"><rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(plotW)}" height="${r2(plotH)}"/></clipPath></defs>`);
+  const clip = `${id}-clip`;
+  out.push(`<defs><clipPath id="${clip}"><rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(plotW)}" height="${r2(plotH)}"/></clipPath></defs>`);
   out.push(`<rect class="vunroll__surface" x="${r2(x0)}" y="${r2(y0)}" width="${r2(plotW)}" height="${r2(plotH)}"/>`);
   // Stage B3: the estimated stress map, under the grid and the attachments. A picture: the legend says what it is.
-  if (map?.runs?.length) {
-    out.push(`<g class="vmap" data-role="stress-map" clip-path="url(#vunroll-clip)" aria-hidden="true">${map.runs.map((c) => `<rect class="vmap__b${c.band}" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
+  if (fe?.paths?.length) {
+    // Phase 7.2: the shell-FE field, on the estimate's colours (vessel-fe-map.js).
+    out.push(`<g class="vmap vmap--fe" data-role="fe-map" clip-path="url(#${clip})" aria-hidden="true">${fe.paths.map((p) => `<path class="vmap__b${p.band}" d="${p.d}"/>`).join('')}</g>`);
+  } else if (map?.runs?.length) {
+    out.push(`<g class="vmap" data-role="stress-map" clip-path="url(#${clip})" aria-hidden="true">${map.runs.map((c) => `<rect class="vmap__b${c.band}" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
     // Stage B4: where two attachments' zones overlap, hatched over the shading.
     if (map.overlapRuns?.length) {
       out.push(`<defs><pattern id="vmap-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="vmap__hatch" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>`);
-      out.push(`<g class="vmap__overlap" data-role="stress-map-overlap" clip-path="url(#vunroll-clip)" aria-hidden="true">${map.overlapRuns.map((c) => `<rect fill="url(#vmap-hatch)" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
+      out.push(`<g class="vmap__overlap" data-role="stress-map-overlap" clip-path="url(#${clip})" aria-hidden="true">${map.overlapRuns.map((c) => `<rect fill="url(#vmap-hatch)" x="${r2(c.x)}" y="${r2(c.y)}" width="${r2(c.w)}" height="${r2(c.h)}"/>`).join('')}</g>`);
     }
   }
 
@@ -172,12 +179,12 @@ export function buildUnrolledHtml(cases, active, {
   }
 
   // Attachments in their order, so Tab goes N1, N2, … (where two overlap, the panel grabs the selected one).
-  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active, flags[i] ?? null, interactive, methods[i] ?? null)));
+  cases.forEach((c, i) => out.push(attachmentHtml(L, c, i, i === active, flags[i] ?? null, interactive, methods[i] ?? null, clip)));
 
   const n = cases.length;
   const label = `Unrolled shell: position along runs left to right from the first end, angle around runs top to bottom from 0° at the top to 360°. ${n} attachment${n > 1 ? 's' : ''}.${interactive ? ' Focus one and use the arrow keys to move it.' : ''}`;
   const stretch = L.stretch > 1.05 ? ` Around the shell is stretched ×${Number(roundSig(L.stretch, 2))} to fit; along is to scale.` : ' To scale.';
-  return `<svg class="vunroll__svg${map?.runs?.length ? ' vunroll__svg--map' : ''}" data-view="unrolled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(L.W)} ${r2(L.H)}" width="${r2(L.W)}" height="${r2(L.H)}" role="group" aria-label="${esc(label)}">
+  return `<svg class="vunroll__svg${map?.runs?.length || fe?.paths?.length ? ' vunroll__svg--map' : ''}" data-view="${fe ? 'unrolled-fe' : 'unrolled'}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(L.W)} ${r2(L.H)}" width="${r2(L.W)}" height="${r2(L.H)}" role="group" aria-label="${esc(label)}">
   <title>Unrolled shell</title>
   ${out.join('\n  ')}
   <text class="vunroll__tick" x="${r2(x0)}" y="${r2(L.H - 5)}">Along (${u.length}) →</text>
@@ -188,7 +195,7 @@ ${interactive ? `<p class="vunroll__readout" data-role="unrolled-readout">${esc(
 /** One attachment: pad and footprint at true size, repeated across the cut at 0°/360°, with its name. */
 const FLAG_TEXT = Object.freeze({ bad: ', not calculated', fe: ', FE only: no WRC 537 result', close: ', too close to another attachment' });
 
-function attachmentHtml(L, c, index, selected, flag, interactive = true, method = null) {
+function attachmentHtml(L, c, index, selected, flag, interactive = true, method = null, clip = 'vunroll-clip') {
   const g = sketchGeometry(c);
   if (!g.attachmentOk) return '';
   const p = positionOf(L, c);
@@ -224,5 +231,5 @@ function attachmentHtml(L, c, index, selected, flag, interactive = true, method 
     ? ` tabindex="0" role="button" aria-roledescription="movable attachment" aria-label="${esc(aria)}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"`
     : ` role="img" aria-label="${esc(aria)}"`;
   return `<g class="vunroll__att${selected ? ' is-active' : ''}${FLAG_TEXT[flag] ? ` is-${flag}` : ''}" data-move="${index}"${FLAG_TEXT[flag] ? ` data-flag="${flag}"` : ''}${method ? ` data-method="${method.kind}"` : ''}${handle}>${method ? `<title>${esc(`${g.name || 'Attachment'}: ${method.label}. ${method.short}`)}</title>` : ''}
-    <g clip-path="url(#vunroll-clip)">${parts.join('')}</g>${hit}${ring}${name}</g>`;
+    <g clip-path="url(#${clip})">${parts.join('')}</g>${hit}${ring}${name}</g>`;
 }

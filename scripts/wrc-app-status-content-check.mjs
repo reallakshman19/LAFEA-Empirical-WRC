@@ -106,6 +106,7 @@ assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-18').status, /^Eased 2026-11-
 // Phase 7.1: decision 14 recorded; the FE cross-check runs for every attachment, with no empirical change.
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-03: Phase 7 \(stage C, first half\) uses one FE model per attachment \(decision 14\)/u.test(d)), 'decision 14 recorded');
 assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /for every attachment and load case on the vessel.*no WRC 537 number changes/u);
+assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /Step 7\.2: the FE stress field can be drawn on the unrolled shell next to the estimate, on the same colours.*the probe reads both/u);
 const { PROJECT_SCHEMA } = await import('../src/app/project/project-file.js');
 assert.equal(PROJECT_SCHEMA, 'lafea-emp-app/project/v1', 'the project file the page describes exists');
 assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
