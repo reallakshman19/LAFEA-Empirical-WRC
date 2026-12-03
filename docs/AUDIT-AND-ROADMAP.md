@@ -1144,6 +1144,40 @@ Checks:
   - phone layout;
 - `scripts/wrc-app-status-content-check.mjs`: PL-10 done, decision 13, KI-18 eased.
 
+**2026-12-03: Phase 7 step 7.1, shell FE for every attachment.** The owner chose decision 14: one FE model per
+attachment. FE work only; no WRC 537 number changes.
+
+**What was built:**
+- A "Shell FE for every attachment" box under the vessel table. It runs the existing single-attachment shell-FE
+  cross-check for each attachment and load case, one at a time in the background.
+- Progress ("Solving 2 of 3: N2, Operating… 12 s"), Cancel, and an option to run the selected attachment only.
+- A table showing WRC 537 and FE governing stress intensity, the FE / WRC ratio, and the mesh, for every run on
+  the current inputs.
+- Runs that cannot be made, with the reason: WRC blocked, or a load case with no loads.
+- **Session cache:** results are kept while the page is open, by geometry and loads.
+  - The cache is shared with the single cross-check, so neither solves a case the other already solved.
+  - An edit makes a row "not run"; undoing it shows the kept result again.
+
+**Checks:**
+- new `scripts/wrc-vessel-fe-check.mjs` (6):
+  - every attachment × case is a run, with the single cross-check's own reference;
+  - skipped runs with reasons, and the key ignores display units;
+  - queue order, progress and cache (a second run solves nothing);
+  - cancel and failures;
+  - **WRC 537 results identical before and after** (vessel frozen);
+  - **a real FE run through the queue equals the single cross-check:** N2 of the example vessel, WRC 58.64,
+    FE 73.83 MPa at Du, FE/WRC 1.26, 10 070 DOF.
+- new `e2e/wrc-vessel-fe.spec.js` (2):
+  - one nozzle solved; the vessel table unchanged; the single check shows the same result without solving; an
+    edit and its undo;
+  - cancel on the whole vessel: nothing kept.
+- `scripts/wrc-app-status-content-check.mjs`: decision 14, and the FE line on the status page.
+
+**Not in this step:**
+- 7.2, the FE field next to the estimate on the unrolled shell;
+- 7.3, the FE comparison in the reports;
+- 7.4, the benchmark page.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

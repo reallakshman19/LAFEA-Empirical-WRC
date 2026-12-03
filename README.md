@@ -297,6 +297,11 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   With a pad, the FE model checks the pad edge: the pad is the rigid attachment on the bare shell. The
   check at the attachment (shell + pad) has no FE counterpart. On the 36-inch pad example, FE/WRC at the
   pad edge is 1.17, with the same governing point (Cu).
+- **Shell FE for every attachment (Phase 7.1):** under the vessel table, one click runs the same cross-check
+  for every attachment and load case, one at a time in the background, with progress and Cancel (or for the
+  selected attachment only). Each attachment has its own FE model (decision 14). A table shows WRC 537 and FE
+  side by side with FE / WRC. Results are kept while the page is open, so an unchanged run is not solved
+  again, and the single cross-check reuses them. No WRC 537 number changes.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

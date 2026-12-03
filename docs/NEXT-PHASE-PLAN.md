@@ -173,6 +173,10 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 13. **Project file (Phase 6):** *decided 2026-11-30, as proposed, with your go-ahead for Phase 6: one
     `*.lafea-project.json` with separate `wrc` and `lafea` sections.* Each tab reads only its own, so decision 8
     holds: the vessel data stays empirical only.
+14. **FE for the whole canvas (Phase 7):** *decided 2026-12-03: one FE model per attachment* (the nozzle and
+    lug models already checked, each with its own geometry and loads). One whole-vessel shell model, which
+    would capture interaction between attachments, is deferred. Step 7.1 (FE for every attachment: queue,
+    cache, cancel) started on this choice.
 
 ## Suggested start
 

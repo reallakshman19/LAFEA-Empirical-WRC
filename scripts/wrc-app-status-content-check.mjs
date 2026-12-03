@@ -103,6 +103,9 @@ assert.match(pl10.why, /Done 2026-11-30 \(Phase 6\)/u);
 assert.equal(pl10.items.every((item) => item.startsWith('Done: ')), true);
 assert.ok(DECISIONS_MADE.some((d) => /^2026-11-30: Phase 6 \(PL-10\) started on your go-ahead, with decision 13/u.test(d)), 'decision 13 recorded');
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-18').status, /^Eased 2026-11-30 \(PL-10\)/u);
+// Phase 7.1: decision 14 recorded; the FE cross-check runs for every attachment, with no empirical change.
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-03: Phase 7 \(stage C, first half\) uses one FE model per attachment \(decision 14\)/u.test(d)), 'decision 14 recorded');
+assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /for every attachment and load case on the vessel.*no WRC 537 number changes/u);
 const { PROJECT_SCHEMA } = await import('../src/app/project/project-file.js');
 assert.equal(PROJECT_SCHEMA, 'lafea-emp-app/project/v1', 'the project file the page describes exists');
 assert.ok(!OPEN_DECISIONS.some((d) => /PL-07/u.test(d)), 'decision 12 is made, not open');
