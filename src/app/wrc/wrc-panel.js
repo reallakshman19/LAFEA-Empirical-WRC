@@ -15,6 +15,9 @@ import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
+  FE_RUN_STATUS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feRunKey, vesselFeRuns,
+} from './vessel-fe.js';
+import {
   CHECKED_TEXT, DIRECTIONS, FORCE_KEYS, GLOBAL_KEYS, UP_AXES, axesText, cleanAxes, cosineText, frameAt, isVertical, toGlobalLoads,
   usesGlobal, withGlobalLoads, withUp, zeroChoices,
 } from './vessel-axes.js';
@@ -111,6 +114,12 @@ export function mountWrcCalculator(host) {
   let mapOn = true; // stage B3: the estimated stress map on the unrolled view
   let lastMap = null; // …as last worked out, for the probe and the overlap warnings (stage B4)
   let preview3d = null; // canvas A6: the 3-D preview, loaded the first time it is opened
+  // Phase 7.1: FE results by run key for this session, shared by the single cross-check and the vessel queue.
+  const feCache = new Map();
+  const feErrors = new Map(); // run key → the last error text
+  const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
+  let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
+  let vfeOnly = false;
 
   host.classList.add('wrc');
   host.innerHTML = `
@@ -157,6 +166,16 @@ export function mountWrcCalculator(host) {
         <div class="v3d" data-slot="preview3d"></div>
       </details>
       <div data-slot="vesselTable"></div>
+      <details class="wrc__vfe" data-role="vessel-fe"><summary>Shell FE for every attachment (on request)</summary>
+        <p class="wrc__fieldhelp">Runs the shell FE cross-check below for each attachment and each load case, one at a time, in the background. Each run is the same model and the same comparison as the single cross-check. It changes no WRC 537 number. Results are kept while this page is open, so a run whose inputs have not changed is not solved again. Each attachment has its own FE model: attachments close together do not affect each other in it.</p>
+        <label class="wrc__helptoggle"><input type="checkbox" data-act="vfeOnly"> Selected attachment only</label>
+        <div class="wrc__vfe-actions">
+          <button type="button" data-act="runVesselFe">Run FE for all</button>
+          <button type="button" data-act="cancelVesselFe" hidden>Cancel</button>
+        </div>
+        <p class="wrc__help" data-slot="vfeStatus"></p>
+        <div data-slot="vfeTable"></div>
+      </details>
     </section>
     <div class="wrc__body">
       <div class="wrc__summary" data-role="wrc-summary">
@@ -491,6 +510,7 @@ export function mountWrcCalculator(host) {
         <span class="wrc__fieldhelp">Every attachment in one report: the shell, a summary, the layout, and each attachment's full calculation. "Print report" above gives the selected attachment only.</span>
       </div>` : '';
     $('[data-slot="vesselChecks"]').innerHTML = vesselChecksHtml(cases);
+    renderVesselFe();
     if (preview3d && $('[data-role="preview3d"]').open) preview3d.update(cases, vessel.active);
     if (focusSel && !focusedAtt.isConnected) $(focusSel)?.focus({ preventScroll: true });
   }
@@ -634,6 +654,14 @@ export function mountWrcCalculator(host) {
     if (!LOADS.some((l) => reference.loadsBase[l.key])) {
       fe = { key: feKey(), status: 'error', error: 'This case has no loads, so there is nothing to compare.' }; renderFe(); return;
     }
+    const what = reference.feMode === WRC_FE_MODE.FE_ONLY ? 'Shell FE run' : 'Shell FE cross-check';
+    const runKey = feRunKey(reference);
+    if (feCache.has(runKey)) {
+      fe = { key: feKey(), status: 'done', reference, result: feCache.get(runKey) };
+      renderFe();
+      announce(`${what}: already solved on these inputs. Highest FE stress intensity ${S(fe.result.feGoverning.fe, 2)} ${U().stress} at point ${fe.result.feGoverning.location}.`);
+      return;
+    }
     let worker;
     try {
       worker = new Worker(new URL('../lafea/nozzle-worker.js', import.meta.url), { type: 'module' });
@@ -642,7 +670,6 @@ export function mountWrcCalculator(host) {
     }
     const key = feKey();
     const started = Date.now();
-    const what = reference.feMode === WRC_FE_MODE.FE_ONLY ? 'Shell FE run' : 'Shell FE cross-check';
     fe = { key, status: 'running', reference, started };
     renderFe();
     announce(`${what} started. It takes about 1 to 2 minutes.`);
@@ -654,7 +681,9 @@ export function mountWrcCalculator(host) {
       fe = event.data.ok
         ? { key, status: 'done', reference, result: event.data.result }
         : { key, status: 'error', error: feErrorText(event.data.error) };
+      if (event.data.ok) feCache.set(runKey, event.data.result);
       renderFe();
+      renderVesselFe();
       announce(fe.status === 'done'
         ? `${what} finished: highest FE stress intensity ${S(fe.result.feGoverning.fe, 2)} ${U().stress} at point ${fe.result.feGoverning.location}.`
         : `${what} failed. ${fe.error}`);
@@ -666,13 +695,125 @@ export function mountWrcCalculator(host) {
       renderFe();
       announce(`${what} failed. ${fe.error}`);
     };
-    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { plugFactor: 4 } });
+    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+  }
+
+  /** One FE run in its own background worker, for the vessel queue. Cancel ends the worker at once. */
+  function solveInWorker(reference, { signal }) {
+    return new Promise((resolve, reject) => {
+      let worker;
+      try {
+        worker = new Worker(new URL('../lafea/nozzle-worker.js', import.meta.url), { type: 'module' });
+      } catch (error) { reject(new Error(`Could not start the background solver: ${error.message}`)); return; }
+      const stop = () => { worker.terminate(); reject(new Error('Cancelled.')); };
+      signal.addEventListener('abort', stop, { once: true });
+      worker.onmessage = (event) => {
+        signal.removeEventListener('abort', stop);
+        worker.terminate();
+        if (event.data.ok) resolve(event.data.result); else reject(new Error(feErrorText(event.data.error)));
+      };
+      worker.onerror = (event) => {
+        signal.removeEventListener('abort', stop);
+        worker.terminate();
+        reject(new Error(event.message || 'The background solver failed.'));
+      };
+      worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+    });
+  }
+
+  /** Phase 7.1: FE for every attachment and load case, one at a time. */
+  async function runVesselFe() {
+    if (feQueue.running) return;
+    const { runs } = vesselFeRuns(sync(), { only: vfeOnly ? vessel.active : null });
+    if (!runs.length) { announce('There is nothing to run: no attachment has a load case the FE model can take.'); renderVesselFe(); return; }
+    vfe = { started: Date.now(), runStarted: Date.now(), done: 0, total: runs.length, run: null };
+    renderVesselFe();
+    announce(`Shell FE for ${runs.length === 1 ? 'one run' : `${runs.length} runs`} started.`);
+    const tick = setInterval(() => { if (vfe) renderVesselStatus(); }, 1000);
+    let outcome;
+    try {
+      outcome = await feQueue.run(runs, {
+        onProgress: ({ done, run, solving }) => {
+          vfe = { ...vfe, done, run, runStarted: solving ? Date.now() : vfe.runStarted };
+          renderVesselFe();
+        },
+      });
+    } finally {
+      clearInterval(tick);
+      vfe = null;
+    }
+    for (const r of outcome.runs) {
+      if (r.status === FE_RUN_STATUS.ERROR) feErrors.set(r.key, r.error);
+      else if (r.status !== FE_RUN_STATUS.CANCELLED) feErrors.delete(r.key);
+    }
+    const count = (status) => outcome.runs.filter((r) => r.status === status).length;
+    const parts = [`${count(FE_RUN_STATUS.SOLVED)} solved`];
+    if (count(FE_RUN_STATUS.CACHED)) parts.push(`${count(FE_RUN_STATUS.CACHED)} already solved`);
+    if (count(FE_RUN_STATUS.ERROR)) parts.push(`${count(FE_RUN_STATUS.ERROR)} failed`);
+    if (count(FE_RUN_STATUS.CANCELLED)) parts.push(`${count(FE_RUN_STATUS.CANCELLED)} not run`);
+    renderVesselFe();
+    renderFe();
+    announce(`Shell FE for every attachment ${outcome.cancelled ? 'cancelled' : 'finished'}: ${parts.join(', ')}.`);
+  }
+  function renderVesselStatus() {
+    const status = $('[data-slot="vfeStatus"]');
+    if (vfe) {
+      const r = vfe.run;
+      status.textContent = r
+        ? `Solving ${Math.min(vfe.done + 1, vfe.total)} of ${vfe.total}: ${r.name}, ${r.caseName}… ${Math.round((Date.now() - vfe.runStarted) / 1000)} s (${Math.round((Date.now() - vfe.started) / 1000)} s in all)`
+        : `Starting ${vfe.total} runs…`;
+      return;
+    }
+    const { runs } = vesselFeRuns(vessel, { only: vfeOnly ? vessel.active : null });
+    const left = runs.filter((r) => !feCache.has(r.key)).length;
+    const seconds = estimateFeSeconds(runs, feCache);
+    status.textContent = !runs.length ? 'No attachment has a load case the FE model can take.'
+      : left === 0 ? `All ${runs.length} runs are solved on the current inputs.`
+        : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}, ${left} still to solve: about ${Math.max(1, Math.round(seconds / 60))} min (a rough guide).`;
+  }
+  /** The table: every run on the current inputs, with its FE result if one is kept; then the runs that cannot be made. */
+  function renderVesselFe() {
+    const box = $('[data-role="vessel-fe"]');
+    const running = Boolean(vfe);
+    $('[data-act="runVesselFe"]').disabled = running || fe?.status === 'running';
+    $('[data-act="runVesselFe"]').hidden = running;
+    $('[data-act="cancelVesselFe"]').hidden = !running;
+    $('[data-act="vfeOnly"]').disabled = running;
+    $('[data-act="runFe"]').disabled = fe?.status === 'running' || running;
+    if (!box.open && !running) return; // worked out only when shown: it repeats the WRC calculation for every case
+    renderVesselStatus();
+    const { runs, skipped } = vesselFeRuns(vessel, { only: vfeOnly ? vessel.active : null });
+    const u = U();
+    const rows = runs.map((r) => {
+      const result = feCache.get(r.key);
+      const solving = running && vfe.run?.key === r.key && !result;
+      const name = `<button type="button" class="wrc__linkbtn" data-attachment="${r.index}">${escapeHtml(r.name)}</button>`;
+      if (!result) {
+        const error = feErrors.get(r.key);
+        const what = solving ? 'solving…' : error ? `<span class="wrc__bad">failed: ${escapeHtml(error)}</span>` : 'not run';
+        return `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="${solving ? 'solving' : error ? 'error' : 'none'}"><td>${name}</td><td>${escapeHtml(r.caseName)}</td><td colspan="4">${what}</td></tr>`;
+      }
+      const c = feComparison(r, result);
+      return `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="done"><td>${name}</td><td>${escapeHtml(r.caseName)}</td>
+        <td>${c.wrcSI === null ? '<small>FE only</small>' : `${S(c.wrcSI, 2)} <small>${c.wrcLocation}</small>`}</td>
+        <td><b>${S(c.feSI, 2)}</b> <small>${c.feLocation}</small></td><td>${c.ratio === null ? '—' : fmt(c.ratio, 2)}</td>
+        <td><small>${result.mesh.dofs} DOF, ${fmt(result.milliseconds / 1000, 0)} s</small></td></tr>`;
+    }).join('');
+    const skippedRows = skipped.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="skipped"><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.caseName)}</td><td colspan="4"><span class="wrc__warn">not run: ${escapeHtml(r.reason)}</span></td></tr>`).join('');
+    $('[data-slot="vfeTable"]').innerHTML = runs.length || skipped.length ? `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vfetable" data-role="vessel-fe-table">
+      <thead><tr><th>Attachment</th><th>Load case</th><th>WRC 537 SI (${u.stress})</th><th>Shell FE SI (${u.stress})</th><th>FE / WRC</th><th>Model</th></tr></thead>
+      <tbody>${rows}${skippedRows}</tbody>
+      <caption>Highest stress intensity of the 8 WRC points, each load case without pressure or Kn/Kb, at the pad edge where there is a pad. FE / WRC is a reason to look closer, not a pass or fail: the FE model is a simplified one (a rigid attachment on a cylinder with clamped ends). Only results solved on the current inputs are shown.</caption></table></div>` : '';
   }
   function renderFe() {
     const slot = $('[data-slot="feResult"]');
     const button = $('[data-act="runFe"]');
-    button.disabled = fe?.status === 'running';
+    button.disabled = fe?.status === 'running' || Boolean(vfe);
     const now = feReference();
+    // A result the vessel queue (or an earlier run) solved on exactly these inputs is shown without solving again.
+    if ((!fe || (fe.status !== 'running' && fe.key !== feKey())) && now.feMode !== WRC_FE_MODE.BLOCKED && feCache.has(feRunKey(now))) {
+      fe = { key: feKey(), status: 'done', reference: now, result: feCache.get(feRunKey(now)) };
+    }
     const scope = [];
     if (isRectangular(state)) {
       scope.push('For a rectangular attachment the FE model is a stiff plate the size of the footprint, carrying the loads. '
@@ -850,6 +991,9 @@ export function mountWrcCalculator(host) {
       return;
     }
     if (act === 'runFe') { runFe(); return; }
+    if (act === 'runVesselFe') { runVesselFe(); return; }
+    if (act === 'cancelVesselFe') { feQueue.cancel(); return; }
+    if (act === 'vfeOnly') { vfeOnly = event.target.checked; renderVesselFe(); return; }
     if (act === 'snapToggle') { snapOn = event.target.checked; return; }
     if (act === 'mapToggle') { mapOn = event.target.checked; renderCanvas(); return; }
     if (act === 'helpToggle') {
@@ -1036,6 +1180,8 @@ export function mountWrcCalculator(host) {
     announce(positionText(layoutNow(), state));
   });
 
+  $('[data-role="vessel-fe"]').addEventListener('toggle', () => renderVesselFe());
+
   // Canvas A6: the 3-D preview's code is fetched the first time it is opened, so the first load does not grow.
   $('[data-role="preview3d"]').addEventListener('toggle', async (event) => {
     if (!event.target.open) return;
@@ -1102,6 +1248,8 @@ export function mountWrcCalculator(host) {
     getResult: () => result,
     getBatch: () => batch,
     getFe: () => fe,
+    /** Phase 7.1: the vessel FE queue: whether it runs, and how many FE results are kept for this session. */
+    getVesselFe: () => ({ running: Boolean(vfe), kept: feCache.size }),
     /** Phase 6: the shell-FE cross-check if it was run on the current inputs (as the vessel report uses it), else null. */
     getCurrentFe: () => (fe?.status === 'done' && fe.key === feKey()
       ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }

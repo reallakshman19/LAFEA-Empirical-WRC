@@ -69,6 +69,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/vessel-stressmap.js` | B3/B4: the estimated stress map, `probeAt`, overlaps, legend. **Labelled as the app's estimate, not WRC 537.** |
 | `src/app/wrc/vessel-report.js` | B1 whole-vessel report. |
 | `src/app/wrc/fe-contour.js` | Draws the FE stress-intensity contour around one attachment. |
+| `src/app/wrc/vessel-fe.js` | Phase 7.1: FE for every attachment: the runs (`vesselFeRuns`), the cache key (`feRunKey`), the queue with cancel (`createFeQueue`), FE / WRC (`feComparison`). Pure; the panel supplies the worker. |
 | `src/app/lafea/nozzle-shell.js` | **The nozzle shell-FE model** (`buildNozzleShellSource`, `solveNozzleShell`, `crossCheckWrc537`, `wrcLoadsToShell`, `NOZZLE_FE_DEFAULTS`). |
 | `src/app/lafea/lug-shell.js` | The same for a rectangular footprint (lugs). |
 | `src/app/lafea/nozzle-worker.js` | Web Worker that runs the FE off the main thread; picks nozzle or lug by `geometry.rectangular`. |
@@ -230,7 +231,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ---
 
-## 7. Where things stand (2026-11-30)
+## 7. Where things stand (2026-11-30; Phase 7.1 added 2026-12-03)
 
 **Done:**
 - Phase 5 (5.1 fast first load; 5.2 the full FE cross-check; 5.3 the plate form; 5.5 inherited-check clean-up).
@@ -241,7 +242,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
   - the stronger solvers (PL-08: IC(0) for the shell FE, a direct fallback for the continuum).
 - **Stage A (canvas): A1–A6.** **Stage B (empirical solver on the canvas): B1–B4.**
 
-**Decisions made:** 1–12, in NEXT-PHASE-PLAN.md "Decisions needed from you", each with its date.
+**Decisions made:** 1–14, in NEXT-PHASE-PLAN.md "Decisions needed from you", each with its date.
 
 **Open, waiting on the owner (don't start without their input):**
 - **Benchmarks:** WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles.
@@ -252,8 +253,11 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 **Phase 6 (PL-10, one project file and one report) is done** (2026-11-30, decision 13).
 
-**Ready to plan, no input needed:** Phase 7 (stage C's first half, empirical and FE side by side; decision 14
-first) and Phase 8 (PL-09 and LAFEA reach; decision 15 before its plate shapes). See
+**Phase 7 (stage C's first half):** decision 14 taken 2026-12-03 (one FE model per attachment). Step 7.1 (FE for
+every attachment: queue, cache, cancel) is done, see HANDOVER §3.3r. Steps 7.2 (FE next to the estimate on the
+unrolled shell), 7.3 (report chapter) and 7.4 (benchmark page) each wait on the owner's yes.
+
+**Ready to plan, no input needed:** Phase 8 (PL-09 and LAFEA reach; decision 15 before its plate shapes). See
 [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md).
 
 **Known issues that matter most** (all 19 are on the status page):

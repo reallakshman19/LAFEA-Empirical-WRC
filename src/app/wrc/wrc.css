@@ -245,3 +245,10 @@
 .wrc__fe .wrc__h small { color: var(--wrc-muted); font-weight: 400; }
 .wrc__fe button[disabled] { opacity: .55; cursor: default; }
 .wrc__fetable { margin-top: 8px; }
+
+/* Phase 7.1: shell FE for every attachment */
+.wrc__vfe { margin-top: 12px; }
+.wrc__vfe > summary { cursor: pointer; font-weight: 600; }
+.wrc__vfe-actions { display: flex; gap: 8px; margin: 6px 0; }
+.wrc__vfe button[disabled] { opacity: .55; cursor: default; }
+.wrc__vfetable td small { color: var(--wrc-muted); }

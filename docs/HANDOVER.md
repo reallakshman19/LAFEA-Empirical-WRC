@@ -435,6 +435,41 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Public API (for tests and scripts):** `LafeaEmpApp.project.snapshot()`, `.apply(parsed)`, `.reportHtml()`,
   `.csvFiles()`.
 
+### 3.3r Phase 7.1: shell FE for every attachment (`src/app/wrc/vessel-fe.js`)
+
+- **Decision 14 (2026-12-03):** one FE model per attachment, using the existing nozzle and lug models. A
+  whole-vessel model is deferred. Attachments close together do not affect each other in FE, as in WRC 537.
+- **Pure module (no DOM, no Worker):**
+  - `vesselFeRuns(vessel, { only })` gives every attachment × load case as a run, each with the **same
+    reference the single cross-check builds** (`feReferenceFor` → `wrcFeReference`), plus the runs that cannot
+    be made, with a plain reason (WRC blocked, or no loads);
+  - `feRunKey(reference)` is the run's cache key: the geometry and `loadsBase` (all the FE reads), plus the
+    options, with numbers to 10 significant figures so a units round trip is not a new case;
+  - `createFeQueue({ solve, cache })` runs one at a time with `onProgress`. `cancel()` aborts the run in progress
+    (the panel terminates its worker) and skips the rest. A failure is reported and the queue goes on. Failures
+    and cancelled runs are not cached;
+  - `feComparison(run, result)` gives FE / WRC only for COMPARE runs. A lug WRC 537 refuses is FE only;
+  - `estimateFeSeconds` gives a rough guide (45 s per nozzle, 120 s per lug run).
+- **Panel:**
+  - a "Shell FE for every attachment (on request)" box under the vessel table, with "Selected attachment only",
+    Run, Cancel, a status line and a table;
+  - the table is **worked out only when the box is open**, because it repeats the WRC calculation for every
+    case. It always shows the runs on the current inputs, and a result only when the cache holds one for that
+    run's key, so an edit makes a row "not run", and undoing the edit shows the kept result again;
+  - one `feCache` (a Map, for the page session) is shared with the single cross-check. The single "Run shell FE
+    cross-check" uses a kept result without solving, and its results go into the cache. While the queue runs, the
+    single button is disabled.
+- **What it must not do:** write to the vessel or change any WRC 537 number. The check freezes the vessel and
+  compares `checkVessel` before and after.
+- **Checks:**
+  - `scripts/wrc-vessel-fe-check.mjs` (6 checks, about 1 min). One of them is a real nozzle FE run through the
+    queue, equal to the single cross-check: N2 of the example vessel, WRC 58.64, FE 73.83 MPa at Du, FE/WRC 1.26;
+  - `e2e/wrc-vessel-fe.spec.js` (2 tests): one nozzle solved, and cancel on the whole vessel.
+- **Not yet (later Phase 7 steps):**
+  - 7.2: the FE field on the unrolled shell next to the estimate;
+  - 7.3: the FE comparison in the vessel or project report (the report still takes the single cross-check only);
+  - 7.4: the benchmark page.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

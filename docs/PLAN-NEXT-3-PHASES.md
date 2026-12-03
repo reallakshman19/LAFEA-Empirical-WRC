@@ -62,6 +62,9 @@ and only add the combined report.
 
 ## Phase 7: stage C, first half: FE check of the whole canvas, side by side
 
+**Decision 14 taken 2026-12-03: one FE model per attachment.** Step 7.1 is done (HANDOVER §3.3r). Steps 7.2–7.4
+each start on the owner's yes.
+
 **Why:** the roadmap's stage C, "check the empirical answer, or go beyond it". The single-attachment FE
 cross-check exists, and PL-08 made it about twice as fast and able to solve thin shells. This phase runs it for
 every attachment on the canvas, and shows FE next to the WRC 537 estimate. **It changes no empirical number.** FE
