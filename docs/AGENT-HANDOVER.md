@@ -1,15 +1,17 @@
 # Agent handover: LAFEA + Empirical/WRC
 
-**Start here.** Written 2026-11-30, when `main` was at `efef473` (PR #33 merged), CI was green and the site
-deployed. This file is the current entry point for any agent picking the work up. It says what the app is, how it is
-built, the rules, how to verify a change, where things stand and what comes next.
+**Start here.** Brought up to date 2026-12-04, when `main` was at `9f38a25` (PR #38, Phase 7.3, merged). CI was
+green on that PR (329 node checks pass, 12 KNOWN, 0 fail; 49 browser tests pass), and the site was deployed. This
+file is the current entry point for any agent picking the work up. It says what the app is, how it is built, the
+rules, how to verify a change, where things stand, what comes next, and (§9) a prompt to start the next session.
 
 Then read, as needed:
 
 | File | What it holds |
 |---|---|
-| [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md) | The next three coding phases, step by step, with "done when" for each. **Proposed: each phase starts only on the owner's yes.** |
-| [HANDOVER.md](HANDOVER.md) §3 | Component notes, one section per piece of work (§3.1 calculator … §3.3p direct solver). Current. Its §1, §2, §4–§7 describe 2026-11-26 and are history. |
+| [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md) | **The next 5 coding steps, in order** (7.4, then 8.1–8.4), each with its files, checks, "done when" and what it needs from the owner. Each starts only on the owner's yes. |
+| [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md) | Phases 6–8, step by step, with the reasons. Phase 6 and steps 7.1–7.3 are done. |
+| [HANDOVER.md](HANDOVER.md) §3 | Component notes, one section per piece of work (§3.1 calculator … §3.3t the FE chapter in the reports). Current. Its §1, §2, §4–§7 describe 2026-11-26 and are history. |
 | [NEXT-PHASE-PLAN.md](NEXT-PHASE-PLAN.md) | The owner's direction, the roadmap, and **every decision made so far (1–12)** with dates. |
 | [AUDIT-AND-ROADMAP.md](AUDIT-AND-ROADMAP.md) | The original audit, then a dated progress entry for every step, with its checks. |
 | [01_WRC537_METHOD_DEFINITION.md](01_WRC537_METHOD_DEFINITION.md) | The WRC 537 method as implemented (inherited spec). |
@@ -42,7 +44,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 | Tab | Entry | What works |
 |---|---|---|
-| **Empirical / WRC** (default) | `src/app/wrc/wrc-panel.js` | The canvas: one cylindrical shell with up to 20 attachments (round nozzles and trunnions, rectangular lugs), drawn in side view, end section, unrolled view and 3-D. A WRC 537 calculation per attachment: up to 20 load cases, pads, pressure, Kn/Kb, code check. Loads can be in local WRC axes or global (CAESAR II) axes. Warnings on the layout, the method per attachment, an estimated stress map with a probe, a per-attachment report and a whole-vessel report. A shell-FE cross-check per attachment, on request. SI or US units. An "advanced" sub-tab with the inherited EMP.1 workflow. |
+| **Empirical / WRC** (default) | `src/app/wrc/wrc-panel.js` | The canvas: one cylindrical shell with up to 20 attachments (round nozzles and trunnions, rectangular lugs), drawn in side view, end section, unrolled view and 3-D. A WRC 537 calculation per attachment: up to 20 load cases, pads, pressure, Kn/Kb, code check. Loads can be in local WRC axes or global (CAESAR II) axes. Warnings on the layout, the method per attachment, an estimated stress map with a probe, a per-attachment report and a whole-vessel report. A shell-FE cross-check per attachment, on request, and (Phase 7) the same FE for every attachment and load case in one queued run, its stress field drawn on the unrolled shell next to the estimate, and its comparison as a chapter of the vessel and project reports. SI or US units. An "advanced" sub-tab with the inherited EMP.1 workflow. |
 | **LAFEA** | `src/app/lafea/lafea-view.js` | The worked cantilever example, and the plate form (plane stress, a rectangle with an optional central hole, convergence study, Kt). The inherited workbench, lazy-loaded. |
 | **Status & roadmap** | `src/app/status/status-panel.js` | Known issues, plans, roadmap and decisions, from `status-content.js`. |
 
@@ -147,7 +149,11 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ## 4. Machine and tooling notes (the owner's Windows machine)
 
-- Checkout: `D:\CodeD\lafea`. Windows 11, PowerShell 5.1, Node 22. (The path in the header of HANDOVER.md is out of date.)
+- Checkout: `D:\CodeE\LAFEA and Empherical` (note the space and the spelling; earlier notes said `D:\CodeD\lafea`,
+  which is out of date). Windows 11, PowerShell 5.1 and Git Bash, Node 22.
+- **Line endings:** the working tree uses CRLF for most files. A plain string replace that assumes `\n` fails
+  silently or mixes endings. Edit with a tool that keeps the file's endings, or normalise to `\n`, edit, and write
+  back with the original endings. Git normalises on commit (the "LF will be replaced by CRLF" warning is harmless).
 - **Push** with `git -c credential.https://github.com/.username=reallakshman19 push`. The global git credential
   username differs; don't change the global config. `gh` is logged in as the repo owner.
 - **npm cache:** the global cache points at a missing drive. Set `$env:npm_config_cache` to a scratch folder
@@ -161,7 +167,13 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 - **Playwright:** no bundled Chromium. Set `$env:PLAYWRIGHT_BROWSER_CHANNEL='chrome'` and
   `$env:PLAYWRIGHT_SERVER_PORT='5199'`, because another project's dev server may hold 5173 and would be silently
   reused. Use `--workers=2`, and **run `e2e/lafea-plate.spec.js` alone**: it takes about a minute and can time
-  out under load.
+  out under load. Since 2026-12-03 it times out locally **even on `main`** (it passes in CI), so leave it to CI.
+- **Warm dev server for e2e:** start `npx vite --port 5199 --strictPort` in the background first, and request
+  `/index.html` once. A cold server makes the first tests' `beforeEach` time out. Stopping the background task
+  may leave the `node` child running and holding the port: find it with `netstat -ano | grep ":5199 "` and stop it
+  with `taskkill //PID <pid> //T //F`.
+- **FE in e2e:** each spec that solves FE solves one small nozzle (N2 of the example vessel, about 20–60 s) and
+  sets `test.setTimeout(240_000)`. Keep it that way: CI time matters.
 - **Long jobs:** run `npm run check:all` (about 25 minutes locally) in the background with output to a log file.
   Don't run heavy FE or e2e at the same time, or timings and timeouts suffer.
 - **Agent sandbox:** deleting files under `validation/` may be blocked. Write a new versioned file (as PL-07 did
@@ -174,16 +186,17 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ## 5. How to verify a change
 
-| What | Command | Expect (2026-11-30) |
+| What | Command | Expect (2026-12-04) |
 |---|---|---|
-| All node checks | `npm run check:all` | **324 pass** locally (326 in CI), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper), 2 SKIPPED locally (python3). |
+| All node checks | `npm run check:all` | **329 pass in CI** (PR #38), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper). Locally 2 fewer pass: the 2 B01 route checks are SKIPPED without python3. About 11 min in CI, about 25 min locally. |
 | One check | `node scripts/<name>.mjs`, or `node scripts/run-all-checks.mjs <substring>` | — |
 | WRC only | `npm run check:wrc` | pass: γ = 5 hand calc exact (Au = 72.67 MPa); CAESAR II γ 48 within 2.0%; PV Elite WRC 297 reference |
 | Lint | `npx eslint <files>` (CI lints the list in `ci.yml`) | clean |
 | Isolation | `npm run check:boundary` | pass |
 | Build | `npm run build`, `npm run build:lafea` | pass |
-| First-load size | `npm run check:bundle-size` after `build` | about 262.2 kB (limit 500 kB) |
-| App e2e | the spec list in `ci.yml`'s e2e job (45 tests) | all pass |
+| First-load size | `npm run check:bundle-size` after `build` | about 283.3 kB (limit 500 kB) |
+| App e2e | the spec list in `ci.yml`'s e2e job (**49 tests in 21 files**) | all pass in CI (1.5 min) |
+| Phase 7 FE checks | `wrc-vessel-fe-check` (6), `wrc-vessel-fe-map-check` (7), `wrc-vessel-fe-report-check` (7) | pass; the map and report checks each solve N2 once (about 30 s) |
 | FE checks (in `check:all`) | `wrc-nozzle-fe-check`, `wrc-nozzle-fe-shear-check`, `wrc-lug-fe-check`, `wrc-lug-fe-route-check` | pass, 1–5 min each |
 
 - **`check:all`** runs every `scripts/*{-check,-self-test,-source-guard,-falsifiers,-handcalc,-refreeze}.mjs`
@@ -233,7 +246,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ---
 
-## 7. Where things stand (2026-11-30; Phase 7.1 added 2026-12-03)
+## 7. Where things stand (2026-12-04)
 
 **Done:**
 - Phase 5 (5.1 fast first load; 5.2 the full FE cross-check; 5.3 the plate form; 5.5 inherited-check clean-up).
@@ -243,8 +256,20 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
   - the γ sweep (PL-07, all 45 points);
   - the stronger solvers (PL-08: IC(0) for the shell FE, a direct fallback for the continuum).
 - **Stage A (canvas): A1–A6.** **Stage B (empirical solver on the canvas): B1–B4.**
+- **Phase 6 (PL-10):** one project file, one report, CSV tables (PR #35).
+- **Phase 7, steps 7.1–7.3** (stage C's first half), all on 2026-12-03/04:
+
+| Step | PR | What it gave | Notes |
+|---|---|---|---|
+| 7.1 | #36 | "Shell FE for every attachment": a queue in the existing worker, one attachment and load case at a time, with progress, cancel and a session cache keyed by the FE's inputs. A table of WRC 537 / FE / FE÷WRC. | HANDOVER §3.3r. Cache keys round numbers to 10 significant figures, so a units round trip does not miss the cache. |
+| 7.2 | #37 | "Shell FE next to the estimate": the FE field of every solved attachment on the unrolled shell, under the estimate, on the estimate's colours (amber above its top); the probe reads both drawings. | HANDOVER §3.3s. FE +s is the direction the angle increases, checked for all axes settings. Drawn *under*, not beside, the estimate. |
+| 7.3 | #38 | The FE comparison as a chapter of the vessel report (after the attachments) and the project report's Part B, with the model's limits (KI-10) on the page, coverage, every run, the FE map and each run's 8 points. | HANDOVER §3.3t. The WRC 537 sections are byte-identical with or without FE; a stale result is reported as "not solved". |
 
 **Decisions made:** 1–14, in NEXT-PHASE-PLAN.md "Decisions needed from you", each with its date.
+
+**Not done from the Phase 7 plan (a known gap):** the 7.2 plan also put a table of WRC 537 / FE at the 8 points for
+each attachment under the FE drawing. The app shows only each run's governing value; the 8-point tables are in the
+reports (7.3). It is listed under "After these five" in NEXT-5-CODING-STEPS.md.
 
 **Open, waiting on the owner (don't start without their input):**
 - **Benchmarks:** WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles.
@@ -253,15 +278,12 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
   one to follow.
 - **Stage D spheres** need their licensed WRC 537 bulletin's spherical curves.
 
-**Phase 6 (PL-10, one project file and one report) is done** (2026-11-30, decision 13).
-
-**Phase 7 (stage C's first half):** decision 14 taken 2026-12-03 (one FE model per attachment). Step 7.1 (FE for
-every attachment: queue, cache, cancel) is done, see HANDOVER §3.3r. Step 7.2 (FE next to the estimate on the
-unrolled shell) is done, see §3.3s. Step 7.3 (the FE chapter in the reports) is done, see §3.3t. Step 7.4
-(benchmark page) waits on the owner's yes.
-
-**Ready to plan, no input needed:** Phase 8 (PL-09 and LAFEA reach; decision 15 before its plate shapes). See
-[PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md).
+**Next (each on the owner's yes):** the five steps in [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md):
+1. 7.4, the read-only benchmark page (finishes Phase 7);
+2. 8.1, Kt from the convergence study (PL-09, closes KI-14);
+3. 8.2, diagnose the distorted-Q8 finding;
+4. 8.3, plane strain in the plate form (**needs decision 15**, which shapes come first);
+5. 8.4, a direct solve for small shell models (KI-11).
 
 **Known issues that matter most** (all 19 are on the status page):
 - **KI-01**, interpolated γ is judgement (evidence: PL-07). **KI-03**, cylinders only.
@@ -291,3 +313,28 @@ unrolled shell) is done, see §3.3s. Step 7.3 (the FE chapter in the reports) is
 - **Buffered output:** a long node script started in the background may show nothing until it ends. Log to a file
   with `appendFileSync`, as the sweep script does.
 - **Don't trust a summary of an old session for numbers:** re-run the check, or read the frozen JSON.
+- **The FE result cache is shared** between the single cross-check and the vessel queue (one `Map` in the panel,
+  keyed by `feRunKey`). Anything that reports FE must look results up by the *current* inputs' key, so an edited
+  attachment never shows an old answer (7.3's check asserts this).
+- **"FE never changes empirical" is tested byte for byte:** the vessel report with and without FE, the estimate's
+  drawing before and after an FE run. A new FE feature should add the same kind of assertion.
+- **The unrolled drawing is reused** for the FE map (`buildUnrolledHtml(..., { fe, id })`). Each drawing on a page
+  needs its own `id`, or the two share one clip path.
+- **e2e hovers need `scrollIntoViewIfNeeded()`** first: a second drawing below the first can be off-screen, and
+  the hover then hits nothing.
+- **An e2e that compares HTML** must set the selection first: selecting an attachment changes the drawing.
+
+---
+
+## 9. Prompt to start the next session
+
+Paste this to the next agent:
+
+> You are continuing the LAFEA + Empirical/WRC app (repo reallakshman19/LAFEA-Empirical-WRC, public; local
+> checkout `D:\CodeE\LAFEA and Empherical`). Read `docs/AGENT-HANDOVER.md` first, all of it, and follow its
+> rules (§3) every time: a branch and PR for every change, merge only on my words, never auto-merge, ask before
+> each step, plain language, keep FE and empirical apart, no client name in any committed file, no bulletin or
+> CAESAR/PV Elite PDFs. Then read `docs/NEXT-5-CODING-STEPS.md`. Phase 7 steps 7.1–7.3 are merged (PRs #36–#38);
+> the next step is 7.4, the read-only benchmark page. Before writing code: check out `main`, pull, confirm CI is
+> green on the last merge, and tell me in a few lines what 7.4 will change and how it will be checked. Then wait
+> for my yes.

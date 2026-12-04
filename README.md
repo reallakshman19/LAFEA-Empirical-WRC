@@ -1,8 +1,9 @@
 # LAFEA + Empirical/WRC
 
 > **Working on this repo (people or agents)?** Start with [docs/AGENT-HANDOVER.md](docs/AGENT-HANDOVER.md): what the
-> app is, the rules, how to verify a change and where things stand. The next phases are proposed in
-> [docs/PLAN-NEXT-3-PHASES.md](docs/PLAN-NEXT-3-PHASES.md).
+> app is, the rules, how to verify a change and where things stand. The next 5 coding steps are planned in
+> [docs/NEXT-5-CODING-STEPS.md](docs/NEXT-5-CODING-STEPS.md) (the phases behind them in
+> [docs/PLAN-NEXT-3-PHASES.md](docs/PLAN-NEXT-3-PHASES.md)).
 
 A standalone app with two working views and a status page, extracted from
 [reallakshman19/Advanced_Analysis](https://github.com/reallakshman19/Advanced_Analysis)
