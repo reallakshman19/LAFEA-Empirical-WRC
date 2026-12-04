@@ -523,6 +523,40 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     a real N2 run (FE 73.83 MPa at Du against WRC 58.64, FE / WRC 1.26; the chapter is 41 kB);
   - `e2e/wrc-vessel-fe-report.spec.js` (1 test): both reports before and after an N2 run.
 
+### 3.3u Phase 7.4: the Benchmarks section (`src/app/status/benchmarks.js`)
+
+- **What:** a read-only "Benchmarks" section on the Status & roadmap tab, after "Today", with one card per frozen
+  benchmark: the CAESAR II nozzle at γ 48.03, the γ = 5 hand calculation, the PV Elite 36-inch nozzle (WRC 297),
+  the γ sweep (PL-07) and the lug shell-FE model. Each card gives the source, what is compared, the result, the
+  tolerance, the checks that guard it (and that they run in CI), the frozen file and the date.
+- **The data:** `benchmarks.js` is pure and imports nothing, so no frozen JSON enters the first-load bundle. The
+  numbers sit in `BENCHMARK_NUMBERS`; the card text is built from them. Each card carries a kind label
+  (`BENCHMARK_KINDS`) that says which side it is on: WRC 537 against a program or a hand calculation, a different
+  method, a one-time FE run used as evidence for the empirical side, or the FE model. No number changes.
+- **Owner's choice (2026-12-04):** a figure no check holds is listed under "Measured once, not re-checked" rather
+  than re-solved on every run. Two such: FE / WRC 1.17 at the 36-inch pad edge, and the four lug footprints'
+  0.50–0.89 with the corner's mesh dependence (+21–28%).
+- **What the plan said that the checks do not:** found while writing the cards, and fixed in the card text.
+  - CAESAR II: the check allows 3% per point; 2.0% is the measured worst point, not the tolerance.
+  - PV Elite: WRC 297, a different method; its check asserts PV Elite's arithmetic, signs and shear. The stress
+    ratios (0.28–3.69) are printed only, and FE / WRC 1.17 comes from the pad work (AUDIT 2026-11-26), not this check.
+  - γ = 5: Au = 72.67 MPa is the reference in `gamma5-post-authority-physical-oracle-v1.json`, rebuilt by
+    `emp1-wrc-gamma5-post-authority-independent-refreeze.mjs` and matched by `wrc-calculator-check.mjs`.
+    `emp1-wrc-gamma5-full-table5-independent-handcalc.mjs`, named in the plan, holds a historical vector
+    (Au 72.18) and is not cited.
+  - Lugs: the route check compares FE with FE (the square against the round attachment WRC 537 treats it as);
+    the lug example's FE / WRC is held in bands by `wrc-lug-fe-check.mjs`.
+- **Checks:**
+  - `scripts/wrc-benchmark-page-check.mjs` (8 checks, about 10 s): no imports in the data; every card complete;
+    every frozen file exists and is read by a named check; every named check exists, is picked up by `check:all`
+    and is not KNOWN; each number re-derived (CAESAR II and γ = 5 by running the calculator on the frozen files;
+    PV Elite and the γ sweep from their checks' own output; the lug bands from the lug checks' source, with the
+    values recorded in AUDIT inside them; "measured once" figures where they were recorded); the numbers are in
+    the card text. Changing any one number makes it fail (tried for four).
+  - `scripts/wrc-app-status-content-check.mjs`: five cards; KI-01 and stage C point to the section; the decision.
+  - `e2e/app-status.spec.js` (3 tests): the section and its five cards, each check "runs in CI", the "measured
+    once" lists; the tab still loads without the LAFEA workbench.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

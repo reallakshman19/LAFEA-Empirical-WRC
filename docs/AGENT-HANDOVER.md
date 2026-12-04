@@ -79,7 +79,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/lafea/nozzle-worker.js` | Web Worker that runs the FE off the main thread; picks nozzle or lug by `geometry.rectangular`. |
 | `src/app/lafea/lafea-plate.js`, `lafea-example.js`, `lafea-view.js`, `tech-details.js` | Plate form, cantilever example, LAFEA tab, "Technical details" toggle. |
 | `src/app/project/*` | Phase 6: the project file (`project-file.js`, pure), the Project menu (`project-actions.js`), the combined report and the CSV export (loaded on first use), and the plate's storage (`plate-store.js`). |
-| `src/app/status/*` | Status page data and panel. |
+| `src/app/status/*` | Status page data and panel. `benchmarks.js` (Phase 7.4): the Benchmarks cards, pure and import-free; every number is re-derived by `scripts/wrc-benchmark-page-check.mjs`. |
 | `scripts/*-check.mjs` (those starting `wrc-`, and the `lafea-` ones listed in `ci.yml`'s lint step) | This app's checks. |
 | `e2e/wrc-*.spec.js`, `e2e/lafea-example|plate|workbench-ui.spec.js`, `e2e/app-*.spec.js` | This app's browser tests (all in CI's e2e job). |
 
@@ -190,7 +190,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 |---|---|---|
 | All node checks | `npm run check:all` | **329 pass in CI** (PR #38), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper). Locally 2 fewer pass: the 2 B01 route checks are SKIPPED without python3. About 11 min in CI, about 25 min locally. |
 | One check | `node scripts/<name>.mjs`, or `node scripts/run-all-checks.mjs <substring>` | — |
-| WRC only | `npm run check:wrc` | pass: γ = 5 hand calc exact (Au = 72.67 MPa); CAESAR II γ 48 within 2.0%; PV Elite WRC 297 reference |
+| WRC only | `npm run check:wrc` | pass: γ = 5 hand calc exact (Au = 72.67 MPa); CAESAR II γ 48 worst point 2.0% (tolerance 3%); PV Elite WRC 297 reference |
 | Lint | `npx eslint <files>` (CI lints the list in `ci.yml`) | clean |
 | Isolation | `npm run check:boundary` | pass |
 | Build | `npm run build`, `npm run build:lafea` | pass |

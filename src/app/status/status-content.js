@@ -5,7 +5,7 @@
  * docs/AUDIT-AND-ROADMAP.md, docs/NEXT-PHASE-PLAN.md and scripts/known-upstream-failures.json.
  */
 
-export const STATUS_UPDATED = '2026-12-03';
+export const STATUS_UPDATED = '2026-12-04';
 
 export const STATUS_VISION = Object.freeze({
   title: 'Where this app is going',
@@ -68,7 +68,7 @@ export const KNOWN_ISSUES = Object.freeze([
     + 'The calculator blends the two nearest rows (linear in γ by default, or log γ). The only external WRC 537 '
     + 'reference is one CAESAR II case at γ = 48 (all 8 points within 2.0%).',
     'Treat interpolated results as screening. Run the shell-FE cross-check, or compare with your own program for important nozzles.',
-    'Benchmarks (Phase 5.4) are partly done; see "Improvements planned".'),
+    'The Benchmarks section above lists every frozen benchmark with the check that guards it (Phase 7.4). More benchmarks wait on your data; see "Decisions".'),
   issue('KI-02', 'WRC calculator', 'MEDIUM', 'β limit assumed above γ = 5',
     'WRC 537 prints the β range 0.05–0.5 only for γ = 5. For other γ the same range is assumed.',
     'Be cautious near β = 0.05 or 0.5 at high γ.',
@@ -247,7 +247,7 @@ export const ROADMAP = Object.freeze([
     'One click: mesh the canvas model and solve with LAFEA',
     'Side-by-side empirical and FE stress maps, with the ratio at each point',
     'Automatic FE route when the geometry is outside every empirical method',
-    'A benchmark library in the app: CAESAR II, PV Elite, hand calculations and FE sweeps, with their status',
+    'A benchmark library in the app: CAESAR II, PV Elite, hand calculations and FE sweeps, with their status (done: the Benchmarks section, step 7.4)',
   ], 'Builds on the shell-FE cross-check and the plate form.'),
   stage('D', 'Wider coverage', 'L', 'More shapes and methods, each validated before release.', [
     'Spherical shells and heads (WRC 537 spherical curves)',
@@ -286,6 +286,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-11-29: interpolated γ (PL-07, decision 12): linear in γ stays the default, with log γ selectable. It was conservative at every point the FE sweep tested; log γ would lower some stresses by up to 15% on in-house FE evidence alone, with γ 50–100 at β 0.2–0.3 untested.',
   '2026-11-30: Phase 6 (PL-10) started on your go-ahead, with decision 13 as proposed: one project file with separate WRC and LAFEA sections; each tab reads only its own, so the vessel data stays empirical only (decision 8).',
   '2026-12-03: Phase 7 (stage C, first half) uses one FE model per attachment (decision 14): the nozzle and lug models already checked, each with its own geometry and loads. One whole-vessel model is deferred. Step 7.1 (FE for every attachment) started on your choice.',
+  '2026-12-04: step 7.4, the Benchmarks section, started on your go-ahead. Each card says only what its check asserts; FE figures no check holds are shown as "measured once, not re-checked".',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {

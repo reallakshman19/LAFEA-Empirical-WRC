@@ -11,7 +11,7 @@ reasons; this one is the working order, with what each step changes, how it is c
 
 | # | Step | Track | Size | Needs from the owner |
 |---|---|---|---|---|
-| 1 | 7.4: the benchmark page (read-only) | Empirical + FE, read-only | M | The go-ahead only |
+| 1 | 7.4: the benchmark page (read-only) — **in review, 2026-12-04** (branch `feat/phase7-4-benchmarks`) | Empirical + FE, read-only | M | Given 2026-12-04 |
 | 2 | 8.1 (PL-09): Kt from the convergence study | LAFEA | S | The go-ahead only |
 | 3 | 8.2: diagnose the distorted-Q8 finding | LAFEA core | M | The go-ahead only |
 | 4 | 8.3, first shape: plane strain in the plate form | LAFEA | S–M | **Decision 15:** which plate shapes come first (plane strain is proposed first) |

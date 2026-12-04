@@ -312,6 +312,11 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   states the FE model's limits on the page, lists every run (solved, not solved, or cannot be run, with the
   reason), gives WRC 537 and FE with FE / WRC, draws the FE field on the unrolled shell, and gives each solved
   run's 8 points. The WRC 537 sections are unchanged, byte for byte.
+- **Benchmarks (Phase 7.4):** the Status & roadmap tab has a "Benchmarks" section with one card per frozen
+  benchmark: CAESAR II (γ 48.03, worst point 2.0%, tolerance 3%), the γ = 5 hand calculation (exact, Au 72.67
+  MPa), PV Elite's WRC 297 report (a different method: arithmetic, signs and shear), the γ sweep, and the lug FE
+  model. Each card names the check that guards it and when it was frozen; a figure no check holds is marked
+  "measured once, not re-checked". `scripts/wrc-benchmark-page-check.mjs` re-derives every number on the cards.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the
@@ -393,7 +398,7 @@ Results after Phase 6, the project file (2026-11-30), on Windows with Node 22 an
 | Browser e2e (35 specs, 81 tests) | `npx playwright test` (dev server) | The app specs below all pass; the 18 upstream specs were last run for PL-06 part 3 (32 pass, 8 fail) and are not touched by the canvas. The 8 also fail upstream. They run on the original `lafea.html` entry or the `e2e/fixtures/lafea-guided-workbench.html` fixture, not the app. |
 | App e2e (WRC calculator, WRC units and help text, WRC sketch, vessel with several attachments, moving them on the unrolled shell, warnings on the layout, loads in global axes, vessel report, method per attachment, stress map, probe, 3-D preview, LAFEA example, plate form, workbench look/technical details/keyboard, status page, tabs/layouts/keyboard, project file/report/CSV) | `npx playwright test e2e/wrc-calculator.spec.js e2e/wrc-units-help.spec.js e2e/wrc-sketch.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-vessel-report.spec.js e2e/wrc-vessel-methods.spec.js e2e/wrc-vessel-stressmap.spec.js e2e/wrc-vessel-probe.spec.js e2e/wrc-3d.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/lafea-workbench-ui.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js e2e/app-project.spec.js` | **45 pass** on the dev server. The plate test takes about 1 min; on a busy machine it can pass its 7-minute limit, so run it alone. |
 | Isolation | `npm run check:boundary` | pass for both `src/lafea-app/main.js` and `src/app/main.js` |
-| WRC calculator | `npm run check:wrc` | pass (γ = 5 hand calc exact; CAESAR II γ = 48 within 2.0%; PV Elite WRC 297 reference: stress intensities, signs and shear agree) |
+| WRC calculator | `npm run check:wrc` | pass (γ = 5 hand calc exact; CAESAR II γ = 48 worst point 2.0%, each point within 3%; PV Elite WRC 297 reference: stress intensities, signs and shear agree) |
 | Build | `npm run build`, `npm run build:lafea` | pass |
 | First-load size | `npm run check:bundle-size` (after `build`) | pass: 262.2 kB of JS (limit 500 kB); the 3-D preview (11.4 kB) loads when opened; the LAFEA workbench is lazy-loaded |
 

@@ -176,7 +176,9 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 14. **FE for the whole canvas (Phase 7):** *decided 2026-12-03: one FE model per attachment* (the nozzle and
     lug models already checked, each with its own geometry and loads). One whole-vessel shell model, which
     would capture interaction between attachments, is deferred. Step 7.1 (FE for every attachment: queue,
-    cache, cancel) started on this choice.
+    cache, cancel) started on this choice. Steps 7.1–7.3 were merged on 2026-12-03/04 (PRs #36–#38); step 7.4,
+    the Benchmarks section, was started on 2026-12-04 on your go-ahead, which finishes Phase 7 when merged. Your
+    choice for 7.4: an FE figure no check holds is shown as "measured once, not re-checked", not re-solved.
 
 ## Suggested start
 
@@ -195,7 +197,8 @@ as your runs or your standard arrive.
 
 **Next (proposed 2026-11-30, each on your yes):** [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md):
 - Phase 6, one project file and one report (PL-10): **done 2026-11-30** (decision 13);
-- Phase 7, stage C's first half: FE for the whole canvas, side by side with the estimate;
+- Phase 7, stage C's first half: FE for the whole canvas, side by side with the estimate: steps 7.1–7.3
+  done (2026-12-03/04), 7.4 (the Benchmarks section) in review (2026-12-04);
 - Phase 8, LAFEA accuracy and reach (PL-09, the distorted-Q8 finding, a wider plate form).
 
 Decisions 14 and 15 are asked there.
