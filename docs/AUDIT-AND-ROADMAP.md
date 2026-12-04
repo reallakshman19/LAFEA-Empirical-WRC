@@ -1175,7 +1175,7 @@ attachment. FE work only; no WRC 537 number changes.
 
 **Not in this step:**
 - 7.2, the FE field next to the estimate on the unrolled shell (done the same day, below);
-- 7.3, the FE comparison in the reports;
+- 7.3, the FE comparison in the reports (done the same day, below);
 - 7.4, the benchmark page.
 
 **2026-12-03: Phase 7 step 7.2, the FE field next to the estimate.** On the owner's go-ahead. FE work only: the
@@ -1205,6 +1205,22 @@ estimate's drawing, the WRC 537 results and the vessel are unchanged.
   - the estimate's HTML identical before and after;
   - the probe over both drawings, and far from every patch.
 - `scripts/wrc-app-status-content-check.mjs`: the 7.2 line on the status page.
+
+**2026-12-03: Phase 7 step 7.3, the FE comparison in the reports.** On the owner's go-ahead. FE work only: the
+WRC 537 sections of both reports are unchanged, byte for byte.
+
+**What was built:**
+- Once any FE run is solved on the current inputs, the vessel report ends with a chapter of its own, "Shell FE for
+  every attachment (finite elements, a comparison)", and the project report's Part B is that chapter.
+- The chapter states the FE model's limits (KI-10) on the page, gives the coverage, lists every run (solved, not
+  solved, or cannot be run with the reason) with WRC 537, FE and FE / WRC, draws the FE field on the unrolled
+  shell, and gives each solved run's 8-point table.
+- A result kept for inputs that have since changed is not reported.
+
+**Checks:**
+- new `scripts/wrc-vessel-fe-report-check.mjs` (7), including a real N2 run (FE / WRC 1.26);
+- new `e2e/wrc-vessel-fe-report.spec.js` (1): the vessel and project reports before and after an N2 run;
+- `scripts/wrc-app-status-content-check.mjs`: the 7.3 line on the status page.
 
 ## Roadmap
 

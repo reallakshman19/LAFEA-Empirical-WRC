@@ -1263,7 +1263,7 @@ export function mountWrcCalculator(host) {
     const currentFe = fe?.status === 'done' && fe.key === feKey()
       ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }
       : null;
-    return buildVesselReportHtml(sync(), { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', fe: currentFe });
+    return buildVesselReportHtml(sync(), { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', fe: currentFe, feResults: new Map(feCache) });
   }
   function printReport(r) { printHtml(reportHtml(r), `${slug(state.title)}-wrc537-report.html`); }
   function printHtml(html, fallbackName) {
@@ -1294,6 +1294,8 @@ export function mountWrcCalculator(host) {
     getFe: () => fe,
     /** Phase 7.1: the vessel FE queue: whether it runs, and how many FE results are kept for this session. */
     getVesselFe: () => ({ running: Boolean(vfe), kept: feCache.size }),
+    /** Phase 7.3: a copy of the FE results kept (run key → result), for the reports; they keep only runs on the current inputs. */
+    getVesselFeResults: () => new Map(feCache),
     /** Phase 6: the shell-FE cross-check if it was run on the current inputs (as the vessel report uses it), else null. */
     getCurrentFe: () => (fe?.status === 'done' && fe.key === feKey()
       ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }

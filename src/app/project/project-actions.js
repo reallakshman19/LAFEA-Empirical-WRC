@@ -45,7 +45,7 @@ export function createProjectActions({ doc, getCalculator, getLafea, appVersion 
     const { buildProjectReportHtml } = await import('./project-report.js');
     const calculator = getCalculator();
     return buildProjectReportHtml({
-      vessel: calculator.getVessel(), fe: calculator.getCurrentFe(), plate: await currentPlate(), plateResult: await plateResult(), appVersion,
+      vessel: calculator.getVessel(), fe: calculator.getCurrentFe(), feResults: calculator.getVesselFeResults?.() ?? null, plate: await currentPlate(), plateResult: await plateResult(), appVersion,
     });
   }
 

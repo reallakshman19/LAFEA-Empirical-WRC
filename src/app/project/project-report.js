@@ -10,6 +10,7 @@
 import { fmt } from '../wrc/wrc-calc.js';
 import { REPORT_STYLE, SIGN_HTML, feChapterHtml, generatedLine, reportDocument } from '../wrc/wrc-report.js';
 import { vesselReportContent } from '../wrc/vessel-report.js';
+import { vesselFeChapterHtml } from '../wrc/vessel-fe-report.js';
 import { lengthText, stressText, unitSystem } from '../wrc/wrc-units.js';
 import { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from '../lafea/plate-labels.js';
 import { samePlate } from './project-file.js';
@@ -32,10 +33,12 @@ const PART_STYLE = `
 
 /**
  * The project report as a page. `vessel`: the WRC panel's vessel. `fe`: getCurrentFe() of the panel, or null.
+ * `feResults` (Phase 7.3): the panel's kept FE results (getVesselFeResults()); when any run is solved on the
+ * current inputs, Part B is the FE for every attachment, which includes the single cross-check's run.
  * `plate`: the plate inputs (or null if the plate form is not used). `plateResult`: { input, summary } of the last
  * plate solve, or null; it is reported only if it was solved on `plate`.
  */
-export function buildProjectReportHtml({ vessel, fe = null, plate = null, plateResult = null, generatedAt = new Date(), appVersion = '' }) {
+export function buildProjectReportHtml({ vessel, fe = null, feResults = null, plate = null, plateResult = null, generatedAt = new Date(), appVersion = '' }) {
   const empirical = vesselReportContent(vessel, { generatedAt, appVersion, fe: null });
   const title = String(vessel?.shell?.title ?? '').trim() || 'Project';
   const solvedHere = Boolean(plate && plateResult && samePlate(plate, plateResult.input));
@@ -45,7 +48,15 @@ export function buildProjectReportHtml({ vessel, fe = null, plate = null, plateR
 ${demote(stripTitle(empirical.content))}
 </section>`;
 
-  const partB = fe
+  const feAll = feResults ? vesselFeChapterHtml(vessel, feResults, { number: 'B.1' }) : null;
+  const partB = feAll
+    ? `<section class="part" data-project-part="B">
+<h1>${PROJECT_REPORT_PARTS.B}</h1>
+<div class="cover-note">Shell finite-element models, one per attachment, run in this session on the current inputs. A
+comparison with WRC 537: the ratio FE / WRC, not a pass/fail. None of these numbers is used in Part A.</div>
+${feAll}
+</section>`
+    : fe
     ? `<section class="part" data-project-part="B">
 <h1>${PROJECT_REPORT_PARTS.B}</h1>
 <div class="cover-note">A shell finite-element model of one attachment, run in this session on the current inputs. It is a
@@ -64,7 +75,7 @@ ${solvedHere ? plateResultHtml(plateResult) : '<p data-role="plate-not-solved"><
 
   const contents = [
     `<li>${PROJECT_REPORT_PARTS.A}</li>`,
-    fe ? `<li>${PROJECT_REPORT_PARTS.B}</li>` : '<li class="muted">Part B, the shell-FE cross-check: not run on the current inputs, so not included.</li>',
+    feAll || fe ? `<li>${PROJECT_REPORT_PARTS.B}</li>` : '<li class="muted">Part B, the shell-FE cross-check: not run on the current inputs, so not included.</li>',
     plate ? `<li>${PROJECT_REPORT_PARTS.C}${solvedHere ? '' : ' (inputs only)'}</li>` : '<li class="muted">Part C, the LAFEA plate: the plate form is not used in this project.</li>',
   ].join('');
 
