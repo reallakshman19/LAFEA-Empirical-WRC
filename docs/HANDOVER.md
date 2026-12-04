@@ -498,6 +498,31 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     the probe at the peak element reads the peak;
   - `e2e/wrc-vessel-fe-map.spec.js` (1 test).
 
+### 3.3t Phase 7.3: the FE comparison in the reports (`src/app/wrc/vessel-fe-report.js`)
+
+- **What:** `vesselFeChapterHtml(vessel, results, { number, map })` builds one chapter from the FE results the
+  panel keeps (`getVesselFeResults()`: a copy of the run key → result map). It reports only runs whose key matches
+  the current inputs; a kept result for inputs that have changed shows as "not solved". It returns null when
+  nothing is solved, and then no report changes at all.
+- **The chapter:**
+  - the model's limits (`FE_MODEL_LIMITS`, KI-10) in a box on the page;
+  - the coverage ("1 of 6 FE runs solved on the current inputs", the runs not solved, and those that cannot be
+    run, with the reason);
+  - a table of every run: WRC 537 and FE (highest of the 8 points) and FE / WRC, or "FE only";
+  - the FE field on the unrolled shell (7.2), on the estimate's colours when there is an estimate;
+  - each solved run's 8-point table (`feChapterHtml` with a `heading` and `contour: false`: the unrolled
+    drawing shows the field, so the per-run contours are left out to keep the report small).
+- **Vessel report:** the chapter comes after the last attachment's section, numbered on (7 for three attachments).
+  The single cross-check's run is in the chapter, so when there is a chapter it is not repeated in its
+  attachment's section. Without FE results the report is byte-identical to before.
+- **Project report:** Part B is the chapter (B.1) when any run is solved; otherwise the Phase 6 single cross-check,
+  if there is one. Part A never has FE in it.
+- **Checks:**
+  - `scripts/wrc-vessel-fe-report-check.mjs` (7 checks): no chapter without FE; the report outside the chapter
+    byte-identical; the limits, coverage and every run; a stale result not reported; the project report; US units;
+    a real N2 run (FE 73.83 MPa at Du against WRC 58.64, FE / WRC 1.26; the chapter is 41 kB);
+  - `e2e/wrc-vessel-fe-report.spec.js` (1 test): both reports before and after an N2 run.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

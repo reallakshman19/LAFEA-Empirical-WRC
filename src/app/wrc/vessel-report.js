@@ -14,6 +14,7 @@ import { usesGlobal } from './vessel-axes.js';
 import { overlapMessages, stressMap, stressMapNote } from './vessel-stressmap.js';
 import { REPORT_STYLE, SIGN_HTML, attachmentReportParts, generatedLine, limitationsHtml, reportDocument } from './wrc-report.js';
 import { lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
+import { vesselFeChapterHtml } from './vessel-fe-report.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -39,7 +40,8 @@ const UNROLLED_PRINT_STYLE = `
   .vunroll__svg--map .vunroll__surface{fill:#fff} .vunroll__svg--map .vunroll__foot{fill:#fff;fill-opacity:1;stroke:#222} .vunroll__svg--map .vunroll__grid{stroke-opacity:.2}
   .vmap__hatch{stroke:#111;stroke-width:1.2} .vmap__swhatch{background:repeating-linear-gradient(45deg,#111 0 1.5px,transparent 1.5px 4px);border:1px solid #999}
   .vunroll__svg--map .vunroll__name{paint-order:stroke;stroke:#fff;stroke-width:3px} .vmap rect{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .att{break-before:page} @media screen{.att{border-top:3px double #999;margin-top:28px}}
+  .att,.fe-chapter{break-before:page} @media screen{.att,.fe-chapter{border-top:3px double #999;margin-top:28px}}
+  .vmap__bover{fill:#f0b429;background:#f0b429} .cover-note{border:1px solid #bbb;padding:.6em .8em;margin:1em 0}
 `;
 
 const SHORT_LOCATION = Object.freeze({ ATTACHMENT: '', JUNCTION: 'shell + pad', PAD_EDGE: 'pad edge' });
@@ -68,6 +70,8 @@ ${demoted}
 /**
  * The whole vessel's report as a page. `fe` (optional): a shell-FE cross-check run on the current inputs of
  * attachment `fe.index` ({ index, caseName, reference, result }); it is shown in that attachment's section.
+ * `feResults` (optional, Phase 7.3): the FE results kept by the panel (Map: run key → result); the runs solved on
+ * the current inputs go in a chapter of their own after the attachments, apart from every WRC 537 number.
  */
 export function buildVesselReportHtml(vessel, options = {}) {
   const { title, content, style } = vesselReportContent(vessel, options);
@@ -75,7 +79,7 @@ export function buildVesselReportHtml(vessel, options = {}) {
 }
 
 /** The vessel report's page title, body HTML and style, for embedding (Phase 6: the project report). */
-export function vesselReportContent(vessel, { generatedAt = new Date(), appVersion = '', fe = null } = {}) {
+export function vesselReportContent(vessel, { generatedAt = new Date(), appVersion = '', fe = null, feResults = null } = {}) {
   const check = checkVessel(vessel);
   const cases = check.rows.map((r) => r.input);
   const checks = vesselChecks(cases, check.rows.map((r) => r.batch));
@@ -145,6 +149,10 @@ ${messages.length ? `<h3>Checks on the layout</h3>
 <div class="layout">${buildUnrolledHtml(cases, -1, { layout: plan, flags: checks.flags, methods: checks.methods, interactive: false, map, mapNote: map ? stressMapNote(map, u) : '' })}</div>
 <div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${map ? ' The blue shading is the estimated stress map described under the drawing: an estimate by this app, not a WRC 537 result.' : ''}${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
 
+  // Phase 7.3: the FE for every attachment, in a chapter after the attachments and apart from them. It includes
+  // the single cross-check's run, so that run is then not repeated in its attachment's section.
+  const feChapter = feResults ? vesselFeChapterHtml(vessel, feResults, { number: String(4 + n), map }) : null;
+
   // 4…: each attachment's full report.
   const limitations = new Set();
   const sections = check.rows.map((row, k) => {
@@ -152,7 +160,7 @@ ${messages.length ? `<h3>Checks on the layout</h3>
     const c = row.input;
     const parts = attachmentReportParts(row.batch, {
       generatedAt, appVersion, inVessel: true,
-      fe: fe && fe.index === i ? fe : null,
+      fe: !feChapter && fe && fe.index === i ? fe : null,
       vessel: {
         name: c.attachmentName, count: n, others: cases.filter((_, j) => j !== i), spacing: spacingSentence(cases, checks, i),
         global: usesGlobal(c) ? { axes: c.axes, angle: c.attachmentAngle, cases: c.loadCases } : null,
@@ -175,7 +183,7 @@ ${shell}
 ${summary}
 ${layout}
 ${sections}
-${limitationsHtml(all)}
+${feChapter ? `${feChapter}\n` : ''}${limitationsHtml(all)}
 ${SIGN_HTML}`;
   return { title: `WRC 537 vessel report: ${title}`, content, style: REPORT_STYLE + UNROLLED_PRINT_STYLE };
 }

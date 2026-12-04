@@ -61,7 +61,7 @@ function asAttachment(result) {
  * `fe` (optional): a shell-FE cross-check run on the current inputs,
  * { caseName, reference: WRC result without pressure or Kn/Kb, result: crossCheckWrc537 output }.
  */
-function feSection(fe, number) {
+function feSection(fe, number, { heading = null, contour = true } = {}) {
   const r = fe.result;
   const ref = fe.reference;
   const feOnly = ref.feMode === WRC_FE_MODE.FE_ONLY;
@@ -76,7 +76,7 @@ function feSection(fe, number) {
     const w = ref.rows[index].stressIntensity;
     return `<tr${gov}><td>${row.location}</td><td class="n">${S(w, 3)}</td><td class="n">${S(row.fe, 3)}</td><td class="n">${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td>${parts}</tr>`;
   }).join('');
-  return `<h2>${number}. Shell FE ${feOnly ? 'result' : 'cross-check'} (LAFEA shell solver)</h2>
+  return `<h2>${number}. ${heading ?? `Shell FE ${feOnly ? 'result' : 'cross-check'} (LAFEA shell solver)`}</h2>
 <div class="muted">${head ? `${head} ` : ''}Case "${esc(fe.caseName)}": all six loads, without pressure or K<sub>n</sub>/K<sub>b</sub>.${ref.feLocation?.id === 'PAD_EDGE' ? ' Compared at the pad edge: the pad is the rigid attachment on the bare shell; the check at the attachment (shell + pad) is not cross-checked.' : ''} Mesh ${r.mesh.nodeCount} nodes, ${r.mesh.dofs} DOF.${r.lengthAssumed ? ` No cylinder length was given, so L = ${L(r.geometry.length, 0)} ${u.length} (8·R<sub>m</sub>) was assumed.` : ''}${u.id === 'SI' ? '' : ` Stresses in ${u.stress}.`}</div>
 <table>
 <tr><th>Point</th>${feOnly ? '' : '<th class="n">WRC 537 SI</th>'}<th class="n">Shell FE SI</th>${feOnly ? '' : '<th class="n">FE / WRC</th>'}<th class="n">FE σ<sub>φ</sub></th><th class="n">FE σ<sub>x</sub></th><th class="n">FE τ</th></tr>
@@ -86,7 +86,7 @@ ${rows}
     ? `Highest of the 8 points: FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location}.`
     : `Governing: WRC ${S(wrcGov.stressIntensity, 3)} ${u.stress} at ${wrcGov.location}; FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location} (FE / WRC = ${fmt(r.feGoverning.fe / wrcGov.stressIntensity, 2)}).`}</b></p>
 ${r.edgePeak ? `<p>${esc(feEdgePeakText(r, wrcGov?.stressIntensity ?? null, u))}</p>` : ''}
-${r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
+${contour && r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
     caption: esc(FE_CONTOUR_CAPTION), unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0,
   })}</div>` : ''}
 <p class="muted">${esc(r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE)}</p>`;
@@ -94,11 +94,12 @@ ${r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
 
 /**
  * Phase 6: the shell-FE cross-check section on its own, for the project report's FE part. `units`: the case's
- * input (or anything with `units`), so the section is written in the same display units.
+ * input (or anything with `units`), so the section is written in the same display units. Phase 7.3: `heading`
+ * replaces the section title (HTML), and `contour: false` leaves out the contour drawing.
  */
-export function feChapterHtml(fe, number, units) {
+export function feChapterHtml(fe, number, units, options = {}) {
   u = unitSystem(units);
-  return feSection(fe, number);
+  return feSection(fe, number, options);
 }
 
 function locationTable(r, isGov) {
