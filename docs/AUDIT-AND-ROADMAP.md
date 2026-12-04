@@ -1222,6 +1222,29 @@ WRC 537 sections of both reports are unchanged, byte for byte.
 - new `e2e/wrc-vessel-fe-report.spec.js` (1): the vessel and project reports before and after an N2 run;
 - `scripts/wrc-app-status-content-check.mjs`: the 7.3 line on the status page.
 
+**2026-12-04: Phase 7 step 7.4, the Benchmarks section.** On the owner's go-ahead. Read-only: no calculation code
+changes, and no WRC 537 or FE number moves.
+
+**What was built:**
+- A "Benchmarks" section on the Status & roadmap tab with five cards: CAESAR II nozzle (γ 48.03), γ = 5 hand
+  calculation, PV Elite 36-inch nozzle (WRC 297), the γ sweep, and the lug shell-FE model. Each gives the source,
+  what is compared, the result, the tolerance, the checks that guard it, the frozen file and the date.
+- Each card says only what its check asserts. The owner chose (2026-12-04) to show FE figures no check holds as
+  "measured once, not re-checked": FE / WRC 1.17 at the 36-inch pad edge (this file, 2026-11-26), and the four lug
+  footprints' FE / WRC 0.50–0.89 with the corner's +21–28% from 16 to 24 divisions (2026-11-27).
+- Corrections to the plan's wording, found by reading the checks: the CAESAR II tolerance is 3% per point (2.0% is
+  the measured worst point); the PV Elite check does not assert the stress ratios; Au = 72.67 MPa is held by the
+  post-authority γ = 5 reference and its refreeze script, not the full-Table-5 hand calculation (a historical
+  vector, Au 72.18); the lug route check compares FE with FE.
+
+**Checks:**
+- new `scripts/wrc-benchmark-page-check.mjs` (8): every number re-derived from its frozen file, its check's
+  output, or the band in its check's source; each named check exists, runs in `check:all` and is not KNOWN;
+  altering any of four sample numbers makes it fail;
+- `e2e/app-status.spec.js` (3, one new): the five cards, every check "runs in CI", the "measured once" lists, and
+  the tab still loads without the LAFEA workbench;
+- `scripts/wrc-app-status-content-check.mjs`: five cards, KI-01 and stage C point to the section, the decision.
+
 ## Roadmap
 
 Ordered by value to an engineer using the Empirical calc. Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.

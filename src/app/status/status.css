@@ -86,3 +86,7 @@
 }
 .status__stage-mark { font-weight: 700; color: #a9c6ff; font-size: 13px; }
 .status__decisions li { margin: 6px 0; }
+
+.status__bench { border-top: 3px solid #2b4a78; }
+.status__code { font-family: var(--ui-mono, ui-monospace, Consolas, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.status__file { display: block; color: var(--st-muted); }

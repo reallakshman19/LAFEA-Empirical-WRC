@@ -15,6 +15,7 @@ import {
   DECISIONS_MADE, KNOWN_ISSUES, OPEN_DECISIONS, PLANNED_IMPROVEMENTS, ROADMAP, SEVERITIES, STATUS_STATES, STATUS_TODAY,
   STATUS_UPDATED, STATUS_VISION,
 } from '../src/app/status/status-content.js';
+import { BENCHMARKS } from '../src/app/status/benchmarks.js';
 import { DEFAULT_CASE, WRC_COORDINATES, WRC_GAMMA_GRID } from '../src/app/wrc/wrc-calc.js';
 import { NOZZLE_FE_DEFAULTS } from '../src/app/lafea/nozzle-shell.js';
 
@@ -105,6 +106,11 @@ assert.ok(DECISIONS_MADE.some((d) => /^2026-11-30: Phase 6 \(PL-10\) started on 
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-18').status, /^Eased 2026-11-30 \(PL-10\)/u);
 // Phase 7.1: decision 14 recorded; the FE cross-check runs for every attachment, with no empirical change.
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-03: Phase 7 \(stage C, first half\) uses one FE model per attachment \(decision 14\)/u.test(d)), 'decision 14 recorded');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-04: step 7.4, the Benchmarks section/u.test(d)), 'step 7.4 go-ahead recorded');
+// Phase 7.4: the Benchmarks section exists, and the page points to it.
+assert.equal(BENCHMARKS.length, 5, 'five benchmark cards');
+assert.ok(KNOWN_ISSUES.find((i) => i.id === 'KI-01').status.includes('Benchmarks section'), 'KI-01 points to the Benchmarks section');
+assert.ok(ROADMAP.find((s) => s.id === 'C').items.some((t) => t.includes('done: the Benchmarks section, step 7.4')), 'stage C: benchmark library done');
 assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /for every attachment and load case on the vessel.*no WRC 537 number changes/u);
 assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /Step 7\.2: the FE stress field can be drawn on the unrolled shell next to the estimate, on the same colours.*the probe reads both/u);
 assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /Step 7\.3: the vessel report and the project report carry the FE comparison for every attachment as a chapter of its own, with the FE model's limits stated on the page/u);

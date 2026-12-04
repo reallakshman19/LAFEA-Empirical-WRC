@@ -7,10 +7,12 @@ import {
   DECISIONS_MADE, KNOWN_ISSUES, OPEN_DECISIONS, PLANNED_IMPROVEMENTS, ROADMAP, SEVERITIES, STATUS_STATES, STATUS_TODAY,
   STATUS_UPDATED, STATUS_VISION,
 } from './status-content.js';
+import { BENCHMARKS, BENCHMARKS_INTRO } from './benchmarks.js';
 
 const SECTIONS = Object.freeze([
   { id: 'vision', label: 'Vision' },
   { id: 'today', label: 'Today' },
+  { id: 'benchmarks', label: `Benchmarks (${BENCHMARKS.length})` },
   { id: 'issues', label: `Known issues (${KNOWN_ISSUES.length})` },
   { id: 'planned', label: `Improvements planned (${PLANNED_IMPROVEMENTS.length})` },
   { id: 'roadmap', label: 'Future roadmap' },
@@ -93,6 +95,50 @@ export function mountStatusView(host) {
   }
   todayTable.append(thead, tbody);
   today.append(todayTable);
+
+  // Benchmarks (Phase 7.4): read-only cards from benchmarks.js
+  const bench = section('benchmarks', 'Benchmarks: how far to trust the numbers', BENCHMARKS_INTRO);
+  const benchList = el('div', 'status__list');
+  for (const item of BENCHMARKS) {
+    const card = el('article', 'status__card status__bench');
+    card.dataset.benchmarkId = item.id;
+    const head = el('div', 'status__card-head');
+    head.append(el('span', 'status__badge status__badge--size', item.kindLabel),
+      el('span', 'status__area', `Frozen ${item.frozen}`));
+    const dl = el('dl', 'status__dl');
+    const row = (label, ...nodes) => {
+      const dd = el('dd');
+      dd.append(...nodes);
+      dl.append(el('dt', '', label), dd);
+    };
+    const bullets = (texts) => {
+      const ul = el('ul', 'status__ul');
+      for (const text of texts) ul.append(el('li', '', text));
+      return ul;
+    };
+    row('Source', item.source);
+    row('Compared', item.compared);
+    row('Result', bullets(item.result));
+    row('Tolerance', item.tolerance);
+    if (item.measuredOnce.length) {
+      const ul = bullets(item.measuredOnce);
+      ul.dataset.role = 'measured-once';
+      row('Measured once, not re-checked', ul);
+    }
+    const checks = el('ul', 'status__ul');
+    for (const check of item.checks) {
+      const li = el('li');
+      li.dataset.benchmarkCheck = check.script;
+      li.append(el('code', 'status__code', check.script), ` ${check.inCi ? '(runs in CI)' : '(not in CI)'}. ${check.what}`);
+      checks.append(li);
+    }
+    row('Guarded by', checks);
+    if (item.files.length) row('Frozen file', ...item.files.map((file) => el('code', 'status__code status__file', file)));
+    if (item.frozenNote) row('When frozen', `${item.frozen}, ${item.frozenNote}.`);
+    card.append(head, el('h3', 'status__h3', item.title), dl);
+    benchList.append(card);
+  }
+  bench.append(benchList);
 
   // Known issues, with an area filter
   const issues = section('issues', '1. Known issues',
