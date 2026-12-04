@@ -107,6 +107,11 @@ assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-18').status, /^Eased 2026-11-
 // Phase 7.1: decision 14 recorded; the FE cross-check runs for every attachment, with no empirical change.
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-03: Phase 7 \(stage C, first half\) uses one FE model per attachment \(decision 14\)/u.test(d)), 'decision 14 recorded');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-04: step 7.4, the Benchmarks section/u.test(d)), 'step 7.4 go-ahead recorded');
+// Phase 8.1 (PL-09): "Certify Kt" is done; KI-14 is eased, not closed (Kt is certified only where its study passes).
+assert.match(PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-09').why, /Done 2026-12-04 \(step 8\.1\)/u);
+assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-14').status, /^Eased 2026-12-04 \(PL-09, step 8\.1\)/u);
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-04: step 8\.1 \(PL-09\), "Certify Kt"/u.test(d)), 'step 8.1 choice recorded');
+assert.match(STATUS_TODAY.find((t) => t.area === 'LAFEA plate form').text, /Certify Kt/u);
 // Phase 7.4: the Benchmarks section exists, and the page points to it.
 assert.equal(BENCHMARKS.length, 5, 'five benchmark cards');
 assert.ok(KNOWN_ISSUES.find((i) => i.id === 'KI-01').status.includes('Benchmarks section'), 'KI-01 points to the Benchmarks section');

@@ -317,6 +317,10 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   MPa), PV Elite's WRC 297 report (a different method: arithmetic, signs and shear), the γ sweep, and the lug FE
   model. Each card names the check that guards it and when it was frozen; a figure no check holds is marked
   "measured once, not re-checked". `scripts/wrc-benchmark-page-check.mjs` re-derives every number on the cards.
+- **Certify Kt (Phase 8.1):** for a plate with a hole, "Certify Kt" runs a convergence study on the peak stress at
+  the hole edge, with the hole edge cut finer on each mesh (7.5° × h / d). Kt is called certified only when that
+  study passes: on the Kt example it does (Kt 3.046, reference 3.025); on other plates it may not, and the page
+  says so. `scripts/lafea-plate-kt-study-check.mjs` freezes three plates' verdicts.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

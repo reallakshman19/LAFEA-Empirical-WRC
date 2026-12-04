@@ -374,6 +374,96 @@ export function plateConvergenceRequest(p, studyId = 'plate-result-point') {
   };
 }
 
+/**
+ * Phase 8.1 (PL-09, KI-14): the "Certify Kt" study, run on request, apart from the normal solve. A
+ * convergence study on the peak point at the hole edge (platePeakPoint), so Kt comes from a point the study
+ * itself checks.
+ *
+ * Two choices, both from a trial on the Kt example (2026-12-04; HANDOVER §3.3v):
+ *  - The coarsest level is no larger than the hole diameter. At h = 40 mm on a 20 mm hole the reading moved
+ *    2% between nearby points and the sequence went down then up; from h = d down it rises steadily.
+ *  - The hole edge refines with h: each level meshes the arc at KT_ARC_DEGREES_AT_H_EQUAL_D × h / d
+ *    (7.5° when h = d), at most the producer's default 15°. The normal study keeps 15° at every level.
+ */
+export const KT_ARC_DEGREES_AT_H_EQUAL_D = 7.5;
+const DEFAULT_ARC_DEGREES = 15;
+
+/** Largest estimated element count on the Kt study's finest level (about 5–6 minutes for the Kt example). */
+export const MAX_KT_FINE_ELEMENTS = 8000;
+
+/** The Kt study's three levels and their arc angles, or null for a plate without a hole. */
+export function plateKtLevels(p) {
+  if (p.shape !== 'HOLE') return null;
+  const coarse = Math.min(p.meshSize, p.holeDiameter);
+  const arc = (h) => Math.min(DEFAULT_ARC_DEGREES, KT_ARC_DEGREES_AT_H_EQUAL_D * h / p.holeDiameter);
+  return [['COARSE', coarse], ['MEDIUM', coarse / 2], ['FINE', coarse / 4]]
+    .map(([levelId, h]) => ({ levelId, h, arcDegrees: arc(h) }));
+}
+
+/** Rough T6 element count on the Kt study's finest level. */
+export function estimateKtElements(p) {
+  const levels = plateKtLevels(p);
+  if (!levels) return 0;
+  return estimateElements({ ...p, meshSize: levels[0].h });
+}
+
+/** Why the Kt study cannot run on this plate, or [] when it can. */
+export function plateKtStudyRefusals(p) {
+  if (p.shape !== 'HOLE') return ['Kt needs a plate with a hole.'];
+  if (!(plateNominalStress(p) > 0)) return ['Kt needs a tension or compression stress on an edge.'];
+  const elements = estimateKtElements(p);
+  if (elements > MAX_KT_FINE_ELEMENTS) {
+    return [`This plate is too big for the Kt study: about ${Math.round(elements)} elements on its finest level (limit ${MAX_KT_FINE_ELEMENTS}). Make the plate smaller or the hole larger.`];
+  }
+  return [];
+}
+
+/**
+ * Arc angles tried on each level, as multiples of the planned one, in this order. The app's mesher grades
+ * only two layers from the hole edge to the h lattice, so a planned angle can leave one poor element where
+ * they meet (7 of 13 plates tried on 2026-12-04, e.g. 11.0° against the 11.5° limit). A nearby angle
+ * meshes cleanly: on all 7, every level passed by 1.3×. 0.8× to 1.5× keeps each level finer than the one
+ * before (the next level's planned angle is half, so at most 0.75× of this one's).
+ */
+export const KT_ARC_TRIALS = Object.freeze([1, 0.9, 1.1, 0.8, 1.2, 1.3, 1.4, 1.5]);
+
+/**
+ * The Kt study's levels with an arc angle that meshes on each: the planned angle if its mesh passes the
+ * quality check, otherwise the first of KT_ARC_TRIALS that does. `meshPasses(h, arcDegrees)` meshes one
+ * level (no solve) and says whether it qualified. Returns { levels, refusal }; refusal is a plain reason
+ * when a level has no angle that meshes.
+ */
+export function chooseKtArcAngles(p, meshPasses) {
+  const planned = plateKtLevels(p);
+  if (!planned) return { levels: null, refusal: 'Kt needs a plate with a hole.' };
+  const levels = [];
+  for (const level of planned) {
+    const arcDegrees = KT_ARC_TRIALS.map((k) => Math.min(DEFAULT_ARC_DEGREES, level.arcDegrees * k))
+      .find((angle) => meshPasses(level.h, angle));
+    if (arcDegrees === undefined) {
+      const hText = p.units === 'US' ? `${Number((level.h / MM_PER_IN).toPrecision(4))} in` : `${level.h} mm`;
+      return { levels: null, refusal: `The Kt study's mesh at h = ${hText} does not pass its quality check at any hole-edge segment tried. Try another mesh size.` };
+    }
+    levels.push({ ...level, plannedArcDegrees: level.arcDegrees, arcDegrees });
+  }
+  return { levels, refusal: null };
+}
+
+/**
+ * The Kt study request: the hole-edge peak point at three levels, each with its own arc angle
+ * (`levels` from chooseKtArcAngles; by default the planned angles).
+ */
+export function plateKtStudyRequest(p, studyId = 'plate-kt-peak', levels = plateKtLevels(p)) {
+  if (!levels) return null;
+  return {
+    schema: 'lafea-continuum-convergence-study-request/v1',
+    studyId,
+    probe: platePhysicalProbe(p, platePeakPoint(p), `${studyId}/probe`),
+    levels: levels.map(({ levelId, h }) => ({ levelId, h })),
+    curvatureToleranceDegreesByLevel: Object.fromEntries(levels.map(({ levelId, arcDegrees }) => [levelId, arcDegrees])),
+  };
+}
+
 /** Everything the controller needs to start on this plate. Throws on invalid input. */
 export function buildPlateModel(raw) {
   const p = normalizePlateInput(raw);
@@ -421,5 +511,8 @@ export function buildPlateModel(raw) {
     peakProbe: platePeakPoint(p) ? platePhysicalProbe(p, platePeakPoint(p), 'plate-hole-edge-peak/probe') : null,
     nominalStress: plateNominalStress(p),
     referenceKt: plateReferenceKt(p),
+    ktStudyRequest: plateKtStudyRefusals(p).length ? null : plateKtStudyRequest(p),
+    ktStudyRefusals: plateKtStudyRefusals(p),
+    ktLevels: plateKtLevels(p),
   };
 }

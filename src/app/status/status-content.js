@@ -41,7 +41,7 @@ export const STATUS_VISION = Object.freeze({
 export const STATUS_TODAY = Object.freeze([
   Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion), six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
   Object.freeze({ area: 'Shell-FE cross-check', state: 'USABLE', text: 'Solves the same nozzle, trunnion or lug with LAFEA shell elements in about 30 s, compares the 8 points and draws a stress-intensity contour. Reports a ratio, not a pass/fail. For a lug WRC 537 refuses (a thin plate, torsion), it gives the only answer. Phase 7, step 7.1: one click runs it for every attachment and load case on the vessel, one at a time in the background, with progress and cancel; each attachment has its own FE model (decision 14), results are kept while the page is open, and no WRC 537 number changes. Step 7.2: the FE stress field can be drawn on the unrolled shell next to the estimate, on the same colours (FE above the estimate\'s top in its own colour), and the probe reads both; the FE has no pressure or Kn/Kb and covers only a patch around each attachment. Step 7.3: the vessel report and the project report carry the FE comparison for every attachment as a chapter of its own, with the FE model\'s limits stated on the page; the WRC 537 sections are unchanged.' }),
-  Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Plane-stress rectangular plate, with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt. SI or US units (in, psi), help text on every input.' }),
+  Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Plane-stress rectangular plate, with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt, and "Certify Kt" (a study on the hole-edge peak). SI or US units (in, psi), help text on every input.' }),
   Object.freeze({ area: 'LAFEA workbench', state: 'PARTIAL', text: 'Worked cantilever example and the plate form go end to end. Other geometry needs stage JSON. Shell and trunnion stages are not wired to a form. Same look as the rest of the app; internal codes and custody text stay hidden until you tick "Technical details".' }),
   Object.freeze({ area: 'Universal canvas', state: 'PARTIAL', text: 'Steps A1 and A2 done, above the WRC calculator form: one shell with up to 20 attachments (nozzles, trunnions, lugs), each with its own position along and around the shell, size, pad and load cases. A dimensioned side view and end section show all of them, live, in SI or US, and in the report. A table gives the governing result of every attachment, each checked on its own. Saved as a vessel file; older case files still open. Step A3: attachments are moved on an unrolled view of the shell, by dragging or with the arrow keys, snapped to a grid and lined up with each other. Sizes and loads are still typed in the form. Step A6: a 3-D preview of the vessel, view only, turned by dragging or with the arrow keys, loaded only when opened. Step A4: warnings on the layout, live as attachments move: an attachment the calculator refuses (γ, β, the §4.5.2 end rules) is red with its reason, and two attachments closer than an edge gap of 2.5·√(Rm·T) are amber. The spacing rule is the app\'s (WRC 537 has none); it is a warning only, and nothing is combined. Step A5: a load case can be entered in global axes (Fx Fy Fz, Mx My Mz, as a piping program reports them), CAESAR II with Y up by default; the vertical axis, the shell axis and the 0° direction are settings. They are converted to each attachment\'s WRC 537 loads from its angle, and follow it when it moves. The conversion gives exactly CAESAR II\'s own WRC loads on its check case (a vertical vessel, three load cases); other orientations have not been checked against a piping program. The drawings still show the shell lying down. Stage B, step B1: one report for the whole vessel: the shell, a summary of every attachment\'s governing result, the warnings, the unrolled layout, and each attachment\'s full calculation. Step B2: each attachment\'s method and why, in the table, the report and the drawing: WRC 537 round or rectangular (with how γ was read, β, and a pad\'s two locations), FE only for a lug WRC 537 refuses only for limits the shell FE model has not got (torsion, the footprint ratio), or not calculated with the calculator\'s reason. Step B3: a stress map on the unrolled shell, labelled as the app\'s estimate, not WRC 537: at each attachment\'s edge it is the WRC 537 values on its two axes, decaying as exp(−d/√(Rm·T)) to the pressure stress; where zones meet it shows the larger, never the sum. It can be hidden, and is in the vessel report. Step B4: point at the shell (or tap it) to read the estimate there, which attachment it comes from, its distance from that edge and that attachment\'s governing WRC 537 value; where two attachments\' zones overlap the map is hatched and the pair is listed, as WRC 537 does not cover it.' }),
 ]);
@@ -144,11 +144,14 @@ export const KNOWN_ISSUES = Object.freeze([
     'Fixed 2026-11-30 (PL-08 step 2): where the iterative solver stalls, the continuum solver now solves directly '
     + '(sparse Cholesky). The cantilever check passes. The thick cylinder now solves too, but its check stops on a '
     + 'separate finding: on the strongly distorted Q8 mesh one probe converges in an oscillating way.'),
-  issue('KI-14', 'LAFEA', 'LOW', 'Kt is not the convergence-study point',
-    'The hole edge is meshed by its curvature at every level, so stress there moves 1–2% between meshes and '
-    + 'the study rightly refuses it. The study uses an edge displacement; Kt is read from the finest and coarsest mesh.',
-    'Compare the two Kt values shown (they differ by about 1%).',
-    'Planned: tie the arc resolution to the mesh size.'),
+  issue('KI-14', 'LAFEA', 'LOW', 'Kt is certified only where its own study passes',
+    'The normal study checks an edge displacement. "Certify Kt" runs a second study on the peak at the hole edge, '
+    + 'with the hole edge cut finer on each mesh. On the Kt example it passes (Kt 3.046, reference 3.025); on two other '
+    + 'plates tried it did not (once up and down, once rising by more each time), because a stress read at one point '
+    + 'moves by about 0.5% with small mesh changes.',
+    'Use "Certify Kt". Where it does not pass, compare its three Kt values with the reference shown.',
+    'Eased 2026-12-04 (PL-09, step 8.1): the Kt study is in the plate form, and says plainly when Kt is not certified. '
+    + 'Next: an averaged stress reading at the hole edge, so the study can certify Kt on more plates.'),
   issue('KI-15', 'LAFEA', 'LOW', 'Hand-imported meshes are not fully screened',
     'The direct route accepts an inverted T3 element and misplaced T6/Q8 midside nodes (4 of 16 negative tests). '
     + 'Meshes made by the app\'s mesher have their own quality gate and are not affected.',
@@ -212,8 +215,11 @@ export const PLANNED_IMPROVEMENTS = Object.freeze([
       'Done: a direct sparse solve (RCM-ordered envelope Cholesky) as the continuum fallback; systems Jacobi CG solves keep their result',
       'Keep every frozen result within its tolerance']),
   plan('PL-09', 'Kt through the convergence study', 'S', 'Nothing',
-    'Lets the study certify the peak stress itself (KI-14).',
-    ['Mesh-profile option tying the hole-edge arc length to h', 'Study point on the hole edge']),
+    'Lets the study certify the peak stress itself (KI-14). Done 2026-12-04 (step 8.1): "Certify Kt" in the plate form; '
+    + 'Kt is certified only when that study passes.',
+    ['Done: a study option tying the hole-edge segment to h (7.5° × h / d); other studies are unchanged',
+      'Done: a study point on the hole edge at the peak, with the verdict shown as the study gives it',
+      'Next: an averaged reading at the hole edge, so the study can certify Kt on more plates']),
   plan('PL-10', 'One project file and one report', 'M', 'Nothing',
     'A job should open and print as one thing. Done 2026-11-30 (Phase 6): the Project menu saves and opens one file for '
     + 'both tabs, prints one report in three separate parts (WRC 537; the FE cross-check; the LAFEA plate), and '
@@ -287,6 +293,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-11-30: Phase 6 (PL-10) started on your go-ahead, with decision 13 as proposed: one project file with separate WRC and LAFEA sections; each tab reads only its own, so the vessel data stays empirical only (decision 8).',
   '2026-12-03: Phase 7 (stage C, first half) uses one FE model per attachment (decision 14): the nozzle and lug models already checked, each with its own geometry and loads. One whole-vessel model is deferred. Step 7.1 (FE for every attachment) started on your choice.',
   '2026-12-04: step 7.4, the Benchmarks section, started on your go-ahead. Each card says only what its check asserts; FE figures no check holds are shown as "measured once, not re-checked".',
+  '2026-12-04: step 8.1 (PL-09), "Certify Kt", finished as built on your choice: Kt is certified only when its own study passes, and the verdict is shown as the study gives it. A steadier, averaged reading is a later step.',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {

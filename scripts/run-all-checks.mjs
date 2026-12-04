@@ -43,6 +43,8 @@ const SCRIPT_TIMEOUT = {
   // The lug shell-FE checks take about 70 s alone and over 2 min on a busy machine.
   'wrc-lug-fe-check.mjs': 300000,
   'wrc-lug-fe-route-check.mjs': 300000,
+  // Phase 8.1: three Kt studies, about 5 minutes alone.
+  'lafea-plate-kt-study-check.mjs': 600000,
 };
 const available = new Map();
 const hasTool = (tool) => {
