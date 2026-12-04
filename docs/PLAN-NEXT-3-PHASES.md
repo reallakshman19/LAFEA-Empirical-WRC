@@ -1,6 +1,7 @@
 # Plan: the next three coding phases (proposed 2026-11-30)
 
-**Status: proposal.** Each phase, and each step in it, starts only when the owner says yes (rule 3 in
+**Status: proposal.** The working order of the next five steps (7.4, then 8.1–8.4) is in
+[NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md). Each phase, and each step in it, starts only when the owner says yes (rule 3 in
 [AGENT-HANDOVER.md](AGENT-HANDOVER.md)). Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 
 They are in the recommended order. None of them needs data from the owner. Items that do need the owner's input
