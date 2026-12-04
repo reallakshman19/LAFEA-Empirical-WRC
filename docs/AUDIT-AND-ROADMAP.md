@@ -1222,6 +1222,24 @@ WRC 537 sections of both reports are unchanged, byte for byte.
 - new `e2e/wrc-vessel-fe-report.spec.js` (1): the vessel and project reports before and after an N2 run;
 - `scripts/wrc-app-status-content-check.mjs`: the 7.3 line on the status page.
 
+**2026-12-04: Phase 8 step 8.1 (PL-09), "Certify Kt".** On the owner's choice to finish it as built, with
+the verdict shown as the study gives it. The normal plate study, every WRC 537 number and every other frozen FE
+result are unchanged.
+
+**What was built:** a "Certify Kt" button in the plate form: a convergence study on the hole-edge peak, levels
+from h = min(mesh size, d), the hole edge cut at 7.5° × h / d on each level (an optional, per-level arc angle in
+the upstream study request; absent, definitions and hashes are unchanged). Before the study each level is meshed
+once, and a nearby angle is used where the planned one leaves a poor element (7 of 13 plates tried).
+
+**Findings:** the Kt example passes (Kt 3.0018 / 3.0387 / 3.0463, reference 3.0245); the same plate with d = 40
+mm oscillates (3.1425 / 3.1541 / 3.1471) and a 100 × 50 mm plate with d = 20 mm diverges (3.6838 / 3.7069 /
+3.7358), though its finest Kt is within 0.3% of the reference. A stress read at one point moves by about 0.5%
+between nearby points (trial, 12 points per level), which is as large as the last change on the Kt example. So
+KI-14 is eased, not closed: the next step is an averaged reading at the hole edge.
+
+**Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
+`e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
+
 **2026-12-04: Phase 7 step 7.4, the Benchmarks section.** On the owner's go-ahead. Read-only: no calculation code
 changes, and no WRC 537 or FE number moves.
 

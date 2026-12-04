@@ -51,3 +51,40 @@ test('LAFEA plate form: plate with a hole in tension converges and gives Kt ≈ 
   await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
   await expect(page.locator('[data-role="lafea-plate"] [data-plate="holeDiameter"]')).toHaveValue('20');
 });
+
+test('LAFEA plate form: Certify Kt runs a study on the hole-edge peak and names its verdict', async ({ page }) => {
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => localStorage.removeItem('lafea-emp-app/lafea-plate'));
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
+  const form = page.locator('[data-role="lafea-plate"]');
+  await form.locator('summary').click();
+  const kt = form.locator('[data-plate-act="kt"]');
+  await expect(kt).toBeDisabled();
+
+  // A rectangular plate has no Kt study
+  await form.locator('[data-plate="shape"]').selectOption('RECT');
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-result]')).toContainText('Model built');
+  await expect(kt).toBeHidden();
+
+  // A small plate with a hole (100 × 50 mm, d = 20 mm, h = 20 mm): about 30 s in Node.
+  // Its planned 3.75° segment at h = 10 mm does not mesh cleanly, so a nearby angle is used (marked *).
+  await form.locator('[data-plate="shape"]').selectOption('HOLE');
+  await form.locator('[data-plate="length"]').fill('100');
+  await form.locator('[data-plate="height"]').fill('50');
+  await form.locator('[data-plate="meshSize"]').fill('20');
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-result]')).toContainText('Model built');
+  await expect(kt).toBeEnabled();
+  await kt.click();
+  const result = form.locator('[data-plate-kt]');
+  await expect(result.locator('[data-role="kt-levels"] tbody tr')).toHaveCount(3, { timeout: 360000 });
+  await expect(result.locator('[data-role="kt-levels"] tbody tr').nth(1)).toContainText('3.375° *');
+  const verdict = result.locator('[data-role="kt-verdict"]');
+  await expect(verdict).toContainText('convergence study');
+  await expect(verdict).toHaveAttribute('data-kt-status', 'NOT_CERTIFIED');
+  await expect(verdict).toContainText('DIVERGENT');
+  await expect(verdict).toContainText('Reference 3.726');
+  await expect(kt).toBeEnabled();
+});

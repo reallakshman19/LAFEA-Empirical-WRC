@@ -12,7 +12,7 @@ reasons; this one is the working order, with what each step changes, how it is c
 | # | Step | Track | Size | Needs from the owner |
 |---|---|---|---|---|
 | 1 | 7.4: the benchmark page (read-only) — **in review, 2026-12-04** (branch `feat/phase7-4-benchmarks`) | Empirical + FE, read-only | M | Given 2026-12-04 |
-| 2 | 8.1 (PL-09): Kt from the convergence study | LAFEA | S | The go-ahead only |
+| 2 | 8.1 (PL-09): Kt from the convergence study — **in review, 2026-12-04** (branch `feat/phase8-1-kt-study`) | LAFEA | S | Given 2026-12-04 |
 | 3 | 8.2: diagnose the distorted-Q8 finding | LAFEA core | M | The go-ahead only |
 | 4 | 8.3, first shape: plane strain in the plate form | LAFEA | S–M | **Decision 15:** which plate shapes come first (plane strain is proposed first) |
 | 5 | 8.4: direct solve for small shell models | LAFEA core (shell FE) | M | The go-ahead only |
@@ -98,6 +98,12 @@ look at that peak (KI-14). So Kt is not certified by the study itself.
 This spec times out locally even on `main`; run it alone, and rely on CI.
 
 **Done when:** KI-14 is closed on the status page, and no other frozen plate result moves.
+
+**As built (2026-12-04):** a separate "Certify Kt" button rather than a change to the normal solve, and a new
+check (`scripts/lafea-plate-kt-study-check.mjs`, about 5 minutes) rather than extending the plate-form check, so
+neither the normal study nor its frozen results move. The Kt example passes (Kt 3.046, 0.7% from 3.025), but two
+other plates do not, so KI-14 is **eased, not closed**: point readings move about 0.5% between nearby points, and a
+steadier verdict needs an averaged reading at the hole edge. Details: HANDOVER §3.3v.
 
 ---
 

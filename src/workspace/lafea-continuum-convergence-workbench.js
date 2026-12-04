@@ -124,7 +124,11 @@ function executeLevel(store, baseProfile, definition, level, parents) {
   const meshProfile = deriveLafeaContinuumConvergenceMeshProfile(baseProfile, definition, level);
   store.bindAnalysisMeshProfile(meshProfile, STAGE_ID);
   requireStoreHealthy(store.getState(), 'LAFEA3_CONVERGENCE_PROFILE_BIND_REJECTED');
-  const generated = store.generateAnalysisMesh({}, STAGE_ID);
+  // A study may set each level's boundary arc angle (app Phase 8.1); otherwise the producer default.
+  const arcAngle = definition.curvatureToleranceDegreesByLevel?.[level.levelId];
+  const generated = store.generateAnalysisMesh(
+    arcAngle === undefined ? {} : { curvatureToleranceDegrees: arcAngle }, STAGE_ID,
+  );
   if (!generated?.evidence || generated.evidence.qualification !== 'PASS') {
     fail('LAFEA3_CONVERGENCE_MESH_GENERATION_NOT_PASS');
   }

@@ -39,8 +39,13 @@ const STAGE_ID = 'LAFEA.3';
 const PRODUCER_REF = 'LAFEA3-1535/CONTINUUM-CONVERGENCE-STUDY/V1';
 
 export function createLafeaContinuumConvergenceStudyDefinition(value) {
+  // Optional (app Phase 8.1): curvatureToleranceDegreesByLevel, the boundary arc angle each level is
+  // meshed with, so a curved edge refines with h. Absent, every level meshes with the producer default
+  // and the definition (and its hash) is exactly as before.
+  const hasArcAngles = value && typeof value === 'object'
+    && Object.hasOwn(value, 'curvatureToleranceDegreesByLevel');
   exact(value, [
-    'schema', 'studyId', 'probe', 'levels',
+    'schema', 'studyId', 'probe', 'levels', ...(hasArcAngles ? ['curvatureToleranceDegreesByLevel'] : []),
   ], 'LAFEA3_CONVERGENCE_STUDY_REQUEST_KEYS_INVALID');
   if (value.schema !== LAFEA_CONTINUUM_CONVERGENCE_STUDY_REQUEST_SCHEMA) {
     fail('LAFEA3_CONVERGENCE_STUDY_REQUEST_SCHEMA_INVALID');
@@ -77,6 +82,11 @@ export function createLafeaContinuumConvergenceStudyDefinition(value) {
     convergenceDefinitionHash: convergenceDefinition.semanticHash,
     publicationPolicy: LAFEA_CONTINUUM_CONVERGENCE_PUBLICATION_POLICY,
     definitionFrozenBeforeObservations: true,
+    ...(hasArcAngles ? {
+      curvatureToleranceDegreesByLevel: arcAnglesByLevel(
+        value.curvatureToleranceDegreesByLevel, convergenceDefinition.levels,
+      ),
+    } : {}),
   };
   return freeze({
     ...base,
@@ -262,6 +272,21 @@ function requireStudyEvidence(value) {
   }
   return value;
 }
+/** One arc angle (degrees, 0 < a <= 180) per declared level, not increasing as h decreases. */
+function arcAnglesByLevel(value, levels) {
+  exact(value, levels.map((level) => level.levelId), 'LAFEA3_CONVERGENCE_ARC_ANGLE_LEVELS_INVALID');
+  const out = {};
+  let previous = Infinity;
+  for (const level of levels) {
+    const angle = finite(value[level.levelId], 'LAFEA3_CONVERGENCE_ARC_ANGLE_INVALID');
+    if (!(angle > 0 && angle <= 180)) fail('LAFEA3_CONVERGENCE_ARC_ANGLE_INVALID');
+    if (angle > previous) fail('LAFEA3_CONVERGENCE_ARC_ANGLE_NOT_REFINED');
+    out[level.levelId] = angle;
+    previous = angle;
+  }
+  return out;
+}
+
 function exact(value, keys, code) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || JSON.stringify(Object.keys(value).sort()) !== JSON.stringify([...keys].sort())) fail(code);

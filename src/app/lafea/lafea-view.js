@@ -24,8 +24,12 @@ import {
   PLATE_EDGES,
   PLATE_PROBE_QUANTITIES,
   PLATE_SUPPORTS,
+  KT_ARC_DEGREES_AT_H_EQUAL_D,
   buildPlateModel,
+  chooseKtArcAngles,
   normalizePlateInput,
+  plateKtStudyRequest,
+  plateMeshProfile,
   validatePlateInput,
 } from './lafea-plate.js';
 import {
@@ -245,13 +249,24 @@ export function mountLafeaView(host, options = {}) {
       <div class="app-plate__actions">
         <button type="button" data-plate-act="build">Build model</button>
         <button type="button" data-plate-act="solve" disabled>Solve + convergence study</button>
+        <button type="button" data-plate-act="kt" disabled title="Run a convergence study on the peak stress at the hole edge, with the hole edge refined on each mesh">Certify Kt</button>
         <button type="button" data-plate-act="reset">Reset to the Kt example</button>
       </div>
       <ul class="app-plate__errors" data-plate-errors aria-live="polite"></ul>
       <div class="app-plate__result" data-plate-result aria-live="polite"></div>
+      <div class="app-plate__result" data-plate-kt aria-live="polite"></div>
     </form>`;
   const $p = (selector) => plateForm.querySelector(selector);
   const plateSolveButton = $p('[data-plate-act="solve"]');
+  const plateKtButton = $p('[data-plate-act="kt"]');
+  let lastKt = null; // Phase 8.1: the last "Certify Kt" result, or null
+  /** Solve and Certify Kt need a built plate and nothing running; Certify Kt also needs a hole. */
+  function syncPlateButtons() {
+    const ready = loaded?.kind === 'PLATE' && !busy;
+    plateSolveButton.disabled = !ready;
+    plateKtButton.disabled = !ready || loaded.plate.input.shape !== 'HOLE';
+    plateKtButton.hidden = loaded?.kind === 'PLATE' && loaded.plate.input.shape !== 'HOLE';
+  }
 
   /** Put a stored value in a box, shown in the form's units; remember the text to spot an edit. */
   function writeBox(el, kind, stored) {
@@ -328,8 +343,11 @@ export function mountLafeaView(host, options = {}) {
     const errors = validatePlateInput(plateInput);
     showPlateErrors(errors);
     $p('[data-plate-result]').innerHTML = '';
+    $p('[data-plate-kt]').innerHTML = '';
+    lastKt = null;
     if (errors.length) {
-      plateSolveButton.disabled = true;
+      loaded = null;
+      syncPlateButtons();
       return { ok: false, errors };
     }
     try {
@@ -337,7 +355,7 @@ export function mountLafeaView(host, options = {}) {
       const mesh = mountModel(built, built.meshProfile);
       loaded = { kind: 'PLATE', meshProfile: built.meshProfile, convergenceRequest: built.convergenceRequest, plate: built };
       solveButton.disabled = true; // the example's solve button is for the example
-      plateSolveButton.disabled = false;
+      syncPlateButtons();
       const p = built.input;
       const u = unitSystem(p);
       const shape = p.shape === 'HOLE'
@@ -348,7 +366,7 @@ export function mountLafeaView(host, options = {}) {
       return { ok: true, elements: mesh.elements.length, probe: built.probe };
     } catch (error) {
       loaded = null;
-      plateSolveButton.disabled = true;
+      syncPlateButtons();
       const reasons = error?.reasons ?? [`Could not build the model: ${error?.code ?? error?.message ?? error}`];
       showPlateErrors(reasons);
       setStatus(reasons[0], 'bad');
@@ -359,7 +377,7 @@ export function mountLafeaView(host, options = {}) {
   async function solvePlate() {
     if (loaded?.kind !== 'PLATE' || busy) return null;
     busy = true;
-    plateSolveButton.disabled = true;
+    syncPlateButtons();
     const started = Date.now();
     const resultSlot = $p('[data-plate-result]');
     resultSlot.innerHTML = '<p>Solving and running the 3-level convergence study… The page may not respond until it finishes.</p>';
@@ -414,7 +432,7 @@ export function mountLafeaView(host, options = {}) {
           ${esc(describeProbe(built))}. Took ${fmt(summary.seconds, 0)} s.${esc(oscillatoryNote)}</p>
         ${kt !== null ? `<p class="app-plate__kt"><b>Kt = σmax / σnominal = ${S(peakFine)} / ${S(built.nominalStress)} ${u.stress} = ${fmt(kt, 3)}</b>
           ${ref ? ` · reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)} (finite-width plate in tension, gross section; 3.0 for an infinite plate), so FE is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' · no reference value: the loading is not uniaxial tension.'}</p>
-          <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. The hole edge is meshed by its curvature (15° segments) on every level, so the peak is read on each mesh rather than put through the convergence study, which checks the displacement.</p>` : ''}`;
+          <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. This study meshes the hole edge in 15° segments on every level, so it checks the displacement, not the peak; "Certify Kt" runs a study on the peak itself.</p>` : ''}`;
       lastPlate = { input: normalizePlateInput(built.input), summary };
       setStatus(`Plate: convergence ${passed ? 'passed' : 'not passed'} (${summary.classification}). `
         + `${quantity.label} at the result point: ${valueText(fine)} ${shownUnit}${kt !== null ? `; Kt = ${fmt(kt, 3)}` : ''}. `
@@ -427,7 +445,87 @@ export function mountLafeaView(host, options = {}) {
       return null;
     } finally {
       busy = false;
-      plateSolveButton.disabled = loaded?.kind !== 'PLATE';
+      syncPlateButtons();
+    }
+  }
+
+  /**
+   * Phase 8.1 (PL-09): a convergence study on the peak stress at the hole edge. Its levels start no larger
+   * than the hole and refine the hole edge with h (lafea-plate.js, plateKtLevels), so the study checks the
+   * point Kt is read from. The verdict is shown as the study gives it: Kt is certified only when it passes.
+   */
+  async function certifyKt() {
+    if (loaded?.kind !== 'PLATE' || busy) return null;
+    const built = loaded.plate;
+    const slot = $p('[data-plate-kt]');
+    if (!built.ktStudyRequest) {
+      const text = built.ktStudyRefusals.join(' ');
+      slot.innerHTML = `<p class="app-plate__bad">${esc(text)}</p>`;
+      setStatus(text, 'bad');
+      return null;
+    }
+    busy = true;
+    syncPlateButtons();
+    const started = Date.now();
+    slot.innerHTML = '<p>Running the Kt study: three meshes, the hole edge finer on each… This can take a few minutes, and the page may not respond until it finishes.</p>';
+    setStatus('Running the Kt study at the hole edge…');
+    await nextPaint();
+    try {
+      // Mesh each level once (no solve) and keep a hole-edge angle whose mesh passes the quality check.
+      const chosen = chooseKtArcAngles(built.input, (h, arcDegrees) => {
+        controller.bindAnalysisMeshProfile(plateMeshProfile(h));
+        return controller.generateAnalysisMesh({ curvatureToleranceDegrees: arcDegrees })?.evidence?.qualification === 'PASS';
+      });
+      // The study starts from the model's own mesh profile (the step above, or a previous study, left another bound).
+      controller.bindAnalysisMeshProfile(loaded.meshProfile);
+      controller.generateAnalysisMesh();
+      if (chosen.refusal) throw Object.assign(new Error(chosen.refusal), { plain: true });
+      const study = controller.runContinuumConvergenceStudy(plateKtStudyRequest(built.input, 'plate-kt-peak', chosen.levels));
+      const u = unitSystem(built.input);
+      const L = (mm) => lengthText(mm, 2, u);
+      const S = (mpa) => stressText(mpa, 2, u);
+      const levels = study.study.levels.map((level, i) => ({
+        h: level.h,
+        arcDegrees: chosen.levels[i].arcDegrees,
+        adjusted: chosen.levels[i].arcDegrees !== chosen.levels[i].plannedArcDegrees,
+        peak: level.authoritativeValue,
+        kt: level.authoritativeValue / built.nominalStress,
+      }));
+      const fine = levels.at(-1);
+      const ref = built.referenceKt;
+      const certified = study.status === 'CURRENT_PASS';
+      const adjusted = levels.filter((l) => l.adjusted).length;
+      const summary = {
+        status: study.status,
+        classification: study.projection?.classification ?? null,
+        certified,
+        levels,
+        kt: fine.kt,
+        nominalStress: built.nominalStress,
+        referenceKt: ref ? ref.ktGross : null,
+        ktDifferencePercent: ref ? (fine.kt - ref.ktGross) / ref.ktGross * 100 : null,
+        seconds: (Date.now() - started) / 1000,
+      };
+      const verdict = certified
+        ? `<b>Kt = ${fmt(fine.kt, 3)}, certified by the convergence study</b> (${esc(summary.classification)}): the peak stress at the hole edge settles as the mesh is refined.`
+        : `<b>Kt not certified: the convergence study did not pass</b> (${esc(summary.classification ?? '—')}). The peak went up and down between meshes, so no Kt is certified; the values above are what each mesh gave. A stress read at one point moves by about 0.5% with small mesh changes, which can hide the trend; an averaged reading is planned.`;
+      slot.innerHTML = `
+        <table class="app-plate__levels" data-role="kt-levels"><thead><tr><th>Mesh size h</th><th>Hole-edge segment</th><th>σmax (${u.stress})</th><th>Kt</th></tr></thead>
+          <tbody>${levels.map((l) => `<tr><td>${L(l.h)} ${u.length}</td><td>${fmt(l.arcDegrees, 3)}°${l.adjusted ? ' *' : ''}</td><td>${S(l.peak)}</td><td>${fmt(l.kt, 3)}</td></tr>`).join('')}</tbody></table>
+        <p class="app-plate__kt" data-role="kt-verdict" data-kt-status="${certified ? 'CERTIFIED' : 'NOT_CERTIFIED'}">${verdict}
+          ${ref ? ` Reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)}; the finest mesh is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' No reference value: the loading is not uniaxial tension.'}</p>
+        <p class="app-plate__note">The study reads the maximum principal stress just inside the hole edge, 90° from the load, on three meshes. Its coarsest mesh is no larger than the hole, and each mesh cuts the hole edge into finer segments${adjusted ? ` (* segment adjusted from the planned ${KT_ARC_DEGREES_AT_H_EQUAL_D}° × h / d so the mesh passes its quality check)` : ''}. Took ${fmt(summary.seconds, 0)} s. The workbench now holds this study, so its results follow this verdict.</p>`;
+      lastKt = { input: normalizePlateInput(built.input), summary };
+      setStatus(certified ? `Kt = ${fmt(fine.kt, 3)}, certified by the convergence study.` : `Kt not certified: the study did not pass (${summary.classification}).`, certified ? 'ok' : 'warn');
+      return summary;
+    } catch (error) {
+      const text = error?.plain ? error.message : `The Kt study failed: ${error?.code ?? error?.message ?? error}`;
+      slot.innerHTML = `<p class="app-plate__bad">${esc(text)}</p>`;
+      setStatus(text, 'bad');
+      return null;
+    } finally {
+      busy = false;
+      syncPlateButtons();
     }
   }
 
@@ -458,6 +556,7 @@ export function mountLafeaView(host, options = {}) {
     const act = event.target.closest('[data-plate-act]')?.dataset.plateAct;
     if (act === 'build') loadPlate();
     if (act === 'solve') solvePlate();
+    if (act === 'kt') certifyKt();
     if (act === 'reset') {
       // The Kt example, in the units the form is showing.
       plateInput = normalizePlateInput({ ...PLATE_DEFAULTS, units: plateInput.units });
@@ -469,7 +568,7 @@ export function mountLafeaView(host, options = {}) {
 
   bar.addEventListener('click', (event) => {
     const action = event.target.closest('[data-lafea-example]')?.dataset.lafeaExample;
-    if (action === 'load') { loadExample(); plateSolveButton.disabled = true; }
+    if (action === 'load') { loadExample(); syncPlateButtons(); }
     if (action === 'solve') solveExample();
   });
 
@@ -479,13 +578,18 @@ export function mountLafeaView(host, options = {}) {
     solveExample,
     loadPlate,
     solvePlate,
+    certifyKt,
+    /** Phase 8.1: the last "Certify Kt" result, { input, summary }, or null. */
+    getKtResult: () => (lastKt ? JSON.parse(JSON.stringify(lastKt)) : null),
     getPlateInput: () => normalizePlateInput(plateInput),
     /** Phase 6: replace the plate inputs without building a model (null: the default Kt example). */
     setPlateInput(raw) {
       plateInput = normalizePlateInput(raw ?? { ...PLATE_DEFAULTS, units: plateInput.units });
       writePlateForm(); savePlateInput(plateInput); showPlateErrors([]); syncPlateVisibility();
       $p('[data-plate-result]').innerHTML = '';
+      $p('[data-plate-kt]').innerHTML = '';
       lastPlate = null;
+      lastKt = null;
       return normalizePlateInput(plateInput);
     },
     /** Phase 6: the last solved plate, { input, summary }, or null. */

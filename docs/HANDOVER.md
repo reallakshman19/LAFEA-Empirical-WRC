@@ -557,6 +557,52 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   - `e2e/app-status.spec.js` (3 tests): the section and its five cards, each check "runs in CI", the "measured
     once" lists; the tab still loads without the LAFEA workbench.
 
+### 3.3v Phase 8.1 (PL-09): "Certify Kt", a study on the hole-edge peak
+
+- **What:** a "Certify Kt" button in the plate form (plates with a hole). It runs a convergence study on the
+  peak point at the hole edge (`platePeakPoint`, max principal stress 0.2% of the radius inside the edge, 1.3° off
+  the crown) and shows h, the hole-edge segment, σmax and Kt per mesh. The verdict line says "certified" only when
+  the study passes (`data-kt-status` CERTIFIED / NOT_CERTIFIED). The normal "Solve + convergence study" is
+  unchanged; after a Kt study the workbench holds the Kt study, so its results follow that verdict.
+- **The levels** (`plateKtLevels` in `lafea-plate.js`): coarsest h = min(mesh size, d), then h/2, h/4. The hole
+  edge is cut at 7.5° × h / d (at most 15°) on each level, so it refines with h. Both from the trial of
+  2026-12-04: at h = 40 on a 20 mm hole the reading moved 2% between nearby points and went down then up; from
+  h = d down it rises steadily, and with a fixed 15° edge the sequence oscillated.
+- **Arc angles that mesh** (`chooseKtArcAngles`, `KT_ARC_TRIALS`): the app's mesher grades only two layers from
+  the hole edge to the h lattice, and on 7 of 13 plates tried one level left a poor element where they meet
+  (e.g. 11.0° against the 11.5° limit). Before the study, each level is meshed once (no solve, a few seconds) and
+  keeps its planned angle if that mesh passes; otherwise the first of 1, 0.9, 1.1, 0.8, 1.2, 1.3, 1.4, 1.5 × the
+  planned angle that does (all 7 passed by 1.3×). 0.8–1.5× keeps each level finer than the one before. An
+  adjusted angle is marked * in the table. With none, a plain reason.
+- **Size limit:** `MAX_KT_FINE_ELEMENTS` = 8000 estimated on the finest level (the Kt example: about 7300
+  estimated, 8316 actual, about 3–4 minutes in Node).
+- **Upstream change (recorded here as the rules ask):** `src/workspace/lafea-continuum-convergence-study.js`
+  accepts an optional `curvatureToleranceDegreesByLevel` in the study request (one angle per declared level,
+  0 < a ≤ 180, not increasing as h falls; `LAFEA3_CONVERGENCE_ARC_ANGLE_*` codes), and
+  `lafea-continuum-convergence-workbench.js` passes each level's angle to the mesher. **Why:** the study meshed
+  every level with the producer's default 15°, so the hole edge did not refine with h and a stress point there
+  could not converge. Without the field a definition and its hash are exactly as before (checked against
+  `main`), so no other study moves.
+- **What it gives today** (Node, frozen in the check):
+
+  | Plate | Levels (mm) | Kt per level | Study | Reference |
+  |---|---|---|---|---|
+  | Kt example, 400 × 200, d 20 | 20 / 10 / 5 | 3.0018 / 3.0387 / 3.0463 | PASS, MONOTONIC_CONVERGING | 3.0245 (+0.7%) |
+  | same, d 40 | 40 / 20 / 10 | 3.1425 / 3.1541 / 3.1471 | not passed, OSCILLATORY | 3.1352 |
+  | 100 × 50, d 20 (middle level 3.375°) | 20 / 10 / 5 | 3.6838 / 3.7069 / 3.7358 | not passed, DIVERGENT | 3.7261 (+0.3%) |
+
+  The pass on the Kt example is narrow: its last change (0.25%) is below the point-reading noise found in the
+  trial (about 0.5% between nearby points). A steadier verdict needs an averaged or recovered stress reading at
+  the hole edge, which the probe contract does not offer today (`PHYSICAL_POINT_DIRECT` only). That is the next
+  step for KI-14, which is "eased", not closed.
+- **Checks:**
+  - new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes; `run-all-checks` gives it 600 s): levels,
+    refusals, the contract (hash unchanged without the field; bad angle sets refused), the arc-angle rule, and
+    the three plates above (verdict and Kt ±0.1%).
+  - `e2e/lafea-plate.spec.js`: a second test: no Kt button on a rectangle; on the 100 × 50 plate the table has
+    three rows, the adjusted angle is marked, and the verdict names the study (NOT_CERTIFIED, DIVERGENT).
+  - `scripts/wrc-app-status-content-check.mjs`: PL-09 done, KI-14 eased, the decision, the Today row.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

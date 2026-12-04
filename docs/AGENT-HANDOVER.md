@@ -81,6 +81,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/project/*` | Phase 6: the project file (`project-file.js`, pure), the Project menu (`project-actions.js`), the combined report and the CSV export (loaded on first use), and the plate's storage (`plate-store.js`). |
 | `src/app/status/*` | Status page data and panel. `benchmarks.js` (Phase 7.4): the Benchmarks cards, pure and import-free; every number is re-derived by `scripts/wrc-benchmark-page-check.mjs`. |
 | `scripts/*-check.mjs` (those starting `wrc-`, and the `lafea-` ones listed in `ci.yml`'s lint step) | This app's checks. |
+| `scripts/lafea-plate-kt-study-check.mjs` | Phase 8.1 (PL-09): "Certify Kt", the study on the hole-edge peak; three plates' verdicts frozen. About 5 minutes. The per-level arc angle it uses is an optional field in the upstream study request (HANDOVER §3.3v). |
 | `e2e/wrc-*.spec.js`, `e2e/lafea-example|plate|workbench-ui.spec.js`, `e2e/app-*.spec.js` | This app's browser tests (all in CI's e2e job). |
 
 **Upstream code changed here, with reasons recorded:**
@@ -163,7 +164,8 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
   writes a BOM.
 - **PowerShell traps:** `R` is an alias for Invoke-History; quote comma lists (`--json 'state,mergeCommit'`);
   there are no `&&` or `||` chains in 5.1.
-- **python3:** not on PATH, so the 2 B01 route checks show as SKIPPED locally. CI has python3.
+- **python3:** now on PATH locally (3.14, seen 2026-12-04), so the 2 B01 route checks run, and on this machine
+  they hit the 180 s limit and show as TIMEOUT. They pass in CI.
 - **Playwright:** no bundled Chromium. Set `$env:PLAYWRIGHT_BROWSER_CHANNEL='chrome'` and
   `$env:PLAYWRIGHT_SERVER_PORT='5199'`, because another project's dev server may hold 5173 and would be silently
   reused. Use `--workers=2`, and **run `e2e/lafea-plate.spec.js` alone**: it takes about a minute and can time
