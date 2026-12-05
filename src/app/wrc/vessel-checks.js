@@ -12,7 +12,7 @@
  *
  * Reads the cases and never changes them. Lengths in mm.
  */
-import { calculateWrc537Cases, deriveWrcGeometry } from './wrc-calc.js';
+import { calculateWrc537Cases, deriveWrcGeometry, isSphereShell } from './wrc-calc.js';
 import { sketchGeometry } from './vessel-sketch.js';
 import { unitSystem } from './wrc-units.js';
 import { attachmentMethod } from './vessel-methods.js';
@@ -64,8 +64,10 @@ export function edgeGap(a, b, Rm) {
  */
 export function vesselChecks(cases, batches = cases.map((c) => calculateWrc537Cases(c))) {
   const n = cases.length;
-  const rule = n ? spacingLimit(cases[0]) : null;
-  const feet = cases.map(footprint);
+  // Step E1: attachments on a sphere or head have no position on the layout, so their spacing is not checked.
+  const sphere = n > 0 && isSphereShell(cases[0]);
+  const rule = n && !sphere ? spacingLimit(cases[0]) : null;
+  const feet = cases.map((c) => (sphere ? null : footprint(c)));
   const pairs = [];
   if (rule) {
     for (let a = 0; a < n; a += 1) {
@@ -88,8 +90,8 @@ export function vesselChecks(cases, batches = cases.map((c) => calculateWrc537Ca
     if (blocked[i].length) return methods[i].kind === 'FE_ONLY' ? 'fe' : 'bad';
     return close.some((p) => p.a === i || p.b === i) ? 'close' : null;
   });
-  const unplaced = n > 1 ? feet.map((f, i) => (f ? null : i)).filter((i) => i !== null) : [];
-  return { rule, pairs, close, nearest, unplaced, blocked, flags, methods };
+  const unplaced = n > 1 && !sphere ? feet.map((f, i) => (f ? null : i)).filter((i) => i !== null) : [];
+  return { rule, pairs, close, nearest, unplaced, blocked, flags, methods, sphere };
 }
 
 /** A length for these messages: whole mm in SI, 0.1 in in US. */

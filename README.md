@@ -324,6 +324,11 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
 - **Plane strain (Phase 8.3):** the plate form's "Analysis" choice: plane stress (thin plate, σz = 0) or plane
   strain (thick or long body, εz = 0), which also shows σz = ν(σx + σy). Plane strain needs ν below 0.45. Older
   plates open as plane stress. `scripts/lafea-plate-plane-strain-check.mjs` checks it against the closed form.
+- **Spheres and heads (step E1):** the WRC calculator's "Shell" choice adds spheres, hemispherical and ellipsoidal
+  heads, and the crown of torispherical heads, from WRC 537 section 3: rigid charts SR-2/SR-3 for solid
+  attachments and square lugs, nozzle charts SP/SM-1 to 10 for nozzles (interpolated between charts, labelled as
+  judgement). Each curve is read only over the range it is plotted. `scripts/wrc-sphere-check.mjs` checks it against
+  an independent hand sheet.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

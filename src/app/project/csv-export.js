@@ -74,7 +74,9 @@ export function stressesCsv(vessel) {
   const check = checkVessel(vessel);
   const u = unitSystem(check.rows[0]?.input);
   const s = (mpa) => num('stress', mpa, u);
-  const header = ['Attachment', 'Load case', 'Location', 'Point', `Circumferential (${u.stress})`, `Longitudinal (${u.stress})`,
+  // Step E1: on a sphere or head the two directions are tangential (σy, in the circumferential column) and radial (σx).
+  const sphere = Boolean(check.rows[0]?.input?.shellType) && check.rows[0].input.shellType !== 'CYLINDER';
+  const header = ['Attachment', 'Load case', 'Location', 'Point', sphere ? `Tangential sy (${u.stress})` : `Circumferential (${u.stress})`, sphere ? `Radial sx (${u.stress})` : `Longitudinal (${u.stress})`,
     `Shear (${u.stress})`, `Membrane SI PL (${u.stress})`, `Total SI (${u.stress})`, 'Note'];
   const rows = [];
   for (const row of check.rows) {

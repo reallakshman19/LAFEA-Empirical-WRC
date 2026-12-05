@@ -14,8 +14,13 @@ reasons; this one is the working order, with what each step changes, how it is c
 | 1 | 7.4: the benchmark page (read-only) — **merged, PR #40** | Empirical + FE, read-only | M | Given 2026-12-04 |
 | 2 | 8.1 (PL-09): Kt from the convergence study — **merged, PR #41** | LAFEA | S | Given 2026-12-04 |
 | 3 | 8.2: diagnose the distorted-Q8 finding — **merged, PR #42** | LAFEA core | M | Given 2026-12-05 |
-| 4 | 8.3, first shape: plane strain in the plate form — **in review, 2026-12-05** (branch `feat/phase8-3-plane-strain`) | LAFEA | S–M | Decision 15 given 2026-12-05 (plane strain first) |
+| 4 | 8.3, first shape: plane strain in the plate form — **merged, PR #43** | LAFEA | S–M | Decision 15 given 2026-12-05 (plane strain first) |
 | 5 | 8.4: direct solve for small shell models | LAFEA core (shell FE) | M | The go-ahead only |
+
+**Empirical track (decision 16, 2026-12-05):** the owner asked that the WRC module lean on the bulletin, not on
+FE. E1, spheres and heads from WRC 537 section 3, is **in review** (branch `feat/e1-wrc537-spheres`; HANDOVER §3.3y).
+Then, each on its own go-ahead: E2 Lamé pressure, E3 Kn/Kb from Appendix B, E4 allowables by load type, E5 an
+optional "last point of the curve" mode. Step 5 (8.4) waits behind them unless the owner says otherwise.
 
 **The rules for all five:**
 - **FE and empirical stay apart.** Steps 2–5 are LAFEA or FE only, and change no WRC 537 number. Step 1 only

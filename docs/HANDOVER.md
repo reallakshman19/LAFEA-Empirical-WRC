@@ -680,6 +680,43 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     remembered after a reload.
   - `scripts/wrc-app-status-content-check.mjs`: KI-12 eased, decision 15, the Today row.
 
+### 3.3y Step E1 (decision 16): spherical shells and heads, WRC 537 section 3
+
+- **Why:** the owner asked (2026-12-05) that the empirical module lean on the bulletin, not on FE. Steps E1–E5:
+  E1 spheres and heads; E2 Lamé pressure; E3 Kn/Kb from Appendix B; E4 allowables by load type; E5 an optional
+  "last point of the curve" mode. Each on its own go-ahead.
+- **Shells:** a "Shell" choice in the form: cylinder (as before), sphere or hemispherical head, ellipsoidal head
+  (§3.5.3: the spherical method with the mean radius at the attachment) and torispherical head (the crown read as a
+  sphere: common practice, labelled). Heads take the inside radius of curvature at the attachment.
+- **Data:** `scripts/emp1-wrc537-spherical-extract.py` (run locally on the licensed PDF; the PDF is never committed)
+  writes `src/core/emp1/emp1-wrc537-spherical-data.generated.js`: the curve-fit coefficients of SR-1..3, SP-1..10
+  and SM-1..10, and each curve's plotted U range, read from the figure drawing. A fit is used only inside its
+  range (past it some fits go negative). Each column is matched to its plotted curve (median log10 error 0.0045 or
+  less on the main curves).
+- **Core:** `src/core/emp1/emp1-wrc537-spherical.js`: chart selection (rigid SR-2/SR-3; nozzle SP/SM by γ = rm/t and
+  τ = T/t, interpolated in γ then τ between charts), the curve reading, and Tables 1–3 (signs, eight points,
+  membrane Kn·N/T, bending 6·Kb·M/T², shear V/(π·r0·T) or V/(4·c1·T), torsion MT/(2π·r0²·T)).
+- **Calculator:** `src/app/wrc/wrc-sphere-calc.js` (`calculateWrc537Sphere`), called by `calculateWrc537` when the
+  shell is not a cylinder. Same result shape as the cylinder. Solid trunnions, square lugs and pad edges use the
+  rigid charts; nozzles and pipe trunnions the nozzle charts. Refused, with the reason: non-square lugs, torsion on
+  a square, γ or τ outside the nozzle charts, U past a needed curve (the fix gives the size range), loads in global
+  axes. Pressure adds p·Rm/2T (labelled; §3.3.5 leaves it out). Notes: Figure A-1 limits (Dm/T ≥ 20, d/Dm ≤ 1/3,
+  the thick-shell line Dm/T = 4 + 16·1.82·U), §3.5.1 (shell only), the head notes, and the interpolation spread.
+- **Panel and reports:** loads relabelled P, V2, V1, M1, M2, MT with the Table 1 signs; derived chips U, γ, τ, Dm/T;
+  table σx radial / σy tangential. The sketch, layout, stress map, 3-D preview and FE cross-check are hidden for a
+  sphere (they model a cylinder). The report has a section 3 method line, sphere geometry, the curve values read
+  (figure, weight, value) and its own limitations; the vessel report says there is no layout; the CSV names the
+  columns tangential and radial.
+- **Judgement, declared on the page:** interpolation between nozzle charts (with the single-chart spread); the pad
+  edge on the rigid charts; the torispherical crown. Not used: the dashed "maximum" curves of §3.5.2.
+- **Checks:** new `scripts/wrc-sphere-check.mjs` (the data against the transcription, signs against Table 1, an
+  independent hand sheet against the app at 8 of 8 points to 1e-9, frozen values: nozzle Au 47.746652 MPa, head
+  trunnion Au 151.739005 MPa, every refusal, the cylinder γ = 5 case unchanged); `e2e/wrc-sphere.spec.js`;
+  `scripts/emp1-wrc537-spherical-method-source-check.mjs` (v1 record frozen, new v2 record
+  `validation/emp1/wrc537-2013/spherical-method-source-qualification-v2.json`); the status check (KI-03 eased,
+  decision 16, the sphere benchmark asked for).
+- **Open:** no licensed-program benchmark for a sphere yet (the bulletin has no worked section 3 example).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -1,0 +1,57 @@
+{
+  "schema": "emp1-wrc537-spherical-method-source-qualification/v2",
+  "supersedes": "validation/emp1/wrc537-2013/spherical-method-source-qualification-v1.json",
+  "status": "PRIMARY_EXTRACTED_WRC_CALCULATOR_SCREENING",
+  "decision": "Step E1, approved by the owner on 2026-12-05: spherical shells and heads in the WRC calculator, from WRC 537 section 3 read directly from the licensed PDF.",
+  "scope": {
+    "calculator": "src/app/wrc (WRC 537 calculator tab): spheres, hemispherical heads, ellipsoidal heads (section 3.5.3) and the crown of torispherical heads (common practice, labelled)",
+    "emp1FullWorkflow": "not registered: the EMP.1 advanced workflow stays cylinder-only"
+  },
+  "engineeringAuthority": false,
+  "productionAuthority": false,
+  "fullMethodAuthority": false,
+  "source": {
+    "rawPdfSha256": "698fcdc3e676e3bc6bbf710bc28ea8b666ac9511a81a0067a5d01088ae4c27b2",
+    "committed": false,
+    "primaryPageInspection": "RUN_LOCALLY_FROM_THE_LICENSED_PDF",
+    "extractor": "scripts/emp1-wrc537-spherical-extract.py",
+    "generatedData": "src/core/emp1/emp1-wrc537-spherical-data.generated.js",
+    "pages": {
+      "parametersAndScope": "section 3.2 (equations 2 to 4), section 3.5",
+      "loadSignsTable1": "printed page 9 (PDF page 21)",
+      "stressEquationsTables2and3": "printed page 12 (PDF page 24)",
+      "chartList": "printed page 21 (PDF page 33)",
+      "applicabilityFigureA1": "Appendix A.2"
+    }
+  },
+  "closures": {
+    "EXACT_SPHERICAL_GEOMETRY_DEFINITIONS": { "state": "CLOSED", "basis": "Rm mean shell radius, T shell thickness, r0 attachment outside radius (section 3.2.1); a head uses the mean radius at the attachment (section 3.5.3)" },
+    "THICKNESS_BASIS": { "state": "CLOSED_WITH_DECLARED_JUDGEMENT", "basis": "corroded T; with a pad, T + pad thickness at the attachment and T alone at the pad edge (two-location method, common practice)" },
+    "HOST_AND_ATTACHMENT_CONFIGURATION_SCOPE": { "state": "CLOSED", "basis": "round rigid (SR-2, SR-3), round hollow (SP-1..10, SM-1..10), square rigid (equation 3); non-square attachments are refused" },
+    "ALL_PARAMETER_EQUATIONS_AND_DOMAINS": { "state": "CLOSED", "basis": "U = r0/sqrt(Rm*T) (eq. 2), U = 0.875*c1/sqrt(Rm*T) (eq. 3), gamma = rm/t and tau = T/t (eq. 4); domain of each curve = its plotted U range, read from the figure drawing; nozzle grid gamma 5, 15, 50 with the printed tau values" },
+    "LOAD_AXES_SIGNS_AND_REFERENCE_POINT": { "state": "CLOSED", "basis": "Table 1, checked against the rendered page" },
+    "GOVERNING_EQUATIONS_BY_LOAD_COMPONENT": { "state": "CLOSED", "basis": "Tables 2 and 3: membrane Kn*N/T, bending 6*Kb*M/T^2, shear V/(pi*r0*T) or V/(4*c1*T), torsion MT/(2*pi*r0^2*T)" },
+    "COMPLETE_CURVE_TABLE_COEFFICIENT_INVENTORY": { "state": "CLOSED", "basis": "23 figures, 1290 printed coefficients; each column matched to its plotted curve (median log10 error 0.0045 or less on the main curves)" },
+    "INTERPOLATION_AND_EXTRAPOLATION_POLICY": { "state": "CLOSED_WITH_DECLARED_JUDGEMENT", "basis": "WRC 537 gives no rule. Between nozzle charts: interpolated in gamma then tau, labelled judgement, with the spread of the single-chart readings shown. No extrapolation past a curve's plotted U range or outside the nozzle grid: refused." },
+    "STRESS_COMPONENTS_SURFACES_AND_RECOVERY_LOCATIONS": { "state": "CLOSED", "basis": "sigma x radial, sigma y tangential, shear; points A, B on axis 2-2 and C, D on axis 1-1, outside (u) and inside (l)" },
+    "SUPERPOSITION_AND_SIGN_RECONSTRUCTION": { "state": "CLOSED", "basis": "Table 1 sign columns" },
+    "PRESSURE_AND_PRESSURE_THRUST_BOUNDARY": { "state": "CLOSED_WITH_DECLARED_JUDGEMENT", "basis": "section 3.3.5 leaves pressure out; the calculator adds the thin-sphere membrane stress p*Rm/(2T) and says so" },
+    "HOST_SHELL_VS_ATTACHMENT_STRESS_BOUNDARY": { "state": "CLOSED", "basis": "section 3.5.1: shell stress only; the nozzle wall is not checked" },
+    "APPENDIX_B_SCF_APPLICABILITY": { "state": "DEFERRED", "basis": "Kn and Kb are entered by the user; computing them from Appendix B is step E3" },
+    "PRIMARY_REFERENCE_NUMERICAL_EXAMPLE": { "state": "OPEN_NO_PRIMARY_EXAMPLE", "basis": "the bulletin has no worked section 3 example; Table A-2 gives ratios on the older curves and cannot be reproduced. Checked instead by an independent hand sheet in scripts/wrc-sphere-check.mjs. A licensed-program benchmark would close this." }
+  },
+  "prohibitions": [
+    "NO_CYLINDRICAL_GAMMA_OR_BETA_REUSE",
+    "NO_CYLINDRICAL_TABLE5_CURVE_REUSE",
+    "NO_CYLINDRICAL_ORACLE_OR_QUALIFICATION_HASH_REUSE",
+    "NO_EXTRAPOLATION_PAST_A_PLOTTED_CURVE",
+    "NO_EMP1_FULL_WORKFLOW_ROUTE",
+    "NO_GLOBAL_EMP1C_CODE_OR_RELEASE_AUTHORITY"
+  ],
+  "authorization": {
+    "sphericalHandcalcAllowed": true,
+    "sphericalCalculatorImplementationAllowed": true,
+    "sphericalRouteRegistrationAllowed": false,
+    "requiredNextGate": "LICENSED_PROGRAM_BENCHMARK_FOR_A_SPHERE_NOZZLE"
+  }
+}

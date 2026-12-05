@@ -6,7 +6,7 @@
  * single-attachment report gives it. Each attachment is still checked on its own: WRC 537 does not cover two
  * attachments close together, so nothing is combined. The report reads the vessel and never changes it.
  */
-import { WRC_BENDING_CLASS, deriveWrcGeometry, fmt, isRectangular, isTrunnion } from './wrc-calc.js';
+import { WRC_BENDING_CLASS, WRC_SHELL_TYPES, deriveWrcGeometry, fmt, isHeadShell, isRectangular, isSphereShell, isTrunnion } from './wrc-calc.js';
 import { checkVessel } from './vessel-model.js';
 import { gapLabel, ruleText, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { buildUnrolledHtml, unrolledLayout } from './vessel-unrolled.js';
@@ -91,14 +91,18 @@ export function vesselReportContent(vessel, { generatedAt = new Date(), appVersi
   const n = cases.length;
   const allowable = Number(first.allowableS) > 0;
   const title = first.title || 'Vessel';
+  const sphere = isSphereShell(first); // Step E1: a sphere or head has no layout drawing or stress map.
 
   // 1. The shell.
   const shell = `<h2>1. Shell</h2>
 <table>
 <tr><th>Item</th><th>Symbol</th><th class="n">Value</th><th>Unit</th></tr>
-<tr><td>Outside diameter / nominal thickness / corrosion allowance</td><td>D<sub>o</sub> / t<sub>n</sub> / CA</td><td class="n">${L(g.OD, 2)} / ${L(g.tn, 2)} / ${L(g.ca, 2)}</td><td>${u.length}</td></tr>
+${sphere ? `<tr><td>Shell</td><td>—</td><td class="n">${esc(WRC_SHELL_TYPES[first.shellType])}</td><td>—</td></tr>
+<tr><td>${isHeadShell(first) ? 'Inside radius of curvature at the attachments' : 'Outside diameter'} / nominal thickness / corrosion allowance</td><td>${isHeadShell(first) ? 'R<sub>i</sub>' : 'D<sub>o</sub>'} / t<sub>n</sub> / CA</td><td class="n">${isHeadShell(first) ? L(Number(first.headInsideRadius), 2) : L(g.OD, 2)} / ${L(g.tn, 2)} / ${L(g.ca, 2)}</td><td>${u.length}</td></tr>
+<tr><td>Corroded thickness / mean radius</td><td>T / R<sub>m</sub></td><td class="n">${L(g.T, 3)} / ${L(g.Rm, 3)}</td><td>${u.length}</td></tr>`
+    : `<tr><td>Outside diameter / nominal thickness / corrosion allowance</td><td>D<sub>o</sub> / t<sub>n</sub> / CA</td><td class="n">${L(g.OD, 2)} / ${L(g.tn, 2)} / ${L(g.ca, 2)}</td><td>${u.length}</td></tr>
 <tr><td>Corroded thickness / mean radius / γ = R<sub>m</sub>/T</td><td>T / R<sub>m</sub> / γ</td><td class="n">${L(g.T, 3)} / ${L(g.Rm, 3)} / ${fmt(g.gamma, 3)}</td><td>${u.length} / ${u.length} / —</td></tr>
-<tr><td>Cylinder length between heads or stiffeners</td><td>L</td><td class="n">${Number(first.cylinderLength) > 0 ? L(Number(first.cylinderLength), 0) : 'not given'}</td><td>${u.length}</td></tr>
+<tr><td>Cylinder length between heads or stiffeners</td><td>L</td><td class="n">${Number(first.cylinderLength) > 0 ? L(Number(first.cylinderLength), 0) : 'not given'}</td><td>${u.length}</td></tr>`}
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(first.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(first.allowableS), 2)} / ${Number(first.allowableSps) > 0 ? S(Number(first.allowableSps), 2) : `${S(3 * Number(first.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[first.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : '<tr><td colspan="4">No allowable stress entered: stresses only, no code check.</td></tr>'}
@@ -128,9 +132,9 @@ ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</
   const calculated = check.rows.filter((r) => r.batch.allCalculated).length;
   const failing = check.rows.filter((r) => r.batch.codeCheck && !r.batch.codeCheck.pass).map((r) => esc(nameOf(r.input, r.index)));
   // The layout and its estimated stress map (stage B3), whose overlapping zones (stage B4) join the checks.
-  const plan = unrolledLayout(cases);
-  const map = stressMap(cases, check.rows.map((r) => r.batch), plan);
-  const messages = [...vesselMessages(cases, checks), ...overlapMessages(cases, map)];
+  const plan = sphere ? null : unrolledLayout(cases);
+  const map = sphere ? null : stressMap(cases, check.rows.map((r) => r.batch), plan);
+  const messages = [...vesselMessages(cases, checks), ...(sphere ? [] : overlapMessages(cases, map))];
   const summary = `<h2>2. Summary of the attachments</h2>
 <table data-role="vessel-summary">
 <tr><th>Attachment</th><th>Type and size</th><th>Method</th><th class="n">Along (${u.length})</th><th class="n">Around</th><th>Nearest, edge gap</th><th class="n">Governing SI (${u.stress})</th><th>Point</th><th>Load case</th><th>Code check</th></tr>
@@ -142,10 +146,13 @@ ${allowable ? (failing.length ? ` Code check: <b class="fail">FAIL</b> at ${fail
 <div class="muted">Each attachment is checked on its own, with its own load cases: WRC 537 does not cover two attachments close together, so no stresses are combined.${checks.rule ? ` Spacing rule used by this app (WRC 537 has none): ${esc(ruleText(checks.rule, u))}; a warning only.` : ''}</div>
 ${messages.length ? `<h3>Checks on the layout</h3>
 <ul data-role="vessel-report-checks">${messages.map((m) => `<li class="${{ bad: 'fail', close: 'warn', fe: 'fe' }[m.level] ?? ''}">${esc(m.text)}</li>`).join('')}</ul>` : ''}
-<div class="muted">Method: read from the calculator's own result for each attachment. WRC 537 round (Table 5) for nozzles and trunnions, WRC 537 rectangular (§4.2.2, Tables 6–8) for lugs; FE only where WRC 537 refuses a lug only for limits the shell FE model does not have (run it in the form); not calculated otherwise, with the reason.</div>`;
+<div class="muted">Method: read from the calculator's own result for each attachment. ${sphere
+    ? 'WRC 537 section 3 (spherical shells): rigid charts SR-2/SR-3 for solid attachments, square lugs and pad edges, nozzle charts SP/SM-1 to 10 for nozzles and pipe trunnions; not calculated otherwise, with the reason.'
+    : 'WRC 537 round (Table 5) for nozzles and trunnions, WRC 537 rectangular (§4.2.2, Tables 6–8) for lugs; FE only where WRC 537 refuses a lug only for limits the shell FE model does not have (run it in the form); not calculated otherwise, with the reason.'}</div>`;
 
   // 3. The layout, with the estimated stress map (stage B3).
-  const layout = `<h2>3. Layout</h2>
+  const layout = sphere ? `<h2>3. Layout</h2>
+<div class="muted" data-role="vessel-report-no-layout">No layout drawing: the unrolled layout, the spacing rule and the stress map are for cylinders. On a ${esc(String(WRC_SHELL_TYPES[first.shellType]).toLowerCase())} each attachment is checked on its own with WRC 537 section 3.</div>` : `<h2>3. Layout</h2>
 <div class="layout">${buildUnrolledHtml(cases, -1, { layout: plan, flags: checks.flags, methods: checks.methods, interactive: false, map, mapNote: map ? stressMapNote(map, u) : '' })}</div>
 <div class="muted">The shell unrolled: along runs left to right from the end the positions are measured from; around runs top to bottom from 0° at the top, clockwise looking from that end. Footprints and pads at true size.${map ? ' The blue shading is the estimated stress map described under the drawing: an estimate by this app, not a WRC 537 result.' : ''}${checks.flags.some(Boolean) ? ' Red: not calculated; blue dashed: FE only; amber: closer than the spacing rule to another attachment.' : ''}</div>`;
 

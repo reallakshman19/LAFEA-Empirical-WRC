@@ -32,4 +32,24 @@ for(const p of q.candidateSphericalSemantics?.parameters||[]){
 }
 
 if(q.authorization?.requiredNextGate!=='DIRECT_PRIMARY_SPHERICAL_PAGE_EXTRACTION_AND_INDEPENDENT_REVIEW') fail('NEXT_GATE');
-console.log('EMP1 WRC537 spherical source boundary: BLOCKED as intended');
+// Step E1: v1 above is the frozen record from before the PDF was read. v2 records the primary extraction.
+const q2=JSON.parse(fs.readFileSync('validation/emp1/wrc537-2013/spherical-method-source-qualification-v2.json','utf8'));
+if(q2.schema!=='emp1-wrc537-spherical-method-source-qualification/v2') fail('V2_SCHEMA');
+if(q2.supersedes!==path) fail('V2_SUPERSEDES');
+if(q2.status!=='PRIMARY_EXTRACTED_WRC_CALCULATOR_SCREENING') fail('V2_STATUS');
+if(q2.source?.rawPdfSha256!==q.source.rawPdfSha256) fail('V2_PDF_SHA256');
+if(q2.source?.committed!==false) fail('V2_PDF_COMMITTED');
+if(q2.engineeringAuthority!==false||q2.productionAuthority!==false||q2.fullMethodAuthority!==false) fail('V2_AUTHORITY_WIDENED');
+if(q2.authorization?.sphericalRouteRegistrationAllowed!==false) fail('V2_ROUTE_WIDENED');
+for(const item of q.requiredPrimaryClosures){
+  const c=q2.closures?.[item];
+  if(!c||!['CLOSED','CLOSED_WITH_DECLARED_JUDGEMENT','DEFERRED','OPEN_NO_PRIMARY_EXAMPLE'].includes(c.state)||!c.basis) fail(`V2_CLOSURE:${item}`);
+}
+if(q2.closures.PRIMARY_REFERENCE_NUMERICAL_EXAMPLE.state!=='OPEN_NO_PRIMARY_EXAMPLE') fail('V2_EXAMPLE_OVERCLAIMED');
+const p2=new Set(q2.prohibitions||[]);
+for(const item of ['NO_CYLINDRICAL_GAMMA_OR_BETA_REUSE','NO_CYLINDRICAL_TABLE5_CURVE_REUSE','NO_EXTRAPOLATION_PAST_A_PLOTTED_CURVE','NO_EMP1_FULL_WORKFLOW_ROUTE','NO_GLOBAL_EMP1C_CODE_OR_RELEASE_AUTHORITY']) if(!p2.has(item)) fail(`V2_MISSING_PROHIBITION:${item}`);
+const data=fs.readFileSync(q2.source.generatedData,'utf8');
+if(!data.includes(`EMP1_WRC537_SPH_SOURCE_SHA256 = '${q.source.rawPdfSha256}'`)) fail('V2_DATA_SHA');
+for(const f of [q2.source.extractor,'src/core/emp1/emp1-wrc537-spherical.js','src/app/wrc/wrc-sphere-calc.js','scripts/wrc-sphere-check.mjs']) if(!fs.existsSync(f)) fail(`V2_MISSING_FILE:${f}`);
+if(!fs.readFileSync('.gitignore','utf8').split(/\r?\n/).includes('docs/emp1/*.pdf')) fail('V2_PDF_NOT_IGNORED');
+console.log('EMP1 WRC537 spherical source boundary: v1 frozen, v2 primary extraction for the calculator (no EMP.1 route)');
