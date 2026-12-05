@@ -8,6 +8,7 @@
  *     WRC section, an unreadable LAFEA section. Unknown plate keys are dropped.
  *  4. Decision 13: the two sections are separate; the WRC section is exactly a vessel file.
  *  5. Plate comparison (a result belongs to these inputs) and file names.
+ *  6. Phase 8.3: plane strain round-trips; a plate saved before 8.3 (no formulation) is plane stress.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -96,6 +97,16 @@ ok('plate comparison and file names', () => {
   assert.equal(samePlate(plate, { ...plate, edges: { ...plate.edges, RIGHT: { support: 'FREE', normal: 90, shear: 0 } } }), false);
   assert.equal(projectFileName('Reactor feed, V-101'), 'reactor-feed-v-101.lafea-project.json');
   assert.equal(projectFileName(''), 'project.lafea-project.json');
+});
+
+ok('Phase 8.3: plane strain is saved and opened; an older plate is plane stress', () => {
+  const strain = { ...plate, formulation: 'PLANE_STRAIN' };
+  const read = readProject(JSON.parse(JSON.stringify(buildProject({ vessel: normalizeVessel(EXAMPLE_VESSELS.CAESAR_GLOBAL), plate: strain }))));
+  assert.deepEqual(read.plate, strain, 'the formulation round-trips');
+  assert.equal(Object.hasOwn(plate, 'formulation'), false, 'the plate above is as saved before 8.3');
+  assert.equal(samePlate(plate, { ...plate, formulation: 'PLANE_STRESS' }), true, 'no formulation means plane stress');
+  assert.equal(samePlate(plate, strain), false);
+  assert.equal(samePlate(strain, { ...strain }), true);
 });
 
 console.log(`wrc project file: ${passed} checks passed`);

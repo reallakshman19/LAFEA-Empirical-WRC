@@ -88,3 +88,42 @@ test('LAFEA plate form: Certify Kt runs a study on the hole-edge peak and names 
   await expect(verdict).toContainText('Reference 3.726');
   await expect(kt).toBeEnabled();
 });
+
+test('LAFEA plate form: plane strain (Phase 8.3) reports σz = ν(σx + σy) and is remembered', async ({ page }) => {
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => localStorage.removeItem('lafea-emp-app/lafea-plate'));
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
+  const form = page.locator('[data-role="lafea-plate"]');
+  await form.locator('summary').click();
+  const analysis = form.locator('[data-plate="formulation"]');
+  await expect(analysis).toHaveValue('PLANE_STRESS');
+  await expect(analysis).toHaveAccessibleName(/^Analysis/u);
+
+  // Plane strain is refused near ν = 0.5, with a plain reason
+  await analysis.selectOption('PLANE_STRAIN');
+  await form.locator('[data-plate="poissonRatio"]').fill('0.45');
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-errors]')).toContainText('Plane strain here needs Poisson\'s ratio below 0.45');
+  await expect(form.locator('[data-plate-act="solve"]')).toBeDisabled();
+
+  // Uniaxial strain: a 400 × 200 mm plate on rollers, 100 MPa on the right edge; exact σz = 0.3 × 100 = 30 MPa
+  await form.locator('[data-plate="poissonRatio"]').fill('0.3');
+  await form.locator('[data-plate="shape"]').selectOption('RECT');
+  await form.locator('[data-edge="LEFT"][data-field="support"]').selectOption('ROLLER_X');
+  await form.locator('[data-edge="BOTTOM"][data-field="support"]').selectOption('ROLLER_Y');
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-result]')).toContainText('Model built');
+  await expect(page.locator('[data-lafea-example-status]')).toContainText('plane strain');
+  await form.locator('[data-plate-act="solve"]').click();
+  await expect(form.locator('.app-plate__levels tbody tr')).toHaveCount(3, { timeout: 360000 });
+  await expect(form.locator('[data-role="plate-formulation"]')).toContainText('Plane strain (thick or long body, εz = 0)');
+  await expect(form.locator('[data-plate-result]')).toContainText('Convergence passed');
+  await expect(form.locator('[data-role="plate-sigma-z"]')).toContainText('σz = ν(σx + σy) = 30.00 MPa');
+  await expect(form.locator('[data-role="plate-sigma-z"]')).toContainText('near the plate centre');
+
+  // The choice is remembered
+  await page.reload();
+  await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
+  await expect(page.locator('[data-role="lafea-plate"] [data-plate="formulation"]')).toHaveValue('PLANE_STRAIN');
+});

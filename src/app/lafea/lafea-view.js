@@ -3,7 +3,8 @@
  *
  * "Load example" re-creates the workbench on the cantilever example through the qualified
  * domain-first route (source → domain → geometry → mesh), so Run works straight away.
- * The plate form builds a rectangular plate, optionally with a central hole, from plain inputs
+ * The plate form builds a rectangular plate (plane stress or plane strain), optionally with a central hole,
+ * from plain inputs
  * (dimensions, material, edge supports and edge stresses, mesh size) through the same route.
  * "Solve + convergence study" then runs the solve and the governed three-level study on the
  * model's result point, which is what the workbench needs before it will publish results
@@ -22,6 +23,7 @@ import {
 import {
   PLATE_DEFAULTS,
   PLATE_EDGES,
+  PLATE_FORMULATIONS,
   PLATE_PROBE_QUANTITIES,
   PLATE_SUPPORTS,
   KT_ARC_DEGREES_AT_H_EQUAL_D,
@@ -50,7 +52,7 @@ const SHEAR_HINT = { LEFT: '+y', RIGHT: '+y', BOTTOM: '+x', TOP: '+x' };
 const PLATE_FIELDS = Object.freeze([
   { key: 'length', label: 'Length L (along x)', kind: 'length', help: 'Plate size along x. The origin is the bottom-left corner.' },
   { key: 'height', label: 'Height H (along y)', kind: 'length', help: 'Plate size along y.' },
-  { key: 'thickness', label: 'Thickness t', kind: 'length', help: 'Plane stress: the stresses are taken as constant through the thickness.' },
+  { key: 'thickness', label: 'Thickness t', kind: 'length', help: 'Plane stress: the stresses are taken as constant through the thickness. Plane strain: the length of the slice modelled; the stresses do not depend on it.' },
   { key: 'holeDiameter', label: 'Hole diameter d', kind: 'length', hole: true, help: 'The hole is at the plate centre. It must leave at least 5% of the plate on each side.' },
   { key: 'elasticModulus', label: 'Young\'s modulus E', kind: 'stress', help: 'For example 200 000 MPa (29 000 000 psi) for steel.' },
   { key: 'poissonRatio', label: 'Poisson\'s ratio ν', kind: null, help: 'At least 0 and less than 0.5; 0.3 for steel.' },
@@ -219,6 +221,11 @@ export function mountLafeaView(host, options = {}) {
             <option value="RECT">Rectangular plate</option></select></label>
           <p class="app-plate__fieldhelp" id="plate-help-shape">A rectangle, or a rectangle with a round hole at its centre for a stress concentration (Kt) check.</p>
         </div>
+        <div class="app-plate__field">
+          <label>Analysis <select data-plate="formulation" aria-describedby="plate-help-formulation">
+            ${Object.entries(PLATE_FORMULATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <p class="app-plate__fieldhelp" id="plate-help-formulation">Plane stress for a thin plate loaded in its own plane: its faces are free, so σz = 0. Plane strain for a slice of a thick or long body that cannot stretch along its length (εz = 0), such as a long thick-walled pipe, a tunnel lining or a long retaining wall: then σz = ν(σx + σy), and the results show it. Plane strain needs ν below 0.45.</p>
+        </div>
         ${PLATE_FIELDS.map((f) => `
         <div class="app-plate__field"${f.hole ? ' data-plate-hole' : ''}>
           <label>${f.label} <span><input data-plate="${f.key}" type="number" step="any" min="0"${f.key === 'poissonRatio' ? ' max="0.5"' : ''} inputmode="decimal" aria-describedby="plate-help-${f.key}">${f.kind ? ` <em data-plate-unit="${f.kind}">${unitOf(f.kind, UNIT_SYSTEMS.SI)}</em>` : ''}</span></label>
@@ -245,7 +252,7 @@ export function mountLafeaView(host, options = {}) {
         </span>
         <p class="app-plate__fieldhelp" id="plate-help-probe">Automatic suits most plates. Otherwise pick a point inside the material, not on an edge or in the hole; a displacement converges more steadily than a stress.</p>
       </fieldset>
-      <p class="app-plate__help">Plane stress, quadratic triangles (T6). The convergence study solves 3 meshes: h, h/2 and h/4. Near a hole the mesh is finer automatically. A large plate with a small h can take a minute. Origin at the bottom-left corner; the hole is at the plate centre.</p>
+      <p class="app-plate__help">Plane stress or plane strain, quadratic triangles (T6). The convergence study solves 3 meshes: h, h/2 and h/4. Near a hole the mesh is finer automatically. A large plate with a small h can take a minute. Origin at the bottom-left corner; the hole is at the plate centre.</p>
       <div class="app-plate__actions">
         <button type="button" data-plate-act="build">Build model</button>
         <button type="button" data-plate-act="solve" disabled>Solve + convergence study</button>
@@ -361,7 +368,7 @@ export function mountLafeaView(host, options = {}) {
       const shape = p.shape === 'HOLE'
         ? `${dim(p.length, u)} × ${dim(p.height, u)} ${u.length} plate with a ${dim(p.holeDiameter, u)} ${u.length} hole`
         : `${dim(p.length, u)} × ${dim(p.height, u)} ${u.length} plate`;
-      setStatus(`Loaded: ${shape}, t = ${dim(p.thickness, u)} ${u.length}. Mesh ${dim(p.meshSize, u)} ${u.length} qualified (${mesh.elements.length} elements). Next: Run, or "Solve + convergence study" in the plate form.`, 'ok');
+      setStatus(`Loaded: ${shape}, ${p.formulation === 'PLANE_STRAIN' ? 'plane strain' : 'plane stress'}, t = ${dim(p.thickness, u)} ${u.length}. Mesh ${dim(p.meshSize, u)} ${u.length} qualified (${mesh.elements.length} elements). Next: Run, or "Solve + convergence study" in the plate form.`, 'ok');
       $p('[data-plate-result]').innerHTML = `<p>Model built: ${mesh.elements.length} elements at h = ${dim(p.meshSize, u)} ${u.length}. Result point: ${esc(describeProbe(built))}.</p>`;
       return { ok: true, elements: mesh.elements.length, probe: built.probe };
     } catch (error) {
@@ -388,6 +395,8 @@ export function mountLafeaView(host, options = {}) {
       let peakCoarse = null;
       const study = solveAndStudy(() => { if (built.peakProbe) peakCoarse = probeValue(built.peakProbe); });
       const peakFine = built.peakProbe ? probeValue(built.peakProbe) : null;
+      // Phase 8.3: in plane strain, σz on the finest mesh (at the hole-edge peak point, or near the centre).
+      const sigmaZ = built.sigmaZProbe ? probeValue(built.sigmaZProbe) : null;
       const stage = controller.getState().stages[STAGE];
       const levels = study.study.levels.map((level) => ({ h: level.h, value: level.authoritativeValue }));
       const fine = levels.at(-1).value;
@@ -405,12 +414,14 @@ export function mountLafeaView(host, options = {}) {
         status: study.status,
         classification: study.projection?.classification ?? null,
         resultReady: stage.lifecycleReadiness.resultReady === true,
+        formulation: built.input.formulation,
         quantityId: built.probe.quantityId,
         units: quantity.units,
         probe: { x: built.probe.x, y: built.probe.y },
         levels,
         fineValue: fine,
         peak: built.peakProbe ? { coarse: peakCoarse, fine: peakFine, x: built.peakProbe.physicalCoordinate.x, y: built.peakProbe.physicalCoordinate.y } : null,
+        sigmaZ: sigmaZ !== null ? { value: sigmaZ, x: built.sigmaZProbe.physicalCoordinate.x, y: built.sigmaZProbe.physicalCoordinate.y, atPeak: Boolean(built.peakProbe) } : null,
         nominalStress: built.nominalStress,
         kt,
         referenceKt: ref ? ref.ktGross : null,
@@ -428,8 +439,10 @@ export function mountLafeaView(host, options = {}) {
       resultSlot.innerHTML = `
         <table class="app-plate__levels"><thead><tr><th>Mesh size h</th><th>${esc(quantity.label)} (${shownUnit})</th></tr></thead>
           <tbody>${levels.map((l) => `<tr><td>${L(l.h)} ${u.length}</td><td>${valueText(l.value)}</td></tr>`).join('')}</tbody></table>
+        <p data-role="plate-formulation">${esc(PLATE_FORMULATIONS[summary.formulation])}.</p>
         <p><b>Convergence ${passed ? 'passed' : 'not passed'}</b> (${esc(summary.classification ?? '—')}). ${summary.resultReady ? 'Results are published in the workbench.' : 'Results are not publishable yet.'}
           ${esc(describeProbe(built))}. Took ${fmt(summary.seconds, 0)} s.${esc(oscillatoryNote)}</p>
+        ${summary.sigmaZ ? `<p data-role="plate-sigma-z"><b>σz = ν(σx + σy) = ${S(summary.sigmaZ.value)} ${u.stress}</b> ${summary.sigmaZ.atPeak ? 'at the hole-edge peak point' : 'near the plate centre'} (x = ${L(summary.sigmaZ.x)}, y = ${L(summary.sigmaZ.y)} ${u.length}), on the finest mesh. Plane strain holds the length, so this stress acts along it; plane stress has σz = 0.</p>` : ''}
         ${kt !== null ? `<p class="app-plate__kt"><b>Kt = σmax / σnominal = ${S(peakFine)} / ${S(built.nominalStress)} ${u.stress} = ${fmt(kt, 3)}</b>
           ${ref ? ` · reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)} (finite-width plate in tension, gross section; 3.0 for an infinite plate), so FE is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' · no reference value: the loading is not uniaxial tension.'}</p>
           <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. This study meshes the hole edge in 15° segments on every level, so it checks the displacement, not the peak; "Certify Kt" runs a study on the peak itself.</p>` : ''}`;

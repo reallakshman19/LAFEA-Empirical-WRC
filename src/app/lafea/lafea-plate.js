@@ -1,5 +1,6 @@
 /**
- * LAFEA plate input: a rectangular plane-stress plate, optionally with a central round hole,
+ * LAFEA plate input: a rectangular plate in plane stress or plane strain (Phase 8.3), optionally with a
+ * central round hole,
  * built from plain form values into the same domain-first model the worked example uses:
  * source → source authority → analysis domain → analysis geometry evidence → mesh profile.
  *
@@ -33,8 +34,8 @@ import { issueLafeaSourceAuthority } from '../../workspace/lafea-source-authorit
 import { MM_PER_IN } from '../wrc/wrc-units.js';
 
 // The labels are plain data in plate-labels.js, so the project report can use them without the FE core.
-export { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
-import { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
+export { PLATE_EDGES, PLATE_FORMULATIONS, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
+import { PLATE_EDGES, PLATE_FORMULATIONS, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
 
 const LOAD_CASE = 'L1';
 const STAGE = 'LAFEA.3';
@@ -46,6 +47,7 @@ const edge = (support = 'FREE', normal = 0, shear = 0) => ({ support, normal, sh
 /** Plate with a central hole in uniaxial tension: the stress concentration (Kt ≈ 3) check. */
 export const PLATE_HOLE_TENSION = Object.freeze({
   title: 'Plate with a hole in tension (Kt check)',
+  formulation: 'PLANE_STRESS',
   shape: 'HOLE',
   length: 400,
   height: 200,
@@ -85,6 +87,8 @@ export function normalizePlateInput(raw = {}) {
     title: String(raw.title ?? base.title).slice(0, 120),
     // Display units only (SI: mm, MPa; US: in, psi). Every value here is stored in mm and MPa.
     units: raw.units === 'US' ? 'US' : 'SI',
+    // Phase 8.3: a plate saved before plane strain existed has no formulation and opens as plane stress.
+    formulation: Object.hasOwn(PLATE_FORMULATIONS, raw.formulation) ? raw.formulation : 'PLANE_STRESS',
     shape: raw.shape === 'RECT' ? 'RECT' : 'HOLE',
     length: num(raw.length ?? base.length),
     height: num(raw.height ?? base.height),
@@ -107,6 +111,9 @@ export function validatePlateInput(p) {
   need(p.thickness > 0, 'Thickness must be a positive number.');
   need(p.elasticModulus > 0, 'Young\'s modulus E must be a positive number.');
   need(p.poissonRatio >= 0 && p.poissonRatio < 0.5, 'Poisson\'s ratio must be at least 0 and less than 0.5.');
+  if (p.formulation === 'PLANE_STRAIN' && p.poissonRatio >= PLANE_STRAIN_MAX_POISSON && p.poissonRatio < 0.5) {
+    errors.push(`Plane strain here needs Poisson's ratio below ${PLANE_STRAIN_MAX_POISSON}: nearer 0.5 the element stiffens falsely (locks). Use plane stress, or a lower ν.`);
+  }
   need(p.meshSize > 0, 'Mesh size must be a positive number.');
   if (p.shape === 'HOLE') {
     need(p.holeDiameter > 0, 'Hole diameter must be a positive number.');
@@ -142,6 +149,7 @@ export function validatePlateInput(p) {
   if (p.probe) {
     need(Number.isFinite(p.probe.x) && Number.isFinite(p.probe.y), 'The result point needs both x and y.');
     need(insidePlate(p, p.probe.x, p.probe.y), 'The result point must be inside the plate material (not on an edge or in the hole).');
+    need(p.probe.quantityId !== 'STRESS_SIGMA_Z' || p.formulation === 'PLANE_STRAIN', 'σz is zero in plane stress. Pick plane strain, or another quantity.');
   }
   return errors;
 }
@@ -275,7 +283,7 @@ function source(p) {
     modelVersion: '1',
     sourceAncestry: { sourceModelIdentity: 'LAFEA_APP_PLATE_FORM', sourceVersion: '1', adapterIdentity: 'LAFEA_APP_PLATE_FORM', adapterVersion: '1' },
     units: { length: 'mm', force: 'N', stress: 'MPa', modulus: 'MPa' },
-    formulation: FORMULATIONS.PLANE_STRESS,
+    formulation: coreFormulation(p),
     materials: [{ materialId: 'MAT', elasticModulus: p.elasticModulus, poissonRatio: p.poissonRatio, sourceReference: 'PLATE_FORM#MATERIAL' }],
     nodes: [node('SRC-A', 0, 0), node('SRC-B', 1, 0), node('SRC-C', 0, 1)],
     elements: [{ elementId: 'SRC-E1', elementType: 'T3', nodeIds: ['SRC-A', 'SRC-B', 'SRC-C'], materialId: 'MAT', thickness: p.thickness, sourceReference: 'PLATE_FORM#SOURCE_PLACEHOLDER' }],
@@ -293,6 +301,29 @@ function source(p) {
     qualificationProfile: JSON.parse(JSON.stringify(QUALIFICATION_PROFILE)),
     limitations: ['PLATE_FORM_SOURCE_GEOMETRY_IS_NOT_ANALYSIS_MESH_AUTHORITY'],
   };
+}
+
+/**
+ * Phase 8.3: the core formulation. Plane strain uses the core's displacement element (PLANE_STRAIN), which the
+ * core accepts for ν below 0.45 (PLANE_STRAIN_MAX_POISSON). Not the B-bar element (PLANE_STRAIN_BBAR): its
+ * pressure is constant in each element, so a point stress at a hole edge settles slowly. On the Kt example
+ * (2026-12-05, HANDOVER §3.3x) B-bar gave Kt 2.940 and a DIVERGENT study, the displacement element 3.062 and a
+ * passing one, against 3.047 in plane stress (at a hole the in-plane stresses barely depend on ν).
+ * A plate saved before plane strain existed stays plane stress.
+ */
+export const PLANE_STRAIN_MAX_POISSON = 0.45;
+export function coreFormulation(p) {
+  return p.formulation === 'PLANE_STRAIN' ? FORMULATIONS.PLANE_STRAIN : FORMULATIONS.PLANE_STRESS;
+}
+
+/**
+ * Where σz is read for a plane-strain result: the hole-edge peak point for a plate with a hole, otherwise a point
+ * near the plate centre (just off the mesh's centre lines). Null in plane stress, where σz = 0.
+ */
+export function plateSigmaZPoint(p) {
+  if (p.formulation !== 'PLANE_STRAIN') return null;
+  const at = platePeakPoint(p) ?? { x: 0.513 * p.length, y: 0.513 * p.height };
+  return { x: at.x, y: at.y, quantityId: 'STRESS_SIGMA_Z' };
 }
 
 function geometryOf(p) {
@@ -484,7 +515,7 @@ export function buildPlateModel(raw) {
     sourceHash: authority.sourceHash,
     applicationRef: `LAFEA_APP_PLATE_FORM/${p.shape}`,
     units: { length: 'mm', force: 'N', stress: 'MPa', temperature: 'C' },
-    formulation: 'PLANE_STRESS',
+    formulation: coreFormulation(p),
     region: { regionId: 'REGION-1', materialRef: 'MAT' },
     physicalCases: [{ caseId: LOAD_CASE }],
     attachments: attachmentsOf(p),
@@ -509,6 +540,7 @@ export function buildPlateModel(raw) {
     convergenceRequest: plateConvergenceRequest(p),
     probe: plateProbe(p),
     peakProbe: platePeakPoint(p) ? platePhysicalProbe(p, platePeakPoint(p), 'plate-hole-edge-peak/probe') : null,
+    sigmaZProbe: plateSigmaZPoint(p) ? platePhysicalProbe(p, plateSigmaZPoint(p), 'plate-sigma-z/probe') : null,
     nominalStress: plateNominalStress(p),
     referenceKt: plateReferenceKt(p),
     ktStudyRequest: plateKtStudyRefusals(p).length ? null : plateKtStudyRequest(p),

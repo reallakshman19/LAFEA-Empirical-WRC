@@ -117,7 +117,7 @@ test('plate form: SI or US units, and help text on every input', async ({ page }
   await expect(form.locator('[data-edge="RIGHT"][data-field="normal"]')).toHaveAccessibleName(/psi/);
   await form.locator('[data-plate="thickness"]').fill('0.5');
   await form.locator('[data-plate-act="build"]').click();
-  await expect(page.locator('[data-lafea-example-status]')).toContainText('15.75 × 7.874 in plate with a 0.7874 in hole, t = 0.5 in');
+  await expect(page.locator('[data-lafea-example-status]')).toContainText('15.75 × 7.874 in plate with a 0.7874 in hole, plane stress, t = 0.5 in');
   await form.locator('[data-plate="meshSize"]').fill('0.2');
   await form.locator('[data-plate-act="build"]').click();
   await expect(form.locator('[data-plate-errors]')).toContainText('Mesh size 0.2 in is too fine');

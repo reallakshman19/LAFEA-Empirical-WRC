@@ -321,6 +321,9 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   the hole edge, with the hole edge cut finer on each mesh (7.5° × h / d). Kt is called certified only when that
   study passes: on the Kt example it does (Kt 3.046, reference 3.025); on other plates it may not, and the page
   says so. `scripts/lafea-plate-kt-study-check.mjs` freezes three plates' verdicts.
+- **Plane strain (Phase 8.3):** the plate form's "Analysis" choice: plane stress (thin plate, σz = 0) or plane
+  strain (thick or long body, εz = 0), which also shows σz = ν(σx + σy). Plane strain needs ν below 0.45. Older
+  plates open as plane stress. `scripts/lafea-plate-plane-strain-check.mjs` checks it against the closed form.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the
