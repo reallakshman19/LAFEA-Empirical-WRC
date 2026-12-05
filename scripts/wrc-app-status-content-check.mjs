@@ -10,7 +10,7 @@
  * The file name contains "wrc" so check:all picks it up.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   DECISIONS_MADE, KNOWN_ISSUES, OPEN_DECISIONS, PLANNED_IMPROVEMENTS, ROADMAP, SEVERITIES, STATUS_STATES, STATUS_TODAY,
   STATUS_UPDATED, STATUS_VISION,
@@ -112,6 +112,13 @@ assert.match(PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-09').why, /Done 2026-
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-14').status, /^Eased 2026-12-04 \(PL-09, step 8\.1\)/u);
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-04: step 8\.1 \(PL-09\), "Certify Kt"/u.test(d)), 'step 8.1 choice recorded');
 assert.match(STATUS_TODAY.find((t) => t.area === 'LAFEA plate form').text, /Certify Kt/u);
+// Phase 8.2: the distorted-Q8 finding is diagnosed and reclassified with evidence; the check stays KNOWN.
+assert.match(ki13.status, /Step 8\.2 \(2026-12-05\) diagnosed that finding/u);
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: step 8\.2, the distorted-Q8 finding is reclassified with evidence/u.test(d)), 'step 8.2 choice recorded');
+const lameKnown = JSON.parse(readFileSync(new URL('./known-upstream-failures.json', import.meta.url))).scripts
+  .find((k) => k.name === 'lafea-plane-strain-bbar-lame-check.mjs');
+assert.match(lameKnown.reason, /Step 8\.2 \(2026-12-05\) diagnosed it as pre-asymptotic/u);
+assert.ok(existsSync(new URL('./lafea-q8-distortion-diagnosis.mjs', import.meta.url)), 'the 8.2 diagnosis script the reason names exists');
 // Phase 7.4: the Benchmarks section exists, and the page points to it.
 assert.equal(BENCHMARKS.length, 5, 'five benchmark cards');
 assert.ok(KNOWN_ISSUES.find((i) => i.id === 'KI-01').status.includes('Benchmarks section'), 'KI-01 points to the Benchmarks section');

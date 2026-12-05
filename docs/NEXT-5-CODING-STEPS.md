@@ -11,9 +11,9 @@ reasons; this one is the working order, with what each step changes, how it is c
 
 | # | Step | Track | Size | Needs from the owner |
 |---|---|---|---|---|
-| 1 | 7.4: the benchmark page (read-only) — **in review, 2026-12-04** (branch `feat/phase7-4-benchmarks`) | Empirical + FE, read-only | M | Given 2026-12-04 |
-| 2 | 8.1 (PL-09): Kt from the convergence study — **in review, 2026-12-04** (branch `feat/phase8-1-kt-study`) | LAFEA | S | Given 2026-12-04 |
-| 3 | 8.2: diagnose the distorted-Q8 finding | LAFEA core | M | The go-ahead only |
+| 1 | 7.4: the benchmark page (read-only) — **merged, PR #40** | Empirical + FE, read-only | M | Given 2026-12-04 |
+| 2 | 8.1 (PL-09): Kt from the convergence study — **merged, PR #41** | LAFEA | S | Given 2026-12-04 |
+| 3 | 8.2: diagnose the distorted-Q8 finding — **in review, 2026-12-05** (branch `feat/phase8-2-q8-diagnosis`) | LAFEA core | M | Given 2026-12-05 |
 | 4 | 8.3, first shape: plane strain in the plate form | LAFEA | S–M | **Decision 15:** which plate shapes come first (plane strain is proposed first) |
 | 5 | 8.4: direct solve for small shell models | LAFEA core (shell FE) | M | The go-ahead only |
 
@@ -134,6 +134,11 @@ evidenced reason.
 
 **Risk:** this is upstream core code. Any change must leave the Jacobi PCG default path and its evidence keys
 unchanged (`scripts/lafea-pl08-ic0-pcg-check.mjs` pins them).
+
+**As built (2026-12-05):** a reclassification with evidence (the owner's option 1); no code under `src/`
+changes. The probe is pre-asymptotic: errors −5.3e-5, −6.0e-5, −2.1e-5 MPa on L2–L4 (at most 0.006% of σθ), the
+Gauss-point errors fall about 10× per level, the mapping is exact, and with a fifth level it converges steadily.
+The check stays KNOWN with that reason. Details: HANDOVER §3.3w.
 
 ---
 

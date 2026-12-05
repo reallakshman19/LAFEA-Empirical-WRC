@@ -1240,6 +1240,20 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-05: Phase 8 step 8.2, the distorted-Q8 finding diagnosed.** On the owner's go-ahead, with option 1
+(reclassify with evidence). No code under `src/` changes, and no WRC 537 or FE number moves.
+
+**Finding:** in `lafea-plane-strain-bbar-lame-check.mjs` probe LAME-R90-T30-SX on the strongly distorted Q8 mesh is
+OSCILLATORY because it is still pre-asymptotic: its errors on L2–L4 are −5.3e-5, −6.0e-5 and −2.1e-5 MPa (at most
+0.006% of the hoop stress, against 6% allowed). Not the probe mapping (exact to 1e-14), not recovery (Gauss-point
+errors fall about 10× per level), not the element (every other probe on that mesh converges). The h² error term
+nearly cancels there, so the h³ term matters down to h ≈ 11.5 mm. With a fifth level (h 1.25 mm) it is
+MONOTONIC_CONVERGING. Details: HANDOVER §3.3w.
+
+**Changes:** new `scripts/lafea-q8-distortion-diagnosis.mjs` (a diagnosis, not in `check:all`); the check's reason
+in `scripts/known-upstream-failures.json`; KI-13 and a decision on the status page;
+`scripts/wrc-app-status-content-check.mjs` asserts them.
+
 **2026-12-04: Phase 7 step 7.4, the Benchmarks section.** On the owner's go-ahead. Read-only: no calculation code
 changes, and no WRC 537 or FE number moves.
 
