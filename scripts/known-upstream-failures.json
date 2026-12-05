@@ -31,7 +31,7 @@
     {
       "name": "lafea-plane-strain-bbar-lame-check.mjs",
       "kind": "REAL_GAP",
-      "reason": "The plane-strain B-bar thick cylinder (120 solves, about 24 minutes). Its Jacobi-PCG stall is fixed by the PL-08 direct fallback (2026-11-30): every T6 series and the Q8 series before it now solve. It then stops on a separate finding: on the strongly distorted Q8 mesh at nu 0.3, probe LAME-R90-T30-SX converges in an oscillating way, not monotonically. A mesh-convergence property of distorted Q8 elements, not a solver failure."
+      "reason": "The plane-strain B-bar thick cylinder (120 solves, about 24 minutes). Its Jacobi-PCG stall is fixed by the PL-08 direct fallback (2026-11-30). It then stops on one probe: LAME-R90-T30-SX on the strongly distorted Q8 mesh is classed OSCILLATORY (sigma-x there does not depend on nu, so the same at every nu). Step 8.2 (2026-12-05) diagnosed it as pre-asymptotic, not a fault (scripts/lafea-q8-distortion-diagnosis.mjs, docs/HANDOVER.md 3.3w): from L2 on its error is at most 0.006% of the hoop stress (the check allows 6%); the Gauss-point errors fall about 10x per level; the probe mapping is exact to 1e-14; the h^2 error term nearly cancels there, so the h^3 term matters down to h of about 11.5 mm and the L2-L4 errors (-5.3e-5, -6.0e-5, -2.1e-5 MPa) do not shrink every level. With a fifth level (h 1.25 mm, diagnosis only) L3-L5 is MONOTONIC_CONVERGING. A one-off sweep of the convergence classification: 175 of the 180 probe series pass, the 5 others are this probe. The frozen four-level ladder is left as it is, so the check stays skipped."
     },
     {
       "name": "lafea-shell-curved-hole-ladder-check.mjs",

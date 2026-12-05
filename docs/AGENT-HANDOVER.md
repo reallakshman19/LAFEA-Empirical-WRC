@@ -81,6 +81,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/project/*` | Phase 6: the project file (`project-file.js`, pure), the Project menu (`project-actions.js`), the combined report and the CSV export (loaded on first use), and the plate's storage (`plate-store.js`). |
 | `src/app/status/*` | Status page data and panel. `benchmarks.js` (Phase 7.4): the Benchmarks cards, pure and import-free; every number is re-derived by `scripts/wrc-benchmark-page-check.mjs`. |
 | `scripts/*-check.mjs` (those starting `wrc-`, and the `lafea-` ones listed in `ci.yml`'s lint step) | This app's checks. |
+| `scripts/lafea-q8-distortion-diagnosis.mjs` | Phase 8.2: the diagnosis of the distorted-Q8 finding in the KNOWN thick-cylinder check (per level: probe value, error, parent coordinates, Gauss-point errors; a fifth level in memory). About 90 s. A diagnosis, not a check, so not in `check:all` (HANDOVER §3.3w). |
 | `scripts/lafea-plate-kt-study-check.mjs` | Phase 8.1 (PL-09): "Certify Kt", the study on the hole-edge peak; three plates' verdicts frozen. About 5 minutes. The per-level arc angle it uses is an optional field in the upstream study request (HANDOVER §3.3v). |
 | `e2e/wrc-*.spec.js`, `e2e/lafea-example|plate|workbench-ui.spec.js`, `e2e/app-*.spec.js` | This app's browser tests (all in CI's e2e job). |
 

@@ -603,6 +603,44 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     three rows, the adjusted angle is marked, and the verdict names the study (NOT_CERTIFIED, DIVERGENT).
   - `scripts/wrc-app-status-content-check.mjs`: PL-09 done, KI-14 eased, the decision, the Today row.
 
+### 3.3w Phase 8.2: the distorted-Q8 finding, diagnosed (`scripts/lafea-q8-distortion-diagnosis.mjs`)
+
+- **The finding:** `lafea-plane-strain-bbar-lame-check.mjs` (KNOWN) stops on one probe series: LAME-R90-T30-SX
+  (σx at r 90 mm, θ 30°) on the strongly distorted Q8 mesh is classed OSCILLATORY on levels L2–L4. σx there does
+  not depend on ν, so it is the same series at every ν: the 5 failing series of the 180.
+- **The script** (about 90 s; not in `check:all`, it is a diagnosis, not a check): it reuses the check's own
+  fixture (`scripts/lib/lafea-plane-strain-bbar-lame-fixture.mjs`) and the Lamé solution, and prints, per level,
+  the probe value, its error, the element holding it and its parent coordinates (ξ, η). `--json` for raw output.
+
+  | Level (h mm) | σx (MPa) | Error (MPa) | Error / σθ | Gauss-point max error in that element |
+  |---|---|---|---|---|
+  | L1 (20) | 0.1604977 | +1.033e-3 | 0.111% | 5.6e-3 |
+  | L2 (10) | 0.1594122 | −5.286e-5 | 0.006% | 2.2e-4 |
+  | L3 (5) | 0.1594054 | −5.957e-5 | 0.006% | 2.2e-5 |
+  | L4 (2.5) | 0.1594444 | −2.060e-5 | 0.002% | 2.6e-6 |
+  | L5 (1.25, diagnosis only) | 0.1594592 | −5.856e-6 | 0.001% | — |
+
+  Exact σx 0.159465 MPa, σθ 0.9311 MPa. The check allows 6%.
+- **Swapping one cause at a time:**
+  - (a) **the probe's mapping:** the inverse map back to the probe point is exact to about 1e-14 mm. ξ drifts
+    from −0.13 to −0.19 between levels because the fixture's distortion moves the nodes, not because of the map;
+    reading at a fixed (ξ, η) in the containing element gives the same up-down pattern (section 4 of the script).
+  - (b) **stress recovery:** the raw Gauss-point errors in the probe's element fall about 10× per level (order
+    about 3.3), so the element's own stresses converge cleanly.
+  - (c) **the element:** the other probes on the same Q8 STRONG mesh converge (orders 1.8 and 2.3), and so do
+    the same probe on Q8 REGULAR (1.75) and MODERATE (1.08) and on T6 STRONG (1.69).
+- **The cause: pre-asymptotic, not a fault.** Fitting error ≈ c2·h² + c3·h³ through L3 and L4 gives c2 −4.211e-6,
+  c3 +3.655e-7: the two terms are equal at h ≈ 11.5 mm, so on L1–L3 they are of similar size and of opposite sign,
+  and the error crosses zero between L1 and L2. The fit predicts L2 (−5.55e-5 against −5.29e-5 observed) and L5
+  (−5.865e-6 against −5.856e-6). With L5 added (in memory, not in the frozen ladder) L3–L5 is MONOTONIC_CONVERGING,
+  order 1.40.
+- **Sweep:** a one-off run of the convergence classification on all 180 probe series (2670 s): 175 pass, the 5
+  others are this probe. That run did not repeat the check's equilibrium, stiffness and error-growth assertions.
+- **What changed (option 1, the owner's choice of 2026-12-05):** the check's KNOWN reason now carries this
+  evidence; KI-13 on the status page says the finding is diagnosed. No solver, element, probe or frozen ladder
+  changes, so no frozen result moves. The other options were a named exception inside the check, or a fifth
+  level in its frozen ladder; both change an inherited check and were not chosen.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
