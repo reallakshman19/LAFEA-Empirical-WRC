@@ -13,8 +13,8 @@ reasons; this one is the working order, with what each step changes, how it is c
 |---|---|---|---|---|
 | 1 | 7.4: the benchmark page (read-only) — **merged, PR #40** | Empirical + FE, read-only | M | Given 2026-12-04 |
 | 2 | 8.1 (PL-09): Kt from the convergence study — **merged, PR #41** | LAFEA | S | Given 2026-12-04 |
-| 3 | 8.2: diagnose the distorted-Q8 finding — **in review, 2026-12-05** (branch `feat/phase8-2-q8-diagnosis`) | LAFEA core | M | Given 2026-12-05 |
-| 4 | 8.3, first shape: plane strain in the plate form | LAFEA | S–M | **Decision 15:** which plate shapes come first (plane strain is proposed first) |
+| 3 | 8.2: diagnose the distorted-Q8 finding — **merged, PR #42** | LAFEA core | M | Given 2026-12-05 |
+| 4 | 8.3, first shape: plane strain in the plate form — **in review, 2026-12-05** (branch `feat/phase8-3-plane-strain`) | LAFEA | S–M | Decision 15 given 2026-12-05 (plane strain first) |
 | 5 | 8.4: direct solve for small shell models | LAFEA core (shell FE) | M | The go-ahead only |
 
 **The rules for all five:**
@@ -174,6 +174,11 @@ already has a plane-strain element with B-bar (used by the Lamé checks).
 - SI and US units.
 
 **Done when:** KI-12 is updated (one more case covered), and the help text says when to pick plane strain.
+
+**As built (2026-12-05):** decision 15 as proposed. Plane strain uses the core's displacement element
+(`PLANE_STRAIN`, ν below 0.45), not B-bar: on the Kt example B-bar gave Kt 2.940 and a DIVERGENT study, the
+displacement element 3.062 and a passing one (plane stress 3.047). The closed-form check is uniaxial strain. The
+Lamé cylinder is not a plate-form shape. Details: HANDOVER §3.3x.
 
 ---
 

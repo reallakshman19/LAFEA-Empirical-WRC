@@ -12,7 +12,7 @@ import { REPORT_STYLE, SIGN_HTML, feChapterHtml, generatedLine, reportDocument }
 import { vesselReportContent } from '../wrc/vessel-report.js';
 import { vesselFeChapterHtml } from '../wrc/vessel-fe-report.js';
 import { lengthText, stressText, unitSystem } from '../wrc/wrc-units.js';
-import { PLATE_EDGES, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from '../lafea/plate-labels.js';
+import { PLATE_EDGES, PLATE_FORMULATIONS, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from '../lafea/plate-labels.js';
 import { samePlate } from './project-file.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -107,6 +107,8 @@ function plateInputsHtml(p) {
   const L = (mm) => lengthText(Number(mm), 2, u);
   const S = (mpa) => stressText(Number(mpa), 2, u);
   const hole = p.shape === 'HOLE';
+  // Phase 8.3: a plate saved before plane strain existed has no formulation; it is plane stress.
+  const strain = p.formulation === 'PLANE_STRAIN';
   const edges = PLATE_EDGES.map((id) => {
     const e = p.edges?.[id] ?? {};
     return `<tr><td>${id.toLowerCase()}</td><td>${esc(PLATE_SUPPORTS[e.support] ?? 'Free')}</td><td class="n">${S(e.normal ?? 0)}</td><td class="n">${S(e.shear ?? 0)}</td></tr>`;
@@ -119,6 +121,7 @@ function plateInputsHtml(p) {
 <tr><th>Item</th><th class="n">Value</th><th>Unit</th></tr>
 <tr><td>Title</td><td class="n">${esc(p.title)}</td><td>—</td></tr>
 <tr><td>Shape</td><td class="n">${hole ? 'rectangle with a central round hole' : 'rectangle'}</td><td>—</td></tr>
+<tr><td>Analysis</td><td class="n" data-role="plate-formulation">${esc(PLATE_FORMULATIONS[strain ? 'PLANE_STRAIN' : 'PLANE_STRESS'])}</td><td>—</td></tr>
 <tr><td>Length × height × thickness</td><td class="n">${L(p.length)} × ${L(p.height)} × ${L(p.thickness)}</td><td>${u.length}</td></tr>
 ${hole ? `<tr><td>Hole diameter</td><td class="n">${L(p.holeDiameter)}</td><td>${u.length}</td></tr>` : ''}
 <tr><td>Elastic modulus / Poisson's ratio</td><td class="n">${S(p.elasticModulus)} / ${fmt(Number(p.poissonRatio), 3)}</td><td>${u.stress} / —</td></tr>
@@ -129,7 +132,7 @@ ${hole ? `<tr><td>Hole diameter</td><td class="n">${L(p.holeDiameter)}</td><td>$
 <tr><th>Edge</th><th>Support</th><th class="n">Normal traction (${u.stress}, + = tension)</th><th class="n">Shear traction (${u.stress})</th></tr>
 ${edges}
 </table>
-<div class="muted">Plane stress, quadratic triangles (T6), LAFEA continuum solver.</div>`;
+<div class="muted">${strain ? 'Plane strain' : 'Plane stress'}, quadratic triangles (T6), LAFEA continuum solver.</div>`;
 }
 
 function plateResultHtml({ input, summary }) {
@@ -152,5 +155,6 @@ ${levels}
 </table>
 <p><b>Convergence ${passed ? 'passed' : 'not passed'}</b> (${esc(summary.classification ?? '—')}).
 ${summary.resultReady ? 'The results are publishable.' : 'The results are not publishable yet.'}</p>
-${kt}`;
+${kt}${summary.sigmaZ ? `
+<p data-role="plate-sigma-z"><b>σz = ν(σx + σy) = ${stressText(summary.sigmaZ.value, 2, u)} ${u.stress}</b> ${summary.sigmaZ.atPeak ? 'at the hole-edge peak point' : 'near the plate centre'}, on the finest mesh (plane strain).</p>` : ''}`;
 }

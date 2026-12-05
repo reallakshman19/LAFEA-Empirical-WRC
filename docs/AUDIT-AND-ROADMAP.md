@@ -1240,6 +1240,19 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-05: Phase 8 step 8.3, plane strain in the plate form (decision 15).** On the owner's go-ahead, with
+decision 15 as proposed (plane strain first). LAFEA only; no WRC 537 number moves, and plane-stress plates build
+exactly the model they did.
+
+**What was built:** an "Analysis" choice (plane stress / plane strain) in the plate form; results name it, and
+plane strain shows σz = ν(σx + σy). It uses the core's displacement plane-strain element, not B-bar: on the Kt
+example B-bar gave Kt 2.940 and a DIVERGENT study, the displacement element 3.062 and a passing one (plane stress
+3.047). The displacement element needs ν below 0.45, and the form says so. Old project files open as plane stress.
+
+**Checks:** new `scripts/lafea-plate-plane-strain-check.mjs` (closed-form uniaxial strain to 1e-9, the Kt example in
+plane strain, old plates unchanged); the project-file, project-report and status checks; a third e2e test in
+`e2e/lafea-plate.spec.js`. Details: HANDOVER §3.3x.
+
 **2026-12-05: Phase 8 step 8.2, the distorted-Q8 finding diagnosed.** On the owner's go-ahead, with option 1
 (reclassify with evidence). No code under `src/` changes, and no WRC 537 or FE number moves.
 

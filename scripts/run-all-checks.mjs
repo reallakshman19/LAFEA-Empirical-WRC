@@ -45,6 +45,8 @@ const SCRIPT_TIMEOUT = {
   'wrc-lug-fe-route-check.mjs': 300000,
   // Phase 8.1: three Kt studies, about 5 minutes alone.
   'lafea-plate-kt-study-check.mjs': 600000,
+  // Phase 8.3: the plane-strain plate (two Kt-example studies and two closed-form solves), about 2½ minutes alone.
+  'lafea-plate-plane-strain-check.mjs': 600000,
 };
 const available = new Map();
 const hasTool = (tool) => {

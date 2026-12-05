@@ -641,6 +641,45 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   changes, so no frozen result moves. The other options were a named exception inside the check, or a fifth
   level in its frozen ladder; both change an inherited check and were not chosen.
 
+### 3.3x Phase 8.3 (decision 15): plane strain in the plate form
+
+- **What:** an "Analysis" choice in the plate form, plane stress (the default) or plane strain. The results say
+  which was used (`data-role="plate-formulation"`), and in plane strain they show σz = ν(σx + σy) on the finest
+  mesh, at the hole-edge peak point or near the plate centre (`data-role="plate-sigma-z"`). σz can also be picked
+  as the result quantity in plane strain. The project report's Part C names the analysis and carries σz.
+- **Decision 15 (the owner, 2026-12-05):** plane strain first, then an off-centre hole, two holes in a row and a
+  rectangular cut-out, each on its own go-ahead.
+- **The element: the core's displacement element (`PLANE_STRAIN`), not B-bar (`PLANE_STRAIN_BBAR`).** The plan
+  named B-bar (the Lamé checks use it). A trial on the Kt example (h 40 / 20 / 10 mm, 2026-12-05) settled it:
+
+  | Kt example | Study on the edge displacement | Kt (finest mesh) |
+  |---|---|---|
+  | plane stress | PASS, MONOTONIC_CONVERGING | 3.047 |
+  | plane strain, B-bar | not passed, DIVERGENT | 2.940 |
+  | plane strain, displacement element | PASS, MONOTONIC_CONVERGING | 3.062 |
+
+  At a hole the in-plane stresses barely depend on ν, so plane strain should give nearly the plane-stress Kt.
+  B-bar's pressure is constant in each element, so a point stress at the hole edge settles slowly. The
+  displacement element is accepted by the core only for ν below 0.45 (`FORMULATION_GUARDS.planeStrainPoissonBlock`;
+  it locks nearer 0.5), so the form refuses plane strain at ν ≥ 0.45 with a plain reason
+  (`PLANE_STRAIN_MAX_POISSON`). Locking-free plane strain near 0.5 would need B-bar with a recovered stress, later.
+- **Old plates:** a plate saved before 8.3 has no `formulation` and opens as plane stress. Its model (source hash,
+  domain, mesh, study) is exactly as before, so no plane-stress result moves. `samePlate` treats a missing
+  formulation as plane stress. `PLATE_KEYS` in `project-file.js` carries the new key.
+- **Thickness** in plane strain is the length of the slice; the stresses do not depend on it.
+- **Checks:**
+  - new `scripts/lafea-plate-plane-strain-check.mjs` (about 2½ minutes; `run-all-checks` gives it 600 s): old
+    plates unchanged; the ν and σz refusals; units do not change the model; uniaxial strain against the closed
+    form (ux = (1 − ν²)σ·x/E, uy = −ν(1 + ν)σ·y/E, σz = νσ, to 1e-9; plane stress beside it); the Kt example in
+    plane strain passes its study, Kt within 1% of plane stress and 2% of the reference, σz = ν(σx + σy) at the
+    peak; frozen Kt 3.0621 and σz 92.206 MPa (±0.5%).
+  - `scripts/wrc-project-file-check.mjs`: the formulation round-trips; an older plate is plane stress.
+  - `scripts/wrc-project-report-check.mjs`: Part C names the analysis and shows σz; a plane-stress result is not
+    reported for a plane-strain plate.
+  - `e2e/lafea-plate.spec.js`: a third test: the ν refusal, uniaxial strain with σz = 30.00 MPa, the choice
+    remembered after a reload.
+  - `scripts/wrc-app-status-content-check.mjs`: KI-12 eased, decision 15, the Today row.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

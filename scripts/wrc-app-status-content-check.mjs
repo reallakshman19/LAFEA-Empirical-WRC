@@ -112,6 +112,15 @@ assert.match(PLANNED_IMPROVEMENTS.find((p) => p.id === 'PL-09').why, /Done 2026-
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-14').status, /^Eased 2026-12-04 \(PL-09, step 8\.1\)/u);
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-04: step 8\.1 \(PL-09\), "Certify Kt"/u.test(d)), 'step 8.1 choice recorded');
 assert.match(STATUS_TODAY.find((t) => t.area === 'LAFEA plate form').text, /Certify Kt/u);
+// Phase 8.3 (decision 15): plane strain in the plate form; KI-12 eased, not closed.
+assert.match(STATUS_TODAY.find((t) => t.area === 'LAFEA plate form').text, /plane stress or plane strain \(with σz\)/u);
+assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, /^Eased 2026-12-05 \(step 8\.3, decision 15\)/u);
+assert.equal(/Plane stress only/u.test(KNOWN_ISSUES.find((i) => i.id === 'KI-12').what), false, 'KI-12 no longer says plane stress only');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 15, the plate form's shapes: plane strain first/u.test(d)), 'decision 15 recorded');
+{
+  const { PLANE_STRAIN_MAX_POISSON } = await import('../src/app/lafea/lafea-plate.js');
+  assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, new RegExp(`ν below ${PLANE_STRAIN_MAX_POISSON}`, 'u'), 'the ν limit the page states is the one the form uses');
+}
 // Phase 8.2: the distorted-Q8 finding is diagnosed and reclassified with evidence; the check stays KNOWN.
 assert.match(ki13.status, /Step 8\.2 \(2026-12-05\) diagnosed that finding/u);
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: step 8\.2, the distorted-Q8 finding is reclassified with evidence/u.test(d)), 'step 8.2 choice recorded');

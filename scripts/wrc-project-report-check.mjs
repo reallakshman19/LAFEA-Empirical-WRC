@@ -130,4 +130,17 @@ ok('CSV: quoting, refused cases and the plate table', () => {
   assert.ok(vesselSummaryCsv(vessel).startsWith('﻿'), 'a byte-order mark for spreadsheet programs');
 });
 
+ok('Phase 8.3: Part C names the analysis; plane strain reports σz', () => {
+  const stress = part(buildProjectReportHtml({ vessel, plate, plateResult, generatedAt: at }), 'C');
+  assert.match(stress, /data-role="plate-formulation">Plane stress \(thin plate, σz = 0\)</u, 'a plate saved before 8.3 is plane stress');
+  assert.equal(/plate-sigma-z/u.test(stress), false);
+  const strainPlate = { ...plate, formulation: 'PLANE_STRAIN' };
+  const strainResult = { input: strainPlate, summary: { ...plateResult.summary, formulation: 'PLANE_STRAIN', sigmaZ: { value: 92.206, x: 200, y: 110, atPeak: true } } };
+  const strain = part(buildProjectReportHtml({ vessel, plate: strainPlate, plateResult: strainResult, generatedAt: at }), 'C');
+  assert.match(strain, /data-role="plate-formulation">Plane strain \(thick or long body, εz = 0\)</u);
+  assert.match(strain, /data-role="plate-sigma-z"><b>σz = ν\(σx \+ σy\) = 92\.21 MPa<\/b> at the hole-edge peak point/u);
+  const notSolved = part(buildProjectReportHtml({ vessel, plate: strainPlate, plateResult, generatedAt: at }), 'C');
+  assert.match(notSolved, /data-role="plate-not-solved"/u, 'a plane-stress result is not reported for a plane-strain plate');
+});
+
 console.log(`wrc project report and CSV: ${passed} checks passed`);

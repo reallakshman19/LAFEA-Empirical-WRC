@@ -19,7 +19,7 @@ const PROJECT_FAMILY = 'lafea-emp-app/project/';
 
 /** The plate form's input keys; anything else in a plate section is dropped on opening. */
 export const PLATE_KEYS = Object.freeze([
-  'title', 'units', 'shape', 'length', 'height', 'thickness', 'holeDiameter', 'elasticModulus', 'poissonRatio',
+  'title', 'units', 'formulation', 'shape', 'length', 'height', 'thickness', 'holeDiameter', 'elasticModulus', 'poissonRatio',
   'edges', 'meshSize', 'probe',
 ]);
 
@@ -92,9 +92,13 @@ export function projectFileName(title) {
   return `${slug || 'project'}${PROJECT_EXTENSION}`;
 }
 
-/** True when two plate inputs are the same (numbers compared as numbers, key order ignored). */
+/**
+ * True when two plate inputs are the same (numbers compared as numbers, key order ignored). A plate saved before
+ * plane strain existed has no formulation and is plane stress (Phase 8.3), so it equals one that says so.
+ */
 export function samePlate(a, b) {
-  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  const withMode = (p) => (p && typeof p === 'object' && !Object.hasOwn(p, 'formulation') ? { ...p, formulation: 'PLANE_STRESS' } : p);
+  return JSON.stringify(canonical(withMode(a))) === JSON.stringify(canonical(withMode(b)));
 }
 
 function canonical(value) {
