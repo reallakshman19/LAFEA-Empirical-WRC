@@ -133,6 +133,15 @@ assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /St
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /thick-wall Lamé stress at each surface, step E2/u);
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E2, the pressure stress/u.test(d)), 'step E2 choice recorded');
 }
+// Step E4 (decision 19): allowables by load type; no type keeps the old rule.
+{
+  const { DEFAULT_CASE: dc, WRC_LOAD_TYPES: types } = await import('../src/app/wrc/wrc-calc.js');
+  assert.equal(dc.occasionalFactor, 1.2, 'the status page says k = 1.2 by default');
+  assert.deepEqual(Object.keys(types), ['', 'SUSTAINED', 'OCCASIONAL', 'OPERATING']);
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /a load type per case \(sustained, occasional, operating; step E4\)/u);
+  assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-08').what, /limits set by a load type per case \(step E4\)/u);
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E4, allowables by load type \(decision 19\)/u.test(d)), 'step E4 recorded');
+}
 // Step E3 (decision 18): Kn and Kb from WRC 537 Appendix B; typed values stay the default.
 {
   const { DEFAULT_CASE: dc, WRC_SCF_METHODS: methods } = await import('../src/app/wrc/wrc-calc.js');

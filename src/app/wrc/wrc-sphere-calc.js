@@ -25,6 +25,7 @@ import {
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
+import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 
 export const WRC_SHELL_TYPES = Object.freeze({
   CYLINDER: 'Cylinder',
@@ -151,6 +152,8 @@ export function calculateWrc537Sphere(input) {
   const pressure = numOr(input.designPressure, 0);
   for (const text of scf.reasons) reasons.push(reason('INPUT', text, 'Enter the fillet radius between the attachment and the shell, or choose typed values.'));
   if (!Number.isFinite(pressure)) reasons.push(reason('INPUT', 'Design pressure must be a number (use 0 if none).'));
+  const kProblem = occasionalFactorProblem(input);
+  if (kProblem) reasons.push(reason('INPUT', kProblem, 'Enter the occasional factor under Allowables (1.2 is the usual value).'));
 
   const coordinate = input.coordinate === 'LOG_GAMMA' ? 'LOG' : 'LINEAR';
   let selection = null;
@@ -299,16 +302,15 @@ function buildSphereCodeCheck(rows, governing, { pressure, g, input }) {
   const Sps = SpsIn > 0 ? SpsIn : 3 * S;
   const bendingClass = input.bendingClass === 'PB' ? 'PB' : 'Q';
   const membrane = rows.reduce((best, row) => (row.membraneIntensity > best.membraneIntensity ? row : best), rows[0]);
-  const item = (id, label, value, location, limit, limitText) => ({ id, label, value, location, limit, limitText, ratio: value / limit, pass: value <= limit });
-  const items = [
-    item('PM', 'Pm, general primary membrane (pressure only, sphere p·Rm/2T)', Math.abs(pressure) * g.Rm / (2 * g.T), '—', S, 'S'),
-    item('PL', 'PL, local primary membrane', membrane.membraneIntensity, membrane.location, 1.5 * S, '1.5 S'),
-    bendingClass === 'Q'
-      ? item('PLPBQ', 'PL + Pb + Q, total', governing.stressIntensity, governing.location, Sps, SpsIn > 0 ? 'SPS' : 'SPS = 3 S')
-      : item('PLPB', 'PL + Pb, total (load bending treated as primary)', governing.stressIntensity, governing.location, 1.5 * S, '1.5 S'),
-  ];
+  // Step E4: the load type of this case picks the limits; with none they are the ones used before.
+  const loadType = loadTypeOf(input);
+  const k = occasionalFactor(input);
+  const items = codeCheckItems({
+    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k,
+    pm: Math.abs(pressure) * g.Rm / (2 * g.T), pmLabel: 'Pm, general primary membrane (pressure only, sphere p·Rm/2T)',
+  });
   const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst };
+  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}) };
 }
 
 function nozzleGridReason(g, selection) {

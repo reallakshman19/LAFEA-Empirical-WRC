@@ -1240,6 +1240,13 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-06: step E4, allowables by load type (decision 19).** On the owner's go-ahead, as proposed: each load
+case can be Sustained, Occasional (× k = 1.2) or Operating / expansion, each with its own limits; no type keeps the
+old rule, so no saved result moves. The type picks the limits only. FE is not touched.
+
+**Checks:** new `scripts/wrc-load-types-check.mjs` (7 checks) and `e2e/wrc-load-types.spec.js`; the status check
+(decision 19). Details: HANDOVER §3.3zb.
+
 **2026-12-06: step E3, Kn and Kb from WRC 537 Appendix B (decision 18).** On the owner's go-ahead, as proposed:
 typed values stay the default, so no saved result moves; "From fillet radius" works out Kn (eq. B.54) and Kb
 (eq. B.56) from r/T, read from the licensed PDF; both directions are multiplied (conservative). The method

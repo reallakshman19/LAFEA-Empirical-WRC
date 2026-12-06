@@ -10,6 +10,7 @@ import {
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
 import { scfMethod } from './wrc-scf.js';
+import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
@@ -134,6 +135,22 @@ function spreadLine(r) {
   return `<p${sp.wide ? ' class="fail"' : ' class="muted"'}>Table 7/8 interpolation spread: governing stress ${S(sp.low, 3)}–${S(sp.high, 3)} ${u.stress} with the nearest printed rows instead of the interpolated factors (${fmt(100 * sp.width, 1)}% of ${S(r.governing.stressIntensity, 3)} ${u.stress}${sp.wide ? '; wide, check it by FE or a benchmark' : ''}). Corner runs: ${corners}. The corners show how much the judgement matters; they are not a proven bound.</p>`;
 }
 
+/** Step E4: which limits a typed case used (nothing for a case with no type, so older reports are unchanged). */
+function loadTypeLine(r) {
+  const cc = r.locations[0]?.result.codeCheck;
+  if (!cc?.loadType) return '';
+  return ` Load type: ${esc(WRC_LOAD_TYPES[cc.loadType])}, ${esc(WRC_LOAD_TYPE_TEXT[cc.loadType])}${cc.loadType === 'OCCASIONAL' ? ` with k = ${fmt(cc.k, 2)}` : ''}.`;
+}
+
+/** Step E4: the load types used and the occasional factor, in the design data (only when a case has a type). */
+function typedRows(batch, i) {
+  const types = [...new Set(batch.cases.map((c) => c.loadType).filter(Boolean))];
+  if (!types.length) return '';
+  return `
+<tr><td colspan="4">Load types: ${types.map((t) => `${esc(WRC_LOAD_TYPES[t])}, ${esc(WRC_LOAD_TYPE_TEXT[t])}`).join('; ')}.</td></tr>${types.includes('OCCASIONAL') ? `
+<tr><td>Occasional factor on the sustained limits</td><td>k</td><td class="n">${fmt(i.occasionalFactor === '' || i.occasionalFactor == null ? 1.2 : Number(i.occasionalFactor), 2)}</td><td>—</td></tr>` : ''}`;
+}
+
 function checkTable(locations, padded) {
   const rows = locations.flatMap((l) => l.result.codeCheck.items.map((x) => `<tr><td>${esc(x.label)}</td>${padded ? `<td>${esc(l.label)}</td>` : ''}<td>${esc(x.location)}</td><td class="n">${S(x.value, 3)}</td><td class="n">${S(x.limit, 2)}</td><td>${esc(x.limitText)}</td><td class="n">${passText(x)}</td></tr>`));
   return `<table><tr><th>Category</th>${padded ? '<th>Location</th>' : ''}<th>Point</th><th class="n">Stress${u.id === 'SI' ? '' : ` (${u.stress})`}</th><th class="n">Limit${u.id === 'SI' ? '' : ` (${u.stress})`}</th><th>Basis</th><th class="n">Ratio</th></tr>
@@ -233,6 +250,7 @@ export function attachmentReportParts(run, { generatedAt = new Date(), appVersio
   const trunnion = isTrunnion(i);
   const multi = batch.cases.length > 1;
   const allowable = Number(i.allowableS) > 0;
+  const typed = batch.cases.some((c) => c.loadType); // step E4
 
   const caseSections = batch.cases.map((c, index) => {
     const r = c.result;
@@ -246,7 +264,7 @@ ${locationTable(l.result, l.id === r.governing.locationId)}${spreadLine(l.result
     return `${head}
 ${tables}
 <p><b>Governing: ${r.governing.location}${padded ? `, ${esc(r.governing.label.toLowerCase())}` : ''}, stress intensity ${S(r.governing.stressIntensity, 3)} ${u.stress}.</b> This is the maximum over the eight WRC points${padded ? ' at each location' : ''} only, not a guaranteed shell maximum.</p>
-${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'PASS' : 'FAIL'}</b>.</p>` : ''}`;
+${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'PASS' : 'FAIL'}</b>.${loadTypeLine(r)}</p>` : ''}`;
   }).join('\n');
 
   const warnings = [...new Set(batch.cases.flatMap((c) => c.result.warnings ?? []))];
@@ -311,7 +329,7 @@ ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
 ` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
 ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
-<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : ''}
+<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
 </table>
 ${sphere ? '' : `<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>`}
 
@@ -326,8 +344,8 @@ ${batch.cases.map((c) => `<tr><td>${esc(c.name)}</td>${LOAD_KEYS.map((k) => `<td
 ${vessel?.global ? globalLoadsSection(vessel.global, i, vessel.name) : ''}
 
 ${multi ? `<h2>3. Envelope of load cases</h2>
-<table><tr><th>Case</th><th class="n">Governing SI (${u.stress})</th><th>Point</th>${padded ? '<th>Location</th>' : ''}${allowable ? '<th class="n">Worst ratio</th>' : ''}</tr>
-${batch.cases.map((c) => `<tr${batch.governing && batch.governing.name === c.name ? ' class="gov"' : ''}><td>${esc(c.name)}</td><td class="n">${c.result.ok ? S(c.result.governing.stressIntensity, 3) : 'not calculated'}</td><td>${c.result.ok ? c.result.governing.location : '—'}</td>${padded ? `<td>${c.result.ok ? esc(c.result.governing.label) : '—'}</td>` : ''}${allowable ? `<td class="n">${c.result.codeCheck ? passText(c.result.codeCheck.worst) : '—'}</td>` : ''}</tr>`).join('')}
+<table><tr><th>Case</th>${typed ? '<th>Load type</th>' : ''}<th class="n">Governing SI (${u.stress})</th><th>Point</th>${padded ? '<th>Location</th>' : ''}${allowable ? '<th class="n">Worst ratio</th>' : ''}</tr>
+${batch.cases.map((c) => `<tr${batch.governing && batch.governing.name === c.name ? ' class="gov"' : ''}><td>${esc(c.name)}</td>${typed ? `<td>${esc(WRC_LOAD_TYPES[c.loadType ?? ''])}</td>` : ''}<td class="n">${c.result.ok ? S(c.result.governing.stressIntensity, 3) : 'not calculated'}</td><td>${c.result.ok ? c.result.governing.location : '—'}</td>${padded ? `<td>${c.result.ok ? esc(c.result.governing.label) : '—'}</td>` : ''}${allowable ? `<td class="n">${c.result.codeCheck ? passText(c.result.codeCheck.worst) : '—'}</td>` : ''}</tr>`).join('')}
 </table>
 ${batch.governing ? `<p><b>Envelope: ${esc(batch.governing.name)}, ${S(batch.governing.stressIntensity, 3)} ${u.stress} at ${batch.governing.location}${padded ? `, ${esc(String(batch.governing.label).toLowerCase())}` : ''}.</b>${batch.codeCheck ? ` Code check: <b class="${batch.codeCheck.pass ? 'pass' : 'fail'}">${batch.codeCheck.pass ? 'all cases pass' : 'FAIL'}</b> (worst case: ${esc(batch.codeCheck.worstCase)}).` : ''}</p>` : ''}` : ''}
 
