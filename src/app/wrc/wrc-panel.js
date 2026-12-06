@@ -4,7 +4,7 @@
 import './wrc.css';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES,
-  WRC_ATTACHMENT_TYPES, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
+  WRC_ATTACHMENT_TYPES, WRC_PRESSURE_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
@@ -83,7 +83,9 @@ const FIELDS = [
   { group: 'Cylinder length (WRC 537 §4.5.2)', key: 'attachmentStation', label: 'Attachment position from one end', kind: 'length', optional: true, shell: 'CYLINDER',
     help: 'From one head or stiffener to the centre of the attachment.' },
   { group: 'Pressure and stress concentration', key: 'designPressure', label: 'Design pressure (internal +)', kind: 'stress', signed: true,
-    help: 'Adds the thin-shell membrane stress p·Rm/T (hoop) and p·Rm/2T (along); on a sphere p·Rm/2T both ways. Negative for external pressure.' },
+    help: 'Adds the pressure stress at the eight points (choose how below). Negative for external pressure.' },
+  { group: 'Pressure and stress concentration', key: 'pressureStressMethod', label: 'Pressure stress', select: WRC_PRESSURE_METHODS,
+    help: 'Thin shell: the membrane stress p·Rm/T (hoop) and p·Rm/2T (along), on a sphere p·Rm/2T both ways, the same at both surfaces. Thick wall (Lamé): the elastic thick-wall stress, higher at the inside points (Al, Bl, Cl, Dl) and lower at the outside points; worth choosing when Rm/T is below about 10. The radial stress (−p inside) is not added. PL and Pm use the membrane stress either way.' },
   { group: 'Pressure and stress concentration', key: 'Kn', label: 'Kn, membrane factor',
     help: 'Multiplies the membrane stress from the loads. 1 for none.' },
   { group: 'Pressure and stress concentration', key: 'Kb', label: 'Kb, bending factor',
@@ -538,7 +540,7 @@ export function mountWrcCalculator(host) {
     }
     $('[data-slot="notes"]').innerHTML = `
       ${result.warnings.length ? `<ul class="wrc__notes">${result.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
-      <p class="wrc__help">Only stress in the shell at the attachment${hasPad(state) ? ' and at the pad edge' : ''} is calculated, not in the ${attachmentNoun(state)}${hasPad(state) ? ', pad or its welds' : ' or its weld'}. Pressure adds the thin-shell membrane stress only.</p>`;
+      <p class="wrc__help">Only stress in the shell at the attachment${hasPad(state) ? ' and at the pad edge' : ''} is calculated, not in the ${attachmentNoun(state)}${hasPad(state) ? ', pad or its welds' : ' or its weld'}. ${state.pressureStressMethod === 'LAME' ? 'Pressure adds the thick-wall (Lamé) stress at each surface.' : 'Pressure adds the thin-shell membrane stress only.'}</p>`;
     renderSummary(result.ok ? tierClass : 'bad');
     restoreCaseFocus(savedFocus);
     saveVessel(vessel);

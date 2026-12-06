@@ -329,6 +329,10 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   attachments and square lugs, nozzle charts SP/SM-1 to 10 for nozzles (interpolated between charts, labelled as
   judgement). Each curve is read only over the range it is plotted. `scripts/wrc-sphere-check.mjs` checks it against
   an independent hand sheet.
+- **Pressure stress (step E2):** a choice under the design pressure: the thin-shell membrane stress (the default,
+  as before) or the thick-wall (Lamé) stress at each surface, higher at the inside points and lower at the
+  outside points, for thick shells. The radial stress is named in the note, not added; PL and Pm keep the
+  membrane stress. `scripts/wrc-lame-pressure-check.mjs` checks it against the closed form.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

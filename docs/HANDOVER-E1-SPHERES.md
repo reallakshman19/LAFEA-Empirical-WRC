@@ -14,7 +14,7 @@ from the shell FE model:
 | Step | What | State |
 |---|---|---|
 | E1 | Spheres and heads from WRC 537 section 3 | **Done** (this note) |
-| E2 | Lamé (thick-wall) pressure stress | Planned, §6 |
+| E2 | Lamé (thick-wall) pressure stress | **Done** 2026-12-06 (decision 17; HANDOVER §3.3z) |
 | E3 | Kn / Kb from WRC 537 Appendix B | Planned, §6 |
 | E4 | Allowables by load type | Planned, §6 |
 | E5 | Optional "last point of the curve" mode | Planned, §6 |
@@ -147,7 +147,11 @@ running at the same time). `npm run build` and the bundle-size check passed. PR 
 
 Each is its own branch and PR, merged only on the owner's words. None lets FE change an empirical number.
 
-### Step 1. E2: Lamé (thick-wall) pressure stress (S–M)
+### Step 1. E2: Lamé (thick-wall) pressure stress (S–M): done 2026-12-06
+
+Built as below, with the owner's choices: thin shell the default, σr not added (named in the note), PL and Pm on
+the membrane stress. See HANDOVER §3.3z.
+
 
 - **Why:** the app adds the thin-shell membrane stress (p·Rm/T hoop and p·Rm/2T axial on a cylinder; p·Rm/2T on a
   sphere). On a thick shell (Rm/T below about 10) the inside surface is noticeably higher than that.

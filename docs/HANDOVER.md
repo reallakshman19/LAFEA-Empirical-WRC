@@ -717,6 +717,35 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   decision 16, the sphere benchmark asked for).
 - **Open:** no licensed-program benchmark for a sphere yet (the bulletin has no worked section 3 example).
 
+### 3.3z Step E2 (decision 17): the pressure stress, thin shell or thick wall (Lamé)
+
+- **Why:** the app added only the thin-shell membrane stress for pressure. On a thick shell (Rm/T below about
+  10) the elastic stress at the inside surface is higher than that, and at the outside lower.
+- **What:** a "Pressure stress" choice under the design pressure (`pressureStressMethod`, a shell key):
+  - `THIN` (the default; every older file): p·Rm/T hoop and p·Rm/2T along on a cylinder, p·Rm/2T both ways on a
+    sphere, the same at both surfaces, as before;
+  - `LAME`: the thick-wall stress at each surface, with ri = Rm − T/2 and ro = Rm + T/2 (the corroded wall the WRC
+    calculation uses). Outside points (Au, Bu, Cu, Du) get the outside value; inside points (Al, Bl, Cl, Dl) the
+    inside value. Cylinder (closed ends): σθ = p·ri²(1 + ro²/r²)/(ro² − ri²), σaxial = p·ri²/(ro² − ri²). Sphere:
+    σt = p·ri³(1 + ro³/(2r³))/(ro³ − ri³) in both directions.
+- **Owner's choices (2026-12-06):** thin shell stays the default; the radial stress (−p inside, 0 outside) is
+  named in the note, not added to the stress intensity; PL (the membrane-only row) and Pm keep the thin-shell
+  membrane stress. Only the total at the eight points changes.
+- **Code:** new `src/app/wrc/wrc-pressure.js` (pure: `WRC_PRESSURE_METHODS`, `pressureMethod`, `lameCylinder`,
+  `lameSphere`, `wrcPressureStress`, `pressureAt`). `wrc-calc.js` and `wrc-sphere-calc.js` add the stress of each
+  point's surface in `buildRows`; `result.pressureStress` keeps the membrane values (`circumferential`,
+  `longitudinal`, `sphere`) for the stress map, plus `method`, `outside`, `inside` and `lame`. The panel field,
+  the warning, the report rows and the limitation lines follow the choice. With `THIN` the reports are byte for
+  byte as before.
+- **FE is not touched:** `wrcFeReference` runs with no pressure, so the choice cannot reach the FE.
+- **Check:** `scripts/wrc-lame-pressure-check.mjs` (10 checks): the Lamé values against the constants form A ± B/r²
+  worked out separately, σr = −p inside and 0 outside, equilibrium by numerical integration; the thin-wall limit;
+  an old case gives exactly the THIN result; no pressure leaves the frozen Au values (72.67 and 47.746652 MPa);
+  each point's surface value in the calculator for a cylinder, a sphere and a head; PL and Pm unchanged; a pad's
+  two walls; the vessel file; the reports; US units. `e2e/wrc-lame-pressure.spec.js`: the γ = 5 case with
+  p = 10 MPa, 111.34 MPa at Du (thin) and 103.70 MPa at Cl (Lamé), the note, the report, and the choice kept after
+  a reload.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
