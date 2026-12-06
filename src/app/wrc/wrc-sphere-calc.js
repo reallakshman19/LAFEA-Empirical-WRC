@@ -23,6 +23,7 @@ import {
   emp1Wrc537SphOutOfRange, evaluateEmp1Wrc537Spherical, readEmp1Wrc537SphOrdinates, selectEmp1Wrc537SphCharts,
 } from '../../core/emp1/emp1-wrc537-spherical.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
+import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 
 export const WRC_SHELL_TYPES = Object.freeze({
   CYLINDER: 'Cylinder',
@@ -184,17 +185,19 @@ export function calculateWrc537Sphere(input) {
   } catch (error) {
     return { ...base, ok: false, tier: 'BLOCKED', tierText: WRC_SPHERE_TIER_TEXT.BLOCKED, reasons: [reason('CURVE', `The WRC sphere curves could not be read (${error.code ?? error.message}).`, 'Check the inputs.')], warnings };
   }
-  // Thin-shell pressure membrane stress of a sphere, the same in every direction.
-  const sp = pressure * g.Rm / (2 * g.T);
-  const pressureStress = { circumferential: sp, longitudinal: sp, sphere: sp };
-  const rows = buildRows(main.stresses, sp, pressure);
+  // Pressure stress (step E2): the thin-shell membrane stress of a sphere, p·Rm/2T in every direction at both
+  // surfaces (the default), or Lamé at each surface.
+  const method = pressureMethod(input);
+  const pressureStress = wrcPressureStress({ pressure, Rm: g.Rm, T: g.T, sphere: true, method });
+  const sp = pressureStress.sphere;
+  const rows = buildRows(main.stresses, pressureStress, pressure);
   const governing = rows.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), rows[0]);
 
   let spread = null;
   if (selection.kind === 'INTERPOLATED') {
     const corners = selection.terms.map((term) => {
       const one = { ...selection, kind: 'EXACT', terms: [{ ...term, weight: 1 }] };
-      const r = buildRows(evaluateWith(one).stresses, sp, pressure);
+      const r = buildRows(evaluateWith(one).stresses, pressureStress, pressure);
       const gov = r.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), r[0]);
       return { figure: emp1Wrc537SphFigure(term, 'P').replace('SP', 'SP/SM'), gamma: term.gamma, tau: term.tau, stressIntensity: gov.stressIntensity, location: gov.location };
     });
@@ -218,7 +221,10 @@ export function calculateWrc537Sphere(input) {
   if (g.rectangular) warnings.push('Square attachment: U = 0.875·c1/√(Rm·T) (WRC 537 eq. 3), rigid charts SR-2 and SR-3, shear V/(4·c1·T) (eq. 20).');
   warnings.push('WRC 537 §3.3.5: the stress intensity is checked at the eight points of Table 1 only; the shell maximum can lie elsewhere for a general load.');
   if (pressure !== 0) {
-    warnings.push(`Pressure ${str(pressure, 3)} ${u.stress} adds the thin-shell membrane stress of a sphere, p·Rm/2T = ${str(sp, 2)} ${u.stress}, in both directions at every point. `
+    warnings.push((method === 'LAME'
+      ? `Pressure ${str(pressure, 3)} ${u.stress} adds the thick-wall (Lamé) stress of a sphere at each surface, in both directions: ${str(pressureStress.outside.circumferential, 2)} ${u.stress} at the outside points (Au, Bu, Cu, Du) and ${str(pressureStress.inside.circumferential, 2)} ${u.stress} at the inside points (Al, Bl, Cl, Dl). `
+        + `The radial stress, −p = ${str(-pressure, 2)} ${u.stress} at the inside surface and 0 outside, is not added to the stress intensity. PL and Pm still use the thin-shell membrane stress p·Rm/2T = ${str(sp, 2)} ${u.stress}. `
+      : `Pressure ${str(pressure, 3)} ${u.stress} adds the thin-shell membrane stress of a sphere, p·Rm/2T = ${str(sp, 2)} ${u.stress}, in both directions at every point. `)
       + `This is common practice, not part of WRC 537 (§3.3.5 leaves pressure out). ${g.kind === 'HOLLOW' ? 'The extra pressure stress at the edge of the opening is not included: check it with the code nozzle rules.' : 'The local stress from the attachment restraining the shell\'s pressure growth is not included.'}`
       + (g.shell === 'ELLIPSOIDAL_HEAD' || g.shell === 'TORISPHERICAL_HEAD' ? ' In a head the real membrane stress differs from the sphere value; use the code head rules for the pressure check.' : ''));
   }
@@ -253,13 +259,18 @@ export function calculateWrc537Sphere(input) {
   };
 }
 
-/** The eight rows: σx radial (`longitudinal`), σy tangential (`circumferential`), shear, total and membrane-only SI. */
-function buildRows(stresses, sp, pressure) {
+/**
+ * The eight rows: σx radial (`longitudinal`), σy tangential (`circumferential`), shear, total and membrane-only SI.
+ * The total adds the pressure stress of each point's surface (step E2); the membrane-only value the thin-shell p·Rm/2T.
+ */
+function buildRows(stresses, pressureStress, pressure) {
   const s = stresses.stresses;
   const m = stresses.membrane;
+  const sp = pressureStress.sphere;
   return EMP1_WRC537_SPH_LOCATIONS.map((location, i) => {
-    const radial = s.radial[i] + sp;
-    const tangential = s.tangential[i] + sp;
+    const surface = pressureAt(pressureStress, location);
+    const radial = s.radial[i] + surface.longitudinal;
+    const tangential = s.tangential[i] + surface.circumferential;
     return {
       location,
       radial,

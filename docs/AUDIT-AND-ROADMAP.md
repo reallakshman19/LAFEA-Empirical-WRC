@@ -1240,6 +1240,16 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-06: step E2, the pressure stress: thin shell or thick wall (Lamé) (decision 17).** On the owner's
+go-ahead, as proposed: thin shell stays the default, so no saved result moves; the radial stress is named in the
+note, not added; PL and Pm keep the membrane stress. FE is not touched.
+
+**What was built:** a "Pressure stress" choice (a shell key); the Lamé stress at each surface for cylinders,
+spheres and heads; the note, report rows and limitation lines follow the choice.
+
+**Checks:** new `scripts/wrc-lame-pressure-check.mjs` (10 checks) and `e2e/wrc-lame-pressure.spec.js`; the status
+check (KI-05 eased, decision 17). Details: HANDOVER §3.3z.
+
 **2026-12-05: step E1, spherical shells and heads from WRC 537 section 3 (decision 16).** On the owner's go-ahead,
 after they asked that the empirical module lean on the bulletin rather than FE. No cylinder result moves (the γ = 5
 case is still Au 72.67 MPa), and FE changes no empirical number.

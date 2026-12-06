@@ -5,7 +5,7 @@
  * at both shell locations: at the attachment (shell + pad) and at the pad edge.
  */
 import {
-  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TIER_TEXT, WRC_TRUNNION_CONSTRUCTION,
+  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TIER_TEXT, WRC_TRUNNION_CONSTRUCTION,
   deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
@@ -156,7 +156,20 @@ ${g.rectangular
 ${hollow ? `<tr><td>Nozzle wall thickness / mean radius</td><td>t / r<sub>m</sub></td><td class="n">${L(g.t, 3)} / ${L(g.rm, 3)}</td><td>${u.length}</td></tr>
 <tr><td>γ = r<sub>m</sub>/t, τ = T/t</td><td>γ / τ</td><td class="n">${fmt(g.nozzleGamma, 3)} / ${fmt(g.nozzleTau, 3)}</td><td>—</td></tr>` : `<tr><td colspan="4">${l.id === 'PAD_EDGE' ? 'Pad edge: rigid-attachment charts' : 'Rigid attachment'} (Figures SR-2, SR-3)</td></tr>`}
 <tr><td>D<sub>m</sub>/T, d/D<sub>m</sub> (Figure A-1: 20 or more, 1/3 or less)</td><td>—</td><td class="n">${fmt(g.DmOverT, 1)} / ${fmt(g.diameterRatio, 3)}</td><td>—</td></tr>
-${l.result.ok ? `<tr><td>Pressure membrane stress of a sphere, p·R<sub>m</sub>/2T (both directions)</td><td>σ<sub>p</sub></td><td class="n">${S(l.result.pressureStress.sphere, 3)}</td><td>${u.stress}</td></tr>` : ''}`;
+${l.result.ok ? `<tr><td>Pressure membrane stress of a sphere, p·R<sub>m</sub>/2T (both directions)</td><td>σ<sub>p</sub></td><td class="n">${S(l.result.pressureStress.sphere, 3)}</td><td>${u.stress}</td></tr>${lameRow(l.result, S, u)}` : ''}`;
+}
+
+/**
+ * Step E2: with the thick-wall choice, the Lamé stress added at each surface. Nothing (so the report is
+ * unchanged) with the default thin-shell choice.
+ */
+function lameRow(result, S, u) {
+  const ps = result.pressureStress;
+  if (ps?.method !== 'LAME') return '';
+  const sphere = ps.sphere !== undefined;
+  return sphere
+    ? `\n<tr><td>Thick-wall (Lamé) pressure stress added, outside points / inside points (both directions)</td><td>σ<sub>p</sub></td><td class="n">${S(ps.outside.circumferential, 3)} / ${S(ps.inside.circumferential, 3)}</td><td>${u.stress}</td></tr>`
+    : `\n<tr><td>Thick-wall (Lamé) pressure stress added, hoop at the outside / inside points; longitudinal (closed ends)</td><td>σ<sub>p</sub></td><td class="n">${S(ps.outside.circumferential, 3)} / ${S(ps.inside.circumferential, 3)}; ${S(ps.outside.longitudinal, 3)}</td><td>${u.stress}</td></tr>`;
 }
 
 /** Step E1: the chart values read for one location on a sphere or head. */
@@ -179,7 +192,9 @@ function sphereLimitations(i, padded, trunnion, allowable, first) {
     isHeadShell(i) ? esc(WRC_HEAD_TEXT[i.shellType]) : '',
     g.kind === 'HOLLOW' && !g.rectangular ? 'Nozzle charts exist only for γ 5, 15 and 50 and some τ values; between them the curve values are interpolated (engineering judgement, not a WRC rule). Outside the charts the case is not calculated.' : '',
     'Every curve is read only inside the U range it is plotted over in the bulletin; outside it the case is not calculated. The dashed "maximum" curves of §3.5.2 are not used.',
-    'Pressure adds the thin-shell sphere membrane stress p·R<sub>m</sub>/2T only (not part of WRC 537). Check pressure at the opening with the code nozzle rules.',
+    i.pressureStressMethod === 'LAME'
+      ? 'Pressure adds the thick-wall (Lamé) stress of a sphere at each surface (not part of WRC 537; the radial stress is not added; PL and Pm use p·R<sub>m</sub>/2T). Check pressure at the opening with the code nozzle rules.'
+      : 'Pressure adds the thin-shell sphere membrane stress p·R<sub>m</sub>/2T only (not part of WRC 537). Check pressure at the opening with the code nozzle rules.',
     'Only round and square attachments are covered (WRC 537 section 3). Loads in global axes, the shell FE cross-check, the layout drawings and the stress map are for cylinders only.',
     allowable ? 'The code check is a screening check with user-entered allowables and the ASME VIII-2 Part 5 stress categories. It is not a full code assessment.' : 'No code acceptance check has been made, because no allowable stress was entered.',
   ].filter(Boolean);
@@ -234,7 +249,7 @@ ${g.rectangular ? `<tr><td>${l.id === 'PAD_EDGE' ? 'Pad (the attachment here): h
     : `<tr><td>${l.id === 'PAD_EDGE' ? 'Pad outside radius (the attachment here)' : 'Attachment outside radius'}</td><td>r<sub>0</sub></td><td class="n">${L(g.r0, 3)}</td><td>${u.length}</td></tr>
 <tr><td>γ = R<sub>m</sub>/T</td><td>γ</td><td class="n">${fmt(g.gamma, 3)}</td><td>—</td></tr>
 <tr><td>β = 0.875·r<sub>0</sub>/R<sub>m</sub></td><td>β</td><td class="n">${fmt(g.beta, 4)}</td><td>—</td></tr>`}
-${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / longitudinal p·R<sub>m</sub>/2T</td><td>σ<sub>p</sub></td><td class="n">${S(l.result.pressureStress.circumferential, 3)} / ${S(l.result.pressureStress.longitudinal, 3)}</td><td>${u.stress}</td></tr>` : ''}`;
+${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / longitudinal p·R<sub>m</sub>/2T</td><td>σ<sub>p</sub></td><td class="n">${S(l.result.pressureStress.circumferential, 3)} / ${S(l.result.pressureStress.longitudinal, 3)}</td><td>${u.stress}</td></tr>${lameRow(l.result, S, u)}` : ''}`;
   }).join('');
 
   const curveSections = ref.ok ? ref.locations.map((l) => {
@@ -277,7 +292,8 @@ ${padded && first.pad?.rectangular ? `<tr><td>Reinforcing pad length along / wid
 ${locationGeometry}
 ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td><td>L / x / e</td><td class="n">${L(g0.L, 0)} / ${L(g0.x, 0)} / ${L(g0.endDistance, 0)}</td><td>${u.length}</td></tr>`}
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
-<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>
+${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
+` : ''}<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>
 ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : ''}
 </table>
@@ -315,7 +331,7 @@ ${warnings.length ? `<h2>Notes</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>
     `Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated.`,
     padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge). WRC 537 has no pad rule; this is common practice, and it assumes the pad is fully welded and acts with the shell.' : '',
     g0.rectangular ? 'Rectangular attachment: WRC 537 gives no method for torsion M<sub>T</sub> (§4.3.4), so torsion is not accepted. Tables 6–8 hold approximately for 0.25 ≤ β<sub>1</sub>/β<sub>2</sub> ≤ 4; factors between the printed rows are interpolated (engineering judgement). Torsion and footprints outside that range can be run with the shell FE model alone, which models the footprint as a stiff plate; its corner values depend on the mesh. Stresses in the lug, its welds or its pad are not calculated.' : '',
-    `Pressure adds the thin-shell membrane stress only. ${trunnion ? 'A trunnion does not open the shell; the local stress from it restraining the shell\'s pressure growth is not included.' : 'The extra pressure stress at the edge of the opening is not included.'}`,
+    `${i.pressureStressMethod === 'LAME' ? 'Pressure adds the thick-wall (Lamé) stress at each surface (the radial stress is not added; PL and Pm use the thin-shell membrane stress).' : 'Pressure adds the thin-shell membrane stress only.'} ${trunnion ? 'A trunnion does not open the shell; the local stress from it restraining the shell\'s pressure growth is not included.' : 'The extra pressure stress at the edge of the opening is not included.'}`,
     trunnion ? 'Trunnion: WRC 537 §4.2.2 has no solid/hollow selector for cylindrical shells, so the shell stress depends only on the outside diameter. The attachment is treated as rigid at the shell.' : '',
     allowable ? 'The code check is a screening check with user-entered allowables and the ASME VIII-2 Part 5 stress categories. It is not a full code assessment (no fatigue, ratcheting or nozzle reinforcement check).' : 'No code acceptance check has been made, because no allowable stress was entered.',
     'Interpolated γ and the assumed β limit for γ above 5 are engineering judgement, not WRC rules.',

@@ -5,7 +5,7 @@
  * docs/AUDIT-AND-ROADMAP.md, docs/NEXT-PHASE-PLAN.md and scripts/known-upstream-failures.json.
  */
 
-export const STATUS_UPDATED = '2026-12-04';
+export const STATUS_UPDATED = '2026-12-06';
 
 export const STATUS_VISION = Object.freeze({
   title: 'Where this app is going',
@@ -39,7 +39,7 @@ export const STATUS_VISION = Object.freeze({
 
 /** What can be used today, one line per area. */
 export const STATUS_TODAY = Object.freeze([
-  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion). Step E1: spheres and heads (hemispherical, ellipsoidal, torispherical crown) with round attachments or square lugs, from WRC 537 section 3. Six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
+  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion). Step E1: spheres and heads (hemispherical, ellipsoidal, torispherical crown) with round attachments or square lugs, from WRC 537 section 3. Six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure (thin-shell membrane, or the thick-wall Lamé stress at each surface, step E2), Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
   Object.freeze({ area: 'Shell-FE cross-check', state: 'USABLE', text: 'Solves the same nozzle, trunnion or lug with LAFEA shell elements in about 30 s, compares the 8 points and draws a stress-intensity contour. Reports a ratio, not a pass/fail. For a lug WRC 537 refuses (a thin plate, torsion), it gives the only answer. Phase 7, step 7.1: one click runs it for every attachment and load case on the vessel, one at a time in the background, with progress and cancel; each attachment has its own FE model (decision 14), results are kept while the page is open, and no WRC 537 number changes. Step 7.2: the FE stress field can be drawn on the unrolled shell next to the estimate, on the same colours (FE above the estimate\'s top in its own colour), and the probe reads both; the FE has no pressure or Kn/Kb and covers only a patch around each attachment. Step 7.3: the vessel report and the project report carry the FE comparison for every attachment as a chapter of its own, with the FE model\'s limits stated on the page; the WRC 537 sections are unchanged.' }),
   Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Rectangular plate in plane stress or plane strain (with σz), with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt, and "Certify Kt" (a study on the hole-edge peak). SI or US units (in, psi), help text on every input.' }),
   Object.freeze({ area: 'LAFEA workbench', state: 'PARTIAL', text: 'Worked cantilever example and the plate form go end to end. Other geometry needs stage JSON. Shell and trunnion stages are not wired to a form. Same look as the rest of the app; internal codes and custody text stay hidden until you tick "Technical details".' }),
@@ -93,11 +93,12 @@ export const KNOWN_ISSUES = Object.freeze([
     + 'is fully welded and acts with the shell. Pad welds and stress in the pad itself are not checked.',
     'For a narrow or thin pad, or high loads, look at FE as well. The FE cross-check covers the pad edge only.',
     'Added 2026-11-27; the geometry at both locations matches PV Elite.'),
-  issue('KI-05', 'WRC calculator', 'MEDIUM', 'Pressure is membrane stress only',
-    'Design pressure adds p·Rm/T and p·Rm/2T at every point. The stress concentration of pressure at the '
-    + 'opening edge (WRC 368 or FE) is not included.',
-    'Check the opening with the code nozzle rules or FE.',
-    'Planned as part of wider coverage.'),
+  issue('KI-05', 'WRC calculator', 'MEDIUM', 'Pressure stress at the opening edge is not included',
+    'Design pressure adds the thin-shell membrane stress, p·Rm/T and p·Rm/2T, at every point (the default), or, '
+    + 'chosen under "Pressure stress", the thick-wall (Lamé) stress at each surface. Either way the stress '
+    + 'concentration of pressure at the opening edge (WRC 368 or FE) is not included.',
+    'Check the opening with the code nozzle rules or FE. On a thick shell (Rm/T below about 10), choose the Lamé option.',
+    'Eased 2026-12-06 (step E2): the Lamé choice for thick shells. The opening-edge stress is still open.'),
   issue('KI-06', 'WRC calculator', 'MEDIUM', 'Shear loads Vc and Vl are pure shear in WRC',
     'The shell FE shows that Vl is carried mostly as bearing, so WRC overstates it (about 2.7× on the '
     + 'CAESAR II case, conservative). Vc also bends the shell at C/D, which WRC 537 leaves out (FE/WRC 1.27, '
@@ -305,6 +306,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-12-04: step 8.1 (PL-09), "Certify Kt", finished as built on your choice: Kt is certified only when its own study passes, and the verdict is shown as the study gives it. A steadier, averaged reading is a later step.',
   '2026-12-05: step 8.2, the distorted-Q8 finding is reclassified with evidence on your choice (option 1): the thick-cylinder check stays skipped with the diagnosis as its reason; no solver, element or frozen ladder changes.',
   '2026-12-05: decision 15, the plate form\'s shapes: plane strain first (step 8.3), then an off-centre hole, two holes in a row and a rectangular cut-out, each on your go-ahead. Plane strain uses the core\'s displacement element (ν below 0.45), not B-bar, which settled too slowly at a hole edge.',
+  '2026-12-06: step E2, the pressure stress (decision 17), built as proposed on your go-ahead: the thin-shell membrane stress stays the default, so no saved result moves; the thick-wall (Lamé) stress at each surface is an option; the radial stress (−p inside) is shown in the note, not added to the stress intensity; PL and Pm keep the thin-shell membrane stress.',
   '2026-12-05: decision 16, the empirical module leans on the bulletin, not on FE: step E1 adds spherical shells and heads from WRC 537 section 3 (hemispherical and ellipsoidal heads by §3.5.3, torispherical crown as common practice). Between nozzle charts the values are interpolated with the spread shown; no curve is read past its plotted range. Then E2 Lamé pressure, E3 Kn/Kb from Appendix B, E4 allowables by load type and E5 an optional last-point mode, each on your go-ahead.',
 ]);
 

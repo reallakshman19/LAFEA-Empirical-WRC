@@ -122,6 +122,17 @@ assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-03').status, /Eased 2026-12-0
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 16, the empirical module leans on the bulletin, not on FE/u.test(d)), 'decision 16 recorded');
 assert.ok(OPEN_DECISIONS.some((d) => /Sphere benchmark \(step E1\)/u.test(d)), 'the sphere benchmark is asked for');
 assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /Step E1: spheres and heads/u);
+// Step E2: the pressure stress choice; KI-05 eased, not closed (the opening-edge stress is still open).
+{
+  const { DEFAULT_CASE: dc, WRC_PRESSURE_METHODS: methods } = await import('../src/app/wrc/wrc-calc.js');
+  assert.equal(dc.pressureStressMethod, 'THIN', 'the status page says thin shell is the default');
+  assert.ok(methods.LAME, 'the Lamé choice exists');
+  const ki05 = KNOWN_ISSUES.find((i) => i.id === 'KI-05');
+  assert.match(ki05.status, /^Eased 2026-12-06 \(step E2\)/u);
+  assert.match(ki05.what, /opening edge \(WRC 368 or FE\) is not included/u);
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /thick-wall Lamé stress at each surface, step E2/u);
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E2, the pressure stress/u.test(d)), 'step E2 choice recorded');
+}
 {
   const { PLANE_STRAIN_MAX_POISSON } = await import('../src/app/lafea/lafea-plate.js');
   assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, new RegExp(`ν below ${PLANE_STRAIN_MAX_POISSON}`, 'u'), 'the ν limit the page states is the one the form uses');

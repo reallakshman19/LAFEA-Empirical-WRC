@@ -29,8 +29,10 @@ import {
 import { WRC537_RECT_RATIO_RANGE, rectangularTerms } from './wrc537-rectangular.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
 import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
+import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 
 export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
+export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -135,6 +137,8 @@ export const DEFAULT_CASE = Object.freeze({
   loads: Object.freeze({ P: -2000, Vc: 500, Vl: -800, Mc: 1500, Ml: -2500, Mt: 1000 }),
   coordinate: 'LINEAR_GAMMA',
   designPressure: 0,
+  // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
+  pressureStressMethod: 'THIN',
   Kn: 1,
   Kb: 1,
   allowableS: '',
@@ -387,8 +391,9 @@ export function calculateWrc537(input) {
   } catch (error) {
     return { ...base, ok: false, tier: WRC_TIER.BLOCKED, reasons: [explainCoreError(error)], warnings };
   }
-  // Thin-shell pressure membrane stress, added at every point on both surfaces.
-  const pressureStress = { circumferential: pressure * g.Rm / g.T, longitudinal: pressure * g.Rm / (2 * g.T) };
+  // Pressure stress (step E2): the thin-shell membrane stress at both surfaces (the default), or Lamé at each surface.
+  const method = pressureMethod(input);
+  const pressureStress = wrcPressureStress({ pressure, Rm: g.Rm, T: g.T, method });
   const rows = buildRows(evaluated, pressureStress, pressure);
   const governing = rows.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), rows[0]);
   let factorSpread = null;
@@ -408,7 +413,12 @@ export function calculateWrc537(input) {
   }
   if (pressure !== 0) {
     const su = units(input).stress;
-    warnings.push(`Pressure ${stressIn(pressure, 3, input)} ${su} adds thin-shell membrane stress p·Rm/T = ${stressIn(pressureStress.circumferential, 2, input)} ${su} (hoop) and p·Rm/2T = ${stressIn(pressureStress.longitudinal, 2, input)} ${su} (longitudinal) at every point. `
+    const added = method === 'LAME'
+      ? `Pressure ${stressIn(pressure, 3, input)} ${su} adds the thick-wall (Lamé) stress at each surface: hoop ${stressIn(pressureStress.outside.circumferential, 2, input)} ${su} at the outside points (Au, Bu, Cu, Du) and ${stressIn(pressureStress.inside.circumferential, 2, input)} ${su} at the inside points (Al, Bl, Cl, Dl); longitudinal ${stressIn(pressureStress.outside.longitudinal, 2, input)} ${su} (closed ends). `
+        + `The radial stress, −p = ${stressIn(-pressure, 2, input)} ${su} at the inside surface and 0 outside, is not added to the stress intensity. `
+        + `PL and Pm still use the thin-shell membrane stress p·Rm/T = ${stressIn(pressureStress.circumferential, 2, input)} ${su}. `
+      : `Pressure ${stressIn(pressure, 3, input)} ${su} adds thin-shell membrane stress p·Rm/T = ${stressIn(pressureStress.circumferential, 2, input)} ${su} (hoop) and p·Rm/2T = ${stressIn(pressureStress.longitudinal, 2, input)} ${su} (longitudinal) at every point. `;
+    warnings.push(added
       + (isTrunnion(input)
         ? 'This is common practice, not part of WRC 537. A trunnion does not open the shell, so there is no opening-edge pressure stress; the local stress from the trunnion restraining the shell\'s pressure growth is not included.'
         : isRectangular(input)
@@ -447,13 +457,17 @@ export function calculateWrc537(input) {
   };
 }
 
-/** The 8 result rows: load stresses plus the pressure membrane stress, total and membrane-only (PL) Tresca. */
+/**
+ * The 8 result rows: load stresses plus the pressure stress of each point's surface (step E2), total and
+ * membrane-only (PL) Tresca. The membrane-only value always uses the thin-shell membrane stress.
+ */
 function buildRows(evaluated, pressureStress, pressure) {
   const s = evaluated.stresses;
   const c = evaluated.components;
   return WRC_LOCATIONS.map((location, i) => {
-    const circumferential = s.circumferential[i] + pressureStress.circumferential;
-    const longitudinal = s.longitudinal[i] + pressureStress.longitudinal;
+    const surface = pressureAt(pressureStress, location);
+    const circumferential = s.circumferential[i] + surface.circumferential;
+    const longitudinal = s.longitudinal[i] + surface.longitudinal;
     const membraneCirc = c.circumferential.Pmem[i] + c.circumferential.Mcmem[i] + c.circumferential.Mlmem[i] + pressureStress.circumferential;
     const membraneLong = c.longitudinal.Pmem[i] + c.longitudinal.Mcmem[i] + c.longitudinal.Mlmem[i] + pressureStress.longitudinal;
     return {

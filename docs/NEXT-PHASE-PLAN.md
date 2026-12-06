@@ -179,6 +179,15 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     cache, cancel) started on this choice. Steps 7.1–7.3 were merged on 2026-12-03/04 (PRs #36–#38); step 7.4,
     the Benchmarks section, was started on 2026-12-04 on your go-ahead, which finishes Phase 7 when merged. Your
     choice for 7.4: an FE figure no check holds is shown as "measured once, not re-checked", not re-solved.
+15. **Plate shapes (Phase 8.3):** *decided 2026-12-05: plane strain first*, then an off-centre hole, two holes in
+    a row and a rectangular cut-out, each on your go-ahead. Plane strain was merged in PR #43.
+16. **The empirical track:** *decided 2026-12-05: the empirical module leans on the bulletin, not on FE.* Steps
+    E1–E5, each on your go-ahead: E1 spheres and heads from WRC 537 section 3 (PR #44); E2 Lamé pressure; E3 Kn/Kb
+    from Appendix B; E4 allowables by load type; E5 an optional last-point mode.
+17. **Pressure stress (step E2):** *decided 2026-12-06, as proposed:* the thin-shell membrane stress stays the
+    default, so no saved result moves; the thick-wall (Lamé) stress at each surface is an option; the radial
+    stress (−p inside) is shown in the note, not added to the stress intensity; PL and Pm keep the thin-shell
+    membrane stress.
 
 ## Suggested start
 
