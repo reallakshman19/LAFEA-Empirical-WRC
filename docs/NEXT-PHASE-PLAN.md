@@ -188,6 +188,9 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     default, so no saved result moves; the thick-wall (Lamé) stress at each surface is an option; the radial
     stress (−p inside) is shown in the note, not added to the stress intensity; PL and Pm keep the thin-shell
     membrane stress.
+18. **Kn and Kb (step E3):** *decided 2026-12-06, as proposed:* typed values stay the default; "From fillet radius"
+    uses WRC 537 Appendix B eqs. B.54 (Kn) and B.56 (Kb) with h = 2T, on each location's wall; the factors
+    multiply both directions (conservative against §B.3.1); r/T outside 0.04–3.5 is warned.
 
 ## Suggested start
 

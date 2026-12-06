@@ -687,14 +687,22 @@ Where U is the independent variable (shell parameter), and a, b, c, d, e, f, g, 
 
 ### Stress Concentration Factors (Appendix B)
 
-```
-Kₙ = 1 + (0.65 / (r/(2T))^5.6)          [Eq. B.3, Peterson]
-K_b = 1 + (0.85 / (r/(2T))^10.75)       [Eq. B.4, Heywood]
-K_b = 1 + (0.80 / (r/(2T))^9.4)         [Eq. B.5, Peterson — preferred]
-```
-For nozzle evaluation, replace 2T with 2r₀ (dn = 2r₀).
+> **Corrected 2026-12-06 (step E3), from the licensed WRC 537 PDF.** The formulas that stood here came from a
+> secondary copy, labelled Eq. B.3, B.4 and B.5, and had the coefficients and exponents swapped and the wrong
+> equation numbers.
 
-**Source:** Appendix B, Eqs. B.3–B.5, p.176 (per CEI guide) [web:34]
+```
+Kₙ  = 1 + [1 / (5.6·r/h)]^0.65      [Eq. B.54, tension; Heywood, consistent with Peterson]
+K_b = 1 + [1 / (10.74·r/h)]^0.85    [Eq. B.55, bending; Heywood]
+K_b = 1 + [1 / (9.4·r/h)]^0.80      [Eq. B.56, bending; closer to Peterson, the curve plotted in Figure B-2]
+```
+These are the infinite-width (H ≫ h) forms of B.52 and B.53. For the vessel shell h = 2T, so the factors depend on
+r/T only (the abscissa of Figure B-2, drawn from about 0.04 to 3.5); for the nozzle itself h = dn. r is the fillet
+radius at the juncture of the fillet and the shell (r_A, point A of Figure B-4). §B.3.1 applies the factors to the
+stresses perpendicular to the change in section; §B.4 treats structural attachments the same way.
+
+**Source:** WRC 537 (2013) Appendix B, printed pages 171–176 (PDF pages 183–188). The calculator uses B.54 and B.56
+(`src/app/wrc/wrc-scf.js`, record `validation/emp1/wrc537-2013/appendix-b-scf-calculator-source-v1.json`).
 
 ---
 

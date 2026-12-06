@@ -24,6 +24,7 @@ import {
 } from '../../core/emp1/emp1-wrc537-spherical.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
+import { resolveScf, scfWarnings } from './wrc-scf.js';
 
 export const WRC_SHELL_TYPES = Object.freeze({
   CYLINDER: 'Cylinder',
@@ -144,10 +145,11 @@ export function calculateWrc537Sphere(input) {
   }
   for (const k of LOAD_KEYS) if (!Number.isFinite(loads[k])) reasons.push(reason('INPUT', `Load ${WRC_SPHERE_LOAD_NAMES[k]} must be a number (use 0 if none).`));
   if (!FORCE_UNITS[input.forceUnit] || !MOMENT_UNITS[input.momentUnit]) reasons.push(reason('INPUT', 'Choose force and moment units.'));
-  const Kn = numOr(input.Kn, 1);
-  const Kb = numOr(input.Kb, 1);
+  // Kn and Kb (step E3): typed, or from the fillet radius on this location's wall (Appendix B).
+  const scf = resolveScf(input, g.T);
+  const { Kn, Kb } = scf;
   const pressure = numOr(input.designPressure, 0);
-  if (!(Kn > 0) || !(Kb > 0)) reasons.push(reason('INPUT', 'Kn and Kb must be positive numbers (use 1 if you have no value).'));
+  for (const text of scf.reasons) reasons.push(reason('INPUT', text, 'Enter the fillet radius between the attachment and the shell, or choose typed values.'));
   if (!Number.isFinite(pressure)) reasons.push(reason('INPUT', 'Design pressure must be a number (use 0 if none).'));
 
   const coordinate = input.coordinate === 'LOG_GAMMA' ? 'LOG' : 'LINEAR';
@@ -228,9 +230,7 @@ export function calculateWrc537Sphere(input) {
       + `This is common practice, not part of WRC 537 (§3.3.5 leaves pressure out). ${g.kind === 'HOLLOW' ? 'The extra pressure stress at the edge of the opening is not included: check it with the code nozzle rules.' : 'The local stress from the attachment restraining the shell\'s pressure growth is not included.'}`
       + (g.shell === 'ELLIPSOIDAL_HEAD' || g.shell === 'TORISPHERICAL_HEAD' ? ' In a head the real membrane stress differs from the sphere value; use the code head rules for the pressure check.' : ''));
   }
-  if (Kn !== 1 || Kb !== 1) {
-    warnings.push(`User-supplied stress concentration factors: Kn = ${fmt(Kn, 3)} (membrane), Kb = ${fmt(Kb, 3)} (bending). They multiply the WRC load stresses only, not the pressure or shear stress.`);
-  }
+  warnings.push(...scfWarnings(scf, { fmt, len, lengthUnit: u.length }));
   const codeCheck = buildSphereCodeCheck(rows, governing, { pressure, g, input });
   const tier = selection.kind === 'INTERPOLATED' ? 'INTERPOLATED' : 'TABULATED_ROW';
   const tierText = selection.kind === 'RIGID' ? WRC_SPHERE_TIER_TEXT.RIGID
@@ -253,7 +253,7 @@ export function calculateWrc537Sphere(input) {
     rows,
     governing,
     pressureStress,
-    stressConcentration: { Kn, Kb },
+    stressConcentration: { Kn, Kb, method: scf.method, appendixB: scf.appendixB },
     codeCheck,
     policy: { coordinate: base.coordinate, interpolationPolicy: 'WRC 537 nozzle charts, interpolated in γ then τ between charts (judgement)' },
   };

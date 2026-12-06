@@ -133,6 +133,14 @@ assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /St
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /thick-wall Lamé stress at each surface, step E2/u);
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E2, the pressure stress/u.test(d)), 'step E2 choice recorded');
 }
+// Step E3 (decision 18): Kn and Kb from WRC 537 Appendix B; typed values stay the default.
+{
+  const { DEFAULT_CASE: dc, WRC_SCF_METHODS: methods } = await import('../src/app/wrc/wrc-calc.js');
+  assert.equal(dc.scfMethod, 'TYPED', 'the status page says typed values are the default');
+  assert.ok(methods.APPENDIX_B, 'the Appendix B choice exists');
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /from the fillet radius by WRC 537 Appendix B \(step E3\)/u);
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E3, Kn and Kb from WRC 537 Appendix B \(decision 18\)/u.test(d)), 'step E3 recorded');
+}
 {
   const { PLANE_STRAIN_MAX_POISSON } = await import('../src/app/lafea/lafea-plate.js');
   assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, new RegExp(`ν below ${PLANE_STRAIN_MAX_POISSON}`, 'u'), 'the ν limit the page states is the one the form uses');

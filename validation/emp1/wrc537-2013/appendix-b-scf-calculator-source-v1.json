@@ -1,0 +1,90 @@
+{
+  "schema": "emp1-wrc537-appendix-b-scf-calculator-source/v1",
+  "status": "PRIMARY_EXTRACTED_WRC_CALCULATOR_OPTION",
+  "decision": "Step E3 (decision 18), approved by the owner on 2026-12-06: Kn and Kb in the WRC calculator from the fillet radius by WRC 537 Appendix B, read directly from the licensed PDF. Typed values stay the default; the factors multiply the membrane and bending load stresses in both directions (conservative against B.3.1).",
+  "scope": {
+    "calculator": "src/app/wrc/wrc-scf.js, used by src/app/wrc/wrc-calc.js and src/app/wrc/wrc-sphere-calc.js: nozzles, trunnions and lugs (B.4) on cylinders, spheres and heads",
+    "emp1BoundedRoute": "unchanged: src/core/emp1/emp1-wrc537-stress-concentration-authority.js keeps the unity-only custody record of the qualified bounded route",
+    "predecessors": [
+      "validation/emp1/wrc537-2013/appendix-b-scf-source-qualification-v1.json",
+      "validation/emp1/wrc537-2013/appendix-b-scf-primary-source-intake-v2.json"
+    ],
+    "predecessorNote": "Both predecessors are kept as they were (existing checks pin them). Their candidate formula text from a secondary copy (labelled B.3, B.4, B.5) was wrong and is corrected here and in docs/01_WRC537_METHOD_DEFINITION.md."
+  },
+  "engineeringAuthority": false,
+  "productionAuthority": false,
+  "source": {
+    "document": "WRC Bulletin 537 (2013), Appendix B, Stress Concentration Factors for Stresses due to External Loads",
+    "rawPdfSha256": "698fcdc3e676e3bc6bbf710bc28ea8b666ac9511a81a0067a5d01088ae4c27b2",
+    "committed": false,
+    "primaryPageInspection": "RUN_LOCALLY_FROM_THE_LICENSED_PDF, pages rendered and read on 2026-12-06",
+    "pages": {
+      "B.1 terminology (Kn, Kb, r, h, T)": "printed page 171 (PDF page 183)",
+      "B.2 equations B.52 to B.56, h = 2T for the shell": "printed pages 171-172 (PDF pages 183-184)",
+      "B.2 inclined shoulder B.57 to B.60": "printed pages 172-173 (PDF pages 184-185)",
+      "B.3.1 fillet-shell juncture, eq. B.61": "printed page 173 (PDF page 185)",
+      "B.4 structural attachments": "printed page 174 (PDF page 186)",
+      "Figure B-2 stress concentration factors": "printed page 176 (PDF page 188)",
+      "Figure B-4 nozzle configuration (rA, point A)": "printed page 178 (PDF page 190)",
+      "section 2 general equation 1 and when to use the factors": "section 2, General Equation"
+    }
+  },
+  "equations": {
+    "Kn": {
+      "equation": "B.54",
+      "form": "Kn = 1 + (1 / (5.6 * r/h))^0.65",
+      "meaning": "tension curve of Figure B-2, plate of infinite width (H >> h)"
+    },
+    "Kb": {
+      "equation": "B.56",
+      "form": "Kb = 1 + (1 / (9.4 * r/h))^0.80",
+      "meaning": "bending curve of Figure B-2; B.2 says it is more consistent with Peterson's data than Heywood's B.55 and somewhat conservative"
+    },
+    "notUsed": {
+      "B.52, B.53": "finite H/h stepped bar; the shell is taken with H infinite (B.2)",
+      "B.55": "Heywood bending, superseded by B.56 in the plotted curve",
+      "B.57 to B.60": "inclined shoulder; needs K0 from Peterson's figures 57 and 60, not in the bulletin",
+      "B.3.2, B.3.3, point C of B.4": "stresses in the nozzle, pipe or attachment; the calculator checks the shell only"
+    }
+  },
+  "closures": {
+    "EXACT_DEFINITION_AND_ENGINEERING_MEANING_OF_Kn": {
+      "state": "CLOSED",
+      "basis": "B.1: applied to the membrane portion of the stress due to external nozzle loadings, tension curve of Figure B-2"
+    },
+    "EXACT_DEFINITION_AND_ENGINEERING_MEANING_OF_Kb": {
+      "state": "CLOSED",
+      "basis": "B.1: applied to the bending portion, bending curve of Figure B-2"
+    },
+    "GEOMETRIC_RATIO_AND_DENOMINATOR": {
+      "state": "CLOSED",
+      "basis": "r/h with h = 2T for the vessel shell (B.2), so the abscissa of Figure B-2 is r/T"
+    },
+    "THICKNESS_BASIS": {
+      "state": "CLOSED_WITH_DECLARED_JUDGEMENT",
+      "basis": "T is the wall each location uses: corroded; with a pad, shell + pad at the attachment and the shell alone at the pad edge"
+    },
+    "APPLICABILITY_RANGE": {
+      "state": "CLOSED_WITH_DECLARED_JUDGEMENT",
+      "basis": "Figure B-2 is drawn for r/T from about 0.04 (K about 5) to 3.5; outside it the formulas are used with a warning. r must be positive."
+    },
+    "DIRECTION_OF_APPLICATION": {
+      "state": "OWNER_DECISION",
+      "basis": "B.3.1 applies the factors to the stresses perpendicular to the change in section; the app multiplies both directions, as eq. 1 and typed values do (owner, 2026-12-06), which is conservative"
+    },
+    "WHEN_TO_USE": {
+      "state": "CLOSED",
+      "basis": "section 2: brittle materials and fatigue evaluations; shown as a note"
+    }
+  },
+  "checks": {
+    "script": "scripts/wrc-appendix-b-scf-check.mjs",
+    "handSheet": "r/T = 1: Kn = 1.512091, Kb = 1.289949",
+    "figureReadings": {
+      "r/T 0.35": "tension 2.05, bending 1.68 (scale B)",
+      "r/T 1.0": "tension 1.48, bending 1.30 (scale A)",
+      "r/T 3.5": "tension 1.25, bending 1.11 (scale A)"
+    },
+    "frozen": "Kn = Kb = 1 keeps gamma 5 Au = 72.67 MPa and sphere Au = 47.746652 MPa"
+  }
+}
