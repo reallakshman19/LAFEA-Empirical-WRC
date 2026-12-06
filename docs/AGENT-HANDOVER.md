@@ -253,7 +253,10 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ---
 
-## 7. Where things stand (2026-12-04)
+## 7. Where things stand (2026-12-06)
+
+**Latest:** step E1, spheres and heads (PR #44). Its full handover and the next 5 proposed steps are in
+[HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md). Phase 7.4 and Phase 8.1–8.3 are merged (PRs #40–#43).
 
 **Done:**
 - Phase 5 (5.1 fast first load; 5.2 the full FE cross-check; 5.3 the plate form; 5.5 inherited-check clean-up).
@@ -285,15 +288,16 @@ reports (7.3). It is listed under "After these five" in NEXT-5-CODING-STEPS.md.
   one to follow.
 - **Sphere benchmark (step E1):** one sphere nozzle run in CAESAR II or PV Elite with WRC 537.
 
-**Empirical track (decision 16):** E1 spheres and heads is in review; then E2 Lamé pressure, E3 Kn/Kb from
-Appendix B, E4 allowables by load type, E5 an optional last-point mode, each on the owner's yes.
+**Empirical track (decision 16):** E1 spheres and heads is done (PR #44).
 
-**Next (each on the owner's yes):** the five steps in [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md):
-1. 7.4, the read-only benchmark page (finishes Phase 7);
-2. 8.1, Kt from the convergence study (PL-09, closes KI-14);
-3. 8.2, diagnose the distorted-Q8 finding;
-4. 8.3, plane strain in the plate form (**needs decision 15**, which shapes come first);
-5. 8.4, a direct solve for small shell models (KI-11).
+**Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
+1. E2, Lamé (thick-wall) pressure stress;
+2. E3, Kn / Kb from WRC 537 Appendix B;
+3. E4, allowables by load type (**needs the owner's choice of limits**);
+4. E5, an optional "last point of the curve" mode (off by default);
+5. the sphere benchmark request and its Benchmarks card.
+
+Parked: 8.4, a direct solve for small shell models (KI-11), the last step of [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md).
 
 **Known issues that matter most** (all 19 are on the status page):
 - **KI-01**, interpolated γ is judgement (evidence: PL-07). **KI-03**, cylinders and spheres (step E1), no WRC 297 or saddles.
@@ -344,7 +348,7 @@ Paste this to the next agent:
 > checkout `D:\CodeE\LAFEA and Empherical`). Read `docs/AGENT-HANDOVER.md` first, all of it, and follow its
 > rules (§3) every time: a branch and PR for every change, merge only on my words, never auto-merge, ask before
 > each step, plain language, keep FE and empirical apart, no client name in any committed file, no bulletin or
-> CAESAR/PV Elite PDFs. Then read `docs/NEXT-5-CODING-STEPS.md`. Phase 7 steps 7.1–7.3 are merged (PRs #36–#38);
-> the next step is 7.4, the read-only benchmark page. Before writing code: check out `main`, pull, confirm CI is
-> green on the last merge, and tell me in a few lines what 7.4 will change and how it will be checked. Then wait
-> for my yes.
+> CAESAR/PV Elite PDFs. Then read `docs/HANDOVER-E1-SPHERES.md`. E1 (spheres and heads, PR #44) is merged;
+> the next step proposed is E2, Lamé pressure (its §6 step 1). Before writing code: check out `main`, pull, confirm
+> CI is green on the last merge, and tell me in a few lines what E2 will change and how it will be checked. Then
+> wait for my yes.

@@ -1,5 +1,8 @@
 # The next 5 coding steps (planned 2026-12-04)
 
+> **Superseded 2026-12-06.** Steps 1–4 are merged (PRs #40–#43). The new plan (the empirical track, E2–E5 and a
+> sphere benchmark) is in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6. Step 5 (8.4) is parked behind it.
+
 **Status: plan.** Each step starts only when the owner says yes (rule 3 in [AGENT-HANDOVER.md](AGENT-HANDOVER.md)).
 Each one ends in its own branch and PR, and is merged only on the owner's words.
 
@@ -18,7 +21,7 @@ reasons; this one is the working order, with what each step changes, how it is c
 | 5 | 8.4: direct solve for small shell models | LAFEA core (shell FE) | M | The go-ahead only |
 
 **Empirical track (decision 16, 2026-12-05):** the owner asked that the WRC module lean on the bulletin, not on
-FE. E1, spheres and heads from WRC 537 section 3, is **in review** (branch `feat/e1-wrc537-spheres`; HANDOVER §3.3y).
+FE. E1, spheres and heads from WRC 537 section 3, is **done** (PR #44; HANDOVER §3.3y).
 Then, each on its own go-ahead: E2 Lamé pressure, E3 Kn/Kb from Appendix B, E4 allowables by load type, E5 an
 optional "last point of the curve" mode. Step 5 (8.4) waits behind them unless the owner says otherwise.
 
