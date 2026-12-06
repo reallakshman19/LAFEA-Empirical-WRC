@@ -746,6 +746,37 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   p = 10 MPa, 111.34 MPa at Du (thin) and 103.70 MPa at Cl (Lamé), the note, the report, and the choice kept after
   a reload.
 
+### 3.3za Step E3 (decision 18): Kn and Kb from WRC 537 Appendix B
+
+- **Why:** Kn and Kb were typed by the user (default 1). Appendix B gives them from the weld fillet radius.
+- **Source:** read from the licensed PDF (SHA-256 698fcdc3…27b2, not committed), Appendix B printed pages 171–178
+  (PDF 183–190). Record: `validation/emp1/wrc537-2013/appendix-b-scf-calculator-source-v1.json`.
+  - Kn: eq. B.54, 1 + [1/(5.6·r/h)]^0.65 (the "tension" curve of Figure B-2);
+  - Kb: eq. B.56, 1 + [1/(9.4·r/h)]^0.80 (the "bending" curve; B.2 prefers it to Heywood's B.55);
+  - h = 2T for the shell (B.2), so both depend only on r/T; r is r_A at point A of Figure B-4; B.4 treats
+    structural attachments like nozzles.
+  - Not used: B.52/B.53 (finite H/h), B.57–B.60 (tapered shoulder, needs Peterson's charts), B.3.2/B.3.3 and point C
+    of B.4 (stresses in the nozzle, pipe or attachment).
+- **What:** a "Kn and Kb" choice per attachment (`scfMethod`: `TYPED` default, `APPENDIX_B`) and a "Fillet radius
+  r" field (`filletRadius`, mm) shown only for Appendix B (the panel's new `when` field rule). Each location uses its
+  own wall: with a pad, shell + pad at the attachment and the shell alone at the pad edge. Chips show r/T, Kn, Kb.
+- **Owner's choice (2026-12-06):** the factors multiply the membrane and bending load stresses in both directions,
+  as eq. 1 and typed values do. §B.3.1 applies them only perpendicular to the weld, so this is conservative; the
+  note says so, and that §2 gives them for brittle materials and fatigue.
+- **Limits:** a blank, zero or negative radius is refused; r/T outside 0.04–3.5 (the span of Figure B-2) is warned
+  and the formulas are still used.
+- **Code:** new `src/app/wrc/wrc-scf.js` (pure: `WRC_SCF_METHODS`, `APPENDIX_B_RANGE`, `scfMethod`,
+  `appendixBTension`, `appendixBBending`, `appendixBFactors`, `resolveScf`, `scfWarnings`), used by `wrc-calc.js`
+  and `wrc-sphere-calc.js`; `result.stressConcentration` gains `method` and `appendixB`. Report rows only for
+  Appendix B, so typed reports are byte for byte as before. `wrcFeReference` forces `TYPED` with 1 and 1, so FE is
+  not touched. The core unity-only record (`emp1-wrc537-stress-concentration-authority.js`) and its two blocked
+  ledgers are unchanged; `docs/01_WRC537_METHOD_DEFINITION.md` had wrong secondary-copy formulas, now corrected.
+- **Check:** `scripts/wrc-appendix-b-scf-check.mjs` (11 checks): the hand sheet (r/T = 1: Kn 1.512091,
+  Kb 1.289949); three readings of the printed Figure B-2; old cases unchanged and the frozen values kept; Appendix B
+  equal to typing the same factors for a nozzle, a lug and a sphere; a pad's two walls; the FE reference; the
+  limits; the vessel file; the reports; US units. `e2e/wrc-appendix-b-scf.spec.js`: the γ = 5 case with r = 20 mm,
+  72.67 → 89.85 MPa, the chips, the notes, the report, kept after a reload.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

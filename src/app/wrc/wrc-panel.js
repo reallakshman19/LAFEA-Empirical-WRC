@@ -4,7 +4,7 @@
 import './wrc.css';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES,
-  WRC_ATTACHMENT_TYPES, WRC_PRESSURE_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
+  WRC_ATTACHMENT_TYPES, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
@@ -86,10 +86,14 @@ const FIELDS = [
     help: 'Adds the pressure stress at the eight points (choose how below). Negative for external pressure.' },
   { group: 'Pressure and stress concentration', key: 'pressureStressMethod', label: 'Pressure stress', select: WRC_PRESSURE_METHODS,
     help: 'Thin shell: the membrane stress p·Rm/T (hoop) and p·Rm/2T (along), on a sphere p·Rm/2T both ways, the same at both surfaces. Thick wall (Lamé): the elastic thick-wall stress, higher at the inside points (Al, Bl, Cl, Dl) and lower at the outside points; worth choosing when Rm/T is below about 10. The radial stress (−p inside) is not added. PL and Pm use the membrane stress either way.' },
-  { group: 'Pressure and stress concentration', key: 'Kn', label: 'Kn, membrane factor',
+  { group: 'Pressure and stress concentration', key: 'scfMethod', label: 'Kn and Kb', select: WRC_SCF_METHODS,
+    help: 'Typed: enter Kn and Kb yourself (1 for none). From fillet radius: worked out from WRC 537 Appendix B (eqs. B.54 and B.56, Figure B-2) for the weld fillet between the attachment and the shell. Mostly for fatigue or brittle materials.' },
+  { group: 'Pressure and stress concentration', key: 'Kn', label: 'Kn, membrane factor', when: 'scfMethod TYPED',
     help: 'Multiplies the membrane stress from the loads. 1 for none.' },
-  { group: 'Pressure and stress concentration', key: 'Kb', label: 'Kb, bending factor',
+  { group: 'Pressure and stress concentration', key: 'Kb', label: 'Kb, bending factor', when: 'scfMethod TYPED',
     help: 'Multiplies the bending stress from the loads. 1 for none.' },
+  { group: 'Pressure and stress concentration', key: 'filletRadius', label: 'Fillet radius r', kind: 'length', when: 'scfMethod APPENDIX_B',
+    help: 'The radius of the weld fillet where the attachment meets the shell (rA in WRC 537 Figure B-4). Kn and Kb come from r/T on the corroded wall (shell + pad at the attachment, the shell alone at the pad edge). Figure B-2 covers r/T from about 0.04 to 3.5.' },
   { group: 'Allowables (optional)', key: 'allowableS', label: 'Allowable stress S', kind: 'stress', optional: true,
     help: 'At design temperature. Blank shows the stresses only, with no code check.' },
   { group: 'Allowables (optional)', key: 'allowableSps', label: 'SPS (blank = 3S)', kind: 'stress', optional: true,
@@ -297,7 +301,7 @@ export function mountWrcCalculator(host) {
     if (f.select) control = `<select data-k="${f.key}" ${described}>${Object.entries(f.select).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     else if (f.text) control = `<input data-k="${f.key}" type="text" maxlength="40" ${described}>`;
     else control = `<input data-k="${f.key}" type="number" step="any"${f.signed ? '' : ' min="0"'} inputmode="decimal" ${described}><em${f.kind ? ` data-unit-kind="${f.kind}"` : ''}>${f.unit ?? ''}</em>`;
-    return `<div class="wrc__field"${f.only ? ` data-only="${f.only}"` : ''}${f.shell ? ` data-shell="${f.shell}"` : ''}>
+    return `<div class="wrc__field"${f.only ? ` data-only="${f.only}"` : ''}${f.shell ? ` data-shell="${f.shell}"` : ''}${f.when ? ` data-when="${f.when}"` : ''}>
       <label class="wrc__row"><span>${f.label}${f.optional ? ' <small>(optional)</small>' : ''}</span>${control}</label>
       <p class="wrc__fieldhelp" id="wrc-help-${f.key}">${f.help}</p></div>`;
   };
@@ -449,7 +453,13 @@ export function mountWrcCalculator(host) {
     globalOption.textContent = sphere ? 'Global axes (cylinders only)' : 'Global axes (Fx … Mz), converted';
   }
   /** Step E1: the derived values of a sphere or head. */
-  function sphereChips(id, label, g) {
+  /** Step E3: Kn, Kb and r/T when they come from Appendix B. */
+  function scfChips(scf) {
+    const a = scf?.appendixB;
+    if (!a) return '';
+    return `${chip('r/T', fmt(a.rOverT, 3), a.inRange ? 'ok' : 'warn', 'Figure B-2: 0.04–3.5')}${chip('Kn (B.54)', fmt(a.Kn, 3))}${chip('Kb (B.56)', fmt(a.Kb, 3))}`;
+  }
+  function sphereChips(id, label, g, extra = '') {
     const hollow = g.kind === 'HOLLOW' && !g.rectangular;
     return `<div class="wrc__derived-set" data-location="${id}" data-shell="sphere">
       ${label ? `<span class="wrc__derived-label">${escapeHtml(label)}</span>` : ''}
@@ -457,7 +467,7 @@ export function mountWrcCalculator(host) {
       ${chip('Rm', `${L(g.Rm, 1)} ${U().length}`)}
       ${chip(g.rectangular ? 'U = 0.875·c1/√(Rm·T)' : 'U = r0/√(Rm·T)', fmt(g.U, 3), '', 'Each chart curve has its own U range, about 0.05–2.2')}
       ${hollow ? `${chip('γ = rm/t', fmt(g.nozzleGamma, 2))}${chip('τ = T/t', fmt(g.nozzleTau, 2))}` : chip('Charts', id === 'PAD_EDGE' ? 'rigid (pad edge)' : 'rigid')}
-      ${chip('Dm/T', fmt(g.DmOverT, 1), g.DmOverT >= 20 ? '' : 'warn', 'Figure A-1: 20 or more')}</div>`;
+      ${chip('Dm/T', fmt(g.DmOverT, 1), g.DmOverT >= 20 ? '' : 'warn', 'Figure A-1: 20 or more')}${extra}</div>`;
   }
   /** The method line of a sphere result: each location's chart, labelled when there is a pad. */
   function sphereTierText(r) {
@@ -478,7 +488,10 @@ export function mountWrcCalculator(host) {
     for (const row of host.querySelectorAll('.wrc__field')) {
       const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
       const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType);
-      row.hidden = !(onlyOk && shellOk);
+      // `when`: "key value…", shown only while that select holds one of the values (step E3).
+      const [whenKey, ...whenValues] = (row.dataset.when ?? '').split(' ');
+      const whenOk = !row.dataset.when || whenValues.includes(String(state[whenKey] ?? ''));
+      row.hidden = !(onlyOk && shellOk && whenOk);
     }
     // A fieldset whose every field is hidden (the cylinder length on a sphere) is hidden too.
     for (const set of host.querySelectorAll('[data-slot="fields"] fieldset')) set.hidden = [...set.querySelectorAll('.wrc__field')].every((f) => f.hidden);
@@ -494,10 +507,11 @@ export function mountWrcCalculator(host) {
     }
     renderGlobal();
     const chipSets = result.locations.length
-      ? result.locations.map((l) => ({ id: l.id, label: result.padded ? l.label : '', g: l.result.geometry }))
+      ? result.locations.map((l) => ({ id: l.id, label: result.padded ? l.label : '', g: l.result.geometry, scf: l.result.stressConcentration }))
       : [{ id: 'ATTACHMENT', label: '', g: deriveWrcGeometry(state) }];
-    $('[data-slot="derived"]').innerHTML = chipSets.map(({ id, label, g }) => {
-      if (g.sphere) return sphereChips(id, label, g);
+    $('[data-slot="derived"]').innerHTML = chipSets.map(({ id, label, g, scf }) => {
+      const extra = scfChips(scf);
+      if (g.sphere) return sphereChips(id, label, g, extra);
       const tier = Number.isFinite(g.gamma) ? classifyGamma(g.gamma).tier : WRC_TIER.BLOCKED;
       const gammaTone = Number.isFinite(g.gamma) ? ({ SOURCE_QUALIFIED: 'ok', TABULATED_ROW: 'ok', INTERPOLATED: 'warn' }[tier] ?? 'bad') : '';
       const betaOk = g.beta >= WRC_BETA_RANGE.minimum && g.beta <= WRC_BETA_RANGE.maximum;
@@ -508,7 +522,7 @@ export function mountWrcCalculator(host) {
         ${chip('γ = Rm/T', fmt(g.gamma, 2), gammaTone, `Allowed ${WRC_GAMMA_GRID[0]}–${WRC_GAMMA_GRID.at(-1)}`)}
         ${g.rectangular ? `${chip('β1 = c1/Rm', fmt(g.beta1, 3))}${chip('β2 = c2/Rm', fmt(g.beta2, 3))}
         ${chip('β1/β2', fmt(g.ratio, 3), Number.isFinite(g.ratio) ? (g.ratio >= 0.25 - 1e-12 && g.ratio <= 4 + 1e-12 ? 'ok' : 'bad') : '', 'Allowed 0.25–4 (WRC 537 Tables 6–8)')}`
-    : chip('β = 0.875·r0/Rm', fmt(g.beta, 3), Number.isFinite(g.beta) ? (betaOk ? 'ok' : 'bad') : '', 'Allowed 0.05–0.5')}</div>`;
+    : chip('β = 0.875·r0/Rm', fmt(g.beta, 3), Number.isFinite(g.beta) ? (betaOk ? 'ok' : 'bad') : '', 'Allowed 0.05–0.5')}${extra}</div>`;
     }).join('');
 
     renderEnvelope();

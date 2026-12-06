@@ -30,9 +30,11 @@ import { WRC537_RECT_RATIO_RANGE, rectangularTerms } from './wrc537-rectangular.
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
 import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
+import { resolveScf, scfWarnings } from './wrc-scf.js';
 
 export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
+export { WRC_SCF_METHODS } from './wrc-scf.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -139,6 +141,9 @@ export const DEFAULT_CASE = Object.freeze({
   designPressure: 0,
   // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
   pressureStressMethod: 'THIN',
+  // Step E3: TYPED (Kn and Kb as typed, the default) or APPENDIX_B (from the fillet radius, WRC 537 Appendix B).
+  scfMethod: 'TYPED',
+  filletRadius: '',
   Kn: 1,
   Kb: 1,
   allowableS: '',
@@ -334,10 +339,11 @@ export function calculateWrc537(input) {
   }
   if (!FORCE_UNITS[input.forceUnit] || !MOMENT_UNITS[input.momentUnit]) reasons.push(reason('INPUT', 'Choose force and moment units.'));
   const coordinate = WRC_COORDINATES[input.coordinate] ? input.coordinate : 'LINEAR_GAMMA';
-  const Kn = numOr(input.Kn, 1);
-  const Kb = numOr(input.Kb, 1);
+  // Kn and Kb (step E3): typed, or from the fillet radius on this location's wall (Appendix B).
+  const scf = resolveScf(input, g.T);
+  const { Kn, Kb } = scf;
   const pressure = numOr(input.designPressure, 0);
-  if (!(Kn > 0) || !(Kb > 0)) reasons.push(reason('INPUT', 'Kn and Kb must be positive numbers (use 1 if you have no value).'));
+  for (const text of scf.reasons) reasons.push(reason('INPUT', text, 'Enter the fillet radius between the attachment and the shell, or choose typed values.'));
   if (!Number.isFinite(pressure)) reasons.push(reason('INPUT', 'Design pressure must be a number (use 0 if none).'));
 
   let gammaClass = { tier: WRC_TIER.BLOCKED };
@@ -425,9 +431,7 @@ export function calculateWrc537(input) {
           ? 'This is common practice, not part of WRC 537. The local stress from the attachment restraining the shell\'s pressure growth is not included.'
           : 'This is common practice, not part of WRC 537. The extra pressure stress at the edge of the opening is not included: check it with the code nozzle rules or FE.'));
   }
-  if (Kn !== 1 || Kb !== 1) {
-    warnings.push(`User-supplied stress concentration factors: Kn = ${fmt(Kn, 3)} (membrane), Kb = ${fmt(Kb, 3)} (bending). They multiply the WRC load stresses only, not the pressure or shear stress.`);
-  }
+  warnings.push(...scfWarnings(scf, { fmt, len: (mm, d) => lengthIn(mm, d, input), lengthUnit: units(input).length }));
   const codeCheck = buildCodeCheck(rows, governing, { pressure, g, input });
   if (gammaClass.tier === WRC_TIER.INTERPOLATED) {
     warnings.push(`γ ${fmt(g.gamma, 2)} lies between tabulated rows γ = ${gammaClass.lower} and ${gammaClass.upper}. `
@@ -451,7 +455,7 @@ export function calculateWrc537(input) {
     rows,
     governing,
     pressureStress,
-    stressConcentration: { Kn, Kb },
+    stressConcentration: { Kn, Kb, method: scf.method, appendixB: scf.appendixB },
     codeCheck,
     policy: { coordinate, interpolationPolicy: EMP1_WRC537_GAMMA_INTERPOLATION_POLICY.basis },
   };
@@ -897,7 +901,7 @@ export function wrcFeReference(input) {
       reasons: [reason('FE', 'The shell FE cross-check models a cylinder only, so it is not available for a sphere or head.')],
     };
   }
-  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, Kn: 1, Kb: 1, allowableS: '' });
+  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '' });
   const location = attachment.locations.find((l) => l.id === 'PAD_EDGE') ?? attachment.locations[0];
   if (!location) return { ok: false, feMode: WRC_FE_MODE.BLOCKED, reasons: attachment.reasons, feLocation: null };
   const r = location.result;

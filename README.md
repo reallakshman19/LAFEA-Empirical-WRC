@@ -333,6 +333,10 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   as before) or the thick-wall (Lamé) stress at each surface, higher at the inside points and lower at the
   outside points, for thick shells. The radial stress is named in the note, not added; PL and Pm keep the
   membrane stress. `scripts/wrc-lame-pressure-check.mjs` checks it against the closed form.
+- **Kn and Kb (step E3):** typed (the default, as before) or "From fillet radius": Kn and Kb worked out from WRC 537
+  Appendix B (eqs. B.54 and B.56, the Figure B-2 curves) for the weld fillet radius r on each location's wall,
+  shown as chips and in the report. They multiply both directions (conservative). r/T outside 0.04–3.5 is warned.
+  `scripts/wrc-appendix-b-scf-check.mjs` checks it against a hand sheet and the printed chart.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the
