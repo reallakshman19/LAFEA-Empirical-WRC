@@ -1240,6 +1240,14 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-06: step E3, Kn and Kb from WRC 537 Appendix B (decision 18).** On the owner's go-ahead, as proposed:
+typed values stay the default, so no saved result moves; "From fillet radius" works out Kn (eq. B.54) and Kb
+(eq. B.56) from r/T, read from the licensed PDF; both directions are multiplied (conservative). The method
+document's formulas, from a secondary copy, were wrong and are corrected. FE is not touched.
+
+**Checks:** new `scripts/wrc-appendix-b-scf-check.mjs` (11 checks) and `e2e/wrc-appendix-b-scf.spec.js`; the status
+check (decision 18). Details: HANDOVER §3.3za.
+
 **2026-12-06: step E2, the pressure stress: thin shell or thick wall (Lamé) (decision 17).** On the owner's
 go-ahead, as proposed: thin shell stays the default, so no saved result moves; the radial stress is named in the
 note, not added; PL and Pm keep the membrane stress. FE is not touched.

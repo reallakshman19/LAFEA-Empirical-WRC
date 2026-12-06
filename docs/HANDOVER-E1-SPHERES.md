@@ -15,7 +15,7 @@ from the shell FE model:
 |---|---|---|
 | E1 | Spheres and heads from WRC 537 section 3 | **Done** (this note) |
 | E2 | Lamé (thick-wall) pressure stress | **Done** 2026-12-06 (decision 17; HANDOVER §3.3z) |
-| E3 | Kn / Kb from WRC 537 Appendix B | Planned, §6 |
+| E3 | Kn / Kb from WRC 537 Appendix B | **Done** 2026-12-06 (decision 18; HANDOVER §3.3za) |
 | E4 | Allowables by load type | Planned, §6 |
 | E5 | Optional "last point of the curve" mode | Planned, §6 |
 
@@ -170,7 +170,10 @@ the membrane stress. See HANDOVER §3.3z.
 - **Needs:** the go-ahead. The owner may choose the default and whether the radial stress σr enters the stress
   intensity at the inside points.
 
-### Step 2. E3: Kn and Kb from WRC 537 Appendix B (M)
+### Step 2. E3: Kn and Kb from WRC 537 Appendix B (M): done 2026-12-06
+
+Built as below, with Kn from eq. B.54 and Kb from eq. B.56 (h = 2T), both directions multiplied (owner's choice).
+See HANDOVER §3.3za.
 
 - **Why:** today Kn and Kb are typed by the user (default 1). Appendix B gives them from the fillet or blend
   radius and the thicknesses, which is what the licensed programs do when asked.

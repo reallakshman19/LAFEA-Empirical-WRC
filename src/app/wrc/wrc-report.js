@@ -9,6 +9,7 @@ import {
   deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
+import { scfMethod } from './wrc-scf.js';
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
@@ -172,6 +173,21 @@ function lameRow(result, S, u) {
     : `\n<tr><td>Thick-wall (Lamé) pressure stress added, hoop at the outside / inside points; longitudinal (closed ends)</td><td>σ<sub>p</sub></td><td class="n">${S(ps.outside.circumferential, 3)} / ${S(ps.inside.circumferential, 3)}; ${S(ps.outside.longitudinal, 3)}</td><td>${u.stress}</td></tr>`;
 }
 
+/**
+ * Step E3: Kn and Kb from WRC 537 Appendix B, the fillet radius and, for each location, r/T and the two
+ * factors. Only with the Appendix B choice, so a report with typed values is unchanged.
+ */
+function appendixBRows(i, ref, padded) {
+  const r = Number(i.filletRadius);
+  const rows = (ref.locations ?? []).filter((l) => l.result?.stressConcentration?.appendixB).map((l) => {
+    const a = l.result.stressConcentration.appendixB;
+    return `<tr><td>Stress concentration factors from WRC 537 Appendix B (eqs. B.54 and B.56, Figure B-2)${padded ? `, ${esc(l.label.toLowerCase())}` : ''}: T = ${L(a.T, 2)} ${u.length}, r/T = ${fmt(a.rOverT, 3)}</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(a.Kn, 3)} / ${fmt(a.Kb, 3)}</td><td>—</td></tr>`;
+  }).join('\n');
+  return `<tr><td>Fillet radius between the attachment and the shell (WRC 537 Figure B-4)</td><td>r<sub>A</sub></td><td class="n">${Number.isFinite(r) ? L(r, 2) : '—'}</td><td>${u.length}</td></tr>
+${rows}${rows ? '\n' : ''}<tr><td colspan="4">K<sub>n</sub> and K<sub>b</sub> multiply the membrane and bending load stresses in both directions (Appendix B §B.3.1 applies them to the stress perpendicular to the weld only, so this is conservative). WRC 537 §2 gives them for brittle materials and fatigue.</td></tr>
+`;
+}
+
 /** Step E1: the chart values read for one location on a sphere or head. */
 function sphereCurveSection(l, padded) {
   const r = l.result;
@@ -293,7 +309,7 @@ ${locationGeometry}
 ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td><td>L / x / e</td><td class="n">${L(g0.L, 0)} / ${L(g0.x, 0)} / ${L(g0.endDistance, 0)}</td><td>${u.length}</td></tr>`}
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
-` : ''}<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>
+` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
 ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : ''}
 </table>

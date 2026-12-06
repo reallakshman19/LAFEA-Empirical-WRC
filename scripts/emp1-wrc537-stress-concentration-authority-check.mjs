@@ -18,9 +18,12 @@ import { evaluateEmp1Wrc537CylindricalTable5 } from '../src/core/emp1/emp1-wrc53
 const methodDefinition = await readFile('docs/01_WRC537_METHOD_DEFINITION.md', 'utf8');
 assert.match(methodDefinition, /EXTRACTION STATUS:\s*NOT_READY_FOR_IMPLEMENTATION/u);
 assert.match(methodDefinition, /Stress Concentration Factors \(Appendix B\)/u);
-assert.match(methodDefinition, /Eq\. B\.3/u);
-assert.match(methodDefinition, /Eq\. B\.4/u);
-assert.match(methodDefinition, /Eq\. B\.5/u);
+// Step E3 (2026-12-06): the secondary-copy formulas (labelled B.3-B.5) were corrected from the licensed PDF.
+// The calculator option uses B.54 and B.56; this bounded-route record stays unity-only.
+assert.match(methodDefinition, /Corrected 2026-12-06 \(step E3\), from the licensed WRC 537 PDF/u);
+assert.match(methodDefinition, /labelled Eq\. B\.3, B\.4 and B\.5/u);
+assert.match(methodDefinition, /Eq\. B\.54, tension/u);
+assert.match(methodDefinition, /Eq\. B\.56, bending/u);
 assert.match(methodDefinition, /licensed WRC 537 PDF was \*\*not\*\* available/iu);
 
 const unity = createEmp1Wrc537UnityStressConcentrationAuthority();
