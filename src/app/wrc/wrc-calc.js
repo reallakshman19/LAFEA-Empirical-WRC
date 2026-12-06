@@ -28,6 +28,9 @@ import {
 } from '../../core/emp1/emp1-wrc537-cylindrical-table5.js';
 import { WRC537_RECT_RATIO_RANGE, rectangularTerms } from './wrc537-rectangular.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
+import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
+
+export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -107,12 +110,16 @@ export const WRC_PAD_METHOD_TEXT = 'Reinforcing pad: WRC 537 itself has no pad r
 
 export const DEFAULT_CASE = Object.freeze({
   title: 'Nozzle on cylinder',
+  // Step E1: 'CYLINDER', 'SPHERE', 'ELLIPSOIDAL_HEAD' or 'TORISPHERICAL_HEAD' (wrc-sphere-calc.js).
+  shellType: 'CYLINDER',
+  headInsideRadius: '',
   shellOutsideDiameter: 1000,
   shellThickness: 12,
   corrosionAllowance: 0,
   attachmentType: 'ROUND',
   trunnionConstruction: 'SOLID',
   attachmentOutsideDiameter: 219.1,
+  attachmentThickness: '',
   attachmentLength: '',
   attachmentWidth: '',
   padOutsideDiameter: '',
@@ -211,6 +218,40 @@ export const EXAMPLE_CASES = Object.freeze({
     loads: Object.freeze({ P: -5000, Vc: 1000, Vl: -3000, Mc: 1000, Ml: -4000, Mt: 0 }),
     coordinate: 'LINEAR_GAMMA',
   }),
+  // Step E1 (WRC 537 section 3). On a sphere the boxes Vc, Vl, Mc, Ml hold V2, V1, M1, M2.
+  SPHERE_NOZZLE: Object.freeze({
+    title: 'Nozzle on a sphere: γ = 15, τ = 2, read on charts SP-6 and SM-6',
+    shellType: 'SPHERE',
+    shellOutsideDiameter: 2040,
+    shellThickness: 20,
+    corrosionAllowance: 0,
+    attachmentType: 'ROUND',
+    attachmentOutsideDiameter: 310,
+    attachmentThickness: 10,
+    cylinderLength: '',
+    attachmentStation: '',
+    forceUnit: 'N',
+    momentUnit: 'N·m',
+    loads: Object.freeze({ P: -15000, Vc: 3000, Vl: -2000, Mc: 4000, Ml: -6000, Mt: 2000 }),
+    coordinate: 'LINEAR_GAMMA',
+  }),
+  HEAD_TRUNNION: Object.freeze({
+    title: 'Solid trunnion on an ellipsoidal head (radius at the attachment 1800 mm)',
+    shellType: 'ELLIPSOIDAL_HEAD',
+    headInsideRadius: 1800,
+    shellOutsideDiameter: 2032,
+    shellThickness: 16,
+    corrosionAllowance: 0,
+    attachmentType: 'TRUNNION',
+    trunnionConstruction: 'SOLID',
+    attachmentOutsideDiameter: 168.3,
+    cylinderLength: '',
+    attachmentStation: '',
+    forceUnit: 'N',
+    momentUnit: 'N·m',
+    loads: Object.freeze({ P: 8000, Vc: -1500, Vl: 1000, Mc: -2500, Ml: 3500, Mt: 800 }),
+    coordinate: 'LINEAR_GAMMA',
+  }),
 });
 
 export function isRectangular(input) { return input?.attachmentType === 'RECTANGULAR'; }
@@ -221,6 +262,7 @@ const FORCE_KEYS = new Set(['P', 'Vc', 'Vl']);
 
 /** Derived geometry, available even when the stress calculation is blocked. */
 export function deriveWrcGeometry(input) {
+  if (isSphereShell(input)) return deriveSphereGeometry(input);
   const OD = num(input.shellOutsideDiameter);
   const tn = num(input.shellThickness);
   const ca = num(input.corrosionAllowance ?? 0);
@@ -266,6 +308,7 @@ export function classifyGamma(gamma) {
  * `blocked` reasons in plain language, each with a suggested fix.
  */
 export function calculateWrc537(input) {
+  if (isSphereShell(input)) return calculateWrc537Sphere(input);
   const geometry = deriveWrcGeometry(input);
   const loads = loadsToBase(input);
   const reasons = [];
@@ -694,9 +737,13 @@ export function wrcLocationInputs(input) {
     {
       id: 'PAD_EDGE',
       label: WRC_LOCATION_TEXT.PAD_EDGE,
-      input: isRectangular(input)
-        ? { ...input, attachmentLength: num(input.padLength), attachmentWidth: num(input.padWidth) }
-        : { ...input, attachmentOutsideDiameter: num(input.padOutsideDiameter) },
+      input: {
+        ...(isRectangular(input)
+          ? { ...input, attachmentLength: num(input.padLength), attachmentWidth: num(input.padWidth) }
+          : { ...input, attachmentOutsideDiameter: num(input.padOutsideDiameter) }),
+        // On a sphere the pad edge is read on the rigid-attachment charts: the pad is the attachment there.
+        ...(isSphereShell(input) ? { padEdge: true } : {}),
+      },
     },
   ];
 }
@@ -785,7 +832,9 @@ export function calculateWrc537Cases(input) {
     : [{ name: 'Case 1', loads: input.loads }];
   const cases = list.map((c, index) => ({
     name: String(c?.name || `Case ${index + 1}`),
-    result: calculateWrcAttachment({ ...input, loads: c?.loads ?? {} }),
+    result: isSphereShell(input) && c?.global
+      ? globalOnSphere({ ...input, loads: c?.loads ?? {} })
+      : calculateWrcAttachment({ ...input, loads: c?.loads ?? {} }),
   }));
   const ok = cases.filter((c) => c.result.ok);
   const governing = ok.reduce((best, c) => (best && best.result.governing.stressIntensity >= c.result.governing.stressIntensity ? best : c), null);
@@ -800,6 +849,15 @@ export function calculateWrc537Cases(input) {
     codeCheck: worstCheck
       ? { pass: checked.length === cases.length && checked.every((c) => c.result.codeCheck.pass), worstCase: worstCheck.name, worst: worstCheck.result.codeCheck.worst }
       : null,
+  };
+}
+
+/** Step E1: loads entered in global axes are converted with the cylinder's frame, so a sphere refuses them. */
+function globalOnSphere(input) {
+  return {
+    input: structuredCloneSafe(input), padded: hasPad(input), pad: null, locations: [], ok: false, tier: WRC_TIER.BLOCKED, warnings: [], governing: null, codeCheck: null,
+    reasons: [reason('AXES', 'Loads entered in global axes are converted with the axes of a cylinder, so they cannot be used on a sphere or head.',
+      'Enter this load case in WRC 537 axes (P, V1, V2, M1, M2, MT).')],
   };
 }
 
@@ -819,6 +877,12 @@ export const WRC_FE_MODE = Object.freeze({
  * BLOCKED, `reasons` says why.
  */
 export function wrcFeReference(input) {
+  if (isSphereShell(input)) {
+    return {
+      ok: false, feMode: WRC_FE_MODE.BLOCKED, feLocation: null, geometry: deriveWrcGeometry(input),
+      reasons: [reason('FE', 'The shell FE cross-check models a cylinder only, so it is not available for a sphere or head.')],
+    };
+  }
   const attachment = calculateWrcAttachment({ ...input, designPressure: 0, Kn: 1, Kb: 1, allowableS: '' });
   const location = attachment.locations.find((l) => l.id === 'PAD_EDGE') ?? attachment.locations[0];
   if (!location) return { ok: false, feMode: WRC_FE_MODE.BLOCKED, reasons: attachment.reasons, feLocation: null };

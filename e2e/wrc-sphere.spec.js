@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+
+// Step E1: spherical shells and heads, WRC 537 section 3.
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+});
+
+test('a nozzle on a sphere: section 3 loads, charts, results, notes, report, and no cylinder drawings', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  await calc.locator('[data-act="example"]').selectOption('SPHERE_NOZZLE');
+
+  await expect(calc.locator('[data-k="shellType"]')).toHaveValue('SPHERE');
+  await expect(calc.locator('[data-load-label]')).toHaveText(['P', 'V2', 'V1', 'M1', 'M2', 'MT']);
+  await expect(calc.locator('#wrc-help-signs')).toContainText('WRC 537 Table 1 for a sphere');
+  await expect(calc.locator('[data-act="loadAxes"] option[value="GLOBAL"]')).toBeDisabled();
+
+  await expect(calc.locator('.wrc__tier').first()).toHaveText('WRC 537 section 3, nozzle charts SP-6 and SM-6 (γ = 15, τ = 2).');
+  await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
+  await expect(calc.locator('.wrc__gov b')).toHaveText('Au');
+  await expect(calc.locator('.wrc__derived-set[data-shell="sphere"]')).toContainText('U = r0/√(Rm·T)');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('WRC 537 §3.5.1: only the shell is checked.');
+
+  // The sketch, layout, stress map, 3-D preview and FE cross-check are for cylinders.
+  await expect(calc.locator('[data-role="sphere-canvas-note"]')).toBeVisible();
+  await expect(calc.locator('[data-role="preview3d"]')).toBeHidden();
+  await expect(calc.locator('[data-role="vessel-fe"]')).toBeHidden();
+
+  const [download] = await Promise.all([page.waitForEvent('download'), calc.locator('[data-act="download"]').click()]);
+  const report = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  expect(report).toContain('WRC Bulletin 537 (2013), sphere or hemispherical head, section 3.');
+  expect(report).toContain('<th class="n">σ<sub>x</sub> radial</th><th class="n">σ<sub>y</sub> tangential</th>');
+  expect(report).toContain('data-role="report-sphere-curves"');
+  expect(report).toContain('SP-6');
+  expect(report).not.toContain('class="sketch"');
+});
+
+test('an ellipsoidal head with a solid trunnion uses the rigid charts; outside a curve it is refused; back to a cylinder', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  await calc.locator('[data-act="example"]').selectOption('HEAD_TRUNNION');
+  await expect(calc.locator('[data-k="headInsideRadius"]')).toBeVisible();
+  await expect(calc.locator('.wrc__tier').first()).toHaveText('WRC 537 section 3, rigid attachment: Figures SR-2 (P) and SR-3 (M).');
+  await expect(calc.locator('.wrc__gov strong')).toContainText('151.74');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('Ellipsoidal head: WRC 537 §3.5.3');
+
+  // A trunnion far too big for the head: U is past every plotted curve, so nothing is read.
+  await calc.locator('[data-k="attachmentOutsideDiameter"]').fill('1500');
+  await expect(calc.locator('.wrc__tier--bad')).toHaveText('Not calculated');
+  await expect(calc.locator('.wrc__reasons li').first()).toContainText('U');
+
+  await calc.locator('[data-k="shellType"]').selectOption('CYLINDER');
+  await expect(calc.locator('[data-load-label]').nth(1)).not.toHaveText('V2');
+  await expect(calc.locator('[data-role="sphere-canvas-note"]')).toBeHidden();
+  await expect(calc.locator('[data-act="loadAxes"] option[value="GLOBAL"]')).toBeEnabled();
+});

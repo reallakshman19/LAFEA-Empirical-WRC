@@ -1240,6 +1240,19 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-05: step E1, spherical shells and heads from WRC 537 section 3 (decision 16).** On the owner's go-ahead,
+after they asked that the empirical module lean on the bulletin rather than FE. No cylinder result moves (the γ = 5
+case is still Au 72.67 MPa), and FE changes no empirical number.
+
+**What was built:** a Shell choice (cylinder, sphere, ellipsoidal head by §3.5.3, torispherical crown as common
+practice); the section 3 curves read from the licensed PDF with each curve's plotted U range; rigid and nozzle
+charts, interpolated between nozzle charts as labelled judgement; Tables 1–3; the panel, report, vessel report and
+CSV for spheres. Refused with a reason: non-square lugs, torsion on a square, off-grid γ or τ, U past a curve,
+global-axes loads.
+
+**Checks:** new `scripts/wrc-sphere-check.mjs` and `e2e/wrc-sphere.spec.js`; the spherical source check now also
+asserts the v2 record; the status check. Details: HANDOVER §3.3y.
+
 **2026-12-05: Phase 8 step 8.3, plane strain in the plate form (decision 15).** On the owner's go-ahead, with
 decision 15 as proposed (plane strain first). LAFEA only; no WRC 537 number moves, and plane-stress plates build
 exactly the model they did.

@@ -10,12 +10,13 @@
  * - not calculated, with the calculator's first reason, otherwise.
  * The FE model is not run here: "FE only" says the shell FE run in the form is the way to a result.
  */
-import { WRC_FE_MODE, deriveWrcGeometry, fmt, hasPad, isRectangular, isTrunnion, wrcFeReference } from './wrc-calc.js';
+import { WRC_FE_MODE, WRC_SHELL_TYPES, deriveWrcGeometry, fmt, hasPad, isRectangular, isTrunnion, wrcFeReference } from './wrc-calc.js';
 import { feOnlyReasonText } from './fe-contour.js';
 
 export const METHOD_LABEL = Object.freeze({
   WRC_ROUND: 'WRC 537 round',
   WRC_RECT: 'WRC 537 rectangular',
+  WRC_SPHERE: 'WRC 537 sphere',
   FE_ONLY: 'FE only',
   NOT_CALCULATED: 'Not calculated',
 });
@@ -52,6 +53,7 @@ export function attachmentMethod(c, batch) {
   }
   const g = deriveWrcGeometry(c);
   const tier = okCases[0]?.result.tier;
+  if (g.sphere) return sphereMethod(c, g, okCases, noun);
   const parts = [`γ ${fmt(g.gamma, 1)} (${TIER_WORD[tier] ?? 'tabulated row'})`, rect ? `β1/β2 ${fmt(g.ratio, 2)}` : `β ${fmt(g.beta, 3)}`];
   const padded = hasPad(c) && okCases[0]?.result.padded;
   if (padded) parts.push('pad: 2 locations');
@@ -63,5 +65,24 @@ export function attachmentMethod(c, batch) {
     tone: tier === 'INTERPOLATED' ? 'warn' : 'ok',
     short: parts.join(', '),
     reason: `${noun[0].toUpperCase()}${noun.slice(1)}: ${where}. ${parts.join('; ')}.${padded ? ' Checked at the attachment (shell + pad) and at the pad edge, as WRC 537 has no pad rule.' : ''}`,
+  };
+}
+
+/** Step E1: an attachment on a sphere or head, WRC 537 section 3. */
+function sphereMethod(c, g, okCases, noun) {
+  const location = okCases[0]?.result.locations[0]?.result;
+  const selection = location?.selection;
+  const charts = selection?.kind === 'RIGID' ? 'rigid charts SR-2, SR-3'
+    : selection?.kind === 'EXACT' ? `charts SP-${selection.terms[0].number}, SM-${selection.terms[0].number}`
+      : 'between nozzle charts (interpolated, judgement)';
+  const parts = [`U ${fmt(g.U, 3)}`];
+  if (g.kind === 'HOLLOW' && !g.rectangular) parts.push(`γ ${fmt(g.nozzleGamma, 1)}, τ ${fmt(g.nozzleTau, 2)}`);
+  parts.push(charts);
+  const padded = hasPad(c) && okCases[0]?.result.padded;
+  if (padded) parts.push('pad: 2 locations');
+  return {
+    kind: 'WRC_SPHERE', label: METHOD_LABEL.WRC_SPHERE, tone: selection?.kind === 'INTERPOLATED' ? 'warn' : 'ok',
+    short: parts.join(', '),
+    reason: `${noun[0].toUpperCase()}${noun.slice(1)} on a ${(WRC_SHELL_TYPES[c.shellType] ?? 'sphere').toLowerCase()}: WRC 537 section 3. ${parts.join('; ')}.${padded ? ' Checked at the attachment (shell + pad) and at the pad edge (rigid charts), as WRC 537 has no pad rule.' : ''}`,
   };
 }

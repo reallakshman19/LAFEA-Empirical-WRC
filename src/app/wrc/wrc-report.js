@@ -5,8 +5,10 @@
  * at both shell locations: at the attachment (shell + pad) and at the pad edge.
  */
 import {
-  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_TIER_TEXT, WRC_TRUNNION_CONSTRUCTION, deriveWrcGeometry, fmt, isTrunnion,
+  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TIER_TEXT, WRC_TRUNNION_CONSTRUCTION,
+  deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion,
 } from './wrc-calc.js';
+import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
@@ -103,14 +105,27 @@ export function feChapterHtml(fe, number, units, options = {}) {
 }
 
 function locationTable(r, isGov) {
+  // Step E1: on a sphere the two directions are radial (σx) and tangential (σy) to the attachment.
+  const sphere = r.geometry?.sphere;
+  const first = sphere
+    ? '<th class="n">σ<sub>x</sub> radial</th><th class="n">σ<sub>y</sub> tangential</th>'
+    : '<th class="n">σ<sub>φ</sub> circumferential</th><th class="n">σ<sub>x</sub> longitudinal</th>';
+  const cells = (row) => (sphere
+    ? `<td class="n">${S(row.radial, 3)}</td><td class="n">${S(row.tangential, 3)}</td>`
+    : `<td class="n">${S(row.circumferential, 3)}</td><td class="n">${S(row.longitudinal, 3)}</td>`);
   return `<table>
-<tr><th>Point</th><th class="n">σ<sub>φ</sub> circumferential</th><th class="n">σ<sub>x</sub> longitudinal</th><th class="n">τ shear</th><th class="n">P<sub>L</sub> membrane SI</th><th class="n">Total SI</th></tr>
-${r.rows.map((row) => `<tr${isGov && row.location === r.governing.location ? ' class="gov"' : ''}><td>${row.location}</td><td class="n">${S(row.circumferential, 3)}</td><td class="n">${S(row.longitudinal, 3)}</td><td class="n">${S(row.shear, 3)}</td><td class="n">${S(row.membraneIntensity, 3)}</td><td class="n">${S(row.stressIntensity, 3)}</td></tr>`).join('')}
+<tr><th>Point</th>${first}<th class="n">τ shear</th><th class="n">P<sub>L</sub> membrane SI</th><th class="n">Total SI</th></tr>
+${r.rows.map((row) => `<tr${isGov && row.location === r.governing.location ? ' class="gov"' : ''}><td>${row.location}</td>${cells(row)}<td class="n">${S(row.shear, 3)}</td><td class="n">${S(row.membraneIntensity, 3)}</td><td class="n">${S(row.stressIntensity, 3)}</td></tr>`).join('')}
 </table>`;
 }
 
 /** The Table 7/8 interpolation spread of a rectangular attachment, when a factor was interpolated. */
 function spreadLine(r) {
+  if (r.sphereSpread) {
+    const sp = r.sphereSpread;
+    const corners = sp.corners.map((c) => `${esc(c.figure)} (γ ${c.gamma}, τ ${c.tau}): ${S(c.stressIntensity, 3)} ${u.stress} at ${c.location}`).join('; ');
+    return `<p class="muted" data-role="report-sphere-spread">Between nozzle charts: governing stress ${S(sp.low, 3)}–${S(sp.high, 3)} ${u.stress} when read on each chart alone (${fmt(100 * sp.width, 1)}% of ${S(r.governing.stressIntensity, 3)} ${u.stress}). ${corners}. The charts show how much the judgement matters; they are not a proven bound.</p>`;
+  }
   const sp = r.factorSpread;
   if (!sp) return '';
   if (!Number.isFinite(sp.low)) return '<p class="muted">Table 7/8 interpolation spread: not available, every corner run was outside the method.</p>';
@@ -123,6 +138,51 @@ function checkTable(locations, padded) {
   return `<table><tr><th>Category</th>${padded ? '<th>Location</th>' : ''}<th>Point</th><th class="n">Stress${u.id === 'SI' ? '' : ` (${u.stress})`}</th><th class="n">Limit${u.id === 'SI' ? '' : ` (${u.stress})`}</th><th>Basis</th><th class="n">Ratio</th></tr>
 ${rows.join('')}
 </table>`;
+}
+
+/** Step E1: the geometry rows of one location on a sphere or head. */
+function sphereGeometryRows(l, padded) {
+  const g = l.result.geometry;
+  const label = padded ? `<tr><th colspan="4">${esc(l.label)}</th></tr>` : '';
+  const hollow = g.kind === 'HOLLOW' && !g.rectangular;
+  return `${label}
+<tr><td>Thickness used (${l.id === 'JUNCTION' ? 't<sub>n</sub> − CA + t<sub>pad</sub>' : 't<sub>n</sub> − CA'})</td><td>T</td><td class="n">${L(g.T, 3)}</td><td>${u.length}</td></tr>
+<tr><td>Mean radius of the shell at the attachment</td><td>R<sub>m</sub></td><td class="n">${L(g.Rm, 3)}</td><td>${u.length}</td></tr>
+${g.rectangular
+    ? `<tr><td>Square attachment half-width</td><td>c<sub>1</sub></td><td class="n">${L(g.c1, 3)}</td><td>${u.length}</td></tr>
+<tr><td>U = 0.875·c<sub>1</sub>/√(R<sub>m</sub>·T) (eq. 3)</td><td>U</td><td class="n">${fmt(g.U, 4)}</td><td>—</td></tr>`
+    : `<tr><td>${l.id === 'PAD_EDGE' ? 'Pad outside radius (the attachment here)' : 'Attachment outside radius'}</td><td>r<sub>0</sub></td><td class="n">${L(g.r0, 3)}</td><td>${u.length}</td></tr>
+<tr><td>U = r<sub>0</sub>/√(R<sub>m</sub>·T)</td><td>U</td><td class="n">${fmt(g.U, 4)}</td><td>—</td></tr>`}
+${hollow ? `<tr><td>Nozzle wall thickness / mean radius</td><td>t / r<sub>m</sub></td><td class="n">${L(g.t, 3)} / ${L(g.rm, 3)}</td><td>${u.length}</td></tr>
+<tr><td>γ = r<sub>m</sub>/t, τ = T/t</td><td>γ / τ</td><td class="n">${fmt(g.nozzleGamma, 3)} / ${fmt(g.nozzleTau, 3)}</td><td>—</td></tr>` : `<tr><td colspan="4">${l.id === 'PAD_EDGE' ? 'Pad edge: rigid-attachment charts' : 'Rigid attachment'} (Figures SR-2, SR-3)</td></tr>`}
+<tr><td>D<sub>m</sub>/T, d/D<sub>m</sub> (Figure A-1: 20 or more, 1/3 or less)</td><td>—</td><td class="n">${fmt(g.DmOverT, 1)} / ${fmt(g.diameterRatio, 3)}</td><td>—</td></tr>
+${l.result.ok ? `<tr><td>Pressure membrane stress of a sphere, p·R<sub>m</sub>/2T (both directions)</td><td>σ<sub>p</sub></td><td class="n">${S(l.result.pressureStress.sphere, 3)}</td><td>${u.stress}</td></tr>` : ''}`;
+}
+
+/** Step E1: the chart values read for one location on a sphere or head. */
+function sphereCurveSection(l, padded) {
+  const r = l.result;
+  const sel = r.selection;
+  const rows = r.provenance.map((p) => `<tr><td>${p.load === 'P' ? 'Radial load P' : 'Moment M'}</td><td>${esc(p.component)}</td><td>${p.parts.map((x) => `${esc(x.figure)}${p.parts.length > 1 ? ` × ${fmt(x.weight, 3)}` : ''}`).join(' + ')}</td><td class="n">${fmt(p.value, 5)}</td><td>${p.parts.length > 1 ? `interpolated (${p.parts.map((x) => fmt(x.value, 5)).join(', ')})` : 'chart curve fit'}</td></tr>`).join('');
+  const unused = ['P', 'M'].filter((load) => !r.provenance.some((p) => p.load === load));
+  return `${padded ? `<h3>${esc(l.label)}</h3>` : ''}
+<div class="muted">U = ${fmt(r.geometry.U, 4)}. ${sel.kind === 'RIGID' ? 'Rigid attachment' : `Nozzle charts for γ = ${fmt(r.geometry.nozzleGamma, 3)}, τ = ${fmt(r.geometry.nozzleTau, 3)}`}. Each value is the printed curve fit, read only inside the U range its curve is plotted over.${unused.length ? ` Not read (load 0): ${unused.map((x) => (x === 'P' ? 'P curves' : 'M curves')).join(', ')}.` : ''}</div>
+<table data-role="report-sphere-curves"><tr><th>Load</th><th>Curve</th><th>Figure</th><th class="n">Value</th><th>Source</th></tr>${rows}</table>${spreadLine(r)}`;
+}
+
+/** Step E1: the limitations of a sphere or head report. */
+function sphereLimitations(i, padded, trunnion, allowable, first) {
+  const g = first.geometry ?? {};
+  return [
+    `Host ${isHeadShell(i) ? 'head' : 'spherical shell'} stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only, at the eight points of WRC 537 Table 1. Stresses in the ${trunnion ? 'trunnion' : 'attachment or nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated (§3.5.1).`,
+    padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge, read on the rigid charts). WRC 537 has no pad rule; this is common practice.' : '',
+    isHeadShell(i) ? esc(WRC_HEAD_TEXT[i.shellType]) : '',
+    g.kind === 'HOLLOW' && !g.rectangular ? 'Nozzle charts exist only for γ 5, 15 and 50 and some τ values; between them the curve values are interpolated (engineering judgement, not a WRC rule). Outside the charts the case is not calculated.' : '',
+    'Every curve is read only inside the U range it is plotted over in the bulletin; outside it the case is not calculated. The dashed "maximum" curves of §3.5.2 are not used.',
+    'Pressure adds the thin-shell sphere membrane stress p·R<sub>m</sub>/2T only (not part of WRC 537). Check pressure at the opening with the code nozzle rules.',
+    'Only round and square attachments are covered (WRC 537 section 3). Loads in global axes, the shell FE cross-check, the layout drawings and the stress map are for cylinders only.',
+    allowable ? 'The code check is a screening check with user-entered allowables and the ASME VIII-2 Part 5 stress categories. It is not a full code assessment.' : 'No code acceptance check has been made, because no allowable stress was entered.',
+  ].filter(Boolean);
 }
 
 /**
@@ -160,8 +220,10 @@ ${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class=
 
   const warnings = [...new Set(batch.cases.flatMap((c) => c.result.warnings ?? []))];
 
+  const sphere = isSphereShell(i);
   const locationGeometry = ref.locations.map((l) => {
     const g = l.result.geometry;
+    if (sphere) return sphereGeometryRows(l, padded);
     const label = padded ? `<tr><th colspan="4">${esc(l.label)}</th></tr>` : '';
     return `${label}
 <tr><td>Thickness used (${l.id === 'JUNCTION' ? 't<sub>n</sub> − CA + t<sub>pad</sub>' : 't<sub>n</sub> − CA'})</td><td>T</td><td class="n">${L(g.T, 3)}</td><td>${u.length}</td></tr>
@@ -177,6 +239,7 @@ ${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / lon
 
   const curveSections = ref.ok ? ref.locations.map((l) => {
     const r = l.result;
+    if (sphere) return sphereCurveSection(l, padded);
     const g = r.geometry;
     const rows = ['circ', 'long'].flatMap((family) => Object.entries(r.provenance[family]).map(([key, p]) => `
         <tr><td>${family === 'circ' ? 'Circumferential' : 'Longitudinal'}</td><td>${esc(key)}</td>
@@ -186,17 +249,24 @@ ${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / lon
 <table><tr><th>Family</th><th>Term</th><th>Figure</th>${g.rectangular ? '<th class="n">β used</th><th class="n">Table factor</th>' : ''}<th class="n">|ordinate|</th><th>Source</th></tr>${rows}</table>`;
   }).join('\n') : '';
 
-  const head = `<h1>WRC 537 local stress: ${esc(i.title || 'Attachment on cylindrical shell')}</h1>
+  const shellNoun = sphere ? (WRC_SHELL_TYPES[i.shellType] ?? 'spherical shell').toLowerCase() : 'cylindrical shell';
+  const loadName = (k) => (sphere ? `${WRC_SPHERE_LOAD_NAMES[k]}` : k);
+  const head = `<h1>WRC 537 local stress: ${esc(i.title || `Attachment on ${shellNoun}`)}</h1>
 ${generatedLine(generatedAt, appVersion)}
 ${unitsLine()}`;
   const body = `${vessel && vessel.count > 1 && !inVessel ? `<div class="muted">Attachment ${esc(vessel.name || '')}, one of ${vessel.count} on this shell. Each attachment is checked on its own; WRC 537 does not cover two attachments close together.</div>` : ''}
 ${vessel?.spacing ? `<div class="muted" data-role="report-spacing">${vessel.spacing}</div>` : ''}
-<div class="tier"><b>Method:</b> WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(WRC_TIER_TEXT[ref.tier])}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
+<div class="tier" data-role="report-method"><b>Method:</b> ${sphere
+    ? `WRC Bulletin 537 (2013), ${esc(shellNoun)}, section 3. ${esc(WRC_SPHERE_METHOD_TEXT)} ${esc([...new Set(ref.locations.map((l) => l.result.tierText).filter(Boolean))].join(' '))}${isHeadShell(i) ? `<br>${esc(WRC_HEAD_TEXT[i.shellType])}` : ''}`
+    : `WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(WRC_TIER_TEXT[ref.tier])}`}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
 
 <h2>1. Geometry and design data</h2>
 <table>
 <tr><th>Item</th><th>Symbol</th><th class="n">Value</th><th>Unit</th></tr>
-<tr><td>Shell outside diameter</td><td>D<sub>o</sub></td><td class="n">${L(g0.OD, 2)}</td><td>${u.length}</td></tr>
+${sphere ? `<tr><td>Shell</td><td>—</td><td class="n">${esc(WRC_SHELL_TYPES[i.shellType])}</td><td>—</td></tr>` : ''}
+${sphere && isHeadShell(i)
+    ? `<tr><td>Inside radius of curvature at the attachment</td><td>R<sub>i</sub></td><td class="n">${L(Number(i.headInsideRadius), 2)}</td><td>${u.length}</td></tr>`
+    : `<tr><td>Shell outside diameter</td><td>D<sub>o</sub></td><td class="n">${L(g0.OD, 2)}</td><td>${u.length}</td></tr>`}
 <tr><td>Shell nominal thickness</td><td>t<sub>n</sub></td><td class="n">${L(g0.tn, 2)}</td><td>${u.length}</td></tr>
 <tr><td>Corrosion allowance</td><td>CA</td><td class="n">${L(g0.ca, 2)}</td><td>${u.length}</td></tr>
 ${g0.rectangular
@@ -205,20 +275,22 @@ ${g0.rectangular
 ${padded && first.pad && !first.pad.rectangular ? `<tr><td>Reinforcing pad outside diameter / thickness / width</td><td>d<sub>pad</sub> / t<sub>pad</sub> / w</td><td class="n">${L(first.pad.outsideDiameter, 2)} / ${L(first.pad.thickness, 2)} / ${L(first.pad.width, 2)}</td><td>${u.length}</td></tr>` : ''}
 ${padded && first.pad?.rectangular ? `<tr><td>Reinforcing pad length along / width around / thickness</td><td>—</td><td class="n">${L(first.pad.length, 2)} / ${L(first.pad.width, 2)} / ${L(first.pad.thickness, 2)}</td><td>${u.length}</td></tr>` : ''}
 ${locationGeometry}
-<tr><td>Cylinder length / attachment position / nearest end</td><td>L / x / e</td><td class="n">${L(g0.L, 0)} / ${L(g0.x, 0)} / ${L(g0.endDistance, 0)}</td><td>${u.length}</td></tr>
+${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td><td>L / x / e</td><td class="n">${L(g0.L, 0)} / ${L(g0.x, 0)} / ${L(g0.endDistance, 0)}</td><td>${u.length}</td></tr>`}
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 <tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>
 ${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : ''}
 </table>
-<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>
+${sphere ? '' : `<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>`}
 
 <h2>2. Load cases at the attachment (WRC 537 axes)</h2>
 <table>
-<tr><th>Case</th>${LOAD_KEYS.map((k) => `<th class="n">${k} (${esc(['P', 'Vc', 'Vl'].includes(k) ? i.forceUnit : i.momentUnit)})</th>`).join('')}</tr>
+<tr><th>Case</th>${LOAD_KEYS.map((k) => `<th class="n">${loadName(k)} (${esc(['P', 'Vc', 'Vl'].includes(k) ? i.forceUnit : i.momentUnit)})</th>`).join('')}</tr>
 ${batch.cases.map((c) => `<tr><td>${esc(c.name)}</td>${LOAD_KEYS.map((k) => `<td class="n">${esc(roundSig(Number(c.result.input.loads?.[k] ?? 0), 10))}</td>`).join('')}</tr>`).join('')}
 </table>
-<div class="muted">Signs follow the WRC 537 Figure 2 convention. This is the same convention CAESAR II uses for WRC input, confirmed against a CAESAR II benchmark.${padded ? ' The same loads are applied at both locations.' : ''}</div>
+<div class="muted">${sphere
+    ? 'WRC 537 section 3 loads (Figure 4): P radial (+ pushes the attachment into the shell), V1 and M1 about axis 1-1 (points C, D), V2 and M2 about axis 2-2 (points A, B), MT torsion. Signs from Table 1.'
+    : 'Signs follow the WRC 537 Figure 2 convention. This is the same convention CAESAR II uses for WRC input, confirmed against a CAESAR II benchmark.'}${padded ? ' The same loads are applied at both locations.' : ''}</div>
 ${vessel?.global ? globalLoadsSection(vessel.global, i, vessel.name) : ''}
 
 ${multi ? `<h2>3. Envelope of load cases</h2>
@@ -228,7 +300,7 @@ ${batch.cases.map((c) => `<tr${batch.governing && batch.governing.name === c.nam
 ${batch.governing ? `<p><b>Envelope: ${esc(batch.governing.name)}, ${S(batch.governing.stressIntensity, 3)} ${u.stress} at ${batch.governing.location}${padded ? `, ${esc(String(batch.governing.label).toLowerCase())}` : ''}.</b>${batch.codeCheck ? ` Code check: <b class="${batch.codeCheck.pass ? 'pass' : 'fail'}">${batch.codeCheck.pass ? 'all cases pass' : 'FAIL'}</b> (worst case: ${esc(batch.codeCheck.worstCase)}).` : ''}</p>` : ''}` : ''}
 
 <h2>${multi ? '4' : '3'}. Stresses at the eight WRC points (${u.stress})</h2>
-<div class="muted">u = outside surface, l = inside surface. A, B on the longitudinal axis; C, D on the circumferential axis. P<sub>L</sub> membrane SI uses the membrane terms only (pressure, WRC membrane and shear).</div>
+<div class="muted">u = outside surface, l = inside surface. ${sphere ? 'A, B on axis 2-2; C, D on axis 1-1. σ<sub>x</sub> is radial to the attachment, σ<sub>y</sub> tangential.' : 'A, B on the longitudinal axis; C, D on the circumferential axis.'} P<sub>L</sub> membrane SI uses the membrane terms only (pressure, WRC membrane and shear).</div>
 ${caseSections}
 
 ${ref.ok ? `<h2>${multi ? '5' : '4'}. WRC curve values used</h2>
@@ -238,6 +310,7 @@ ${fe?.result ? feSection(fe, ref.ok ? (multi ? '6' : '5') : (multi ? '5' : '4'))
 
 ${warnings.length ? `<h2>Notes</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`;
 
+  if (sphere) return { title: i.title, head, body, limitations: sphereLimitations(i, padded, trunnion, allowable, first), units: u };
   const limitations = [
     `Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated.`,
     padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge). WRC 537 has no pad rule; this is common practice, and it assumes the pad is fully welded and acts with the shell.' : '',

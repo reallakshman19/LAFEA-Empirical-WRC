@@ -2,6 +2,44 @@
 
 ## Status
 
+**Step E1 (2026-12-05): primary pages read; spheres and heads are in the WRC calculator for screening.**
+The current record is `validation/emp1/wrc537-2013/spherical-method-source-qualification-v2.json`.
+The sections below "History" are the v1 record, kept as it was.
+
+### What E1 did
+
+- Read WRC 537 section 3 directly from the licensed PDF (SHA-256 below; the PDF is never committed) with
+  `scripts/emp1-wrc537-spherical-extract.py`. It reads the curve-fit coefficients of Figures SR-1 to SR-3,
+  SP-1 to SP-10 and SM-1 to SM-10, and the plotted curves of each figure from the PDF drawing. Each column is
+  matched to its curve, and each curve's plotted U range is recorded: the fit is used only there.
+- Checked the signs against Table 1 and the stress equations against Tables 2 and 3 on the rendered pages.
+- `scripts/wrc-sphere-check.mjs` compares the 1,290 coefficients with the transcription, recomputes three cases
+  with an independent hand sheet (8 of 8 points to 1e-9), and freezes the results.
+
+### Closure of the v1 list
+
+| Item | State |
+| --- | --- |
+| Geometry, thickness, configurations, parameters and domains | closed (§3.2, eq. 2 to 4, the chart list, each curve's plotted U range) |
+| Load axes, signs, equations, stress components, points, superposition | closed (Tables 1 to 3) |
+| Curve inventory | closed (23 figures, 1,290 coefficients) |
+| Interpolation | judgement, declared: between nozzle charts in γ then τ, with the spread shown; never past a curve or outside the grid |
+| Pressure | judgement, declared: §3.3.5 leaves it out; the calculator adds p·Rm/2T and says so |
+| Shell vs nozzle stress | closed (§3.5.1: shell only) |
+| Appendix B Kn/Kb | deferred to step E3; entered by the user for now |
+| Primary numerical example | open: the bulletin has none for section 3 (Table A-2 gives ratios on older curves). A licensed-program benchmark would close it. |
+
+### Authority now
+
+- WRC calculator: spheres, hemispherical heads, ellipsoidal heads (§3.5.3) and the crown of torispherical heads
+  (common practice, labelled), for screening and review.
+- EMP.1 full workflow: **no spherical route** (unchanged).
+- No cylindrical γ, β, Table 5 curve, oracle or hash is used for a sphere: the sphere geometry sets the cylinder γ
+  and β to NaN and uses its own γ = rm/t and τ = T/t.
+- Engineering, production and release authority: unchanged and false.
+
+## History: the v1 record (before the PDF was read)
+
 **BLOCKED — PRIMARY SPHERICAL METHOD PAGES NOT DIRECTLY VERIFIED**
 
 This record separates the WRC 537 spherical-shell method family from the currently bounded cylindrical EMP.1.C route. It does not authorize spherical calculations.

@@ -39,7 +39,7 @@ export const STATUS_VISION = Object.freeze({
 
 /** What can be used today, one line per area. */
 export const STATUS_TODAY = Object.freeze([
-  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion), six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
+  Object.freeze({ area: 'WRC 537 calculator', state: 'USABLE', text: 'Cylinders with round attachments, nozzles or trunnions (γ 5–300, β 0.05–0.5), and rectangular attachments such as lugs (β1/β2 0.25–4, no torsion). Step E1: spheres and heads (hemispherical, ellipsoidal, torispherical crown) with round attachments or square lugs, from WRC 537 section 3. Six loads, optional reinforcing pad (checked at the attachment and at the pad edge), up to 20 load cases, pressure membrane, Kn/Kb, screening code check, printable report, several attachments on one shell (each checked on its own), saved vessel files. SI or US units (in, lbf, psi), help text on every input. Works on a laptop, a tablet or a phone, and from the keyboard. The Project menu saves both tabs in one file, prints one report for the whole project and exports the tables as CSV.' }),
   Object.freeze({ area: 'Shell-FE cross-check', state: 'USABLE', text: 'Solves the same nozzle, trunnion or lug with LAFEA shell elements in about 30 s, compares the 8 points and draws a stress-intensity contour. Reports a ratio, not a pass/fail. For a lug WRC 537 refuses (a thin plate, torsion), it gives the only answer. Phase 7, step 7.1: one click runs it for every attachment and load case on the vessel, one at a time in the background, with progress and cancel; each attachment has its own FE model (decision 14), results are kept while the page is open, and no WRC 537 number changes. Step 7.2: the FE stress field can be drawn on the unrolled shell next to the estimate, on the same colours (FE above the estimate\'s top in its own colour), and the probe reads both; the FE has no pressure or Kn/Kb and covers only a patch around each attachment. Step 7.3: the vessel report and the project report carry the FE comparison for every attachment as a chapter of its own, with the FE model\'s limits stated on the page; the WRC 537 sections are unchanged.' }),
   Object.freeze({ area: 'LAFEA plate form', state: 'USABLE', text: 'Rectangular plate in plane stress or plane strain (with σz), with or without a central round hole: edge supports and loads, automatic mesh, convergence study, Kt, and "Certify Kt" (a study on the hole-edge peak). SI or US units (in, psi), help text on every input.' }),
   Object.freeze({ area: 'LAFEA workbench', state: 'PARTIAL', text: 'Worked cantilever example and the plate form go end to end. Other geometry needs stage JSON. Shell and trunnion stages are not wired to a form. Same look as the rest of the app; internal codes and custody text stay hidden until you tick "Technical details".' }),
@@ -73,8 +73,10 @@ export const KNOWN_ISSUES = Object.freeze([
     'WRC 537 prints the β range 0.05–0.5 only for γ = 5. For other γ the same range is assumed.',
     'Be cautious near β = 0.05 or 0.5 at high γ.',
     'Open: needs the licensed bulletin to confirm.'),
-  issue('KI-03', 'WRC calculator', 'HIGH', 'Cylinders only; lugs within the WRC 537 limits',
-    'No spherical shells or heads, no saddles and no WRC 297 (which accounts for nozzle flexibility). PV Elite '
+  issue('KI-03', 'WRC calculator', 'HIGH', 'Cylinders and spheres; lugs within the WRC 537 limits',
+    'Spheres and heads use WRC 537 section 3 only within its charts (nozzle γ 5, 15, 50 and their τ values, and the U range each curve is plotted over); '
+    + 'between nozzle charts the values are interpolated (judgement), and torispherical heads are read as a sphere of the crown radius (common practice). '
+    + 'No saddles and no WRC 297 (which accounts for nozzle flexibility). PV Elite '
     + 'results using WRC 297 will differ: on a 36-inch nozzle its governing load stress was 1.39× (junction) and '
     + '1.78× (pad edge) of ours. Lugs (rectangular attachments) follow WRC 537 §4.2.2: torsion on a lug has no WRC '
     + 'method and is blocked; the footprint must have β1/β2 between 0.25 and 4, so a thin plate welded straight to '
@@ -83,7 +85,8 @@ export const KNOWN_ISSUES = Object.freeze([
     + 'rows instead, and flags it when wider than 10% (a narrow lug under Mc can reach about 22%).',
     'Run the shell-FE model for these lugs (it takes the blocked cases on its own), or use your licensed program.',
     'Lugs added 2026-11-27 (hand-checked against the bulletin equations), with a rectangular-footprint FE model the same '
-    + 'day (PL-04). A lug benchmark is ready to run (PL-02). Spheres come later.'),
+    + 'day (PL-04). A lug benchmark is ready to run (PL-02). Eased 2026-12-05 (step E1, decision 16): spheres and heads added from WRC 537 '
+    + 'section 3, read from the licensed PDF and checked by an independent hand sheet; no licensed-program benchmark for a sphere yet.'),
   issue('KI-04', 'WRC calculator', 'MEDIUM', 'Reinforcing pads use the two-location method',
     'WRC 537 has no pad rule. The calculator checks the shell twice, as PV Elite does: at the attachment with '
     + 'shell + pad thickness, and at the pad edge with the shell alone and the pad diameter. This assumes the pad '
@@ -261,12 +264,12 @@ export const ROADMAP = Object.freeze([
     'A benchmark library in the app: CAESAR II, PV Elite, hand calculations and FE sweeps, with their status (done: the Benchmarks section, step 7.4)',
   ], 'Builds on the shell-FE cross-check and the plate form.'),
   stage('D', 'Wider coverage', 'L', 'More shapes and methods, each validated before release.', [
-    'Spherical shells and heads (WRC 537 spherical curves)',
+    'Spherical shells and heads (WRC 537 spherical curves) (done for the calculator: step E1)',
     'Flat plates and other shell shapes on the canvas',
     'WRC 297 for flexible nozzles, so results can match programs that use it',
     'Pressure stress at the opening (WRC 368 or FE)',
     'Fatigue screening and a material and allowable-stress library',
-  ], 'Spheres need your licensed WRC 537 bulletin. They come after the cylindrical-shell release.'),
+  ], 'Spheres were read from your licensed WRC 537 bulletin (step E1); the FE cross-check and the canvas stay cylinder-only.'),
 ]);
 
 /** Decisions only the owner can make, kept on the page so they are not lost. */
@@ -274,6 +277,7 @@ export const OPEN_DECISIONS = Object.freeze([
   'Benchmarks: can you supply WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles?',
   'Lug benchmark (PL-02): can you run the 3 cases in docs/LUG-BENCHMARK-REQUEST.md in PV Elite (or similar) with WRC 537?',
   'Thin plate lugs (PL-05): do you have EN 13445-3 or PD 5500, and which should the app follow?',
+  'Sphere benchmark (step E1): can you run one sphere nozzle (for example the "Sphere: nozzle, γ = 15, τ = 2" example) in CAESAR II or PV Elite with WRC 537?',
 ]);
 
 /** Decisions already made, with their date. */
@@ -301,6 +305,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-12-04: step 8.1 (PL-09), "Certify Kt", finished as built on your choice: Kt is certified only when its own study passes, and the verdict is shown as the study gives it. A steadier, averaged reading is a later step.',
   '2026-12-05: step 8.2, the distorted-Q8 finding is reclassified with evidence on your choice (option 1): the thick-cylinder check stays skipped with the diagnosis as its reason; no solver, element or frozen ladder changes.',
   '2026-12-05: decision 15, the plate form\'s shapes: plane strain first (step 8.3), then an off-centre hole, two holes in a row and a rectangular cut-out, each on your go-ahead. Plane strain uses the core\'s displacement element (ν below 0.45), not B-bar, which settled too slowly at a hole edge.',
+  '2026-12-05: decision 16, the empirical module leans on the bulletin, not on FE: step E1 adds spherical shells and heads from WRC 537 section 3 (hemispherical and ellipsoidal heads by §3.5.3, torispherical crown as common practice). Between nozzle charts the values are interpolated with the spread shown; no curve is read past its plotted range. Then E2 Lamé pressure, E3 Kn/Kb from Appendix B, E4 allowables by load type and E5 an optional last-point mode, each on your go-ahead.',
 ]);
 
 function issue(id, area, severity, title, what, workaround, status) {

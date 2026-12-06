@@ -117,6 +117,11 @@ assert.match(STATUS_TODAY.find((t) => t.area === 'LAFEA plate form').text, /plan
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, /^Eased 2026-12-05 \(step 8\.3, decision 15\)/u);
 assert.equal(/Plane stress only/u.test(KNOWN_ISSUES.find((i) => i.id === 'KI-12').what), false, 'KI-12 no longer says plane stress only');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 15, the plate form's shapes: plane strain first/u.test(d)), 'decision 15 recorded');
+// Step E1 (decision 16): spheres and heads from WRC 537 section 3; KI-03 eased, not closed.
+assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-03').status, /Eased 2026-12-05 \(step E1, decision 16\)/u);
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 16, the empirical module leans on the bulletin, not on FE/u.test(d)), 'decision 16 recorded');
+assert.ok(OPEN_DECISIONS.some((d) => /Sphere benchmark \(step E1\)/u.test(d)), 'the sphere benchmark is asked for');
+assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /Step E1: spheres and heads/u);
 {
   const { PLANE_STRAIN_MAX_POISSON } = await import('../src/app/lafea/lafea-plate.js');
   assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-12').status, new RegExp(`ν below ${PLANE_STRAIN_MAX_POISSON}`, 'u'), 'the ν limit the page states is the one the form uses');
