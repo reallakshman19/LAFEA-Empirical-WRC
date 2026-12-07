@@ -4,7 +4,7 @@
 import './wrc.css';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES,
-  WRC_ATTACHMENT_TYPES, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
+  WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
@@ -98,6 +98,8 @@ const FIELDS = [
     help: 'At design temperature. Blank shows the stresses only, with no code check.' },
   { group: 'Allowables (optional)', key: 'allowableSps', label: 'SPS (blank = 3S)', kind: 'stress', optional: true,
     help: 'Limit for PL + Pb + Q. Blank uses 3S.' },
+  { group: 'Allowables (optional)', key: 'occasionalFactor', label: 'Occasional factor k', optional: true,
+    help: 'For load cases of type Occasional: the sustained limits are multiplied by k. 1.2 is the usual value (ASME VIII-1 UG-23(d)); blank uses 1.2.' },
 ];
 const KIND = Object.fromEntries(FIELDS.filter((f) => f.kind).map((f) => [f.key, f.kind]));
 
@@ -227,6 +229,8 @@ export function mountWrcCalculator(host) {
           <div class="wrc__cases" data-slot="caseTabs"></div>
           <label class="wrc__row wrc__row--name"><span>Case name</span><input data-casename type="text" maxlength="60" aria-describedby="wrc-help-casename"></label>
           <p class="wrc__fieldhelp" id="wrc-help-casename">Shown in the envelope table and the report.</p>
+          <label class="wrc__row"><span>Load type</span><select data-casetype aria-describedby="wrc-help-casetype">${Object.entries(WRC_LOAD_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <p class="wrc__fieldhelp" id="wrc-help-casetype">Picks the code-check limits for this case (needs S). Not set: ${WRC_LOAD_TYPE_TEXT['']}. Sustained: ${WRC_LOAD_TYPE_TEXT.SUSTAINED}. Occasional: ${WRC_LOAD_TYPE_TEXT.OCCASIONAL}. Operating / expansion: ${WRC_LOAD_TYPE_TEXT.OPERATING}. The loads are still the whole case, with pressure added.</p>
           <div class="wrc__units">
             <label>Force <select data-k="forceUnit" aria-describedby="wrc-help-loadunits"></select></label>
             <label>Moment <select data-k="momentUnit" aria-describedby="wrc-help-loadunits"></select></label>
@@ -260,7 +264,7 @@ export function mountWrcCalculator(host) {
           <legend>Code check classification</legend>
           <label class="wrc__row"><span>Load bending stress</span>
             <select data-k="bendingClass" aria-describedby="wrc-help-bendingClass">${Object.entries(WRC_BENDING_CLASS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          <p class="wrc__help" id="wrc-help-bendingClass">Enter S to check Pm ≤ S, PL ≤ 1.5S and PL+Pb+Q ≤ SPS (ASME VIII-2 Part 5 categories). ASME VIII-2 Table 5.6 classes the shell bending from nozzle loads as Q; choose Pb to be conservative for sustained loads. Leave S blank for stresses only.</p>
+          <p class="wrc__help" id="wrc-help-bendingClass">Enter S to check Pm ≤ S, PL ≤ 1.5S and PL+Pb+Q ≤ SPS (ASME VIII-2 Part 5 categories). ASME VIII-2 Table 5.6 classes the shell bending from nozzle loads as Q; choose Pb to be conservative for sustained loads. This applies to load cases with no load type; a load type sets its own limits. Leave S blank for stresses only.</p>
         </fieldset>
         <fieldset class="wrc__group">
           <legend data-role="coordinate-legend">Between tabulated γ rows</legend>
@@ -355,6 +359,7 @@ export function mountWrcCalculator(host) {
   function writeCase() {
     for (const el of host.querySelectorAll('[data-load]')) el.value = loadShown(activeCase().loads?.[el.dataset.load]);
     $('[data-casename]').value = activeCase().name;
+    $('[data-casetype]').value = activeCase().loadType ?? '';
     writeGlobal();
     renderCaseTabs();
   }
@@ -432,6 +437,9 @@ export function mountWrcCalculator(host) {
       into[el.dataset[key]] = String(typed) === String(loadShown(stored[el.dataset[key]])) ? stored[el.dataset[key]] : typed;
     }
     current.name = $('[data-casename]').value || `Case ${next.activeCase + 1}`;
+    // Step E4: the load type of this case; none is stored as no key, as in older files.
+    const type = $('[data-casetype]').value;
+    if (type) current.loadType = type; else delete current.loadType;
     return next;
   }
 
@@ -715,15 +723,16 @@ export function mountWrcCalculator(host) {
     const slot = $('[data-slot="envelope"]');
     if (batch.cases.length < 2) { slot.innerHTML = ''; return; }
     const hasCheck = batch.cases.some((c) => c.result.codeCheck);
+    const typed = batch.cases.some((c) => c.loadType);
     slot.innerHTML = `
-      <table class="wrc__table wrc__envelope"><thead><tr><th>Load case</th><th>Governing SI</th><th>Point</th><th>PL</th>${hasCheck ? '<th>Worst ratio</th>' : ''}</tr></thead>
+      <table class="wrc__table wrc__envelope"><thead><tr><th>Load case</th>${typed ? '<th>Type</th>' : ''}<th>Governing SI</th><th>Point</th><th>PL</th>${hasCheck ? '<th>Worst ratio</th>' : ''}</tr></thead>
       <tbody>${batch.cases.map((c, i) => {
         const r = c.result;
         const pl = r.ok ? Math.max(...r.locations.flatMap((l) => l.result.rows.map((row) => row.membraneIntensity))) : NaN;
         const gov = r.ok && batch.governing && batch.governing.name === c.name && r.governing.stressIntensity === batch.governing.stressIntensity;
         return `<tr data-case="${i}" class="${i === state.activeCase ? 'is-active' : ''}${gov ? ' is-gov' : ''}">
           <td><button type="button" class="wrc__linkbtn" data-case="${i}"${i === state.activeCase ? ' aria-current="true"' : ''}>${escapeHtml(c.name)}</button></td>
-          <td>${r.ok ? `<b>${S(r.governing.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
+          ${typed ? `<td>${escapeHtml(WRC_LOAD_TYPES[c.loadType ?? ''])}</td>` : ''}<td>${r.ok ? `<b>${S(r.governing.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
           <td>${r.ok ? `${r.governing.location}${r.padded ? ` <small>${SHORT_LOCATION[r.governing.locationId]}</small>` : ''}` : '—'}</td><td>${S(pl, 2)}</td>
           ${hasCheck ? `<td>${r.codeCheck ? ratioCell(r.codeCheck.worst) : '—'}</td>` : ''}</tr>`;
       }).join('')}</tbody>
@@ -1025,10 +1034,10 @@ export function mountWrcCalculator(host) {
     const first = result.locations[0].result.codeCheck;
     const rows = result.locations.flatMap((l) => l.result.codeCheck.items.map((i) => `<tr${result.padded ? ` data-location="${l.id}"` : ''}><td>${escapeHtml(i.label)}</td>${result.padded ? `<td>${SHORT_LOCATION[l.id]}</td>` : ''}<td>${i.location}</td><td>${S(i.value, 2)}</td><td>${S(i.limit, 1)} <small>(${i.limitText})</small></td><td>${ratioCell(i)}</td></tr>`));
     slot.innerHTML = `
-      <h3 class="wrc__h">Code check: <span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'PASS' : 'FAIL'}</span></h3>
+      <h3 class="wrc__h">Code check: <span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'PASS' : 'FAIL'}</span>${first.loadType ? ` <small data-role="load-type">${escapeHtml(WRC_LOAD_TYPES[first.loadType])} case</small>` : ''}</h3>
       <table class="wrc__table wrc__check"><thead><tr><th>Category</th>${result.padded ? '<th>Location</th>' : ''}<th>Point</th><th>Stress</th><th>Limit</th><th>Ratio</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
-      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}. Stress intensity (Tresca). PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>`;
+      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca). PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>`;
   }
 
   /** One case replaces the whole vessel, as its only attachment (an example, or a case saved before A2). */
@@ -1048,7 +1057,7 @@ export function mountWrcCalculator(host) {
   }
 
   // The inputs are in the form and the bar (case title, units), so listen on the whole panel.
-  const isInput = (el) => el.matches('[data-k], [data-load], [data-gload], [data-casename]');
+  const isInput = (el) => el.matches('[data-k], [data-load], [data-gload], [data-casename], [data-casetype]');
   host.addEventListener('input', (event) => {
     if (!isInput(event.target)) return;
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
@@ -1133,7 +1142,7 @@ export function mountWrcCalculator(host) {
     }
     if (act === 'addCase' && state.loadCases.length < MAX_CASES) {
       const from = activeCase();
-      state.loadCases.push({ name: `Case ${state.loadCases.length + 1}`, loads: { ...from.loads }, ...(from.global ? { global: { ...from.global } } : {}) });
+      state.loadCases.push({ name: `Case ${state.loadCases.length + 1}`, loads: { ...from.loads }, ...(from.global ? { global: { ...from.global } } : {}), ...(from.loadType ? { loadType: from.loadType } : {}) });
       selectCase(state.loadCases.length - 1);
       $('[data-casename]').focus();
     }

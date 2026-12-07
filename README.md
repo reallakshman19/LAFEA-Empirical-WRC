@@ -337,6 +337,9 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   Appendix B (eqs. B.54 and B.56, the Figure B-2 curves) for the weld fillet radius r on each location's wall,
   shown as chips and in the report. They multiply both directions (conservative). r/T outside 0.04–3.5 is warned.
   `scripts/wrc-appendix-b-scf-check.mjs` checks it against a hand sheet and the printed chart.
+- **Load types (step E4):** each load case can be given a type that sets its code-check limits: Sustained
+  (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (the same × k, k = 1.2 by default) or Operating / expansion
+  (PL+Pb+Q ≤ SPS). No type keeps the old rule. `scripts/wrc-load-types-check.mjs` checks the limits by hand.
 
   For a **lug** the footprint is a stiff plate carrying all six loads (`src/app/lafea/lug-shell.js`). On the
   200 × 100 mm example, FE/WRC is P 0.71, Mc 0.66 and Ml 0.71. A stiff rectangle carries much of its load at the

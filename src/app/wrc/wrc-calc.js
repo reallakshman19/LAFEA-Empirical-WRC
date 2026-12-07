@@ -31,10 +31,12 @@ import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from '.
 import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
+import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 
 export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
+export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -149,6 +151,8 @@ export const DEFAULT_CASE = Object.freeze({
   allowableS: '',
   allowableSps: '',
   bendingClass: 'Q',
+  // Step E4: the factor on the sustained limits for load cases of type OCCASIONAL (shared by the shell).
+  occasionalFactor: 1.2,
 });
 
 /** Reference cases, each with independently known answers (see scripts/wrc-calculator-check.mjs). */
@@ -345,6 +349,8 @@ export function calculateWrc537(input) {
   const pressure = numOr(input.designPressure, 0);
   for (const text of scf.reasons) reasons.push(reason('INPUT', text, 'Enter the fillet radius between the attachment and the shell, or choose typed values.'));
   if (!Number.isFinite(pressure)) reasons.push(reason('INPUT', 'Design pressure must be a number (use 0 if none).'));
+  const kProblem = occasionalFactorProblem(input);
+  if (kProblem) reasons.push(reason('INPUT', kProblem, 'Enter the occasional factor under Allowables (1.2 is the usual value).'));
 
   let gammaClass = { tier: WRC_TIER.BLOCKED };
   if (!reasons.length) {
@@ -711,18 +717,15 @@ function buildCodeCheck(rows, governing, { pressure, g, input }) {
   const Sps = SpsIn > 0 ? SpsIn : 3 * S;
   const bendingClass = WRC_BENDING_CLASS[input.bendingClass] ? input.bendingClass : 'Q';
   const membrane = rows.reduce((best, row) => (row.membraneIntensity > best.membraneIntensity ? row : best), rows[0]);
-  const item = (id, label, value, location, limit, limitText) => ({
-    id, label, value, location, limit, limitText, ratio: value / limit, pass: value <= limit,
+  // Step E4: the load type of this case picks the limits; with none they are the ones above.
+  const loadType = loadTypeOf(input);
+  const k = occasionalFactor(input);
+  const items = codeCheckItems({
+    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k,
+    pm: Math.abs(pressure) * g.Rm / g.T, pmLabel: 'Pm, general primary membrane (pressure only)',
   });
-  const items = [
-    item('PM', 'Pm, general primary membrane (pressure only)', Math.abs(pressure) * g.Rm / g.T, '—', S, 'S'),
-    item('PL', 'PL, local primary membrane', membrane.membraneIntensity, membrane.location, 1.5 * S, '1.5 S'),
-    bendingClass === 'Q'
-      ? item('PLPBQ', 'PL + Pb + Q, total', governing.stressIntensity, governing.location, Sps, SpsIn > 0 ? 'SPS' : 'SPS = 3 S')
-      : item('PLPB', 'PL + Pb, total (load bending treated as primary)', governing.stressIntensity, governing.location, 1.5 * S, '1.5 S'),
-  ];
   const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst };
+  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}) };
 }
 
 /** Pad fields for the attachment type: a round pad for a round attachment, a rectangular pad for a rectangular one. */
@@ -848,12 +851,16 @@ export function calculateWrc537Cases(input) {
   const list = Array.isArray(input.loadCases) && input.loadCases.length
     ? input.loadCases
     : [{ name: 'Case 1', loads: input.loads }];
-  const cases = list.map((c, index) => ({
-    name: String(c?.name || `Case ${index + 1}`),
-    result: isSphereShell(input) && c?.global
-      ? globalOnSphere({ ...input, loads: c?.loads ?? {} })
-      : calculateWrcAttachment({ ...input, loads: c?.loads ?? {} }),
-  }));
+  const cases = list.map((c, index) => {
+    // Step E4: the case's load type goes to the code check; with none, nothing is added.
+    const loadType = loadTypeOf(c);
+    const caseInput = { ...input, loads: c?.loads ?? {}, ...(loadType ? { loadType } : {}) };
+    return {
+      name: String(c?.name || `Case ${index + 1}`),
+      ...(loadType ? { loadType } : {}),
+      result: isSphereShell(input) && c?.global ? globalOnSphere(caseInput) : calculateWrcAttachment(caseInput),
+    };
+  });
   const ok = cases.filter((c) => c.result.ok);
   const governing = ok.reduce((best, c) => (best && best.result.governing.stressIntensity >= c.result.governing.stressIntensity ? best : c), null);
   const checked = ok.filter((c) => c.result.codeCheck);

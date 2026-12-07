@@ -192,6 +192,10 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     uses WRC 537 Appendix B eqs. B.54 (Kn) and B.56 (Kb) with h = 2T, on each location's wall; the factors
     multiply both directions (conservative against §B.3.1); r/T outside 0.04–3.5 is warned.
 
+19. **Allowables by load type (step E4):** *decided 2026-12-06, as proposed:* no type keeps the old rule;
+    Sustained Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S; Occasional the same × k (k = 1.2, editable); Operating / expansion
+    PL+Pb+Q ≤ SPS only.
+
 ## Suggested start
 
 5.1, then 5.2, then 5.3 (all done 2026-11-26), then PL-01, PL-03 and PL-04 (done 2026-11-27). PL-06 (the UI) is

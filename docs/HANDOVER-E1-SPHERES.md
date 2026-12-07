@@ -16,7 +16,7 @@ from the shell FE model:
 | E1 | Spheres and heads from WRC 537 section 3 | **Done** (this note) |
 | E2 | Lamé (thick-wall) pressure stress | **Done** 2026-12-06 (decision 17; HANDOVER §3.3z) |
 | E3 | Kn / Kb from WRC 537 Appendix B | **Done** 2026-12-06 (decision 18; HANDOVER §3.3za) |
-| E4 | Allowables by load type | Planned, §6 |
+| E4 | Allowables by load type | **Done** 2026-12-06 (decision 19; HANDOVER §3.3zb) |
 | E5 | Optional "last point of the curve" mode | Planned, §6 |
 
 FE is unchanged. It still never changes an empirical number, and it is hidden for spheres.
@@ -185,7 +185,10 @@ See HANDOVER §3.3za.
   frozen results.
 - **Needs:** the go-ahead.
 
-### Step 3. E4: allowables by load type (M)
+### Step 3. E4: allowables by load type (M): done 2026-12-06
+
+Built with the owner's limits: Sustained Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S; Occasional × k (1.2); Operating /
+expansion PL+Pb+Q ≤ SPS; no type as before. See HANDOVER §3.3zb.
 
 - **Why:** one allowable set is used for every load case. Real checks give each case a type (sustained,
   occasional, expansion/secondary) with its own limits.

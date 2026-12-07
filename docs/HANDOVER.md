@@ -777,6 +777,30 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   limits; the vessel file; the reports; US units. `e2e/wrc-appendix-b-scf.spec.js`: the γ = 5 case with r = 20 mm,
   72.67 → 89.85 MPa, the chips, the notes, the report, kept after a reload.
 
+### 3.3zb Step E4 (decision 19): allowables by load type
+
+- **Why:** one rule (Pm ≤ S, PL ≤ 1.5S, PL+Pb+Q ≤ SPS) was used for every load case. Real checks give each case a
+  type with its own limits.
+- **What:** a "Load type" per load case (`loadType` on the load case: none, `SUSTAINED`, `OCCASIONAL`, `OPERATING`;
+  none is stored as no key) and an "Occasional factor k" under Allowables (`occasionalFactor`, a shell key, default
+  1.2). The case is still all its loads with the design pressure; the type picks the limits only.
+- **Owner's choices (2026-12-06), as proposed:**
+  - not set: the old rule, so every older file and result is unchanged;
+  - Sustained: Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S (the load bending counted as primary);
+  - Occasional: those limits × k (ASME VIII-1 UG-23(d) practice, as WRC programs use), k = 1.2 editable;
+  - Operating / expansion: PL+Pb+Q ≤ SPS only (the secondary range on the total, as the CAESAR II WRC summary).
+- **Limits:** k below 1 or not a number is refused, only for an occasional case with S entered.
+- **Code:** new `src/app/wrc/wrc-load-types.js` (pure: `WRC_LOAD_TYPES`, `WRC_LOAD_TYPE_TEXT`, `loadTypeOf`,
+  `occasionalFactor`, `occasionalFactorProblem`, `codeCheckItems`). `buildCodeCheck` (cylinder) and
+  `buildSphereCodeCheck` both use `codeCheckItems`; the code check gains `loadType` and `k` only for a typed case.
+  `calculateWrc537Cases` passes each case's type and returns it on the case. `normalizeCase` keeps it. The panel
+  has a type select per case (copied by "+ Add case"), a Type column in the envelope, and the type in the code check
+  heading and caption. The report shows a Load type column, a line per case and k, only when a case has a type.
+- **Check:** `scripts/wrc-load-types-check.mjs` (7 checks): each type's items, values and limits by hand on the
+  γ = 5 case (p = 5 MPa, S = 40 MPa: sustained fails on PL+Pb 89.70 > 60, untyped passes on PL+Pb+Q 89.70 < 120);
+  a typed k and SPS; no type exactly as before and a type never moving a stress; the envelope's worst ratio; a sphere
+  and a pad; k's limits; the vessel file and a units switch; the reports. `e2e/wrc-load-types.spec.js`.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

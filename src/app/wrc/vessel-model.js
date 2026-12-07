@@ -12,6 +12,7 @@
 import { DEFAULT_CASE, EXAMPLE_CASES, calculateWrc537Cases } from './wrc-calc.js';
 import { UNIT_SYSTEMS, convertCaseUnits } from './wrc-units.js';
 import { cleanAxes, cleanGlobal, withGlobalLoads } from './vessel-axes.js';
+import { loadTypeOf } from './wrc-load-types.js';
 
 export const VESSEL_SCHEMA = 'lafea-emp-app/vessel/v1';
 export const CASE_SCHEMA = 'lafea-emp-app/wrc537-case/v1';
@@ -21,7 +22,7 @@ export const MAX_ATTACHMENTS = 20;
 /** Inputs one shell shares. Everything else in a case belongs to its attachment. */
 export const SHELL_KEYS = Object.freeze([
   'title', 'units', 'shellType', 'headInsideRadius', 'shellOutsideDiameter', 'shellThickness', 'corrosionAllowance', 'cylinderLength',
-  'designPressure', 'pressureStressMethod', 'allowableS', 'allowableSps', 'bendingClass', 'coordinate', 'axes',
+  'designPressure', 'pressureStressMethod', 'allowableS', 'allowableSps', 'occasionalFactor', 'bendingClass', 'coordinate', 'axes',
 ]);
 const SHELL = new Set(SHELL_KEYS);
 
@@ -38,6 +39,8 @@ export function normalizeCase(c) {
     loads: Object.fromEntries(Object.keys(DEFAULT_CASE.loads).map((k) => [k, Number(x.loads?.[k] ?? 0) || 0])),
     // Canvas A5: a case entered in global axes keeps those; its WRC loads are worked out from them.
     ...(x.global && typeof x.global === 'object' ? { global: cleanGlobal(x.global) } : {}),
+    // Step E4: the load type picks the code-check limits; a case without one keeps the shared rule.
+    ...(loadTypeOf(x) ? { loadType: loadTypeOf(x) } : {}),
   }));
   merged.activeCase = Number.isInteger(src.activeCase) && src.activeCase >= 0 && src.activeCase < merged.loadCases.length ? src.activeCase : 0;
   delete merged.loads;
