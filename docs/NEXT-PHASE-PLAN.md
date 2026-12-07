@@ -195,6 +195,8 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
 19. **Allowables by load type (step E4):** *decided 2026-12-06, as proposed:* no type keeps the old rule;
     Sustained Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S; Occasional the same × k (k = 1.2, editable); Operating / expansion
     PL+Pb+Q ≤ SPS only.
+20. **Past the end of a curve (step E5):** *decided 2026-12-07:* an optional hold at the last plotted point, off by
+    default, for the cylinder (γ 5–300, β 0.05–0.5) and the sphere (U per curve), each held read listed and labelled.
 
 ## Suggested start
 

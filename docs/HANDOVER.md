@@ -801,6 +801,32 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   a typed k and SPS; no type exactly as before and a type never moving a stress; the envelope's worst ratio; a sphere
   and a pad; k's limits; the vessel file and a units switch; the reports. `e2e/wrc-load-types.spec.js`.
 
+### 3.3zc Step E5 (decision 20): hold at the last plotted point of a curve
+
+- **Why:** past a curve's plotted range the calculator refuses. Some users would rather read the curve at its last
+  plotted point and see the result labelled.
+- **What:** a setting "Past a curve end" (`curveEnd`, a shell key): `REFUSE` (the default, as before) or `HOLD`.
+- **Owner's choice (2026-12-07):** spheres and cylinder.
+- **With HOLD:**
+  - cylinder: γ = Rm/T outside 5–300 is read on the end row (5 or 300), for the curves and the Table 7/8 factors;
+    β outside 0.05–0.5 is read at 0.05 or 0.5 (a round attachment, or each term of a rectangular one);
+  - sphere or head: each chart curve past its own U range is read at the end of that range;
+  - only the curve value is held: the stress formula keeps the real β, Rm, T and r0 (so a moment stress on a held
+    β is the end-point stress × end/β);
+  - the result's tier is `HELD` ("Past the end of a WRC 537 curve…"), its first note lists each held read, and the
+    report lists them with the curves and in a design-data row.
+- **Still refused with HOLD:** the length rules (§4.5.2), β1/β2 outside 0.25–4, torsion on a rectangle, moments on a
+  non-square lug below γ 15, and the sphere nozzle chart grid (γ and τ). None of those is a curve.
+- **FE:** the shell-FE reference forces `REFUSE`, so the cross-check is unchanged.
+- **Code:** new `src/app/wrc/wrc-curve-end.js` (pure). The empirical core is not changed: `wrc-calc.js` passes the
+  held β or γ to the core's curve readers and the real β to the Table 5 evaluator; `wrc-sphere-calc.js` reads the
+  sphere curves through `readSphOrdinatesHeld`. `wrcTierText` gives the method line. `TIER_ORDER` puts `HELD`
+  between `INTERPOLATED` and `BLOCKED`, so an attachment with one held location is held.
+- **Check:** `scripts/wrc-curve-end-check.mjs` (7 checks): off, every example and refusal as before and an older file
+  the same; β held (P stresses equal the β = 0.5 case, moment stresses × 0.5/β); γ held (the core's own ordinates at
+  γ = 300); rectangular terms; sphere curves at their U ends; the labels, a pad, the vessel table and FE; the file and
+  the reports. `e2e/wrc-curve-end.spec.js`.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

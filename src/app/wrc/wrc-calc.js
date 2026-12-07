@@ -32,11 +32,13 @@ import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wr
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
+import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 
 export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
+export { WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_CURVE_END_TEXT, curveEndMode } from './wrc-curve-end.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -66,6 +68,7 @@ export const WRC_TIER = Object.freeze({
   SOURCE_QUALIFIED: 'SOURCE_QUALIFIED',
   TABULATED_ROW: 'TABULATED_ROW',
   INTERPOLATED: 'INTERPOLATED',
+  HELD: 'HELD', // step E5: a curve read at its last plotted point
   BLOCKED: 'BLOCKED',
 });
 
@@ -73,6 +76,7 @@ export const WRC_TIER_TEXT = Object.freeze({
   SOURCE_QUALIFIED: 'WRC 537, γ = 5 row: the source-qualified range',
   TABULATED_ROW: 'WRC 537, tabulated γ row. The source does not print the β limit for γ above 5, so 0.05–0.5 is assumed.',
   INTERPOLATED: 'Interpolated γ: engineering judgement, not a WRC rule. Use for screening and review.',
+  HELD: WRC_CURVE_END_TEXT,
   BLOCKED: 'Not calculated. See the reasons below.',
 });
 
@@ -140,6 +144,8 @@ export const DEFAULT_CASE = Object.freeze({
   momentUnit: 'N·m',
   loads: Object.freeze({ P: -2000, Vc: 500, Vl: -800, Mc: 1500, Ml: -2500, Mt: 1000 }),
   coordinate: 'LINEAR_GAMMA',
+  // Step E5: REFUSE (the default) or HOLD, past the plotted end of a curve (wrc-curve-end.js).
+  curveEnd: 'REFUSE',
   designPressure: 0,
   // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
   pressureStressMethod: 'THIN',
@@ -352,9 +358,20 @@ export function calculateWrc537(input) {
   const kProblem = occasionalFactorProblem(input);
   if (kProblem) reasons.push(reason('INPUT', kProblem, 'Enter the occasional factor under Allowables (1.2 is the usual value).'));
 
+  // Step E5: past the end of a curve, refuse (the default) or read the curve at its last plotted point.
+  // `read` is the geometry the curves are read at: γ held within the rows; β is held where it is read.
+  const hold = curveEndMode(input) === 'HOLD';
+  const held = [];
+  let read = g;
   let gammaClass = { tier: WRC_TIER.BLOCKED };
   if (!reasons.length) {
     gammaClass = classifyGamma(g.gamma);
+    if (gammaClass.tier === WRC_TIER.BLOCKED && hold && g.gamma > 0) {
+      const range = [WRC_GAMMA_GRID[0], WRC_GAMMA_GRID.at(-1)];
+      read = { ...g, gamma: holdWithin(g.gamma, range) };
+      held.push({ quantity: 'γ', name: 'γ = Rm/T', value: g.gamma, heldAt: read.gamma, range, curves: `every curve${g.rectangular ? ' and Table 7/8 factor' : ''}` });
+      gammaClass = classifyGamma(read.gamma);
+    }
     if (gammaClass.tier === WRC_TIER.BLOCKED) {
       reasons.push(reason('GAMMA',
         `γ = Rm/T = ${fmt(g.gamma, 1)} is outside the WRC 537 curves (γ ${WRC_GAMMA_GRID[0]} to ${WRC_GAMMA_GRID.at(-1)}).`,
@@ -363,7 +380,10 @@ export function calculateWrc537(input) {
           : 'The shell is too thin for WRC 537. Use FE (LAFEA) instead.'));
     }
     if (g.rectangular) {
-      reasons.push(...rectangularRangeReasons(g, loads, input.coordinate === 'LOG_GAMMA' ? 'LOG_GAMMA' : 'LINEAR_GAMMA', gammaClass, input));
+      reasons.push(...rectangularRangeReasons(read, loads, input.coordinate === 'LOG_GAMMA' ? 'LOG_GAMMA' : 'LINEAR_GAMMA', gammaClass, input, hold ? held : null));
+    } else if (!(g.beta >= WRC_BETA_RANGE.minimum && g.beta <= WRC_BETA_RANGE.maximum) && hold && g.beta > 0) {
+      const range = [WRC_BETA_RANGE.minimum, WRC_BETA_RANGE.maximum];
+      held.push({ quantity: 'β', name: 'β = 0.875·r0/Rm', value: g.beta, heldAt: holdWithin(g.beta, range), range, curves: 'every Table 5 curve' });
     } else if (!(g.beta >= WRC_BETA_RANGE.minimum && g.beta <= WRC_BETA_RANGE.maximum)) {
       const lowHigh = g.beta < WRC_BETA_RANGE.minimum ? 'small' : 'large';
       reasons.push(reason('BETA',
@@ -399,7 +419,7 @@ export function calculateWrc537(input) {
 
   let evaluated;
   try {
-    evaluated = g.rectangular ? evaluateRectangular(g, loads, coordinate, Kn, Kb) : evaluateRound(g, loads, coordinate, Kn, Kb);
+    evaluated = g.rectangular ? evaluateRectangular(read, loads, coordinate, Kn, Kb, null, hold) : evaluateRound(read, loads, coordinate, Kn, Kb, hold);
   } catch (error) {
     return { ...base, ok: false, tier: WRC_TIER.BLOCKED, reasons: [explainCoreError(error)], warnings };
   }
@@ -417,7 +437,7 @@ export function calculateWrc537(input) {
   }
   if (g.rectangular) {
     warnings.push(...rectangularWarnings(evaluated.rectangular, loads));
-    factorSpread = rectangularFactorSpread({ g, loads, coordinate, Kn, Kb, pressureStress, pressure, governing });
+    factorSpread = rectangularFactorSpread({ g: read, loads, coordinate, Kn, Kb, pressureStress, pressure, governing, hold });
     if (factorSpread?.wide) {
       warnings.push(`The Table 7/8 interpolation matters for this attachment: with the nearest printed rows instead, the governing stress ranges `
         + `${stressIn(factorSpread.low, 2, input)}–${stressIn(factorSpread.high, 2, input)} ${units(input).stress} (${fmt(100 * factorSpread.width, 1)}% of ${stressIn(governing.stressIntensity, 2, input)}). Check it by FE or a benchmark.`);
@@ -446,10 +466,12 @@ export function calculateWrc537(input) {
   if (gammaClass.tier !== WRC_TIER.SOURCE_QUALIFIED) {
     warnings.push('The β limit of 0.05–0.5 is printed in WRC 537 only for γ = 5. Here it is an assumed limit.');
   }
+  warnings.unshift(...heldWarnings(held, fmt));
   return {
     ...base,
     ok: true,
-    tier: gammaClass.tier,
+    tier: held.length ? WRC_TIER.HELD : gammaClass.tier,
+    ...(held.length ? { held } : {}),
     reasons: [],
     warnings,
     ordinates: evaluated.ordinates,
@@ -501,7 +523,7 @@ export const WRC_FACTOR_SPREAD_FLAG = 0.10;
  * read exactly as in the main run; only the factors change. Returns null when no factor is interpolated.
  * The corners show how much the judgement matters; they are not a proven bound.
  */
-function rectangularFactorSpread({ g, loads, coordinate, Kn, Kb, pressureStress, pressure, governing }) {
+function rectangularFactorSpread({ g, loads, coordinate, Kn, Kb, pressureStress, pressure, governing, hold = false }) {
   const isUsed = (t) => t.load !== 'P' && loads[t.load] !== 0;
   const baseTerms = rectangularTerms({ beta1: g.beta1, beta2: g.beta2, gamma: g.gamma, coordinate }).terms;
   const used = ['circ', 'long'].flatMap((f) => Object.values(baseTerms[f])).filter(isUsed);
@@ -516,13 +538,13 @@ function rectangularFactorSpread({ g, loads, coordinate, Kn, Kb, pressureStress,
       const signature = usedTerms.map((t) => `${t.factor}|${t.beta}`).join(';');
       if (seen.has(signature)) continue; // an exact dimension makes two picks identical
       seen.add(signature);
-      const outside = usedTerms.find((t) => !(t.beta >= WRC_BETA_RANGE.minimum && t.beta <= WRC_BETA_RANGE.maximum));
+      const outside = !hold && usedTerms.find((t) => !(t.beta >= WRC_BETA_RANGE.minimum && t.beta <= WRC_BETA_RANGE.maximum));
       if (outside) {
         corners.push({ pick, skipped: `${outside.load} ${outside.component} β = ${fmt(outside.beta, 3)} is outside 0.05–0.5` });
         continue;
       }
       try {
-        const rows = buildRows(evaluateRectangular(g, loads, coordinate, Kn, Kb, pick), pressureStress, pressure);
+        const rows = buildRows(evaluateRectangular(g, loads, coordinate, Kn, Kb, pick, hold), pressureStress, pressure);
         const gov = rows.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), rows[0]);
         corners.push({ pick, stressIntensity: gov.stressIntensity, location: gov.location });
       } catch (error) {
@@ -539,11 +561,12 @@ function rectangularFactorSpread({ g, loads, coordinate, Kn, Kb, pressureStress,
 }
 
 /** Round attachment: one β for every curve, WRC 537 Table 5. */
-function evaluateRound(g, loads, coordinate, Kn, Kb) {
+function evaluateRound(g, loads, coordinate, Kn, Kb, hold = false) {
   const ordinateSet = buildEmp1Wrc537InterpolatedTable5Ordinates({
     variant: 'ORIGINAL',
     gamma: g.gamma,
-    beta: g.beta,
+    // Step E5: with the hold, the curves are read at β held within 0.05–0.5; the stress formula keeps the real β.
+    beta: hold ? holdWithin(g.beta, [WRC_BETA_RANGE.minimum, WRC_BETA_RANGE.maximum]) : g.beta,
     coordinate,
     betaDomain: { basis: 'OWNER_DECLARED', ...WRC_BETA_RANGE },
     longitudinalMomentFigures: WRC_ML_FIGURES,
@@ -572,7 +595,7 @@ const ZERO_LOADS = Object.freeze({ P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 });
  * σ = value · C · M / (Rm² β_term T) for membrane and 6 · value · M / (Rm β_term T²) for bending.
  * Shear (50–51) is evaluated through the same core with an equivalent radius: π·r·T = 4·c·T.
  */
-function evaluateRectangular(g, loads, coordinate, Kn, Kb, pick = null) {
+function evaluateRectangular(g, loads, coordinate, Kn, Kb, pick = null, hold = false) {
   const rect = rectangularTerms({ beta1: g.beta1, beta2: g.beta2, gamma: g.gamma, coordinate, pick });
   const ordinates = { circ: {}, long: {} };
   const provenance = { circ: {}, long: {} };
@@ -585,13 +608,15 @@ function evaluateRectangular(g, loads, coordinate, Kn, Kb, pick = null) {
         provenance[family][key] = { figure, y: 0, interpolationUsed: false, unused: true, ...termInfo(term) };
         continue;
       }
+      // Step E5: with the hold, the curve is read at the term's β held within 0.05–0.5; the formula keeps the real β.
+      const readBeta = hold ? holdWithin(term.beta, [WRC_BETA_RANGE.minimum, WRC_BETA_RANGE.maximum]) : term.beta;
       const ev = evaluateEmp1Wrc537InterpolatedOrdinate({
-        figure, variant: 'ORIGINAL', gamma: g.gamma, beta: term.beta, coordinate,
+        figure, variant: 'ORIGINAL', gamma: g.gamma, beta: readBeta, coordinate,
         betaDomain: { basis: 'OWNER_DECLARED', ...WRC_BETA_RANGE }, figures: TABLE5_ALL_FIGURES,
       });
       const magnitude = Math.abs(ev.y) * term.factor;
       ordinates[family][key] = term.load === 'P' ? magnitude : magnitude / term.beta;
-      provenance[family][key] = { figure: ev.figure, y: ev.y, interpolationUsed: ev.interpolationUsed, unused: false, ...termInfo(term) };
+      provenance[family][key] = { figure: ev.figure, y: ev.y, interpolationUsed: ev.interpolationUsed, unused: false, ...termInfo(term), ...(readBeta !== term.beta ? { heldAt: readBeta } : {}) };
       raw[family][key] = ev;
     }
   }
@@ -646,7 +671,7 @@ function termInfo(term) {
  * Blocking rules for a rectangular attachment that WRC 537 states (§4.2.2, §4.3.4, Tables 6–8).
  * Each is marked `feRoute`: the shell-FE model has no such limit, so it can answer these cases alone.
  */
-function rectangularRangeReasons(g, loads, coordinate, gammaClass, input = {}) {
+function rectangularRangeReasons(g, loads, coordinate, gammaClass, input = {}, held = null) {
   const out = [];
   const push = (r) => out.push({ ...r, feRoute: true });
   const range = WRC537_RECT_RATIO_RANGE;
@@ -677,7 +702,17 @@ function rectangularRangeReasons(g, loads, coordinate, gammaClass, input = {}) {
       if (!(term.beta >= WRC_BETA_RANGE.minimum && term.beta <= WRC_BETA_RANGE.maximum)) outside.push({ key, term });
     }
   }
-  if (outside.length) {
+  if (outside.length && held) {
+    // Step E5: each term past 0.05–0.5 is read at the end of its curve instead.
+    const range = [WRC_BETA_RANGE.minimum, WRC_BETA_RANGE.maximum];
+    const seen = new Set();
+    for (const { term } of outside) {
+      const name = `${term.load} ${term.component} β`;
+      if (seen.has(`${name}|${term.beta}`)) continue;
+      seen.add(`${name}|${term.beta}`);
+      held.push({ quantity: 'β', name, value: term.beta, heldAt: holdWithin(term.beta, range), range, curves: `the ${term.load} ${term.component} curve` });
+    }
+  } else if (outside.length) {
     const worst = outside.reduce((a, b) => (Math.abs(Math.log(b.term.beta / 0.2)) > Math.abs(Math.log(a.term.beta / 0.2)) ? b : a));
     const lowHigh = worst.term.beta < WRC_BETA_RANGE.minimum ? 'small' : 'large';
     const list = [...new Set(outside.map((o) => `${o.term.load} ${o.term.component} β = ${fmt(o.term.beta, 3)}`))].join('; ');
@@ -796,7 +831,18 @@ function padReasons(input) {
   return out;
 }
 
-const TIER_ORDER = [WRC_TIER.SOURCE_QUALIFIED, WRC_TIER.TABULATED_ROW, WRC_TIER.INTERPOLATED, WRC_TIER.BLOCKED];
+const TIER_ORDER = [WRC_TIER.SOURCE_QUALIFIED, WRC_TIER.TABULATED_ROW, WRC_TIER.INTERPOLATED, WRC_TIER.HELD, WRC_TIER.BLOCKED];
+
+/**
+ * The method line of a cylinder result (one location, or an attachment with its locations). A result held at a
+ * curve end (step E5) gives the γ row it was read on, then the held text.
+ */
+export function wrcTierText(r) {
+  if (r?.tier !== WRC_TIER.HELD) return WRC_TIER_TEXT[r?.tier] ?? '';
+  const read = (r.locations ? r.locations.map((l) => l.result) : [r]).map((x) => x.gammaClass?.tier).filter((t) => t && t !== WRC_TIER.BLOCKED);
+  const worst = read.length ? read.reduce((a, b) => (TIER_ORDER.indexOf(b) > TIER_ORDER.indexOf(a) ? b : a)) : null;
+  return `${worst ? `${WRC_TIER_TEXT[worst]} ` : ''}${WRC_TIER_TEXT.HELD}`;
+}
 
 /**
  * One attachment, one load case: the shell is checked at every location from wrcLocationInputs.
@@ -908,7 +954,8 @@ export function wrcFeReference(input) {
       reasons: [reason('FE', 'The shell FE cross-check models a cylinder only, so it is not available for a sphere or head.')],
     };
   }
-  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '' });
+  // The FE cross-check stands for the WRC 537 curves as plotted: no curve is held at its end (step E5).
+  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '', curveEnd: 'REFUSE' });
   const location = attachment.locations.find((l) => l.id === 'PAD_EDGE') ?? attachment.locations[0];
   if (!location) return { ok: false, feMode: WRC_FE_MODE.BLOCKED, reasons: attachment.reasons, feLocation: null };
   const r = location.result;

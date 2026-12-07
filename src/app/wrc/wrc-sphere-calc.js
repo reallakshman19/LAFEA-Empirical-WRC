@@ -26,6 +26,7 @@ import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from '.
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
+import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, readSphOrdinatesHeld } from './wrc-curve-end.js';
 
 export const WRC_SHELL_TYPES = Object.freeze({
   CYLINDER: 'Cylinder',
@@ -171,16 +172,18 @@ export function calculateWrc537Sphere(input) {
     selection = selectEmp1Wrc537SphCharts({ attachment: g.kind, gamma: g.nozzleGamma, tau: g.nozzleTau, coordinate });
     if (selection.kind === 'OUTSIDE') reasons.push(nozzleGridReason(g, selection));
   }
+  // Step E5: past the end of a chart curve, refuse (the default) or read it at its last plotted point.
+  const hold = curveEndMode(input) === 'HOLD';
   if (!reasons.length) {
     const outside = emp1Wrc537SphOutOfRange(selection, g.U, used);
-    if (outside.length) reasons.push(uRangeReason(g, outside, selection, used, len, u));
+    if (outside.length && !hold) reasons.push(uRangeReason(g, outside, selection, used, len, u));
   }
 
   const base = { input: clone(input), geometry: g, loadsBase: loads, sphereLoads: section3, coordinate: input.coordinate === 'LOG_GAMMA' ? 'LOG_GAMMA' : 'LINEAR_GAMMA', gammaClass: { tier: 'BLOCKED' }, selection };
   if (reasons.length) return { ...base, ok: false, tier: 'BLOCKED', tierText: WRC_SPHERE_TIER_TEXT.BLOCKED, reasons, warnings };
 
   const evaluateWith = (sel) => {
-    const read = readEmp1Wrc537SphOrdinates(sel, g.U, used);
+    const read = hold ? readSphOrdinatesHeld(sel, g.U, used) : readEmp1Wrc537SphOrdinates(sel, g.U, used);
     const geometry = { Rm: g.Rm, T: g.T, shape: g.shape, r0: g.r0, c1: g.c1 };
     return { read, stresses: evaluateEmp1Wrc537Spherical({ geometry, loads: section3, Kn, Kb, ordinates: read.ordinates }) };
   };
@@ -235,15 +238,19 @@ export function calculateWrc537Sphere(input) {
   }
   warnings.push(...scfWarnings(scf, { fmt, len, lengthUnit: u.length }));
   const codeCheck = buildSphereCodeCheck(rows, governing, { pressure, g, input });
-  const tier = selection.kind === 'INTERPOLATED' ? 'INTERPOLATED' : 'TABULATED_ROW';
-  const tierText = selection.kind === 'RIGID' ? WRC_SPHERE_TIER_TEXT.RIGID
+  const held = main.read.held ?? [];
+  warnings.unshift(...heldWarnings(held, fmt));
+  const tier = held.length ? 'HELD' : selection.kind === 'INTERPOLATED' ? 'INTERPOLATED' : 'TABULATED_ROW';
+  const chartText = selection.kind === 'RIGID' ? WRC_SPHERE_TIER_TEXT.RIGID
     : selection.kind === 'EXACT' ? `WRC 537 section 3, nozzle charts SP-${selection.terms[0].number} and SM-${selection.terms[0].number} (γ = ${selection.terms[0].gamma}, τ = ${selection.terms[0].tau}).`
       : WRC_SPHERE_TIER_TEXT.INTERPOLATED;
+  const tierText = held.length ? `${chartText} ${WRC_CURVE_END_TEXT}` : chartText;
   return {
     ...base,
     ok: true,
     tier,
     tierText,
+    ...(held.length ? { held } : {}),
     reasons: [],
     warnings,
     ordinates: main.read.ordinates,

@@ -3,7 +3,7 @@
  */
 import './wrc.css';
 import {
-  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES,
+  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
@@ -128,8 +128,8 @@ const SIGNS_TEXT = Object.freeze({
 const SPHERE_CANVAS_NOTE = 'A sphere or head is checked with WRC 537 section 3 only. The sketch, the layout, the stress map, the 3-D preview and the shell FE cross-check are for cylinders, so they are not shown.';
 
 const SHORT_LOCATION = Object.freeze({ ATTACHMENT: '', JUNCTION: 'shell + pad', PAD_EDGE: 'pad edge' });
-const TIER_SHORT = Object.freeze({ SOURCE_QUALIFIED: 'γ = 5 row', TABULATED_ROW: 'tabulated γ row', INTERPOLATED: 'interpolated γ' });
-const SPHERE_TIER_SHORT = Object.freeze({ TABULATED_ROW: 'WRC 537 sphere chart', INTERPOLATED: 'between sphere charts' });
+const TIER_SHORT = Object.freeze({ SOURCE_QUALIFIED: 'γ = 5 row', TABULATED_ROW: 'tabulated γ row', INTERPOLATED: 'interpolated γ', HELD: 'held at a curve end' });
+const SPHERE_TIER_SHORT = Object.freeze({ TABULATED_ROW: 'WRC 537 sphere chart', INTERPOLATED: 'between sphere charts', HELD: 'held at a curve end' });
 
 export function mountWrcCalculator(host) {
   const doc = host.ownerDocument;
@@ -271,6 +271,12 @@ export function mountWrcCalculator(host) {
           <label class="wrc__row"><span>Interpolation</span>
             <select data-k="coordinate" aria-describedby="wrc-help-coordinate">${Object.entries(WRC_COORDINATES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="wrc__help" id="wrc-help-coordinate">WRC 537 tabulates γ = ${WRC_GAMMA_GRID.join(', ')}. Any other γ is interpolated between the two nearest rows.</p>
+        </fieldset>
+        <fieldset class="wrc__group">
+          <legend>Past the end of a curve</legend>
+          <label class="wrc__row"><span>Past a curve end</span>
+            <select data-k="curveEnd" aria-describedby="wrc-help-curveEnd">${Object.entries(WRC_CURVE_END).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <p class="wrc__help" id="wrc-help-curveEnd">${WRC_CURVE_END_HELP}</p>
         </fieldset>
       </form>
       <section class="wrc__results" aria-labelledby="wrc-results-heading">
@@ -536,11 +542,11 @@ export function mountWrcCalculator(host) {
     renderEnvelope();
     renderCheck();
     renderFe();
-    const tierClass = { SOURCE_QUALIFIED: 'ok', TABULATED_ROW: 'ok', INTERPOLATED: 'warn', BLOCKED: 'bad' }[result.tier];
+    const tierClass = { SOURCE_QUALIFIED: 'ok', TABULATED_ROW: 'ok', INTERPOLATED: 'warn', HELD: 'warn', BLOCKED: 'bad' }[result.tier];
     if (result.ok) {
       const gov = result.governing;
       $('[data-slot="status"]').innerHTML = `
-        <div class="wrc__tier wrc__tier--${tierClass}">${escapeHtml(sphere ? sphereTierText(result) : WRC_TIER_TEXT[result.tier])}</div>
+        <div class="wrc__tier wrc__tier--${tierClass}">${escapeHtml(sphere ? sphereTierText(result) : wrcTierText(result))}</div>
         <div class="wrc__gov"><span>Governing stress intensity</span>
           <strong>${S(gov.stressIntensity, 2)} <small>${U().stress}</small></strong>
           <span>at point <b>${gov.location}</b>${result.padded ? `, ${escapeHtml(gov.label.toLowerCase())}` : ''}. This is the maximum over the 8 WRC points${result.padded ? ' at each location' : ''} only.</span></div>
