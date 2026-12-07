@@ -121,6 +121,16 @@ assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 15, the plate form's
 assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-03').status, /Eased 2026-12-05 \(step E1, decision 16\)/u);
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-05: decision 16, the empirical module leans on the bulletin, not on FE/u.test(d)), 'decision 16 recorded');
 assert.ok(OPEN_DECISIONS.some((d) => /Sphere benchmark \(step E1\)/u.test(d)), 'the sphere benchmark is asked for');
+// The sphere request exists and the open question, KI-03 and the request list the same cases.
+{
+  const doc = readFileSync(new URL('../docs/SPHERE-BENCHMARK-REQUEST.md', import.meta.url), 'utf8');
+  const cases = JSON.parse(readFileSync(new URL('../validation/emp1/sphere-benchmark-request/sphere-benchmark-cases-v1.json', import.meta.url), 'utf8')).cases;
+  const ask = OPEN_DECISIONS.find((d) => /Sphere benchmark \(step E1\)/u.test(d));
+  assert.ok(ask.includes(`the ${cases.length} cases in docs/SPHERE-BENCHMARK-REQUEST.md`), 'the open question points at the request');
+  for (const c of cases) assert.ok(doc.includes(`| ${c.caseId} |`), `the request lists ${c.caseId}`);
+  assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-03').status, /3 cases requested 2026-12-07 in docs\/SPHERE-BENCHMARK-REQUEST\.md/u);
+  assert.ok(DECISIONS_MADE.some((d) => d.startsWith('2026-12-07: the sphere benchmark request')), 'the request is recorded');
+}
 assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /Step E1: spheres and heads/u);
 // Step E2: the pressure stress choice; KI-05 eased, not closed (the opening-edge stress is still open).
 {
@@ -171,7 +181,7 @@ const lameKnown = JSON.parse(readFileSync(new URL('./known-upstream-failures.jso
 assert.match(lameKnown.reason, /Step 8\.2 \(2026-12-05\) diagnosed it as pre-asymptotic/u);
 assert.ok(existsSync(new URL('./lafea-q8-distortion-diagnosis.mjs', import.meta.url)), 'the 8.2 diagnosis script the reason names exists');
 // Phase 7.4: the Benchmarks section exists, and the page points to it.
-assert.equal(BENCHMARKS.length, 5, 'five benchmark cards');
+assert.equal(BENCHMARKS.length, 6, 'six benchmark cards (the sphere card added with its benchmark request)');
 assert.ok(KNOWN_ISSUES.find((i) => i.id === 'KI-01').status.includes('Benchmarks section'), 'KI-01 points to the Benchmarks section');
 assert.ok(ROADMAP.find((s) => s.id === 'C').items.some((t) => t.includes('done: the Benchmarks section, step 7.4')), 'stage C: benchmark library done');
 assert.match(STATUS_TODAY.find((t) => t.area === 'Shell-FE cross-check').text, /for every attachment and load case on the vessel.*no WRC 537 number changes/u);

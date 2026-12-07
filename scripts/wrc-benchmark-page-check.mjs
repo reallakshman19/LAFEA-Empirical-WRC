@@ -60,8 +60,8 @@ const known = new Set(json('scripts/known-upstream-failures.json').scripts.map((
 const ci = read('.github/workflows/ci.yml');
 assert.match(ci, /npm run check:all/u, 'CI runs check:all');
 
-ok('five cards, each complete, with existing frozen files and checks that run in CI', () => {
-  assert.deepEqual(BENCHMARKS.map((b) => b.id), ['caesar-nozzle', 'gamma5-hand', 'pvelite-wrc297', 'gamma-sweep', 'lug-fe']);
+ok('six cards, each complete, with existing frozen files and checks that run in CI', () => {
+  assert.deepEqual(BENCHMARKS.map((b) => b.id), ['caesar-nozzle', 'gamma5-hand', 'sphere-hand', 'pvelite-wrc297', 'gamma-sweep', 'lug-fe']);
   for (const b of BENCHMARKS) {
     for (const key of ['title', 'source', 'compared', 'tolerance']) assert.ok(b[key]?.length > 10, `${b.id}: ${key}`);
     assert.ok(b.result.length > 0, `${b.id}: result`);
@@ -114,6 +114,28 @@ ok(`γ = 5: Au = ${N.gamma5.au.toFixed(2)} MPa from the frozen reference, reprod
   assert.equal(r.governing.location, N.gamma5.governing);
   assert.ok(read('scripts/wrc-calculator-check.mjs').includes(`< ${N.gamma5.matchTo}`), 'tolerance in wrc-calculator-check.mjs');
   assert.ok(read('scripts/emp1-wrc-gamma5-post-authority-independent-refreeze.mjs').includes('gamma5-post-authority-physical-oracle-v1.json'));
+});
+
+// 3b2. Spheres and heads: the hand sheet's frozen values and the request, re-derived.
+ok(`spheres: nozzle ${N.sphere.nozzle.toFixed(2)} and head ${N.sphere.head.toFixed(2)} MPa at ${N.sphere.governing}; ${N.sphere.requested} cases requested, none run`, () => {
+  const s = N.sphere;
+  const nozzle = calculateWrc537(EXAMPLE_CASES.SPHERE_NOZZLE);
+  const head = calculateWrc537(EXAMPLE_CASES.HEAD_TRUNNION);
+  assert.equal(nozzle.governing.stressIntensity.toFixed(2), s.nozzle.toFixed(2));
+  assert.equal(head.governing.stressIntensity.toFixed(2), s.head.toFixed(2));
+  assert.equal(nozzle.governing.location, s.governing);
+  assert.equal(head.governing.location, s.governing);
+  const sheet = read('scripts/wrc-sphere-check.mjs');
+  assert.ok(sheet.includes(`close(row.stressIntensity, hand.si[i], ${s.matchTo}`), 'the hand sheet tolerance');
+  assert.ok(sheet.includes('47.746652') && sheet.includes('151.739005'), 'the frozen hand-sheet values');
+  const request = json('validation/emp1/sphere-benchmark-request/sphere-benchmark-cases-v1.json');
+  assert.equal(request.cases.length, s.requested);
+  assert.ok(request.cases.every((c) => !('outsideResult' in c)), 'no outside result yet: the card says requested');
+  const between = request.cases.find((c) => c.caseId === 'S3').calculatorAtRequest;
+  assert.equal(between.governing.stressIntensityMPa.toFixed(2), s.between.toFixed(2));
+  assert.deepEqual(between.eachChartAloneMPa.map(f2), [s.spreadLow, s.spreadHigh].map(f2));
+  assert.equal(request.cases[0].calculatorAtRequest.governing.stressIntensityMPa.toFixed(2), s.nozzle.toFixed(2));
+  assert.ok(exists('docs/SPHERE-BENCHMARK-REQUEST.md'));
 });
 
 // 3c. PV Elite
@@ -189,6 +211,7 @@ ok('each card\'s text shows its numbers', () => {
   const has = (id, ...parts) => { const t = cardText(id); for (const p of parts) assert.ok(t.includes(p), `${id}: "${p}" not on the card`); };
   has('caesar-nozzle', `γ ${N.caesar.gamma}`, `${N.caesar.worstPct.toFixed(1)}%`, `(${N.caesar.governing})`, `within ${N.caesar.tolerancePct}%`);
   has('gamma5-hand', `${N.gamma5.au.toFixed(2)} MPa`, N.gamma5.matchTo);
+  has('sphere-hand', '47.75 MPa', '151.74 MPa', 'requested, not yet run', 'docs/SPHERE-BENCHMARK-REQUEST.md', '55.83 MPa', '54.35–74.12 MPa', N.sphere.matchTo);
   has('pvelite-wrc297', `${N.pvelite.siPoints} printed`, `${N.pvelite.signPoints} of ${N.pvelite.signPoints}`, f2(N.pvelite.feWrcPadEdge), 'not checked');
   has('gamma-sweep', '−15.4%', '−0.3%', '−8.1%', '+0.5%', `${N.sweep.points} interpolated`, 'γ 30 and γ 40');
   has('lug-fe', '0.53', '1.22', '0.62–0.80', '0.45–0.62', '1.05–1.45', '0.50–0.89', '21–28%');

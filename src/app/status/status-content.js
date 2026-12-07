@@ -86,7 +86,7 @@ export const KNOWN_ISSUES = Object.freeze([
     'Run the shell-FE model for these lugs (it takes the blocked cases on its own), or use your licensed program.',
     'Lugs added 2026-11-27 (hand-checked against the bulletin equations), with a rectangular-footprint FE model the same '
     + 'day (PL-04). A lug benchmark is ready to run (PL-02). Eased 2026-12-05 (step E1, decision 16): spheres and heads added from WRC 537 '
-    + 'section 3, read from the licensed PDF and checked by an independent hand sheet; no licensed-program benchmark for a sphere yet. Step E5 (2026-12-07, decision 20): an optional setting, off by default, '
+    + 'section 3, read from the licensed PDF and checked by an independent hand sheet; no licensed-program benchmark for a sphere yet (3 cases requested 2026-12-07 in docs/SPHERE-BENCHMARK-REQUEST.md). Step E5 (2026-12-07, decision 20): an optional setting, off by default, '
     + 'reads a curve past its plotted range (cylinder γ and β, sphere U) at its last plotted point instead of refusing, labelled as judgement.'),
   issue('KI-04', 'WRC calculator', 'MEDIUM', 'Reinforcing pads use the two-location method',
     'WRC 537 has no pad rule. The calculator checks the shell twice, as PV Elite does: at the attachment with '
@@ -279,7 +279,7 @@ export const OPEN_DECISIONS = Object.freeze([
   'Benchmarks: can you supply WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles?',
   'Lug benchmark (PL-02): can you run the 3 cases in docs/LUG-BENCHMARK-REQUEST.md in PV Elite (or similar) with WRC 537?',
   'Thin plate lugs (PL-05): do you have EN 13445-3 or PD 5500, and which should the app follow?',
-  'Sphere benchmark (step E1): can you run one sphere nozzle (for example the "Sphere: nozzle, γ = 15, τ = 2" example) in CAESAR II or PV Elite with WRC 537?',
+  'Sphere benchmark (step E1): can you run the 3 cases in docs/SPHERE-BENCHMARK-REQUEST.md (a nozzle on one chart, a trunnion on a head, a nozzle between charts) in CAESAR II or PV Elite with WRC 537?',
 ]);
 
 /** Decisions already made, with their date. */
@@ -307,6 +307,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-12-04: step 8.1 (PL-09), "Certify Kt", finished as built on your choice: Kt is certified only when its own study passes, and the verdict is shown as the study gives it. A steadier, averaged reading is a later step.',
   '2026-12-05: step 8.2, the distorted-Q8 finding is reclassified with evidence on your choice (option 1): the thick-cylinder check stays skipped with the diagnosis as its reason; no solver, element or frozen ladder changes.',
   '2026-12-05: decision 15, the plate form\'s shapes: plane strain first (step 8.3), then an off-centre hole, two holes in a row and a rectangular cut-out, each on your go-ahead. Plane strain uses the core\'s displacement element (ν below 0.45), not B-bar, which settled too slowly at a hole edge.',
+  '2026-12-07: the sphere benchmark request, on your go-ahead: 3 cases (S1 a nozzle on chart SP-6/SM-6, S2 a solid trunnion on a 2:1 head, S3 a nozzle between charts) in docs/SPHERE-BENCHMARK-REQUEST.md, with our results frozen before any outside run, and a sphere card in Benchmarks that says the outside benchmark is requested.',
   '2026-12-07: step E5, an optional hold at the last plotted point of a curve (decision 20), for the cylinder and the sphere as you chose: off by default (refuse, as before, so no saved result moves); when on, a cylinder γ outside 5–300 is read on the end row and β outside 0.05–0.5 at 0.05 or 0.5, and a sphere curve at the end of its own U range. Only the curve value is held; the stress formula keeps the real sizes. Each held read is listed in the result and the report, and the result is labelled as extrapolation (judgement). Limits that are not curves still refuse, and the FE cross-check ignores the setting.',
   '2026-12-06: step E4, allowables by load type (decision 19), built as proposed on your go-ahead: each load case can be Sustained (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (those limits × k, k = 1.2 by default and editable), or Operating / expansion (PL+Pb+Q ≤ SPS only); a case with no type keeps the old rule, so no saved result moves. The type picks the limits only; the case is still all its loads with pressure.',
   '2026-12-06: step E3, Kn and Kb from WRC 537 Appendix B (decision 18), built as proposed on your go-ahead: typed values stay the default, so no saved result moves; "From fillet radius" works out Kn by eq. B.54 and Kb by eq. B.56 (the Figure B-2 curves) from r/T on the wall of each location; they multiply both directions (conservative against §B.3.1); r/T outside 0.04–3.5 is warned. The secondary-copy formulas in the method document were wrong and are corrected.',

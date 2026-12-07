@@ -13,6 +13,7 @@
 export const BENCHMARK_NUMBERS = Object.freeze({
   caesar: Object.freeze({ gamma: 48.03, points: 8, worstPct: 2.0, tolerancePct: 3, governing: 'Du' }),
   gamma5: Object.freeze({ gamma: 5, points: 8, au: 72.67, matchTo: '1e-9', governing: 'Au' }),
+  sphere: Object.freeze({ points: 8, matchTo: '1e-9', nozzle: 47.75, head: 151.74, governing: 'Au', requested: 3, between: 55.83, spreadLow: 54.35, spreadHigh: 74.12 }),
   pvelite: Object.freeze({
     siPoints: 24, signPoints: 96, shearPoints: 8, shearPct: 1, gammaJunction: 21.61, gammaPadEdge: 42.72,
     ratioMin: 0.28, ratioMax: 3.69, feWrcPadEdge: 1.17,
@@ -88,6 +89,23 @@ export const BENCHMARKS = Object.freeze([
     ],
     frozen: '2026-11-25',
     frozenNote: 'brought over from the upstream project',
+  }),
+  card({
+    id: 'sphere-hand',
+    kind: 'HAND',
+    title: 'Spheres and heads: hand calculation (outside benchmark requested)',
+    source: 'An independent sheet of WRC 537 section 3, Tables 2 and 3, written in the check without the app evaluator, using the chart coefficients typed separately from the bulletin.',
+    compared: `σx, σy, shear and stress intensity at the ${N.sphere.points} points of Table 1, for a nozzle on one chart (SP-6, SM-6), a solid trunnion on a head (SR-2, SR-3) and a square lug with Kn, Kb and pressure.`,
+    result: [
+      `All ${N.sphere.points} points match to ${N.sphere.matchTo} on each case.`,
+      `Nozzle ${N.sphere.nozzle.toFixed(2)} MPa and head trunnion ${N.sphere.head.toFixed(2)} MPa, both at ${N.sphere.governing}.`,
+      `Outside benchmark: requested, not yet run. ${N.sphere.requested} cases are in docs/SPHERE-BENCHMARK-REQUEST.md, with our results frozen first; one lies between charts (${N.sphere.between.toFixed(2)} MPa, ${N.sphere.spreadLow.toFixed(2)}–${N.sphere.spreadHigh.toFixed(2)} MPa read on each chart alone).`,
+    ],
+    tolerance: `${N.sphere.matchTo} at each point (exact, up to rounding). No outside tolerance yet.`,
+    files: ['validation/emp1/sphere-benchmark-request/sphere-benchmark-cases-v1.json'],
+    checks: [{ script: 'wrc-sphere-check.mjs', what: 'Works out Tables 2 and 3 by hand and compares all 8 points; checks the request cases still give the results frozen with them.' }],
+    frozen: '2026-12-05',
+    frozenNote: 'the hand sheet; the benchmark request and our results for it were frozen on 2026-12-07',
   }),
   card({
     id: 'pvelite-wrc297',

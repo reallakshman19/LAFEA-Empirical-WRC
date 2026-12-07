@@ -1240,6 +1240,11 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-07: the sphere benchmark request.** On the owner's go-ahead: 3 cases (S1 a nozzle on one chart, S2 a
+trunnion on a head, S3 a nozzle between charts) in `docs/SPHERE-BENCHMARK-REQUEST.md`, frozen with our own results
+before any outside run, and a sphere card in Benchmarks that says the outside benchmark is requested. Nothing in the
+calculator changes. Details: HANDOVER §3.3zd.
+
 **2026-12-07: step E5, hold at the last plotted point of a curve (decision 20).** On the owner's choice of spheres
 and cylinder: an optional setting, off by default, reads a curve past its plotted range at its last plotted point,
 lists every held read and labels the result as judgement. Off, nothing moves. The empirical core and FE are not

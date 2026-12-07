@@ -827,6 +827,25 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   γ = 300); rectangular terms; sphere curves at their U ends; the labels, a pad, the vessel table and FE; the file and
   the reports. `e2e/wrc-curve-end.spec.js`.
 
+### 3.3zd Sphere benchmark request (step 5 of the empirical plan)
+
+- **Why:** the sphere route (step E1) is checked against a hand sheet only; no other program has run it.
+- **What:** `docs/SPHERE-BENCHMARK-REQUEST.md` with 3 cases, frozen in
+  `validation/emp1/sphere-benchmark-request/sphere-benchmark-cases-v1.json`:
+  - S1, the sphere nozzle example (γ 15, τ 2, exactly on SP-6/SM-6);
+  - S2, the head trunnion example (a solid trunnion at the centre of a 2:1 ellipsoidal head, ID 2000, crown radius 1800;
+    rigid charts SR-2/SR-3);
+  - S3, a nozzle between charts (OD 262.5, wall 12.5: γ 10, τ 1.6, four charts).
+- **Our results are frozen first** (`calculatorAtRequest`: U, the charts, the 8-point stress intensity, and for S3 the
+  spread read on each chart alone, 54.35–74.12 MPa), so the comparison cannot be tuned to the answer.
+- **Benchmarks card** `sphere-hand` (kind HAND): the hand sheet (8 points to 1e-9; nozzle 47.75 and head trunnion
+  151.74 MPa at Au) and "Outside benchmark: requested, not yet run".
+- **Checks:** `scripts/wrc-sphere-check.mjs` part 7 (every case consistent, accepted, as frozen, and in the doc);
+  `scripts/wrc-benchmark-page-check.mjs` (six cards; the sphere numbers re-derived); the status check (the open
+  question, KI-03 and the request agree); `e2e/app-status.spec.js` (six cards).
+- **Next, when the owner sends the runs:** freeze each report's numbers as a JSON reference and check our 8 points
+  against it, as for the CAESAR II nozzle; then the card gets a result and a tolerance.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
