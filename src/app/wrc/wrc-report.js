@@ -5,8 +5,8 @@
  * at both shell locations: at the attachment (shell + pad) and at the pad edge.
  */
 import {
-  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TIER_TEXT, WRC_TRUNNION_CONSTRUCTION,
-  deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion,
+  WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TRUNNION_CONSTRUCTION,
+  curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
 import { scfMethod } from './wrc-scf.js';
@@ -206,13 +206,19 @@ ${rows}${rows ? '\n' : ''}<tr><td colspan="4">K<sub>n</sub> and K<sub>b</sub> mu
 }
 
 /** Step E1: the chart values read for one location on a sphere or head. */
+/** Step E5: the curves of a cylinder result read at their last plotted point. */
+function heldLine(r) {
+  if (!r.held?.length) return '';
+  return ` <b>Held at the curve end (step E5, judgement):</b> ${r.held.map((h) => `${esc(h.name)} ${fmt(h.value, h.quantity === 'γ' ? 1 : 3)}, read at ${fmt(h.heldAt, h.quantity === 'γ' ? 0 : 2)}`).join('; ')}.`;
+}
+
 function sphereCurveSection(l, padded) {
   const r = l.result;
   const sel = r.selection;
-  const rows = r.provenance.map((p) => `<tr><td>${p.load === 'P' ? 'Radial load P' : 'Moment M'}</td><td>${esc(p.component)}</td><td>${p.parts.map((x) => `${esc(x.figure)}${p.parts.length > 1 ? ` × ${fmt(x.weight, 3)}` : ''}`).join(' + ')}</td><td class="n">${fmt(p.value, 5)}</td><td>${p.parts.length > 1 ? `interpolated (${p.parts.map((x) => fmt(x.value, 5)).join(', ')})` : 'chart curve fit'}</td></tr>`).join('');
+  const rows = r.provenance.map((p) => `<tr><td>${p.load === 'P' ? 'Radial load P' : 'Moment M'}</td><td>${esc(p.component)}</td><td>${p.parts.map((x) => `${esc(x.figure)}${p.parts.length > 1 ? ` × ${fmt(x.weight, 3)}` : ''}`).join(' + ')}</td><td class="n">${fmt(p.value, 5)}</td><td>${p.parts.length > 1 ? `interpolated (${p.parts.map((x) => fmt(x.value, 5)).join(', ')})` : 'chart curve fit'}${p.parts.some((x) => x.heldAt !== undefined) ? `; held at U ${p.parts.filter((x) => x.heldAt !== undefined).map((x) => fmt(x.heldAt, 2)).join(', ')}` : ''}</td></tr>`).join('');
   const unused = ['P', 'M'].filter((load) => !r.provenance.some((p) => p.load === load));
   return `${padded ? `<h3>${esc(l.label)}</h3>` : ''}
-<div class="muted">U = ${fmt(r.geometry.U, 4)}. ${sel.kind === 'RIGID' ? 'Rigid attachment' : `Nozzle charts for γ = ${fmt(r.geometry.nozzleGamma, 3)}, τ = ${fmt(r.geometry.nozzleTau, 3)}`}. Each value is the printed curve fit, read only inside the U range its curve is plotted over.${unused.length ? ` Not read (load 0): ${unused.map((x) => (x === 'P' ? 'P curves' : 'M curves')).join(', ')}.` : ''}</div>
+<div class="muted">U = ${fmt(r.geometry.U, 4)}. ${sel.kind === 'RIGID' ? 'Rigid attachment' : `Nozzle charts for γ = ${fmt(r.geometry.nozzleGamma, 3)}, τ = ${fmt(r.geometry.nozzleTau, 3)}`}. ${r.held ? `Each value is the printed curve fit; ${r.held.length > 1 ? `${r.held.length} curves past their plotted U range were` : 'one curve past its plotted U range was'} read at the last plotted point (step E5, judgement).` : 'Each value is the printed curve fit, read only inside the U range its curve is plotted over.'}${unused.length ? ` Not read (load 0): ${unused.map((x) => (x === 'P' ? 'P curves' : 'M curves')).join(', ')}.` : ''}</div>
 <table data-role="report-sphere-curves"><tr><th>Load</th><th>Curve</th><th>Figure</th><th class="n">Value</th><th>Source</th></tr>${rows}</table>${spreadLine(r)}`;
 }
 
@@ -292,9 +298,9 @@ ${l.result.ok ? `<tr><td>Pressure membrane stress, hoop p·R<sub>m</sub>/T / lon
     const g = r.geometry;
     const rows = ['circ', 'long'].flatMap((family) => Object.entries(r.provenance[family]).map(([key, p]) => `
         <tr><td>${family === 'circ' ? 'Circumferential' : 'Longitudinal'}</td><td>${esc(key)}</td>
-        <td>${esc(p.figure)}</td>${g.rectangular ? `<td class="n">${p.unused ? '—' : fmt(p.beta, 4)}</td><td class="n">${p.unused || !p.tableFactor ? '—' : `${p.tableFactor.kind} ${fmt(p.tableFactor.value, 3)}${p.factorApproximate ? ' (approx.)' : ''}`}</td>` : ''}<td class="n">${p.unused ? 'not used (load 0)' : fmt(Math.abs(p.y), 5)}</td><td>${p.unused ? '—' : `${p.interpolationUsed ? 'interpolated' : 'tabulated row'}${g.rectangular ? `; ${esc(p.basis)}` : ''}`}</td></tr>`)).join('');
+        <td>${esc(p.figure)}</td>${g.rectangular ? `<td class="n">${p.unused ? '—' : `${fmt(p.beta, 4)}${p.heldAt ? ` (read at ${fmt(p.heldAt, 2)})` : ''}`}</td><td class="n">${p.unused || !p.tableFactor ? '—' : `${p.tableFactor.kind} ${fmt(p.tableFactor.value, 3)}${p.factorApproximate ? ' (approx.)' : ''}`}</td>` : ''}<td class="n">${p.unused ? 'not used (load 0)' : fmt(Math.abs(p.y), 5)}</td><td>${p.unused ? '—' : `${p.interpolationUsed ? 'interpolated' : 'tabulated row'}${g.rectangular ? `; ${esc(p.basis)}` : ''}`}</td></tr>`)).join('');
     return `${padded ? `<h3>${esc(l.label)}</h3>` : ''}
-<div class="muted">Original curves, γ = ${fmt(g.gamma, 3)}, ${g.rectangular ? 'β for each term from WRC 537 §4.2.2 (shown)' : `β = ${fmt(g.beta, 4)}`}. The M<sub>L</sub> bending curves are 1B/2B (eight-point axis values).${r.tier === 'INTERPOLATED' ? ` Interpolated between γ = ${r.gammaClass.lower} and ${r.gammaClass.upper} (${r.coordinate === 'LINEAR_GAMMA' ? 'linear in γ' : 'log γ'}).` : ''}</div>
+<div class="muted">Original curves, γ = ${fmt(g.gamma, 3)}, ${g.rectangular ? 'β for each term from WRC 537 §4.2.2 (shown)' : `β = ${fmt(g.beta, 4)}`}. The M<sub>L</sub> bending curves are 1B/2B (eight-point axis values).${r.gammaClass?.tier === 'INTERPOLATED' ? ` Interpolated between γ = ${r.gammaClass.lower} and ${r.gammaClass.upper} (${r.coordinate === 'LINEAR_GAMMA' ? 'linear in γ' : 'log γ'}).` : ''}${heldLine(r)}</div>
 <table><tr><th>Family</th><th>Term</th><th>Figure</th>${g.rectangular ? '<th class="n">β used</th><th class="n">Table factor</th>' : ''}<th class="n">|ordinate|</th><th>Source</th></tr>${rows}</table>`;
   }).join('\n') : '';
 
@@ -307,7 +313,7 @@ ${unitsLine()}`;
 ${vessel?.spacing ? `<div class="muted" data-role="report-spacing">${vessel.spacing}</div>` : ''}
 <div class="tier" data-role="report-method"><b>Method:</b> ${sphere
     ? `WRC Bulletin 537 (2013), ${esc(shellNoun)}, section 3. ${esc(WRC_SPHERE_METHOD_TEXT)} ${esc([...new Set(ref.locations.map((l) => l.result.tierText).filter(Boolean))].join(' '))}${isHeadShell(i) ? `<br>${esc(WRC_HEAD_TEXT[i.shellType])}` : ''}`
-    : `WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(WRC_TIER_TEXT[ref.tier])}`}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
+    : `WRC Bulletin 537 (2013), cylindrical shell, ${g0.rectangular ? 'rectangular attachment (§4.2.2, equations 28–30 and 50–51, Tables 6–8) on the Table 5 curves' : `round attachment${trunnion ? ' (trunnion)' : ''}, Table 5`}. ${esc(wrcTierText(ref))}`}${padded ? `<br>${esc(WRC_PAD_METHOD_TEXT)}` : ''}</div>
 
 <h2>1. Geometry and design data</h2>
 <table>
@@ -328,7 +334,8 @@ ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
 ` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
-${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
+${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
+` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
 </table>
 ${sphere ? '' : `<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>`}

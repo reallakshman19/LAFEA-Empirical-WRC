@@ -22,7 +22,7 @@ export const MAX_ATTACHMENTS = 20;
 /** Inputs one shell shares. Everything else in a case belongs to its attachment. */
 export const SHELL_KEYS = Object.freeze([
   'title', 'units', 'shellType', 'headInsideRadius', 'shellOutsideDiameter', 'shellThickness', 'corrosionAllowance', 'cylinderLength',
-  'designPressure', 'pressureStressMethod', 'allowableS', 'allowableSps', 'occasionalFactor', 'bendingClass', 'coordinate', 'axes',
+  'designPressure', 'pressureStressMethod', 'allowableS', 'allowableSps', 'occasionalFactor', 'bendingClass', 'coordinate', 'curveEnd', 'axes',
 ]);
 const SHELL = new Set(SHELL_KEYS);
 

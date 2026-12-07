@@ -1240,6 +1240,14 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-07: step E5, hold at the last plotted point of a curve (decision 20).** On the owner's choice of spheres
+and cylinder: an optional setting, off by default, reads a curve past its plotted range at its last plotted point,
+lists every held read and labels the result as judgement. Off, nothing moves. The empirical core and FE are not
+touched.
+
+**Checks:** new `scripts/wrc-curve-end-check.mjs` (7 checks) and `e2e/wrc-curve-end.spec.js`; the status check
+(decision 20). Details: HANDOVER §3.3zc.
+
 **2026-12-06: step E4, allowables by load type (decision 19).** On the owner's go-ahead, as proposed: each load
 case can be Sustained, Occasional (× k = 1.2) or Operating / expansion, each with its own limits; no type keeps the
 old rule, so no saved result moves. The type picks the limits only. FE is not touched.

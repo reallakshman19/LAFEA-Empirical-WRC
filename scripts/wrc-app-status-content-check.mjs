@@ -133,6 +133,15 @@ assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /St
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /thick-wall Lamé stress at each surface, step E2/u);
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-06: step E2, the pressure stress/u.test(d)), 'step E2 choice recorded');
 }
+// Step E5 (decision 20): an optional hold at a curve's last plotted point, off by default.
+{
+  const { DEFAULT_CASE: dc, WRC_CURVE_END: modes } = await import('../src/app/wrc/wrc-calc.js');
+  assert.equal(dc.curveEnd, 'REFUSE', 'the status page says the hold is off by default');
+  assert.deepEqual(Object.keys(modes), ['REFUSE', 'HOLD']);
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /an optional hold at the last plotted point of a curve \(off by default; step E5\)/u);
+  assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-03').status, /Step E5 \(2026-12-07, decision 20\)/u);
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-07: step E5, an optional hold at the last plotted point of a curve \(decision 20\)/u.test(d)), 'step E5 recorded');
+}
 // Step E4 (decision 19): allowables by load type; no type keeps the old rule.
 {
   const { DEFAULT_CASE: dc, WRC_LOAD_TYPES: types } = await import('../src/app/wrc/wrc-calc.js');

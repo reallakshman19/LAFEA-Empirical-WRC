@@ -17,7 +17,7 @@ from the shell FE model:
 | E2 | Lamé (thick-wall) pressure stress | **Done** 2026-12-06 (decision 17; HANDOVER §3.3z) |
 | E3 | Kn / Kb from WRC 537 Appendix B | **Done** 2026-12-06 (decision 18; HANDOVER §3.3za) |
 | E4 | Allowables by load type | **Done** 2026-12-06 (decision 19; HANDOVER §3.3zb) |
-| E5 | Optional "last point of the curve" mode | Planned, §6 |
+| E5 | Optional "last point of the curve" mode | **Done** 2026-12-07 (decision 20; HANDOVER §3.3zc) |
 
 FE is unchanged. It still never changes an empirical number, and it is hidden for spheres.
 
@@ -198,7 +198,10 @@ expansion PL+Pb+Q ≤ SPS; no type as before. See HANDOVER §3.3zb.
 - **Needs:** **the owner's choice of limits** (for example ASME VIII-2 Part 5: PL ≤ 1.5S for sustained,
   PL + Pb + Q ≤ SPS for expansion, and any occasional factor). This is a decision, not a guess.
 
-### Step 4. E5: optional "last point of the curve" mode (S)
+### Step 4. E5: optional "last point of the curve" mode (S): done 2026-12-07
+
+Built for the sphere and the cylinder, as the owner chose: off by default; with it on, each curve past its plotted
+range is read at its last plotted point, listed and labelled. See HANDOVER §3.3zc.
 
 - **Why:** E1 (and the cylinder) refuse past a curve's plotted range. Some users would rather hold the curve at its
   last plotted value and see the result labelled.
