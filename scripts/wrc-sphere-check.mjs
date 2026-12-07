@@ -222,4 +222,47 @@ assert.equal(cylinder.ok, true);
 close(cylinder.governing.stressIntensity, 72.67, 0.001, 'γ = 5 hand calc still 72.67 MPa');
 assert.equal(deriveWrcGeometry({ ...EXAMPLE_CASES.GAMMA5_ORACLE, shellType: undefined }).sphere, undefined);
 console.log('Cylinder: unchanged (γ = 5 hand calc 72.67 MPa)');
+
+// 7. The benchmark request (docs/SPHERE-BENCHMARK-REQUEST.md): every case is consistent, accepted, and still gives the
+// results frozen with the request, before any outside run.
+{
+  const request = JSON.parse(readFileSync(new URL('../validation/emp1/sphere-benchmark-request/sphere-benchmark-cases-v1.json', import.meta.url), 'utf8'));
+  const doc = readFileSync(new URL('../docs/SPHERE-BENCHMARK-REQUEST.md', import.meta.url), 'utf8');
+  assert.equal(request.schema, 'emp1-sphere-benchmark-request/v1');
+  assert.deepEqual(request.cases.map((c) => c.caseId), ['S1', 'S2', 'S3']);
+  const fixed = (x) => x.toFixed(2);
+  for (const c of request.cases) {
+    assert.ok(doc.includes(`| ${c.caseId} |`), `${c.caseId} is in the request doc`);
+    // The section 3 loads are the stored loads under their WRC 537 names (V2 = Vc, V1 = Vl, M1 = Mc, M2 = Ml).
+    const a = c.appLoads;
+    assert.deepEqual(c.loads, { P: a.P, V1: a.Vl, V2: a.Vc, M1: a.Mc, M2: a.Ml, MT: a.Mt }, `${c.caseId}: load names`);
+    assert.ok(doc.includes(`| ${[c.loads.P, c.loads.V1, c.loads.V2, c.loads.M1, c.loads.M2, c.loads.MT].map((v) => String(v).replace('-', '−')).join(' | ')} |`), `${c.caseId}: the doc's loads`);
+    const input = c.shell === 'sphere'
+      ? { ...DEFAULT_CASE, shellType: 'SPHERE', shellOutsideDiameter: c.shellOutsideDiameter, shellThickness: c.shellThickness, attachmentType: 'ROUND',
+        attachmentOutsideDiameter: c.attachmentOutsideDiameter, attachmentThickness: c.attachmentWallThickness }
+      : { ...DEFAULT_CASE, shellType: 'ELLIPSOIDAL_HEAD', headInsideRadius: c.insideRadiusAtAttachment, shellOutsideDiameter: c.shellOutsideDiameter,
+        shellThickness: c.shellThickness, attachmentType: 'TRUNNION', trunnionConstruction: 'SOLID', attachmentOutsideDiameter: c.attachmentOutsideDiameter };
+    if (c.shell !== 'sphere') {
+      assert.equal(c.shellInsideDiameter, c.shellOutsideDiameter - 2 * c.shellThickness, `${c.caseId}: ID`);
+      assert.equal(c.insideRadiusAtAttachment, 0.9 * c.shellInsideDiameter, `${c.caseId}: a 2:1 head's crown radius is 0.9·D`);
+    }
+    const r = calculateWrc537({ ...input, corrosionAllowance: 0, designPressure: 0, Kn: 1, Kb: 1, forceUnit: 'N', momentUnit: 'N·m', loads: c.appLoads, coordinate: 'LINEAR_GAMMA' });
+    assert.equal(r.ok, true, `${c.caseId}: ${JSON.stringify(r.reasons)}`);
+    const frozen = c.calculatorAtRequest;
+    close(r.geometry.U, frozen.U, 1e-6, `${c.caseId} U`);
+    assert.deepEqual(r.rows.map((x) => x.location), frozen.locations);
+    r.rows.forEach((row, i) => close(row.stressIntensity, frozen.stressIntensityMPa[i], 1e-6, `${c.caseId} ${row.location} SI (frozen with the request)`));
+    assert.equal(r.governing.location, frozen.governing.location);
+    if (frozen.eachChartAloneMPa) {
+      close(r.sphereSpread.low, frozen.eachChartAloneMPa[0], 1e-6, `${c.caseId} spread low`);
+      close(r.sphereSpread.high, frozen.eachChartAloneMPa[1], 1e-6, `${c.caseId} spread high`);
+      assert.ok(doc.replace(/\s+/gu, ' ').includes(`${fixed(r.sphereSpread.low)} to ${fixed(r.sphereSpread.high)} MPa`), `${c.caseId}: the doc's spread`);
+    }
+  }
+  // S1 and S2 are the hand-sheet cases above.
+  close(request.cases[0].calculatorAtRequest.governing.stressIntensityMPa, nzGov.stressIntensity, 1e-6, 'S1 is the hand-checked nozzle');
+  close(request.cases[1].calculatorAtRequest.governing.stressIntensityMPa, hd.governing.stressIntensity, 1e-6, 'S2 is the hand-checked head trunnion');
+  assert.equal(request.cases[2].calculatorAtRequest.charts.length, 4, 'S3 lies between four charts');
+  console.log(`Benchmark request: ${request.cases.length} cases consistent, accepted and as frozen (S1 ${fixed(nzGov.stressIntensity)}, S2 ${fixed(hd.governing.stressIntensity)}, S3 ${fixed(request.cases[2].calculatorAtRequest.governing.stressIntensityMPa)} MPa)`);
+}
 console.log('WRC sphere check: PASS');

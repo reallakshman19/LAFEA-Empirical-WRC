@@ -290,20 +290,21 @@ reports (7.3). It is listed under "After these five" in NEXT-5-CODING-STEPS.md.
 - **PL-02:** the 3 lug cases in `docs/LUG-BENCHMARK-REQUEST.md`, run in a licensed program.
 - **PL-05:** the thin-plate lug method needs their copy of EN 13445-3 (clause 16) or PD 5500 (Annex G), and which
   one to follow.
-- **Sphere benchmark (step E1):** one sphere nozzle run in CAESAR II or PV Elite with WRC 537.
+- **Sphere benchmark (step E1):** the 3 cases in `docs/SPHERE-BENCHMARK-REQUEST.md` run in CAESAR II or PV Elite with
+  WRC 537 (requested 2026-12-07; our results are frozen with the request).
 
 **Empirical track (decision 16):** E1 spheres and heads is done (PR #44). E2, the pressure stress choice (thin
 shell or Lamé, decision 17), is done (PR #45, HANDOVER §3.3z). E3, Kn and Kb from Appendix B (decision 18), is
 done (PR #46, HANDOVER §3.3za). E4, allowables by load type (decision 19), is
-done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted point (decision 20), is built on
-`feat/e5-last-point` (HANDOVER §3.3zc).
+done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted point (decision 20), is done
+(PR #48, HANDOVER §3.3zc). The sphere benchmark request is built on `feat/sphere-benchmark-request` (HANDOVER §3.3zd).
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);
 2. ~~E3, Kn / Kb from WRC 537 Appendix B~~ (built, decision 18);
 3. ~~E4, allowables by load type~~ (built, decision 19);
 4. ~~E5, an optional "last point of the curve" mode~~ (built, decision 20);
-5. the sphere benchmark request and its Benchmarks card.
+5. ~~the sphere benchmark request and its Benchmarks card~~ (built; waits on the owner's runs).
 
 Parked: 8.4, a direct solve for small shell models (KI-11), the last step of [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md).
 

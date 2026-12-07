@@ -340,6 +340,8 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
 - **Load types (step E4):** each load case can be given a type that sets its code-check limits: Sustained
   (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (the same × k, k = 1.2 by default) or Operating / expansion
   (PL+Pb+Q ≤ SPS). No type keeps the old rule. `scripts/wrc-load-types-check.mjs` checks the limits by hand.
+- **Sphere benchmark request:** `docs/SPHERE-BENCHMARK-REQUEST.md` asks for 3 cases (S1–S3) to be run in a licensed
+  program; our results are frozen with them in `validation/emp1/sphere-benchmark-request/` before any outside run.
 - **Past the end of a curve (step E5):** refused by default. An optional setting holds the curve at its last
   plotted point instead (cylinder γ 5–300 and β 0.05–0.5; sphere U per curve), lists every held read and labels the
   result as judgement. `scripts/wrc-curve-end-check.mjs` checks it against the curves read at their ends.

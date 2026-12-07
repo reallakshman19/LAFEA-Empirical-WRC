@@ -211,7 +211,11 @@ range is read at its last plotted point, listed and labelled. See HANDOVER §3.3
   and the warnings list each held curve.
 - **Needs:** the go-ahead, and whether it applies to spheres only or to the cylinder curves too.
 
-### Step 5. Sphere benchmark request and card (S)
+### Step 5. Sphere benchmark request and card (S): done 2026-12-07
+
+Built as planned: `docs/SPHERE-BENCHMARK-REQUEST.md` (S1 nozzle on SP-6/SM-6, S2 head trunnion, S3 a nozzle between
+charts), frozen with our results, and the `sphere-hand` card in Benchmarks. Waits on the owner's runs. See HANDOVER
+§3.3zd.
 
 - **Why:** the only open item for spheres is an outside benchmark.
 - **What:** `docs/SPHERE-BENCHMARK-REQUEST.md` with 3 cases (the sphere nozzle example, the head trunnion, and one

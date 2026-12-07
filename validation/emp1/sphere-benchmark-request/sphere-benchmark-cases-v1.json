@@ -1,0 +1,205 @@
+{
+  "schema": "emp1-sphere-benchmark-request/v1",
+  "purpose": "Sphere and head cases to run in the owner's licensed program with WRC 537 section 3, to benchmark the calculator's spherical route (step E1). See docs/SPHERE-BENCHMARK-REQUEST.md.",
+  "method": "WRC 537 (2013), section 3, spherical shell (Bijlaard)",
+  "frozenAt": "2026-12-07",
+  "units": {
+    "length": "mm",
+    "force": "N",
+    "moment": "N·m",
+    "stress": "MPa"
+  },
+  "settings": {
+    "stressConcentrationFactors": {
+      "Kn": 1,
+      "Kb": 1
+    },
+    "designPressure": 0,
+    "corrosionAllowance": 0,
+    "signConvention": "WRC 537 Table 1 and Figure 1: + P pushes the attachment into the shell; M1 and V1 give stress at C and D, M2 and V2 at A and B",
+    "curveEnd": "REFUSE (the default): every curve is read inside its plotted range"
+  },
+  "calculatorAtRequestNote": "Our results, frozen before any outside run, so the comparison cannot be tuned to the answer. Re-derived by scripts/wrc-sphere-check.mjs.",
+  "cases": [
+    {
+      "caseId": "S1",
+      "why": "A nozzle that sits exactly on one chart (γ = 15, τ = 2: SP-6 and SM-6). Programs should agree closely. Same as the app example \"Nozzle on a sphere\" and the hand sheet in scripts/wrc-sphere-check.mjs.",
+      "shell": "sphere",
+      "shellOutsideDiameter": 2040,
+      "shellThickness": 20,
+      "attachment": "nozzle (hollow, round)",
+      "attachmentOutsideDiameter": 310,
+      "attachmentWallThickness": 10,
+      "loads": {
+        "P": -15000,
+        "V1": -2000,
+        "V2": 3000,
+        "M1": 4000,
+        "M2": -6000,
+        "MT": 2000
+      },
+      "appLoads": {
+        "P": -15000,
+        "Vc": 3000,
+        "Vl": -2000,
+        "Mc": 4000,
+        "Ml": -6000,
+        "Mt": 2000
+      },
+      "calculatorAtRequest": {
+        "U": 1.090576,
+        "meanRadius": 1010,
+        "charts": [
+          "SP-6/SM-6 (γ 15, τ 2) × 1.00"
+        ],
+        "locations": [
+          "Au",
+          "Al",
+          "Bu",
+          "Bl",
+          "Cu",
+          "Cl",
+          "Du",
+          "Dl"
+        ],
+        "stressIntensityMPa": [
+          47.746652,
+          26.287524,
+          29.703483,
+          17.021636,
+          16.961478,
+          9.949905,
+          34.801508,
+          19.046728
+        ],
+        "governing": {
+          "location": "Au",
+          "stressIntensityMPa": 47.746652
+        }
+      }
+    },
+    {
+      "caseId": "S2",
+      "why": "A solid trunnion at the centre of a 2:1 ellipsoidal head (crown radius 0.9·D = 1800 mm): the rigid charts SR-2 and SR-3, and the head read as a sphere of the radius at the attachment (WRC 537 §3.5.3). Same as the app example \"Solid trunnion on an ellipsoidal head\".",
+      "shell": "2:1 ellipsoidal head, attachment at the centre",
+      "shellInsideDiameter": 2000,
+      "shellOutsideDiameter": 2032,
+      "shellThickness": 16,
+      "insideRadiusAtAttachment": 1800,
+      "attachment": "solid round trunnion (rigid)",
+      "attachmentOutsideDiameter": 168.3,
+      "loads": {
+        "P": 8000,
+        "V1": 1000,
+        "V2": -1500,
+        "M1": -2500,
+        "M2": 3500,
+        "MT": 800
+      },
+      "appLoads": {
+        "P": 8000,
+        "Vc": -1500,
+        "Vl": 1000,
+        "Mc": -2500,
+        "Ml": 3500,
+        "Mt": 800
+      },
+      "calculatorAtRequest": {
+        "U": 0.49476,
+        "meanRadius": 1808,
+        "charts": [
+          "SR-2",
+          "SR-3"
+        ],
+        "locations": [
+          "Au",
+          "Al",
+          "Bu",
+          "Bl",
+          "Cu",
+          "Cl",
+          "Du",
+          "Dl"
+        ],
+        "stressIntensityMPa": [
+          151.739005,
+          119.401331,
+          111.585319,
+          96.449787,
+          73.959571,
+          65.604331,
+          114.143677,
+          88.593893
+        ],
+        "governing": {
+          "location": "Au",
+          "stressIntensityMPa": 151.739005
+        }
+      }
+    },
+    {
+      "caseId": "S3",
+      "why": "A nozzle between the charts (γ = 10, τ = 1.6). The calculator interpolates linearly in γ and τ over four charts; WRC 537 gives no rule here, so this shows what the program does between charts.",
+      "shell": "sphere",
+      "shellOutsideDiameter": 2040,
+      "shellThickness": 20,
+      "attachment": "nozzle (hollow, round)",
+      "attachmentOutsideDiameter": 262.5,
+      "attachmentWallThickness": 12.5,
+      "loads": {
+        "P": -15000,
+        "V1": -2000,
+        "V2": 3000,
+        "M1": 4000,
+        "M2": -6000,
+        "MT": 2000
+      },
+      "appLoads": {
+        "P": -15000,
+        "Vc": 3000,
+        "Vl": -2000,
+        "Mc": 4000,
+        "Ml": -6000,
+        "Mt": 2000
+      },
+      "calculatorAtRequest": {
+        "U": 0.923472,
+        "meanRadius": 1010,
+        "charts": [
+          "SP-2/SM-2 (γ 5, τ 1) × 0.20",
+          "SP-3/SM-3 (γ 5, τ 2) × 0.30",
+          "SP-5/SM-5 (γ 15, τ 1) × 0.20",
+          "SP-6/SM-6 (γ 15, τ 2) × 0.30"
+        ],
+        "locations": [
+          "Au",
+          "Al",
+          "Bu",
+          "Bl",
+          "Cu",
+          "Cl",
+          "Du",
+          "Dl"
+        ],
+        "stressIntensityMPa": [
+          55.830443,
+          39.828173,
+          37.028939,
+          27.122439,
+          21.945529,
+          16.153748,
+          40.246523,
+          28.644358
+        ],
+        "governing": {
+          "location": "Au",
+          "stressIntensityMPa": 55.830443
+        },
+        "eachChartAloneMPa": [
+          54.354893,
+          74.122093
+        ]
+      }
+    }
+  ]
+}

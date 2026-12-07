@@ -42,9 +42,9 @@ test('Benchmarks section: one card per frozen benchmark, with its check, toleran
   await view.locator('[data-status-jump="benchmarks"]').click();
   const section = view.locator('[data-status-section="benchmarks"]');
   await expect(section).toBeVisible();
-  await expect(view.locator('[data-status-jump="benchmarks"]')).toHaveText('Benchmarks (5)');
+  await expect(view.locator('[data-status-jump="benchmarks"]')).toHaveText('Benchmarks (6)');
   const cards = section.locator('[data-benchmark-id]');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(6);
 
   const caesar = section.locator('[data-benchmark-id="caesar-nozzle"]');
   await expect(caesar).toContainText('Worst point 2.0% from CAESAR II');
@@ -53,6 +53,9 @@ test('Benchmarks section: one card per frozen benchmark, with its check, toleran
   await expect(caesar.locator('[data-role="measured-once"]')).toHaveCount(0);
 
   await expect(section.locator('[data-benchmark-id="gamma5-hand"]')).toContainText('72.67 MPa');
+  const sphere = section.locator('[data-benchmark-id="sphere-hand"]');
+  await expect(sphere).toContainText('Outside benchmark: requested, not yet run');
+  await expect(sphere).toContainText('151.74 MPa');
   const pv = section.locator('[data-benchmark-id="pvelite-wrc297"]');
   await expect(pv).toContainText('WRC 297');
   await expect(pv.locator('[data-role="measured-once"]')).toContainText('1.17');
@@ -63,7 +66,7 @@ test('Benchmarks section: one card per frozen benchmark, with its check, toleran
   // Every check on every card says whether it runs in CI.
   const checks = section.locator('[data-benchmark-check]');
   const n = await checks.count();
-  expect(n).toBe(7);
+  expect(n).toBe(8);
   for (let i = 0; i < n; i += 1) await expect(checks.nth(i)).toContainText('(runs in CI)');
 });
 
@@ -76,7 +79,7 @@ test('the status tab loads without fetching the LAFEA workbench, and the other t
   await page.reload();
   await page.locator('[data-app-nav="STATUS"]').click();
   await expect(page.locator('[data-status-section="issues"]')).toBeVisible();
-  await expect(page.locator('[data-benchmark-id]')).toHaveCount(5);
+  await expect(page.locator('[data-benchmark-id]')).toHaveCount(6);
   expect(controllerRequests).toEqual([]);
 
   await page.locator('[data-app-nav="EMPIRICAL"]').click();
