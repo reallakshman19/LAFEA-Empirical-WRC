@@ -214,6 +214,11 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 - **`check:all`** runs every `scripts/*{-check,-self-test,-source-guard,-falsifiers,-handcalc,-refreeze}.mjs`
   whose name contains `lafea`, `emp1` or `wrc`, minus those in `scripts/known-upstream-failures.json` (each with a
   plain reason). So **a new check must be named to match**, or it won't run.
+- **Falsifiers** (modelling tool spec, step C0): a check under the spec has a sibling `…-falsifiers.mjs` that
+  breaks the code in memory (`scripts/lib/falsify.mjs`) and must see the check fail. Run one with
+  `node scripts/<name>-falsifiers.mjs`; all are in `check:all`. `wrc-sketch-falsifier-coverage-check.mjs` holds
+  every built package's falsifiable criteria to a falsifier. `node scripts/wp-scope.mjs <id>` checks a work
+  package's changed files against its card (`docs/modelling-tool/work-packages.json`).
 - **CI** (`ci.yml`): the checks job runs lint → `check:boundary` → `build` → `build:lafea` →
   `env -u GITHUB_ACTIONS npm run check:all`, about 10 min. The e2e job runs the app specs on Chromium, about 2 min.
 
@@ -308,8 +313,9 @@ K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the draw
 `src/app/sketch/`) is done (PR #51, HANDOVER §3.3zf). K2 (undo and redo) is done (PR #52, HANDOVER
 §3.3zg). The plan is now a spec, approved as recommended (decision 22): the core C0–C3 at high effort (falsifier harness
 and scope guard, scene model, adapter contract, shared interaction), then work packages K3–K18 as cards a
-low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. Next, on the owner's yes:
-C0.
+low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. C0 (the falsifier
+harness, coverage check and scope guard) is built on `feat/c0-falsifier-harness` (HANDOVER §3.3zh). Next, on the
+owner's yes: C1 (the scene model).
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

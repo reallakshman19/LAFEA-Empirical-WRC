@@ -441,6 +441,7 @@ Results after Phase 6, the project file (2026-11-30), on Windows with Node 22 an
 
 | Suite | Command | Result |
 |---|---|---|
+| Falsifiers (modelling tool, in `check:all`) | `node scripts/<check>-falsifiers.mjs`; coverage: `node scripts/wrc-sketch-falsifier-coverage-check.mjs`; a work package's files: `node scripts/wp-scope.mjs <id>` | every falsifier killed: each breaks the code in memory and the check must fail (docs/SHARED-DRAWING-PLAN.md, step C0) |
 | Node checks (LAFEA / EMP1 / WRC) | `npm run check:all` | **326 pass** in CI, 0 fail, 12 skipped as KNOWN (9 real gaps, 2 slow, 1 helper). Locally 324 pass: the 2 B01 route checks need `python3`, and without it they show as SKIPPED. |
 | Shell-FE cross-checks (in `check:all`) | `node scripts/wrc-nozzle-fe-check.mjs` (P, Mc, Ml), `node scripts/wrc-nozzle-fe-shear-check.mjs` (Vc, Vl, Mt, contour field), `node scripts/wrc-lug-fe-check.mjs` (lug model, all six loads), `node scripts/wrc-lug-fe-route-check.mjs` (FE-only route, square vs round) | pass, about 1 min each |
 | Plate form and mesher (in `check:all`) | `node scripts/lafea-plate-form-check.mjs` (validation, Kt = 3.047 against 3.025, plain plate against σL/E), `node scripts/lafea-mesher-speed-check.mjs` (same flips as the original, h = 10 mesh in seconds, SHA-256 against `node:crypto`) | pass, about 45 s and 4 s |

@@ -918,6 +918,26 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   a sketch value, adding an attachment and selecting not being a step, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, a new edit
   dropping redo, an example, the units, a drag as one step, a drag put back with Esc as none); the status check.
 
+### 3.3zh Modelling tool step C0: the falsifier harness and scope guard (decision 22)
+
+- **Why:** the spec (docs/SHARED-DRAWING-PLAN.md) hands work packages to low-effort agents; their checks are
+  trusted only if breaking the code makes them fail. Details of the design: the spec's §4 C0.
+- **Files:** `scripts/lib/mutate-register.mjs` (loaded with `--import`; patches `fs.readFileSync` and
+  `fs.promises.readFile`, then `syncBuiltinESMExports`), `scripts/lib/mutate-hooks.mjs` (the `load` hook; a stale
+  mutation keeps the module's exports and puts `process.exit(3)` first, so it still links),
+  `scripts/lib/falsify.mjs` (`falsify`, `runFalsifiers`, `occurrences`, `isMain`), `scripts/lib/work-packages.mjs`
+  (`loadPackages`, `globToRegExp`, `scopeProblems`, `falsifierFileOf`, `coverageProblems`),
+  `scripts/wp-scope.mjs`, `docs/modelling-tool/work-packages.json` (22 packages, 87 criteria),
+  `scripts/lib/fixtures/falsify-toy/` (the harness's own fixtures; `run-all-checks` reads `scripts/` only, so
+  they are not run as checks).
+- **Outcomes:** killed (exit 1 with an assertion), survived (exit 0), stale (find not exactly once; exit 3 or
+  caught on disk first), crashed (anything else). Only killed passes.
+- **Checks:** `wrc-falsify-harness-check.mjs` (C0-AC1…6 on the toy fixtures), `wrc-sketch-falsifier-coverage-check.mjs`;
+  falsifier files for both, and for the freeze check (2), the source guard (4) and the undo stack (6). 22
+  falsifiers, all killed. Two weak spots they found are fixed: the harness check now tests that "found twice" is
+  caught before the run, and K2 now lists the source guard that holds its purity criterion.
+- **Cost:** each falsifier is one more run of its check (about 1 s each, about 3 s for the freeze check).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
