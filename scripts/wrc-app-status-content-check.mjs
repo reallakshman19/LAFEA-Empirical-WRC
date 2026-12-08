@@ -204,6 +204,7 @@ for (const word of ['Cylindrical shell', 'nozzles', 'trunnions', 'lugs']) assert
 assert.match(stageA, /One drawing tool for both the empirical solver and LAFEA .*each keeps its own model and its own file \(decisions 8 and 13\)/u, 'stage A: one tool, own models');
 assert.doesNotMatch(stageA, /One saved model format read by both/u, 'stage A no longer promises a shared saved model');
 assert.match(ROADMAP.find((s) => s.id === 'A').note, /The WRC form and the plate form stay/u, 'stage A: the forms stay');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-08: the modelling tool spec \(decision 22\), approved as recommended.*Falsifiers by in-memory mutation; the core \(C0 to C3\) before the plate sketch/u.test(d)), 'decision 22 recorded');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-08: the shared drawing tool \(decision 21\).*never saved; each engine keeps its own model and file \(decisions 8 and 13\)\. The FE model is drawn read-only from the WRC case\./u.test(d)), 'decision 21 recorded');
 
 // Facts the page states, against their sources.
