@@ -34,7 +34,9 @@ const canvas = STATUS_TODAY.find((r) => r.area === 'Universal canvas');
 assert.equal(canvas?.state, 'PARTIAL');
 assert.match(canvas.text, /A1/u);
 assert.match(canvas.text, /A3: attachments are moved on an unrolled view/u, 'the canvas row says attachments can be moved on the drawing');
-assert.match(canvas.text, /Sizes and loads are still typed in the form/u, 'and does not claim more than moving');
+assert.match(canvas.text, /S1 and S2: sizes can also be changed on the sketch\. Double-click a dimension/u, 'steps S1 and S2: sizes on the sketch');
+assert.match(canvas.text, /it goes into the same form box, with the same units and checks/u, 'the sketch edits the form, nothing else');
+assert.match(canvas.text, /Loads are still typed in the form/u, 'and does not claim more than sizes');
 assert.match(canvas.text, /A6: a 3-D preview of the vessel, view only/u, 'the 3-D preview is done and only a view');
 assert.match(canvas.text, /A4: warnings on the layout/u, 'A4 is done');
 assert.match(canvas.text, /2\.5·√\(Rm·T\)[^.]*amber\. The spacing rule is the app's \(WRC 537 has none\); it is a warning only/u,

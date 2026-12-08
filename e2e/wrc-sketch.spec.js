@@ -46,6 +46,94 @@ test('the sketch draws the inputs, follows typing and units, and can be folded a
   await expect(sketch).toBeVisible();
 });
 
+// Canvas steps S1 and S2: select an attachment and edit a dimension on the sketch.
+test('a dimension on the sketch can be edited, and another attachment selected', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const sketch = calc.locator('[data-slot="sketch"]');
+  const editor = calc.locator('[data-role="sketch-editor"] input');
+  await expect(calc.locator('.vsketch__caption')).toContainText('Double-click a dimension to change it');
+
+  // Double-click the shell OD in the side view: the box shows the form value; Enter keeps the new one.
+  await sketch.locator('svg[data-view="side"] [data-field="shellOutsideDiameter"]').dblclick();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue('1000');
+  await expect(calc.locator('[data-role="sketch-editor"] em')).toHaveText('mm');
+  await editor.fill('1200');
+  await editor.press('Enter');
+  await expect(editor).toHaveCount(0);
+  await expect(calc.locator('[data-k="shellOutsideDiameter"]')).toHaveValue('1200');
+  await expect(sketch.locator('[data-dim="Ø1200 mm"]')).toHaveCount(2);
+  await expect(calc.locator('.wrc__gov strong')).toBeVisible();
+  await expect(sketch.locator('svg[data-view="side"] [data-field="shellOutsideDiameter"]')).toBeFocused();
+
+  // Keyboard: Enter opens it again; Esc puts the old value back.
+  await page.keyboard.press('Enter');
+  await editor.fill('900');
+  await editor.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(calc.locator('[data-k="shellOutsideDiameter"]')).toHaveValue('1200');
+
+  // Tab keeps the value and opens the next dimension: the end section's attachment diameter.
+  await page.keyboard.press('Enter');
+  await editor.press('Tab');
+  await expect(editor).toHaveAccessibleName('Attachment outside diameter, mm');
+  await expect(editor).toHaveValue('219.1');
+
+  // A value the form would not take is refused, with a message, and the box stays open.
+  await editor.fill('-5');
+  await editor.press('Enter');
+  await expect(calc.locator('[data-role="sketch-editor"] small')).toHaveText('Enter 0 or more.');
+  await editor.fill('');
+  await editor.press('Enter');
+  await expect(calc.locator('[data-role="sketch-editor"] small')).toHaveText('Enter a number: this one is needed.');
+  await editor.press('Escape');
+  await expect(calc.locator('[data-k="attachmentOutsideDiameter"]')).toHaveValue('219.1');
+
+  // An optional input can be emptied: no cylinder length, so the note says so.
+  await sketch.locator('[data-field="cylinderLength"]').dblclick();
+  await editor.fill('');
+  await editor.press('Enter');
+  await expect(calc.locator('[data-k="cylinderLength"]')).toHaveValue('');
+  await expect(calc.locator('.vsketch__caption')).toContainText('No cylinder length given');
+
+  // US units: the box is in inches and writes inches to the form.
+  await calc.locator('[data-k="units"]').selectOption('US');
+  await sketch.locator('svg[data-view="end"] [data-field="shellThickness"]').dblclick();
+  await expect(calc.locator('[data-role="sketch-editor"] em')).toHaveText('in');
+  await editor.fill('0.5');
+  await editor.press('Enter');
+  await expect(calc.locator('[data-k="shellThickness"]')).toHaveValue('0.5');
+  await expect(sketch.locator('[data-field="shellThickness"]')).toContainText('t 0.5 in');
+  await calc.locator('[data-k="units"]').selectOption('SI');
+  await expect(calc.locator('[data-k="shellThickness"]')).toHaveValue('12.7');
+
+  // Clicking elsewhere keeps a good value, as leaving a form box does.
+  await sketch.locator('[data-field="shellThickness"]').dblclick();
+  await editor.fill('14');
+  await calc.locator('[data-k="title"]').click();
+  await expect(editor).toHaveCount(0);
+  await expect(calc.locator('[data-k="shellThickness"]')).toHaveValue('14');
+
+  // Two attachments: the other one is drawn as a button; a click selects it, as its button above does.
+  await calc.locator('[data-act="addAttachment"]').click();
+  await expect(calc.locator('.wrc__atts [data-attachment="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sketch.locator('.vsketch__att[data-attachment="0"]')).toHaveCount(2);
+  await sketch.locator('svg[data-view="end"] .vsketch__att[data-attachment="0"]').click();
+  await expect(calc.locator('.wrc__atts [data-attachment="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sketch.locator('.vsketch__att[data-attachment="1"]')).toHaveCount(2);
+  // By keyboard: focus it and press Enter.
+  await sketch.locator('svg[data-view="side"] .vsketch__att[data-attachment="1"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(calc.locator('.wrc__atts [data-attachment="1"]')).toHaveAttribute('aria-pressed', 'true');
+  // The angle of the selected attachment (a quarter turn round) is editable too.
+  await sketch.locator('[data-field="attachmentAngle"]').dblclick();
+  await expect(editor).toHaveValue('90');
+  await editor.fill('135');
+  await editor.press('Enter');
+  await expect(calc.locator('[data-k="attachmentAngle"]')).toHaveValue('135');
+  await expect(sketch.locator('[data-dim="135°"]')).toHaveCount(1);
+});
+
 test('the sketch fits a phone screen without scrolling sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();

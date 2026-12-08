@@ -130,6 +130,18 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
 
   The sketch only reads the case, so the results are the same with or without it. Its dimension lines are
   adapted from Pdf-Hub (MIT).
+
+  **Editing on the sketch** (canvas steps S1 and S2):
+  - double-click a dimension, or focus it with Tab and press Enter: a number box opens on it, in the case's
+    units. Enter keeps the value, Esc puts the old one back, Tab keeps it and opens the next dimension, and a
+    click elsewhere keeps it;
+  - every dimension can be changed: the shell's OD, length, wall and corrosion allowance, the attachment's size,
+    position and angle, and the pad's size;
+  - the box writes to the form box for that input, so the units, the result and the saved file are the same
+    as typing in the form. A value the form would not take (not a number, below 0, or empty when it is needed)
+    is refused with a message;
+  - a click on another attachment, or Enter on it, selects it, as its button does;
+  - the printed report's sketch has none of this and is unchanged.
 - **Several attachments on one shell** (canvas step A2, `src/app/wrc/vessel-model.js`), in the "Vessel" box
   above the form:
   - up to 20 attachments, each with its name, type, size, pad, position along and around the shell, Kn/Kb
