@@ -846,6 +846,31 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Next, when the owner sends the runs:** freeze each report's numbers as a JSON reference and check our 8 points
   against it, as for the CAESAR II nozzle; then the card gets a result and a tolerance.
 
+### 3.3ze Canvas steps S1 and S2: select and edit on the sketch
+
+- **What:** on screen the sketch is no longer only a picture. A click (or Enter) on another attachment selects
+  it; a double-click (or Enter or F2) on a dimension opens a number box on it.
+- **How, in `vessel-sketch.js`:** `buildVesselSketchHtml(input, { others, otherIndexes, interactive: true })`
+  gives each dimension `data-field="<form key>"` (with `tabindex`, `role="button"` and an `aria-label` from
+  `SKETCH_FIELD_NAMES`) and wraps each other attachment in `<g data-attachment="i" class="vsketch__att">`.
+  Without `interactive`, and with `theme: 'print'` even with it, the output is byte-for-byte what it was, so the
+  report is unchanged.
+- **How, in `wrc-panel.js`:** the box (`[data-role="sketch-editor"]`) is placed over the dimension inside
+  `.wrc__sketch` (kept inside its edges). It **writes to the form box** for that field and fires `input`, so
+  `readForm()`, the unit conversion, `render()`, saving and every check work as if the user had typed in the
+  form; there is no second path into the model. It refuses only what the form box would not take: not a number,
+  below 0 for an unsigned field, or empty for a field that is not optional. Physical limits (a wall thicker than
+  the radius) are the calculator's, shown in the result as before. Enter keeps the value, Esc cancels, Tab and
+  Shift+Tab keep it and open the next or previous dimension, and leaving the box keeps a good value. Selection
+  goes through the existing `[data-attachment]` click handler.
+- **Not editable on the sketch:** loads; the angle when the attachment is at 0° (there is no angle dimension
+  then; use the form or the unrolled view); spheres and heads (they have no sketch yet).
+- **Checks:** `scripts/wrc-sketch-check.mjs` part 6 (every dimension names its field, for a nozzle, a lug, a pad
+  with a corrosion allowance and a turned lug with a pad; the other attachments are selectable in both views;
+  no hooks unless interactive on screen; the printed sketch ignores `interactive`); `e2e/wrc-sketch.spec.js`, a
+  third test (Enter, Esc, Tab, refused values, an emptied optional input, US units, a click elsewhere, selecting
+  by click and by keyboard, the angle).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

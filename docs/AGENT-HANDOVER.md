@@ -297,7 +297,12 @@ reports (7.3). It is listed under "After these five" in NEXT-5-CODING-STEPS.md.
 shell or Lamé, decision 17), is done (PR #45, HANDOVER §3.3z). E3, Kn and Kb from Appendix B (decision 18), is
 done (PR #46, HANDOVER §3.3za). E4, allowables by load type (decision 19), is
 done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted point (decision 20), is done
-(PR #48, HANDOVER §3.3zc). The sphere benchmark request is built on `feat/sphere-benchmark-request` (HANDOVER §3.3zd).
+(PR #48, HANDOVER §3.3zc). The sphere benchmark request is done (PR #49, HANDOVER §3.3zd).
+
+**Canvas, sketch editing (owner's plan of 2026-12-08, six steps):** S1 select an attachment on the sketch and S2 edit a
+dimension by double-click are built on `feat/sketch-edit-dimensions` (HANDOVER §3.3ze). Proposed next, each on the
+owner's yes: S3 undo and redo for every vessel edit; S4 the sketch and the form highlight each other; S5 each
+attachment's result on the sketch; S6 a sketch for spheres and heads.
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

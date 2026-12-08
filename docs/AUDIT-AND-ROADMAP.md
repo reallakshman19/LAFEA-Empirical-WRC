@@ -1240,6 +1240,13 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: canvas steps S1 and S2, select and edit on the sketch.** On the owner's go-ahead: a click on another
+attachment in the sketch selects it, and a double-click on a dimension opens a number box that writes to the same
+form box, so units, checks, results and saving are as if typed in the form. The printed sketch is unchanged.
+Nothing in the calculator or FE changes. Details: HANDOVER §3.3ze.
+
+**Checks:** `scripts/wrc-sketch-check.mjs` part 6; a third test in `e2e/wrc-sketch.spec.js`; the status check.
+
 **2026-12-07: the sphere benchmark request.** On the owner's go-ahead: 3 cases (S1 a nozzle on one chart, S2 a
 trunnion on a head, S3 a nozzle between charts) in `docs/SPHERE-BENCHMARK-REQUEST.md`, frozen with our own results
 before any outside run, and a sphere card in Benchmarks that says the outside benchmark is requested. Nothing in the
