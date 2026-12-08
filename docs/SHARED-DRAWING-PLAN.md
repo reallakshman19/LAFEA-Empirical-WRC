@@ -162,35 +162,47 @@ The falsifiers already found two weak spots, now fixed:
 - the harness check did not test that "found twice" is caught before the run;
 - K2's purity criterion was guarded by a check not listed under K2.
 
-### C1. Scene model, renderer, hit-testing
+### C1. Scene model, renderer, hit-testing (built; HANDOVER §3.3zi)
 
-- `scene.js`. A scene is `{ view, width, height, title, label, items: [Item] }`; each item has:
+- `scene.js`. A scene is `{ view, width, height, title, label, selectAttribute?, items: [Item] }`; items are
+  drawn in order, so a later item is on top. Each item has:
   - `id`: unique in the scene;
-  - `kind`: `line`, `rect`, `circle`, `path`, `text`, `dimension`, `angle`, `glyph` or `group`;
-  - geometry in **drawing pixels**, and `style`: a palette key, never a raw colour, so screen and print stay
-    themed;
-  - optional `field`: the form key this item edits. Only on `dimension`, `angle` and `glyph`;
-  - optional `select`: the id of the thing a click selects (an attachment index, an edge id);
-  - optional `move`: `{ axis: 'x' | 'y' | 'xy', field(s) }`, for draggable items (K6);
-  - `layer`: `base`, `dims`, `others`, `results` or `fe`;
-  - `label`: the text for `aria-label` (INV-8);
-  - `validateScene(scene)` returns a list of problems: duplicate ids, a non-finite number, an unknown kind or
-    palette key, `field` on a kind that cannot carry one, an interactive item without a `label`.
-- `render-svg.js`: `renderScene(scene, { theme, interactive })` gives an SVG string. With `interactive: false`
-  it MUST give exactly what `vessel-sketch.js` gives today for the WRC scene. The freeze check is the proof, and
-  the WRC adapter is moved onto the scene in this step.
+  - `kind`: `line`, `rect`, `ellipse`, `circle`, `path`, `text`, `dimension`, `angle`, `glyph` or `group` (a
+    group may turn its children: `rotate: { angle, cx, cy }`);
+  - geometry in **drawing pixels**, and `style`: `stroke` and `fill` are palette keys (or `none`), never a raw
+    colour, so one scene draws both the screen and the print;
+  - optional `field`: the form key this item edits. Only on `dimension`, `angle`, `text` (the end section's
+    `t 12 mm` label) and `glyph`;
+  - optional `select`: the id of the thing a click selects (an attachment index, an edge id). The scene's
+    `selectAttribute` names the attribute it is written to (the WRC sketch keeps `data-attachment`);
+  - optional `move`: `{ axis: 'x' | 'y' | 'xy', fields }`, for draggable items (K6);
+  - `layer`: `base`, `dims`, `others`, `results` or `fe` (a group's children take the group's);
+  - `label`: the text for `aria-label`; every item with a `field`, `select` or `move` has one (INV-8).
+  - `validateScene(scene)` returns a list of problems: duplicate ids, a non-finite number (geometry, style or
+    path), missing geometry, an unknown kind, layer, glyph or palette key, `field` on a kind that cannot carry
+    one, an interactive item without a `label`, a bad `move`.
+- `render-svg.js`: `renderScene(scene, { theme, interactive })` gives an SVG string. It resolves the palette for
+  the theme; `interactive` counts on screen only and adds the editing and selecting hooks. The WRC sketch
+  (`vessel-sketch.js`, `vesselSketchScenes`) now builds its two views as scenes and draws them with it, byte for
+  byte as before.
 - `hit.js`:
-  - `hitTest(scene, x, y, tolerancePx)` gives the top-most interactive item within the tolerance;
-  - `tabOrder(scene)` gives the interactive items in reading order: by view, then top to bottom, then left to
-    right.
+  - `hitTest(scene, x, y, tolerancePx)` gives the top-most interactive item within the tolerance (a dimension
+    counts its badge and its line; a turned group is hit where it is drawn);
+  - `tabOrder(scenes)` gives the interactive items in reading order: by view, then top to bottom, then left to
+    right; ties keep the drawing order;
+  - `boundsOf(item)` and `pathPoints(d)` (arcs included) give the boxes both use.
 
 **Acceptance:**
-- C1-AC1: every example's WRC drawing is byte-identical (the 50 fingerprints);
+- C1-AC1: every WRC drawing is byte-identical: the 50 fingerprints, plus 10 new ones (each attachment turned to
+  45°, 90°, 180° and 270°, and unnamed), taken on main before the move. The falsifiers showed the examples
+  alone never drew an unnamed attachment or a rectangular one on the shell's face;
 - C1-AC2: `validateScene` reports each problem class above;
 - C1-AC3: `hitTest` picks the top-most item, respects the tolerance, and ignores non-interactive items;
-- C1-AC4: `tabOrder` is stable and complete.
+- C1-AC4: `tabOrder` is stable and complete;
+- C1-AC5: `scene.js`, `render-svg.js` and `hit.js` are pure, and the WRC sketch writes no SVG element itself.
 
-**Tests:** `scripts/wrc-sketch-scene-check.mjs` and its falsifiers; the freeze check.
+**Tests:** `scripts/wrc-sketch-scene-check.mjs`, the freeze check and the source guard, each with its
+falsifiers (14, 5 and 7).
 
 ### C2. The adapter contract and its contract suite
 

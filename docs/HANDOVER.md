@@ -938,6 +938,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   caught before the run, and K2 now lists the source guard that holds its purity criterion.
 - **Cost:** each falsifier is one more run of its check (about 1 s each, about 3 s for the freeze check).
 
+### 3.3zi Modelling tool step C1: the scene model, renderer and hit-testing
+
+- **Why:** every sketch (WRC now, the LAFEA plate from K3, the FE layer from K7) is to be one shared kind of
+  thing, so selecting, editing, keys and layers are written once. Spec §4 C1.
+- **Files:** `src/app/sketch/scene.js` (`validateScene`, `isInteractive`, `walkItems`, the kinds and layers),
+  `src/app/sketch/render-svg.js` (`renderScene`), `src/app/sketch/hit.js` (`hitTest`, `tabOrder`, `boundsOf`,
+  `pathPoints`), `svg-kit.js` (`dimensionBadge`, factored out of `dimension`, same output).
+- **The WRC sketch:** `vessel-sketch.js` builds its two views as scenes (`vesselSketchScenes`) and draws them
+  with `renderScene`. Colours are palette keys, so one scene draws screen and print. The layout maths did not
+  change. `buildVesselSketchHtml` keeps its signature and output; the panel, the report and the 3-D preview are
+  untouched.
+- **Byte-identical:** the 50 fingerprints are unchanged. The falsifiers found that the examples never drew an
+  unnamed attachment or a rectangular one on the shell's face, so 10 variant fingerprints (each attachment
+  turned to 45°, 90°, 180°, 270°, and unnamed) were taken on main (4df990e) before the move and now hold too.
+- **Rules the renderer keeps** (they are what makes the bytes match): each top-level item is one line of the SVG
+  body; a turned group is one line; another group's children are lines of their own (wrapped on screen when it
+  selects something); empty text keeps its line; the stroke, fill and dash attributes keep the old order.
+- **Checks:** `wrc-sketch-scene-check.mjs` (C1-AC2…4, and every WRC scene valid, with the keyboard reaching
+  every hook), 14 falsifiers; the freeze check (C1-AC1), 3 new falsifiers; the source guard (C1-AC5: the new
+  files are pure, the WRC sketch writes no SVG element), 3 new falsifiers. All killed.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

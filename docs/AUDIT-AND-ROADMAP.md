@@ -1240,6 +1240,12 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: modelling tool step C1, the scene model.** The WRC sketch is now built as two scenes (items with
+palette keys, the field each dimension edits, the attachment each other attachment selects) and drawn by a shared
+renderer, byte for byte as before. Hit-testing and the keyboard order work on any scene. The falsifiers showed
+the frozen drawings never covered an unnamed attachment or a rectangular one on the shell's face; 10 variant
+fingerprints taken on main first now cover them. No result changes. Details: HANDOVER §3.3zi.
+
 **2026-12-08: modelling tool step C0, the falsifier harness.** On the owner's approval of the spec (decision 22):
 falsifiers that break code in memory and must see the check fail (killed, survived, stale, crashed); a card file
 for every package with its allowed files and criteria; a coverage check (every built package's falsifiable

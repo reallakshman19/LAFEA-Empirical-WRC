@@ -5,8 +5,10 @@
  * inputs or results to reach the other (decisions 8 and 13). Checks:
  *  1. every import in src/app/sketch/ is another file in src/app/sketch/ (nothing from wrc/, lafea/,
  *     project/, core/ or npm);
- *  2. svg-kit.js, canvas-snap.js and history.js (step K2) are pure: no document, window, localStorage or fetch;
- *  3. the WRC sketch draws with the kit and keeps no copy of it (no own dimension, line, text or svg);
+ *  2. svg-kit.js, canvas-snap.js, history.js (step K2), scene.js, render-svg.js and hit.js (step C1) are pure:
+ *     no document, window, localStorage or fetch;
+ *  3. the WRC sketch draws with the kit and keeps no copy of it (no own dimension, line, text or svg); since
+ *     step C1 it builds scenes and draws them with the shared renderer, so it writes no SVG element itself;
  *  4. nothing imports the snapping from its old place, src/app/wrc/canvas-snap.js.
  */
 import assert from 'node:assert/strict';
@@ -29,8 +31,8 @@ for (const f of files) {
   }
 }
 
-// 2. The kit and the snapping are pure.
-for (const f of ['svg-kit.js', 'canvas-snap.js', 'history.js']) {
+// 2. The kit and the snapping are pure; so are the scene, its renderer and hit-testing (step C1).
+for (const f of ['svg-kit.js', 'canvas-snap.js', 'history.js', 'scene.js', 'render-svg.js', 'hit.js']) {
   const src = strip(fs.readFileSync(path.join(DIR, f), 'utf8'));
   assert.doesNotMatch(src, /\b(?:document|window|localStorage|fetch)\b/u, `${f}: no DOM, storage or network`);
 }
@@ -42,6 +44,8 @@ for (const name of ['dimension', 'line', 'text', 'svg', 'circlePath']) {
   assert.doesNotMatch(sketch, new RegExp(`\\bfunction ${name}\\(`, 'u'), `vessel-sketch.js has no own ${name}()`);
 }
 assert.doesNotMatch(sketch, /\bconst (?:PALETTES|FONT|ARROW|r2|esc)\b/u, 'vessel-sketch.js has no own colours or helpers');
+assert.match(sketch, /from '\.\.\/sketch\/render-svg\.js'/u, 'vessel-sketch.js draws its scenes with the shared renderer');
+assert.doesNotMatch(sketch, /<(?:svg|line|rect|ellipse|circle|polygon|path|text|g)[\s>]/u, 'vessel-sketch.js writes no SVG element itself: its views are scenes');
 
 // 4. The old place of the snapping is gone and nothing points to it.
 assert.ok(!fs.existsSync('src/app/wrc/canvas-snap.js'), 'src/app/wrc/canvas-snap.js is gone');

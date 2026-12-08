@@ -49,6 +49,25 @@ export function circlePath(cx, cy, r) {
 }
 
 /**
+ * Where a dimension's label badge sits: its centre (mx, my), width w, height h, and turn deg (degrees). The label
+ * reads left to right, or bottom to top on a vertical dimension. When it is wider than a horizontal dimension, it
+ * sits just past the right-hand end instead of over the arrows. Shared with hit-testing (hit.js, step C1).
+ */
+export function dimensionBadge(x1, y1, x2, y2, label) {
+  const vertical = Math.abs(x2 - x1) < 1e-9;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  let deg = (angle * 180) / Math.PI;
+  if (deg > 90 || deg <= -90) deg += 180;
+  if (vertical) deg = -90;
+  const w = label.length * FONT * 0.58 + 8;
+  const outside = !vertical && w > length - 4;
+  const mx = outside ? Math.max(x1, x2) + w / 2 + 4 : (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  return { mx, my, w, h: FONT + 6, deg };
+}
+
+/**
  * A dimension from (x1, y1) to (x2, y2), horizontal or vertical: extension lines back to the part
  * (`from` is the y they start at for a horizontal one, `fromX` the x for a vertical one; `fromEnd`
  * overrides `from` at the second point), arrowheads at both ends and the label in a badge at the middle,
@@ -73,15 +92,7 @@ export function dimension(x1, y1, x2, y2, label, p, { from, fromEnd, fromX, edit
     };
     parts.push(head(x1, y1, 1), head(x2, y2, -1));
   }
-  // The label reads left to right, or bottom to top on a vertical dimension. When it is wider than a
-  // horizontal dimension, it sits just past the right-hand end instead of over the arrows.
-  let deg = (angle * 180) / Math.PI;
-  if (deg > 90 || deg <= -90) deg += 180;
-  if (vertical) deg = -90;
-  const w = label.length * FONT * 0.58 + 8;
-  const outside = !vertical && w > length - 4;
-  const mx = outside ? Math.max(x1, x2) + w / 2 + 4 : (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
+  const { mx, my, w, deg } = dimensionBadge(x1, y1, x2, y2, label);
   parts.push(`<g transform="translate(${r2(mx)} ${r2(my)}) rotate(${r2(deg)})" data-dim="${esc(label)}"${edit}>
     <rect x="${r2(-w / 2)}" y="${-(FONT / 2 + 3)}" width="${r2(w)}" height="${FONT + 6}" rx="3" fill="${p.badge}" stroke="${p.dim}" stroke-width="0.8"/>
     <text x="0" y="${r2(FONT / 2 - 1.5)}" font-size="${FONT}" fill="${p.dim}" text-anchor="middle">${esc(label)}</text></g>`);
