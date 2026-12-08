@@ -305,8 +305,11 @@ done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted
 
 **One drawing tool for WRC and LAFEA (decision 21, [SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md)):** steps K1 to
 K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the drawings, move the drawing pieces to
-`src/app/sketch/`) is done (PR #51, HANDOVER §3.3zf). K2 (undo and redo) is built on `feat/k2-undo-redo` (HANDOVER
-§3.3zg). Next: K3 the plate sketch.
+`src/app/sketch/`) is done (PR #51, HANDOVER §3.3zf). K2 (undo and redo) is done (PR #52, HANDOVER
+§3.3zg). The plan is now a spec (draft for the owner's approval): the core C0–C3 at high effort (falsifier harness
+and scope guard, scene model, adapter contract, shared interaction), then work packages K3–K18 as cards a
+low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. Next, on the owner's yes:
+C0.
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

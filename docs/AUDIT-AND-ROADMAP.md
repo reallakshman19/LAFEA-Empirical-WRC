@@ -1240,6 +1240,12 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: the modelling tool as a spec.** On the owner's request, docs/SHARED-DRAWING-PLAN.md is rewritten as a
+spec: invariants tied to their checks, a core (C0 falsifier harness and scope guard, C1 scene model, C2 adapter
+contract, C3 shared interaction) for a high-effort agent, then work packages K3–K18 that a low-effort agent can
+carry out from the card, each with allowed files, numbered criteria, tests and falsifiers. Four decisions wait on
+the owner. No code changes.
+
 **2026-12-08: shared drawing step K2, undo and redo.** On the owner's go-ahead: Undo and Redo (buttons, Ctrl+Z, Ctrl+Y)
 for every change to the WRC inputs: typing (one box is one step), the sketch, a drag, adding or deleting, the
 units, an example or a file. Selecting is not a change, and the steps are not saved (the owner's answers 3). Going
