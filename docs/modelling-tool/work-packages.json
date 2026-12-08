@@ -66,15 +66,16 @@
       ]
     },
     {
-      "id": "C1", "title": "Scene model, renderer, hit-testing", "status": "planned", "effort": "HIGH", "dependsOn": ["C0"],
-      "allow": ["src/app/sketch/scene.js", "src/app/sketch/render-svg.js", "src/app/sketch/hit.js", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-scene-*.mjs"], "deny": [],
-      "checks": ["scripts/wrc-sketch-scene-check.mjs"],
+      "id": "C1", "title": "Scene model, renderer, hit-testing", "status": "built", "effort": "HIGH", "dependsOn": ["C0"],
+      "allow": ["src/app/sketch/scene.js", "src/app/sketch/render-svg.js", "src/app/sketch/hit.js", "src/app/sketch/svg-kit.js", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-scene-*.mjs", "scripts/wrc-drawing-freeze-*.mjs", "scripts/wrc-sketch-kit-source-guard*.mjs"], "deny": [],
+      "checks": ["scripts/wrc-sketch-scene-check.mjs", "scripts/wrc-drawing-freeze-check.mjs", "scripts/wrc-sketch-kit-source-guard.mjs"],
       "e2e": [],
       "criteria": [
-        { "id": "C1-AC1", "text": "Every example's WRC drawing is byte-identical (the fingerprints)", "falsifiable": true },
+        { "id": "C1-AC1", "text": "Every example's WRC drawing is byte-identical (the fingerprints, with the C1 variants frozen on main first)", "falsifiable": true },
         { "id": "C1-AC2", "text": "validateScene reports each problem class", "falsifiable": true },
         { "id": "C1-AC3", "text": "hitTest picks the top-most interactive item within the tolerance", "falsifiable": true },
-        { "id": "C1-AC4", "text": "tabOrder is stable and complete", "falsifiable": true }
+        { "id": "C1-AC4", "text": "tabOrder is stable and complete", "falsifiable": true },
+        { "id": "C1-AC5", "text": "scene, render-svg and hit are pure, and the WRC sketch draws only through the shared renderer", "falsifiable": true }
       ]
     },
     {

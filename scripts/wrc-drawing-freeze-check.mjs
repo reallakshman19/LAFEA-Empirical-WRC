@@ -9,7 +9,8 @@
  *  1. the side view and end section of each attachment: on screen, printed, and on screen with the other
  *     attachments and the editing hooks (canvas steps S1 and S2), in SI and in US units;
  *  2. the unrolled shell, in SI and in US units;
- *  3. every drawing (<svg>) in the whole-vessel report, with a fixed date.
+ *  3. every drawing (<svg>) in the whole-vessel report, with a fixed date;
+ *  4. (step C1) each attachment turned to 45, 90, 180 and 270 degrees, and unnamed, which the examples do not reach.
  *
  * Run with --print to show the fingerprints instead of checking them.
  */
@@ -74,6 +75,17 @@ const FROZEN = {
   'CASE_HEAD_TRUNNION US sketch': '786a7e8723a1e100',
   'CASE_HEAD_TRUNNION US unrolled': '1e831405471ceef7',
   'CASE_HEAD_TRUNNION report drawings': 'e3b0c44298fc1c14',
+  // Step C1: the variants below, taken on main (4df990e) before the sketch moved onto scenes.
+  'TWO_NOZZLES_LUG variants': '387031cca563a0d5',
+  'CAESAR_GLOBAL variants': '0010ae0a4c31d818',
+  'CASE_DEFAULT variants': '791b9cb19b1e73de',
+  'CASE_GAMMA5_ORACLE variants': '2aebd4e9431fee3b',
+  'CASE_CAESAR_GAMMA48 variants': '0010ae0a4c31d818',
+  'CASE_PAD_36IN variants': 'ea6d816320700dbf',
+  'CASE_TRUNNION_10IN variants': 'a5602e87db74112d',
+  'CASE_LUG_200X100 variants': '4ddbcd05aed20af1',
+  'CASE_SPHERE_NOZZLE variants': '48d60871861ac1a5',
+  'CASE_HEAD_TRUNNION variants': '623c56d8747a80c6',
 };
 
 const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -106,6 +118,24 @@ for (const [name, vessel] of Object.entries(vessels)) {
   }
   const report = vesselReportContent(vessel, { generatedAt: new Date('2026-01-01T00:00:00Z') }).content;
   found[`${name} report drawings`] = sha(svgs(report));
+}
+
+// Step C1: drawings the examples do not reach, frozen on main (4df990e) before the sketch moved onto scenes:
+// every attachment turned to 45°, 90°, 180° and 270° (on the shell's face, in front and behind), and unnamed.
+for (const [name, vessel] of Object.entries(vessels)) {
+  const cases = vessel.attachments.map((_, i) => caseFor(vessel, i));
+  const sketch = [];
+  for (let i = 0; i < cases.length; i += 1) {
+    const others = cases.filter((_, k) => k !== i);
+    const otherIndexes = cases.map((_, k) => k).filter((k) => k !== i);
+    const variants = [45, 90, 180, 270].map((a) => ({ ...cases[i], attachmentAngle: a })).concat({ ...cases[i], attachmentName: '' });
+    for (const c of variants) {
+      sketch.push(buildVesselSketchHtml(c, { others, otherIndexes, interactive: true }), buildVesselSketchHtml(c, { theme: 'print', others }));
+    }
+    const unnamed = others.map((c) => ({ ...c, attachmentName: '', attachmentAngle: 90 }));
+    sketch.push(buildVesselSketchHtml(cases[i], { others: unnamed, otherIndexes, interactive: true }));
+  }
+  found[`${name} variants`] = sha(sketch.join('\n'));
 }
 
 if (process.argv.includes('--print')) {

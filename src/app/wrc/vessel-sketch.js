@@ -22,8 +22,13 @@
  * Shared drawing step K1: the drawing pieces (colours, lines, text, dimension lines, the <svg> frame) are in
  * src/app/sketch/svg-kit.js, so the LAFEA side can draw with the same tool. This file is the WRC side's
  * adapter: it reads a WRC case and lays out its two views.
+ *
+ * Modelling tool step C1: each view is a scene (src/app/sketch/scene.js): items with palette keys, not colours,
+ * and with the field each dimension edits and the attachment each other attachment selects. The shared renderer
+ * (render-svg.js) draws it for the theme, byte for byte as before (scripts/wrc-drawing-freeze-check.mjs).
  */
-import { FONT, PALETTES, circlePath, dimension, esc, line, r2, svg, text } from '../sketch/svg-kit.js';
+import { FONT, circlePath, esc, r2 } from '../sketch/svg-kit.js';
+import { renderScene } from '../sketch/render-svg.js';
 import { hasPad, isRectangular, isTrunnion } from './wrc-calc.js';
 import { roundSig, unitSystem } from './wrc-units.js';
 
@@ -81,27 +86,38 @@ export function sketchGeometry(input) {
  * and the other attachments for editing and selecting. With no usable shell it returns a short message.
  */
 export function buildVesselSketchHtml(input, { theme = 'screen', others = [], otherIndexes = null, interactive = false } = {}) {
-  const g = sketchGeometry(input);
-  const u = unitSystem(input);
-  if (!g.shellOk) {
+  const scenes = vesselSketchScenes(input, { others, otherIndexes });
+  if (!scenes) {
     return `<p class="vsketch__empty" data-role="vessel-sketch-empty">Enter the shell's outside diameter and thickness to see the sketch.</p>`;
   }
-  const p = PALETTES[theme] ?? PALETTES.screen;
-  // A drawing label, not a result: 6 significant figures in SI (what was typed), 4 in US (78.74 in).
-  const fmt = (mm) => `${Number(roundSig(mm / u.mmPer, u.id === 'SI' ? 6 : 4))}`;
-  const len = (mm) => `${fmt(mm)} ${u.length}`;
-  const rest = others.map((c, k) => ({ ...sketchGeometry(c), index: otherIndexes?.[k] ?? null })).filter((o) => o.attachmentOk);
+  const { g, ctx } = scenes;
   const notes = [];
   if (!g.attachmentOk) notes.push(`Enter the ${g.kind === 'RECTANGULAR' ? "attachment's length and width" : "attachment's outside diameter"} to draw it.`);
   if (!g.lengthOk) notes.push('No cylinder length given: the shell ends are not drawn to scale.');
   else if (!g.stationOk) notes.push('No attachment position given: it is drawn at mid-length.');
   const edit = interactive && theme === 'screen';
   if (edit) notes.push('Double-click a dimension to change it, or focus it and press Enter. Click another attachment to select it.');
-  const ctx = { g, rest, count: 1 + others.length, p, len, fmt, edit };
+  const draw = (scene) => renderScene(scene, { theme, interactive });
   return `<figure class="vsketch" data-role="vessel-sketch">
-  <div class="vsketch__views">${sideView(ctx)}${endView(ctx)}</div>
+  <div class="vsketch__views">${draw(scenes.side)}${draw(scenes.end)}</div>
   <figcaption class="vsketch__caption">Sketch of the inputs, to scale except the ${ctx.count > 1 ? 'attachments\' height, which is' : 'attachment\'s height, which is'} not an input.${ctx.count > 1 ? ` The selected attachment${g.name ? `, ${esc(g.name)},` : ''} is highlighted and dimensioned.` : ''}${notes.length ? ` ${notes.map(esc).join(' ')}` : ''}</figcaption>
 </figure>`;
+}
+
+/**
+ * Modelling tool step C1: the two views as scenes, { side, end }, or null with no usable shell. The same scenes
+ * draw the screen and the printed report; `otherIndexes` gives each other attachment the index a click selects.
+ */
+export function vesselSketchScenes(input, { others = [], otherIndexes = null } = {}) {
+  const g = sketchGeometry(input);
+  if (!g.shellOk) return null;
+  const u = unitSystem(input);
+  // A drawing label, not a result: 6 significant figures in SI (what was typed), 4 in US (78.74 in).
+  const fmt = (mm) => `${Number(roundSig(mm / u.mmPer, u.id === 'SI' ? 6 : 4))}`;
+  const len = (mm) => `${fmt(mm)} ${u.length}`;
+  const rest = others.map((c, k) => ({ ...sketchGeometry(c), index: otherIndexes?.[k] ?? null, key: `other-${k}` })).filter((o) => o.attachmentOk);
+  const ctx = { g, rest, count: 1 + others.length, len, fmt };
+  return { g, ctx, side: sideScene(ctx), end: endScene(ctx) };
 }
 
 /** One sentence that says what the sketch shows, for screen readers. */
@@ -117,17 +133,19 @@ function describe(ctx, view) {
   return `${view}: shell of outside diameter ${len(g.OD)} and thickness ${len(g.tn)}${g.ca ? ` (corrosion allowance ${len(g.ca)})` : ''};${many} ${noun} ${size}${where}${angle}${pad}.`;
 }
 
-/** Canvas step S2: the attributes that make a dimension editable (none in the printed report). */
-function editable(ctx, field, label) {
-  if (!ctx.edit) return '';
-  return ` data-field="${field}" class="vsketch__edit" tabindex="0" role="button" aria-label="${esc(`${SKETCH_FIELD_NAMES[field]} ${label}: double-click or press Enter to change it`)}"`;
-}
-/** Canvas step S1: another attachment, wrapped so a click or Enter selects it. */
-function selectable(ctx, a, draw) {
-  if (!ctx.edit || a.index === null) { draw(); return; }
-  ctx.out.push(`<g data-attachment="${a.index}" class="vsketch__att" tabindex="0" role="button" aria-label="${esc(`Select ${a.name || 'this attachment'}`)}">`);
-  draw();
-  ctx.out.push('</g>');
+/** Canvas step S2: what a screen reader says for an editable dimension (the renderer adds it on screen only). */
+const editLabel = (field, label) => `${SKETCH_FIELD_NAMES[field]} ${label}: double-click or press Enter to change it`;
+/** A dimension item that edits `field`. */
+const dim = (field, x1, y1, x2, y2, label, extra = {}) => ({
+  id: `dim-${field}`, kind: 'dimension', layer: 'dims', x1, y1, x2, y2, text: label, ...extra, field, label: editLabel(field, label),
+});
+const ln = (id, x1, y1, x2, y2, stroke, width = 1, dash = null, layer = 'base') => ({
+  id, kind: 'line', layer, x1, y1, x2, y2, style: { stroke, width, ...(dash ? { dash } : {}) },
+});
+/** Canvas step S1: another attachment, as a group a click or Enter selects (when it has an index). */
+function other(a, items) {
+  if (a.index === null) return items;
+  return [{ id: a.key, kind: 'group', layer: 'others', select: a.index, label: `Select ${a.name || 'this attachment'}`, items }];
 }
 
 /** An attachment's drawn height (not an input): enough to read, small next to the shell. The 3-D preview uses it too. */
@@ -144,8 +162,8 @@ function sideFacing(angle) {
   return Math.sin(angle * DEG) > 0 ? 'front' : 'back';
 }
 
-function sideView(ctx) {
-  const { g, rest, p, len } = ctx;
+function sideScene(ctx) {
+  const { g, rest, len } = ctx;
   const W = 520;
   const OD = g.OD;
   const all = [g, ...rest].filter((a) => a.attachmentOk);
@@ -165,90 +183,94 @@ function sideView(ctx) {
   const H = yL + 18;
   const yc = (y0 + y1) / 2;
   const stationOf = (a) => (a.stationOk ? a.x : Ld / 2);
-  const out = [];
-  ctx.out = out;
+  const items = [];
 
   // Shell, the wall's inner lines hidden, and the ends (dashed when the length is not given).
-  out.push(`<rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(Ld * s)}" height="${r2(OD * s)}" fill="${p.fill}" fill-opacity="0.25" stroke="none"/>`);
-  out.push(line(x0, y0, xEnd, y0, p.line, 1.4), line(x0, y1, xEnd, y1, p.line, 1.4));
-  out.push(line(x0, y0 + g.tn * s, xEnd, y0 + g.tn * s, p.hidden, 1, '5 3'), line(x0, y1 - g.tn * s, xEnd, y1 - g.tn * s, p.hidden, 1, '5 3'));
+  items.push({ id: 'shell', kind: 'rect', layer: 'base', x: x0, y: y0, w: Ld * s, h: OD * s, style: { fill: 'fill', fillOpacity: 0.25, stroke: 'none' } });
+  items.push(ln('shell-top', x0, y0, xEnd, y0, 'line', 1.4), ln('shell-bottom', x0, y1, xEnd, y1, 'line', 1.4));
+  items.push(ln('wall-top', x0, y0 + g.tn * s, xEnd, y0 + g.tn * s, 'hidden', 1, '5 3'), ln('wall-bottom', x0, y1 - g.tn * s, xEnd, y1 - g.tn * s, 'hidden', 1, '5 3'));
   const endDash = g.lengthOk ? null : '3 3';
-  out.push(line(x0, y0, x0, y1, p.line, g.lengthOk ? 2.2 : 1.2, endDash), line(xEnd, y0, xEnd, y1, p.line, g.lengthOk ? 2.2 : 1.2, endDash));
-  out.push(line(x0 - 10, yc, xEnd + 10, yc, p.hidden, 0.8, '14 3 2 3'));
+  items.push(ln('end-left', x0, y0, x0, y1, 'line', g.lengthOk ? 2.2 : 1.2, endDash), ln('end-right', xEnd, y0, xEnd, y1, 'line', g.lengthOk ? 2.2 : 1.2, endDash));
+  items.push(ln('axis', x0 - 10, yc, xEnd + 10, yc, 'hidden', 0.8, '14 3 2 3'));
 
-  /** One attachment in the side view; returns the y its dimensions' extension lines start from. */
-  const drawAttachment = (a, selected) => {
+  /** One attachment in the side view: its items, and the y its dimensions' extension lines start from. */
+  const attachment = (a, selected) => {
+    const key = selected ? 'selected' : a.key;
+    const layer = selected ? 'base' : 'others';
+    const out = [];
     const cx = x0 + stationOf(a) * s;
     const half = (a.along / 2) * s;
     const stub = stubHeight(a, OD);
     const padT = a.pad ? a.padT : 0;
-    const colour = selected ? p.att : p.hidden;
-    const attr = `stroke="${colour}" stroke-width="${selected ? 1.4 : 1}"`;
-    const fillAttr = `fill="${colour}" fill-opacity="${a.solid ? 0.6 : (selected ? 0.25 : 0.15)}"`;
+    const colour = selected ? 'att' : 'hidden';
+    const strokeOf = { stroke: colour, width: selected ? 1.4 : 1 };
+    const fillOf = { fill: colour, fillOpacity: a.solid ? 0.6 : (selected ? 0.25 : 0.15) };
     const facing = sideFacing(a.angle);
-    const label = (x, y, anchor) => (a.name ? `<text x="${r2(x)}" y="${r2(y)}" font-size="10" fill="${selected ? p.att : p.hidden}" text-anchor="${anchor}" data-name="${esc(a.name)}">${esc(a.name)}</text>` : '');
+    const name = (x, y, anchor) => ({ id: `${key}-name`, kind: 'text', layer, x, y, text: a.name, size: 10, anchor, tag: true, style: { fill: colour } });
     if (facing === 'up' || facing === 'down') {
       const dir = facing === 'up' ? -1 : 1;
       const base = facing === 'up' ? y0 : y1;
       if (a.pad) {
         const hp = (a.padAlong / 2) * s;
         const yPad = facing === 'up' ? base - padT * s : base;
-        out.push(`<rect x="${r2(cx - hp)}" y="${r2(yPad)}" width="${r2(2 * hp)}" height="${r2(Math.max(padT * s, 1.5))}" fill="${p.pad}" fill-opacity="${selected ? 0.55 : 0.3}" stroke="${p.pad}" stroke-width="1"/>`);
+        out.push({ id: `${key}-pad`, kind: 'rect', layer, x: cx - hp, y: yPad, w: 2 * hp, h: Math.max(padT * s, 1.5), style: { fill: 'pad', fillOpacity: selected ? 0.55 : 0.3, stroke: 'pad', width: 1 } });
       }
       const yNear = base + dir * padT * s;
       const yFar = yNear + dir * stub * s;
-      out.push(`<rect x="${r2(cx - half)}" y="${r2(Math.min(yNear, yFar))}" width="${r2(2 * half)}" height="${r2(stub * s)}" ${fillAttr} ${attr}/>`);
-      if (selected) out.push(line(cx, Math.min(yFar, y0) - 4, cx, Math.max(yFar, y1) + 6, p.hidden, 0.8, '14 3 2 3'));
-      out.push(label(cx + half + 3, facing === 'up' ? yFar + 10 : yFar - 3, 'start'));
-      return facing === 'up' ? yFar : y0;
+      out.push({ id: `${key}-body`, kind: 'rect', layer, x: cx - half, y: Math.min(yNear, yFar), w: 2 * half, h: stub * s, style: { ...fillOf, ...strokeOf } });
+      if (selected) out.push(ln(`${key}-axis`, cx, Math.min(yFar, y0) - 4, cx, Math.max(yFar, y1) + 6, 'hidden', 0.8, '14 3 2 3', layer));
+      out.push(name(cx + half + 3, facing === 'up' ? yFar + 10 : yFar - 3, 'start'));
+      return { items: out, from: facing === 'up' ? yFar : y0 };
     }
     // On the face: the footprint, foreshortened around the shell; behind the shell it is dashed.
     const sn = Math.abs(Math.sin(a.angle * DEG));
     const yAt = yc - (OD / 2) * Math.cos(a.angle * DEG) * s;
-    const dash = facing === 'back' ? ' stroke-dasharray="4 3"' : '';
-    const shape = (along, around, fill) => {
+    const back = facing === 'back';
+    const dash = back ? { dash: '4 3' } : {};
+    const shape = (id, along, around, style) => {
       const rx = (along / 2) * s;
       const ry = Math.max((around / 2) * sn * s, 1.5);
       return a.kind === 'RECTANGULAR'
-        ? `<rect x="${r2(cx - rx)}" y="${r2(yAt - ry)}" width="${r2(2 * rx)}" height="${r2(2 * ry)}" ${fill}${dash}/>`
-        : `<ellipse cx="${r2(cx)}" cy="${r2(yAt)}" rx="${r2(rx)}" ry="${r2(ry)}" ${fill}${dash}/>`;
+        ? { id, kind: 'rect', layer, x: cx - rx, y: yAt - ry, w: 2 * rx, h: 2 * ry, style: { ...style, ...dash } }
+        : { id, kind: 'ellipse', layer, cx, cy: yAt, rx, ry, style: { ...style, ...dash } };
     };
-    if (a.pad) out.push(shape(a.padAlong, a.padAround, `fill="${p.pad}" fill-opacity="${facing === 'back' ? 0 : 0.3}" stroke="${p.pad}" stroke-width="1"`));
-    out.push(shape(a.along, a.around, `${facing === 'back' ? 'fill="none"' : fillAttr} ${attr}`));
-    out.push(label(cx, yAt + 4, 'middle'));
-    return y0;
+    if (a.pad) out.push(shape(`${key}-pad`, a.padAlong, a.padAround, { fill: 'pad', fillOpacity: back ? 0 : 0.3, stroke: 'pad', width: 1 }));
+    out.push(shape(`${key}-body`, a.along, a.around, back ? { fill: 'none', ...strokeOf } : { ...fillOf, ...strokeOf }));
+    out.push(name(cx, yAt + 4, 'middle'));
+    return { items: out, from: y0 };
   };
-  for (const a of rest) selectable(ctx, a, () => drawAttachment(a, false));
+  for (const a of rest) items.push(...other(a, attachment(a, false).items));
   let level = 0;
   const levelY = () => yDims - 6 - (++level) * LEVEL + LEVEL / 2;
   if (g.attachmentOk) {
-    const from = drawAttachment(g, true);
+    const { items: own, from } = attachment(g, true);
+    items.push(...own);
     const cx = x0 + stationOf(g) * s;
     const half = (g.along / 2) * s;
     const yA = levelY();
     const alongLabel = g.kind === 'RECTANGULAR' ? len(g.along) : `Ø${len(g.along)}`;
-    out.push(dimension(cx - half, yA, cx + half, yA, alongLabel, p, { from, edit: editable(ctx, g.kind === 'RECTANGULAR' ? 'attachmentLength' : 'attachmentOutsideDiameter', alongLabel) }));
+    items.push(dim(g.kind === 'RECTANGULAR' ? 'attachmentLength' : 'attachmentOutsideDiameter', cx - half, yA, cx + half, yA, alongLabel, { from }));
     if (g.pad) {
       const hp = (g.padAlong / 2) * s;
       const yP = levelY();
       const padLabel = `pad ${g.kind === 'RECTANGULAR' ? '' : 'Ø'}${len(g.padAlong)}`;
-      out.push(dimension(cx - hp, yP, cx + hp, yP, padLabel, p, { from: sideFacing(g.angle) === 'up' ? y0 - g.padT * s : y0, edit: editable(ctx, g.kind === 'RECTANGULAR' ? 'padLength' : 'padOutsideDiameter', padLabel) }));
+      items.push(dim(g.kind === 'RECTANGULAR' ? 'padLength' : 'padOutsideDiameter', cx - hp, yP, cx + hp, yP, padLabel, { from: sideFacing(g.angle) === 'up' ? y0 - g.padT * s : y0 }));
     }
     if (g.stationOk) {
       const yS = levelY();
-      out.push(dimension(x0, yS, cx, yS, len(g.x), p, { from: y0, fromEnd: from, edit: editable(ctx, 'attachmentStation', len(g.x)) }));
+      items.push(dim('attachmentStation', x0, yS, cx, yS, len(g.x), { from: y0, fromEnd: from }));
     }
   } else if (g.stationOk) {
     const yS = levelY();
-    out.push(dimension(x0, yS, x0 + g.x * s, yS, len(g.x), p, { from: y0, edit: editable(ctx, 'attachmentStation', len(g.x)) }));
+    items.push(dim('attachmentStation', x0, yS, x0 + g.x * s, yS, len(g.x), { from: y0 }));
   }
-  if (g.lengthOk) out.push(dimension(x0, yL, xEnd, yL, len(g.L), p, { from: y1 + bottomExtra * s, edit: editable(ctx, 'cylinderLength', len(g.L)) }));
-  out.push(dimension(xEnd + 30, y0, xEnd + 30, y1, `Ø${len(OD)}`, p, { fromX: xEnd, edit: editable(ctx, 'shellOutsideDiameter', `Ø${len(OD)}`) }));
-  return svg('Side view', W, H, out, describe(ctx, 'Side view'), 'side');
+  if (g.lengthOk) items.push(dim('cylinderLength', x0, yL, xEnd, yL, len(g.L), { from: y1 + bottomExtra * s }));
+  items.push(dim('shellOutsideDiameter', xEnd + 30, y0, xEnd + 30, y1, `Ø${len(OD)}`, { fromX: xEnd }));
+  return { view: 'side', width: W, height: H, title: 'Side view', label: describe(ctx, 'Side view'), selectAttribute: 'data-attachment', items };
 }
 
-function endView(ctx) {
-  const { g, rest, p, len } = ctx;
+function endScene(ctx) {
+  const { g, rest, len } = ctx;
   const W = 320;
   const OD = g.OD;
   const all = [g, ...rest].filter((a) => a.attachmentOk);
@@ -264,36 +286,42 @@ function endView(ctx) {
   const cy = top + Rtot * s;
   const yOD = cy + Rtot * s + 20;
   const H = yOD + 24;
-  const out = [];
-  ctx.out = out;
+  const items = [];
 
-  out.push(`<path d="${circlePath(cx, cy, R)} ${circlePath(cx, cy, Ri)}" fill="${p.fill}" fill-opacity="0.55" fill-rule="evenodd" stroke="${p.line}" stroke-width="1.4"/>`);
+  items.push({ id: 'shell', kind: 'path', layer: 'base', d: `${circlePath(cx, cy, R)} ${circlePath(cx, cy, Ri)}`, style: { fill: 'fill', fillOpacity: 0.55, fillRule: 'evenodd', stroke: 'line', width: 1.4 } });
   if (g.ca > 0) {
-    out.push(`<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2((OD / 2 - g.tn + g.ca) * s)}" fill="none" stroke="${p.hidden}" stroke-width="1" stroke-dasharray="4 3"/>`);
+    items.push({ id: 'corrosion', kind: 'circle', layer: 'base', cx, cy, r: (OD / 2 - g.tn + g.ca) * s, style: { fill: 'none', stroke: 'hidden', width: 1, dash: '4 3' } });
   }
-  out.push(line(cx - Rtot * s - 6, cy, cx + Rtot * s + 6, cy, p.hidden, 0.8, '14 3 2 3'), line(cx, cy - Rtot * s - 6, cx, cy + Rtot * s + 6, p.hidden, 0.8, '14 3 2 3'));
+  items.push(ln('axis-h', cx - Rtot * s - 6, cy, cx + Rtot * s + 6, cy, 'hidden', 0.8, '14 3 2 3'), ln('axis-v', cx, cy - Rtot * s - 6, cx, cy + Rtot * s + 6, 'hidden', 0.8, '14 3 2 3'));
 
-  /** One attachment, drawn on top of the shell and turned to its angle. */
-  const drawAttachment = (a, selected) => {
+  /** One attachment, drawn on top of the shell and turned to its angle: its items, and the y of its top. */
+  const attachment = (a, selected) => {
+    const key = selected ? 'selected' : a.key;
+    const layer = selected ? 'base' : 'others';
     const padT = a.pad ? a.padT : 0;
     const Rp = R + padT * s;
-    const colour = selected ? p.att : p.hidden;
+    const colour = selected ? 'att' : 'hidden';
     const parts = [];
-    if (a.pad) parts.push(`<path d="${padBand(cx, cy, R, Rp, (a.padAround / 2) / (OD / 2))}" fill="${p.pad}" fill-opacity="${selected ? 0.55 : 0.3}" stroke="${p.pad}" stroke-width="1"/>`);
+    if (a.pad) parts.push({ id: `${key}-pad`, kind: 'path', d: padBand(cx, cy, R, Rp, (a.padAround / 2) / (OD / 2)), style: { fill: 'pad', fillOpacity: selected ? 0.55 : 0.3, stroke: 'pad', width: 1 } });
     const hw = Math.min((a.around / 2) * s, Rp);
     const yTop = cy - Rp - stubHeight(a, OD) * s;
     const yEdge = cy - Math.sqrt(Math.max(0, Rp * Rp - hw * hw));
-    parts.push(`<path d="M ${r2(cx - hw)} ${r2(yTop)} L ${r2(cx - hw)} ${r2(yEdge)} A ${r2(Rp)} ${r2(Rp)} 0 0 1 ${r2(cx + hw)} ${r2(yEdge)} L ${r2(cx + hw)} ${r2(yTop)} Z" fill="${colour}" fill-opacity="${a.solid ? 0.6 : (selected ? 0.25 : 0.15)}" stroke="${colour}" stroke-width="${selected ? 1.4 : 1}"/>`);
-    out.push(a.angle ? `<g transform="rotate(${r2(a.angle)} ${r2(cx)} ${r2(cy)})">${parts.join('')}</g>` : parts.join(''));
+    parts.push({
+      id: `${key}-body`, kind: 'path',
+      d: `M ${r2(cx - hw)} ${r2(yTop)} L ${r2(cx - hw)} ${r2(yEdge)} A ${r2(Rp)} ${r2(Rp)} 0 0 1 ${r2(cx + hw)} ${r2(yEdge)} L ${r2(cx + hw)} ${r2(yTop)} Z`,
+      style: { fill: colour, fillOpacity: a.solid ? 0.6 : (selected ? 0.25 : 0.15), stroke: colour, width: selected ? 1.4 : 1 },
+    });
+    const out = [{ id: `${key}-turn`, kind: 'group', layer, rotate: { angle: a.angle, cx, cy }, items: parts }];
     if (a.name) {
       const rl = cy - yTop + 9;
-      out.push(`<text x="${r2(cx + rl * Math.sin(a.angle * DEG))}" y="${r2(cy - rl * Math.cos(a.angle * DEG) + 4)}" font-size="10" fill="${colour}" text-anchor="middle" data-name="${esc(a.name)}">${esc(a.name)}</text>`);
+      out.push({ id: `${key}-name`, kind: 'text', layer, x: cx + rl * Math.sin(a.angle * DEG), y: cy - rl * Math.cos(a.angle * DEG) + 4, text: a.name, size: 10, anchor: 'middle', tag: true, style: { fill: colour } });
     }
-    return yTop;
+    return { items: out, yTop };
   };
-  for (const a of rest) selectable(ctx, a, () => drawAttachment(a, false));
+  for (const a of rest) items.push(...other(a, attachment(a, false).items));
   if (g.attachmentOk) {
-    const yTop = drawAttachment(g, true);
+    const { items: own, yTop } = attachment(g, true);
+    items.push(...own);
     if (dimsOnTop) {
       const Rp = R + (g.pad ? g.padT : 0) * s;
       const hw = Math.min((g.around / 2) * s, Rp);
@@ -301,41 +329,30 @@ function endView(ctx) {
       const levelY = () => top - 6 - (++level) * LEVEL + LEVEL / 2;
       const yA = levelY();
       const aroundLabel = g.kind === 'RECTANGULAR' ? len(g.around) : `Ø${len(g.around)}`;
-      out.push(dimension(cx - hw, yA, cx + hw, yA, aroundLabel, p, { from: yTop, edit: editable(ctx, g.kind === 'RECTANGULAR' ? 'attachmentWidth' : 'attachmentOutsideDiameter', aroundLabel) }));
+      items.push(dim(g.kind === 'RECTANGULAR' ? 'attachmentWidth' : 'attachmentOutsideDiameter', cx - hw, yA, cx + hw, yA, aroundLabel, { from: yTop }));
       if (g.pad) {
         const half = (g.padAround / 2) / (OD / 2);
         const hx = Rp * Math.sin(Math.min(half, Math.PI / 2));
         const yP = levelY();
         const padLabel = `pad ${len(g.padAround)} around`;
-        out.push(dimension(cx - hx, yP, cx + hx, yP, padLabel, p, { from: cy - Rp * Math.cos(Math.min(half, Math.PI / 2)), edit: editable(ctx, g.kind === 'RECTANGULAR' ? 'padWidth' : 'padOutsideDiameter', padLabel) }));
+        items.push(dim(g.kind === 'RECTANGULAR' ? 'padWidth' : 'padOutsideDiameter', cx - hx, yP, cx + hx, yP, padLabel, { from: cy - Rp * Math.cos(Math.min(half, Math.PI / 2)) }));
       }
     } else {
-      out.push(angleDimension(cx, cy, R * 0.55, g.angle, p, ctx));
+      const label = `${Number(roundSig(g.angle, 6))}°`;
+      items.push({ id: 'dim-attachmentAngle', kind: 'angle', layer: 'dims', cx, cy, r: R * 0.55, angle: g.angle, text: label, field: 'attachmentAngle', label: editLabel('attachmentAngle', label) });
     }
   }
-  out.push(dimension(cx - R, yOD, cx + R, yOD, `Ø${len(OD)}`, p, { from: cy, edit: editable(ctx, 'shellOutsideDiameter', `Ø${len(OD)}`) }));
+  items.push(dim('shellOutsideDiameter', cx - R, yOD, cx + R, yOD, `Ø${len(OD)}`, { from: cy }));
   const k = Math.SQRT1_2;
   const tx = cx + R * k + 6;
   const ty = cy + R * k + 10;
-  const tText = text(tx, ty, `t ${len(g.tn)}`, p, 'start');
-  out.push(ctx.edit ? `<g${editable(ctx, 'shellThickness', `t ${len(g.tn)}`)}>${tText}</g>` : tText);
+  const tLabel = `t ${len(g.tn)}`;
+  items.push({ id: 'dim-shellThickness', kind: 'text', layer: 'dims', x: tx, y: ty, text: tLabel, anchor: 'start', field: 'shellThickness', label: editLabel('shellThickness', tLabel) });
   if (g.ca > 0) {
-    const caText = text(tx, ty + FONT + 2, `CA ${len(g.ca)}`, p, 'start');
-    out.push(ctx.edit ? `<g${editable(ctx, 'corrosionAllowance', `CA ${len(g.ca)}`)}>${caText}</g>` : caText);
+    const caLabel = `CA ${len(g.ca)}`;
+    items.push({ id: 'dim-corrosionAllowance', kind: 'text', layer: 'dims', x: tx, y: ty + FONT + 2, text: caLabel, anchor: 'start', field: 'corrosionAllowance', label: editLabel('corrosionAllowance', caLabel) });
   }
-  return svg('End section', W, H, out, describe(ctx, 'End section'), 'end');
-}
-
-/** The angle from the top to the selected attachment, as an arc with its value. */
-function angleDimension(cx, cy, r, angle, p, ctx) {
-  const a = angle * DEG;
-  const large = angle > 180 ? 1 : 0;
-  const x = cx + r * Math.sin(a);
-  const y = cy - r * Math.cos(a);
-  const mid = a / 2;
-  const label = `${Number(roundSig(angle, 6))}°`;
-  return `<path d="M ${r2(cx)} ${r2(cy - r)} A ${r2(r)} ${r2(r)} 0 ${large} 1 ${r2(x)} ${r2(y)}" fill="none" stroke="${p.dim}" stroke-width="1"/>
-    <g data-dim="${esc(label)}"${editable(ctx, 'attachmentAngle', label)}><text x="${r2(cx + (r - 12) * Math.sin(mid))}" y="${r2(cy - (r - 12) * Math.cos(mid) + 4)}" font-size="${FONT}" fill="${p.dim}" text-anchor="middle">${esc(label)}</text></g>`;
+  return { view: 'end', width: W, height: H, title: 'End section', label: describe(ctx, 'End section'), selectAttribute: 'data-attachment', items };
 }
 
 /** A pad on the outside of the shell in the end section: half-angle `half` (radians) about the top. */

@@ -23,6 +23,18 @@ export const FALSIFIERS = [
     name: 'the panel imports the snapping from its old place', covers: ['K1-AC5'],
     mutations: [{ file: 'src/app/wrc/wrc-panel.js', find: "from '../sketch/canvas-snap.js';", replace: "from './canvas" + "-snap.js';" }],
   },
+  {
+    name: 'hit-testing reads the page', covers: ['C1-AC5'],
+    mutations: [{ file: 'src/app/sketch/hit.js', find: 'const DEG = Math.PI / 180;', replace: 'const DEG = Math.PI / 180 + (globalThis.window ? 0 : 0);' }],
+  },
+  {
+    name: 'the WRC sketch writes an SVG element itself', covers: ['C1-AC5'],
+    mutations: [{ file: 'src/app/wrc/vessel-sketch.js', find: 'const LEVEL = 18;', replace: "const LEVEL = 18; export const MARK = '<rect x=\"0\"/>';" }],
+  },
+  {
+    name: 'the WRC sketch stops using the shared renderer', covers: ['C1-AC5'],
+    mutations: [{ file: 'src/app/wrc/vessel-sketch.js', find: "import { renderScene } from '../sketch/render-svg.js';", replace: "const renderScene = (s) => s.title;" }],
+  },
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

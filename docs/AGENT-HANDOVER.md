@@ -314,8 +314,9 @@ K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the draw
 §3.3zg). The plan is now a spec, approved as recommended (decision 22): the core C0–C3 at high effort (falsifier harness
 and scope guard, scene model, adapter contract, shared interaction), then work packages K3–K18 as cards a
 low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. C0 (the falsifier
-harness, coverage check and scope guard) is built on `feat/c0-falsifier-harness` (HANDOVER §3.3zh). Next, on the
-owner's yes: C1 (the scene model).
+harness, coverage check and scope guard) is done (PR #54, HANDOVER §3.3zh). C1 (the scene model, renderer and
+hit-testing; the WRC sketch drawn through them) is built on `feat/c1-scene-model` (HANDOVER §3.3zi). Next, on the
+owner's yes: C2 (the adapter contract).
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);
