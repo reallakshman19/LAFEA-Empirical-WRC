@@ -1,6 +1,6 @@
 # Modelling tool spec: one drawing tool for the WRC and LAFEA sides (decision 21)
 
-Status: **draft for the owner's approval** (2026-12-08). Steps K1 and K2 are built. This spec has two parts:
+Status: **approved by the owner as recommended, 2026-12-08 (decision 22).** Steps K1 and K2 are done. This spec has two parts:
 - **the core** (§4, steps C0–C3), built by a high-effort agent;
 - **work packages** (§6, K3–K18) that a low-effort agent can carry out from the card alone, because the core's
   contract checks and falsifiers tell it whether it got them right.
@@ -481,7 +481,7 @@ things:
 - the falsifiers fail the check when applied (`run-all-checks` runs them);
 - the invariants still hold.
 
-## 8. Decisions for the owner
+## 8. Decisions (approved as recommended, 2026-12-08, decision 22)
 
 1. **Falsifiers by in-memory mutation** (C0's Node loader; nothing on disk changes). Recommended.
 2. **The order:** the core (C0–C3) before the plate sketch. This changes answer 5 of 2026-12-08 ("K1, K2, K3"),
@@ -495,4 +495,5 @@ things:
 - **2026-12-08:** planned with an agent as K1–K11, and the owner took the recommended answers (decision 21).
   K1 is done (PR #51) and K2 is done (PR #52).
 - **2026-12-08:** rewritten as this spec, on the owner's request: the core first, then work packages with tests
-  and falsifiers that a low-effort agent can carry out.
+  and falsifiers that a low-effort agent can carry out. Approved the same day with the four recommended answers
+  (decision 22).
