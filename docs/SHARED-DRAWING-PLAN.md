@@ -80,49 +80,87 @@ with proper tests and falsifiers, spec like."
 
 ## 4. The core (high-effort agent; one PR each, on the owner's go-ahead)
 
-### C0. Falsifier harness and scope guard
+### C0. Falsifier harness and scope guard (built; HANDOVER §3.3zh)
 
 **Why:** a low-effort agent's check is only trusted if breaking the code makes it fail. C0 makes that mechanical.
 
-- `scripts/lib/mutate-loader.mjs`: a Node module hook (`module.register`) that, for the files named in the
-  environment variable `MUTATIONS` (JSON: `[{ file, find, replace }]`), replaces `find` with `replace` in memory
-  when the module loads. Nothing on disk changes.
-  - If `find` does not occur **exactly once**, the run MUST exit with code 3 ("stale falsifier"), so a falsifier can
-    never pass by not applying.
-- `scripts/lib/falsify.mjs`: `falsify(check, mutations, { name, covers })` runs `node --import <loader> <check>` and
-  asserts that the exit code is 1 (the check failed). Exit code 0 means the falsifier survived and the check is too
-  weak; exit code 3 means the falsifier is stale. Either one fails the falsifier file.
-- **Convention:** every `scripts/wrc-*-check.mjs` or `scripts/lafea-*-check.mjs` added under this spec has a
-  sibling `…-falsifiers.mjs` (already picked up by `run-all-checks.mjs`). Each mutation names the acceptance
-  criterion it covers (`covers: 'K3-AC4'`).
-- `scripts/wrc-sketch-falsifier-coverage-check.mjs`: every check listed in `docs/modelling-tool/work-packages.json`
-  has a falsifier file, and every acceptance criterion marked `falsifiable` there is covered by at least one
-  mutation.
-- **Retrofit:** falsifiers for the K1/K2 checks:
-  - freeze: change `ARROW`;
-  - source guard: add a `wrc/` import, and add `document` to `history.js`;
-  - history: drop the `seal()` reset; drop the "same snapshot" rule; drop the redo clearing.
-- `docs/modelling-tool/work-packages.json`: one entry per work package, holding:
-  - `id`, `dependsOn` and `effort`;
-  - `allow` (globs of files it may change) and `deny`;
-  - `checks` and `e2e`;
-  - `criteria`: `[{ id, text, falsifiable }]`.
-- `scripts/wp-scope.mjs <WP id>` (not a `-check`, so `check:all` does not run it) compares `git diff --name-only
-  main...HEAD` to that entry's `allow`/`deny` and fails on any file outside it. Reviewers run it on every
-  work-package PR.
+**How a falsifier runs:**
+- `scripts/lib/mutate-register.mjs` is loaded with `node --import` before the check runs. It reads the mutations
+  from the environment variable `MUTATIONS` (JSON: `[{ file, find, replace }]`, paths from the repository root) and
+  applies them **in memory only**:
+  - to modules the check imports, through the hook `scripts/lib/mutate-hooks.mjs`;
+  - to files the check reads as text (`fs.readFileSync`, `fs.promises.readFile`), so a source guard can be
+    falsified too.
+- Line endings are compared as `
+`, so a falsifier works on a CRLF working copy and on CI's LF checkout.
+- A `find` that does not occur **exactly once** is stale. This is caught on disk before the run, and again while
+  the check loads or reads the file; the run then exits with code 3. So a falsifier can never pass by not
+  applying.
+
+**`scripts/lib/falsify.mjs`** has `falsify(check, mutations)` and `runFalsifiers(check, falsifiers)`. The outcomes
+are:
+- **killed:** exit 1 with an assertion. This is the only good outcome;
+- **survived:** exit 0, so the check is too weak;
+- **stale:** see above;
+- **crashed:** any other failure, such as a syntax error from the mutation, which proves nothing.
+
+`runFalsifiers` fails unless every falsifier is killed.
+
+**A falsifier file** is `scripts/<check name minus -check>-falsifiers.mjs`. `run-all-checks.mjs` already picks
+these up, so `check:all` runs them. It exports `CHECK` and
+`FALSIFIERS = [{ name, covers: ['K3-AC4'], mutations: [{ file, find, replace }] }]`, and runs them when it is run
+itself (`isMain`).
+
+**`docs/modelling-tool/work-packages.json`** holds a `common` allow/deny list and one entry per package:
+- `id`, `title`, `status` (`planned`, `built` or `done`), `effort` and `dependsOn`;
+- `allow` and `deny` (globs: `**` for any path, `*` for any name part);
+- `checks` and `e2e`;
+- `criteria`: `[{ id, text, falsifiable }]`.
+
+The common deny list stops a package from changing:
+- its own card;
+- the harness (`scripts/lib/**`) or the frozen fingerprints;
+- the adapter contract;
+- `src/core/**`, `validation/**` or `docs/emp1/**`;
+- the package files.
+
+**`scripts/wrc-sketch-falsifier-coverage-check.mjs`** checks two things:
+- the card file is well formed: unique ids, criterion ids under their package, known dependencies, check names
+  that `check:all` runs;
+- for every package that is not only planned, each check has its falsifier file, that file falsifies that check,
+  and every falsifiable criterion is covered.
+
+**`scripts/wp-scope.mjs <id> [--base main]`** lists the files changed since `base` that are outside the package's
+allow list or inside a deny list, and exits 1 if there are any. It is not a `-check`, so `check:all` does not run
+it. The agent runs it before committing, and the reviewer runs it on the PR.
+
+**Retrofit:** the K1/K2 checks now have falsifiers:
+- freeze: the arrowhead length, and the unrolled margin;
+- source guard: a `wrc/` import in the kit, `document` in `history.js`, a copy of `dimension()` in the WRC
+  sketch, and the old snapping path;
+- history: redo kept by a new step, the same inputs making a step, `seal()` not ending a run, an undo not ending
+  a run, a run back to its start leaving a step, and no limit.
 
 **Acceptance:**
-- C0-AC1: a mutation that applies makes `falsify` pass only when the check fails;
-- C0-AC2: a mutation whose `find` is missing or occurs twice exits 3, and `falsify` reports it as stale;
-- C0-AC3: a check that does not notice its mutation fails `falsify` ("survived");
-- C0-AC4: the coverage check fails when a falsifiable criterion has no mutation;
-- C0-AC5: `wp-scope` fails on a file outside `allow`, and on one inside `deny`;
-- C0-AC6: nothing on disk changes during a falsifier run (`git status` is the same before and after).
+- C0-AC1: a mutation that breaks what a check guards is killed, whether the check runs the module or reads it as
+  text;
+- C0-AC2: a `find` that is missing or occurs twice is stale, on disk and while loading;
+- C0-AC3: a survivor or a crash is not killed, and the runner fails on either;
+- C0-AC4: the coverage check fails when a falsifiable criterion has no falsifier;
+- C0-AC5: `wp-scope` reports a file outside `allow`, or one inside `deny`;
+- C0-AC6: nothing on disk changes during a falsifier run (the toy file's hash and `git status` are the same
+  before and after).
 
 **Tests:**
-- `scripts/wrc-falsify-harness-check.mjs`: self-test with a toy module and a toy check;
-- `scripts/wrc-drawing-freeze-falsifiers.mjs`, `scripts/wrc-sketch-kit-source-guard-falsifiers.mjs` and
-  `scripts/wrc-sketch-history-falsifiers.mjs`.
+- `scripts/wrc-falsify-harness-check.mjs`: a self-test on the toy fixtures in `scripts/lib/fixtures/falsify-toy/`;
+- `scripts/wrc-sketch-falsifier-coverage-check.mjs`;
+- their falsifiers (`wrc-falsify-harness-falsifiers.mjs`, `wrc-sketch-falsifier-coverage-falsifiers.mjs`);
+- the retrofitted `wrc-drawing-freeze-falsifiers.mjs`, `wrc-sketch-kit-source-guard-falsifiers.mjs` and
+  `wrc-sketch-history-falsifiers.mjs`.
+
+The falsifiers already found two weak spots, now fixed:
+- the harness check did not test that "found twice" is caught before the run;
+- K2's purity criterion was guarded by a check not listed under K2.
 
 ### C1. Scene model, renderer, hit-testing
 

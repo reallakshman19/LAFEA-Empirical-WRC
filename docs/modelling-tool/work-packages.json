@@ -1,0 +1,276 @@
+{
+  "about": "The machine-readable copy of docs/SHARED-DRAWING-PLAN.md section 6 (decision 22). wp-scope.mjs reads allow and deny; wrc-sketch-falsifier-coverage-check.mjs reads checks and criteria. A work package must not change this file.",
+  "common": {
+    "allow": [
+      "README.md",
+      "docs/**",
+      "src/app/status/status-content.js",
+      "scripts/wrc-app-status-content-check.mjs",
+      "e2e/app-status.spec.js",
+      ".github/workflows/ci.yml"
+    ],
+    "deny": [
+      "docs/modelling-tool/work-packages.json",
+      "docs/emp1/**",
+      "scripts/lib/**",
+      "scripts/known-upstream-failures.json",
+      "scripts/wrc-drawing-freeze-check.mjs",
+      "src/app/sketch/adapter-contract.js",
+      "src/core/**",
+      "validation/**",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "packages": [
+    {
+      "id": "K1", "title": "Freeze the drawings; move the drawing pieces to src/app/sketch/", "status": "done", "effort": "HIGH", "dependsOn": [],
+      "allow": [], "deny": [],
+      "checks": ["scripts/wrc-drawing-freeze-check.mjs", "scripts/wrc-sketch-kit-source-guard.mjs"],
+      "e2e": [],
+      "criteria": [
+        { "id": "K1-AC1", "text": "Every example's drawings match their fingerprints (sketch on screen, printed and with hooks; unrolled; report)", "falsifiable": true },
+        { "id": "K1-AC2", "text": "src/app/sketch/ imports only itself", "falsifiable": true },
+        { "id": "K1-AC3", "text": "svg-kit.js and canvas-snap.js use no DOM, storage or network", "falsifiable": true },
+        { "id": "K1-AC4", "text": "vessel-sketch.js keeps no copy of the kit", "falsifiable": true },
+        { "id": "K1-AC5", "text": "Nothing imports the snapping from src/app/wrc/canvas-snap.js", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K2", "title": "Undo and redo", "status": "done", "effort": "HIGH", "dependsOn": ["K1"],
+      "allow": [], "deny": [],
+      "checks": ["scripts/wrc-sketch-history-check.mjs", "scripts/wrc-sketch-kit-source-guard.mjs"],
+      "e2e": ["e2e/wrc-undo.spec.js"],
+      "criteria": [
+        { "id": "K2-AC1", "text": "Undo and redo walk the steps; a new step drops what could be redone", "falsifiable": true },
+        { "id": "K2-AC2", "text": "The same inputs are no step", "falsifiable": true },
+        { "id": "K2-AC3", "text": "A run of typing in one box is one step until the box is left or an undo", "falsifiable": true },
+        { "id": "K2-AC4", "text": "A run back to its start (a drag put back) is no step", "falsifiable": true },
+        { "id": "K2-AC5", "text": "At most the limit of steps is kept, oldest first out", "falsifiable": true },
+        { "id": "K2-AC6", "text": "The undo stack is pure (no DOM)", "falsifiable": true },
+        { "id": "K2-AC7", "text": "Selecting an attachment or a load case is not a step (e2e)", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "C0", "title": "Falsifier harness and scope guard", "status": "built", "effort": "HIGH", "dependsOn": ["K2"],
+      "allow": [], "deny": [],
+      "checks": ["scripts/wrc-falsify-harness-check.mjs", "scripts/wrc-sketch-falsifier-coverage-check.mjs"],
+      "e2e": [],
+      "criteria": [
+        { "id": "C0-AC1", "text": "A mutation that breaks the check's subject is killed (run or read as text)", "falsifiable": true },
+        { "id": "C0-AC2", "text": "A find missing or found twice is stale, on disk and while loading", "falsifiable": true },
+        { "id": "C0-AC3", "text": "A survivor or a crash is not killed; the runner fails on either", "falsifiable": true },
+        { "id": "C0-AC4", "text": "Coverage reports a falsifiable criterion with no falsifier", "falsifiable": true },
+        { "id": "C0-AC5", "text": "Scope reports a file outside allow or inside deny", "falsifiable": true },
+        { "id": "C0-AC6", "text": "Nothing on disk changes during a falsifier run", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "C1", "title": "Scene model, renderer, hit-testing", "status": "planned", "effort": "HIGH", "dependsOn": ["C0"],
+      "allow": ["src/app/sketch/scene.js", "src/app/sketch/render-svg.js", "src/app/sketch/hit.js", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-scene-*.mjs"], "deny": [],
+      "checks": ["scripts/wrc-sketch-scene-check.mjs"],
+      "e2e": [],
+      "criteria": [
+        { "id": "C1-AC1", "text": "Every example's WRC drawing is byte-identical (the fingerprints)", "falsifiable": true },
+        { "id": "C1-AC2", "text": "validateScene reports each problem class", "falsifiable": true },
+        { "id": "C1-AC3", "text": "hitTest picks the top-most interactive item within the tolerance", "falsifiable": true },
+        { "id": "C1-AC4", "text": "tabOrder is stable and complete", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "C2", "title": "The adapter contract and its contract suite", "status": "planned", "effort": "HIGH", "dependsOn": ["C1"],
+      "allow": ["src/app/sketch/adapter-contract.js", "src/app/sketch/adapters.json", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-adapter-contract-*.mjs"], "deny": [],
+      "checks": ["scripts/wrc-sketch-adapter-contract-check.mjs"],
+      "e2e": [],
+      "criteria": [
+        { "id": "C2-AC1", "text": "The scene passes validateScene", "falsifiable": true },
+        { "id": "C2-AC2", "text": "Scene fields and the adapter's field list agree", "falsifiable": true },
+        { "id": "C2-AC3", "text": "value() parses in display units, or is empty only when optional", "falsifiable": true },
+        { "id": "C2-AC4", "text": "scene() does not change the model", "falsifiable": true },
+        { "id": "C2-AC5", "text": "scene() is deterministic", "falsifiable": true },
+        { "id": "C2-AC6", "text": "A read-only adapter has no commit, no move, no field items", "falsifiable": true },
+        { "id": "C2-AC7", "text": "snapshot() ignores the selection", "falsifiable": true },
+        { "id": "C2-AC8", "text": "Print theme: no field, no select, no CSS variables", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "C3", "title": "Shared interaction, out of wrc-panel.js", "status": "planned", "effort": "HIGH", "dependsOn": ["C2"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "src/app/wrc/wrc-panel.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-interact-*.mjs"], "deny": ["e2e/wrc-sketch.spec.js", "e2e/wrc-undo.spec.js"],
+      "checks": ["scripts/wrc-sketch-interact-check.mjs"],
+      "e2e": ["e2e/wrc-sketch.spec.js", "e2e/wrc-undo.spec.js"],
+      "criteria": [
+        { "id": "C3-AC1", "text": "The sketch and undo e2e pass with no edit to their spec files", "falsifiable": false },
+        { "id": "C3-AC2", "text": "wrc-panel.js no longer has openSketchEditor", "falsifiable": true },
+        { "id": "C3-AC3", "text": "The number box's refusals come from adapter.fields", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K3", "title": "Plate adapter: a dimensioned sketch of the LAFEA plate", "status": "planned", "effort": "LOW-MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/lafea/plate-sketch.js", "src/app/lafea/lafea-view.js", "src/app/lafea/workbench.css", "src/app/sketch/adapters.json", "scripts/lafea-plate-sketch-*.mjs", "e2e/lafea-plate-sketch.spec.js"],
+      "deny": ["src/app/lafea/lafea-plate.js", "src/app/wrc/**"],
+      "checks": ["scripts/lafea-plate-sketch-check.mjs"],
+      "e2e": ["e2e/lafea-plate-sketch.spec.js"],
+      "criteria": [
+        { "id": "K3-AC1", "text": "L, H and the hole diameter are dimensions with a field, in display units", "falsifiable": true },
+        { "id": "K3-AC2", "text": "No hole is drawn for a rectangular plate", "falsifiable": true },
+        { "id": "K3-AC3", "text": "Each edge's glyph matches its support", "falsifiable": true },
+        { "id": "K3-AC4", "text": "A traction arrow points the way its sign says", "falsifiable": true },
+        { "id": "K3-AC5", "text": "Commit goes through the plate form box: the same result and saved plate as typing", "falsifiable": false },
+        { "id": "K3-AC6", "text": "The adapter contract passes", "falsifiable": true },
+        { "id": "K3-AC7", "text": "LAFEA is still lazy-loaded", "falsifiable": false },
+        { "id": "K3-AC8", "text": "On screen only, in no report", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K4", "title": "Two-way highlight between the sketch and the form", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "e2e/wrc-sketch-highlight.spec.js"], "deny": [],
+      "checks": [], "e2e": ["e2e/wrc-sketch-highlight.spec.js"],
+      "criteria": [
+        { "id": "K4-AC1", "text": "In each direction exactly the matching items are marked", "falsifiable": false },
+        { "id": "K4-AC2", "text": "The marks clear on blur", "falsifiable": false },
+        { "id": "K4-AC3", "text": "No redraw on hover", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K5", "title": "Zoom, pan and Fit", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/viewport.js", "src/app/sketch/sketch.css", "scripts/wrc-sketch-viewport-*.mjs", "e2e/wrc-sketch-viewport.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-viewport-check.mjs"], "e2e": ["e2e/wrc-sketch-viewport.spec.js"],
+      "criteria": [
+        { "id": "K5-AC1", "text": "Zoom keeps the point under the pointer still (0.5 px)", "falsifiable": true },
+        { "id": "K5-AC2", "text": "Zoom is clamped to 0.25 to 8 times", "falsifiable": true },
+        { "id": "K5-AC3", "text": "Fit shows the whole scene with a margin", "falsifiable": true },
+        { "id": "K5-AC4", "text": "The scene string never changes with zoom", "falsifiable": false },
+        { "id": "K5-AC5", "text": "Hit-testing is right at 0.5 and 4 times", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K6", "title": "Drag an attachment on the sketch", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/wrc/vessel-sketch.js", "src/app/sketch/interact.js", "e2e/wrc-sketch-drag.spec.js"], "deny": [],
+      "checks": [], "e2e": ["e2e/wrc-sketch-drag.spec.js"],
+      "criteria": [
+        { "id": "K6-AC1", "text": "The side view moves the station only; the end view the angle only", "falsifiable": true },
+        { "id": "K6-AC2", "text": "The same snapping as the unrolled view", "falsifiable": false },
+        { "id": "K6-AC3", "text": "Esc leaves no step", "falsifiable": false },
+        { "id": "K6-AC4", "text": "An attachment at 0 degrees can get an angle by dragging", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K7", "title": "FE model layer (read-only)", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C2"],
+      "allow": ["src/app/wrc/fe-model-sketch.js", "src/app/wrc/fe-patch.js", "src/app/lafea/nozzle-shell.js", "src/app/lafea/lug-shell.js", "src/app/wrc/wrc-panel.js", "src/app/sketch/adapters.json", "scripts/wrc-fe-model-sketch-*.mjs", "e2e/wrc-fe-model-sketch.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-fe-model-sketch-check.mjs"], "e2e": ["e2e/wrc-fe-model-sketch.spec.js"],
+      "criteria": [
+        { "id": "K7-AC1", "text": "The patch drawn equals the one the FE model builds", "falsifiable": true },
+        { "id": "K7-AC2", "text": "The adapter is read-only", "falsifiable": true },
+        { "id": "K7-AC3", "text": "The empirical drawing is byte-identical with the layer on and off", "falsifiable": true },
+        { "id": "K7-AC4", "text": "Blocked FE shows its reason, not a drawing", "falsifiable": true },
+        { "id": "K7-AC5", "text": "The frozen FE results are unchanged", "falsifiable": false },
+        { "id": "K7-AC6", "text": "The first load grows by 5 kB at most", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K8", "title": "Results on the sketch", "status": "planned", "effort": "LOW-MEDIUM", "dependsOn": ["C2"],
+      "allow": ["src/app/wrc/vessel-sketch.js", "src/app/wrc/fe-model-sketch.js", "scripts/wrc-sketch-results-*.mjs", "e2e/wrc-sketch-results.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-results-check.mjs"], "e2e": ["e2e/wrc-sketch-results.spec.js"],
+      "criteria": [
+        { "id": "K8-AC1", "text": "Each badge equals the vessel table's governing SI", "falsifiable": true },
+        { "id": "K8-AC2", "text": "No FE number on the results layer", "falsifiable": true },
+        { "id": "K8-AC3", "text": "The printed drawing is unchanged", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K9", "title": "Sphere and head adapter", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C2"],
+      "allow": ["src/app/wrc/head-sketch.js", "src/app/wrc/wrc-panel.js", "src/app/sketch/adapters.json", "scripts/wrc-head-sketch-*.mjs", "e2e/wrc-head-sketch.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-head-sketch-check.mjs"], "e2e": ["e2e/wrc-head-sketch.spec.js"],
+      "criteria": [
+        { "id": "K9-AC1", "text": "Each shell type draws its own profile", "falsifiable": true },
+        { "id": "K9-AC2", "text": "The dimensions read the inputs", "falsifiable": true },
+        { "id": "K9-AC3", "text": "The adapter contract passes", "falsifiable": true },
+        { "id": "K9-AC4", "text": "The cylinder drawings are unchanged", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K10", "title": "FE mesh overlay (optional)", "status": "planned", "effort": "MEDIUM", "dependsOn": ["K7"],
+      "allow": ["src/app/lafea/nozzle-worker.js", "src/app/wrc/fe-model-sketch.js", "scripts/wrc-fe-mesh-sketch-*.mjs"], "deny": [],
+      "checks": ["scripts/wrc-fe-mesh-sketch-check.mjs"], "e2e": [],
+      "criteria": [
+        { "id": "K10-AC1", "text": "No solve runs", "falsifiable": true },
+        { "id": "K10-AC2", "text": "The node count equals the solver's", "falsifiable": true },
+        { "id": "K10-AC3", "text": "The main bundle is unchanged", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K11", "title": "Plate FE result on the plate sketch (optional)", "status": "planned", "effort": "MEDIUM", "dependsOn": ["K3"],
+      "allow": ["src/app/lafea/plate-sketch.js", "src/app/lafea/lafea-view.js", "scripts/lafea-plate-sketch-result-*.mjs", "e2e/lafea-plate-sketch-result.spec.js"], "deny": ["src/app/lafea/lafea-plate.js"],
+      "checks": ["scripts/lafea-plate-sketch-result-check.mjs"], "e2e": ["e2e/lafea-plate-sketch-result.spec.js"],
+      "criteria": [
+        { "id": "K11-AC1", "text": "Never shown for stale inputs", "falsifiable": true },
+        { "id": "K11-AC2", "text": "The legend range equals the result's range", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K12", "title": "Layers panel", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "e2e/wrc-sketch-layers.spec.js"], "deny": [],
+      "checks": [], "e2e": ["e2e/wrc-sketch-layers.spec.js"],
+      "criteria": [
+        { "id": "K12-AC1", "text": "A hidden layer's items are not in the DOM nor the tab order", "falsifiable": false },
+        { "id": "K12-AC2", "text": "Print ignores the toggles", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K13", "title": "Export the drawing", "status": "planned", "effort": "LOW", "dependsOn": ["C1"],
+      "allow": ["src/app/sketch/export.js", "src/app/sketch/interact.js", "scripts/wrc-sketch-export-*.mjs", "e2e/wrc-sketch-export.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-export-check.mjs"], "e2e": ["e2e/wrc-sketch-export.spec.js"],
+      "criteria": [
+        { "id": "K13-AC1", "text": "The SVG equals the print render plus the title block", "falsifiable": true },
+        { "id": "K13-AC2", "text": "The PNG is the same drawing at 2 times", "falsifiable": false },
+        { "id": "K13-AC3", "text": "No editing hooks in either", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K14", "title": "Context menu on the sketch", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "src/app/wrc/wrc-panel.js", "e2e/wrc-sketch-menu.spec.js"], "deny": [],
+      "checks": [], "e2e": ["e2e/wrc-sketch-menu.spec.js"],
+      "criteria": [
+        { "id": "K14-AC1", "text": "Each action equals its button", "falsifiable": false },
+        { "id": "K14-AC2", "text": "One undo step each", "falsifiable": false },
+        { "id": "K14-AC3", "text": "Keyboard reachable", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K15", "title": "Plate edges on the sketch", "status": "planned", "effort": "MEDIUM", "dependsOn": ["K3"],
+      "allow": ["src/app/lafea/plate-sketch.js", "src/app/lafea/lafea-view.js", "e2e/lafea-plate-sketch-edges.spec.js"], "deny": ["src/app/lafea/lafea-plate.js"],
+      "checks": [], "e2e": ["e2e/lafea-plate-sketch-edges.spec.js"],
+      "criteria": [
+        { "id": "K15-AC1", "text": "The same model as choosing in the form", "falsifiable": false },
+        { "id": "K15-AC2", "text": "Undo, once the plate has history", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K16", "title": "Undo and redo for the plate", "status": "planned", "effort": "LOW", "dependsOn": ["K3"],
+      "allow": ["src/app/lafea/lafea-view.js", "src/app/lafea/plate-sketch.js", "scripts/lafea-plate-undo-*.mjs", "e2e/lafea-plate-undo.spec.js"], "deny": ["src/app/sketch/history.js"],
+      "checks": ["scripts/lafea-plate-undo-check.mjs"], "e2e": ["e2e/lafea-plate-undo.spec.js"],
+      "criteria": [
+        { "id": "K16-AC1", "text": "The same rules as K2", "falsifiable": false },
+        { "id": "K16-AC2", "text": "Per tab: an undo in LAFEA never changes the vessel, and the reverse", "falsifiable": true }
+      ]
+    },
+    {
+      "id": "K17", "title": "Measure tool", "status": "planned", "effort": "LOW-MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/measure.js", "src/app/sketch/interact.js", "scripts/wrc-sketch-measure-*.mjs", "e2e/wrc-sketch-measure.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-measure-check.mjs"], "e2e": ["e2e/wrc-sketch-measure.spec.js"],
+      "criteria": [
+        { "id": "K17-AC1", "text": "The distance is right to 0.1 mm on a known case", "falsifiable": true },
+        { "id": "K17-AC2", "text": "Nothing is saved or added to undo", "falsifiable": false }
+      ]
+    },
+    {
+      "id": "K18", "title": "Keyboard help", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "scripts/wrc-sketch-keys-*.mjs", "e2e/wrc-sketch-keys.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-keys-check.mjs"], "e2e": ["e2e/wrc-sketch-keys.spec.js"],
+      "criteria": [
+        { "id": "K18-AC1", "text": "Every key handled in interact.js is in the table", "falsifiable": true },
+        { "id": "K18-AC2", "text": "Esc closes the list", "falsifiable": false }
+      ]
+    }
+  ]
+}
