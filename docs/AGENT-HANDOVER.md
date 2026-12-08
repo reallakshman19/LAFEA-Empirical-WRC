@@ -64,7 +64,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/wrc-report.js` | The per-attachment HTML report (`attachmentReportParts`, `reportDocument`, `REPORT_STYLE`). |
 | `src/app/wrc/vessel-model.js` | The vessel model: shell keys, attachments, `caseFor(vessel, i)`, `normalizeCase`, `EXAMPLE_VESSELS`. |
 | `src/app/wrc/vessel-sketch.js`, `vessel-unrolled.js` | Side view and end section (the WRC adapter); the unrolled shell (drag, keyboard). |
-| `src/app/sketch/svg-kit.js`, `canvas-snap.js` | Shared drawing step K1 (decision 21): the drawing pieces and the snapping, used by both sides. No engine imports (`wrc-sketch-kit-source-guard.mjs`). |
+| `src/app/sketch/svg-kit.js`, `canvas-snap.js`, `history.js` | Shared drawing steps K1 and K2 (decision 21): the drawing pieces, the snapping and the undo stack, used by both sides. No engine imports (`wrc-sketch-kit-source-guard.mjs`). |
 | `src/app/wrc/vessel-3d.js`, `software-3d.js` | The 3-D preview: a software renderer with no WebGL dependency, lazy-loaded. |
 | `src/app/wrc/vessel-checks.js` | A4 warnings: `checkVessel`, `vesselChecks(cases, batches)` (refusals, spacing < 2.5·√(Rm·T)), `vesselMessages`. |
 | `src/app/wrc/vessel-axes.js` | A5 global axes ⇄ WRC loads per attachment angle (`frameAt`, `toWrcLoads`, `toGlobalLoads`). |
@@ -305,8 +305,8 @@ done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted
 
 **One drawing tool for WRC and LAFEA (decision 21, [SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md)):** steps K1 to
 K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the drawings, move the drawing pieces to
-`src/app/sketch/`) is built on `feat/k1-sketch-kit` (HANDOVER §3.3zf). Next: K2 undo and redo, then K3 the plate
-sketch.
+`src/app/sketch/`) is done (PR #51, HANDOVER §3.3zf). K2 (undo and redo) is built on `feat/k2-undo-redo` (HANDOVER
+§3.3zg). Next: K3 the plate sketch.
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

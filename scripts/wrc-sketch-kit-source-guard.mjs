@@ -5,7 +5,7 @@
  * inputs or results to reach the other (decisions 8 and 13). Checks:
  *  1. every import in src/app/sketch/ is another file in src/app/sketch/ (nothing from wrc/, lafea/,
  *     project/, core/ or npm);
- *  2. svg-kit.js and canvas-snap.js are pure: no document, window, localStorage or fetch;
+ *  2. svg-kit.js, canvas-snap.js and history.js (step K2) are pure: no document, window, localStorage or fetch;
  *  3. the WRC sketch draws with the kit and keeps no copy of it (no own dimension, line, text or svg);
  *  4. nothing imports the snapping from its old place, src/app/wrc/canvas-snap.js.
  */
@@ -15,7 +15,7 @@ import path from 'node:path';
 
 const DIR = 'src/app/sketch';
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.js'));
-assert.ok(files.includes('svg-kit.js') && files.includes('canvas-snap.js'), 'the kit and the snapping are in the shared folder');
+assert.ok(['svg-kit.js', 'canvas-snap.js', 'history.js'].every((f) => files.includes(f)), 'the kit, the snapping and the undo stack are in the shared folder');
 
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
 
@@ -30,7 +30,7 @@ for (const f of files) {
 }
 
 // 2. The kit and the snapping are pure.
-for (const f of ['svg-kit.js', 'canvas-snap.js']) {
+for (const f of ['svg-kit.js', 'canvas-snap.js', 'history.js']) {
   const src = strip(fs.readFileSync(path.join(DIR, f), 'utf8'));
   assert.doesNotMatch(src, /\b(?:document|window|localStorage|fetch)\b/u, `${f}: no DOM, storage or network`);
 }
@@ -54,4 +54,4 @@ for (const f of outside) {
     `${f}: imports the snapping from src/app/sketch/`);
 }
 
-console.log(`wrc-sketch-kit-source-guard: ${files.length} shared files import only each other; the kit and snapping are pure; the WRC sketch uses the kit. PASS`);
+console.log(`wrc-sketch-kit-source-guard: ${files.length} shared files import only each other; the kit, snapping and undo stack are pure; the WRC sketch uses the kit. PASS`);

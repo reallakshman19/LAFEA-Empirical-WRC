@@ -144,6 +144,13 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
     is refused with a message;
   - a click on another attachment, or Enter on it, selects it, as its button does;
   - the printed report's sketch has none of this and is unchanged.
+
+  **Undo and redo** (shared drawing step K2): "Undo" and "Redo" in the bar, or Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z),
+  for every change to the inputs: typing in the form (one box, typed and left, is one step), a value typed on the
+  sketch, a drag (one step however far; a drag put back with Esc is none), adding or deleting an attachment or a
+  load case, the units, a loaded example or file. Selecting an attachment or a load case is not a change. While
+  you type in a box, Ctrl+Z is that box's own undo. The steps are kept for this visit only, not in the file or the
+  browser's storage. The undo stack is `src/app/sketch/history.js`, shared with the LAFEA side.
 - **Several attachments on one shell** (canvas step A2, `src/app/wrc/vessel-model.js`), in the "Vessel" box
   above the form:
   - up to 20 attachments, each with its name, type, size, pad, position along and around the shell, Kn/Kb

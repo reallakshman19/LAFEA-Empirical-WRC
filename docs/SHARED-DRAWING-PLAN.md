@@ -21,8 +21,8 @@ proposed earlier (they are folded in as K2, K4, K8 and K9).
 
 | # | What the owner sees | Size | ROI |
 |---|---|---|---|
-| K1 | Nothing on screen: the printed drawings are frozen, then the drawing pieces move to `src/app/sketch/` | S | High |
-| K2 | Undo and redo (Ctrl+Z, Ctrl+Y) for every vessel edit (was S3) | M | High |
+| K1 (done, PR #51) | Nothing on screen: the printed drawings are frozen, then the drawing pieces move to `src/app/sketch/` | S | High |
+| K2 (built, HANDOVER §3.3zg) | Undo and redo (Ctrl+Z, Ctrl+Y) for every vessel edit (was S3) | M | High |
 | K3 | A dimensioned sketch of the LAFEA plate; double-click to edit | M | High |
 | K4 | The sketch and the form highlight each other, in both tabs (was S4) | S | Medium |
 | K5 | Zoom, pan and Fit on both sketches; the number box comes from the shared code | M | Medium |
