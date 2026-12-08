@@ -96,8 +96,8 @@
       ]
     },
     {
-      "id": "C3", "title": "Shared interaction, out of wrc-panel.js", "status": "planned", "effort": "HIGH", "dependsOn": ["C2"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "src/app/wrc/wrc-panel.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-interact-*.mjs"], "deny": ["e2e/wrc-sketch.spec.js", "e2e/wrc-undo.spec.js"],
+      "id": "C3", "title": "Shared interaction, out of wrc-panel.js", "status": "built", "effort": "HIGH", "dependsOn": ["C2"],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "src/app/wrc/wrc-panel.js", "src/app/wrc/wrc.css", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-interact-*.mjs"], "deny": ["e2e/wrc-sketch.spec.js", "e2e/wrc-undo.spec.js"],
       "checks": ["scripts/wrc-sketch-interact-check.mjs"],
       "e2e": ["e2e/wrc-sketch.spec.js", "e2e/wrc-undo.spec.js"],
       "criteria": [

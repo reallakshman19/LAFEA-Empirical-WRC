@@ -405,11 +405,13 @@ export const wrcVesselAdapter = Object.freeze({
     const shown = WRC_SKETCH_FIELDS[field]?.kind === 'length' ? toDisplay('length', stored, unitSystem(c)) : Number(stored);
     return Number.isFinite(Number(shown)) ? String(shown) : '';
   },
+  /** Writes the form box of `field` and fires its input event; true when it wrote (an unchanged value writes nothing). */
   commit(field, text, root = globalThis.document) {
     const box = root?.querySelector?.(`[data-k="${field}"]`);
-    if (!box || box.value === text) return;
+    if (!box || box.value === text) return false;
     box.value = text;
     box.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   },
   selected(vessel, index) {
     return Number.isInteger(index) && index >= 0 && index < vessel.attachments.length ? { ...vessel, active: index } : vessel;

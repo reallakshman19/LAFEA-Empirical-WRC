@@ -9,7 +9,8 @@ import {
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselReportHtml } from './vessel-report.js';
-import { SKETCH_FIELD_NAMES, buildVesselSketchHtml } from './vessel-sketch.js';
+import { buildVesselSketchHtml, wrcVesselAdapter } from './vessel-sketch.js';
+import { bindUndoKeys, mountSketch } from '../sketch/interact.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { createHistory } from '../sketch/history.js';
@@ -161,6 +162,7 @@ export function mountWrcCalculator(host) {
   let history = null;
   let editKey = null; // the edit being drawn: steps with the same key, one after another, are one step
   let restoring = false; // an undo or redo being drawn: it is not a new step
+  let sketchUi = null; // modelling tool step C3: the sketch's editing and selecting (src/app/sketch/interact.js)
 
   host.classList.add('wrc');
   host.innerHTML = `
@@ -585,7 +587,7 @@ export function mountWrcCalculator(host) {
 
   /** Shared drawing step K2: the inputs as drawn become a step (one run of typing in a box is one step). */
   function recordStep() {
-    const snapshot = inputsOf(vessel);
+    const snapshot = wrcVesselAdapter.snapshot(vessel);
     if (!history) history = createHistory(snapshot);
     else if (restoring) history.replace(snapshot);
     else history.record(snapshot, editKey);
@@ -663,7 +665,8 @@ export function mountWrcCalculator(host) {
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
       ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}`;
     const otherIndexes = vessel.attachments.map((_, i) => i).filter((i) => i !== vessel.active);
-    $('[data-slot="sketch"]').innerHTML = sphere ? '' : buildVesselSketchHtml(state, { others: otherCases(), otherIndexes, interactive: true });
+    const sketchHtml = sphere ? '' : buildVesselSketchHtml(state, { others: otherCases(), otherIndexes, interactive: true });
+    if (sketchUi) sketchUi.draw(sketchHtml); else $('[data-slot="sketch"]').innerHTML = sketchHtml;
     $('[data-slot="vesselTable"]').innerHTML = n > 1 ? `${vesselTableHtml()}
       <div class="wrc__vreport" data-role="vessel-report-actions">
         <button type="button" data-act="printVessel">Print vessel report</button>
@@ -1242,104 +1245,18 @@ export function mountWrcCalculator(host) {
     }
   });
 
-  // Canvas steps S1 and S2: the sketch can be edited. A click (or Enter) on another attachment selects it,
-  // through the click handler above. A double-click (or Enter) on a dimension opens a number box on it; the
-  // box writes to the form field the dimension shows, so the form's units, checks and saving all apply.
-  const sketchSlot = $('[data-slot="sketch"]');
-  let sketchEdit = null; // { field, view, box, input, message }
-  const sketchDims = () => [...sketchSlot.querySelectorAll('[data-field]')];
-  const sketchDim = (view, field) => sketchSlot.querySelector(`svg[data-view="${view}"] [data-field="${field}"]`);
-  function openSketchEditor(dim) {
-    closeSketchEditor();
-    const field = dim.dataset.field;
-    const formBox = $(`[data-k="${field}"]`);
-    const def = FIELDS.find((f) => f.key === field);
-    if (!formBox || !def) return;
-    const wrap = sketchSlot.closest('.wrc__sketch');
-    const at = dim.getBoundingClientRect();
-    const origin = wrap.getBoundingClientRect();
-    const unit = formBox.parentElement?.querySelector('em')?.textContent ?? '';
-    const box = doc.createElement('span');
-    box.className = 'vsketch__editbox';
-    box.dataset.role = 'sketch-editor';
-    box.style.left = `${Math.round(at.left - origin.left + at.width / 2)}px`;
-    box.style.top = `${Math.round(at.top - origin.top + at.height / 2)}px`;
-    box.innerHTML = `<input type="number" step="any" inputmode="decimal" aria-label="${escapeHtml(SKETCH_FIELD_NAMES[field])}${unit ? `, ${escapeHtml(unit)}` : ''}">${unit ? ` <em>${escapeHtml(unit)}</em>` : ''}<small role="alert" hidden></small>`;
-    wrap.append(box);
-    // Kept inside the sketch: a dimension near the right edge would otherwise put the box past it.
-    const fit = box.getBoundingClientRect();
-    const shift = Math.min(0, origin.right - 4 - fit.right) + Math.max(0, origin.left + 4 - fit.left);
-    if (shift) box.style.left = `${Math.round(parseFloat(box.style.left) + shift)}px`;
-    const input = box.querySelector('input');
-    input.value = formBox.value;
-    sketchEdit = { field, view: dim.closest('svg')?.dataset.view, box, input, message: box.querySelector('small'), def };
-    input.focus();
-    input.select();
-  }
-  function closeSketchEditor() {
-    const open = sketchEdit;
-    sketchEdit = null;
-    open?.box.remove();
-    return open;
-  }
-  /** Why a typed value cannot be used, or '' when it can: the same rules as the form's own box. */
-  function sketchValueProblem(input, def) {
-    if (input.validity.badInput) return 'Enter a number.';
-    if (input.value === '') return def.optional ? '' : 'Enter a number: this one is needed.';
-    if (!def.signed && Number(input.value) < 0) return 'Enter 0 or more.';
-    return '';
-  }
-  /** Writes the box to its form field; `step` then opens the next (1) or previous (-1) dimension. */
-  function commitSketchEditor(step = 0) {
-    const open = sketchEdit;
-    if (!open) return;
-    const problem = sketchValueProblem(open.input, open.def);
-    if (problem) { open.message.textContent = problem; open.message.hidden = false; open.input.focus(); return; }
-    const order = sketchDims().map((d) => `${d.closest('svg')?.dataset.view} ${d.dataset.field}`);
-    const here = order.indexOf(`${open.view} ${open.field}`);
-    closeSketchEditor();
-    const formBox = $(`[data-k="${open.field}"]`);
-    if (formBox.value !== open.input.value) {
-      formBox.value = open.input.value;
-      formBox.dispatchEvent(new Event('input', { bubbles: true }));
-      history?.seal(); // each value typed on the sketch is a step of its own
-    }
-    // The sketch has been redrawn: find the same dimension, or the next one, in the new drawing.
-    const next = step && here >= 0 ? order[here + step] : null;
-    const target = next ? sketchDim(...next.split(' ')) : sketchDim(open.view, open.field);
-    if (next && target) { openSketchEditor(target); return; }
-    (target ?? sketchSlot.querySelector('[data-field]'))?.focus();
-  }
-  function cancelSketchEditor() {
-    const open = closeSketchEditor();
-    if (open) sketchDim(open.view, open.field)?.focus();
-  }
-  sketchSlot.addEventListener('dblclick', (event) => {
-    const dim = event.target.closest('[data-field]');
-    if (dim) { event.preventDefault(); openSketchEditor(dim); }
+  // Canvas steps S1 and S2: the sketch can be edited. A click (or Enter) on another attachment selects it; a
+  // double-click (or Enter) on a dimension opens a number box on it, which writes to the form field the dimension
+  // shows, so the form's units, checks and saving all apply. Modelling tool step C3: the box, the keys and the
+  // selecting are the shared sketch's (src/app/sketch/interact.js), driven by the WRC adapter.
+  sketchUi = mountSketch($('[data-slot="sketch"]'), wrcVesselAdapter, () => vessel, {
+    select: (id) => selectAttachment(Number(id)),
+    selectAttribute: 'data-attachment',
+    history: { seal: () => history?.seal() },
+    unitOf: (field) => $(`[data-k="${field}"]`)?.parentElement?.querySelector('em')?.textContent ?? '',
+    root: host,
+    frame: $('.wrc__sketch'),
   });
-  sketchSlot.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return;
-    const dim = event.target.closest('[data-field]');
-    if (dim && event.key !== ' ') { event.preventDefault(); openSketchEditor(dim); return; }
-    const att = event.target.closest('.vsketch__att[data-attachment]');
-    if (att && event.key !== 'F2') { event.preventDefault(); selectAttachment(Number(att.dataset.attachment)); }
-  });
-  $('.wrc__sketch').addEventListener('keydown', (event) => {
-    if (!sketchEdit || event.target !== sketchEdit.input) return;
-    if (event.key === 'Enter') { event.preventDefault(); commitSketchEditor(); }
-    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelSketchEditor(); }
-    else if (event.key === 'Tab') { event.preventDefault(); commitSketchEditor(event.shiftKey ? -1 : 1); }
-  });
-  // Clicking elsewhere keeps a good value, as leaving a form box does; a value that cannot be used is dropped.
-  $('.wrc__sketch').addEventListener('focusout', (event) => {
-    if (!sketchEdit || event.target !== sketchEdit.input) return;
-    if (sketchValueProblem(sketchEdit.input, sketchEdit.def)) closeSketchEditor(); else commitSketchEditor();
-  });
-  // The box's own typing is not a form edit.
-  for (const type of ['input', 'change']) {
-    $('.wrc__sketch').addEventListener(type, (event) => { if (sketchEdit && event.target === sketchEdit.input) event.stopPropagation(); });
-  }
 
   // Canvas A3: move the selected attachment on the unrolled view, by pointer or by keyboard. The listeners
   // are on the slot, which stays while the drawing inside it is redrawn on every move.
@@ -1488,16 +1405,7 @@ export function mountWrcCalculator(host) {
 
   // Shared drawing step K2: Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes, anywhere in this panel or on the
   // page around it while the panel is shown. In a box being typed in, the box's own undo works as usual.
-  const typing = (el) => el?.matches?.('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]');
-  doc.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
-    const key = event.key.toLowerCase();
-    if (key !== 'z' && key !== 'y') return;
-    if (typing(event.target) || !host.isConnected || !host.getClientRects().length) return;
-    if (!(host.contains(event.target) || event.target === doc.body || event.target === doc.documentElement)) return;
-    event.preventDefault();
-    if (key === 'y' || event.shiftKey) redoStep(); else undoStep();
-  });
+  bindUndoKeys(doc, host, { undo: undoStep, redo: redoStep });
 
   $('[data-role="vessel-fe"]').addEventListener('toggle', () => renderVesselFe());
 
@@ -1647,16 +1555,5 @@ function loadSavedVessel() {
     const raw = globalThis.localStorage?.getItem(VESSEL_KEY);
     return raw ? normalizeVessel(JSON.parse(raw)) : null;
   } catch { return null; }
-}
-/** Shared drawing step K2: the vessel's inputs for undo, without which attachment or load case is selected. */
-function inputsOf(v) {
-  return JSON.stringify({
-    shell: v.shell,
-    attachments: v.attachments.map((a) => {
-      const copy = { ...a };
-      delete copy.activeCase;
-      return copy;
-    }),
-  });
 }
 function saveVessel(v) { try { globalThis.localStorage?.setItem(VESSEL_KEY, JSON.stringify(v)); } catch { /* storage optional */ } }
