@@ -1,6 +1,6 @@
 /**
  * Canvas step A3: the unrolled shell and moving attachments on it
- * (src/app/wrc/vessel-unrolled.js, src/app/wrc/canvas-snap.js).
+ * (src/app/wrc/vessel-unrolled.js, src/app/sketch/canvas-snap.js).
  *
  * Checks:
  *  1. The snaps ported from Pdf-Hub behave as there: grid, one-axis lock, line-up within the capture radius
@@ -15,7 +15,7 @@
  *     drawing; position along only enters the end-distance check), and the others are untouched.
  */
 import assert from 'node:assert/strict';
-import { alignTo, nextGridLine, orthoLock, snapMove, snapToGrid, wrapAngle } from '../src/app/wrc/canvas-snap.js';
+import { alignTo, nextGridLine, orthoLock, snapMove, snapToGrid, wrapAngle } from '../src/app/sketch/canvas-snap.js';
 import {
   ANGLE_STEP, buildUnrolledHtml, gridAlong, positionOf, positionText, toModel, toScreen, unrolledLayout,
 } from '../src/app/wrc/vessel-unrolled.js';

@@ -1240,6 +1240,15 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: shared drawing step K1 (decision 21).** The owner asked for one SVG drawing tool for the WRC and LAFEA
+sides, planned with an agent as steps K1 to K11 (docs/SHARED-DRAWING-PLAN.md), with the recommended answers to its
+five decisions. K1: the drawings are frozen by fingerprint, then the drawing pieces and the snapping move, unchanged,
+to `src/app/sketch/`, a folder that imports no engine code. Nothing on screen or in any report changes. The stage A
+roadmap is reworded: one drawing tool, each engine with its own model and file. Details: HANDOVER §3.3zf.
+
+**Checks:** new `scripts/wrc-drawing-freeze-check.mjs` and `scripts/wrc-sketch-kit-source-guard.mjs`; the status
+check.
+
 **2026-12-08: canvas steps S1 and S2, select and edit on the sketch.** On the owner's go-ahead: a click on another
 attachment in the sketch selects it, and a double-click on a dimension opens a number box that writes to the same
 form box, so units, checks, results and saving are as if typed in the form. The printed sketch is unchanged.

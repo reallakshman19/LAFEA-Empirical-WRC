@@ -19,24 +19,13 @@
  * (data-attachment), so a click selects it. The printed report never sets interactive, so its sketch is
  * unchanged.
  *
- * The dimension lines (extension lines, arrowheads, a label that reads upright) are adapted from
- * Pdf-Hub, MIT licence: github.com/reallakshman19/Pdf-Hub, frontend/src/components/annotations/
- * DimensionNode.tsx at commit 74fcb94.
+ * Shared drawing step K1: the drawing pieces (colours, lines, text, dimension lines, the <svg> frame) are in
+ * src/app/sketch/svg-kit.js, so the LAFEA side can draw with the same tool. This file is the WRC side's
+ * adapter: it reads a WRC case and lays out its two views.
  */
+import { FONT, PALETTES, circlePath, dimension, esc, line, r2, svg, text } from '../sketch/svg-kit.js';
 import { hasPad, isRectangular, isTrunnion } from './wrc-calc.js';
 import { roundSig, unitSystem } from './wrc-units.js';
-
-/** Colours: the app's dark theme on screen, black on white in the printed report. */
-const PALETTES = Object.freeze({
-  screen: Object.freeze({
-    line: 'var(--ui-text-soft, #c9d6ea)', hidden: 'var(--ui-muted, #8ea2c0)', fill: 'var(--ui-control-line, #2b4a78)',
-    att: 'var(--ui-accent, #4c8dff)', pad: 'var(--ui-warn, #c99a2e)', dim: 'var(--ui-warn-text, #e0b955)',
-    text: 'var(--ui-text, #dbe5f4)', badge: 'var(--ui-panel, #07101f)',
-  }),
-  print: Object.freeze({
-    line: '#222', hidden: '#777', fill: '#cfd8e6', att: '#2f5fb3', pad: '#b07d10', dim: '#9a1c1c', text: '#111', badge: '#fff',
-  }),
-});
 
 /** Canvas step S2: what each editable dimension is, for screen readers. */
 export const SKETCH_FIELD_NAMES = Object.freeze({
@@ -47,15 +36,11 @@ export const SKETCH_FIELD_NAMES = Object.freeze({
   cylinderLength: 'Cylinder length', attachmentStation: 'Attachment position from one end',
 });
 
-const FONT = 11; // px
 const LEVEL = 18; // px between stacked dimension lines
-const ARROW = 7; // px, arrowhead length
 const DEG = Math.PI / 180;
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 const pos = (v) => Number.isFinite(v) && v > 0;
-const r2 = (v) => Math.round(v * 100) / 100;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const angleOf = (v) => {
   const a = num(v);
   return Number.isFinite(a) ? ((a % 360) + 360) % 360 : 0;
@@ -353,70 +338,10 @@ function angleDimension(cx, cy, r, angle, p, ctx) {
     <g data-dim="${esc(label)}"${editable(ctx, 'attachmentAngle', label)}><text x="${r2(cx + (r - 12) * Math.sin(mid))}" y="${r2(cy - (r - 12) * Math.cos(mid) + 4)}" font-size="${FONT}" fill="${p.dim}" text-anchor="middle">${esc(label)}</text></g>`;
 }
 
-function svg(title, W, H, body, label, view) {
-  return `<svg class="vsketch__view" data-view="${view}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${r2(H)}" width="${W}" height="${r2(H)}" role="img" aria-label="${esc(label)}">
-  <title>${esc(title)}</title>
-  ${body.join('\n  ')}
-  <text x="4" y="${r2(H - 4)}" font-size="${FONT}" fill="currentColor" opacity="0.7">${esc(title)}</text>
-</svg>`;
-}
-
-function line(x1, y1, x2, y2, stroke, width = 1, dash = null) {
-  return `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="${stroke}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-}
-
-function text(x, y, s, p, anchor = 'middle') {
-  return `<text x="${r2(x)}" y="${r2(y)}" font-size="${FONT}" fill="${p.text}" text-anchor="${anchor}">${esc(s)}</text>`;
-}
-
-function circlePath(cx, cy, r) {
-  return `M ${r2(cx - r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx + r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx - r)} ${r2(cy)} Z`;
-}
-
 /** A pad on the outside of the shell in the end section: half-angle `half` (radians) about the top. */
 function padBand(cx, cy, Ri, Ro, half) {
   const a = Math.min(half, Math.PI - 1e-6);
   const large = 2 * a > Math.PI ? 1 : 0;
   const pt = (r, sign) => `${r2(cx + sign * r * Math.sin(a))} ${r2(cy - r * Math.cos(a))}`;
   return `M ${pt(Ri, -1)} A ${r2(Ri)} ${r2(Ri)} 0 ${large} 1 ${pt(Ri, 1)} L ${pt(Ro, 1)} A ${r2(Ro)} ${r2(Ro)} 0 ${large} 0 ${pt(Ro, -1)} Z`;
-}
-
-/**
- * A dimension from (x1, y1) to (x2, y2), horizontal or vertical: extension lines back to the part
- * (`from` is the y they start at for a horizontal one, `fromX` the x for a vertical one; `fromEnd`
- * overrides `from` at the second point), arrowheads at both ends and the label in a badge at the middle,
- * upright. Adapted from Pdf-Hub's DimensionNode (see the file header).
- */
-function dimension(x1, y1, x2, y2, label, p, { from, fromEnd, fromX, edit = '' } = {}) {
-  const parts = [];
-  const vertical = Math.abs(x2 - x1) < 1e-9;
-  if (vertical && fromX !== undefined) {
-    parts.push(line(fromX + 3, y1, x1 + 4, y1, p.dim, 0.8), line(fromX + 3, y2, x2 + 4, y2, p.dim, 0.8));
-  } else if (from !== undefined) {
-    const sign = Math.sign(y1 - from) || -1;
-    parts.push(line(x1, from + sign * 3, x1, y1 + sign * 4, p.dim, 0.8), line(x2, (fromEnd ?? from) + sign * 3, x2, y2 + sign * 4, p.dim, 0.8));
-  }
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  const length = Math.hypot(x2 - x1, y2 - y1);
-  parts.push(line(x1, y1, x2, y2, p.dim, 1));
-  if (length > 2 * ARROW + 2) {
-    const head = (x, y, dir) => {
-      const a = angle + (dir > 0 ? 0 : Math.PI);
-      return `<polygon points="${r2(x)},${r2(y)} ${r2(x + Math.cos(a + 0.45) * ARROW)},${r2(y + Math.sin(a + 0.45) * ARROW)} ${r2(x + Math.cos(a - 0.45) * ARROW)},${r2(y + Math.sin(a - 0.45) * ARROW)}" fill="${p.dim}"/>`;
-    };
-    parts.push(head(x1, y1, 1), head(x2, y2, -1));
-  }
-  // The label reads left to right, or bottom to top on a vertical dimension. When it is wider than a
-  // horizontal dimension, it sits just past the right-hand end instead of over the arrows.
-  let deg = (angle * 180) / Math.PI;
-  if (deg > 90 || deg <= -90) deg += 180;
-  if (vertical) deg = -90;
-  const w = label.length * FONT * 0.58 + 8;
-  const outside = !vertical && w > length - 4;
-  const mx = outside ? Math.max(x1, x2) + w / 2 + 4 : (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  parts.push(`<g transform="translate(${r2(mx)} ${r2(my)}) rotate(${r2(deg)})" data-dim="${esc(label)}"${edit}>
-    <rect x="${r2(-w / 2)}" y="${-(FONT / 2 + 3)}" width="${r2(w)}" height="${FONT + 6}" rx="3" fill="${p.badge}" stroke="${p.dim}" stroke-width="0.8"/>
-    <text x="0" y="${r2(FONT / 2 - 1.5)}" font-size="${FONT}" fill="${p.dim}" text-anchor="middle">${esc(label)}</text></g>`);
-  return parts.join('');
 }

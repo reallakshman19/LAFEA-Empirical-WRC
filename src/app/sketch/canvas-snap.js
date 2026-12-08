@@ -4,6 +4,8 @@
  * A point is { x, y } with x the position along the shell (mm) and y the angle around it (degrees, wrapping
  * at 360°). Nothing here touches the WRC 537 core: it only decides where a dragged attachment lands.
  *
+ * Shared drawing step K1: moved here from src/app/wrc/, unchanged, so the LAFEA side can snap with it too.
+ *
  * Ported from Pdf-Hub, MIT licence: github.com/reallakshman19/Pdf-Hub at commit 74fcb94, as plain JS:
  * - snapToGrid: frontend/src/core/cad-grid/gridMath.ts `snapToOrthogonalGrid`, with a spacing per axis;
  * - orthoLock: frontend/src/core/cad-modeling/draftingMath.ts `applyOrthoConstraint`, the axes weighed in
