@@ -974,6 +974,21 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   a toy adapter; the WRC adapter's units, snapshot and commit. 14 falsifiers on the contract check, 2 more on the
   source guard (the contract is pure and imports no adapter). All killed.
 
+### 3.3zk Modelling tool step C3: shared interaction
+
+- **Why:** the number box, the selecting and the undo keys were the WRC panel's own; the LAFEA plate (K3) and the
+  other adapters need them unchanged. With C3 the core of the spec (C0 to C3) is done. Spec §4 C3.
+- **Files:** `src/app/sketch/interact.js` (`mountSketch`, `valueProblem`, `bindUndoKeys`; DOM, imports nothing).
+  `wrc-panel.js` lost `openSketchEditor`, `commitSketchEditor`, `cancelSketchEditor`, `sketchValueProblem`, its
+  Ctrl+Z handler and `inputsOf`; it now mounts the sketch slot with `wrcVesselAdapter`, binds the shared undo
+  keys, redraws the sketch with `sketchUi.draw(html)` and takes its undo snapshot from the adapter.
+  `wrcVesselAdapter.commit` now returns whether it wrote, so only a changed value is sealed as an undo step.
+- **Behaviour:** unchanged. The refusals are the same messages, now from `adapter.fields` (min 0 on every WRC
+  sketch field; the pad and the cylinder length and position optional). A click on another attachment on the
+  sketch is handled by the sketch and no longer reaches the panel's general click handler (it did the same).
+- **Checks:** `wrc-sketch-interact-check.mjs` (C3-AC2, C3-AC3), 9 falsifiers, all killed. C3-AC1: the sketch,
+  undo, vessel and unrolled e2e pass with no edit to their spec files.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

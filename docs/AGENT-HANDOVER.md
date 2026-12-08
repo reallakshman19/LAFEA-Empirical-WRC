@@ -316,8 +316,11 @@ and scope guard, scene model, adapter contract, shared interaction), then work p
 low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. C0 (the falsifier
 harness, coverage check and scope guard) is done (PR #54, HANDOVER §3.3zh). C1 (the scene model, renderer and
 hit-testing; the WRC sketch drawn through them) is done (PR #55, HANDOVER §3.3zi). C2 (the adapter contract, its
-suite, the registry, and the WRC adapter) is built on `feat/c2-adapter-contract` (HANDOVER §3.3zj). Next, on the
-owner's yes: C3 (shared interaction, out of `wrc-panel.js`).
+suite, the registry, and the WRC adapter) is done (PR #56, HANDOVER §3.3zj). C3 (the sketch's number box, selecting
+and undo keys shared in `src/app/sketch/interact.js`, the panel on the adapter) is built on
+`feat/c3-shared-interaction` (HANDOVER §3.3zk). With C3 the core is ready. Next, on the owner's yes: hand out the
+first low-effort cards (spec §7, order 2: K3, K4, K12, K13, K16, K18), each with the §5 rules on top, and a
+high-effort review of each PR.
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

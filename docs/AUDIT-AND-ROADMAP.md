@@ -1240,6 +1240,12 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: modelling tool step C3, shared interaction; the core is ready.** The sketch's number box, selecting
+and undo keys moved out of the WRC panel into the shared `interact.js`, driven by the adapter: its refusals come
+from the adapter's fields and its writes go through the adapter's one writer. The sketch and undo e2e pass with no
+edit to them. With C0 to C3 done, the cards K3 onwards can be handed to low-effort agents. No result changes.
+Details: HANDOVER §3.3zk.
+
 **2026-12-08: modelling tool step C2, the adapter contract.** Every drawing adapter is now a plain object with
 one shape (scene, fields, value, commit, selected, snapshot), listed by path in a registry and checked against 8
 rules on its fixtures, in SI and US: valid scenes, fields that agree, values that parse, no change to the model,

@@ -252,17 +252,21 @@ The panel does not use it yet: C3 switches the panel's editing, selection and un
   lists a field it never draws; a read-only adapter that has `commit`;
 - C2-AC9: `adapter-contract.js` is pure and imports no adapter (the source guard).
 
-### C3. Shared interaction (from `wrc-panel.js`)
+### C3. Shared interaction (from `wrc-panel.js`) (built; HANDOVER §3.3zk)
 
-- `interact.js` exports `mountSketch(slot, adapter, getModel, { history, announce })`. It moves out of
-  `wrc-panel.js`:
-  - the number box: open, place, clamp, Enter, Esc, Tab and Shift+Tab, focus-out, refusal messages from
-    `adapter.fields`;
-  - selection: click, Enter and Space;
-  - the keys: F2, Ctrl+Z and Ctrl+Y;
-  - focus restoration after a redraw.
-- The WRC panel uses it. The **existing e2e specs pass unchanged** (`wrc-sketch.spec.js`, `wrc-undo.spec.js`):
-  that is the proof.
+- `interact.js` (DOM; the only file in the folder that is not pure; it imports nothing) exports:
+  - `mountSketch(slot, adapter, getModel, { select, selectAttribute, history, unitOf, root, frame })`, which
+    returns `{ draw(html), close() }`. It holds what moved out of `wrc-panel.js`:
+    - the number box: open, place, clamp, Enter, Esc, Tab and Shift+Tab, focus-out. Its value is
+      `adapter.value()`, and the refusal messages come from `adapter.fields` (`valueProblem`: min, max, optional).
+      A kept value goes through `adapter.commit(field, text, root)`, which returns true when it wrote, and then
+      `history.seal()`;
+    - selection: click, Enter and Space on `.vsketch__att`, calling `select(id)`;
+    - F2 and Enter on a dimension;
+    - focus restoration after a redraw (`draw(html)`);
+  - `bindUndoKeys(doc, scope, { undo, redo })`: Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z.
+- The WRC panel uses it. Its undo snapshot is `wrcVesselAdapter.snapshot`. The **existing e2e specs pass
+  unchanged** (`wrc-sketch.spec.js`, `wrc-undo.spec.js`): that is the proof.
 
 **Acceptance:**
 - C3-AC1: all existing sketch and undo e2e pass with no edit to the spec files;
@@ -528,7 +532,7 @@ Every card's "Done when" includes the **common gate**:
 
 | Order | Steps | Who |
 |---|---|---|
-| 1 | C0 → C1 → C2 → C3 | high-effort agent, one PR each |
+| 1 | C0 → C1 → C2 → C3 (done: PRs #54, #55, #56 and the C3 PR) | high-effort agent, one PR each |
 | 2 | K3, K4, K12, K13, K16, K18 | low-effort agents: the plate and the small, well-fenced ones |
 | 3 | K5, K6, K7, K8, K9, K14, K15, K17 | medium effort |
 | 4 | K10, K11 | optional; on the owner's call |
