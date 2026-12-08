@@ -315,8 +315,9 @@ K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the draw
 and scope guard, scene model, adapter contract, shared interaction), then work packages K3–K18 as cards a
 low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. C0 (the falsifier
 harness, coverage check and scope guard) is done (PR #54, HANDOVER §3.3zh). C1 (the scene model, renderer and
-hit-testing; the WRC sketch drawn through them) is built on `feat/c1-scene-model` (HANDOVER §3.3zi). Next, on the
-owner's yes: C2 (the adapter contract).
+hit-testing; the WRC sketch drawn through them) is done (PR #55, HANDOVER §3.3zi). C2 (the adapter contract, its
+suite, the registry, and the WRC adapter) is built on `feat/c2-adapter-contract` (HANDOVER §3.3zj). Next, on the
+owner's yes: C3 (shared interaction, out of `wrc-panel.js`).
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

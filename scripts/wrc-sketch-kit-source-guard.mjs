@@ -5,7 +5,8 @@
  * inputs or results to reach the other (decisions 8 and 13). Checks:
  *  1. every import in src/app/sketch/ is another file in src/app/sketch/ (nothing from wrc/, lafea/,
  *     project/, core/ or npm);
- *  2. svg-kit.js, canvas-snap.js, history.js (step K2), scene.js, render-svg.js and hit.js (step C1) are pure:
+ *  2. svg-kit.js, canvas-snap.js, history.js (step K2), scene.js, render-svg.js, hit.js (step C1) and
+ *     adapter-contract.js (step C2) are pure:
  *     no document, window, localStorage or fetch;
  *  3. the WRC sketch draws with the kit and keeps no copy of it (no own dimension, line, text or svg); since
  *     step C1 it builds scenes and draws them with the shared renderer, so it writes no SVG element itself;
@@ -32,7 +33,7 @@ for (const f of files) {
 }
 
 // 2. The kit and the snapping are pure; so are the scene, its renderer and hit-testing (step C1).
-for (const f of ['svg-kit.js', 'canvas-snap.js', 'history.js', 'scene.js', 'render-svg.js', 'hit.js']) {
+for (const f of ['svg-kit.js', 'canvas-snap.js', 'history.js', 'scene.js', 'render-svg.js', 'hit.js', 'adapter-contract.js']) {
   const src = strip(fs.readFileSync(path.join(DIR, f), 'utf8'));
   assert.doesNotMatch(src, /\b(?:document|window|localStorage|fetch)\b/u, `${f}: no DOM, storage or network`);
 }

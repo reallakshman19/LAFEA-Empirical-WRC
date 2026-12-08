@@ -959,6 +959,21 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   every hook), 14 falsifiers; the freeze check (C1-AC1), 3 new falsifiers; the source guard (C1-AC5: the new
   files are pure, the WRC sketch writes no SVG element), 3 new falsifiers. All killed.
 
+### 3.3zj Modelling tool step C2: the adapter contract
+
+- **Why:** each engine (WRC now, the LAFEA plate from K3, the FE layer from K7, heads from K9) gets its own
+  adapter, written by a low-effort agent; the contract is what makes such an adapter safe to accept. Spec §4 C2.
+- **Files:** `src/app/sketch/adapter-contract.js` (`checkAdapter`, pure), `src/app/sketch/adapters.json` (the
+  registry, paths only), `wrcVesselAdapter` and `WRC_SKETCH_FIELDS` in `src/app/wrc/vessel-sketch.js`,
+  `scripts/wrc-vessel-sketch-fixtures.mjs` (17 fixture models), `scripts/wrc-sketch-adapter-contract-check.mjs`.
+- **The WRC adapter:** model = the vessel. `scene` gives the side or end view in SI or US; `value` is the form's
+  display value (a length in the case's units); `commit` writes the form box `[data-k=field]` and fires `input`
+  (nothing when unchanged); `selected` sets `active`; `snapshot` is the undo snapshot of step K2 (no `active`, no
+  `activeCase`). The panel does not call it yet; C3 does.
+- **Checks:** every registered adapter passes on its fixtures; each of the 8 rules is shown to catch its break on
+  a toy adapter; the WRC adapter's units, snapshot and commit. 14 falsifiers on the contract check, 2 more on the
+  source guard (the contract is pure and imports no adapter). All killed.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

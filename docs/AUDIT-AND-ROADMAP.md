@@ -1240,6 +1240,12 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: modelling tool step C2, the adapter contract.** Every drawing adapter is now a plain object with
+one shape (scene, fields, value, commit, selected, snapshot), listed by path in a registry and checked against 8
+rules on its fixtures, in SI and US: valid scenes, fields that agree, values that parse, no change to the model,
+the same scene twice, read-only means no writer, a snapshot without the selection, a clean printed drawing. The
+WRC sketch has its adapter; the panel moves onto it in C3. No result changes. Details: HANDOVER §3.3zj.
+
 **2026-12-08: modelling tool step C1, the scene model.** The WRC sketch is now built as two scenes (items with
 palette keys, the field each dimension edits, the attachment each other attachment selects) and drawn by a shared
 renderer, byte for byte as before. Hit-testing and the keyboard order work on any scene. The falsifiers showed

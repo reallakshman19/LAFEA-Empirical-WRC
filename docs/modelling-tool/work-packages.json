@@ -79,9 +79,9 @@
       ]
     },
     {
-      "id": "C2", "title": "The adapter contract and its contract suite", "status": "planned", "effort": "HIGH", "dependsOn": ["C1"],
-      "allow": ["src/app/sketch/adapter-contract.js", "src/app/sketch/adapters.json", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-adapter-contract-*.mjs"], "deny": [],
-      "checks": ["scripts/wrc-sketch-adapter-contract-check.mjs"],
+      "id": "C2", "title": "The adapter contract and its contract suite", "status": "built", "effort": "HIGH", "dependsOn": ["C1"],
+      "allow": ["src/app/sketch/adapter-contract.js", "src/app/sketch/adapters.json", "src/app/wrc/vessel-sketch.js", "scripts/wrc-sketch-adapter-contract-*.mjs", "scripts/wrc-vessel-sketch-fixtures.mjs", "scripts/wrc-sketch-kit-source-guard*.mjs"], "deny": [],
+      "checks": ["scripts/wrc-sketch-adapter-contract-check.mjs", "scripts/wrc-sketch-kit-source-guard.mjs"],
       "e2e": [],
       "criteria": [
         { "id": "C2-AC1", "text": "The scene passes validateScene", "falsifiable": true },
@@ -91,7 +91,8 @@
         { "id": "C2-AC5", "text": "scene() is deterministic", "falsifiable": true },
         { "id": "C2-AC6", "text": "A read-only adapter has no commit, no move, no field items", "falsifiable": true },
         { "id": "C2-AC7", "text": "snapshot() ignores the selection", "falsifiable": true },
-        { "id": "C2-AC8", "text": "Print theme: no field, no select, no CSS variables", "falsifiable": true }
+        { "id": "C2-AC8", "text": "Print theme: no field, no select, no CSS variables", "falsifiable": true },
+        { "id": "C2-AC9", "text": "adapter-contract.js is pure and imports no adapter (the registry is paths only)", "falsifiable": true }
       ]
     },
     {
