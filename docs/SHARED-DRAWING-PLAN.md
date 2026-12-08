@@ -204,7 +204,7 @@ The falsifiers already found two weak spots, now fixed:
 **Tests:** `scripts/wrc-sketch-scene-check.mjs`, the freeze check and the source guard, each with its
 falsifiers (14, 5 and 7).
 
-### C2. The adapter contract and its contract suite
+### C2. The adapter contract and its contract suite (built; HANDOVER §3.3zj)
 
 An adapter is a plain object:
 
@@ -213,35 +213,44 @@ An adapter is a plain object:
   id: 'wrc-vessel',                       // unique
   views: ['side', 'end'],                 // the drawings it makes
   readOnly: false,                        // true for the FE layer: then there is no commit and no move
-  scene(model, view, options) → Scene,    // pure; options: { theme, units, others, interactive }
+  scene(model, view, { units }) → Scene | null,  // pure; null when there is nothing to draw yet
   fields: { [field]: { name, kind: 'length' | 'angle' | 'count' | 'choice', optional, min, max, choices } },
   value(model, field, units) → string,    // what the number box shows, in display units
   commit(field, text) → void,             // the ONLY writer: the engine's form box + input (INV-3)
-  select(selectId) → void,                // optional
+  selected(model, selectId) → model,      // pure: the same inputs with another thing selected
   move(selectId, x, y) → void,            // optional; K6
   snapshot(model) → string,               // the inputs for undo: no selection, no view state
 }
 ```
 
-`src/app/sketch/adapter-contract.js` exports `checkAdapter(adapter, fixtures)`. It is pure, and it runs these
-checks on every fixture model, in every view, in SI and US:
+`src/app/sketch/adapter-contract.js` exports `checkAdapter(adapter, fixtures)`. It is pure, returns the problems
+as sentences, and runs these checks on every fixture model (`{ name, model }`), in every view, in SI and US:
 1. the scene passes `validateScene`;
-2. every `field` in the scene is in `adapter.fields`, and every field the adapter lists appears in at least one
-   fixture;
-3. `value(model, field)` parses as a number in the display units, or is empty only when the field is optional;
-4. `scene()` does not change the model (deep-equal before and after);
-5. `scene()` is deterministic (two calls give the same string);
-6. a read-only adapter has no `commit` and no `move`, and its scene has no `field` or `move` items;
-7. `snapshot()` ignores selection: two models that differ only in the selection give the same snapshot;
-8. print theme: no `field`, no `select`, no CSS variables in the output.
+2. every `field` (and `move` field) in the scene is in `adapter.fields`, and every field the adapter lists appears
+   in at least one fixture; each field has a name and a known kind;
+3. `value(model, field)` is text that parses as a number, or is empty only when the field is optional;
+4. `scene()` does not change the model (the same JSON before and after);
+5. `scene()` is deterministic (two calls give the same scene and the same SVG);
+6. a read-only adapter has no `commit` and no `move`, and its scene has no `field` or `move` items; any other
+   adapter has `commit`;
+7. `snapshot()` ignores selection: selecting anything the scene can select (`selected(model, id)`) leaves the
+   snapshot the same;
+8. print theme: no `field`, no select hook, no CSS variables in the output.
 
-`scripts/wrc-sketch-adapter-contract-check.mjs` runs `checkAdapter` on every registered adapter (the list is in
-`src/app/sketch/adapters.json`, paths only, so the folder still imports no engine). A new adapter is done only
-when this check passes for it.
+`src/app/sketch/adapters.json` lists every adapter by path: `{ id, module, export, fixtures }`, so the folder
+still imports no engine. The fixtures file (`scripts/<adapter>-fixtures.mjs`, exporting `FIXTURES`) covers every
+field the adapter lists. `scripts/wrc-sketch-adapter-contract-check.mjs` runs `checkAdapter` on every registered
+adapter. A new adapter is done only when this check passes for it.
+
+The WRC adapter is `wrcVesselAdapter` in `vessel-sketch.js`. Its model is the vessel (`{ shell, attachments,
+active }`); its fixtures are `scripts/wrc-vessel-sketch-fixtures.mjs` (every example, each attachment selected in
+turn, and edges: a corrosion allowance, a lug with a pad, an attachment on the shell's face, no name, no length).
+The panel does not use it yet: C3 switches the panel's editing, selection and undo snapshot to it.
 
 **Acceptance:**
 - C2-AC1…C2-AC8: each rule above, each with a falsifier, for example: an adapter that mutates its model; one that
-  lists a field it never draws; a read-only adapter that has `commit`.
+  lists a field it never draws; a read-only adapter that has `commit`;
+- C2-AC9: `adapter-contract.js` is pure and imports no adapter (the source guard).
 
 ### C3. Shared interaction (from `wrc-panel.js`)
 

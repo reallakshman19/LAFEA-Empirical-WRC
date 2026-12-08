@@ -26,11 +26,15 @@
  * Modelling tool step C1: each view is a scene (src/app/sketch/scene.js): items with palette keys, not colours,
  * and with the field each dimension edits and the attachment each other attachment selects. The shared renderer
  * (render-svg.js) draws it for the theme, byte for byte as before (scripts/wrc-drawing-freeze-check.mjs).
+ *
+ * Modelling tool step C2: `wrcVesselAdapter` (at the end) is the WRC side's adapter, in the shape every adapter
+ * has (src/app/sketch/adapter-contract.js); scripts/wrc-sketch-adapter-contract-check.mjs holds it to the contract.
  */
 import { FONT, circlePath, esc, r2 } from '../sketch/svg-kit.js';
 import { renderScene } from '../sketch/render-svg.js';
+import { caseFor } from './vessel-model.js';
 import { hasPad, isRectangular, isTrunnion } from './wrc-calc.js';
-import { roundSig, unitSystem } from './wrc-units.js';
+import { convertCaseUnits, roundSig, toDisplay, unitSystem } from './wrc-units.js';
 
 /** Canvas step S2: what each editable dimension is, for screen readers. */
 export const SKETCH_FIELD_NAMES = Object.freeze({
@@ -362,3 +366,63 @@ function padBand(cx, cy, Ri, Ro, half) {
   const pt = (r, sign) => `${r2(cx + sign * r * Math.sin(a))} ${r2(cy - r * Math.cos(a))}`;
   return `M ${pt(Ri, -1)} A ${r2(Ri)} ${r2(Ri)} 0 ${large} 1 ${pt(Ri, 1)} L ${pt(Ro, 1)} A ${r2(Ro)} ${r2(Ro)} 0 ${large} 0 ${pt(Ro, -1)} Z`;
 }
+
+/**
+ * Modelling tool step C2: what each editable dimension is. Lengths are stored in mm and shown in the case's units;
+ * the angle is in degrees. None may be negative (min 0), as in the form; the pad and the cylinder length and
+ * position may be blank.
+ */
+const OPTIONAL = new Set(['padOutsideDiameter', 'padLength', 'padWidth', 'cylinderLength', 'attachmentStation']);
+export const WRC_SKETCH_FIELDS = Object.freeze(Object.fromEntries(Object.entries(SKETCH_FIELD_NAMES).map(([field, name]) => [field, Object.freeze({
+  name, kind: field === 'attachmentAngle' ? 'angle' : 'length', min: 0, ...(OPTIONAL.has(field) ? { optional: true } : {}),
+})])));
+
+/** The selected attachment and the others, each as a case in `units` (the vessel's own when not given). */
+function casesIn(vessel, units) {
+  return vessel.attachments.map((_, i) => (units ? convertCaseUnits(caseFor(vessel, i), units) : caseFor(vessel, i)));
+}
+
+/**
+ * Modelling tool step C2: the WRC adapter. Its model is the vessel ({ shell, attachments, active }); a click on
+ * another attachment selects it (select = its index). commit writes the form box of the field and fires its input
+ * event, so the form's units, checks, saving and undo all apply (INV-3).
+ */
+export const wrcVesselAdapter = Object.freeze({
+  id: 'wrc-vessel',
+  views: Object.freeze(['side', 'end']),
+  readOnly: false,
+  fields: WRC_SKETCH_FIELDS,
+  scene(vessel, view, { units } = {}) {
+    const cases = casesIn(vessel, units);
+    const otherIndexes = cases.map((_, k) => k).filter((k) => k !== vessel.active);
+    const scenes = vesselSketchScenes(cases[vessel.active], { others: otherIndexes.map((k) => cases[k]), otherIndexes });
+    return scenes ? scenes[view] ?? null : null;
+  },
+  value(vessel, field, units) {
+    const c = casesIn(vessel, units)[vessel.active];
+    const stored = c[field];
+    if (stored === '' || stored === null || stored === undefined) return '';
+    const shown = WRC_SKETCH_FIELDS[field]?.kind === 'length' ? toDisplay('length', stored, unitSystem(c)) : Number(stored);
+    return Number.isFinite(Number(shown)) ? String(shown) : '';
+  },
+  commit(field, text, root = globalThis.document) {
+    const box = root?.querySelector?.(`[data-k="${field}"]`);
+    if (!box || box.value === text) return;
+    box.value = text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  },
+  selected(vessel, index) {
+    return Number.isInteger(index) && index >= 0 && index < vessel.attachments.length ? { ...vessel, active: index } : vessel;
+  },
+  /** The inputs for undo (step K2): the shell and the attachments, without which attachment or load case is selected. */
+  snapshot(vessel) {
+    return JSON.stringify({
+      shell: vessel.shell,
+      attachments: vessel.attachments.map((a) => {
+        const copy = { ...a };
+        delete copy.activeCase;
+        return copy;
+      }),
+    });
+  },
+});

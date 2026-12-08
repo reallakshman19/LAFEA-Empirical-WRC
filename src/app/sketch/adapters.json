@@ -1,0 +1,11 @@
+{
+  "about": "Every drawing adapter, by path only, so src/app/sketch/ still imports no engine. scripts/wrc-sketch-adapter-contract-check.mjs holds each to the contract (adapter-contract.js) on its fixtures. A new adapter is done only when that check passes for it.",
+  "adapters": [
+    {
+      "id": "wrc-vessel",
+      "module": "src/app/wrc/vessel-sketch.js",
+      "export": "wrcVesselAdapter",
+      "fixtures": "scripts/wrc-vessel-sketch-fixtures.mjs"
+    }
+  ]
+}

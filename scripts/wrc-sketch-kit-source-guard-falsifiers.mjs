@@ -35,6 +35,14 @@ export const FALSIFIERS = [
     name: 'the WRC sketch stops using the shared renderer', covers: ['C1-AC5'],
     mutations: [{ file: 'src/app/wrc/vessel-sketch.js', find: "import { renderScene } from '../sketch/render-svg.js';", replace: "const renderScene = (s) => s.title;" }],
   },
+  {
+    name: 'the adapter contract imports an adapter', covers: ['C2-AC9'],
+    mutations: [{ file: 'src/app/sketch/adapter-contract.js', find: "import { renderScene } from './render-svg.js';", replace: "import { renderScene } from './render-svg.js';\nimport { wrcVesselAdapter } from '../wrc/vessel-sketch.js';" }],
+  },
+  {
+    name: 'the adapter contract reads the page', covers: ['C2-AC9'],
+    mutations: [{ file: 'src/app/sketch/adapter-contract.js', find: "const json = (v) => JSON.stringify(v);", replace: "const json = (v) => JSON.stringify(v) + (globalThis.document ? '' : '');" }],
+  },
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
