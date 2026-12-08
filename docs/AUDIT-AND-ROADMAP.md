@@ -1240,6 +1240,14 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-08: shared drawing step K2, undo and redo.** On the owner's go-ahead: Undo and Redo (buttons, Ctrl+Z, Ctrl+Y)
+for every change to the WRC inputs: typing (one box is one step), the sketch, a drag, adding or deleting, the
+units, an example or a file. Selecting is not a change, and the steps are not saved (the owner's answers 3). Going
+back takes the same path as opening a file. Nothing in the calculator, FE or the drawings changes. The undo stack
+is `src/app/sketch/history.js`, engine-free, for the LAFEA side too. Details: HANDOVER §3.3zg.
+
+**Checks:** new `scripts/wrc-sketch-history-check.mjs` and `e2e/wrc-undo.spec.js`; the source guard; the status check.
+
 **2026-12-08: shared drawing step K1 (decision 21).** The owner asked for one SVG drawing tool for the WRC and LAFEA
 sides, planned with an agent as steps K1 to K11 (docs/SHARED-DRAWING-PLAN.md), with the recommended answers to its
 five decisions. K1: the drawings are frozen by fingerprint, then the drawing pieces and the snapping move, unchanged,

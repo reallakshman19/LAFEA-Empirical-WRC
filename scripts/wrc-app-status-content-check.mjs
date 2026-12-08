@@ -37,6 +37,7 @@ assert.match(canvas.text, /A3: attachments are moved on an unrolled view/u, 'the
 assert.match(canvas.text, /S1 and S2: sizes can also be changed on the sketch\. Double-click a dimension/u, 'steps S1 and S2: sizes on the sketch');
 assert.match(canvas.text, /it goes into the same form box, with the same units and checks/u, 'the sketch edits the form, nothing else');
 assert.match(canvas.text, /Loads are still typed in the form/u, 'and does not claim more than sizes');
+assert.match(canvas.text, /Step K2: Undo and Redo \(Ctrl\+Z, Ctrl\+Y\) for every change to the inputs.*selecting is not a change\. The steps are kept for this visit only\./u, 'step K2: undo and redo, inputs only, not saved');
 assert.match(canvas.text, /A6: a 3-D preview of the vessel, view only/u, 'the 3-D preview is done and only a view');
 assert.match(canvas.text, /A4: warnings on the layout/u, 'A4 is done');
 assert.match(canvas.text, /2\.5·√\(Rm·T\)[^.]*amber\. The spacing rule is the app's \(WRC 537 has none\); it is a warning only/u,

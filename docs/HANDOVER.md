@@ -893,6 +893,31 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   are replaced; it says one drawing tool for both, each with its own model and file, and the forms stay. Decision 21
   is recorded. `scripts/wrc-app-status-content-check.mjs` asserts both.
 
+### 3.3zg Shared drawing step K2: undo and redo (decision 21)
+
+- **What:** "Undo" and "Redo" in the WRC bar, and Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z), for every change to the
+  vessel's inputs. Selecting an attachment or a load case is not a change (the owner's answer 3). Not saved.
+- **The stack, `src/app/sketch/history.js`:** `createHistory(initial, { limit = 100 })` with `record(snapshot, key)`,
+  `seal()`, `replace(snapshot)`, `undo()`, `redo()`, `canUndo`, `canRedo`. Snapshots are opaque strings, so it is
+  engine-free (the source guard holds it to no imports and no DOM). Steps with the same key one after another are
+  one step; `seal()` ends the run; a run that ends where it started is no step; the same snapshot is no step.
+- **In `wrc-panel.js`:** `render()` ends with `recordStep()`: the snapshot is `inputsOf(vessel)` (shell and
+  attachments as JSON, without `active` and each attachment's `activeCase`). The key of the edit being drawn
+  (`editKey`) is set by the `input` listener (`input <attachment> <case> <the box's data-*>`) and by `moveTo` while
+  dragging (`drag <attachment>`); every other render has none, so it is a step of its own. `change` (leaving a box),
+  a value committed on the sketch, and the end of a drag call `seal()`. A drag cancelled with Esc records the start
+  under the drag key, so it leaves no step. The first render starts the stack, so loading the page is not a step.
+- **Going back, `restoreStep`:** the snapshot replaces the vessel and goes through `writeForm()` and `render()`,
+  as opening a file does, so the results and any FE answer are looked up for the inputs shown (`feRunKey`). The
+  selected attachment and load case stay where they still exist. While it draws, `restoring` makes `recordStep`
+  call `replace()`, so the read-back is the present and nothing to redo is lost.
+- **Keys:** a listener on the document handles Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z when the panel is shown and the
+  focus is in it or on the page itself, not in a text box (a box keeps its own undo while typing).
+- **Checks:** `scripts/wrc-sketch-history-check.mjs` (the stack: order, redo dropped by a new step, same snapshot,
+  runs and `seal`, a run back to its start, `replace`, the limit); `e2e/wrc-undo.spec.js` (typing as one step,
+  a sketch value, adding an attachment and selecting not being a step, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, a new edit
+  dropping redo, an example, the units, a drag as one step, a drag put back with Esc as none); the status check.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

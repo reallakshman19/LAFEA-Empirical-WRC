@@ -12,6 +12,7 @@ import { buildVesselReportHtml } from './vessel-report.js';
 import { SKETCH_FIELD_NAMES, buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
+import { createHistory } from '../sketch/history.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
@@ -155,6 +156,11 @@ export function mountWrcCalculator(host) {
   let vfeOnly = false;
   let feMapOn = false; // Phase 7.2: the shell-FE field drawn next to the estimate
   let lastFe = null; // …as last drawn: { fields, cases }, for the probe
+  // Shared drawing step K2: undo and redo of the inputs (not of which attachment or load case is selected).
+  // Started at the first drawing; not saved, so a reload starts a new one.
+  let history = null;
+  let editKey = null; // the edit being drawn: steps with the same key, one after another, are one step
+  let restoring = false; // an undo or redo being drawn: it is not a new step
 
   host.classList.add('wrc');
   host.innerHTML = `
@@ -180,6 +186,8 @@ export function mountWrcCalculator(host) {
       </select>
       <span class="ui-sr-only" id="wrc-help-example">Replaces the whole vessel with a worked case. The units you chose are kept.</span>
       <span class="wrc__spacer"></span>
+      <button type="button" data-act="undo" title="Undo the last change (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>Undo</button>
+      <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
       <button type="button" data-act="open">Open file…</button>
       <button type="button" data-act="save">Save file</button>
       <button type="button" data-act="print">Print report</button>
@@ -572,7 +580,47 @@ export function mountWrcCalculator(host) {
     renderSummary(result.ok ? tierClass : 'bad');
     restoreCaseFocus(savedFocus);
     saveVessel(vessel);
+    recordStep();
   }
+
+  /** Shared drawing step K2: the inputs as drawn become a step (one run of typing in a box is one step). */
+  function recordStep() {
+    const snapshot = inputsOf(vessel);
+    if (!history) history = createHistory(snapshot);
+    else if (restoring) history.replace(snapshot);
+    else history.record(snapshot, editKey);
+    editKey = null;
+    $('[data-act="undo"]').disabled = !history.canUndo;
+    $('[data-act="redo"]').disabled = !history.canRedo;
+  }
+  /**
+   * Back to a step: the same path as opening a file (the vessel replaced, the form written, everything drawn),
+   * so the results and any FE answer are those of the inputs shown. The selected attachment and load case stay
+   * where they are when they still exist.
+   */
+  function restoreStep(snapshot, done) {
+    if (snapshot === null) return;
+    const next = JSON.parse(snapshot);
+    const n = next.attachments.length;
+    const same = n === vessel.attachments.length;
+    next.attachments = next.attachments.map((a, i) => {
+      const was = same ? vessel.attachments[i].activeCase : 0;
+      return { ...a, activeCase: Number.isInteger(was) && was < a.loadCases.length ? was : 0 };
+    });
+    next.active = Math.min(vessel.active, n - 1);
+    restoring = true;
+    try {
+      vessel = next;
+      state = caseFor(vessel);
+      writeForm();
+      render();
+    } finally {
+      restoring = false;
+    }
+    announce(`${done}. ${state.attachmentName} selected.`);
+  }
+  const undoStep = () => { if (history?.canUndo) restoreStep(history.undo(), 'Undone'); };
+  const redoStep = () => { if (history?.canRedo) restoreStep(history.redo(), 'Redone'); };
 
   /** The other attachments as cases, for the sketch and the report. */
   const otherCases = () => vessel.attachments.map((_, i) => i).filter((i) => i !== vessel.active).map((i) => caseFor(vessel, i));
@@ -1070,11 +1118,13 @@ export function mountWrcCalculator(host) {
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
     state = readForm();
     if (event.target.matches('[data-casename]')) renderCaseTabs();
+    editKey = `input ${vessel.active} ${state.activeCase} ${Object.entries(event.target.dataset).map(([k, v]) => `${k}=${v}`).join(' ')}`;
     render();
   });
   // 'input' has already drawn the result; a 'change' on leaving a box that changes nothing must not draw it
   // again, or the case button the keyboard focus is moving to is replaced under it.
   host.addEventListener('change', (event) => {
+    history?.seal(); // leaving a box ends its run of typing: the next edit is a step of its own
     // Canvas A5: this load case in WRC or global axes. Switching keeps the physical loads.
     if (event.target.matches('[data-act="loadAxes"]')) {
       state = readForm();
@@ -1129,6 +1179,8 @@ export function mountWrcCalculator(host) {
       $(`.wrc__atts [data-attachment="${vessel.active}"]`)?.focus();
       return;
     }
+    if (act === 'undo') { undoStep(); return; }
+    if (act === 'redo') { redoStep(); return; }
     if (act === 'runFe') { runFe(); return; }
     if (act === 'runVesselFe') { runVesselFe(); return; }
     if (act === 'cancelVesselFe') { feQueue.cancel(); return; }
@@ -1250,6 +1302,7 @@ export function mountWrcCalculator(host) {
     if (formBox.value !== open.input.value) {
       formBox.value = open.input.value;
       formBox.dispatchEvent(new Event('input', { bubbles: true }));
+      history?.seal(); // each value typed on the sketch is a step of its own
     }
     // The sketch has been redrawn: find the same dimension, or the next one, in the new drawing.
     const next = step && here >= 0 ? order[here + step] : null;
@@ -1316,6 +1369,7 @@ export function mountWrcCalculator(host) {
   /** The selected attachment's position along and around set, the two form boxes with it, and all redrawn. */
   function moveTo(x, y) {
     state = { ...state, attachmentStation: x, attachmentAngle: y };
+    if (drag) editKey = `drag ${vessel.active}`; // a whole drag is one step
     for (const key of ['attachmentStation', 'attachmentAngle']) $(`[data-k="${key}"]`).value = shown(key, U());
     render();
   }
@@ -1398,8 +1452,9 @@ export function mountWrcCalculator(host) {
     drag = null;
     if (unrolled.hasPointerCapture?.(d.pointerId)) unrolled.releasePointerCapture(d.pointerId);
     if (!d.moved) { render(); return; }
-    if (cancel) moveTo(d.start.station, d.start.angle);
-    else render();
+    // A drag put back ends where it started, so it leaves no step.
+    if (cancel) { editKey = `drag ${vessel.active}`; moveTo(d.start.station, d.start.angle); } else render();
+    history?.seal();
     announce(cancel ? `Move cancelled. ${positionText(layoutNow(), state)}` : `Moved. ${positionText(layoutNow(), state)}`);
   }
   unrolled.addEventListener('pointerup', (event) => { if (drag && event.pointerId === drag.pointerId) endDrag(false); });
@@ -1429,6 +1484,19 @@ export function mountWrcCalculator(host) {
     // Up and down change the angle only: an attachment with no position along yet keeps none.
     moveTo(axis === 'x' || at.placed ? x : state.attachmentStation, y);
     announce(positionText(layoutNow(), state));
+  });
+
+  // Shared drawing step K2: Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes, anywhere in this panel or on the
+  // page around it while the panel is shown. In a box being typed in, the box's own undo works as usual.
+  const typing = (el) => el?.matches?.('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]');
+  doc.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    if (typing(event.target) || !host.isConnected || !host.getClientRects().length) return;
+    if (!(host.contains(event.target) || event.target === doc.body || event.target === doc.documentElement)) return;
+    event.preventDefault();
+    if (key === 'y' || event.shiftKey) redoStep(); else undoStep();
   });
 
   $('[data-role="vessel-fe"]').addEventListener('toggle', () => renderVesselFe());
@@ -1579,5 +1647,16 @@ function loadSavedVessel() {
     const raw = globalThis.localStorage?.getItem(VESSEL_KEY);
     return raw ? normalizeVessel(JSON.parse(raw)) : null;
   } catch { return null; }
+}
+/** Shared drawing step K2: the vessel's inputs for undo, without which attachment or load case is selected. */
+function inputsOf(v) {
+  return JSON.stringify({
+    shell: v.shell,
+    attachments: v.attachments.map((a) => {
+      const copy = { ...a };
+      delete copy.activeCase;
+      return copy;
+    }),
+  });
 }
 function saveVessel(v) { try { globalThis.localStorage?.setItem(VESSEL_KEY, JSON.stringify(v)); } catch { /* storage optional */ } }
