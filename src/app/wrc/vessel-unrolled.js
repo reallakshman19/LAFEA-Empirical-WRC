@@ -9,7 +9,7 @@
  * stretched, and the caption says by how much.
  *
  * The view only draws. Moving an attachment changes its position along and angle around, the same two
- * inputs as in the form; the WRC 537 core is not touched. Snapping is in canvas-snap.js.
+ * inputs as in the form; the WRC 537 core is not touched. Snapping is in src/app/sketch/canvas-snap.js.
  *
  * Lengths are in mm, shown in the case's units (wrc-units.js); angles in degrees.
  */

@@ -199,6 +199,11 @@ assert.ok(DECISIONS_MADE.length > 0 && DECISIONS_MADE.every((d) => /^\d{4}-\d{2}
 // The owner's first production scope: cylindrical shells with nozzles, trunnions and lugs.
 const stageA = ROADMAP.find((s) => s.id === 'A').items.join(' ');
 for (const word of ['Cylindrical shell', 'nozzles', 'trunnions', 'lugs']) assert.ok(stageA.includes(word), `stage A must cover ${word}`);
+// Shared drawing step K1 (decision 21): one drawing tool, two models; the forms stay.
+assert.match(stageA, /One drawing tool for both the empirical solver and LAFEA .*each keeps its own model and its own file \(decisions 8 and 13\)/u, 'stage A: one tool, own models');
+assert.doesNotMatch(stageA, /One saved model format read by both/u, 'stage A no longer promises a shared saved model');
+assert.match(ROADMAP.find((s) => s.id === 'A').note, /The WRC form and the plate form stay/u, 'stage A: the forms stay');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-08: the shared drawing tool \(decision 21\).*never saved; each engine keeps its own model and file \(decisions 8 and 13\)\. The FE model is drawn read-only from the WRC case\./u.test(d)), 'decision 21 recorded');
 
 // Facts the page states, against their sources.
 const ki01 = KNOWN_ISSUES.find((i) => i.id === 'KI-01');

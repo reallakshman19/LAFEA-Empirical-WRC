@@ -871,6 +871,28 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   third test (Enter, Esc, Tab, refused values, an emptied optional input, US units, a click elsewhere, selecting
   by click and by keyboard, the angle).
 
+### 3.3zf Shared drawing step K1: the drawing pieces move to `src/app/sketch/` (decision 21)
+
+- **Why:** the owner's plan for one drawing tool used by both the WRC and LAFEA sides
+  ([SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md), steps K1 to K11). K1 changes nothing on screen.
+- **Frozen first:** `scripts/wrc-drawing-freeze-check.mjs` holds fingerprints (SHA-256, 16 hex) of every example's
+  side view and end section (on screen, printed, and with the S1/S2 editing hooks; SI and US), its unrolled shell,
+  and every `<svg>` in its whole-vessel report (fixed date). They were taken on main (e83fa9d) before anything moved,
+  and they still match after. A change to `ARROW` was tried and caught. A later step that changes a drawing on
+  purpose updates the fingerprints and says why.
+- **Moved, unchanged:** from `vessel-sketch.js` to `src/app/sketch/svg-kit.js`: `PALETTES`, `FONT`, `ARROW`, `r2`,
+  `esc`, `svg`, `line`, `text`, `circlePath`, `dimension` (with the Pdf-Hub attribution). `src/app/wrc/canvas-snap.js`
+  moved to `src/app/sketch/canvas-snap.js` (`git mv`); `wrc-panel.js` and `scripts/wrc-unrolled-check.mjs` import it
+  from there. `vessel-sketch.js` keeps the WRC layout: `sketchGeometry`, the two views, `editable`, `selectable`,
+  `padBand`, `angleDimension`, `SKETCH_FIELD_NAMES`.
+- **Guard:** `scripts/wrc-sketch-kit-source-guard.mjs`: every import in `src/app/sketch/` is another file there (no
+  `wrc/`, `lafea/`, `project/`, `core/` or npm); `svg-kit.js` and `canvas-snap.js` use no DOM, storage or network;
+  `vessel-sketch.js` has no own copy of the kit; nothing imports the old snapping path. An engine import was tried
+  and caught.
+- **Status page:** stage A of the roadmap no longer says "one saved model format read by both" or that the forms
+  are replaced; it says one drawing tool for both, each with its own model and file, and the forms stay. Decision 21
+  is recorded. `scripts/wrc-app-status-content-check.mjs` asserts both.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -11,7 +11,7 @@ import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselReportHtml } from './vessel-report.js';
 import { SKETCH_FIELD_NAMES, buildVesselSketchHtml } from './vessel-sketch.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
-import { nextGridLine, snapMove, wrapAngle } from './canvas-snap.js';
+import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {

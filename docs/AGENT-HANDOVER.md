@@ -63,7 +63,8 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/wrc-units.js` | SI ⇄ US conversion. **Internal units are always mm, N, N·mm and MPa**; only display converts. |
 | `src/app/wrc/wrc-report.js` | The per-attachment HTML report (`attachmentReportParts`, `reportDocument`, `REPORT_STYLE`). |
 | `src/app/wrc/vessel-model.js` | The vessel model: shell keys, attachments, `caseFor(vessel, i)`, `normalizeCase`, `EXAMPLE_VESSELS`. |
-| `src/app/wrc/vessel-sketch.js`, `vessel-unrolled.js`, `canvas-snap.js` | Side view and end section; the unrolled shell (drag, keyboard, snapping). |
+| `src/app/wrc/vessel-sketch.js`, `vessel-unrolled.js` | Side view and end section (the WRC adapter); the unrolled shell (drag, keyboard). |
+| `src/app/sketch/svg-kit.js`, `canvas-snap.js` | Shared drawing step K1 (decision 21): the drawing pieces and the snapping, used by both sides. No engine imports (`wrc-sketch-kit-source-guard.mjs`). |
 | `src/app/wrc/vessel-3d.js`, `software-3d.js` | The 3-D preview: a software renderer with no WebGL dependency, lazy-loaded. |
 | `src/app/wrc/vessel-checks.js` | A4 warnings: `checkVessel`, `vesselChecks(cases, batches)` (refusals, spacing < 2.5·√(Rm·T)), `vesselMessages`. |
 | `src/app/wrc/vessel-axes.js` | A5 global axes ⇄ WRC loads per attachment angle (`frameAt`, `toWrcLoads`, `toGlobalLoads`). |
@@ -299,10 +300,13 @@ done (PR #46, HANDOVER §3.3za). E4, allowables by load type (decision 19), is
 done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted point (decision 20), is done
 (PR #48, HANDOVER §3.3zc). The sphere benchmark request is done (PR #49, HANDOVER §3.3zd).
 
-**Canvas, sketch editing (owner's plan of 2026-12-08, six steps):** S1 select an attachment on the sketch and S2 edit a
-dimension by double-click are built on `feat/sketch-edit-dimensions` (HANDOVER §3.3ze). Proposed next, each on the
-owner's yes: S3 undo and redo for every vessel edit; S4 the sketch and the form highlight each other; S5 each
-attachment's result on the sketch; S6 a sketch for spheres and heads.
+**Canvas, sketch editing:** S1 select an attachment on the sketch and S2 edit a dimension by double-click are done
+(PR #50, HANDOVER §3.3ze).
+
+**One drawing tool for WRC and LAFEA (decision 21, [SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md)):** steps K1 to
+K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the drawings, move the drawing pieces to
+`src/app/sketch/`) is built on `feat/k1-sketch-kit` (HANDOVER §3.3zf). Next: K2 undo and redo, then K3 the plate
+sketch.
 
 **Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
 1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);

@@ -129,7 +129,9 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   - each view is named for screen readers, and "Sketch" folds it away.
 
   The sketch only reads the case, so the results are the same with or without it. Its dimension lines are
-  adapted from Pdf-Hub (MIT).
+  adapted from Pdf-Hub (MIT). They are drawn with the shared drawing pieces in `src/app/sketch/`, which the LAFEA
+  side will use too (decision 21, [docs/SHARED-DRAWING-PLAN.md](docs/SHARED-DRAWING-PLAN.md)); that folder holds no
+  engine code.
 
   **Editing on the sketch** (canvas steps S1 and S2):
   - double-click a dimension, or focus it with Tab and press Enter: a number box opens on it, in the case's
@@ -153,7 +155,7 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   - each attachment is checked on its own, exactly as a single case: WRC 537 does not cover two attachments
     close together. The position around the shell is used for the drawing only;
   - the report is for the selected attachment, says which one it is, and its sketch shows the whole shell.
-- **Layout: the shell unrolled** (canvas step A3, `src/app/wrc/vessel-unrolled.js`, `canvas-snap.js`), folded
+- **Layout: the shell unrolled** (canvas step A3, `src/app/wrc/vessel-unrolled.js`, `src/app/sketch/canvas-snap.js`), folded
   under the sketch until opened: the outside of the shell cut along the top and laid flat, position along left
   to right and angle around top to bottom:
   - every attachment and pad at its true size; one that crosses the 0°/360° cut shows at both edges. A long
