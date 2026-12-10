@@ -278,6 +278,11 @@ After C3, the core is ready and the work packages below can be handed out.
 
 ## 5. Rules for a low-effort agent (put this at the top of every handoff)
 
+> **2026-12-10, after C3:** the first six cards (K3, K4, K12, K13, K16, K18) have a step-by-step plan that matches
+> the built core, with the rules below made concrete, the order in four waves, and the review:
+> [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md). Hand a low-effort agent that file and its
+> card. Its §6 lists what changed from the cards below; the cards below have been corrected to match.
+
 1. **Read** the card, `docs/AGENT-HANDOVER.md` §3–§5, and this spec's §2.
 2. **Change only** the files in the card's `allow` list. Run `node scripts/wp-scope.mjs <id>` before you commit.
 3. **Never edit** these to make a check pass:
@@ -328,14 +333,15 @@ Every card's "Done when" includes the **common gate**:
 - **Deny:** `src/app/lafea/lafea-plate.js`, `src/core/**`, `src/app/wrc/**`.
 - **What:**
   - the plate drawn from `normalizePlateInput` (length, height, central hole Ø, thickness as a note);
-  - edge supports as glyphs: fixed, pinned, roller, symmetry, each with its edge id as `select`;
+  - edge supports drawn per edge: FREE (nothing), FIXED, ROLLER_X and ROLLER_Y (the plate's `PLATE_SUPPORTS`),
+    each a group with its edge id as `select`;
   - edge tractions as arrows (normal and shear, length by sign only, not to scale);
   - the probe point as a cross;
   - dimensions L, H and Ø are editable, and commit writes `[data-plate=…]` and fires `input`.
 - **Criteria:**
   - AC1: L, H and Ø are dimensions with `field`, in display units;
   - AC2: no hole is drawn when `shape` is `RECT`;
-  - AC3: each edge's glyph matches its support;
+  - AC3: each edge's drawing matches its support;
   - AC4: a traction arrow points the way its sign says;
   - AC5: commit goes through the form box: the result and the saved plate match typing in the form;
   - AC6: the adapter contract passes;
@@ -348,15 +354,17 @@ Every card's "Done when" includes the **common gate**:
   - swap the L and H fields;
   - draw the hole for `RECT`;
   - invert the arrow sign;
-  - make the `pinned` glyph the `fixed` one.
+  - draw ROLLER_X as ROLLER_Y.
 
 ### K4. Two-way highlight between the sketch and the form
-- **Depends on:** C3. **Effort:** LOW.
-- **Allow:** `src/app/sketch/interact.js`, `src/app/sketch/sketch.css`, e2e, docs.
+- **Depends on:** K3 (for the plate side). **Effort:** LOW.
+- **Allow:** `src/app/sketch/interact.js`, `wrc.css`, `workbench.css`, the two panels' `mountSketch` options
+  (`wrc-panel.js`, `lafea-view.js`), e2e, docs.
 - **What:**
   - focus or hover on a drawing item adds `is-linked` to its form box, and focus on a form box adds it to the
     drawing item(s) with the same `field`;
-  - works in both tabs, through `adapter.fields`.
+  - works in both tabs, through `adapter.fields` and a new `mountSketch` option `boxOf(field)` that each panel
+    passes (the shared code cannot know an engine's box attributes).
 - **Criteria:**
   - AC1: in each direction, exactly the matching items are marked;
   - AC2: the marks are cleared on blur;
@@ -472,8 +480,10 @@ Every card's "Done when" includes the **common gate**:
   - AC2: the legend range equals the result's range.
 
 ### K12. Layers panel
-- **Depends on:** C3. **Effort:** LOW.
-- **What:** toggles for dimensions, other attachments, results and FE, per tab, not saved.
+- **Depends on:** C3. **Effort:** LOW–MEDIUM.
+- **What:** toggles for dimensions, other attachments, results and FE, per tab, not saved. `renderScene` gets a
+  `hidden` option (no change in output when empty: the freeze check proves it) and `buildVesselSketchHtml` passes
+  it on screen only.
 - **Criteria:**
   - AC1: a hidden layer's items are not in the DOM and not in the tab order;
   - AC2: print ignores the toggles.
@@ -481,7 +491,8 @@ Every card's "Done when" includes the **common gate**:
 ### K13. Export the drawing
 - **Depends on:** C1. **Effort:** LOW.
 - **What:** "Download SVG" and "Download PNG" of the current view, in the print theme, with a title block (title,
-  units, date).
+  units, date). The scene comes from `adapter.scene()`, with the units and title from the panel's `mountSketch`
+  options; the export nests the unchanged print render, so AC1 is an exact string test.
 - **Criteria:**
   - AC1: the SVG equals `renderScene(scene, { theme: 'print' })` plus the title block;
   - AC2: the PNG is the same drawing at 2×;
@@ -532,8 +543,8 @@ Every card's "Done when" includes the **common gate**:
 
 | Order | Steps | Who |
 |---|---|---|
-| 1 | C0 → C1 → C2 → C3 (done: PRs #54, #55, #56 and the C3 PR) | high-effort agent, one PR each |
-| 2 | K3, K4, K12, K13, K16, K18 | low-effort agents: the plate and the small, well-fenced ones |
+| 1 | C0 → C1 → C2 → C3 (done: PRs #54, #55, #56, #57) | high-effort agent, one PR each |
+| 2 | K3, K4, K12, K13, K16, K18, in four waves: K3 + K18, then K16 + K13, then K4, then K12 ([LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md) §3) | low-effort agents: the plate and the small, well-fenced ones |
 | 3 | K5, K6, K7, K8, K9, K14, K15, K17 | medium effort |
 | 4 | K10, K11 | optional; on the owner's call |
 
@@ -560,3 +571,6 @@ things:
 - **2026-12-08:** rewritten as this spec, on the owner's request: the core first, then work packages with tests
   and falsifiers that a low-effort agent can carry out. Approved the same day with the four recommended answers
   (decision 22).
+- **2026-12-10:** the core C0–C3 is done (PRs #54–#57). The first six cards were checked against the built code
+  and corrected (the plate's supports, where the sketch's CSS lives, what K4, K12 and K13 need from the panels),
+  and given a step-by-step plan for the low-effort agents: [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md).

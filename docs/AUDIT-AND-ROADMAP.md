@@ -1240,6 +1240,12 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-10: handover after the core, and the low-effort agents' plan.** The agent handover is brought up to date
+(main at PR #57; 353 checks pass, 62 browser tests). The first six cards (K3, K4, K12, K13, K16, K18) were checked
+against the built core and corrected where they did not match it. They are now in a step-by-step plan with four
+waves and a review: docs/modelling-tool/LOW-EFFORT-PLAN.md. The corrections were the plate's supports, where the
+sketch's CSS lives, and what K4, K12 and K13 need from the panels. Docs and card file only; no code changes.
+
 **2026-12-08: modelling tool step C3, shared interaction; the core is ready.** The sketch's number box, selecting
 and undo keys moved out of the WRC panel into the shared `interact.js`, driven by the adapter: its refusals come
 from the adapter's fields and its writes go through the adapter's one writer. The sketch and undo e2e pass with no
