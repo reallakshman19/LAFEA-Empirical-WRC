@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage24-R1 adaptive native volume candidate |
+| Current HEAD | Tested production e10600cec66062f9b52d0567237e8951b343e4ef; subsequent report-only commit |
 | PR status | Open, unmerged |
 | Current stage | 24-R1 — adaptive connection volume correction |
 | Last completed stage | 23 — 87/87 browser; 374 PASS 12 KNOWN Node |
-| Engineering status | Physical geometry and source transfer continuation implemented; runtime pending |
-| Validation status | Previous 376 PASS/12 KNOWN; 90/91 browser, adaptive correction pending |
+| Engineering status | Tested physical geometry and source transfer validated; structural coupling unverified |
+| Validation status | 376 PASS/12 KNOWN; 91/91 browser, 15/15 native witnesses |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify exact corrected CI; deliver cold IR prompt with explicit remaining limits |
+| Exact next action | Owner relay cold Stage1 prompt; await independent findings before candidate disclosure |
 ### Handover in 60 seconds
-Stage23 exact CI both green, 87/87 browser, 374 PASS/12 KNOWN, 12 native lug cases, 20 associative placements, 3 actual worker workloads. Stage24 native bore/pad advisory measurements, 20 box split support region cases, 12 rounded profiles, direct SVG vertex dragging, 24 existing adapter transfer cases authored. 21 isolated checks executed; 5 new mutation targets authored, runtime pending. Independent cold review prepared separately, no own-work independent approval. General arbitrary topology, curved sketch constraints and structural connectivity remain incomplete. No merge.
+Stage 24-R1 VERIFIED — 2026-12-10. Exact tested production head e10600cec66062f9b52d0567237e8951b343e4ef, CI 48511118377 both jobs SUCCESS; 376 PASS/12 KNOWN, 91/91 Chromium, 15/15 native witnesses, 20 split regions, 12 rounded solids, 24 adapters (12 supported/12 unsupported), SVG drag passed. Five budget assertions and five mutation suite passed (aggregate script evidence, individual mutation logs not emitted). CF1 blind bore and CF3 pad interference also native negative cases; CF2 residual wall, GF1 endpoint offset and GF2 invalid radius isolated mutation coverage, not separately native negative cases. Max bore conservation residual 0.000003415627702452184 mm³, max independent oracle error 0.000002621452949824743 mm³, original .01 tolerance retained. ISS-024 closed for tested geometry. Structural connectivity remains not verified; no solver rewrite or merge. Next: cold IR Stage1 (24 UI, 30 geometry, 12 analysis), then Stage2 three-level comparison and five falsifiers, then owner reconciliation/roadmap. Cold reviewer receipt/execution not verified.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -189,3 +189,325 @@ Stage24: Native bore inspection uses actual shared-root cut and cylindrical tool
 Exact Stage24 checks completed 376 PASS/12 KNOWN, connection check and five-mutation suite PASS. E2E 90 passed/1 failed, 24 adapter cases, 20 split box regions, 12 rounded solids and SVG drag passed. Connection witness nozzle0-check 3 identical failures: native 2984513.020910304, opened 2982500.835164264, common 2012.405505858531 mm³; conservation residual 0.2197598185 exceeds explicit 0.01 mm³. Residual host and attachment overlap zero, start probe 402.12385965949363 vs expected 402.1238596594935, end inside outer zero. ISS-024: fixed-order volume integration on trimmed BRep is inadequate for small removed-volume differences; hypothesis supported by pinned Replicad measureShape.ts default VolumeProperties_1, adaptive VolumeProperties_2 exposed in pinned bindings. Correct by inspection-scoped adaptive native volume integration with user absolute error budget, preserve 0.01 mm³ criterion. Add independent cylinder bore integral oracle, log all 15 witnesses before assertions; no relaxed tolerance or new gate. Actual runtime proof pending. No merge.
 
 R1 implementation: inspection-specific VolumeProperties_2 adaptive integration with absolute budget derived from existing user tolerance; all conservation terms recomputed, no reliance on cached fixed-order volume. Pinned upstream API inspected. Existing .01 mm³ assertion retained, independent midpoint integral at 20k/40k samples [{"offset":-25,"v":2012.4113169425204,"fine":2012.4113169425248},{"offset":-5,"v":989.2118009906109,"fine":989.2118009906168}]. All 15 connection records logged before soft assertions so remaining cases still observed; soft failures still fail CI. Added five budget checks; existing 5 mutation assertions unchanged. Exact runtime verification pending. No merge.
+
+### Stage 24-R1 closure evidence
+Stage 24-R1 VERIFIED — 2026-12-10. Exact tested production head e10600cec66062f9b52d0567237e8951b343e4ef, CI 48511118377 both jobs SUCCESS; 376 PASS/12 KNOWN, 91/91 Chromium, 15/15 native witnesses, 20 split regions, 12 rounded solids, 24 adapters (12 supported/12 unsupported), SVG drag passed. Five budget assertions and five mutation suite passed (aggregate script evidence, individual mutation logs not emitted). CF1 blind bore and CF3 pad interference also native negative cases; CF2 residual wall, GF1 endpoint offset and GF2 invalid radius isolated mutation coverage, not separately native negative cases. Max bore conservation residual 0.000003415627702452184 mm³, max independent oracle error 0.000002621452949824743 mm³, original .01 tolerance retained. ISS-024 closed for tested geometry. Structural connectivity remains not verified; no solver rewrite or merge. Next: cold IR Stage1 (24 UI, 30 geometry, 12 analysis), then Stage2 three-level comparison and five falsifiers, then owner reconciliation/roadmap. Cold reviewer receipt/execution not verified.
+```json
+[
+  {
+    "expected": {
+      "id": "nozzle0-check",
+      "state": "measured",
+      "removed": 2012.4113169425204
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2982500.6095931865,
+        "removed": 2012.4113195639734,
+        "residual": 0,
+        "startInside": 402.1238596594936,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad0-check",
+      "state": "measured"
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 0,
+        "contactArea": 596.6765967416173
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "nozzle1-check",
+      "state": "measured",
+      "removed": 2012.4113169425204
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2982500.6095924955,
+        "removed": 2012.4113174161505,
+        "residual": 0,
+        "startInside": 402.1238596594931,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad1-check",
+      "state": "measured"
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 0,
+        "contactArea": 596.649871528135
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "nozzle2-check",
+      "state": "measured",
+      "removed": 2012.4113169425204
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2982500.6095922217,
+        "removed": 2012.4113174165684,
+        "residual": 0,
+        "startInside": 402.1238596594936,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad2-check",
+      "state": "measured"
+    },
+    "actual": {
+      "state": "measured",
+      "issues": [],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 0,
+        "contactArea": 596.6498614241027
+      },
+      "reason": "Native geometry measured; pressure and structural coupling not verified",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "nozzle3-check",
+      "state": "warning",
+      "removed": 989.2118009906109
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Bore start probe is not wholly in native cavity"
+      ],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2983523.809107201,
+        "removed": 989.2118011999366,
+        "residual": 0,
+        "startInside": 0,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Bore start probe is not wholly in native cavity",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad3-check",
+      "state": "warning"
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Pad intersects attachment material"
+      ],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 339.97038766772164,
+        "contactArea": 709.9771195055459
+      },
+      "reason": "Pad intersects attachment material",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "nozzle4-check",
+      "state": "warning",
+      "removed": 989.2118009906109
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Bore start probe is not wholly in native cavity"
+      ],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2983523.8091064044,
+        "removed": 989.2118012010164,
+        "residual": 0,
+        "startInside": 0,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Bore start probe is not wholly in native cavity",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad4-check",
+      "state": "warning"
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Pad intersects attachment material"
+      ],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 339.97038766558416,
+        "contactArea": 709.9771651940137
+      },
+      "reason": "Pad intersects attachment material",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "nozzle5-check",
+      "state": "warning",
+      "removed": 989.2118009906109
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Bore start probe is not wholly in native cavity"
+      ],
+      "measurements": {
+        "nativeVolume": 2984513.020910304,
+        "openedVolume": 2983523.8091056873,
+        "removed": 989.211801201103,
+        "residual": 0,
+        "startInside": 0,
+        "endInsideOuter": 0,
+        "tubeOverlap": 0,
+        "probeVolume": 402.1238596594935
+      },
+      "reason": "Bore start probe is not wholly in native cavity",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "pad5-check",
+      "state": "warning"
+    },
+    "actual": {
+      "state": "warning",
+      "issues": [
+        "Pad intersects attachment material"
+      ],
+      "measurements": {
+        "hostOverlap": 0,
+        "attachmentOverlap": 339.970387676515,
+        "contactArea": 709.9771666329943
+      },
+      "reason": "Pad intersects attachment material",
+      "structuralConnectivity": "not-verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "split0-check",
+      "state": "candidate",
+      "loops": 2,
+      "area": 80.00533429356196,
+      "trace": 56.00106685871239
+    },
+    "actual": {
+      "state": "candidate",
+      "area": 80.00533429356182,
+      "traceLength": 56.001066858712406,
+      "innerLength": null,
+      "faceCount": 2,
+      "edgeCount": 8,
+      "loops": 2,
+      "traceKind": "boundary-total",
+      "structuralConnectivity": "not-verified",
+      "reason": "Closed topological contact boundary candidate; independent expected footprint and structural coupling not verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "split1-check",
+      "state": "candidate",
+      "loops": 2,
+      "area": 110.01146155718901,
+      "trace": 64.00208391948891
+    },
+    "actual": {
+      "state": "candidate",
+      "area": 110.01146155718993,
+      "traceLength": 64.00208391948885,
+      "innerLength": null,
+      "faceCount": 2,
+      "edgeCount": 8,
+      "loops": 2,
+      "traceKind": "boundary-total",
+      "structuralConnectivity": "not-verified",
+      "reason": "Closed topological contact boundary candidate; independent expected footprint and structural coupling not verified"
+    }
+  },
+  {
+    "expected": {
+      "id": "split2-check",
+      "state": "candidate",
+      "loops": 2,
+      "area": 144.0216087526893,
+      "trace": 72.00360145878155
+    },
+    "actual": {
+      "state": "candidate",
+      "area": 144.02160875268936,
+      "traceLength": 72.00360145878166,
+      "innerLength": null,
+      "faceCount": 2,
+      "edgeCount": 8,
+      "loops": 2,
+      "traceKind": "boundary-total",
+      "structuralConnectivity": "not-verified",
+      "reason": "Closed topological contact boundary candidate; independent expected footprint and structural coupling not verified"
+    }
+  }
+]
+```
