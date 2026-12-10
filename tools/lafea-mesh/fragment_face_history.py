@@ -24,3 +24,33 @@ def native_face_history(source_faces, maps):
         raise ValueError("Ambiguous native fragment input history")
     return {tag: {int(t) for d, t in row if d == 2}
             for tag, row in zip(source_faces, maps)}
+
+
+def region_history_candidates(source_tags, history, boundary):
+    """Classify missing evidence separately from contradictory material ownership."""
+    if not source_tags or len(source_tags) != len(set(source_tags)):
+        raise ValueError("Missing or duplicate original region faces")
+    known, missing = set(), []
+    for tag in source_tags:
+        mapped = history.get(tag) if history is not None else None
+        if not mapped:
+            missing.append(tag)
+            continue
+        if any(t not in boundary for t in mapped):
+            raise ValueError("Fragment face outside original material boundary")
+        known.update(mapped)
+    if not missing:
+        return {"mode": "native-fragment-history", "required": sorted(known), "candidates": sorted(known), "missing": []}
+    return {"mode": "partial-history-geometric" if known else "sampled-union",
+            "required": sorted(known), "candidates": None, "missing": missing}
+
+
+def require_history_selection(plan, selected):
+    """Incomplete history may be corroborated, never overridden or fabricated."""
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError("Missing or duplicate selected region faces")
+    if not set(plan["required"]).issubset(selected):
+        raise ValueError("Geometric association omits known native descendants")
+    if plan["candidates"] is not None and set(selected) != set(plan["candidates"]):
+        raise ValueError("Geometric association changes complete native history")
+    return selected

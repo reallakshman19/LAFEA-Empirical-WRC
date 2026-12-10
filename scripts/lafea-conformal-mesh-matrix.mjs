@@ -18,7 +18,8 @@ for(const r of rows){
    console.log('conformal geometry only '+JSON.stringify({...r,interfaceEvidence,auditMs:performance.now()-start,unresolved}));
    throw Error('Unresolved post-fragment engineering region: '+JSON.stringify(unresolved));
   }
-  const row={...r,audit,interfaceEvidence,auditMs:performance.now()-start};results.push(row);console.log('actual conformal mesh '+JSON.stringify(row));
+  const associations=b.meshes.flatMap(m=>m.regions.map(r=>({bodyId:m.bodyId,id:r.id,association:r.association,known:r.knownDescendantSurfaceTags?.length??0,missing:r.missingHistorySourceSurfaceTags?.length??0,warning:r.warning})));
+  const row={...r,audit,interfaceEvidence,associations,auditMs:performance.now()-start};results.push(row);console.log('actual conformal mesh '+JSON.stringify(row));
  }catch(e){errors.push({...r,error:e.message});console.error('conformal mesh failure '+JSON.stringify(errors.at(-1)));}
 }
 await writeFile(join(dir,'audit.json'),JSON.stringify({results,errors},null,2));

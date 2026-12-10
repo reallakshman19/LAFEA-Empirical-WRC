@@ -4,7 +4,7 @@ Not a general exact topological history or a structural weld proof.
 """
 import gmsh
 from native_solid_mesh import load_step, samples, projected_inside, match_reference
-from fragment_face_history import descendant_boundary_tags
+from fragment_face_history import region_history_candidates, require_history_selection
 from region_union import covered_by_union, require_area_closure, point_groups
 
 
@@ -92,16 +92,18 @@ def map_regions(regions, boundaries, path, distance_tol, measure_tol, source_bin
             source_tags = binding.get("tags")
             if not source_tags:
                 raise ValueError("Original region unavailable: "+binding.get("reason","No source binding"))
-            # Explicit history is primary. A failed native mixed-dimension operation
-            # retains geometry via volume-only fallback, with a disclosed warning.
-            candidates = descendant_boundary_tags(source_tags, history, boundaries) if history is not None else None
-            tags = reference_union(r["faces"], boundaries, path, r["nativeAreaMm2"], distance_tol, measure_tol, candidates)
-            if not tags or len(tags) != len(set(tags)):
-                raise ValueError("Fragment face membership absent or ambiguous")
+            plan = region_history_candidates(source_tags, history, boundaries)
+            tags = reference_union(r["faces"], boundaries, path, r["nativeAreaMm2"], distance_tol, measure_tol, plan["candidates"])
+            require_history_selection(plan, tags)
+            warning = history_warning
+            if plan["missing"]:
+                warning = "; ".join(v for v in [warning, "Native fragment history missing for original face(s) "+str(plan["missing"])+"; geometric union corroborated with unchanged area and coverage checks"] if v)
+                print("fragment region association", r["id"], plan["mode"], warning, flush=True)
             group = gmsh.model.addPhysicalGroup(2, tags, name=r["id"])
             out.append({**base, "state":"mapped", "surfaceTags":tags, "physicalGroup":group, "referenceAreaMm2":r["nativeAreaMm2"],
-                        "association":"native-fragment-history" if history is not None else "sampled-union",
-                        "sourceSurfaceTags":source_tags, **({"warning":history_warning} if history_warning else {})})
+                        "association":plan["mode"], "sourceSurfaceTags":source_tags,
+                        "knownDescendantSurfaceTags":plan["required"], "missingHistorySourceSurfaceTags":plan["missing"],
+                        **({"warning":warning} if warning else {})})
         except Exception as exc:
             out.append({**base, "state":"unresolved", "reason":str(exc)})
             print("fragment region unresolved", r["id"], str(exc), flush=True)

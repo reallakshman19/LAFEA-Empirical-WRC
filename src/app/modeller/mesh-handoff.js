@@ -22,6 +22,7 @@ export function reviewMeshHandoff(bundle,current,tolerances){
       if(!ref||ref.target!==id||r.target!==id||ref.root!==r.root||ref.role!==r.role||ref.state!=='mapped'||r.state!=='mapped'||!sameMeasure(r.referenceAreaMm2,ref.nativeAreaMm2)){bound=false;warnings.push(id+': unresolved or mismatched region '+r.id);}
     }
     if(expectedRegions.some(r=>!mesh.regions.some(m=>m.id===r.id))){bound=false;warnings.push(id+': missing expected physical region');}
+    for(const r of mesh.regions)if(r.warning)warnings.push(id+': '+r.id+': '+r.warning);
     try{results.push({id,state:'audited',bound,audit:auditSolidMesh(mesh,tolerances)});}
     catch(error){warnings.push(id+': '+error.message);results.push({id,state:'invalid',bound:false,reason:error.message});}
   }

@@ -11,7 +11,7 @@
 | PR status | Open, unmerged |
 | Current stage | 47 — reconcile partial native face history |
 | Last completed stage | 46 — ellipse conformal 12/12, dished 0/12, exact CI 48566247619 |
-| Engineering status | ISS-054 ellipse VALIDATED; ISS-055 torispherical incomplete native history IN_PROGRESS; 60/72 full audits,44/48 UI |
+| Engineering status | ISS-054 ellipse VALIDATED; ISS-055 torispherical incomplete native history IMPLEMENTED; exact verification pending; 60/72 full audits,44/48 UI |
 | Validation status | Exact ebde948: 396 Node PASS/12 KNOWN,125 browser,90 solid,78 regions,90 shells,72 geometry,60 complete conformal,44/48 unique receipts |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Reconcile partial history with body-scoped sampled geometric area closure, require all valid known descendants retained; reject contradictory foreign history; update actual IR evidence |
@@ -618,3 +618,6 @@ Source-bound original region faces now enter the actual Gmsh OCC fragment operat
 
 ## Stage47 intent before production
 Exact Stage46 native results: 12/12 ellipse conformal audits corrected, 12/12 dished fail with Missing native fragment history for source face 2. 60/72 full audits; 72/72 geometry audits; 24/24 independent and 20/24 conformal unique browser receipts, 96 logged attempts. 90 body audits,78 regions,90 shells,396 Node PASS/12 KNOWN,125 browser. ISS-055: generic partial native face history reconciliation, not host-specific. Inspect all provided descendants and reject any outside body boundary; retain known descendants as required members in geometric union when history incomplete, no inferred tags. Distinguish full native history, partial history corroborated geometrically, and sampled-only with explicit warning. Preserve exact area and bidirectional coverage; no tolerance changes. Persist per-region association counts in actual audit logs and browser receipt export. Three critical/two general source falsifiers; new actual CI pending. No solver change, no merge. Update IR prompts without exposing producer outcomes in cold Stage1.
+
+### Stage47 implementation
+Generic incomplete face-history reconciliation checks all supplied descendants before accepting missing evidence, rejects foreign identity, retains valid descendants as mandatory members, and requires unchanged geometric area/coverage checks for the entire region. Complete history remains restrictive; incomplete and sampled-only paths explicitly carry association/missing-source tags and warnings to browser receipt. Actual audit logs carry association modes and evidence counts. Source tests expanded (1,213 checks) including 100 split/merge and partial/complete/absent cases; local execution pending. No face family special casing, tolerance relaxation or solver changes. Native correction must be verified on exact CI. No merge. Stage46 validated ellipse 12/12; dished remains 0/12 at that head; no invented independent review completion.
