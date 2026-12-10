@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS02-C region/recovery integration; parent 1c71e76be949d99706602b05f955303bcda6aaab |
+| Current HEAD | LS02-C1 rigid-transform region extension; parent 7d41cd0cd0338327973bd78c2f6d817ea6a3e085 |
 | PR status | Open, unmerged |
-| Current stage | 6 — native semantic regions and recovery |
-| Last completed stage | 4B — generic solid integration and browser results |
-| Engineering status | LS02-C implemented for limited native lineage; general topology pending |
-| Validation status | LS02-C 477 source assertions, 30 semantic scenarios, 100 recovery round trips, 5 mutations; Chromium pending |
-| Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
-| Exact next action | Verify CI, assess actual native/cut face resolution, onboard IR with owner approval |
+| Current stage | 7 — rigid-transform region identity |
+| Last completed stage | 6B — native/subtract regions and recovery |
+| Engineering status | Native/subtract/rigid-transform region lineage implemented; general topology, weld and analysis mapping pending |
+| Validation status | 678 assertions in isolated JS on exact fetched source + proposed changes; 30 new rigid-transform scenarios; 5 new mutations detected by assertion; Chromium and full CI pending |
+| Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
+| Exact next action | Verify exact-head CI and real transformed BRep region/area/reload test; then LS02-C2 weld/interface trace and structural region export |
 ### Handover in 60 seconds
-LS02-C adds persisted region features with explicit target, native root, expected family, role, tolerance; runtime resolves current BRep surface support for native pipe/elbow/sphere and subtract descendants, no stored face indexes. Tab recovery stores committed document, not undo history; user can clear or disable. 477 source assertions, 30 semantic scenarios and 100 recovery round trips; 5 mutations detected. Actual Chromium recovery/region area pending. General topology lineage, transformed hosts, welds and local FE pending; navigation cause unconfirmed. No merge.
+LS02-C1 extends existing native region identity through translated/rotated/subtracted bodies by inverse mapping exact sampled surface points to native coordinates. No saved face index, new registry or kernel. 678 isolated JS assertions and five new specific mutations detected; real transformed BRep/reload browser test authored, not run here. Prior candidate 7d41cd0 had reported 68 clean browser passes and one flaky; current full CI pending. Weld seams, general Boolean history, transformed-host attachment placement, FEA mesh association and custom profiles remain unfinished; do not claim these implemented. Highest risk: coincident support ambiguity and lack of structural connection. Next verify runtime then derive reusable weld interface. No merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -39,7 +39,8 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Curved attachments and bore composition | P0 | VALIDATED | 5 | Exact LS02-B run 48455494481 e2e: both new cases clean; overall 67 clean, 1 flaky |
 | Native semantic region references | P0 | IMPLEMENTED | 6 | Supported native and subtract lineage; actual BRep resolution pending |
 | Tab committed-edit recovery | P0 | IMPLEMENTED | 6 | 100 codec round trips; Chromium reload test pending |
-| General topology history | P0 | DEFERRED | 6 | Arbitrary Boolean/transform/attachment weld regions not supported |
+| Rigid-transform region identity | P0 | IMPLEMENTED | 7 | 30 analytical cases; real BRep browser pending |
+| General topology history | P0 | DEFERRED | 7 | Arbitrary Boolean/attachment weld regions not supported |
 | Local FE | P0 | DEFERRED | 2 | LS04/05 |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -97,3 +98,6 @@ Implemented native physical region references and same-tab recovery. 477 source 
 
 ### Stage 6B — runtime evidence reconciliation and stronger tests
 LS02-B exact head 1c71e76 browser job 148842373199: six curved-host exterior constructions, two nozzle bore balances and trunnion radius edit passed clean. Overall 67 clean, one flaky (not a clean suite); Node pending at observation. LS02-C recovery preference persists per tab, explicit clear and new-model commands available; undo history not restored. Added actual subtract-descendant inner region area check and preference reload test. Improved invalid recovery schema mutation to use otherwise valid document. Re-executed 477 source assertions and all five mutations on authored source. PR exceeds 2,000 added lines; request owner approval to onboard independent reviewer using Common protocol. No merge. Region resolution uses sampled exact support points, not full topological history or arbitrary weld tracking; no local FE claim.
+
+### Stage 7 — LS02-C1 rigid-transform region identity (R06 follow-on)
+Owner directed proceed. Existing work report retained. Initial source finding: nativeLineage discarded translate and rotate, while resolveRegion classified points in the original host coordinate frame. ISS-005 (P0): pressure and restraint references become unresolved for otherwise rigidly transformed native bodies. Extend existing runtime lineage with shallow inverse-transform chain; subtraction preserves first-operand lineage. Point inverse uses axis, signed angle, pivot, and translation; supported scope is unchanged native analytic surfaces under rigid transforms, not general topology history. Existing region schema, old tests and solver paths unchanged. Source paths: engineering-regions.js, existing region recovery check/falsifiers, region e2e. 678 assertions passed in isolated JS execution of fetched actual modules with an assertion adapter, including original 100 recovery and 30 semantic cases and 30 new analytical transformed cases. Five targeted new mutations detected by specific assertion (wrong translation sign, rotation sense, pivot, chain retention, transformed subtract). Not the repository Node runner or OCCT execution. Browser test extends existing real pipe bore/cut workflow with rotation about nonzero pivot + translation, pressure area and end area, then reload. Exact-head CI pending. No full topology, weld, transformed-host placement, FE, or profile claims. Existing RISK-007 remains; do not conflate transformed surface support with weld connectivity. Next: actual runtime review; then LS02-C2 common weld seam/interface representation with independent geometry and connectivity reference. No merge.

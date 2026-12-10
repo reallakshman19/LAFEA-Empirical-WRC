@@ -38,6 +38,21 @@ test('native pipe engineering region and committed document survive reload',asyn
   // Radial projected bore disk: curved area differs slightly from pi*r^2.
   expect(lost).toBeGreaterThan(Math.PI*64-0.01);
   expect(lost).toBeLessThan(Math.PI*64*1.01);
+  // Transform the real cut body; both pressure and end regions retain native intent.
+  await add('rotated-cut','rotate',{'Axis X':0,'Axis Y':1,'Axis Z':0,'Pivot X (mm)':11,'Pivot Y (mm)':-17,'Pivot Z (mm)':23,'Angle (degrees)':90},{'Source body':'cut'});
+  await add('moved-cut','translate',{'X displacement (mm)':73,'Y displacement (mm)':-109,'Z displacement (mm)':157},{'Source body':'rotated-cut'});
+  await add('moved-pressure','engineering-region',{'Native host family':'pipe','Physical region':'inner','Region tolerance (mm)':0.001},{'Target body':'moved-cut','Native root':'pipe'});
+  await add('moved-end','engineering-region',{'Native host family':'pipe','Physical region':'end','Region tolerance (mm)':0.001},{'Target body':'moved-cut','Native root':'pipe'});
+  const movedPressure=page.locator('[data-region="moved-pressure"]');
+  const movedEnd=page.locator('[data-region="moved-end"]');
+  await expect(movedPressure).toHaveAttribute('data-state','resolved',{timeout:60000});
+  await expect(movedEnd).toHaveAttribute('data-state','resolved',{timeout:60000});
+  expect(Number(await movedPressure.getAttribute('data-area'))).toBeCloseTo(2*Math.PI*88*500-lost,3);
+  expect(Number(await movedEnd.getAttribute('data-area'))).toBeCloseTo(Math.PI*(100**2-88**2),3);
+  await page.reload();
+  await expect(movedPressure).toHaveAttribute('data-state','resolved',{timeout:60000});
+  await expect(movedEnd).toHaveAttribute('data-state','resolved',{timeout:60000});
+  expect(Number(await movedPressure.getAttribute('data-area'))).toBeCloseTo(2*Math.PI*88*500-lost,3);
   await page.getByRole('button',{name:'New model (clear current)'}).click();
   await page.reload();
   await expect(page.locator('[data-feature="pressure"]')).toHaveCount(0);

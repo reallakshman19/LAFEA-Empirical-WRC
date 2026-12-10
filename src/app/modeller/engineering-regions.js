@@ -1,5 +1,5 @@
 /** Persistent semantic references; session face hashes are never saved.
- * Supported lineage: native shell and subtract descendants retaining native host surfaces.
+ * Supported lineage: native shell, subtract descendants and rigid transforms retaining host surfaces.
  */
 export function hostFamily(v){
   if(v?.kind==='sphere-shell')return 'sphere';
@@ -19,11 +19,38 @@ export function regionPlan(document,values){
 }
 export function nativeLineage(id,value,dependencies){
   if(hostFamily(value))return {root:id,host:value};
-  if(value.op==='subtract')return dependencies[0]?.lineage??null;
+  const lineage=dependencies[0]?.lineage;
+  if(value.op==='subtract')return lineage??null;
+  if(lineage&&['translate','rotate'].includes(value.op)){
+    // Shallow runtime chain; the persisted reference still names the original host.
+    return {...lineage,transform:{op:value.op,params:value.params,previous:lineage.transform??null}};
+  }
   return null;
 }
+/** Map current BRep points back to native host coordinates, newest transform first. */
+export function nativePoint(point,lineage){
+  let p=point;
+  for(let step=lineage.transform;step;step=step.previous){
+    const q=step.params;
+    if(step.op==='translate'){
+      p=p.map((v,i)=>v-q.vector[i]);
+    }else{
+      const [x,y,z]=p.map((v,i)=>v-q.pivot[i]);
+      const [a,b,c]=q.axis;
+      const theta=-q.angle*Math.PI/180;
+      const co=Math.cos(theta),si=Math.sin(theta),dot=a*x+b*y+c*z;
+      const rotated=[
+        x*co+(b*z-c*y)*si+a*dot*(1-co),
+        y*co+(c*x-a*z)*si+b*dot*(1-co),
+        z*co+(a*y-b*x)*si+c*dot*(1-co)
+      ];
+      p=rotated.map((v,i)=>v+q.pivot[i]);
+    }
+  }
+  return p;
+}
 /** Classify current surface support using OCCT surface type and sampled exact parametric points.
- * Samples are not a general topological history algorithm; only supported native/ subtract lineage.
+ * Samples are not a general topological history algorithm; only native, subtract and rigid-transform lineage.
  */
 export function classifySupport(host,type,points,tolerance){
   const family=hostFamily(host);
@@ -52,7 +79,7 @@ export function resolveRegion(request,entry,faces){
   if(!entry||entry.lineage?.root!==request.root||hostFamily(entry.lineage.host)!==request.family)return {state:'unresolved',reason:'Target has no matching native host lineage'};
   const matches=[];
   for(const face of faces){
-    const roles=classifySupport(entry.lineage.host,face.type,face.points,request.tolerance);
+    const roles=classifySupport(entry.lineage.host,face.type,face.points.map(p=>nativePoint(p,entry.lineage)),request.tolerance);
     if(roles.includes(request.role)){
       if(roles.length!==1)return {state:'unresolved',reason:'Ambiguous surface support; reduce tolerance'};
       matches.push(face);
