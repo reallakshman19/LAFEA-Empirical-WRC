@@ -6,14 +6,15 @@ from pathlib import Path
 import tempfile
 import gmsh
 from native_solid_mesh import load_body, connectivity
-from fragment_region_mapping import map_regions
+from fragment_region_mapping import map_regions, bind_source_regions
+from fragment_face_history import native_face_history
 
 
 def region_boundaries(volumes):
     return {tag for dim, tag in gmsh.model.getBoundary(volumes, combined=True, oriented=False) if dim == 2}
 
 
-def fragment_pair(bodies, temp, tol):
+def fragment_pair(bodies, regions, temp, tol, distance_tol, include_history):
     gmsh.clear()
     gmsh.model.add("assembly")
     inputs = []
@@ -22,12 +23,16 @@ def fragment_pair(bodies, temp, tol):
         if not volumes:
             raise ValueError("Native body has no solid volume")
         inputs.append(volumes)
-    _, maps = gmsh.model.occ.fragment(inputs[0], inputs[1])
+    bindings = [bind_source_regions([r for r in regions if r["target"]==body["id"]],region_boundaries(volumes),temp/"source-reference.step",distance_tol,tol) for body,volumes in zip(bodies,inputs)]
+    source_faces = sorted({tag for owned in bindings for r in owned.values() for tag in r.get("tags",[])}) if include_history else []
+    _, maps = gmsh.model.occ.fragment(inputs[0], inputs[1]+[(2,t) for t in source_faces])
     gmsh.model.occ.synchronize()
     n = len(inputs[0])
-    if len(maps) != n+len(inputs[1]):
+    nv = n+len(inputs[1])
+    if len(maps) != nv+len(source_faces):
         raise ValueError("Fragment provenance incomplete")
-    parts = [sorted({(d,t) for group in rows for d,t in group if d == 3}) for rows in (maps[:n], maps[n:])]
+    history = native_face_history(source_faces,maps[nv:]) if include_history else None
+    parts = [sorted({(d,t) for group in rows for d,t in group if d == 3}) for rows in (maps[:n], maps[n:nv])]
     if not all(parts) or set(parts[0]) & set(parts[1]):
         raise ValueError("Overlapping material domains or missing fragment provenance")
     if set(parts[0]+parts[1]) != set(gmsh.model.getEntities(3)):
@@ -52,12 +57,18 @@ def fragment_pair(bodies, temp, tol):
     area = sum(gmsh.model.occ.getMass(2, tag) for tag in shared)
     if not math.isfinite(area) or area <= 0:
         raise ValueError("No positive interface area")
-    return parts, boundaries, shared, group, area
+    return parts, boundaries, shared, group, area, bindings, history
 
 
 def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
-    parts, boundaries, shared, group, area = fragment_pair(bodies, temp, measure_tol)
-    mappings=[map_regions([r for r in regions if r["target"]==body["id"]],boundary,temp/"reference.step",distance_tol,measure_tol) for body,boundary in zip(bodies,boundaries)]
+    history_warning = None
+    try:
+        parts, boundaries, shared, group, area, bindings, history = fragment_pair(bodies, regions, temp, measure_tol, distance_tol, True)
+    except Exception as exc:
+        history_warning = "Mixed-dimensional native fragmentation unavailable: "+str(exc)
+        print(history_warning+"; retain volume-only geometry with explicit sampled-region audit",flush=True)
+        parts, boundaries, shared, group, area, bindings, history = fragment_pair(bodies, regions, temp, measure_tol, distance_tol, False)
+    mappings=[map_regions([r for r in regions if r["target"]==body["id"]],boundary,temp/"reference.step",distance_tol,measure_tol,binding,history,history_warning) for body,boundary,binding in zip(bodies,boundaries,bindings)]
     # Explicit per-domain target sizes. Common boundary points receive the smaller size.
     points = {}
     for volumes, size in zip(parts, sizes):
@@ -85,7 +96,7 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
                        "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":regions})
     common = [row for t in shared for row in connectivity(2,t,2,3)]
     gmsh.write(str(output.with_suffix(".msh")))
-    return {"meshes":meshes,"nodeIdentity":"assembly-global","interfaces":[{"bodyIds":[b["id"] for b in bodies],
+    return {"meshes":meshes,"nodeIdentity":"assembly-global", "regionAssociation":"native-fragment-history" if history is not None else "sampled-union", **({"associationWarning":history_warning} if history_warning else {}),"interfaces":[{"bodyIds":[b["id"] for b in bodies],
              "physicalGroup":group,"surfaceTags":shared,"referenceAreaMm2":area,"triangles":common}]}
 
 

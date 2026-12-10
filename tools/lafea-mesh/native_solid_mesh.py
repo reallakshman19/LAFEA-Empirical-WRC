@@ -71,7 +71,7 @@ def projected_inside(tag, points, tol):
     return True
 
 
-def match_reference(face, boundaries, path, distance_tol, measure_tol):
+def match_reference(face, boundaries, path, distance_tol, measure_tol, target_model):
     # Native region face is imported into a separate model, never into the volume mesh.
     gmsh.model.add("reference")
     try:
@@ -81,7 +81,7 @@ def match_reference(face, boundaries, path, distance_tol, measure_tol):
             return None
         ref = refs[0][1]
         sig, points = signature(ref), samples(ref)
-        gmsh.model.setCurrent("body")
+        gmsh.model.setCurrent(target_model)
         candidates = [tag for tag in boundaries if same_signature(sig, signature(tag), distance_tol, measure_tol)
                       and projected_inside(tag, points, distance_tol)]
         matches = []
@@ -90,12 +90,12 @@ def match_reference(face, boundaries, path, distance_tol, measure_tol):
             gmsh.model.setCurrent("reference")
             if projected_inside(ref, reverse, distance_tol):
                 matches.append(tag)
-            gmsh.model.setCurrent("body")
+            gmsh.model.setCurrent(target_model)
         return matches[0] if len(matches) == 1 else None
     finally:
         gmsh.model.setCurrent("reference")
         gmsh.model.remove()
-        gmsh.model.setCurrent("body")
+        gmsh.model.setCurrent(target_model)
 
 
 def connectivity(dim, tag, expected_type, width):
@@ -129,7 +129,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
             mappings.append({**record, "state": "unresolved", "reason": r.get("reason", "Native region unresolved")})
             continue
         try:
-            tags = [match_reference(face, boundaries, temp/"region.step", distance_tol, measure_tol)
+            tags = [match_reference(face, boundaries, temp/"region.step", distance_tol, measure_tol, "body")
                     for face in r["faces"]]
             if not tags or None in tags or len(set(tags)) != len(tags):
                 raise ValueError("Region face association missing or ambiguous")
