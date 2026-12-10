@@ -1,0 +1,203 @@
+"""Optional external Gmsh adapter: native STEP package -> per-body conforming TET4 meshes.
+No solver call, inferred weld coupling, shared interbody node IDs, or shell midsurface claim.
+Install gmsh==4.15.2 in an independent Python environment. All mesh/tolerance inputs are explicit.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import tempfile
+import gmsh
+
+
+def load_step(text, path):
+    if not isinstance(text, str) or not text.startswith("ISO-10303-21;") or "END-ISO-10303-21;" not in text:
+        raise ValueError("Missing complete native STEP")
+    path.write_text(text, encoding="utf-8")
+    gmsh.model.occ.importShapes(str(path))
+    gmsh.model.occ.synchronize()
+
+
+def signature(tag):
+    return (gmsh.model.occ.getMass(2, tag),
+            tuple(gmsh.model.occ.getCenterOfMass(2, tag)),
+            tuple(gmsh.model.getBoundingBox(2, tag)))
+
+
+def samples(tag):
+    lo, hi = gmsh.model.getParametrizationBounds(2, tag)
+    points = []
+    for u in (.2, .5, .8):
+        for v in (.2, .5, .8):
+            uv = [lo[0]+u*(hi[0]-lo[0]), lo[1]+v*(hi[1]-lo[1])]
+            if gmsh.model.isInside(2, tag, uv, True):
+                points.extend(float(x) for x in gmsh.model.getValue(2, tag, uv))
+    return points
+
+
+def same_signature(a, b, distance_tol, measure_tol):
+    return (abs(a[0]-b[0]) <= measure_tol*max(a[0], b[0])
+            and math.dist(a[1], b[1]) <= distance_tol
+            and max(abs(x-y) for x, y in zip(a[2], b[2])) <= distance_tol)
+
+
+def projected_inside(tag, points, tol):
+    if not points:
+        return False
+    closest, _ = gmsh.model.getClosestPoint(2, tag, points)
+    if len(closest) != len(points):
+        return False
+    for i in range(0, len(points), 3):
+        p = list(closest[i:i+3])
+        if math.dist(points[i:i+3], p) > tol:
+            return False
+        uv = gmsh.model.getParametrization(2, tag, p)
+        if not gmsh.model.isInside(2, tag, uv, True):
+            return False
+    return True
+
+
+def match_reference(face, boundaries, path, distance_tol, measure_tol):
+    # Native region face is imported into a separate model, never into the volume mesh.
+    gmsh.model.add("reference")
+    try:
+        load_step(face["step"], path)
+        refs = gmsh.model.getEntities(2)
+        if len(refs) != 1:
+            return None
+        ref = refs[0][1]
+        sig, points = signature(ref), samples(ref)
+        gmsh.model.setCurrent("body")
+        candidates = [tag for tag in boundaries if same_signature(sig, signature(tag), distance_tol, measure_tol)
+                      and projected_inside(tag, points, distance_tol)]
+        matches = []
+        for tag in candidates:
+            reverse = samples(tag)
+            gmsh.model.setCurrent("reference")
+            if projected_inside(ref, reverse, distance_tol):
+                matches.append(tag)
+            gmsh.model.setCurrent("body")
+        return matches[0] if len(matches) == 1 else None
+    finally:
+        gmsh.model.setCurrent("reference")
+        gmsh.model.remove()
+        gmsh.model.setCurrent("body")
+
+
+def connectivity(dim, tag, expected_type, width):
+    types, element_tags, node_tags = gmsh.model.mesh.getElements(dim, tag)
+    rows = []
+    for kind, ids, flat in zip(types, element_tags, node_tags):
+        if int(kind) != expected_type or len(flat) != width*len(ids):
+            raise ValueError("Unexpected element type or connectivity width")
+        rows.extend([int(x) for x in flat[i:i+width]] for i in range(0, len(flat), width))
+    return rows
+
+
+def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
+    gmsh.clear()
+    gmsh.model.add("body")
+    load_step(body["step"], temp/"body.step")
+    volumes = gmsh.model.getEntities(3)
+    if not volumes:
+        raise ValueError("STEP contains no solid volume")
+    volume = sum(gmsh.model.occ.getMass(3, tag) for _, tag in volumes)
+    reference = body["volumeMm3"]
+    if not math.isfinite(reference) or reference <= 0 or abs(volume-reference)/reference > measure_tol:
+        raise ValueError("Independent CAD import volume differs from native reference")
+    boundaries = sorted({tag for dim, tag in gmsh.model.getBoundary(volumes, combined=True, oriented=False) if dim == 2})
+    if not boundaries:
+        raise ValueError("No exterior solid boundary")
+    gmsh.model.addPhysicalGroup(3, [tag for _, tag in volumes], name=body["id"])
+    mappings = []
+    for r in regions:
+        record = {"id": r["id"], "target": r["target"], "role": r["role"]}
+        if r["state"] != "exported":
+            mappings.append({**record, "state": "unresolved", "reason": r.get("reason", "Native region unresolved")})
+            continue
+        try:
+            tags = [match_reference(face, boundaries, temp/"region.step", distance_tol, measure_tol)
+                    for face in r["faces"]]
+            if not tags or None in tags or len(set(tags)) != len(tags):
+                raise ValueError("Region face association missing or ambiguous")
+            area = sum(gmsh.model.occ.getMass(2, tag) for tag in tags)
+            ref_area = r["nativeAreaMm2"]
+            if not math.isfinite(ref_area) or ref_area <= 0 or abs(area-ref_area)/ref_area > measure_tol:
+                raise ValueError("Mapped native region area differs from reference")
+            group = gmsh.model.addPhysicalGroup(2, tags, name=r["id"])
+            mappings.append({**record, "state": "mapped", "surfaceTags": tags,
+                             "physicalGroup": group, "referenceAreaMm2": ref_area})
+        except Exception as exc:
+            mappings.append({**record, "state": "unresolved", "reason": str(exc)})
+    gmsh.option.setNumber("Mesh.ElementOrder", 1)
+    gmsh.option.setNumber("Mesh.MeshSizeMin", size)
+    gmsh.option.setNumber("Mesh.MeshSizeMax", size)
+    gmsh.option.setNumber("Mesh.SaveAll", 1)
+    gmsh.model.mesh.generate(3)
+    tags, flat, _ = gmsh.model.mesh.getNodes()
+    nodes = [[int(tag), *[float(x) for x in flat[3*i:3*i+3]]] for i, tag in enumerate(tags)]
+    tets = [row for _, tag in volumes for row in connectivity(3, tag, 4, 4)]
+    boundary = {tag: connectivity(2, tag, 2, 3) for tag in boundaries}
+    for r in mappings:
+        if r["state"] == "mapped":
+            r["triangles"] = [row for tag in r["surfaceTags"] for row in boundary[tag]]
+    gmsh.write(str(output.with_suffix(".msh")))
+    return {"bodyId": body["id"], "meshSizeMm": size, "referenceVolumeMm3": reference,
+            "importedVolumeMm3": volume, "nodes": nodes, "tetrahedra": tets,
+            "boundaryTriangles": [row for rows in boundary.values() for row in rows],
+            "regions": mappings}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("packet", type=Path)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--sizes", nargs="+", type=float, required=True)
+    p.add_argument("--distance-tolerance-mm", type=float, required=True)
+    p.add_argument("--measure-relative-tolerance", type=float, required=True)
+    args = p.parse_args()
+    if not all(math.isfinite(x) and x > 0 for x in [*args.sizes, args.distance_tolerance_mm, args.measure_relative_tolerance]):
+        p.error("All sizes and tolerances must be finite and positive")
+    if len(set(args.sizes)) != len(args.sizes):
+        p.error("Mesh sizes must be distinct")
+    packet = json.loads(args.packet.read_text())
+    if packet.get("schema") != "local-stress-mesh-preparation/1" or packet.get("idealization") != "solid" or packet.get("units", {}).get("length") != "mm":
+        p.error("Expected a millimetre native solid preparation packet; shell idealization is separate")
+    bodies = packet["bodies"]
+    ids = packet["bodyIds"]
+    if len(set(ids)) != len(ids) or len(bodies) != len(ids) or {b["id"] for b in bodies} != set(ids):
+        p.error("Native body set inconsistent with selection")
+    args.output.mkdir(parents=True, exist_ok=True)
+    manifest = {"schema": "local-stress-solid-mesh/1", "sourceRevision": packet["revision"],
+                "units": packet["units"], "engine": "Gmsh "+gmsh.__version__, "records": [],
+                "sourcePacket": str(args.packet), "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
+    gmsh.initialize()
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        with tempfile.TemporaryDirectory() as td:
+            temp = Path(td)
+            for i, body in enumerate(bodies):
+                regions = [r for r in packet["regions"] if r["target"] == body["id"]]
+                for j, size in enumerate(args.sizes):
+                    record = {"bodyId": body["id"], "meshSizeMm": size}
+                    stem = args.output/("body-%03d-size-%02d" % (i, j))
+                    try:
+                        if body["state"] != "exported":
+                            raise ValueError(body.get("reason", "Native body unresolved"))
+                        mesh = mesh_body(body, regions, size, args.distance_tolerance_mm,
+                                         args.measure_relative_tolerance, temp, stem)
+                        stem.with_suffix(".json").write_text(json.dumps(mesh, allow_nan=False))
+                        record.update(state="meshed", mesh=stem.with_suffix(".json").name,
+                                      msh=stem.with_suffix(".msh").name)
+                    except Exception as exc:
+                        record.update(state="unresolved", reason=str(exc))
+                    manifest["records"].append(record)
+                    print(json.dumps(record), flush=True)
+    finally:
+        gmsh.finalize()
+        (args.output/"manifest.json").write_text(json.dumps(manifest, indent=2))
+    return 0 if all(r["state"] == "meshed" for r in manifest["records"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

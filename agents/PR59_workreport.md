@@ -7,11 +7,11 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage34–35 intent based on a697edc8408610d936a56f1260058cb0665f4d85 |
+| Current HEAD | Stage34–35 production child of intent 67d4d3c303706aeebb749186b9744d15b5241737; exact CI pending |
 | PR status | Open, unmerged |
 | Current stage | 34–35 — native geometry reconciliation and actual external meshing |
 | Last completed stage | 31–33 — exact CI 48539129600 success; 124 Chromium |
-| Engineering status | 30/30 native trim, 24/24 STEP, 20/20 attachment regions verified; actual external meshing IN_PROGRESS |
+| Engineering status | Native geometry reconciliation VALIDATED; external solid mesh adapter and independent audit IMPLEMENTED, native CI execution pending |
 | Validation status | Exact a697edc CI both jobs successful; browser log 124/124, Stage31 source and falsifiers passed |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Consume current native STEP/region packet in independent Gmsh solid-meshing adapter; verify tetrahedra, physical regions and three densities |
@@ -66,8 +66,8 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | IMP-034 | Improvement | P0 | IMPLEMENTED | Native face membership and revision-scoped display association implemented | Yes |
 | IMP-035 | Improvement | P0 | VALIDATED | Preserve source region through rigid placement and exterior trim of attachment | Yes |
 | IMP-036 | Improvement | P0 | VALIDATED | Export actual trimmed STEP bodies and selected physical faces from worker | Yes |
-| IMP-038 | Improvement | P0 | IN_PROGRESS | Native STEP to independent solid tetrahedral mesh, exact scoped region matching | Yes |
-| IMP-039 | Improvement | P0 | IN_PROGRESS | Mesh connectivity/volume/boundary audit and 24×3 external mesh matrix | Yes |
+| IMP-038 | Improvement | P0 | IMPLEMENTED | Native STEP to independent solid tetrahedral mesh, exact scoped region matching | Yes |
+| IMP-039 | Improvement | P0 | IMPLEMENTED | Mesh connectivity/volume/boundary audit and 24×3 external mesh matrix | Yes |
 | IMP-037 | Improvement | P1 | IMPLEMENTED | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
@@ -559,3 +559,6 @@ IMP-035 native source lineage across place-on-surface, place-on-box-face, place-
 
 ## Stage34–35 — intent before production
 Owner: do first two P0 tasks; P1 broader designer integration not authorized in this batch. Exact parent a697edc8408610d936a56f1260058cb0665f4d85, CI 48539129600 both jobs SUCCESS; e2e 124 passed, actual test 30 trim analytical refs, 24 native STEP re-imports, 20 region comparisons passed. Node Stage31 check and five source mutants passed. Use optional external Gmsh 4.15.2 Python CLI (official API inspected), no browser dependency and no solver changes, no new production admission gate. Per-body solid meshes, explicit sizes and tolerances, STEP region face matching by geometric signature and projected samples, unresolved ambiguous faces explicitly reported; no implicit interbody node sharing/coupling. Independent tetra volume/connectivity and boundary area audit with 3 critical + 2 general wrong-input falsifiers. Use the actual Stage26 exported bodies as benchmark inputs; 24 solids across six host families × 3 mesh sizes; 20 region references × 3 densities. Gmsh not installed in local environment and Git network DNS unavailable; actual Gmsh execution pending CI. Generalized shell midsurface and coupled assembly mesh remain open. No merge.
+
+### Stage34–35 — consolidated implementation
+Stage31–33 exact CI 48539129600 both jobs SUCCESS, 124 Chromium, 30/30 native trim volumes, 24/24 native STEP body re-import, 20/20 physical attachment-region comparisons. Actual prior browser log and Node stage31 check/falsifier PASS inspected. IMP-038 optional external Gmsh 4.15.2 CLI consumes actual modeller solid preparation packet, per-body tetrahedral mesh and physical region groups, explicit sizes and tolerances, region STEP face signature and bidirectional surface projection; unresolved matches remain advisory, no inferred interbody coupling or solver readiness. IMP-039 independent JS audit of actual tetrahedral signed volume, exterior triangle incidence, uniqueness, region ownership/area, explicit tolerances. 63 isolated exact production source assertions and 5 actual source mutants killed; full Node test pending. CI existing browser test writes 24 exact native trimmed solid STEP bodies and 20 region faces; external diagnostic requests 4/2/1 mm (72 mesh cases, 60 region observations), .msh and JSON, independent audit and artifact. Gmsh not installed locally; no claim of actual new mesher output until exact diagnostic log/artifact. Diagnostic is continue-on-error explicitly advisory, inspect step outcome not green workflow alone. Production adapter is external CLI, not integrated browser mesher. Generalized shell midsurface and shared assembly mesh, actual solver-ready transfer and broader designer P1 scope remain. No solver modification or merge.

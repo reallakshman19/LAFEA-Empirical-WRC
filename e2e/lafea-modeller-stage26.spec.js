@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 const F=(id,op,params={},inputs=[])=>({id,op,params,inputs});
 const roots=[
  F('section','annulus',{outerRadius:100,thickness:10}),F('line','line-path',{length:500}),F('arc','arc-path',{radius:300,angle:90}),
@@ -67,12 +67,13 @@ test('30 native custom trims, 24 STEP exchanges and 20 placed attachment regions
   const {inspectNativeSTEP}=await import('/e2e/fixtures/modeller-step-inspect.js');
   const exchanged=[];for(const body of native.preparation.bodies)exchanged.push({id:body.id,state:body.state,...(body.step?await inspectNativeSTEP(body.step,'volume'):{})});
   const exportedRegions=[];for(const region of native.preparation.regions){let area=0;for(const face of region.faces)area+=(await inspectNativeSTEP(face.step,'area')).area;exportedRegions.push({id:region.id,state:region.state,area,nativeArea:region.nativeAreaMm2});}
-  return {expected,actual:native.results.map(([id,v])=>[id,v.volume]),diagnostics:[...e.diagnostics,...native.diagnostics],chosen,exchanged,regionExpected,exportedRegions};
+  return {expected,actual:native.results.map(([id,v])=>[id,v.volume]),diagnostics:[...e.diagnostics,...native.diagnostics],chosen,exchanged,regionExpected,exportedRegions,preparation:native.preparation};
  },{roots,families});
  expect(result.diagnostics).toEqual([]);expect(result.expected).toHaveLength(30);const actual=new Map(result.actual);
  expect(result.exchanged).toHaveLength(24);for(const e of result.chosen){const got=result.exchanged.find(x=>x.id===e.id);expect(got.state,e.id).toBe('exported');expect(Math.abs(got.volume-e.volume)/e.volume,e.id).toBeLessThan(.001);}
  expect(result.regionExpected).toHaveLength(20);expect(result.exportedRegions).toHaveLength(20);for(const e of result.regionExpected){const got=result.exportedRegions.find(x=>x.id===e.id);expect(got.state,e.id).toBe('exported');expect(got.area,e.id).toBeCloseTo(e.area,4);expect(got.nativeArea,e.id).toBeCloseTo(e.area,4);}
  for(const e of result.expected){const got=actual.get(e.id);console.log('native custom trim '+JSON.stringify({...e,actual:got}));expect(Math.abs(got-e.volume)/e.volume,e.id).toBeLessThan(.001);}
+ await mkdir('reports',{recursive:true});await writeFile('reports/native-mesh-input.json',JSON.stringify({schema:'local-stress-mesh-preparation/1',revision:result.preparation.revision,units:{length:'mm'},idealization:'solid',bodyIds:result.preparation.bodyIds,bodies:result.preparation.bodies,regions:result.preparation.regions}));
 });
 test('20 native extended shell surface observations across rigid transforms',async({page})=>{
  test.setTimeout(180000);await page.goto('/modeller.html');
