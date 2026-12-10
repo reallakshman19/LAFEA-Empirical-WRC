@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import tempfile
 import gmsh
+from native_trim_witness import native_region_witness
 
 
 def load_step(text, path):
@@ -137,9 +138,14 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
             ref_area = r["nativeAreaMm2"]
             if not math.isfinite(ref_area) or ref_area <= 0 or abs(area-ref_area)/ref_area > measure_tol:
                 raise ValueError("Mapped native region area differs from reference")
+            trim_witness = native_region_witness(r["faces"],tags,ref_area,distance_tol,measure_tol,"body")
+            if trim_witness["state"] == "mismatch":
+                raise ValueError("Native trimmed region differs: "+str(trim_witness))
+            print("native trim witness",r["id"],str(trim_witness),flush=True)
             group = gmsh.model.addPhysicalGroup(2, tags, name=r["id"])
             mappings.append({**record, "state": "mapped", "surfaceTags": tags,
-                             "physicalGroup": group, "referenceAreaMm2": ref_area})
+                             "physicalGroup": group, "referenceAreaMm2": ref_area, "trimWitness":trim_witness,
+                             **({"warning":"Native trim Boolean unavailable: "+trim_witness["reason"]} if trim_witness["state"]=="unavailable" else {})})
         except Exception as exc:
             mappings.append({**record, "state": "unresolved", "reason": str(exc)})
     gmsh.option.setNumber("Mesh.ElementOrder", 1)

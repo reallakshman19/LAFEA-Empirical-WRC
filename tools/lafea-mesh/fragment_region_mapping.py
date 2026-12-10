@@ -6,6 +6,7 @@ import gmsh
 from native_solid_mesh import load_step, samples, projected_inside, match_reference
 from fragment_face_history import region_history_candidates, require_history_selection
 from region_union import covered_by_union, require_area_closure, point_groups
+from native_trim_witness import native_region_witness
 
 
 def reference_union(faces, boundaries, path, native_area, distance_tol, measure_tol, history_tags=None):
@@ -95,13 +96,20 @@ def map_regions(regions, boundaries, path, distance_tol, measure_tol, source_bin
             plan = region_history_candidates(source_tags, history, boundaries)
             tags = reference_union(r["faces"], boundaries, path, r["nativeAreaMm2"], distance_tol, measure_tol, plan["candidates"])
             require_history_selection(plan, tags)
+            trim_witness = ({"state":"native-history","method":"complete-native-fragment-history"} if not plan["missing"] else
+                            native_region_witness(r["faces"],tags,r["nativeAreaMm2"],distance_tol,measure_tol,"assembly"))
+            if trim_witness["state"] == "mismatch":
+                raise ValueError("Native trimmed region differs: "+str(trim_witness))
             warning = history_warning
+            if trim_witness["state"] == "unavailable":
+                warning = "; ".join(v for v in [warning,"Native trim Boolean unavailable: "+trim_witness["reason"]] if v)
+            print("native trim witness",r["id"],str(trim_witness),flush=True)
             if plan["missing"]:
                 warning = "; ".join(v for v in [warning, "Native fragment history missing for original face(s) "+str(plan["missing"])+"; geometric union corroborated with unchanged area and coverage checks"] if v)
                 print("fragment region association", r["id"], plan["mode"], warning, flush=True)
             group = gmsh.model.addPhysicalGroup(2, tags, name=r["id"])
             out.append({**base, "state":"mapped", "surfaceTags":tags, "physicalGroup":group, "referenceAreaMm2":r["nativeAreaMm2"],
-                        "association":plan["mode"], "sourceSurfaceTags":source_tags,
+                        "association":plan["mode"], "trimWitness":trim_witness, "sourceSurfaceTags":source_tags,
                         "knownDescendantSurfaceTags":plan["required"], "missingHistorySourceSurfaceTags":plan["missing"],
                         **({"warning":warning} if warning else {})})
         except Exception as exc:
