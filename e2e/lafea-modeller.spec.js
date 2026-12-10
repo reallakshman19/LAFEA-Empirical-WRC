@@ -216,3 +216,19 @@ test('native sector, explicit workplane, orthographic edge hit and engineering m
   await add('assignment','engineering-assignment',{'Material identifier (explicit)':'SA-106 B','Engineering thickness (mm)':8},{'Engineering target':'sphere'});
   await expect(page.locator('#model-summary')).toContainText('assigned thickness differs from native wall');
 });
+
+test('native planar workplane snapshot and advisory profile checks',async ({page})=>{
+  test.setTimeout(120000);await page.goto('/modeller.html');
+  const add=async(id,op,params={},refs={})=>{await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill(id);await page.getByLabel('Operation').selectOption(op);for(const [name,value] of Object.entries(params))await page.getByLabel(name,{exact:true}).fill(String(value));for(const [name,value] of Object.entries(refs))await page.getByLabel(name,{exact:true}).selectOption(value);await page.getByRole('button',{name:'Apply feature'}).click();};
+  await add('box','solid-box',{'X length (mm)':20,'Y length (mm)':10,'Z length (mm)':30});
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  await page.getByLabel('Projection',{exact:true}).selectOption('orthographic');await page.getByLabel('Aligned view',{exact:true}).selectOption('top');await page.getByLabel('Pick native faces').check();
+  await page.locator('#canvas canvas').click();
+  await expect(page.locator('#native-face-info')).toHaveAttribute('data-state','selected');await page.getByRole('button',{name:'Use planar face as workplane'}).click();
+  await expect(page.getByLabel('Operation')).toHaveValue('place-in-frame');expect(Number(await page.getByLabel('Plane origin Z (mm)',{exact:true}).inputValue())).toBeCloseTo(30,7);expect(Math.abs(Number(await page.getByLabel('Plane normal Z',{exact:true}).inputValue()))).toBeCloseTo(1,7);
+  await page.getByLabel('Section offset (mm)').fill('15');await page.locator('#section-axis').selectOption('z');await page.locator('#section-axis').selectOption('');
+  await add('profile','polygon-extrude',{'Closed XY profile points (JSON, mm)':'[[0,0],[3,0],[3,4],[0,4]]','Extrusion depth (mm)':5});
+  await add('checks','profile-check',{'Constraint checks (JSON; zero-based vertices)':'[{"kind":"distance","a":0,"b":2,"value":6}]','Constraint residual tolerance (mm)':.001},{'Profile body':'profile'});
+  await expect(page.locator('[data-profile-check="checks"]')).toHaveAttribute('data-state','warning');
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="profile"]').getAttribute('data-volume'))).toBeCloseTo(60,7);
+});

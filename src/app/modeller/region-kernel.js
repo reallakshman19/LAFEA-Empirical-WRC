@@ -60,7 +60,16 @@ function describeFaces(shape,withTrace=false,tolerance){
 /** Face hash is a session join key to Replicad's tessellation, not a durable reference. */
 export function describePickFaces(shape){
   const faces=shape.faces;
-  try{return faces.map(face=>({faceId:face.hashCode,type:face.geomType,area:measureArea(face)}));}
+  try{return faces.map(face=>{
+    const info={faceId:face.hashCode,type:face.geomType,area:measureArea(face)};
+    if(info.type==='PLANE'){
+      let point,normal;
+      try{point=face.pointOnSurface(.5,.5);normal=face.normalAt(point.toTuple());info.plane={origin:point.toTuple(),normal:normal.toTuple()};}
+      catch{/* Face inspection remains available without a plane. */}
+      finally{point?.delete();normal?.delete();}
+    }
+    return info;
+  });}
   finally{for(const face of faces)face.delete();}
 }
 export function describePickEdges(shape){

@@ -15,7 +15,7 @@ export function buildNativeFaceGroups(mesh, faces) {
     if(!Number.isSafeInteger(g.start)||!Number.isSafeInteger(g.count)||g.start!==next||g.count<=0||g.count%3!==0||g.start+g.count>count)return fail('Invalid native triangle range');
     const f=byId.get(g.faceId);
     if(!f||used.has(g.faceId))return fail('Missing or ambiguous face ownership');
-    groups.push({start:g.start,count:g.count,faceId:g.faceId,type:f.type,area:f.area});
+    groups.push({start:g.start,count:g.count,faceId:g.faceId,type:f.type,area:f.area,...(f.plane?{plane:f.plane}:{})});
     used.add(g.faceId);next+=g.count;
   }
   if(next!==count)return fail('Incomplete native triangle coverage');

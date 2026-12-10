@@ -65,7 +65,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
-  let selected = null, selectedFace=null, edgeOverlay=null;
+  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null;
+  const visibleHit=hit=>!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0;
   const render = () => renderer.render(scene,camera);
   controls.addEventListener('change',render);
   const resize = () => {
@@ -93,8 +94,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
     const edgeTolerance=edgeOptions();
-    if(edgeTolerance!==null){const edge=pickScreenEdge(entries,camera,ray,group.children,rect,event,edgeTolerance);if(edge)onSelect(edge.id,null,edge.pick);return;}
-    const hit = ray.intersectObjects(group.children,true)[0];
+    if(edgeTolerance!==null){const edge=pickScreenEdge(entries,camera,ray,group.children,rect,event,edgeTolerance,sectionPlane);if(edge)onSelect(edge.id,null,edge.pick);return;}
+    const hit = ray.intersectObjects(group.children,true).find(visibleHit);
     if (hit) {
       const {featureId,meshKey,faceGroups}=hit.object.userData;
       onSelect(featureId,nativeFaceAt(faceGroups,meshKey,hit.faceIndex));
@@ -186,6 +187,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,
+    section(axis,offset){
+      const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+      sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
+      renderer.clippingPlanes=sectionPlane?[sectionPlane]:[];clearEdge();render();
+    },
     projection(kind){
       if((kind==='orthographic')===camera.isOrthographicCamera)return;
       const next=kind==='orthographic'?new THREE.OrthographicCamera(-1,1,1,-1,.1,10000):new THREE.PerspectiveCamera(45,1,.1,10000);

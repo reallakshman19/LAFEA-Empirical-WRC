@@ -26,6 +26,7 @@ export function nativeLineage(id,value,dependencies){
   if(hostFamily(value))return {root:id,host:value};
   const lineage=dependencies[0]?.lineage;
   if(value.op==='subtract')return lineage??null;
+  if(value.op==='intersect')return lineage??null;
   if(lineage&&value.op==='place-in-frame')return {...lineage,transform:{op:'translate',params:{vector:value.params.origin},previous:{op:'rotate',params:{axis:value.params.axis,pivot:[0,0,0],angle:value.params.angle},previous:lineage.transform??null}}};
   if(lineage&&['translate','rotate'].includes(value.op)){
     // Shallow runtime chain; the persisted reference still names the original host.
@@ -85,7 +86,8 @@ export function resolveRegion(request,entry,faces){
   if(!entry||entry.lineage?.root!==request.root||hostFamily(entry.lineage.host)!==request.family)return {state:'unresolved',reason:'Target has no matching native host lineage'};
   const matches=[];
   for(const face of faces){
-    const roles=classifySupport(entry.lineage.host,face.type,face.points.map(p=>nativePoint(p,entry.lineage)),request.tolerance);
+    const type=request.family==='elbow'&&face.type==='REVOLUTION_SURFACE'?'TORUS':face.type;
+    const roles=classifySupport(entry.lineage.host,type,face.points.map(p=>nativePoint(p,entry.lineage)),request.tolerance);
     if(roles.includes(request.role)){
       if(roles.length!==1)return {state:'unresolved',reason:'Ambiguous surface support; reduce tolerance'};
       matches.push(face);

@@ -6,7 +6,7 @@ export function segmentProximity(px,py,ax,ay,bx,by){
   return {t,distance:Math.hypot(px-ax-t*dx,py-ay-t*dy)};
 }
 /** Native tessellated edge hit test in screen pixels; the face ray verifies visible depth. */
-export function pickScreenEdge(entries,camera,ray,children,rect,event,tolerance){
+export function pickScreenEdge(entries,camera,ray,children,rect,event,tolerance,sectionPlane=null){
   if(!Number.isFinite(tolerance)||tolerance<=0)return null;
   const px=event.clientX-rect.left,py=event.clientY-rect.top;
   const ndc=new THREE.Vector2(),a=new THREE.Vector3(),b=new THREE.Vector3(),point=new THREE.Vector3();
@@ -32,7 +32,8 @@ export function pickScreenEdge(entries,camera,ray,children,rect,event,tolerance)
   for(const c of candidates){
     ndc.set(c.x,c.y);ray.setFromCamera(ndc,camera);
     point.set(c.x,c.y,c.z).unproject(camera);
-    const edgeDistance=ray.ray.origin.distanceTo(point),hit=ray.intersectObjects(children,true).find(h=>h.object.visible);
+    if(sectionPlane&&sectionPlane.distanceToPoint(point)<0)continue;
+    const edgeDistance=ray.ray.origin.distanceTo(point),hit=ray.intersectObjects(children,true).find(h=>h.object.visible&&(!sectionPlane||sectionPlane.distanceToPoint(h.point)>=0));
     const worldPerPixel=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom/rect.height:2*edgeDistance*Math.tan(camera.fov*Math.PI/360)/rect.height;
     if(hit&&hit.distance<edgeDistance-tolerance*worldPerPixel)continue;
     return c;

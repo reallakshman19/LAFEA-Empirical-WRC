@@ -8,6 +8,7 @@ import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
+import {planarFrame} from './planar-face-frame.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
@@ -69,7 +70,7 @@ function renderRegions(resolved=[]){
     if(info?.state==='resolved'||info?.state==='footprint'||info?.state==='candidate')p.dataset.area=String(info.area);
     if(request.kind==='weld-interface'){
       if(Number.isFinite(info?.traceLength))p.dataset.traceLength=String(info.traceLength);
-      p.textContent=request.id+' ('+request.intent+' '+request.weldType+', size '+request.size+' mm): '+(Number.isFinite(info?.traceLength)?'Contact '+info.area.toFixed(3)+' mm² · outer trace '+info.traceLength.toFixed(3)+' mm · ':'')+(info?.reason??'Pending current kernel');
+      p.textContent=request.id+' ('+request.intent+' '+request.weldType+', size '+request.size+' mm): '+(Number.isFinite(info?.traceLength)?'Contact '+info.area.toFixed(3)+' mm² · '+(info.traceKind==='boundary-total'?'boundary trace ':'outer trace ')+info.traceLength.toFixed(3)+' mm · ':'')+(info?.reason??'Pending current kernel');
     }else p.textContent=request.id+' ('+request.role+'): '+(info?.state==='resolved'?info.faceCount+' current face(s), '+info.area.toFixed(3)+' mm²':info?.reason??'Pending current kernel');
     regionStatus.append(p);
   }
@@ -240,6 +241,9 @@ function update(message = '') {
     tree.append(button);
   }
   summary.replaceChildren();
+  for(const [id,value] of currentAnalytic)if(value.kind==='profile-check'){
+    const row=document.createElement('p');row.dataset.profileCheck=id;row.dataset.state=value.satisfied?'satisfied':'warning';row.textContent=id+': '+value.results.map(r=>r.kind+' residual '+r.residual.toPrecision(6)+' mm').join(' · ')+' (advisory; no constraint solve)';summary.append(row);
+  }
   const ownership=engineeringSnapshot(documentModel,currentAnalytic);
   for(const a of ownership.assignments){const row=document.createElement('p');row.dataset.engineeringAssignment=a.id;row.textContent=a.target+': '+a.material+' · '+a.thicknessMm+' mm (assigned intent; analysis inputs unchanged)';summary.append(row);}
   for(const warning of ownership.warnings){const row=document.createElement('p');row.textContent=warning;summary.append(row);}
@@ -309,6 +313,15 @@ q('#redo').addEventListener('click',()=>action(()=>{history.redo();checkpoint();
 q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
 q('#aligned-view').addEventListener('change',event=>viewport?.alignedView(event.target.value));
 q('#projection-mode').addEventListener('change',event=>viewport?.projection(event.target.value));
+const sectionAxis=q('#section-axis'),sectionOffset=q('#section-offset');
+const updateSection=()=>viewport?.section(sectionAxis.value,sectionOffset.value===''?NaN:Number(sectionOffset.value));
+sectionAxis.addEventListener('change',updateSection);sectionOffset.addEventListener('input',updateSection);
+q('#face-workplane').addEventListener('click',()=>action(()=>{
+  const exact=currentExact.get(selection),pick=currentNativeFace(selectedFace,exact?.key,exact?.mesh.faceGroups);
+  const p=planarFrame(pick?.plane);select(null);opBox.value='place-in-frame';rebuildFields(null);
+  for(const [key,value] of Object.entries(p))form.elements.namedItem(key).value=String(value);
+  status.textContent='Workplane snapshot from current native plane; select a source body and enter a feature name. This does not store a persistent face hash.';
+}));
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
 showInputs.addEventListener('change',()=>renderBodies());

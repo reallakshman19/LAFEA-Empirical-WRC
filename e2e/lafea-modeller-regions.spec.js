@@ -60,3 +60,20 @@ test('native pipe engineering region and committed document survive reload',asyn
   await page.reload();
   await expect(page.getByLabel('Recover committed edits in this tab')).not.toBeChecked();
 });
+
+test('20 native physical regions survive host intersection',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const data=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js')]);
+    const features=[],expected=[],add=(id,op,params={},inputs=[])=>{features.push({id,op,params,inputs});return id;};
+    add('section','annulus',{outerRadius:100,thickness:10});add('path','line-path',{length:500});add('pipe','sweep-annulus',{},['section','path']);
+    for(let i=0;i<10;i++){
+      const h=40+30*i,box=add('box'+i,'solid-box',{x:250,y:250,z:h}),tool=add('tool'+i,'translate',{dx:-125,dy:-125,dz:0},[box]),cut=add('cut'+i,'intersect',{},['pipe',tool]);
+      for(const [role,r] of [['inner',90],['outer',100]]){const id=add(role+i,'engineering-region',{family:'pipe',role,tolerance:.001},[cut,'pipe']);expected.push({id,area:2*Math.PI*r*h});}
+    }
+    const doc=createDocument(features,0),e=createEvaluator(operations).evaluate(doc);
+    return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({expected,regions:r.regions,diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+  });
+  expect(data.diagnostics).toEqual([]);expect(data.expected).toHaveLength(20);const regions=new Map(data.regions);
+  for(const e of data.expected){const a=regions.get(e.id);expect(a.state,e.id).toBe('resolved');expect(Math.abs(a.area-e.area)/e.area,e.id).toBeLessThan(1e-6);}
+});

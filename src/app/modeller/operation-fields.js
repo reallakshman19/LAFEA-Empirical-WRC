@@ -14,6 +14,7 @@ export const fields=Object.freeze({
   'solid-box':[['x','X length (mm)'],['y','Y length (mm)'],['z','Z length (mm)']],
   'solid-cylinder':[['radius','Radius (mm)'],['length','Length (mm)']],
   'solid-sphere':[['radius','Radius (mm)']],
+  'profile-check':[['checks','Constraint checks (JSON; zero-based vertices)','text'],['tolerance','Constraint residual tolerance (mm)']],
   'polygon-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['depth','Extrusion depth (mm)']],
   'polygon-revolve':[['points','Closed XY profile points (JSON, mm)','text'],['angle','Revolution angle (degrees)']],
   'sector-extrude':[['radius','Sector radius (mm)'],['angle','Sector angle (degrees)'],['depth','Extrusion depth (mm)']],
@@ -33,7 +34,7 @@ export const fields=Object.freeze({
 });
 export const labels=Object.freeze({
   annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell','cone-shell':'Conical shell','ellipsoid-head':'Ellipsoidal head (explicit inner axes)','torisphere-head':'Torispherical head',
-  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
+  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','profile-check':'Inspect profile constraints','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];
@@ -41,6 +42,7 @@ export function referenceFields(op){
   if(op==='wrc-screen')return [['Local load reference',['local-load']]];
   if(op==='local-load')return [['Weld reference',['weld-interface']]];
   if(op==='weld-interface')return [['Trimmed attachment',['trim-exterior']],['Physical host',['sweep-annulus','sphere-shell','subtract']]];
+  if(op==='profile-check')return [['Profile body',['polygon-extrude','polygon-revolve','sector-extrude']]];
   if(op==='engineering-assignment')return [['Engineering target',[...solidOperationNames,'engineering-region']]];
   if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
