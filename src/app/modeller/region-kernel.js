@@ -57,6 +57,12 @@ function describeFaces(shape,withTrace=false,tolerance){
     for(const bucket of registry.values())for(const entry of bucket)entry.handle.delete();
   }
 }
+/** Face hash is a session join key to Replicad's tessellation, not a durable reference. */
+export function describePickFaces(shape){
+  const faces=shape.faces;
+  try{return faces.map(face=>({faceId:face.hashCode,type:face.geomType,area:measureArea(face)}));}
+  finally{for(const face of faces)face.delete();}
+}
 export function resolveKernelRegions(requests,current){
   const descriptions=new Map();
   return requests.map(request=>{

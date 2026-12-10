@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS04-B3-R1 duplicate export correction; parent bd85777e4ba796be5be27512d0a26642deadad4d |
+| Current HEAD | Stage 18 M1-A/B implementation; parent c9b21b3c86254b7dbba88c73189ff052ed5b2227 |
 | PR status | Open, unmerged |
-| Current stage | 17 — LS04-B3 runtime correction and mechanical benchmarks |
-| Last completed stage | 15 — WRC/FE/export both CI jobs verified |
-| Engineering status | Exact coupling retained; Stage 16 lint failure corrected; analytical sparse solve verified, actual shell solve pending |
-| Validation status | Stage 15 both jobs green; Stage 16 checks failed duplicate export; 143 isolated exact spring-system assertions, five mutations detected; 16 real shell solves authored |
+| Current stage | 18 — native face picking, first slice |
+| Last completed stage | 18 planning; implementation authored, runtime pending |
+| Engineering status | Native face mapping implemented; edge picking and durable lineage pending |
+| Validation status | 10 isolated checks of authored face mapping functions; real OCCT browser check authored, CI pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify actual new shell solves and browser, then pressure/remote BC and mesh/domain sensitivity |
+| Exact next action | Verify exact-head CI and actual native face selection; then edge identity and persistent topology |
 ### Handover in 60 seconds
-Stage 15 both CI jobs passed, 72 clean browser results including WRC and cylindrical FE. Stage 16 checks job 148931495252 failed parsing duplicate qualificationProfile export (existing export list plus added function export); e2e still running at observation. Removed redundant declaration export, existing public named export retained. Added actual exact offset joint analytical spring reference through existing sparse assembly/envelope Cholesky, 143 assertions and five mutations detected. New independent real shell regression executes cylinder/nozzle and extrados elbow 6 directions each plus sign reversal/doubling, 16 solves; retains actual numerical output in existing CI logs. Full shell solver/browser not executed locally; no pressure or convergence claim. No merge.
+Owner redirected to modeller-first M1. Native session-scoped face-group mapping, face property inspection and highlighting implemented; no permanent face reference claimed. 10 isolated checks executed in JS, actual browser test added to existing spec; full runtime pending. Prior coupled solver retained. Next verify candidate and extend edge selection/persistent references. No merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -44,9 +44,12 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | General topology history | P0 | DEFERRED | 7 | Arbitrary Boolean/attachment weld regions not supported |
 | Local FE | P0 | IN_PROGRESS | 15 | Legacy execution wired; physical mesh preparation implemented, coupling pending |
 | Physical shell preparation | P0 | IMPLEMENTED | 15 | 36 analytic mesh/wrench cases; browser/export pending |
+| M1 native face mapping and inspection | P0 | IMPLEMENTED | 18 | 10 isolated source checks; actual OCCT browser pending |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
+| ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
+| RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
 | DEC-001 | Decision | P0 | ACCEPTED | Independent modeller entry; preserve legacy sketch | Yes |
 | DEC-002 | Decision | P0 | ACCEPTED | Local stress only | Yes |
 | DEC-003 | Decision | P0 | ACCEPTED | Exact analytic sources first; no substitute BRep kernel | Yes |
@@ -139,4 +142,6 @@ ISS-009: stage 16 exact CI 48481967516 checks job 148931495252 failed lint parse
 
 
 ### Stage 18 — M1-A/B native face picking (implementation intent, before code)
-Owner authorized modeller-first development. Reviewer now acts as contributor; no independent approval of own changes. Reconcile M1 to LS01/LS02, not a new WBS. ISS-010: viewport.js:84–93 resolves only featureId; kernel drops Replicad mesh.faceGroups. DEC-009: preserve native mesh group face identity and resolve native face metadata; session-scoped selection, never persist hash/triangle as durable reference. RISK-010: native hash collisions or stale mesh generation can select wrong face; detect ambiguity and invalidate on rebuild. Initial slice body/face UI, exact face groups and native face area/type, 3 critical and 2 general mapping falsifiers and real browser case. Edge picking, split/merge lineage follow; no solver changes or merge. Status IN_PROGRESS. Base/head before stage: 633a73c9b73fd29eeeb0f00f7f5f0249d2420b86.
+Owner authorized modeller-first development. Reviewer now acts as contributor; no independent approval of own changes. Reconcile M1 to LS01/LS02, not a new WBS. ISS-010: viewport.js:84–93 resolves only featureId; kernel drops Replicad mesh.faceGroups. DEC-009 extension: preserve native mesh group face identity and resolve native face metadata; session-scoped selection, never persist hash/triangle as durable reference. RISK-010: native hash collisions or stale mesh generation can select wrong face; detect ambiguity and invalidate on rebuild. Initial slice body/face UI, exact face groups and native face area/type, 3 critical and 2 general mapping falsifiers and real browser case. Edge picking, split/merge lineage follow; no solver changes or merge. Status IN_PROGRESS. Base/head before stage: 633a73c9b73fd29eeeb0f00f7f5f0249d2420b86.
+
+Stage 18 implementation: pinned upstream Replicad v0.23.1 shapes.ts:439–466 proves start/count refer to index-buffer entries and faceId is face.hashCode. Preserve native groups in mesh plus area/type metadata from actual OCCT faces. Ambiguous or incomplete mapping retains render/body editing and shows advisory; no fabricated face identities. Body/face selectable, current face highlighted, area/type shown, invalidate after geometry rebuild; no face hash persisted. 10 isolated actual authored-function checks (positive first/last and same key, CF1 triangle boundary, CF2 collision, CF3 range gap, GF1 stale key, GF2 missing metadata, out-of-range and forged pick). These are executed mapping checks on analytically constructed index/face records, not OCCT execution. Repository Node check includes 13 assertions and browser box face area/edit scenario authored; actual runtime pending. No new gates or solver changes. Next verify exact CI, then edge selection and persistent semantic lineage. Status IMPLEMENTED, not VALIDATED at application level.

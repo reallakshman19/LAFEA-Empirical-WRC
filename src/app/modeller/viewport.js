@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 export function sweepMesh(value, segments) {
@@ -62,7 +63,7 @@ export function mountViewport(host, onSelect) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
-  let selected = null;
+  let selected = null, selectedFace=null;
   const render = () => renderer.render(scene,camera);
   controls.addEventListener('change',render);
   const resize = () => {
@@ -78,7 +79,7 @@ export function mountViewport(host, onSelect) {
     group.remove(entry.mesh);
     entry.mesh.traverse(object => {
       object.geometry?.dispose();
-      object.material?.dispose();
+      for(const material of Array.isArray(object.material)?object.material:[object.material])material?.dispose();
     });
   };
   const ray = new THREE.Raycaster();
@@ -89,12 +90,19 @@ export function mountViewport(host, onSelect) {
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
     const hit = ray.intersectObjects(group.children,true)[0];
-    if (hit) onSelect(hit.object.userData.featureId);
+    if (hit) {
+      const {featureId,meshKey,faceGroups}=hit.object.userData;
+      onSelect(featureId,nativeFaceAt(faceGroups,meshKey,hit.faceIndex));
+    }
   });
-  function select(id) {
-    selected = id;
-    for (const [key,entry] of entries) entry.mesh.traverse(object => {
-      if (object.material) object.material.color.set(key === selected ? 0xe9a842 : 0x7baac9);
+  function select(id,pick=null) {
+    selected=id;selectedFace=pick;
+    for(const [key,entry] of entries)entry.mesh.traverse(object=>{
+      if(!object.material)return;
+      if(Array.isArray(object.material)){
+        const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
+        for(const g of object.geometry.groups)g.materialIndex=key===selected&&(!face||g.start===face.start)?1:0;
+      }else object.material.color.set(key===selected?0xe9a842:0x7baac9);
     });
     render();
   }
@@ -140,12 +148,18 @@ export function mountViewport(host, onSelect) {
         for (const geometry of geoms) {
           const item = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
           item.userData.featureId = id;
+          if(value.kind==='brep'&&value.mesh.faceGroups?.length){
+            item.userData.meshKey=value.key;
+            item.userData.faceGroups=value.mesh.faceGroups;
+            for(const g of value.mesh.faceGroups)geometry.addGroup(g.start,g.count,0);
+            item.material=[item.material,new THREE.MeshStandardMaterial({color:0xe9a842,side:THREE.DoubleSide})];
+          }
           mesh.add(item);
         }
         group.add(mesh);
         entries.set(id,{mesh,value,segments});
       }
-      select(selected);
+      select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
     select, fit,

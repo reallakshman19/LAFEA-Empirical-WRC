@@ -104,3 +104,35 @@ test('compose a cut through the actual modeller property UI',async ({page})=>{
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   expect(Number(await page.locator('[data-kernel-feature="cut"]').getAttribute('data-volume'))).toBeCloseTo(2400,5);
 });
+
+
+test('native face pick identifies the actual box face and clears after regeneration',async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/modeller.html');
+  await page.getByRole('button',{name:'New feature'}).click();
+  await page.getByLabel('Feature name').fill('box');
+  await page.getByLabel('Operation').selectOption('solid-box');
+  for(const [label,value] of [['X length (mm)','10'],['Y length (mm)','20'],['Z length (mm)','30']])await page.getByLabel(label,{exact:true}).fill(value);
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  await page.getByRole('button',{name:'Fit',exact:true}).click();
+  await page.getByLabel('Pick native faces').check();
+  const canvas=page.locator('#canvas canvas'),info=page.locator('#native-face-info');
+  await canvas.click();
+  await expect(info).toHaveAttribute('data-state','selected');
+  await expect(info).toHaveAttribute('data-feature','box');
+  await expect(info).toHaveAttribute('data-surface','PLANE');
+  const area=Number(await info.getAttribute('data-area'));
+  expect([200,300,600].some(a=>Math.abs(a-area)<1e-7)).toBe(true);
+  await page.getByLabel('X length (mm)',{exact:true}).fill('15');
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(info).toHaveAttribute('data-state','none');
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  await page.getByRole('button',{name:'Fit',exact:true}).click();
+  await canvas.click();
+  await expect(info).toHaveAttribute('data-state','selected');
+  const changedArea=Number(await info.getAttribute('data-area'));
+  expect([300,450,600].some(a=>Math.abs(a-changedArea)<1e-7)).toBe(true);
+  await page.getByLabel('Pick native faces').uncheck();
+  await expect(info).toHaveAttribute('data-state','none');
+});

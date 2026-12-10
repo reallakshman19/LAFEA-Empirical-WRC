@@ -3,6 +3,7 @@ import './modeller.css';
 import { createDocument, createEvaluator, createHistory, restoreDocument } from './document.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
+import {currentNativeFace} from './face-picking.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
@@ -31,7 +32,15 @@ function checkpoint(){
   try {saveRecovery(sessionStorage,history.current());recoveryStatus.textContent='Tab recovery saved: revision '+history.current().revision;}
   catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
 }
-let selection = null;
+let selection = null, selectedFace=null;
+const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
+function showFace(pick){
+  selectedFace=pick;
+  faceInfo.dataset.state=pick?'selected':'none';
+  for(const key of ['feature','faceId','meshKey','area','surface'])delete faceInfo.dataset[key];
+  if(pick){Object.assign(faceInfo.dataset,{feature:selection,faceId:String(pick.faceId),meshKey:pick.key,area:String(pick.area),surface:pick.type});faceInfo.textContent=selection+' · '+pick.type+' · '+pick.area.toLocaleString('en-US',{maximumFractionDigits:3})+' mm² (native face; current geometry only)';}
+  else faceInfo.textContent=faceMode.checked?(currentExact.get(selection)?.mesh.faceWarning||'Click a face on current exact geometry.'):'No native face selected.';
+}
 const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
 let regionRequests=[];
@@ -52,6 +61,7 @@ let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false
 const showInputs=q('#show-inputs');
 function renderBodies(){
   const ids=visibleBodies(plan,showInputs.checked);
+  if(selectedFace&&(!ids.has(selection)||!currentNativeFace(selectedFace,currentExact.get(selection)?.key,currentExact.get(selection)?.mesh.faceGroups)))showFace(null);
   const preview=new Map(currentAnalytic);
   for(const [id,value] of currentExact)preview.set(id,value);
   viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);
@@ -88,7 +98,7 @@ function requestKernel(){
 let viewport;
 let graphicsError = '';
 try {
-  viewport = mountViewport(q('#canvas'),id => select(id));
+  viewport = mountViewport(q('#canvas'),(id,pick) => select(id,faceMode.checked?pick:null));
 } catch (error) {
   graphicsError = 'WebGL unavailable: '+error.message+'. Geometry editing and saving remain available.';
 }
@@ -149,7 +159,7 @@ function rebuildFields(feature) {
   }
   if(opBox.value==='place-on-surface')bindElbowClock();
 }
-function select(id) {
+function select(id,pick=null) {
   const feature = history.current().features.find(f=>f.id===id);
   selection = feature?.id ?? null;
   idBox.value = feature?.id ?? '';
@@ -162,7 +172,9 @@ function select(id) {
   }
   rebuildFields(feature);
   for (const button of tree.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
-  viewport?.select(selection);
+  const exact=currentExact.get(selection);
+  showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
+  viewport?.select(selection,selectedFace);
 }
 let screenEpoch=0;
 function renderWrcScreens(screens){
@@ -235,6 +247,7 @@ function update(message = '') {
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
+faceMode.addEventListener('change',()=>{showFace(null);viewport?.select(selection);});
 opBox.addEventListener('change',()=>rebuildFields(null));
 form.addEventListener('submit',event=>{
   event.preventDefault();

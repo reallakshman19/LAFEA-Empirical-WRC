@@ -1,7 +1,8 @@
 import { measureShapeVolumeProperties, setOC } from 'replicad';
 import {makeWall} from './host-geometry.js';
 import {nativeLineage} from './engineering-regions.js';
-import {resolveKernelRegions} from './region-kernel.js';
+import {resolveKernelRegions,describePickFaces} from './region-kernel.js';
+import {buildNativeFaceGroups} from './face-picking.js';
 import initOC from 'replicad-opencascadejs/src/replicad_single.js';
 import wasmUrl from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import { compareVolume } from './kernel-protocol.js';
@@ -51,7 +52,10 @@ export function createKernelSession() {
           if (entry.meshKey!==meshKey) {
             const mesh=entry.shape.mesh({tolerance,angularTolerance});
             if (!mesh.vertices.length || !mesh.triangles.length) throw new Error('Kernel returned empty tessellation');
-            entry.mesh={vertices:Float32Array.from(mesh.vertices),normals:Float32Array.from(mesh.normals),triangles:Uint32Array.from(mesh.triangles)};
+            let mapping;
+            try{mapping=buildNativeFaceGroups(mesh,describePickFaces(entry.shape));}
+            catch(error){mapping={groups:[],warning:'Native face inspection unavailable: '+String(error?.message??error)};}
+            entry.mesh={vertices:Float32Array.from(mesh.vertices),normals:Float32Array.from(mesh.normals),triangles:Uint32Array.from(mesh.triangles),faceGroups:mapping.groups,faceWarning:mapping.warning};
             entry.meshKey=meshKey;
           }
           let comparison={};
