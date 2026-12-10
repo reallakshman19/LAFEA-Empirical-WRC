@@ -7,6 +7,7 @@ import {join,dirname} from 'node:path';
 import {inspectShellAssembly,buildNativeShellAssembly} from '../src/app/modeller/native-shell-assembly.js';
 import {nativeReturnedJointCandidates} from '../src/app/modeller/native-shell-initial-joint.js';
 import {solveOffsetShellCases} from '../src/app/modeller/physical-shell-solve.js';
+import {traceSectorSummary} from './lib/lafea-trace-sector-study.mjs';
 const root=process.argv[2];if(!root)throw Error('Paired native return directory required');
 const rows=JSON.parse(await readFile(join(root,'paired-matrix.json'),'utf8')),results=[];
 const zero=[0,0,0],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -27,7 +28,7 @@ function makeCases(meta,remote,density){
  return out;
 }
 for(const row of rows){
- const record={family:row.family,intent:row.intent,densityIndex:row.densityIndex,state:'unresolved',cases:[]};
+ const record={family:row.family,intent:row.intent,densityIndex:row.densityIndex,domainHalfMm:row.domainHalfMm,stationCount:row.stationCount,meshSizeMm:row.meshSizeMm,study:row.study===true,state:'unresolved',cases:[]};
  try{
   if(row.state!=='paired')throw Error(row.reason??'Native pair unresolved');
   const packet=JSON.parse(await readFile(row.input,'utf8')),batch=JSON.parse(await readFile(row.batch,'utf8')),meta=packet.benchmark;
@@ -45,33 +46,35 @@ for(const row of rows){
   workspace.bodies.find(e=>e.bundle.bodyId===c.aBody).intent.boundaries=host.loops.map(l=>l.id===c.aLoop?{loopId:l.id,role:'weld',condition:'free'}:{loopId:l.id,role:'remote-cut',condition:'fixed'});
   workspace.bodies.find(e=>e.bundle.bodyId===c.bBody).intent.boundaries=attachment.loops.map(l=>l.id===c.bLoop?{loopId:l.id,role:'weld',condition:'free'}:{loopId:l.id,role:'free-end',condition:'wrench',reference:meta.reference,force:zero,moment:zero});
   workspace.joints=[{aBody:c.aBody,aLoop:c.aLoop,bBody:c.bBody,bLoop:c.bLoop,hostTraceKind:c.hostTraceKind,maxOffsetMm:c.maxOffsetMm,directorSinTolerance:.01,resultReference:meta.reference}];
-  workspace.cases=makeCases(meta,remote,row.densityIndex);
+  workspace.cases=makeCases(meta,remote,row.study?0:row.densityIndex);
   const started=performance.now(),heapStart=process.memoryUsage().heapUsed;
   const prepared=buildNativeShellAssembly(workspace,current,tolerances,observed);
   const actual=solveOffsetShellCases(prepared.model,prepared.pairs,prepared.fixedIds,prepared.tolerance);
   record.elapsedMs=performance.now()-started;record.heapDeltaBytes=process.memoryUsage().heapUsed-heapStart;
   record.nodes=prepared.model.nodes.length;record.facets=prepared.model.elements.length;record.pairingAuthority=prepared.jointEvidence.map(j=>j.pairingAuthority);
   record.cases=actual.map(r=>({id:r.loadCaseId,peakMPa:r.maximum?.vonMises,energy:r.strainEnergy,energyResidual:r.energyResidual,forceResidual:Math.hypot(...r.forceResidual),momentResidual:Math.hypot(...r.momentResidual),reducedResidual:r.reducedResidual,pressureApplied:r.pressureApplied,traceStress:r.interfaceStress.map(s=>({jointId:s.jointId,side:s.side,facetCount:s.facetCount,pointOnlyFacetCount:s.pointOnlyFacetCount,traceAdjacent:s.traceAdjacent}))}));
+  record.traceSectors=actual.filter(r=>['signed-0-1','pressure-inner','pressure-outer'].includes(r.loadCaseId)).map(r=>({id:r.loadCaseId,...traceSectorSummary(r.interfaceTraceSamples,meta.reference,meta.axis,12)}));
   const byId=new Map(record.cases.map(c=>[c.id,c])),expected=workspace.cases.length;
   if(record.cases.length!==expected||record.cases.some(c=>!Number.isFinite(c.peakMPa)||c.peakMPa<=0||!Number.isFinite(c.energy)||c.energy<=0||c.forceResidual>.5||c.momentResidual>1||c.reducedResidual>.5||Math.abs(c.energyResidual)>1e-5*Math.max(1,c.energy)))throw Error('Actual FE residual/energy/stress discrepancy');
-  if(row.densityIndex===0){
+  if(row.study||row.densityIndex===0){
    for(let i=0;i<6;i++){const a=byId.get('signed-'+i+'-1'),b=byId.get('signed-'+i+'--1');if(!a||!b||!near(a.peakMPa,b.peakMPa)||!near(a.energy,b.energy))throw Error('Signed FE symmetry differs');}
    const a=byId.get('signed-0-1'),b=byId.get('shifted-reference');
    if(!near(a.peakMPa,b.peakMPa)||!near(a.energy,b.energy))throw Error('Equivalent moment reference stress differs');
    if(!byId.get('pressure-inner').pressureApplied||!byId.get('pressure-outer').pressureApplied)throw Error('Physical pressure not assembled');
    // A real source-bound one-case workspace for the existing browser worker.
-   await writeFile(join(dirname(row.batch),'workspace-browser.json'),JSON.stringify({...workspace,cases:[workspace.cases[0]]}));
+   if(!row.study)await writeFile(join(dirname(row.batch),'workspace-browser.json'),JSON.stringify({...workspace,cases:[workspace.cases[0]]}));
   }
   record.state='solved';
  }catch(error){record.reason=String(error.message??error);}
- results.push(record);console.log('native coupled FE '+JSON.stringify(record));
+ results.push(record);const {traceSectors,...summary}=record;console.log((row.study?'native refinement FE ':'native coupled FE ')+JSON.stringify(summary));
 }
 const refinements=[];
 for(const family of ['cylinder','elbow','sphere'])for(const intent of ['penetration','external']){
  const levels=results.filter(r=>r.family===family&&r.intent===intent).map(r=>({densityIndex:r.densityIndex,state:r.state,peakMPa:r.cases.find(c=>c.id==='signed-0-1')?.peakMPa,facets:r.facets,traceStress:r.cases.find(c=>c.id==='signed-0-1')?.traceStress}));
  refinements.push({family,intent,levels,meaning:'observed ideal-joint peak sensitivity; not weld/code acceptance'});
 }
-const signed=results.filter(r=>r.state==='solved'&&r.densityIndex===0).reduce((n,r)=>n+r.cases.filter(c=>c.id.startsWith('signed-')).length,0);
+const signed=results.filter(r=>r.state==='solved'&&(r.study||r.densityIndex===0)).reduce((n,r)=>n+r.cases.filter(c=>c.id.startsWith('signed-')).length,0);
 await writeFile(join(root,'paired-fe-matrix.json'),JSON.stringify({signed,results,refinements},null,2));
-console.log('Actual native coupled signed FE: '+signed+'/72; solved density variants '+results.filter(r=>r.state==='solved').length+'/18');
-if(signed!==72||results.some(r=>r.state!=='solved'))process.exitCode=1;
+const expectedSigned=rows.filter(r=>r.study||r.densityIndex===0).length*12;
+console.log('Actual native coupled signed FE: '+signed+'/'+expectedSigned+'; solved density variants '+results.filter(r=>r.state==='solved').length+'/'+rows.length);
+if(signed!==expectedSigned||results.some(r=>r.state!=='solved'))process.exitCode=1;

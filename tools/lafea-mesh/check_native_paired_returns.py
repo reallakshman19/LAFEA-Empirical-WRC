@@ -12,10 +12,10 @@ INTENTS=('penetration','external')
 SIZES=(8,6,4)
 
 
-def edge_count(bundle, trace, expected):
+def edge_count(bundle, trace, expected, segments):
     counts=Counter(tuple(sorted((a,b))) for tri in bundle['triangles'] for a,b in zip(tri,tri[1:]+tri[:1]))
     ids=trace['nodeIds']
-    assert len(ids)==len(set(ids))==24,'Native station identity/count'
+    assert len(ids)==len(set(ids))==segments,'Native station identity/count'
     assert all(counts[tuple(sorted((a,b)))]==expected for a,b in zip(ids,ids[1:]+ids[:1])),'Physical trace adjacency differs'
     by_id={r[0]:r[1:] for r in bundle['nodes']}
     stations={r[0]:r[1:] for r in trace['stations']}
@@ -23,35 +23,77 @@ def edge_count(bundle, trace, expected):
     return by_id
 
 
-def audit(packet,batch,index):
+def audit(packet,batch,index,size=None):
     meta=packet['benchmark']; host_id,attachment_id=meta['hostId'],meta['attachmentId']
     assert batch['sourceRevision']==packet['revision'] and batch['sourceBinding']==packet['sourceBinding'],'Source binding mismatch'
     bodies={b['bodyId']:b for b in batch['bundles']}
     assert set(bodies)=={host_id,attachment_id} and len(batch['bundles'])==2,'Missing or duplicated returned body'
     host,attachment=bodies[host_id],bodies[attachment_id]
-    assert host['meshSizeMm']==attachment['meshSizeMm']==SIZES[index],'Mixed mesh densities'
+    size=SIZES[index] if size is None else size
+    assert host['meshSizeMm']==attachment['meshSizeMm']==size,'Mixed mesh densities'
+    requests=packet['nativeShellJob']['settings']['jointTraces']
+    segments=requests[host_id][0]['segments'];limit=requests[host_id][0]['maxOffsetMm']
+    assert requests[attachment_id][0]['segments']==segments and requests[attachment_id][0]['maxOffsetMm']==limit,'Conflicting trace settings'
     traces=[b['nativeJointTraces'][0] for b in (host,attachment)]
     assert all(t['state']=='native-trace-meshed' and t['commonStationPlan'] for t in traces),'Native station generation unresolved'
     assert traces[0]['traceTopology']==('interior' if meta['intent']=='external' else 'boundary') and traces[1]['traceTopology']=='boundary','Physical topology mismatch'
-    hp=edge_count(host,traces[0],2 if meta['intent']=='external' else 1)
-    ap=edge_count(attachment,traces[1],1)
+    hp=edge_count(host,traces[0],2 if meta['intent']=='external' else 1,segments)
+    ap=edge_count(attachment,traces[1],1,segments)
     manifest=batch['jointManifest']
     assert len(manifest)==1 and manifest[0]['state']=='paired-native-stations','Actual station pairing unresolved'
-    pair=manifest[0]; assert len(pair['pairs'])==24,'Pair count'
+    pair=manifest[0]; assert len(pair['pairs'])==segments,'Pair count'
     if pair['aBody']==attachment_id: hp,ap=ap,hp
     gap=max(math.dist(hp[a],ap[b]) for a,b in pair['pairs'])
-    assert gap<=2.8 and abs(gap-pair['maxOffsetMm'])<1e-8,'Measured native station gap'
+    assert gap<=limit and abs(gap-pair['maxOffsetMm'])<1e-8,'Measured native station gap'
     ref={b['id']:b['midwall']['areaMm2'] for b in packet['bodies']}
     area_errors={b['bodyId']:abs(b['importedReferenceAreaMm2']-ref[b['bodyId']])/ref[b['bodyId']] for b in (host,attachment)}
     assert max(area_errors.values())<=.03,'Native host reference area not retained'
-    return dict(stationCount=24,maxActualGapMm=gap,hostEdgeAdjacency=2 if meta['intent']=='external' else 1,
+    return dict(stationCount=segments,pairingAuthority=pair.get('pairingAuthority','legacy-geometric-phase'),minStationChordMm=min(t['minStationChordMm'] for t in traces),maxActualGapMm=gap,hostEdgeAdjacency=2 if meta['intent']=='external' else 1,
                 cadAreaRelativeError=area_errors,hostTriangles=len(host['triangles']),attachmentTriangles=len(attachment['triangles']))
+
+
+def run_refinement(inputs,output):
+    """Explicit 3 host domains x 3 paired joint/surface resolutions per family."""
+    rows=[]
+    for family in FAMILIES:
+        for half in (24,30,36):
+            source=inputs/f'{family}-penetration-cut-{half}.json'
+            for level,(segments,size) in enumerate(((24,8),(48,4),(96,2))):
+                out=output/f'{family}-cut-{half}-stations-{segments}'
+                out.mkdir(parents=True,exist_ok=True)
+                packet_path=out/'source-packet.json'
+                row=dict(family=family,intent='penetration',domainHalfMm=half,densityIndex=level,meshSizeMm=size,stationCount=segments,study=True,state='unresolved',input=str(packet_path),batch=str(out/'shell-return-batch-00.json'))
+                try:
+                    packet=json.loads(source.read_text())
+                    if packet['benchmark']['domainHalfMm']!=half:
+                        raise ValueError('CAD domain differs from requested benchmark cut')
+                    job=packet['nativeShellJob'];job['baseSizeMm']=size
+                    for requests in job['settings']['jointTraces'].values():
+                        for request in requests:
+                            request['segments']=segments
+                            request['witnessSamples']=max(request['witnessSamples'],4*segments)
+                    packet_path.write_text(json.dumps(packet))
+                    run=subprocess.run([sys.executable,str(Path(__file__).with_name('native_midwall_mesh.py')),str(packet_path),'--output',str(out),'--sizes',str(size),'--area-relative-tolerance','.03','--batch-return'],check=False)
+                    if run.returncode: raise ValueError('Native mesher exit '+str(run.returncode))
+                    row.update(audit(packet,json.loads(Path(row['batch']).read_text()),0,size),state='paired')
+                    if row['pairingAuthority']!='common-cad-station-index':
+                        raise ValueError('Native station index authority not present')
+                except Exception as exc:
+                    row.update(state='unresolved',reason=str(exc))
+                rows.append(row)
+                print('actual refinement native return '+json.dumps(row),flush=True)
+    (output/'paired-matrix.json').write_text(json.dumps(rows,indent=2))
+    count=sum(r['state']=='paired' for r in rows)
+    print(f'Actual refinement native returns: {count}/{len(rows)}',flush=True)
+    return 0 if count==len(rows) else 1
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('inputs',type=Path);p.add_argument('output',type=Path)
+    p.add_argument('--refinement-study',action='store_true')
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    if a.refinement_study: return run_refinement(a.inputs,a.output)
     rows=[]
     for family in FAMILIES:
         for intent in INTENTS:
