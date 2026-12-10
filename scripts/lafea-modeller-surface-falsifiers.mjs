@@ -325,6 +325,71 @@ export const FALSIFIERS=[
       "replace": "if(false)"
     }
   ]
+},
+{
+  "name": "Critical: allow singular incompressible elastic material",
+  "covers": [
+    "LS04B1-1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/legacy-fe.js",
+      "find": "options.poissonRatio>=0.5",
+      "replace": "options.poissonRatio>0.5"
+    }
+  ]
+},
+{
+  "name": "Critical: permit zero stiffness",
+  "covers": [
+    "LS04B1-2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/legacy-fe.js",
+      "find": "options.elasticModulus<=0",
+      "replace": "options.elasticModulus<0"
+    }
+  ]
+},
+{
+  "name": "Critical: permit load ring beyond modeled plug",
+  "covers": [
+    "LS04B1-3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/legacy-fe.js",
+      "find": "options.loadRing>options.plugRings",
+      "replace": "false"
+    }
+  ]
+},
+{
+  "name": "General: accept odd patch divisions",
+  "covers": [
+    "LS04B1-4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/legacy-fe.js",
+      "find": "options.patchDivisions%2!==0",
+      "replace": "false"
+    }
+  ]
+},
+{
+  "name": "General: lose configured plug stiffness",
+  "covers": [
+    "LS04B1-5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/legacy-fe.js",
+      "find": "options:{...options,preconditioner:p.preconditioner}",
+      "replace": "options:{...options,plugFactor:20,preconditioner:p.preconditioner}"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

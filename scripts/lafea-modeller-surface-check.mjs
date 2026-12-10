@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {legacyFeOperation} from '../src/app/modeller/legacy-fe.js';
 import {localLoadOperation,mapLocalLoad,localLoadPlan} from '../src/app/modeller/local-loads.js';
 import {wrcScreenOperation,buildWrcScreen,wrcScreenPlan} from '../src/app/modeller/wrc-screen.js';
 import {createDocument,createEvaluator,transact,restoreDocument} from '../src/app/modeller/document.js';
@@ -203,3 +204,24 @@ assert.equal(planned.input.attachmentThickness,10);
 const reopenedScreen=restoreDocument(JSON.stringify(screenModel));
 assert.deepEqual(wrcScreenPlan(reopenedScreen,evaluator.evaluate(reopenedScreen).values),[planned]);
 console.log('WRC adapter: explicit geometry, loads, pressure, scope and graph mapping checks passed');
+
+const feOptions={patchFactor:2.5,patchDivisions:16,rings:10,ringGrading:1.7,plugRings:3,loadRing:1,plugFactor:4,outerGrowth:1.35,maxOuterElement:400,elasticModulus:200000,poissonRatio:.3,preconditioner:'IC0'};
+for(const divisions of [8,12,16]){
+  const setting=legacyFeOperation({...feOptions,patchDivisions:divisions},[{kind:'wrc-screen'}]);
+  assert.equal(setting.options.patchDivisions,divisions);
+  assert.equal(setting.options.elasticModulus,200000);
+  assert.equal(setting.options.plugFactor,4);
+}
+assert.throws(()=>legacyFeOperation({...feOptions,patchFactor:1},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,patchDivisions:7},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,loadRing:4},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,poissonRatio:.5},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,elasticModulus:0},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,outerGrowth:1},[{kind:'wrc-screen'}]),/Invalid/);
+assert.throws(()=>legacyFeOperation({...feOptions,preconditioner:'invalid'},[{kind:'wrc-screen'}]),/settings/);
+const feModel=transact(screenModel,[{type:'put',feature:feature('fe','legacy-fe',feOptions,['screen'])}]);
+const feEval=evaluator.evaluate(feModel);
+assert.equal(feEval.diagnostics.size,0);
+assert.deepEqual(feEval.values.get('fe').options,feOptions);
+assert.deepEqual(evaluator.evaluate(restoreDocument(JSON.stringify(feModel))).values.get('fe').options,feOptions);
+console.log('Legacy FE settings: three refinement levels, explicit material, validation and recovery passed');

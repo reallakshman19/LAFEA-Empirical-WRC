@@ -9,6 +9,7 @@ import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
 import {localLoadPlan} from './local-loads.js';
 import {wrcScreenPlan} from './wrc-screen.js';
+import {createLegacyFeView} from './legacy-fe-view.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
@@ -18,6 +19,7 @@ const form = q('form');
 const idBox = q('#feature-id'), opBox = q('#operation'), fieldsBox = q('#fields');
 const tree = q('#features'), status = q('#model-status'), summary = q('#model-summary');
 const segments = q('#segments'), limit = q('#history-limit');
+const legacyFeView=createLegacyFeView(summary);
 let historyCapacity = Number(limit.value), displaySegments = Number(segments.value);
 const recoveryStatus=q('#recovery-status'), recoveryEnabled=q('#recover-edits');
 let initial=createDocument([],0), recoveryReadable=true;
@@ -45,7 +47,7 @@ function renderRegions(resolved=[]){
   }
 }
 const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance'].map(id=>q('#'+id));
-let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false;
+let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false,kernelSignature=null;
 const showInputs=q('#show-inputs');
 function renderBodies(){
   const ids=visibleBodies(plan,showInputs.checked);
@@ -72,6 +74,7 @@ const kernel=createKernelClient(result=>{
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
 },message=>{renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(){
+  kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   kernelVolumes.replaceChildren();
   renderRegions();
   const solids=plan;
@@ -161,9 +164,9 @@ function select(id) {
   viewport?.select(selection);
 }
 let screenEpoch=0;
-function renderWrcScreens(model,values){
+function renderWrcScreens(screens){
   const epoch=++screenEpoch;
-  for(const plan of wrcScreenPlan(model,values)){
+  for(const plan of screens){
     const row=document.createElement('p');row.dataset.wrcScreen=plan.id;
     row.dataset.state=plan.state;
     summary.append(row);
@@ -188,7 +191,8 @@ function update(message = '') {
   currentAnalytic=result.values;
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
-  currentExact=new Map();
+  const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
+  if(changedGeometry)currentExact=new Map();
   tree.replaceChildren();
   for (const feature of documentModel.features) {
     const button = document.createElement('button');
@@ -217,12 +221,14 @@ function update(message = '') {
     }else row.textContent=load.id+': '+load.reason;
     summary.append(row);
   }
-  renderWrcScreens(documentModel,currentAnalytic);
+  const screens=wrcScreenPlan(documentModel,currentAnalytic);
+  renderWrcScreens(screens);
+  legacyFeView.render(documentModel,currentAnalytic,screens);
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
   select(selection);
-  requestKernel();
+  if(changedGeometry)requestKernel();
 }
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
@@ -274,12 +280,12 @@ q('#open').addEventListener('change',async event=>{
   try {
     const candidate=restoreDocument(await file.text());
     history=createHistory(candidate,historyCapacity); selection=null;
-    engine.clear(); kernel.restart(); checkpoint();update('Model opened'); viewport?.fit(); fitPending=true;
+    engine.clear(); kernel.restart();kernelSignature=null; checkpoint();update('Model opened'); viewport?.fit(); fitPending=true;
   } catch(error) { status.textContent='Open failed: '+error.message; }
   event.target.value='';
 });
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
-q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();checkpoint();update('New model');});
-window.addEventListener('pagehide',event=>{ if (!event.persisted) {kernel.destroy();viewport?.destroy();} });
+q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
+window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
