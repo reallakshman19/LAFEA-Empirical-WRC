@@ -376,7 +376,12 @@ test('native connection witnesses: six bores, six pads and three split lug footp
     for(let i=0;i<6;i++){
       const prefix='nozzle'+i,valid=i<3;
       const a=buildAssembly({kind:'cylinder-nozzle',host:'pipe',prefix,station:.4+i*.03,azimuth:20*i,offset:valid?-25:-5,inclination:0,roll:0,radius:10,length:70,thickness:2},features,engine.evaluate(createDocument(features,0)).values);
-      features.push(...a.features);add(prefix+'-check','bore-inspection',{tolerance:.001,volumeTolerance:.01,probeLength:2},[a.host,a.attachment]);cases.push({id:prefix+'-check',state:valid?'measured':'warning'});
+      features.push(...a.features);add(prefix+'-check','bore-inspection',{tolerance:.001,volumeTolerance:.01,probeLength:2},[a.host,a.attachment]);
+      // Independent integration in transverse coordinates: y=8 sin(theta),
+      // axial width=16 cos(theta), radial wall interval from inner/outer cylinder.
+      let removed=0;const n=20000,d=Math.PI/n,offset=valid?-25:-5;
+      for(let j=0;j<n;j++){const t=-Math.PI/2+(j+.5)*d,y=8*Math.sin(t),outer=Math.sqrt(100**2-y*y),inner=Math.sqrt(90**2-y*y);removed+=128*Math.cos(t)**2*Math.max(0,outer-Math.max(inner,100+offset))*d;}
+      cases.push({id:prefix+'-check',state:valid?'measured':'warning',removed});
       const b=buildAssembly({kind:'pipe-trunnion',host:'pipe',prefix:'pad'+i,station:.4+i*.03,azimuth:20*i,offset:-25,inclination:0,roll:0,radius:10,length:70,thickness:2,section:'hollow',pad:'yes',padOuterRadius:17,padThickness:3},features,engine.evaluate(createDocument(features,0)).values);
       if(!valid){const ring=b.features.find(f=>f.id==='pad'+i+'-pad-section');ring.params.thickness=9;}
       features.push(...b.features);add('pad'+i+'-check','pad-inspection',{tolerance:.001,volumeTolerance:.01},[b.pad,b.attachment]);cases.push({id:'pad'+i+'-check',state:valid?'measured':'warning'});
@@ -391,7 +396,8 @@ test('native connection witnesses: six bores, six pads and three split lug footp
     return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({cases,regions:r.regions,diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
   });
   expect(result.diagnostics).toEqual([]);const regions=new Map(result.regions);
-  for(const c of result.cases){const r=regions.get(c.id);console.log('connection witness '+JSON.stringify({expected:c,actual:r}));expect(r.state,c.id).toBe(c.state);expect(r.structuralConnectivity).toBe('not-verified');if(c.loops){expect(r.loops).toBe(c.loops);expect(r.area).toBeCloseTo(c.area,4);expect(r.traceLength).toBeCloseTo(c.trace,4);}else expect(r.measurements).toBeTruthy();}
+  for(const c of result.cases)console.log('connection witness '+JSON.stringify({expected:c,actual:regions.get(c.id)}));
+  for(const c of result.cases){const r=regions.get(c.id);expect.soft(r.state,c.id).toBe(c.state);expect.soft(r.structuralConnectivity,c.id).toBe('not-verified');if(c.loops){expect.soft(r.loops,c.id).toBe(c.loops);expect.soft(r.area,c.id).toBeCloseTo(c.area,4);expect.soft(r.traceLength,c.id).toBeCloseTo(c.trace,4);}else{expect.soft(r.measurements,c.id).toBeTruthy();if(c.removed!==undefined&&r.measurements){expect.soft(Math.abs(r.measurements.removed-c.removed),c.id+' independent removed volume').toBeLessThan(.01);expect.soft(Math.abs(r.measurements.nativeVolume-r.measurements.openedVolume-r.measurements.removed),c.id+' conservation').toBeLessThanOrEqual(.01);}}}
 });
 test('20 persistent box regions through native split cuts and 12 exact rounded profiles',async ({page})=>{
   test.setTimeout(180000);await page.goto('/modeller.html');

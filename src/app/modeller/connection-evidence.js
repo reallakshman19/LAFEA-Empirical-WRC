@@ -23,3 +23,10 @@ export function sameBoreAxis(a,b,tolerance){
  const dist=(x,y)=>Math.hypot(...x.map((v,i)=>v-y[i]));
  return Math.abs(a.radius-b.radius)<=tolerance&&dist(a.start,b.start)<=tolerance&&dist(a.end,b.end)<=tolerance;
 }
+
+/** Relative OCCT integration target derived from user absolute volume tolerance.
+ * Reserve one eighth of the tolerance per measurement; never enter nonadaptive regime. */
+export function volumeIntegrationBudget(scale,tolerance){
+ if(!Number.isFinite(scale)||scale<0||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Invalid volume integration budget');
+ return Math.min(1e-3,tolerance/(8*Math.max(scale,tolerance)));
+}
