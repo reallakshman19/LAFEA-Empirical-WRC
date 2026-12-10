@@ -7,6 +7,7 @@ import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
+import {localLoadPlan} from './local-loads.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
@@ -180,6 +181,18 @@ function update(message = '') {
     const p = document.createElement('p');
     p.textContent = id+': '+value.volume.toLocaleString('en-US',{maximumFractionDigits:3})+' mm³';
     summary.append(p);
+  }
+  for(const load of localLoadPlan(documentModel,currentAnalytic)){
+    const row=document.createElement('p');
+    row.dataset.localLoad=load.id;row.dataset.state=load.state;
+    if(load.state==='mapped'){
+      row.dataset.global=JSON.stringify(load.global);
+      row.dataset.hostLocal=JSON.stringify(load.hostLocal);
+      row.dataset.wrc=JSON.stringify(load.wrc);
+      const format=values=>Object.entries(values).map(([key,value])=>key+'='+Number(value.toPrecision(8))).join(', ');
+      row.textContent=load.id+' @ '+load.weld+': junction global '+format(load.global)+'; host-local '+format(load.hostLocal)+' (N, N·mm); '+(load.wrc?'WRC coordinate mapping '+format(load.wrc):'No WRC mapping for this host/orientation')+'. '+load.reason;
+    }else row.textContent=load.id+': '+load.reason;
+    summary.append(row);
   }
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),

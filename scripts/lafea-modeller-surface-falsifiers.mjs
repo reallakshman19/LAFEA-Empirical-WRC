@@ -195,6 +195,71 @@ export const FALSIFIERS=[
       "replace": "target-start"
     }
   ]
+},
+{
+  "name": "Critical: omit eccentric force moment",
+  "covers": [
+    "LS04A-L1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/local-loads.js",
+      "find": "const atJunction=add(M,cross(r,F));",
+      "replace": "const atJunction=M;"
+    }
+  ]
+},
+{
+  "name": "Critical: reverse moment arm cross product",
+  "covers": [
+    "LS04A-L2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/local-loads.js",
+      "find": "cross(r,F)",
+      "replace": "cross(F,r)"
+    }
+  ]
+},
+{
+  "name": "Critical: omit force unit conversion",
+  "covers": [
+    "LS04A-L3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/local-loads.js",
+      "find": "p[k]*FORCE_UNITS[p.forceUnit]",
+      "replace": "p[k]"
+    }
+  ]
+},
+{
+  "name": "General: issue WRC mapping for toroidal or spherical host",
+  "covers": [
+    "LS04A-L4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/local-loads.js",
+      "find": "family==='pipe'&&inclination===0",
+      "replace": "inclination===0"
+    }
+  ]
+},
+{
+  "name": "General: ignore mismatched weld host identity",
+  "covers": [
+    "LS04A-L5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/local-loads.js",
+      "find": "if(nativeRoot(physicalHost)!==root||(weld.params.intent==='external'&&physicalHost!==root)||(weld.params.intent==='penetrating'&&features.get(physicalHost)?.op!=='subtract'))",
+      "replace": "if(false)"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

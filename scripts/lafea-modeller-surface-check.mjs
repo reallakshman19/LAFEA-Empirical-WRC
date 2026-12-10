@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {localLoadOperation,mapLocalLoad,localLoadPlan} from '../src/app/modeller/local-loads.js';
+import {createDocument,createEvaluator,transact,restoreDocument} from '../src/app/modeller/document.js';
+import {operations} from '../src/app/modeller/analytic-operations.js';
 import {surfaceFrame,frameRotation,transformPoint,frameHandedness,elbowClockPositions,elbowClockPosition,isElbowSurfaceHost,bendSectionSeamRotation} from '../src/app/modeller/surface-frame.js';
 import {solidOperations,visibleBodies} from '../src/app/modeller/solid-operations.js';
 const pipe={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'line-path',length:500}};
@@ -102,3 +105,73 @@ assert.equal(seamCases,90);
 assert.throws(()=>bendSectionSeamRotation(300,[400,0,NaN],0),/Invalid/);
 assert.throws(()=>bendSectionSeamRotation(300,[400,0,0],NaN),/Invalid/);
 console.log('Periodic bend section: 90 seam orientation cases passed');
+
+/** Independent signed basis oracle: 4 host placements x six unit components.
+ * No invocation of production rotation or moment-shift helpers in the oracle.
+ */
+const q=Math.SQRT1_2;
+const configs=[
+  {host:pipe,azimuth:0,station:.5,basis:[[0,0,1],[0,-1,0],[1,0,0]],family:'pipe'},
+  {host:pipe,azimuth:90,station:.5,basis:[[0,0,1],[1,0,0],[0,1,0]],family:'pipe'},
+  {host:sphere,azimuth:0,station:.5,basis:[[0,0,-1],[0,1,0],[1,0,0]],family:'sphere'},
+  {host:elbow,azimuth:0,station:.5,basis:[[-q,q,0],[0,0,1],[q,q,0]],family:'elbow'}
+];
+const names=['Fx','Fy','Fz','Mx','My','Mz'];
+const baseLoad={frame:'attachment',forceUnit:'N',momentUnit:'N·mm',Fx:0,Fy:0,Fz:0,Mx:0,My:0,Mz:0,rx:0,ry:0,rz:200};
+const weldInput={kind:'weld-interface'};
+let loadCases=0;
+for(const c of configs){
+  const f=surfaceFrame(c.host,{...p,azimuth:c.azimuth,station:c.station});
+  for(let i=0;i<6;i++){
+    const v=localLoadOperation({...baseLoad,[names[i]]:1},[weldInput]);
+    const result=mapLocalLoad(v,f,c.family,0);
+    const force=i<3?c.basis[i]:[0,0,0];
+    const moment=i>=3?c.basis[i-3]:i===0?c.basis[1].map(x=>200*x):i===1?c.basis[0].map(x=>-200*x):[0,0,0];
+    vector(Object.values(result.global).slice(0,3),force);
+    vector(Object.values(result.global).slice(3),moment);
+    const localForce=[0,0,0],localMoment=[0,0,0];
+    if(i<3){localForce[i]=1;if(i===0)localMoment[1]=200;if(i===1)localMoment[0]=-200;}else localMoment[i-3]=1;
+    vector(Object.values(result.hostLocal).slice(0,3),localForce);
+    vector(Object.values(result.hostLocal).slice(3),localMoment);
+    if(c.family==='pipe'){
+      const [fx,fy,fz]=localForce,[mx,my,mz]=localMoment;
+      vector(Object.values(result.wrc),[fz,-fy,fx,-mx,-my,-mz]);
+    }else assert.equal(result.wrc,null);
+    loadCases++;
+  }
+}
+assert.equal(loadCases,24);
+const radial=surfaceFrame(pipe,p);
+const metric=mapLocalLoad(localLoadOperation({...baseLoad,forceUnit:'kN',momentUnit:'kN·m',Fx:10,My:1},[weldInput]),radial,'pipe',0);
+near(metric.hostLocal.Fx,10000);near(metric.hostLocal.My,3000000);
+const imperial=mapLocalLoad(localLoadOperation({...baseLoad,forceUnit:'lbf',momentUnit:'in·lbf',Fx:10,My:1},[weldInput]),radial,'pipe',0);
+near(imperial.hostLocal.Fx,44.482216152605);near(imperial.hostLocal.My,44.482216152605*200+4.4482216152605*25.4);
+const global=mapLocalLoad(localLoadOperation({...baseLoad,frame:'global',Fz:10000},[weldInput]),radial,'pipe',0);
+near(global.hostLocal.My,2000000);
+near(global.application[0]-global.reference[0],200);
+assert.equal(mapLocalLoad(localLoadOperation(baseLoad,[weldInput]),radial,'pipe',15).wrc,null);
+assert.throws(()=>localLoadOperation({...baseLoad,Fx:NaN},[weldInput]),/explicit/);
+assert.throws(()=>localLoadOperation({...baseLoad,forceUnit:'unknown'},[weldInput]),/units/);
+const feature=(id,op,params={},inputs=[])=>({id,op,params,inputs});
+const model=createDocument([
+  feature('section','annulus',{outerRadius:100,thickness:10}),feature('path','line-path',{length:500}),
+  feature('host','sweep-annulus',{},['section','path']),feature('other','sweep-annulus',{},['section','path']),
+  feature('tube','solid-cylinder',{radius:10,length:70}),feature('position','place-on-surface',p,['tube','host']),
+  feature('trim','trim-exterior',{},['position','host']),feature('weld','weld-interface',{intent:'external',weldType:'fillet',size:4,tolerance:.001},['trim','host']),
+  feature('load','local-load',{...baseLoad,Fx:10000},['weld'])
+],0);
+const evaluator=createEvaluator(operations),initial=evaluator.evaluate(model);
+assert.equal(initial.diagnostics.size,0);
+const mapped=localLoadPlan(model,initial.values)[0];
+assert.equal(mapped.state,'mapped');near(mapped.hostLocal.My,2000000);near(mapped.reference[0],100);
+const changed=transact(model,[{type:'put',feature:feature('load','local-load',{...baseLoad,Fx:20000},['weld'])}]);
+const changedValues=evaluator.evaluate(changed);
+assert.equal(changedValues.computed,1);assert.equal(changedValues.reused,8);
+near(localLoadPlan(changed,changedValues.values)[0].hostLocal.My,4000000);
+const resizedModel=transact(changed,[{type:'put',feature:feature('section','annulus',{outerRadius:120,thickness:10})}]);
+const reopened=restoreDocument(JSON.stringify(resizedModel));
+const resizedLoad=localLoadPlan(reopened,evaluator.evaluate(reopened).values)[0];
+near(resizedLoad.reference[0],120);near(resizedLoad.hostLocal.My,4000000);
+const wrongHost=transact(model,[{type:'put',feature:feature('weld','weld-interface',{intent:'external',weldType:'fillet',size:4,tolerance:.001},['trim','other'])}]);
+assert.equal(localLoadPlan(wrongHost,evaluator.evaluate(wrongHost).values)[0].state,'unresolved');
+console.log('Local loads: 24 signed unit resultants, eccentricity, SI/US, ownership and edit/reopen checks passed');
