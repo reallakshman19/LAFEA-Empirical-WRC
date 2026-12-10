@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('construct and edit a local hollow pipe then persist the feature document', async ({page})=>{
+  test.setTimeout(120000);
   await page.goto('/index.html#EMPIRICAL');
   await page.getByRole('link',{name:'Local modeller'}).click();
   await expect(page).toHaveURL(/modeller\.html/u);
@@ -21,6 +22,9 @@ test('construct and edit a local hollow pipe then persist the feature document',
   await page.getByLabel('Path',{exact:true}).selectOption('path');
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#model-summary')).toContainText('2,984,513.021');
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  const exact=Number(await page.locator('[data-kernel-feature="pipe"]').getAttribute('data-volume'));
+  expect(Math.abs(exact-2984513.0209103036)/2984513.0209103036).toBeLessThan(1e-5);
   await page.getByRole('button',{name:'section — Annular section'}).click();
   await page.getByLabel('Thickness (mm)').fill('12');
   await page.getByRole('button',{name:'Apply feature'}).click();
@@ -35,6 +39,7 @@ test('construct and edit a local hollow pipe then persist the feature document',
 });
 
 test('curved elbow and spherical shell use reusable feature operations',async ({page})=>{
+  test.setTimeout(120000);
   await page.goto('/modeller.html');
   await expect(page.locator('#canvas canvas')).toBeVisible();
   const begin=async(id,op)=>{
@@ -60,7 +65,13 @@ test('curved elbow and spherical shell use reusable feature operations',async ({
   await page.getByLabel('Outer radius (mm)').fill('200');
   await page.getByLabel('Thickness (mm)').fill('10');
   await apply();
-  const volume=(4*Math.PI/3*(200**3-190**3)).toLocaleString('en-US',{maximumFractionDigits:3});
+  const sphereVolume=4*Math.PI/3*(200**3-190**3);
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  for (const [id,expected] of [['elbow',2812837.2543104673],['sphere',sphereVolume]]) {
+    const actual=Number(await page.locator('[data-kernel-feature="'+id+'"]').getAttribute('data-volume'));
+    expect(Math.abs(actual-expected)/expected).toBeLessThan(1e-5);
+  }
+  const volume=sphereVolume.toLocaleString('en-US',{maximumFractionDigits:3});
   await expect(page.locator('#model-summary')).toContainText(volume);
   await page.getByRole('button',{name:'Fit',exact:true}).click();
   await page.getByRole('button',{name:'bend — Circular path'}).click();

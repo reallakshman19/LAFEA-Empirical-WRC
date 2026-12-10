@@ -1,0 +1,3 @@
+# Modeller third-party dependency notes
+
+LS01-B uses [replicad](https://github.com/sgenoud/replicad/tree/v0.23.1) 0.23.1 and replicad-opencascadejs 0.23.0. The wrappers are MIT-licensed; WASM contains Open CASCADE Technology (LGPL-2.1 with OCCT exception). See [OCCT licensing](https://dev.opencascade.org/resources/licensing) and upstream [build source](https://github.com/sgenoud/replicad/tree/v0.23.1/packages/replicad-opencascadejs). Preserve notices and provide corresponding source/relinking information as applicable before distributing WASM. This draft is not deployed. No license compliance certification is claimed.

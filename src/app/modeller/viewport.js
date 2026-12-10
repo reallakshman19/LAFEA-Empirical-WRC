@@ -117,16 +117,25 @@ export function mountViewport(host, onSelect) {
   resize();
   return {
     sync(values, segments) {
-      const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell'].includes(v.kind)));
+      const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell','brep'].includes(v.kind)));
       const empty = entries.size === 0;
       for (const [id,entry] of entries) {
-        if (solids.get(id) === entry.value && segments === entry.segments) continue;
+        const value=solids.get(id);
+        if ((value === entry.value || (value?.kind==='brep' && entry.value.kind==='brep' && value.key===entry.value.key)) && segments === entry.segments) continue;
         dispose(entry); entries.delete(id);
       }
       for (const [id,value] of solids) {
         if (entries.has(id)) continue;
         const mesh = new THREE.Group();
-        const geoms = value.kind === 'annular-sweep' ? [sweepMesh(value,segments)] :
+        let geoms;
+        if(value.kind==='brep'){
+          const geometry=new THREE.BufferGeometry();
+          geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.vertices,3));
+          geometry.setIndex(new THREE.BufferAttribute(value.mesh.triangles,1));
+          if(value.mesh.normals.length===value.mesh.vertices.length)geometry.setAttribute('normal',new THREE.BufferAttribute(value.mesh.normals,3));
+          else geometry.computeVertexNormals();
+          geoms=[geometry];
+        }else geoms=value.kind === 'annular-sweep' ? [sweepMesh(value,segments)] :
           [new THREE.SphereGeometry(value.outer,segments,Math.max(4,segments/2)),new THREE.SphereGeometry(value.inner,segments,Math.max(4,segments/2))];
         for (const geometry of geoms) {
           const item = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
