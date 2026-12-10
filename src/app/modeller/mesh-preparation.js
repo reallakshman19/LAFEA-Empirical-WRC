@@ -23,7 +23,7 @@ export function preparationPacket(request,response,snapshot,shellMeshes=[]){
   const selected=new Set(request.bodyIds),bodies=new Map(response.bodies.map(b=>[b.id,b]));
   if(response.bodies.length!==request.bodyIds.length||bodies.size!==request.bodyIds.length||request.bodyIds.some(id=>!bodies.has(id)))throw Error('Native preparation body set differs from request');
   const warnings=[...snapshot.warnings];
-  for(const body of response.bodies)if(body.state!=='exported')warnings.push(body.id+': '+body.reason);
+  for(const body of response.bodies){if(body.state!=='exported')warnings.push(body.id+': '+body.reason);else if(body.midwall?.state==='unresolved')warnings.push(body.id+' midpoint: '+body.midwall.reason);}
   for(const region of response.regions)if(region.state!=='exported')warnings.push(region.id+': '+region.reason);
   if(request.meshSizeMm===null)warnings.push('No mesh size supplied; downstream mesher requires explicit settings.');
   if(request.idealization==='shell')warnings.push('STEP contains physical wall bodies and exact selected faces, not generalized shell midsurfaces.');

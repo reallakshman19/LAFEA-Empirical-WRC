@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import gmsh
 from native_solid_mesh import load_step, connectivity
+from fragment_region_mapping import map_regions
 
 
 def region_boundaries(volumes):
@@ -56,8 +57,9 @@ def fragment_pair(bodies, temp, tol):
     return parts, boundaries, shared, group, area
 
 
-def mesh_pair(bodies, temp, sizes, measure_tol, output):
+def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
     parts, boundaries, shared, group, area = fragment_pair(bodies, temp, measure_tol)
+    mappings=[map_regions([r for r in regions if r["target"]==body["id"]],boundary,temp/"reference.step",distance_tol,measure_tol) for body,boundary in zip(bodies,boundaries)]
     # Explicit per-domain target sizes. Common boundary points receive the smaller size.
     points = {}
     for volumes, size in zip(parts, sizes):
@@ -74,12 +76,15 @@ def mesh_pair(bodies, temp, sizes, measure_tol, output):
     tags, flat, _ = gmsh.model.mesh.getNodes()
     nodes = {int(t): [int(t), *[float(x) for x in flat[3*i:3*i+3]]] for i,t in enumerate(tags)}
     meshes = []
-    for body, volumes, boundary, size in zip(bodies, parts, boundaries, sizes):
+    for body, volumes, boundary, size, regions in zip(bodies, parts, boundaries, sizes, mappings):
         tets = [row for _, t in volumes for row in connectivity(3,t,4,4)]
         tris = [row for t in boundary for row in connectivity(2,t,2,3)]
+        for r in regions:
+            if r["state"]=="mapped":
+                r["triangles"]=[row for tag in r["surfaceTags"] for row in connectivity(2,tag,2,3)]
         ids = sorted({n for row in tets for n in row})
         meshes.append({"bodyId":body["id"], "meshSizeMm":size, "referenceVolumeMm3":body["volumeMm3"],
-                       "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":[]})
+                       "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":regions})
     common = [row for t in shared for row in connectivity(2,t,2,3)]
     gmsh.write(str(output.with_suffix(".msh")))
     return {"meshes":meshes,"nodeIdentity":"assembly-global","interfaces":[{"bodyIds":[b["id"] for b in bodies],
@@ -93,8 +98,9 @@ def main():
     p.add_argument("--host-sizes",type=float,nargs="+",required=True)
     p.add_argument("--attachment-sizes",type=float,nargs="+",required=True)
     p.add_argument("--measure-relative-tolerance",type=float,required=True)
+    p.add_argument("--distance-tolerance-mm",type=float,required=True)
     args=p.parse_args()
-    if len(args.host_sizes)!=len(args.attachment_sizes) or not all(math.isfinite(x) and x>0 for x in [*args.host_sizes,*args.attachment_sizes,args.measure_relative_tolerance]):
+    if len(args.host_sizes)!=len(args.attachment_sizes) or not all(math.isfinite(x) and x>0 for x in [*args.host_sizes,*args.attachment_sizes,args.measure_relative_tolerance,args.distance_tolerance_mm]):
         p.error("Supply explicit positive paired density sizes and CAD tolerance")
     packet=json.loads(args.packet.read_text())
     if packet.get("schema")!="local-stress-mesh-preparation/1" or packet.get("units",{}).get("length")!="mm" or packet.get("idealization")!="solid":
@@ -114,7 +120,7 @@ def main():
                         pair=[bodies[x] for x in assembly["bodyIds"]]
                         if len(pair)!=2 or any(b["state"]!="exported" for b in pair):
                             raise ValueError("Two explicit native solid domains required")
-                        result=mesh_pair(pair,Path(td),sizes,args.measure_relative_tolerance,out)
+                        result=mesh_pair(pair,packet["regions"],Path(td),sizes,args.measure_relative_tolerance,args.distance_tolerance_mm,out)
                         bundle={"schema":"local-stress-mesh-handoff/1","sourceRevision":packet["revision"],"sourceBinding":packet.get("sourceBinding"),"units":packet["units"],"bodyIds":assembly["bodyIds"],"assemblyId":assembly["id"],"densityIndex":j,"solverReady":False,**result}
                         out.with_suffix(".json").write_text(json.dumps(bundle,allow_nan=False))
                         row.update(state="meshed",file=out.with_suffix(".json").name)

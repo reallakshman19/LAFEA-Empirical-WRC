@@ -104,7 +104,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
     volume = sum(gmsh.model.occ.getMass(3, tag) for _, tag in volumes)
     reference = body["volumeMm3"]
     if not math.isfinite(reference) or reference <= 0 or abs(volume-reference)/reference > measure_tol:
-        raise ValueError("Independent CAD import volume differs from native reference")
+        raise ValueError("Independent CAD import volume differs from native reference: native=%r mm3, imported=%r mm3, relative=%r, tolerance=%r" % (reference, volume, abs(volume-reference)/reference if reference else None, measure_tol))
     boundaries = sorted({tag for dim, tag in gmsh.model.getBoundary(volumes, combined=True, oriented=False) if dim == 2})
     if not boundaries:
         raise ValueError("No exterior solid boundary")
