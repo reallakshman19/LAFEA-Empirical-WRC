@@ -1,4 +1,5 @@
 import {hostJointTraces} from './native-shell-interior-trace.js';
+import {indexedNativePair} from './native-station-identity.js';
 /** First-mesh native joint discovery is explicit body-pair intent, not a weld assignment. */
 export function initialNativeJointJob(job,bodyIds,host,attachment,settings){
  const {segments,witnessSamples,toleranceMm,maxOffsetMm,hostTraceKind}=settings;
@@ -50,6 +51,10 @@ function returnedStationPair(a,b,limit){
  }
  return matched;
 }
+function pairWithIdentity(ra,rb,a,b,limit){
+ if('commonStationIdentity' in ra||'commonStationIdentity' in rb)return indexedNativePair(ra,rb,a,b,limit);
+ return returnedStationPair(a,b,limit);
+}
 export function nativeReturnedJointCandidates(workspace,observed,tolerance){
  if(!Number.isFinite(tolerance)||tolerance<=0)return [];
  const groups=new Map();
@@ -76,7 +81,7 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   if(a.trace.nodeIds.length!==b.trace.nodeIds.length||a.trace.maxOffsetMm!==b.trace.maxOffsetMm)return [];
   if(typeof a.sourceBinding!=='string'||!a.sourceBinding||a.sourceBinding!==b.sourceBinding||a.sourceRevision!==b.sourceRevision)return [];
   if(b.kind!=='boundary'||(a.kind==='interior'&&a.attachmentBodyId!==b.bodyId))return [];
-  const correspondence=returnedStationPair(a.stations,b.stations,a.trace.maxOffsetMm);
+  const correspondence=pairWithIdentity(a.trace,b.trace,a.stations,b.stations,a.trace.maxOffsetMm);
   if(!correspondence)return [];
   const chords=rows.flatMap(r=>r.stations.map((p,i)=>Math.hypot(...p.slice(1).map((v,k)=>v-r.stations[(i+1)%r.stations.length][k+1]))));
   const minStationChordMm=Math.min(...chords),maxStationChordMm=Math.max(...chords);
@@ -102,7 +107,7 @@ export function nativeJointStationAuthority(aBundle,bBundle,aLoop,bLoop){
   if((a.traceTopology==='interior'&&a.attachmentBodyId!==bBundle.bodyId)||b.traceTopology==='interior')continue;
   if(a.maxOffsetMm!==b.maxOffsetMm)throw Error('Contradictory common native station offset limits');
   const ordered=t=>{const points=new Map(t.stations.map(p=>[p[0],p]));return t.nodeIds.map(id=>points.get(id));};
-  const pair=returnedStationPair(ordered(a),ordered(b),a.maxOffsetMm);
+  const pair=pairWithIdentity(a,b,ordered(a),ordered(b),a.maxOffsetMm);
   if(!pair)throw Error('Current native station cycle is ambiguous or exceeds its source limit');
   shared.push({nativeJointId:a.jointId,selection:a.selection,...pair});
  }

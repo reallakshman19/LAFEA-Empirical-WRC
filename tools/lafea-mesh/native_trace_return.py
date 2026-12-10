@@ -1,5 +1,6 @@
 """Audit actual returned native stations independently of the Gmsh runtime."""
 import math
+from native_station_identity import common_index_pairs
 
 
 def pair_observed_traces(rows):
@@ -26,6 +27,13 @@ def pair_observed_traces(rows):
                 raise ValueError('Inconsistent or invalid paired station offset limits')
             if n != len(bb) or n < 3:
                 raise ValueError('Different returned station counts')
+            indexed = common_index_pairs(ra, rb, aa, bb, limit)
+            if indexed is not None:
+                pairs, worst = indexed
+                result.update(state='paired-native-stations', aBody=a, bBody=b, maxOffsetMm=worst,
+                              pairs=pairs, pairingAuthority='common-cad-station-index')
+                out.append(result)
+                continue
             candidates = []
             for shift in (i for i, p in enumerate(bb) if math.dist(aa[0][1:], p[1:]) <= limit):
                 for direction in (1, -1):

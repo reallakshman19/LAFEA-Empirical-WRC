@@ -95,6 +95,34 @@ class NativeJointTrace(unittest.TestCase):
         pair=pair_observed_traces(returns)[0]
         self.assertEqual(pair["state"],"paired-native-stations",pair)
         self.assertLessEqual(pair["maxOffsetMm"],.75)
+    def test_dense_common_station_identity(self):
+        for count in (48,96):
+            def geometry(z):
+                gmsh.clear()
+                gmsh.model.add("dense-pair")
+                surface=gmsh.model.occ.addDisk(0,0,z,10,10)
+                gmsh.model.occ.synchronize()
+                return [(2,surface)]
+            req={"jointId":"dense","loopId":None,"selection":"native-pair","segments":count,"witnessSamples":192,"toleranceMm":.03,"maxOffsetMm":1.8}
+            metrics={(body,"dense"):native_candidate_cycles(geometry(z),req) for body,z in [("host",0),("attachment",.5)]}
+            plans=paired_trace_plans({"host":[req],"attachment":[req]},metrics)
+            returns=[]
+            for body,z in [("host",0),("attachment",.5)]:
+                rows=prescribe_native_traces(geometry(z),[req],{"dense":plans[(body,"dense")]})
+                gmsh.model.mesh.generate(1)
+                place_native_stations(rows)
+                gmsh.model.mesh.generate(2)
+                observed_native_traces(rows)
+                self.assertEqual(rows[0]["state"],"native-trace-meshed",rows)
+                self.assertEqual(len(rows[0]["commonStationIdentity"]["nodeIds"]),count)
+                returns.append({"bodyId":body,"state":"meshed","nativeJointTraces":rows})
+            pair=pair_observed_traces(returns)[0]
+            self.assertEqual(pair["state"],"paired-native-stations",pair)
+            self.assertEqual(pair["pairingAuthority"],"common-cad-station-index")
+            self.assertAlmostEqual(pair["maxOffsetMm"],.5,places=6)
+            t=returns[1]["nativeJointTraces"][0]["commonStationIdentity"]
+            t["nodeIds"]=t["nodeIds"][1:]+t["nodeIds"][:1]
+            self.assertEqual(pair_observed_traces(returns)[0]["state"],"unresolved")
     def test_first_mesh_body_pair(self):
         def geometry(z):
             gmsh.clear()

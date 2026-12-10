@@ -5,7 +5,10 @@ mesh nodes are placed on their actual CAD parameter domain before 2D meshing.
 Post-mesh station and adjacency evidence remain separate from weld mechanics.
 """
 import math
+import hashlib
+import json
 import gmsh
+from native_station_identity import planned_station_ids
 from native_host_imprint import radial_error
 from native_trace_return import pair_observed_traces
 from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan, closed_components, select_native_pair
@@ -124,8 +127,9 @@ def paired_trace_plans(requests,metrics):
                 raise ValueError("Both bodies must use same native trace selection mode")
             else:
                 common=synchronize_chains(ma,mb,n,offset,samples)
+            plan_id=hashlib.sha256(json.dumps([joint,a,b,chain_signature(ma),chain_signature(mb),common,offset],sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
             for body,m,key in [(a,ma,"a"),(b,mb,"b")]:
-                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"selection":"native-pair" if automatic else "explicit-loop","phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"alignedEndpointPairs":common["alignedEndpointPairs"],"maxOffsetMm":offset}
+                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"planId":plan_id,"selection":"native-pair" if automatic else "explicit-loop","phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"alignedEndpointPairs":common["alignedEndpointPairs"],"maxOffsetMm":offset}
         except Exception as exc:
             for body,_ in rows:
                 plans[(body,joint)]={"reason":str(exc)}
@@ -152,6 +156,16 @@ def prescribe_native_traces(surfaces,requests,plans=None):
             if planned and planned["signature"]!=chain_signature(metric):
                 raise ValueError("Native chain changed between paired preflight and mesh generation")
             edges=planned["edges"] if planned else single_chain_plan(metric,n)
+            if planned:
+                witnesses=[None]*n
+                for edge in edges:
+                    for i,param in edge["stationParameters"]:
+                        if witnesses[i] is not None:
+                            raise ValueError("Repeated native CAD station index")
+                        witnesses[i]=list(map(float,gmsh.model.getValue(1,edge["tag"],[param])))
+                if any(p is None or len(p)!=3 or not all(map(math.isfinite,p)) for p in witnesses):
+                    raise ValueError("Incomplete native CAD station witnesses")
+                row["commonStationIdentity"]={"planId":planned["planId"],"witnesses":witnesses}
             tags=[p["tag"] for p in edges]
             if any(tag in used for tag in tags):
                 raise ValueError("Native curve already assigned")
@@ -224,6 +238,9 @@ def observed_native_traces(evidence):
             expected=row.pop("expectedInteriorNodes",[])
             residual=max((distance(p[1:],by_id[p[0]]) if p[0] in by_id else math.inf for p in expected),default=0)
             matched=len(edges)==row["requestedSegments"] and len(cycle)==row["requestedSegments"] and residual<=row["toleranceMm"]
+            if matched and row.get("commonStationPlan"):
+                identity=row["commonStationIdentity"]
+                identity["nodeIds"]=planned_station_ids(identity["witnesses"],actual,row["toleranceMm"])
             chords=[distance(p[1:],actual[(i+1)%len(actual)][1:]) for i,p in enumerate(actual)]
             row.update(actualSegments=len(edges),nodeIds=cycle,stations=actual,stationResidualMm=residual if math.isfinite(residual) else None,state="native-trace-meshed" if matched else "station-mismatch",
                        minStationChordMm=min(chords),maxStationChordMm=max(chords),meanStationChordMm=sum(chords)/len(chords))

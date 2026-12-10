@@ -119,13 +119,18 @@ def allocate_stations(breaks,segments):
 
 def edge_plan(metric,stations,origin,direction):
     """Map common stations to each native edge's actual parameter interval."""
-    physical=sorted(wrap(origin+direction*s) for s in stations)
+    indexed=sorted((wrap(origin+direction*s),i) for i,s in enumerate(stations))
+    physical=[x for x,_ in indexed]
     plans=[]
     for e in metric["edges"]:
         lo=e["startLength"]/metric["length"];hi=(e["startLength"]+e["length"])/metric["length"]
         inner=[s for s in physical if lo+EPS<s<hi-EPS]
         params=[parameter_at(e,(s-lo)/(hi-lo)) for s in inner]
-        plans.append({"tag":e["tag"],"parameters":sorted(params),"segments":len(params)+1})
+        indexed_parameters=[[i,parameter_at(e,max(0.0,(x-lo)/(hi-lo)))] for x,i in indexed
+                            if abs(x-lo)<=EPS or lo+EPS<x<hi-EPS]
+        plans.append({"tag":e["tag"],"parameters":sorted(params),"segments":len(params)+1,"stationParameters":indexed_parameters})
+    if sorted(i for p in plans for i,_ in p["stationParameters"])!=list(range(len(stations))):
+        raise ValueError("Native station indices do not cover CAD edge partition")
     if sum(p["segments"] for p in plans)!=len(stations):
         raise ValueError("Native edge endpoint stations not reconciled")
     return plans
