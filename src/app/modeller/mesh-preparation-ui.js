@@ -1,3 +1,4 @@
+import {shellMesherJobPacket} from './native-shell-mesher-job.js';
 import {preparationRequest,preparationMatches,preparationPacket} from './mesh-preparation.js';
 import {buildPhysicalShell} from './physical-shell-plan.js';
 /** Capture immutable source document; edits never silently export stale geometry. */
@@ -30,9 +31,14 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       pending={request,source,localSizing};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');}
   });
-  return {cancel,accept(response){
+  return {cancel,prepareShellJob(job,bodyIds){
+    const source=getDocument();
+    try{const request=preparationRequest({revision:source.revision,bodyIds:bodyIds.length?bodyIds:getBodyIds('visible'),idealization:'shell',meshSizeMm:job.baseSizeMm,format:'packet',includeShell:false,token:++token});
+      pending={request,source,job};show('Preparing combined native CAD and shell mesher job…','pending');submit(request);
+    }catch(error){pending=null;show(error.message,'warning');throw error;}
+  },accept(response){
     if(!pending||!response)return;
-    const {request,source,localSizing}=pending;
+    const {request,source,localSizing,job}=pending;
     if(response.token!==request.token)return;
     pending=null;
     if(source!==getDocument()||!preparationMatches(request,response,source)){show('Model changed; request a current geometry export.','warning');return;}
@@ -52,7 +58,8 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       }
       const packet=preparationPacket(request,response,{...snapshot,warnings:[...snapshot.warnings,...warnings]},shellMeshes);
       if(localSizing){if(localSizing.warning)packet.warnings.push(localSizing.warning);else packet.localSizing=[localSizing];}
-      download(JSON.stringify(packet,null,2),'local-stress-mesh-preparation.json','application/json');
+      const exported=job?shellMesherJobPacket(packet,job):packet;
+      download(JSON.stringify(exported,null,2),job?'native-shell-mesher-job.json':'local-stress-mesh-preparation.json','application/json');
       show(packet.bodies.filter(b=>b.state==='exported').length+'/'+packet.bodies.length+' native bodies, '+packet.regions.filter(r=>r.state==='exported').length+' physical regions, '+packet.shellPreparations.length+' supported shell preparations exported. '+packet.warnings.length+' advisory warnings. Not a general solver-ready mesh.','ready');
     }catch(error){show(error.message,'warning');}
   }};
