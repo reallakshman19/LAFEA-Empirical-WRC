@@ -1,3 +1,4 @@
+import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, restoreDocument } from './document.js';
@@ -95,7 +96,7 @@ const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance
 let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false,kernelSignature=null;
 const showInputs=q('#show-inputs');
 const meshPreparation=mountMeshPreparation(document,{getDocument:()=>history.current(),getBodyIds:scope=>scope==='selected'?(plan.some(([id])=>id===selection)?[selection]:[]):[...visibleBodies(plan,false)],submit:request=>requestKernel(request),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact)});
-const meshHandoff=mountMeshHandoff(document,{getDocument:()=>history.current(),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact),onOverlay:(bundle,region)=>viewport?.showReturnedMesh(bundle,region),getEvidence:source=>({revision:source.revision,sourceBinding:JSON.stringify(source),bodies:[...currentExact].map(([id,b])=>({id,volumeMm3:b.volume,centroidMm:b.centroid,surface:{vertices:b.mesh.vertices,triangles:b.mesh.triangles}})),regions:engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact).regionOwnership})});
+const meshHandoff=mountMeshHandoff(document,{getDocument:()=>history.current(),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact),onOverlay:(bundle,region)=>viewport?.showReturnedMesh(bundle,region),getEvidence:(source,spatial)=>({revision:source.revision,sourceBinding:JSON.stringify(source),bodies:regionEvidence?.signature===kernelSignature?[...currentExact].map(([id,b])=>({id,volumeMm3:b.volume,centroidMm:b.centroid,...(spatial?{surface:{vertices:b.mesh.vertices,triangles:b.mesh.triangles}}:{})})):[],regions:engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact).regionOwnership})});
 function renderBodies(){
   const ids=visibleBodies(plan,showInputs.checked);
   if(selectedFace&&(!ids.has(selection)||!currentNativeFace(selectedFace,currentExact.get(selection)?.key,currentExact.get(selection)?.mesh.faceGroups)))showFace(null);
@@ -227,6 +228,13 @@ function renderWrcScreens(screens){
     row.dataset.state=plan.state;
     summary.append(row);
     if(plan.state!=='ready'){row.textContent=plan.id+': '+plan.reason;continue;}
+    const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export WRC case: '+plan.id;
+    summary.append(exportCase);exportCase.onclick=async()=>{
+      try{const {CASE_SCHEMA}=await import('../wrc/vessel-model.js');if(epoch!==screenEpoch||!exportCase.isConnected)return;
+        const packet=modellerWrcCase({...plan,sourceRevision:history.current().revision},CASE_SCHEMA),url=URL.createObjectURL(new Blob([JSON.stringify(packet)],{type:'application/json'}));
+        const a=document.createElement('a');a.href=url;a.download=plan.id+'-wrc-case.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }catch(error){row.textContent=plan.id+': case export: '+error.message;}
+    };
     row.dataset.state='pending';row.textContent=plan.id+': calculating existing WRC screening method…';
     import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
       if(epoch!==screenEpoch||!row.isConnected)return;

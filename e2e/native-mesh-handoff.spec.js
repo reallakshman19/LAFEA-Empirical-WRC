@@ -21,6 +21,8 @@ test('24 actual external assembly mesh handoffs use current model and advisory a
    await expect(page.locator('#mesh-return-status')).toHaveAttribute('data-state','ready',{timeout:30000});
    const status=await page.locator('#mesh-return-status').textContent(),auditMs=performance.now()-start;
    if(file===files[0]){
+    await page.getByRole('button',{name:'Re-audit current mesh'}).click();
+    await expect(page.locator('#mesh-return-status')).toHaveAttribute('data-state','ready',{timeout:30000});
     await page.getByLabel('Show returned mesh overlay',{exact:true}).check();
     await expect(page.locator('#canvas')).toHaveAttribute('data-returned-mesh','visible');
     const regions=page.locator('#mesh-return-region option');

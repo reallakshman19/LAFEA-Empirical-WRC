@@ -16,9 +16,9 @@ test('native reference shell CAD faces for six host families and 24 modified bod
  const out=await page.evaluate(async ({features,ids})=>{
   const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
   const m=createDocument(features,0),e=createEvaluator(operations).evaluate(m);
-  return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r.preparation);},err=>{client.destroy();reject(Error(err));});client.submit({solids:kernelPlan(m,e.values),regions:[],tolerance:.15,angularTolerance:.15,volumeTolerance:1e-5,preparation:{revision:0,bodyIds:ids,idealization:'shell',meshSizeMm:8,format:'packet',includeShell:false,token:1}});});
+  return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({...r.preparation,sourceBinding:JSON.stringify(m)});},err=>{client.destroy();reject(Error(err));});client.submit({solids:kernelPlan(m,e.values),regions:[],tolerance:.15,angularTolerance:.15,volumeTolerance:1e-5,preparation:{revision:0,bodyIds:ids,idealization:'shell',meshSizeMm:8,format:'packet',includeShell:false,token:1}});});
  },{features,ids});
- await mkdir('reports',{recursive:true});await writeFile('reports/native-midwall-input.json',JSON.stringify({schema:'local-stress-mesh-preparation/1',idealization:'shell',units:{length:'mm'},bodies:out.bodies}));
+ await mkdir('reports',{recursive:true});await writeFile('reports/native-midwall-input.json',JSON.stringify({schema:'local-stress-mesh-preparation/1',idealization:'shell',units:{length:'mm'},revision:out.revision,sourceBinding:out.sourceBinding,bodyIds:out.bodyIds,bodies:out.bodies}));
  expect(out.bodies).toHaveLength(30);
  for(const b of out.bodies){
    console.log('native shell reference '+JSON.stringify({id:b.id,bodyState:b.state,bodyReason:b.reason,midwallState:b.midwall?.state,midwallReason:b.midwall?.reason,area:b.midwall?.areaMm2}));

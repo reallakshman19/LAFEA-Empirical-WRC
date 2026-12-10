@@ -24,7 +24,7 @@ export function buildWrcScreen(load,host,placement,source,intent,settings){
   const input={shellType:'CYLINDER',shellOutsideDiameter:2*host.section.outer,shellThickness:host.section.outer-host.section.inner,
     corrosionAllowance:settings.corrosionAllowance,attachmentType:intent==='external'?'TRUNNION':'ROUND',
     trunnionConstruction:inner>0?'HOLLOW':'SOLID',attachmentOutsideDiameter:2*outer,attachmentThickness:outer-inner,
-    cylinderLength:host.path.length,attachmentStation:placement.station*host.path.length,units:'SI',forceUnit:'N',momentUnit:'N·mm',
+    cylinderLength:host.path.length,attachmentStation:placement.station*host.path.length,attachmentAngle:placement.azimuth,axes:{up:'Z',axis:'+Z',zero:'+X'},units:'SI',forceUnit:'N',momentUnit:'N·mm',
     loads:{...load.wrc},coordinate:settings.coordinate,curveEnd:'REFUSE',designPressure:settings.designPressure,
     pressureStressMethod:settings.pressureStressMethod,scfMethod:'TYPED',Kn:settings.Kn,Kb:settings.Kb};
   return {state:'ready',input,thrustBasis:settings.thrustBasis,warning:'Screening at nominal junction; no automatic pressure thrust, no structural weld verification or code acceptance. '+(settings.thrustBasis==='excluded'?'Entered loads exclude pressure thrust; user must assess missing thrust separately. ':'')+'Legacy FE reference is external-load-only, not this BRep mesh.'};
