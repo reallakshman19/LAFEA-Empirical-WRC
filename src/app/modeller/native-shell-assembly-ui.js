@@ -67,15 +67,18 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  q('inspect').onclick=()=>run('inspect');
  for(const side of ['a','b'])q(side+'-body').onchange=()=>loops(side);
  q('case-body').onchange=caseOptions;
- q('add-joint').onclick=action(()=>{
+ function jointFromControls(){
   const j={aBody:q('a-body').value,aLoop:q('a-loop').value,bBody:q('b-body').value,bLoop:q('b-loop').value,maxOffsetMm:number(q('offset')),directorSinTolerance:number(q('director-tol'))};
   if(!j.aBody||!j.bBody||!j.aLoop||!j.bLoop||j.aBody===j.bBody||!(j.maxOffsetMm>0)||!(j.directorSinTolerance>0&&j.directorSinTolerance<1))throw Error('Select distinct bodies, loops and explicit tolerances');
   for(const [body,loop] of [[j.aBody,j.aLoop],[j.bBody,j.bLoop]]){
    const a=workspace.bodies.find(e=>e.bundle.bodyId===body)?.intent.boundaries.find(a=>a.loopId===loop);
    if(a?.role!=='weld'||a.condition!=='free')throw Error('Set both joint boundaries to weld/free in the body intent editor first');
   }
-  workspace.joints.push(j);render();show('Explicit joint retained; actual matching will be recomputed.');
- });
+  return j;
+ }
+ q('add-joint').onclick=action(()=>{workspace.joints.push(jointFromControls());render();show('Explicit joint retained; actual matching will be recomputed.');});
+ q('edit-joint').onclick=action(()=>{const i=q('remove-joint').value;if(i==='')throw Error('Select joint to edit');workspace.joints[Number(i)]=jointFromControls();render();show('Joint definition updated.');});
+ q('remove-joint').onchange=()=>{const i=q('remove-joint').value;if(i==='')return;const j=workspace.joints[Number(i)];if(!j)return;q('a-body').value=j.aBody;q('b-body').value=j.bBody;loops('a');loops('b');q('a-loop').value=j.aLoop;q('b-loop').value=j.bLoop;q('offset').value=j.maxOffsetMm;q('director-tol').value=j.directorSinTolerance;};
  q('refine-joint').onclick=()=>{
   const index=q('remove-joint').value;if(index===''){show('Select joint to refine');return;}
   const settings={jointIndex:Number(index),minTriangleQuality:number(q('refine-quality')),associationToleranceMm:number(q('refine-tol'))};
@@ -89,7 +92,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  });
  q('delete-case').onclick=action(()=>{const id=q('case').value;if(id)workspace.cases=workspace.cases.filter(c=>c.id!==id);render();});
  q('add-case').onclick=action(()=>{const id=q('case-name').value.trim();if(!id||workspace.cases.some(c=>c.id===id))throw Error('Unique case name required');workspace.cases.push({id,bodies:[]});render();q('case').value=id;});
- q('add-pressure').onclick=action(()=>{const b=bodyCase(),regionId=q('region').value,pressure=number(q('pressure')),sense=q('pressure-sense').value;if(!regionId||pressure===null||pressure<0||!sense)throw Error('Explicit region, pressure and sense required');b.pressureZones??=[];b.pressureZones.push({regionId,pressure,sense});render();});
+ q('add-pressure').onclick=action(()=>{const b=bodyCase(),regionId=q('region').value,pressure=number(q('pressure')),sense=q('pressure-sense').value;if(!regionId||pressure===null||pressure<0||!sense)throw Error('Explicit region, pressure and sense required');b.pressureZones=(b.pressureZones??[]).filter(z=>z.regionId!==regionId);b.pressureZones.push({regionId,pressure,sense});render();});
  q('preview-pressure').onclick=action(()=>{const body=q('case-body').value,b=workspace.bodies.find(e=>e.bundle.bodyId===body)?.bundle,r=bodyObs(body)?.regions.find(r=>r.id===q('region').value);if(!b)throw Error('Select body');const triangles=q('region').value==='whole-body'?b.triangles:r?.facetIds.map(id=>b.triangles[Number(id.slice(6))]);if(!triangles?.length)throw Error('Region has no corroborated facets');onOverlay({meshes:[{bodyId:body,nodes:b.nodes,boundaryTriangles:triangles,regions:[],qualityHighlight:true}]},'');});
  const values=keys=>keys.map(k=>number(q(k)));
  q('add-wrench').onclick=action(()=>{const b=bodyCase(),loopId=q('case-loop').value,reference=values(['rx','ry','rz']),force=values(['fx','fy','fz']),moment=values(['mx','my','mz']);if(!loopId||![...reference,...force,...moment].every(Number.isFinite))throw Error('Explicit boundary and all nine values required');b.wrenches=(b.wrenches??[]).filter(w=>w.loopId!==loopId);b.wrenches.push({loopId,reference,force,moment});render();});
