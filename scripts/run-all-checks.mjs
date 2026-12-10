@@ -85,6 +85,8 @@ for (const name of scripts) {
     ...(status === 'PASS' ? {} : { error: errorLines.slice(0, 500) }),
   });
   process.stdout.write(`${status.padEnd(7)} ${name}\n`);
+  // Retain the new actual coupled-solve numbers in existing CI logs, not only a green status.
+  if(name==='lafea-physical-shell-mechanics-check.mjs'&&status==='PASS')process.stdout.write(run.stdout);
 }
 
 const counts = results.reduce((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {});
