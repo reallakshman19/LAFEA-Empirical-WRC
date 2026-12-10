@@ -1,5 +1,5 @@
 import {shellBoundaryTopology} from './shell-boundary-topology.js';
-import {compareShellWallWitness} from './mesh-spatial-correspondence.js';
+import {suggestShellBoundaryRegions,compareShellWallWitness} from './mesh-spatial-correspondence.js';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -46,6 +46,7 @@ export function reviewNativeShellHandoff(bundle,current,tolerances){
   const audit=auditNativeShell(bundle,tolerances),correspondence=compareShellWallWitness(bundle,body,tolerances.spatialToleranceMm);
   if(correspondence.state==='mismatch')warnings.push('Reconstructed shell wall differs from native CAD tessellation.');
   if(correspondence.state==='unavailable')warnings.push('Shell physical correspondence not established: '+correspondence.reason);
+  audit.termination.regionCandidates=sourceBound?suggestShellBoundaryRegions(bundle,body,current.regions??[],audit.termination.loops,tolerances.spatialToleranceMm):[];
   result={id:bundle.bodyId,state:'audited',sourceBound,bound:sourceBound&&correspondence.state!=='mismatch',audit,correspondence};
  }catch(error){warnings.push(error.message);result={id:bundle.bodyId,state:'invalid',sourceBound,bound:false,reason:error.message};}
  warnings.push('Shell reference area is supplied by the export; exact current trimmed midsurface and cut-edge treatment are not independently established. No weld/contact formulation inferred.');

@@ -100,3 +100,25 @@ export function compareShellWallWitness(bundle,body,tol){
  return {state:Math.max(outerDistanceMm,innerDistanceMm)<=tol?'corroborated':'mismatch',outerDistanceMm,innerDistanceMm,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
  limitation:'One-way reconstructed wall witness; does not verify exact trim coverage, shell coupling or cut-edge termination'};
 }
+
+/** Finite shell-edge to existing native region support suggestion, not boundary-condition inference. */
+export function suggestShellBoundaryRegions(bundle,body,regions,loops,tol){
+ if(!Number.isFinite(tol)||tol<=0||!body?.surface)return [];
+ const points=new Map(bundle.nodes.map(([id,...p])=>[id,p])),out=[];
+ for(const region of regions){
+  if(region.target!==bundle.bodyId||region.state!=='mapped'||!region.displayFaces?.length)continue;
+  const tris=cadTriangles(body.surface,region.displayFaces);if(!tris.length)continue;
+  const tree=index(tris);
+  for(const loop of loops){
+   const p=loop.nodeIds.map(id=>points.get(id));if(!p.every(finite))continue;
+   let max=0;
+   for(let i=0;i<p.length;i++){
+    const a=p[i],b=p[(i+1)%p.length],mid=a.map((x,j)=>(x+b[j])/2);
+    max=Math.max(max,nearest(a,tree),nearest(mid,tree));
+   }
+   const distanceMm=Math.sqrt(max);
+   if(distanceMm<=tol)out.push({loopId:loop.id,id:region.id,role:region.role,state:'corroborated',distanceMm,toleranceMm:tol});
+  }
+ }
+ return out;
+}
