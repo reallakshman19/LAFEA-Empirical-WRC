@@ -7,11 +7,11 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 28 integrated candidate after 0dfbfeac3c92fcb997e814f9d168c2e271b90155; CI pending |
+| Current HEAD | Stage 29 candidate, production parent 30a351baa7342c309aa8e80944e84da7914512b1; exact CI pending |
 | PR status | Open, unmerged |
 | Current stage | 29 — industrial geometry scalability and IR preparation |
 | Last completed stage | 28 — 122/122 browser; 380 PASS/12 KNOWN; zero failures |
-| Engineering status | 104/104 native geometry/transfer on previous head; Stage 28 topology and designer corrections implemented |
+| Engineering status | Stage28 fully validated; generation-bound region reuse implemented; mixed native workload pending |
 | Validation status | Exact 224ca58 CI 48524638822: both jobs successful, 122 browser, 380 PASS/12 KNOWN |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Mixed-shell geometry workload, generation-bound region cache, then separate IR controlled disclosure |
@@ -532,3 +532,6 @@ ISS-026 fixed exact-label selectors in Stage25/26 browser specs without removing
 
 ## Stage 29 — intent before production
 Owner approved next two packages then OnBoard IR. Prior exact Stage28 verified. 10/50/200 body box workloads cold 304.2/421.9/756.7 ms, warm p50 4.3/6.9/11 ms, p95 5.4/9.2/21 ms, WASM capacity 16777216/16777216/24248320 bytes. IMP-033 region inspection repeats unchanged results. Reuse results by complete request and target/root/host/attachment current native generation; cache session-only, prune deleted requests and clear on dispose, no pressure/structural claims. Measure actual mixed geometry (shell, profile, placement, trim, transform), 100 edit evaluations and 5 mutation controls. Existing 100 UI grouped transactions already validated, no need duplicate new UI matrix. After exact CI, separate IR; stage1 cold packet may be prepared but no candidate disclosure before receipt. No merge.
+
+### Stage 29 — production and verification
+Stage28 exact 224ca58 CI 48524638822 both jobs SUCCESS; 122/122 Chromium, 380 PASS/12 KNOWN, no failures. 25 topology observations (15 resolved /10 correctly unresolved), 24 designer journeys, 100 grouped UI transactions, 104 native/transfer cases; Stage28 mutation suite passed. Max topology area relative error from logged cases below 1e-15. Actual simple CAD sizes 10/50/200, warm p50 4.3/6.9/11 ms, p95 5.4/9.2/21 ms, WASM capacity 16/16/23.125 MiB. IMP-033: session-only region result cache keyed by full inspection request plus current target/root/host/attachment generations; unresolved observations retried, removed requests pruned, no native handles. Exact source checks executed in JS isolate (100 unrelated generation edits and targeted invalidations, prune, retry). Five actual source mutations killed by assertions: ignored generation, missing physical host, missing request parameters, cached unresolved, stale entry. Production Node scripts and existing mutation harness included. Real browser test authored: 10/50/200 cached BRep bodies (2/10/40 independent local assemblies, six native host families across matrix), 20/30/50 actual native edits =100, independent trim-volume delta, intact host, expected four geometry recomputations, exact current region dependency counts, wrong root/changed tolerance/prune/readd and cold-rebuild comparison, p50/p95 and sampled WASM capacity; native CI not yet observed. This is not global physical piping nor total process memory. Existing solver/mesher unchanged. Stage29 IR cold assignment prepared separately, candidate packet held until receipt; no reviewer dispatch or native receipt asserted. No merge.
