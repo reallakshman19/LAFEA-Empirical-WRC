@@ -6,6 +6,7 @@ Post-mesh station and adjacency evidence remain separate from weld mechanics.
 """
 import math
 import gmsh
+from native_trace_return import pair_observed_traces
 from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan, closed_components, select_native_pair
 
 def validate_trace_request(req):
@@ -205,38 +206,3 @@ def observed_native_traces(evidence):
             row.update(state="observation-unresolved",reason=str(exc))
     return evidence
 
-def pair_observed_traces(rows):
-    """Independent actual mesh station phase comparison; no weld inference."""
-    grouped={}
-    for body in rows:
-        if body.get("state")!="meshed":
-            continue
-        for trace in body.get("nativeJointTraces",[]):
-            grouped.setdefault(trace["jointId"],[]).append((body["bodyId"],trace))
-    out=[]
-    for joint,items in grouped.items():
-        result={"jointId":joint,"state":"unresolved"}
-        try:
-            if len(items)!=2 or items[0][0]==items[1][0]:
-                raise ValueError("Select one returned mesh per paired body")
-            (a,ra),(b,rb)=items
-            if any(r["state"]!="native-trace-meshed" or not r.get("commonStationPlan") for r in [ra,rb]):
-                raise ValueError("Common native station generation unavailable")
-            aa,bb=ra["stations"],rb["stations"];n=len(aa);limit=ra["maxOffsetMm"]
-            if n!=len(bb) or n<3:
-                raise ValueError("Different returned station counts")
-            candidates=[]
-            for shift in (i for i,p in enumerate(bb) if distance(aa[0][1:],p[1:])<=limit):
-                for direction in (1,-1):
-                    order=[(shift+direction*i)%n for i in range(n)]
-                    worst=max(distance(p[1:],bb[j][1:]) for p,j in zip(aa,order))
-                    if worst<=limit:
-                        candidates.append((worst,order))
-            if len(candidates)!=1:
-                raise ValueError("Returned station phase ambiguous or beyond offset")
-            worst,order=candidates[0]
-            result.update(state="paired-native-stations",aBody=a,bBody=b,maxOffsetMm=worst,pairs=[[p[0],bb[j][0]] for p,j in zip(aa,order)])
-        except Exception as exc:
-            result["reason"]=str(exc)
-        out.append(result)
-    return out

@@ -25,10 +25,12 @@ export function shellMesherJobPacket(packet,job){
 export function unpackShellReturns(files){
  const rows=[];
  for(const f of files){
+  if(f.schema==='native-shell-return-index/1')throw Error('Select one shell-return batch listed in the density index; the index is not a mesh.');
   if(f.schema==='native-shell-return-batch/1'){
    if(!Array.isArray(f.bundles)||f.bundles.some(b=>b.schema!=='local-stress-shell-mesh-handoff/1'||b.sourceBinding!==f.sourceBinding||b.sourceRevision!==f.sourceRevision))throw Error('Invalid source-bound shell return batch');
    rows.push(...f.bundles);
   }else rows.push(f);
  }
+ if(new Set(rows.map(b=>b.schema==='local-stress-shell-mesh-handoff/1'?b.bodyId:b.bundle?.bodyId)).size!==rows.length)throw Error('Select one mesh density per body; import different density variants separately.');
  return rows;
 }

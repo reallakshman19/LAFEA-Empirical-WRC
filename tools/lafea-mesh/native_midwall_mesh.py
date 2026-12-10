@@ -7,6 +7,7 @@ import tempfile
 import gmsh
 from native_solid_mesh import load_step, connectivity
 from shell_wall_properties import normal_properties
+from shell_return_variants import density_variants, variant_rows, write_shell_return_batches
 from native_joint_trace import native_candidate_cycles, identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
 def load_midwall(midwall,temp):
@@ -69,7 +70,7 @@ def main():
             p.error("Invalid per-body mesh sizes")
     a.output.mkdir(parents=True,exist_ok=True)
     rows=[]
-    returned=[]
+    variants=density_variants(packet['bodies'],a.sizes,overrides)
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal",0)
@@ -78,10 +79,10 @@ def main():
             for i,b in enumerate(packet["bodies"]):
                 m=b.get("midwall",{})
                 if m.get("state")!="exported":
-                    rows.append({"bodyId":b["id"],"state":"unresolved","reason":m.get("reason","No native midwall")})
+                    rows.append({"bodyId":b["id"],"densityIndex":None,"state":"unresolved","reason":m.get("reason","No native midwall")})
                     continue
                 for j,size in enumerate([overrides[b["id"]]] if b["id"] in overrides else a.sizes):
-                    row={"bodyId":b["id"],"meshSizeMm":size,"thicknessMm":m["thicknessMm"]}
+                    row={"bodyId":b["id"],"densityIndex":None if b["id"] in overrides else j,"meshSizeMm":size,"thicknessMm":m["thicknessMm"]}
                     try:
                         surfaces=load_midwall(m,td)
                         cad_area=sum(gmsh.model.occ.getMass(2,t) for _,t in surfaces)
@@ -113,7 +114,7 @@ def main():
                         stem=a.output/("shell-%02d-%02d"%(i,j))
                         gmsh.write(str(stem.with_suffix(".msh")))
                         stem.with_suffix(".json").write_text(json.dumps({"schema":"local-stress-shell-mesh-handoff/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"units":{"length":"mm"},"referenceVolumeMm3":b.get("volumeMm3"),"referenceAreaMm2":m["areaMm2"],"importedReferenceAreaMm2":cad_area,"meshSizeMm":size,"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()],"nativeJointTraces":trace_evidence},allow_nan=False))
-                        returned.append(stem.with_suffix(".json"))
+                        row["returnFile"]=stem.with_suffix(".json").name
                         row.update(state="meshed",nativeJointTraces=trace_evidence,nodes=len(nodes),triangles=len(tris),areaMm2=area,referenceAreaMm2=cad_area,minThicknessMm=min(v["thicknessMm"] for v in properties.values()),maxThicknessMm=max(v["thicknessMm"] for v in properties.values()))
                     except Exception as exc:
                         row.update(state="unresolved",reason=str(exc))
@@ -123,15 +124,10 @@ def main():
         gmsh.finalize()
         (a.output/"manifest.json").write_text(json.dumps(rows,indent=2))
         if joint_traces:
-            (a.output/"joint-manifest.json").write_text(json.dumps(pair_observed_traces(rows),indent=2))
+            joint_manifest=[dict(r,densityIndex=i) for i in variants for r in pair_observed_traces(variant_rows(rows,i))]
+            (a.output/"joint-manifest.json").write_text(json.dumps(joint_manifest,indent=2))
     if job or a.batch_return:
-        with (a.output/"shell-return-batch.json").open("w") as f:
-            header={"schema":"native-shell-return-batch/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"jointManifest":pair_observed_traces(rows)}
-            f.write(json.dumps(header)[:-1]+', "bundles":[')
-            for i,path in enumerate(returned):
-                if i: f.write(",")
-                f.write(path.read_text())
-            f.write("]}")
+        write_shell_return_batches(a.output,packet,rows,variants)
     expected=sum(1 if b["id"] in overrides else len(a.sizes) for b in packet["bodies"] if b.get("midwall",{}).get("state")=="exported")
     return 0 if sum(r["state"]=="meshed" for r in rows)==expected else 1
 
