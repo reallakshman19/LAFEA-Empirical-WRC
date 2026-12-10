@@ -14,15 +14,22 @@ export function regionOperation(p,inputs){
   if(!Number.isFinite(p.tolerance)||p.tolerance<=0)throw Error('Positive region tolerance required');
   return {kind:'engineering-region',family:p.family,role:p.role,tolerance:p.tolerance};
 }
+export function boxRegionOperation(p,inputs){
+  if(inputs.length!==2||inputs[1]?.op!=='solid-box'||!inputs[0]||!['x-','x+','y-','y+','z-','z+'].includes(p.role)||!Number.isFinite(p.tolerance)||p.tolerance<=0)throw Error('Select target, primitive root, explicit role and tolerance');
+  return {kind:'box-face-region',role:p.role,tolerance:p.tolerance};
+}
 export function regionPlan(document,values){
   return document.features.flatMap(f=>{
     const value=values.get(f.id);
+    if(value?.kind==='box-face-region')return [{id:f.id,target:f.inputs[0],root:f.inputs[1],...value}];
+    if(['bore-inspection','pad-inspection'].includes(value?.kind))return [{id:f.id,target:f.inputs[0],attachment:f.inputs[1],...value}];
     if(value?.kind==='engineering-region')return [{id:f.id,target:f.inputs[0],root:f.inputs[1],...value}];
     if(value?.kind==='weld-interface')return [{id:f.id,target:f.inputs[0],host:f.inputs[1],...value}];
     return [];
   });
 }
 export function nativeLineage(id,value,dependencies){
+  if(value.op==='solid-box')return {root:id,host:value};
   if(hostFamily(value))return {root:id,host:value};
   const lineage=dependencies[0]?.lineage;
   if(value.op==='subtract')return lineage??null;
@@ -95,4 +102,14 @@ export function resolveRegion(request,entry,faces){
   }
   if(!matches.length)return {state:'unresolved',reason:'No matching current BRep face'};
   return {state:'resolved',faceCount:matches.length,area:matches.reduce((s,f)=>s+f.area,0)};
+}
+
+export function boxFaceRegion(request,entry,faces){
+ const fail=reason=>({state:'unresolved',reason}),lineage=entry?.lineage,host=lineage?.host;
+ if(lineage?.root!==request.root||host?.op!=='solid-box')return fail('No matching primitive box lineage');
+ const axis='xyz'.indexOf(request.role[0]),target=request.role[1]==='+'?host.params[request.role[0]]:0;
+ if(axis<0||!Number.isFinite(target)||request.tolerance*2>=host.params[request.role[0]])return fail('Ambiguous box face tolerance');
+ const matches=faces.filter(f=>f.type==='PLANE'&&f.points.length&&f.points.every(p=>Math.abs(nativePoint(p,lineage)[axis]-target)<=request.tolerance));
+ if(!matches.length)return fail('No current face on requested box support');
+ return {state:'resolved',faceCount:matches.length,area:matches.reduce((s,f)=>s+f.area,0)};
 }

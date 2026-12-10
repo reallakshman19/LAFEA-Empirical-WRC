@@ -1,6 +1,8 @@
 import {solidOperations} from './solid-operations.js';
 import {extendedShell} from './extended-shell.js';
 import {profileCheck} from './profile-constraints.js';
+import {connectionInspection} from './connection-inspection.js';
+import {boxRegionOperation} from './engineering-regions.js';
 import {engineeringAssignment} from './engineering-ownership.js';
 import {regionOperation} from './engineering-regions.js';
 import {weldOperation} from './weld-interface.js';
@@ -55,4 +57,4 @@ function sphereShell(p, inputs) {
   return { kind: 'sphere-shell', outer, inner, volume: 4 * Math.PI / 3 * (outer ** 3 - inner ** 3) };
 }
 
-export const operations = Object.freeze({...solidOperations,'cone-shell':(p,i)=>extendedShell('cone-shell',p,i),'ellipsoid-head':(p,i)=>extendedShell('ellipsoid-head',p,i),'torisphere-head':(p,i)=>extendedShell('torisphere-head',p,i),'profile-check':profileCheck,'engineering-assignment':engineeringAssignment,'engineering-region':regionOperation,'weld-interface':weldOperation,'local-load':localLoadOperation,'wrc-screen':wrcScreenOperation,'legacy-fe':legacyFeOperation,'physical-shell':physicalShellOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});
+export const operations = Object.freeze({...solidOperations,'cone-shell':(p,i)=>extendedShell('cone-shell',p,i),'ellipsoid-head':(p,i)=>extendedShell('ellipsoid-head',p,i),'torisphere-head':(p,i)=>extendedShell('torisphere-head',p,i),'profile-check':profileCheck,'box-face-region':boxRegionOperation,'bore-inspection':(p,i)=>connectionInspection('bore-inspection',p,i),'pad-inspection':(p,i)=>connectionInspection('pad-inspection',p,i),'engineering-assignment':engineeringAssignment,'engineering-region':regionOperation,'weld-interface':weldOperation,'local-load':localLoadOperation,'wrc-screen':wrcScreenOperation,'legacy-fe':legacyFeOperation,'physical-shell':physicalShellOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});

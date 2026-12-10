@@ -1,5 +1,6 @@
 import {getOC,measureShapeSurfaceProperties} from 'replicad';
-import {resolveRegion} from './engineering-regions.js';
+import {resolveRegion,boxFaceRegion} from './engineering-regions.js';
+import {inspectConnection} from './connection-inspection-kernel.js';
 import {assessWeld} from './weld-interface.js';
 import {placedTubeSection} from './weld-boundary.js';
 
@@ -82,10 +83,12 @@ export function resolveKernelRegions(requests,current){
   return requests.map(request=>{
     const entry=current.get(request.target);
     try{
+      if(['bore-inspection','pad-inspection'].includes(request.kind))return [request.id,inspectConnection(request,current,describeFaces)];
       const isWeld=request.kind==='weld-interface';
       const key=JSON.stringify([request.target,isWeld,isWeld?request.tolerance:null]);
       if(entry&&!descriptions.has(key))descriptions.set(key,describeFaces(entry.shape,isWeld,request.tolerance));
       const faces=descriptions.get(key)??[];
+      if(request.kind==='box-face-region')return [request.id,boxFaceRegion(request,entry,faces)];
       if(!isWeld)return [request.id,resolveRegion(request,entry,faces)];
       const placed=current.get(entry?.inputIds?.[0]),source=current.get(placed?.inputIds?.[0]);
       return [request.id,assessWeld(request,entry,current.get(request.host),faces,placedTubeSection(placed,source))];

@@ -15,6 +15,10 @@ export const fields=Object.freeze({
   'solid-cylinder':[['radius','Radius (mm)'],['length','Length (mm)']],
   'solid-sphere':[['radius','Radius (mm)']],
   'profile-check':[['checks','Constraint checks (JSON; zero-based vertices)','text'],['tolerance','Constraint residual tolerance (mm)']],
+  'rounded-rectangle-extrude':[['width','Rounded profile width (mm)'],['height','Rounded profile height (mm)'],['radius','Corner radius (mm)'],['depth','Extrusion depth (mm)']],
+  'box-face-region':[['role','Box support face',['x-','x+','y-','y+','z-','z+']],['tolerance','Region tolerance (mm)']],
+  'bore-inspection':[['tolerance','Geometry tolerance (mm)'],['volumeTolerance','Volume tolerance (mm³)'],['probeLength','End probe length (mm)']],
+  'pad-inspection':[['tolerance','Geometry tolerance (mm)'],['volumeTolerance','Volume tolerance (mm³)']],
   'dimensioned-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['constraints','Dimension constraints (JSON)','text'],['tolerance','Solve tolerance (mm)'],['maxIterations','Solve iteration limit'],['depth','Extrusion depth (mm)']],
   'place-on-box-face':[['role','Box face role',['x-','x+','y-','y+','z-','z+']],['u','Face U offset (mm)'],['v','Face V offset (mm)'],['offset','Normal offset (mm)']],
   'polygon-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['depth','Extrusion depth (mm)']],
@@ -36,7 +40,7 @@ export const fields=Object.freeze({
 });
 export const labels=Object.freeze({
   annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell','cone-shell':'Conical shell','ellipsoid-head':'Ellipsoidal head (explicit inner axes)','torisphere-head':'Torispherical head',
-  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','profile-check':'Inspect profile constraints','dimensioned-extrude':'Dimension and extrude polygon','place-on-box-face':'Associative primitive box face placement','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
+  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','profile-check':'Inspect profile constraints','rounded-rectangle-extrude':'Extrude radius-dimensioned rounded rectangle','box-face-region':'Persistent box support region','bore-inspection':'Inspect native bore clearance','pad-inspection':'Inspect pad contact and interference','dimensioned-extrude':'Dimension and extrude polygon','place-on-box-face':'Associative primitive box face placement','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];
@@ -49,6 +53,9 @@ export function referenceFields(op){
   if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
   if(['translate','rotate','place-in-frame'].includes(op))return [['Source body',solidOperationNames]];
+  if(op==='box-face-region')return [['Target body',solidOperationNames],['Primitive box root',['solid-box']]];
+  if(op==='bore-inspection')return [['Opened host',['subtract']],['Trimmed attachment',['trim-exterior']]];
+  if(op==='pad-inspection')return [['Curved pad',['curved-pad']],['Trimmed attachment',['trim-exterior']]];
   if(op==='place-on-box-face')return [['Source body',solidOperationNames],['Support box',['solid-box']]];
   if(op==='curved-pad')return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell']]];
   if(['place-on-surface','trim-exterior'].includes(op))return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head']]];

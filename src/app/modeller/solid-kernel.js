@@ -8,6 +8,11 @@ export function constructRecipe(value,dependencies){
     case 'solid-box': return makeBox([0,0,0],[p.x,p.y,p.z]);
     case 'solid-cylinder': return makeCylinder(p.radius,p.length,[0,0,0],[0,0,1]);
     case 'solid-sphere': return makeSphere(p.radius);
+    case 'rounded-rectangle-extrude': {
+      const edges=[];let sketch;
+      try{for(const s of p.segments)edges.push(s.m?makeThreePointArc(s.a,s.m,s.b):makeLine(s.a,s.b));sketch=new Sketch(assembleWire(edges),{defaultOrigin:[0,0,0],defaultDirection:[0,0,1]});const shape=sketch.extrude(p.depth);sketch=null;return shape;}
+      finally{sketch?.delete();for(const edge of edges)edge.delete();}
+    }
     case 'sector-extrude': {
       const edges=[];let sketch;
       try{edges.push(makeLine([0,0,0],p.points[0]),makeThreePointArc(...p.points),makeLine(p.points[2],[0,0,0]));sketch=new Sketch(assembleWire(edges),{defaultOrigin:[0,0,0],defaultDirection:[0,0,1]});const shape=sketch.extrude(p.depth);sketch=null;return shape;}

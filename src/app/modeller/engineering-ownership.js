@@ -20,7 +20,7 @@ export function engineeringSnapshot(document,values){
       if(seen.has(target))warnings.push('Multiple assignments for '+target+'; no precedence assumed');
       seen.set(target,f.id);assignments.push({id:f.id,target,material:v.material,thicknessMm:v.thickness});
     }else if(['annular-sweep','sphere-shell','extended-shell','solid-recipe'].includes(v.kind))geometry.push({id:f.id,operation:f.op,inputs:f.inputs,definition:v});
-    else if(v.kind==='engineering-region')regionReferences.push({id:f.id,inputs:f.inputs,definition:v});
+    else if(['engineering-region','box-face-region','bore-inspection','pad-inspection'].includes(v.kind))regionReferences.push({id:f.id,inputs:f.inputs,definition:v});
     else if(v.kind==='weld-interface')interfaces.push({id:f.id,inputs:f.inputs,definition:v});
     else if(v.kind==='local-load')loadReferences.push({id:f.id,inputs:f.inputs,definition:v});
   }

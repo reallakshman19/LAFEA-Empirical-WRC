@@ -69,7 +69,10 @@ function renderRegions(resolved=[]){
   for(const request of regionRequests){
     const info=map.get(request.id),p=document.createElement('p');p.dataset.region=request.id;p.dataset.state=info?.state??'pending';
     if(info?.state==='resolved'||info?.state==='footprint'||info?.state==='candidate')p.dataset.area=String(info.area);
-    if(request.kind==='weld-interface'){
+    if(['bore-inspection','pad-inspection'].includes(request.kind)){
+      if(info?.measurements)p.dataset.measurements=JSON.stringify(info.measurements);
+      p.textContent=request.id+': '+(info?.reason??'Pending current kernel')+(info?.measurements?' · '+Object.entries(info.measurements).map(([k,v])=>k+' '+v.toPrecision(5)+(k==='contactArea'?' mm²':' mm³')).join(' · '):'');
+    }else if(request.kind==='weld-interface'){
       if(Number.isFinite(info?.traceLength))p.dataset.traceLength=String(info.traceLength);
       p.textContent=request.id+' ('+request.intent+' '+request.weldType+', size '+request.size+' mm): '+(Number.isFinite(info?.traceLength)?'Contact '+info.area.toFixed(3)+' mm² · '+(info.traceKind==='boundary-total'?'boundary trace ':'outer trace ')+info.traceLength.toFixed(3)+' mm · ':'')+(info?.reason??'Pending current kernel');
     }else p.textContent=request.id+' ('+request.role+'): '+(info?.state==='resolved'?info.faceCount+' current face(s), '+info.area.toFixed(3)+' mm²':info?.reason??'Pending current kernel');
