@@ -1,5 +1,8 @@
 import {localLoadPlan} from './local-loads.js';
 import {preparePhysicalShell} from './physical-shell.js';
+import {createPhysicalShellRunner} from './physical-shell-run.js';
+const runner=createPhysicalShellRunner();
+export const cancelPhysicalShell=()=>runner.cancel();
 
 /** Generate on explicit request; do not regenerate a mesh on every load-only edit. */
 export function physicalShellPlans(model,values){
@@ -15,12 +18,14 @@ export function buildPhysicalShell(plan){
   return {...preparePhysicalShell(plan.host,plan.placement,plan.tube,plan.intent,plan.load,plan.settings),sourceIds:plan.sourceIds};
 }
 export function renderPhysicalShells(summary,model,values){
+  runner.cancel();
   for(const plan of physicalShellPlans(model,values)){
     const row=document.createElement('div'),status=document.createElement('p'),button=document.createElement('button');
     row.dataset.physicalShell=plan.id;row.dataset.state='not-built';
     status.textContent=plan.id+': Prepare native midsurfaces, separate offset interface pairs and conservative free-end forces. Not a solved or coupled FE model.';
     button.type='button';button.textContent='Prepare and download shell mesh: '+plan.id;
     row.append(status,button);summary.append(row);
+    runner.attach(row,()=>buildPhysicalShell(plan));
     button.onclick=()=>{
       try{
         const mesh=buildPhysicalShell(plan),url=URL.createObjectURL(new Blob([JSON.stringify(mesh,null,2)],{type:'application/json'}));

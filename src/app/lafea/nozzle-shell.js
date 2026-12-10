@@ -371,7 +371,7 @@ function tresca(a, b, t) {
 function sub(p, q) { return [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; }
 function cross(p, q) { return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]; }
 function dot(p, q) { return p[0] * q[0] + p[1] * q[1] + p[2] * q[2]; }
-function qualificationProfile() {
+export function qualificationProfile() {
   const tight = { absolute: 1e-10, relative: 1e-10 };
   // Iterative (Jacobi PCG) solve of a thin shell: equilibrium is checked to 0.5 N / 1e-6 relative, and
   // moments to 1e-5 relative. Pure-moment cases have zero net applied force, so an absolute floor is needed.

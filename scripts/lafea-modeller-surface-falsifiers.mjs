@@ -455,6 +455,71 @@ export const FALSIFIERS=[
       "replace": "offset:[0,0,0]"
     }
   ]
+},
+{
+  "name": "Critical: reverse rigid offset rotation",
+  "covers": [
+    "LS04B3-1"
+  ],
+  "mutations": [
+    {
+      "file": "src/core/local-shell/offset-coupling.js",
+      "find": "cross(a,offset)[j]",
+      "replace": "cross(offset,a)[j]"
+    }
+  ]
+},
+{
+  "name": "Critical: lose attachment offset",
+  "covers": [
+    "LS04B3-2"
+  ],
+  "mutations": [
+    {
+      "file": "src/core/local-shell/offset-coupling.js",
+      "find": "[[h,[0,0,0]],[t,d]]",
+      "replace": "[[h,[0,0,0]],[t,[0,0,0]]]"
+    }
+  ]
+},
+{
+  "name": "Critical: reverse virtual work transfer",
+  "covers": [
+    "LS04B3-3"
+  ],
+  "mutations": [
+    {
+      "file": "src/core/local-shell/offset-coupling.js",
+      "find": "result[j]+=v*f[i]",
+      "replace": "result[j]-=v*f[i]"
+    }
+  ]
+},
+{
+  "name": "General: ignore fixed cut boundary",
+  "covers": [
+    "LS04B3-4"
+  ],
+  "mutations": [
+    {
+      "file": "src/core/local-shell/offset-coupling.js",
+      "find": "if(fixed.has(n.nodeId)||used.has(n.nodeId))",
+      "replace": "if(used.has(n.nodeId))"
+    }
+  ]
+},
+{
+  "name": "General: omit element stiffness contribution",
+  "covers": [
+    "LS04B3-5"
+  ],
+  "mutations": [
+    {
+      "file": "src/core/local-shell/offset-coupling.js",
+      "find": "+=u*K[a][b]*v",
+      "replace": "+=0*u*K[a][b]*v"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

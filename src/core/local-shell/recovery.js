@@ -36,7 +36,7 @@ export function recoverLoadCase(model, assembly, elements, loadEvidence, solutio
   };
 }
 
-function recoverElement(element, assembly, displacement, loadEvidence) {
+export function recoverElement(element, assembly, displacement, loadEvidence) {
   const indices = element.globalDofOrdering.map((identity) => assembly.dofIndex.get(identity));
   const global = indices.map((index) => displacement[index]);
   const local = matrixVector(element.nodalBasisTransformation.matrix, global);

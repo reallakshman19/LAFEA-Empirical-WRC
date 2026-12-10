@@ -10,7 +10,7 @@ import {regionPlan} from './engineering-regions.js';
 import {localLoadPlan} from './local-loads.js';
 import {wrcScreenPlan} from './wrc-screen.js';
 import {createLegacyFeView} from './legacy-fe-view.js';
-import {renderPhysicalShells} from './physical-shell-plan.js';
+import {renderPhysicalShells,cancelPhysicalShell} from './physical-shell-plan.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
@@ -289,5 +289,5 @@ q('#open').addEventListener('change',async event=>{
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
-window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();kernel.destroy();viewport?.destroy();} });
+window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');

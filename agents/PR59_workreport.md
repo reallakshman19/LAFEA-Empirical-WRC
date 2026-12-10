@@ -7,14 +7,14 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS04-B2 CI coverage correction; parent f621d07b297f517c0a8450c6fe72b00464a337aa |
+| Current HEAD | LS04-B3 offset coupling; parent b68f94b1c2952e1dd2bf33d49be90bff2ce0ee48 |
 | PR status | Open, unmerged |
-| Current stage | 15 — LS04-B2 physical shell preparation |
-| Last completed stage | 13 — WRC calculator Node regression verified |
-| Engineering status | Physical native midsurfaces and equilibrated force inputs prepared; offset structural coupling and solver execution pending |
+| Current stage | 16 — LS04-B3 exact offset coupling and mechanical solver |
+| Last completed stage | 15 — WRC/FE/export browser verified, Node checks pending |
+| Engineering status | Exact ideal rigid-offset coupling and mechanical worker wired; actual coupled numerical results pending |
 | Validation status | Stage 13 checks and e2e passed; stage 14 e2e passed but new spec omitted; 17678 new isolated assertions and five mutations; latest full CI pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify stage 14/15 runtime, then develop and validate offset structural coupling in existing shell formulation |
+| Exact next action | Inspect coupled worker result and equilibrium, then actual pressure/remote BC and mesh/domain sensitivity |
 ### Handover in 60 seconds
 Stage 14 exact-head checks and e2e still running at observation; no new solver validation claimed. Stage 15 generates native cylinder/torus near-side local host midsurface and straight hollow attachment midsurface, separate director bases, external intact host vs penetrating idealized opening, paired offset nodes, two material regions, explicit cut BC and pressure region intent, exact circular ring force-couple resultants. 17678 new isolated assertions, 36 cases (2 assemblies x 3 refinements x 6 resultants), five mutations detected. Export from existing modeller, no coupled FE execution. Core five-DOF sharp joint cannot simply merge nodes. Next numerical/runtime reconciliation then actual constraint assembly. No merge.
 ## 1. Mission and engineering intent
@@ -130,3 +130,6 @@ Owner directed two next tasks. Stage 14 run 48479800047 both jobs still in progr
 
 ### Stage 15A — CI coverage reconciliation
 Actual stage 13 checks job 148920012753 completed successfully and logs report PASS wrc-calculator-check.mjs (contains graph-derived 8-point independent oracle), surface check and legacy FE checks. Stage 14 e2e job 148924289267 completed 68 clean + one navigation flake; inspection of actual command revealed explicit allowlist omitted newly created e2e/lafea-modeller-analysis.spec.js. ISS-008: green run did not execute newly authored WRC/FE scenarios. Added existing file to both lint and Playwright commands (no additional workflow or gate), added real downloadable extrados physical shell test with torus midsurface residual, intact host center, offset pairs and explicit uncoupled/pressure status. Removed unused helper. These three browser scenarios remain pending; do not claim passes. Stage 14 numerical job still running at observation. No merge.
+
+### Stage 16 — LS04-B3 physical mechanical coupling
+Stage 15 actual e2e job 148927897896 72/72 clean, three analysis workflows explicitly executed; WRC/pressure/undo passed, real cylindrical FE 21.58186990605533 MPa / 9700 DOF, extrados JSON 193 nodes/312 triangles/24 pairs. Node job in progress at observation. New exact transform maps paired 10 shell DOFs to six common rigid interface variables; projected rotations, rigid offset translation, fixed cut eliminated; no stiffness penalties. Reuse canonical CST/DKT element, existing sparse assembly, diagonally equilibrated existing envelope Cholesky and existing point recovery. Worker on request, cancellation/revision invalidation; external mechanical only and ideal rigid offset, no pressure, no weld bead stress, no convergence or code claim. 121933 isolated actual-source assertions across 18 mesh/domain cases, 108 rigid modes, virtual work/element energy, five mutations detected. Real coupled browser test authored, not executed here. No full mesh/BC convergence evidence yet; nozzle shell opening remains idealized. No merge.

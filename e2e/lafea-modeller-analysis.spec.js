@@ -87,3 +87,26 @@ test('physical extrados shell preparation exports intact host and paired offset 
   }
   console.log('physical extrados exported '+mesh.nodes.length+' nodes, '+mesh.elements.length+' triangles, '+mesh.interfacePairs.length+' offset pairs');
 });
+
+test('actual extrados mechanical shell worker returns equilibrium evidence',async({page})=>{
+  test.setTimeout(180000);
+  await page.goto('/modeller.html');
+  const data=model(100,10,500,.5,10,{P:0,Vc:0,Vl:1000,Mc:0,Ml:0,Mt:0},false);
+  data.features=data.features.filter(f=>!['body','path','screen'].includes(f.id));
+  data.features.push(feature('path','arc-path',{radius:300,angle:90}),
+    feature('tube-section','annulus',{outerRadius:10,thickness:2}),feature('tube-path','line-path',{length:70}),
+    feature('body','sweep-annulus',{},['tube-section','tube-path']),
+    feature('physical','physical-shell',{patchRadius:30,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['load']));
+  await open(page,data);
+  const row=page.locator('[data-physical-shell="physical"]');
+  await row.getByRole('button',{name:'Run mechanical shell FE',exact:true}).click();
+  await expect(row).toHaveAttribute('data-solve-state','solved',{timeout:120000});
+  const r=JSON.parse(await row.getAttribute('data-solve-result'));
+  expect(r.maximum.vonMises).toBeGreaterThan(0);
+  expect(r.reducedDofs).toBeLessThan(r.fullDofs);
+  expect(Math.hypot(...r.forceResidual)).toBeLessThan(.5);
+  expect(Math.hypot(...r.momentResidual)).toBeLessThan(1);
+  expect(Math.abs(r.energyResidual)).toBeLessThan(1e-5*Math.max(1,r.strainEnergy));
+  expect(r.pressureApplied).toBe(false);
+  console.log('physical mechanical shell evidence '+JSON.stringify(r));
+});

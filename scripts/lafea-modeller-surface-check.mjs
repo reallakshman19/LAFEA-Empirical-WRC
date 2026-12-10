@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {buildOffsetTransform,expandOffset,reduceOffset,reduceElement} from '../src/core/local-shell/offset-coupling.js';
 import {physicalShellOperation,preparePhysicalShell} from '../src/app/modeller/physical-shell.js';
 import {legacyFeOperation} from '../src/app/modeller/legacy-fe.js';
 import {localLoadOperation,mapLocalLoad,localLoadPlan} from '../src/app/modeller/local-loads.js';
@@ -272,3 +273,44 @@ for(const [host,intent] of [[pipe,'penetrating'],[elbow,'external']])for(const s
 assert.equal(shellCases,36);
 assert.throws(()=>physicalShellOperation({...shellSettings,tubeE:0},[{kind:'local-load'}]),/Invalid/);
 console.log('Physical shell preparation: 36 actual analytic mesh/wrench cases; separate interface pairs; no structural solve');
+
+/** Independent rigid-motion and work-conjugacy checks on actual native shell meshes. */
+let coupledCases=0;
+for(const [host,intent] of [[pipe,'penetrating'],[elbow,'external']])for(const sectors of [12,24,48])for(const patchRadius of [20,30,40]){
+  const position={...p,azimuth:0,offset:-25,inclination:0,roll:0};
+  const basis=surfaceFrame(host,position);
+  const settings=physicalShellOperation({...shellSettings,sectors,patchRadius},[{kind:'local-load'}]);
+  const mesh=preparePhysicalShell(host,position,tubeSource,intent,{state:'mapped',reference:basis.point,global:{Fx:10000,Fy:0,Fz:0,Mx:0,My:0,Mz:0}},settings);
+  const T=buildOffsetTransform(mesh.nodes,mesh.interfacePairs,[],1e-8);
+  assert.equal(T.size,5*mesh.nodes.length-4*sectors);
+  const nodes=new Map(mesh.nodes.map((n,i)=>[n.nodeId,{n,i}]));
+  for(let k=0;k<6;k++){
+    const tr=[0,0,0],omega=[0,0,0];
+    if(k<3)tr[k]=1;else omega[k-3]=.01;
+    const motion=n=>{const [x,y,z]=n.position,[a,b,c]=omega;return [tr[0]+b*z-c*y,tr[1]+c*x-a*z,tr[2]+a*y-b*x,dot3(omega,n.rotationBasis1),dot3(omega,n.rotationBasis2)];};
+    const q=Array(T.size).fill(0),paired=new Set();
+    mesh.interfacePairs.forEach((pair,i)=>{
+      const h=nodes.get(pair.hostNode).n; q.splice(6*i,6,...motion(h).slice(0,3),...omega);
+      paired.add(pair.hostNode);paired.add(pair.attachmentNode);
+    });
+    let j=6*sectors;
+    for(const n of mesh.nodes)if(!paired.has(n.nodeId)){q.splice(j,5,...motion(n));j+=5;}
+    const full=expandOffset(T,q);
+    mesh.nodes.forEach((n,i)=>motion(n).forEach((v,k)=>near(full[5*i+k],v,1e-8)));
+    const f=full.map((_,i)=>Math.sin(i+1));
+    near(dot3(full,f),dot3(q,reduceOffset(T,f)),1e-7);
+  }
+  const fixed=buildOffsetTransform(mesh.nodes,mesh.interfacePairs,mesh.cutNodes,1e-8);
+  assert.equal(fixed.size,T.size-5*mesh.cutNodes.length);
+  for(const id of mesh.cutNodes)assert.ok(fixed.rows.slice(nodes.get(id).i*5,nodes.get(id).i*5+5).every(row=>row.length===0));
+  const first=mesh.interfacePairs[0];
+  assert.throws(()=>buildOffsetTransform(mesh.nodes,[...mesh.interfacePairs,first],[],1e-8),/repeated/);
+  assert.throws(()=>buildOffsetTransform(mesh.nodes,[{...first,offset:[0,0,0]}],[],1e-8),/offset/);
+  const indices=[...Array(10)].map((_,i)=>i),K=indices.map(i=>indices.map(j=>i===j?2:0));
+  const contribution=reduceElement(T,indices,K);
+  const trial=Array.from({length:T.size},(_,i)=>Math.cos(i)),u=expandOffset(T,trial).slice(0,10),v=contribution.indices.map(i=>trial[i]);
+  near(2*dot3(u,u),v.reduce((s,x,i)=>s+x*dot3(contribution.localMatrix[i],v),0),1e-8);
+  coupledCases++;
+}
+assert.equal(coupledCases,18);
+console.log('Offset coupling: 18 mesh/domain cases, 108 rigid modes, work conjugacy and element energy');
