@@ -18,7 +18,8 @@ const form = q('form');
 const idBox = q('#feature-id'), opBox = q('#operation'), fieldsBox = q('#fields');
 const tree = q('#features'), status = q('#model-status'), summary = q('#model-summary');
 const segments = q('#segments'), limit = q('#history-limit');
-let history = createHistory(createDocument([],0),Number(limit.value));
+let historyCapacity = Number(limit.value), displaySegments = Number(segments.value);
+let history = createHistory(createDocument([],0),historyCapacity);
 let selection = null;
 const engine = createEvaluator(operations);
 let viewport;
@@ -36,7 +37,7 @@ function field(label,input) {
 }
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
-  for (const [key,label] of fields[opBox.value]) {
+  for (const [key,label] of fields[opBox.value] ?? []) {
     const input = document.createElement('input');
     input.type = 'number'; input.step = 'any'; input.required = true; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
@@ -59,7 +60,12 @@ function select(id) {
   selection = feature?.id ?? null;
   idBox.value = feature?.id ?? '';
   idBox.readOnly = Boolean(feature);
-  if (feature) opBox.value = feature.op;
+  if (feature) {
+    if (!Object.hasOwn(fields,feature.op) && !Array.from(opBox.options).some(option=>option.value===feature.op)) {
+      opBox.add(new Option('Unsupported: '+feature.op,feature.op));
+    }
+    opBox.value = feature.op;
+  }
   rebuildFields(feature);
   for (const button of tree.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   viewport?.select(selection);
@@ -83,7 +89,7 @@ function update(message = '') {
     p.textContent = id+': '+value.volume.toLocaleString('en-US',{maximumFractionDigits:3})+' mm³';
     summary.append(p);
   }
-  try { viewport?.sync(result.values,Number(segments.value)); } catch(error) { graphicsError = 'Display error: '+error.message; }
+  try { if (viewport) { viewport.sync(result.values,displaySegments); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
   select(selection);
@@ -97,6 +103,7 @@ form.addEventListener('submit',event=>{
   action(()=>{
     const id = idBox.value.trim();
     if (!selection && history.current().features.some(f=>f.id===id)) throw new Error('Feature name already exists');
+    if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
     const params = Object.fromEntries(fields[opBox.value].map(([key])=>[key,Number(form.elements.namedItem(key).value)]));
     const inputs = opBox.value==='sweep-annulus' ? [form.elements.ref0.value,form.elements.ref1.value] : [];
     history.apply([{type:'put',feature:{id,op:opBox.value,params,inputs}}]);
@@ -113,12 +120,14 @@ q('#undo').addEventListener('click',()=>action(()=>{history.undo();update('Undo'
 q('#redo').addEventListener('click',()=>action(()=>{history.redo();update('Redo');}));
 q('#fit').addEventListener('click',()=>viewport?.fit());
 segments.addEventListener('change',()=>action(()=>{
-  if (!segments.checkValidity()) throw new Error('Tessellation must be between 8 and 128 segments');
+  if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }
+  displaySegments=Number(segments.value);
   update();
 }));
 limit.addEventListener('change',()=>action(()=>{
-  if (!limit.checkValidity()) throw new Error('History limit must be a positive integer');
-  history=createHistory(history.current(),Number(limit.value));
+  if (!limit.checkValidity() || !limit.value) { limit.value=historyCapacity; throw new Error('History limit must be a positive integer'); }
+  historyCapacity=Number(limit.value);
+  history=createHistory(history.current(),historyCapacity);
   update('History capacity changed; previous undo history cleared');
 }));
 q('#save').addEventListener('click',()=>action(()=>{
@@ -131,10 +140,10 @@ q('#open').addEventListener('change',async event=>{
   if (!file) return;
   try {
     const candidate=restoreDocument(await file.text());
-    history=createHistory(candidate,Number(limit.value)); selection=null;
+    history=createHistory(candidate,historyCapacity); selection=null;
     engine.clear(); update('Model opened'); viewport?.fit();
   } catch(error) { status.textContent='Open failed: '+error.message; }
   event.target.value='';
 });
-window.addEventListener('pagehide',()=>viewport?.destroy(),{once:true});
+window.addEventListener('pagehide',event=>{ if (!event.persisted) viewport?.destroy(); });
 update('Create an annular section and path, then sweep; or create a spherical shell.');

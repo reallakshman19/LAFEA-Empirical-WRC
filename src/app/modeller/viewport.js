@@ -7,6 +7,7 @@ export function sweepMesh(value, segments) {
   const steps = path.kind === 'line-path' ? 1 : Math.max(2, Math.ceil(segments * path.angle / 360));
   const vertices = [], indices = [];
   const ring = segments + 1, surface = (steps + 1) * ring;
+  const curved = path.kind === 'arc-path';
   for (const radius of [section.outer, section.inner]) {
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
@@ -29,14 +30,14 @@ export function sweepMesh(value, segments) {
     for (let i = 0; i < steps; i++) {
       for (let j = 0; j < segments; j++) {
         const a = side * surface + i * ring + j;
-        quad(a,a+1,a+ring+1,a+ring,side === 1);
+        quad(a,a+1,a+ring+1,a+ring,(side === 1) !== curved);
       }
     }
   }
   for (const i of [0,steps]) {
     for (let j = 0; j < segments; j++) {
       const a = i * ring + j;
-      quad(a,a+1,a+1+surface,a+surface,i === 0);
+      quad(a,a+1,a+1+surface,a+surface,(i === 0) !== curved);
     }
   }
   const geometry = new THREE.BufferGeometry();

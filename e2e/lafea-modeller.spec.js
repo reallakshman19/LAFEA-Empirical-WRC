@@ -4,6 +4,7 @@ test('construct and edit a local hollow pipe then persist the feature document',
   await page.goto('/index.html#EMPIRICAL');
   await page.getByRole('link',{name:'Local modeller'}).click();
   await expect(page).toHaveURL(/modeller\.html/u);
+  await expect(page.locator('#canvas canvas')).toBeVisible();
   const add=async(id,op,params)=>{
     await page.getByRole('button',{name:'New feature'}).click();
     await page.getByLabel('Feature name').fill(id);
@@ -31,4 +32,40 @@ test('construct and edit a local hollow pipe then persist the feature document',
   await page.reload();
   await page.getByLabel('Open model').setInputFiles(file);
   await expect(page.locator('#model-summary')).toContainText('2,984,513.021');
+});
+
+test('curved elbow and spherical shell use reusable feature operations',async ({page})=>{
+  await page.goto('/modeller.html');
+  await expect(page.locator('#canvas canvas')).toBeVisible();
+  const begin=async(id,op)=>{
+    await page.getByRole('button',{name:'New feature'}).click();
+    await page.getByLabel('Feature name').fill(id);
+    await page.getByLabel('Operation').selectOption(op);
+  };
+  const apply=()=>page.getByRole('button',{name:'Apply feature'}).click();
+  await begin('section','annulus');
+  await page.getByLabel('Outer radius (mm)').fill('100');
+  await page.getByLabel('Thickness (mm)').fill('10');
+  await apply();
+  await begin('bend','arc-path');
+  await page.getByLabel('Bend radius (mm)').fill('300');
+  await page.getByLabel('Bend angle (degrees)').fill('90');
+  await apply();
+  await begin('elbow','sweep-annulus');
+  await page.getByLabel('Section',{exact:true}).selectOption('section');
+  await page.getByLabel('Path',{exact:true}).selectOption('bend');
+  await apply();
+  await expect(page.locator('#model-summary')).toContainText('2,812,837.254');
+  await begin('sphere','sphere-shell');
+  await page.getByLabel('Outer radius (mm)').fill('200');
+  await page.getByLabel('Thickness (mm)').fill('10');
+  await apply();
+  const volume=(4*Math.PI/3*(200**3-190**3)).toLocaleString('en-US',{maximumFractionDigits:3});
+  await expect(page.locator('#model-summary')).toContainText(volume);
+  await page.getByRole('button',{name:'Fit',exact:true}).click();
+  await page.getByRole('button',{name:'bend — Circular path'}).click();
+  await page.getByLabel('Bend radius (mm)').fill('350');
+  await apply();
+  await expect(page.locator('#model-status')).toContainText('2 evaluated · 2 reused');
+  await expect(page.locator('#model-status')).not.toContainText('Display error');
 });
