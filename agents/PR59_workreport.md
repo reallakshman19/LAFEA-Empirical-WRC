@@ -7,15 +7,17 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage52 production 08e3ef20981d7d1c53cb47d57634a20d095fdc0c; report/edit child |
+| Current HEAD | Stage53 production b1230cec236f6def74c27c435e98e5f5773cc458; test/report child |
 | PR status | Open, unmerged |
 | Current stage | 53 — native trace meshing and physical shell reference |
 | Last completed stage | 51 — coupled shell assembly and operating cases |
-| Engineering status | Common trace boundary refinement, remote load and thickness reconciliation, direct body/joint/case editing and source-bound per-body shell size settings IMPLEMENTED |
-| Validation status | 36 focused executed assertions, including actual 4-to-8 loop re-audit and pairing; Stage51 CI build/lint passed, Node/browser in progress; Stage52 canonical/browser/Gmsh runtime pending |
+| Engineering status | Native single-closed-curve trace sizing, explicit wall-centre/reference pressure, body facet results and batch remesh implemented; runtime pending |
+| Validation status | 45 focused source assertions passed; native Gmsh and new browser/FE runtime not run locally |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Prescribe explicit native CAD curve discretization; use physical wall-centre reference and body result/quality editing |
+| Exact next action | Verify native curved interface generation and address composite curve ownership, physical coupled stress accuracy and designer workflow gaps |
 ### Handover in 60 seconds
+Stage53: Stage52 PR ref retry failed again; candidate branch retained. Native Gmsh settings prescribe explicit subdivisions on a uniquely identified closed exterior CAD curve per body; count and node IDs recorded, no assumed pairing. Explicit wall-centre coordinates and physical-wall pressure equivalent force/moment transfer, recomputed offset joint geometry; existing symmetric thin-shell model retained. Body/case facet peak visualization, quality highlighting and multiple-body remesh proposal. 45 isolated source assertions passed; no actual Gmsh/Chromium/full FE execution on candidate. Highest risks: composite or unequal native curve parameterizations, native Gmsh behavior, recentered geometry approximation and pressure transfer fidelity. No merge.
+
 Stage52: common trace refinement of existing native linear shell boundary meshes, original vertex/area retained, explicit quality/offset/association settings, fresh source audit and matching offset pair proposal. Direct shell mesh import, per-body material and nominal/native thickness comparison, remote signed wrench, body-specific coupled peak results, direct joint/case/body editing, source-bound per-body shell Gmsh size settings. 36 focused source assertions including actual 4-to-8 loop refinement and joint pairing passed; full canonical/Chromium/Gmsh runtime pending. Stage51 exact run 48599829895 still running; lint, isolation, build, bundle and standalone checks passed. Highest risk: common arc-length correspondence is limited to compatible existing linear traces; no fresh native shared CAD curve meshing, mortar constraint or arbitrary nonmatching solver. No old matrix repetition or merge.
 
 Stage51: existing physical shell sparse offset solver refactored to one factorization for all explicit load cases. Actual returned shell bodies assembled with namespaced nodes/materials/loads, explicit matching loop pairs, selective native pressure facets and explicitly excluded end thrust. Assembly editor imports body intents, re-audits current source, previews loops/facets, saves/reopens case/joint/material/settings and proposes unique same-source remesh association. 35 isolated source assertions executed; actual two-body/two-case coupled FE test authored and pending CI. Stage50 exact CI succeeded. Highest-risk limitations: independently meshed loops often have unequal node counts; ideal offset law not weld stress; finite native pressure membership, same-source remesh only. No manual repeat of old matrices. No merge.
@@ -712,3 +714,14 @@ Actual targeted assertions: 36, including 4 vs 8 native-return shell loops, reta
 
 ## Stage53 intent before implementation
 Owner authorized the three next production packages. Stage52 preserved on verified candidate branch; PR ref reconciliation attempted without force. Implement CAD curve discretization on the existing Gmsh native midpoint face importer, using explicit source-bound joint trace witnesses and node count, not a new kernel. Preserve separate native body identities and independently evaluate pairing, never infer weld. For eccentric signed walls, offer explicit wall-centre reference, recompute joint offsets, preserve physical load reference and pressure semantics; existing CST/DKT symmetric section on recentered geometry remains an approximation, not full eccentric laminate stiffness. Integrate body result highlighting and quality inspection with sizing settings. Target new logic, no manual matrix replay, no merge.
+
+### Stage53 engineering register delta
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR-028 | P0 | IMPLEMENTED | Native Gmsh single closed exterior curve identified using explicit source-loop witness and finite reverse sampling; explicit segment count; actual generated curve node IDs/count recorded. Separate bodies remain separate; no inferred cross-body alignment. |
+| IMP-IR-029 | P0 | IMPLEMENTED | Explicit wall-centre analysis positions, signed wall pressure transfer via conservative triangle force couples, pressure side/region consistency, shifted boundary wrench and thrust coordinates, recomputed joint offsets. Existing symmetric shell mechanics retained. |
+| IMP-IR-030 | P1 | IMPLEMENTED | Body/case facet peak and quality highlights, explicit sizing settings, multi-file atomic remesh association proposal. |
+| RISK-IR-031 | P0 | INVESTIGATING | Native Gmsh not installed locally; single closed curve only, no composite curves or common parameter phase guarantee. Existing linear wall approximation, no exact eccentric sectional stiffness or follower pressure. |
+| RISK-IR-032 | P1 | INVESTIGATING | Browser and coupled solver integration not executed at new head. Existing PR update failed without force; preserve exact candidate branch. |
+
+Executed 45 focused actual source assertions, including wall-centre shift, invalid reference mode and offset, positive/reversed physical pressure with force and moment conservation, invalid/degenerate and foreign facet, signed remote load under wall-centre change, exact source and equal requested segment count, invalid/foreign/unobserved native settings, body-specific facet identity and quality threshold. Native Gmsh and full solve/Chromium not run locally. Existing full CI only, no manual matrix replay. No new solver or hidden engineering settings; native reference remains legacy option and is configurable. Native curve request is restricted to one uniquely identified closed curve per selected loop; no claim of cylinder/elbow/head full coverage. Next production: composite CAD trace ordering and actual synchronized native stations; physical wall pressure/offset accuracy and local stress reporting; CAD-to-remesh workflow integration. No merge.
