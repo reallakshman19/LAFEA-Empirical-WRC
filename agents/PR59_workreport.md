@@ -32,11 +32,11 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Build/lint/full regression | P0 | IN_PROGRESS | 3 | Previous lint/build/isolation/bundle passed; 62 old browser pass / 2 new fail; new head pending |
 | OCCT BRep worker (3 hosts) | P0 | VALIDATED | 3 | LS01-B kernel comparisons passed, pipe scenario on retry |
 | Worker revision protocol | P0 | VALIDATED | 3 | 16 assertions, five source mutations killed |
-| Unexpected navigation recovery | P0 | INVESTIGATING | 4 | Previous run 48452373343: pipe reset from pending to idle after navigation; cause not confirmed |
+| Unexpected navigation recovery | P0 | IMPLEMENTED | 6 | Same-tab committed edit recovery implemented; unexpected navigation cause unconfirmed; actual test pending |
 | Generic solid feature operations | P0 | IMPLEMENTED | 4 | 9 new operations, 36 pure assertions, 5 mutations killed |
 | Actual OCCT operation matrix | P0 | VALIDATED | 4 | 30 browser mass/centroid cases passed on retry; cut UI passed |
 | Native surface placement | P0 | IMPLEMENTED | 5 | 30 frames, 644 assertions, 5 mutations detected |
-| Curved attachments and bore composition | P0 | IN_PROGRESS | 5 | 6 external assemblies, 2 manual nozzle openings, actual browser editor scenario authored |
+| Curved attachments and bore composition | P0 | VALIDATED | 5 | Exact LS02-B run 48455494481 e2e: both new cases clean; overall 67 clean, 1 flaky |
 | Native semantic region references | P0 | IMPLEMENTED | 6 | Supported native and subtract lineage; actual BRep resolution pending |
 | Tab committed-edit recovery | P0 | IMPLEMENTED | 6 | 100 codec round trips; Chromium reload test pending |
 | General topology history | P0 | DEFERRED | 6 | Arbitrary Boolean/transform/attachment weld regions not supported |
@@ -94,3 +94,6 @@ Added two manually composed nozzle penetrations using the same surface-placement
 
 ### Stage 6 — LS02-C
 Implemented native physical region references and same-tab recovery. 477 source assertions (30 semantic support scenarios, 100 edit/serialization/reopen cycles), three critical and two general mutations detected. Face descriptions in pure checks are analytical sample data, not a claim of runtime CAD validation. Actual native pipe pressure surface area and reload UI test authored. General topology tracking, exact cut-face lineage, actual weld boundaries, solver associations and full history persistence remain pending. Previous LS02-B CI still running at start. No merge. IR approval requested once PR passes 2000 lines. Next: verify native/cut region and recovery, then custom profiles/constraints.
+
+### Stage 6B — runtime evidence reconciliation and stronger tests
+LS02-B exact head 1c71e76 browser job 148842373199: six curved-host exterior constructions, two nozzle bore balances and trunnion radius edit passed clean. Overall 67 clean, one flaky (not a clean suite); Node pending at observation. LS02-C recovery preference persists per tab, explicit clear and new-model commands available; undo history not restored. Added actual subtract-descendant inner region area check and preference reload test. Improved invalid recovery schema mutation to use otherwise valid document. Re-executed 477 source assertions and all five mutations on authored source. PR exceeds 2,000 added lines; request owner approval to onboard independent reviewer using Common protocol. No merge. Region resolution uses sampled exact support points, not full topological history or arbitrary weld tracking; no local FE claim.

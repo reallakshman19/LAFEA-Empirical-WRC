@@ -13,7 +13,7 @@ for(let i=0;i<100;i++){
   d=restored;
 }
 assert.equal(decodeRecovery(null),null);
-assert.throws(()=>decodeRecovery('{"schema":"wrong"}'),/Unsupported/);
+assert.throws(()=>decodeRecovery(JSON.stringify({schema:'wrong',document:d})),/Unsupported/);
 assert.throws(()=>decodeRecovery('{'),/JSON|Expected|Unexpected/);
 const kinds=['pipe','elbow','sphere'];
 let cases=0;

@@ -7,7 +7,7 @@ import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
-import {loadRecovery,saveRecovery,clearRecovery} from './recovery.js';
+import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
@@ -18,7 +18,7 @@ const segments = q('#segments'), limit = q('#history-limit');
 let historyCapacity = Number(limit.value), displaySegments = Number(segments.value);
 const recoveryStatus=q('#recovery-status'), recoveryEnabled=q('#recover-edits');
 let initial=createDocument([],0), recoveryReadable=true;
-try {const saved=loadRecovery(sessionStorage);if(saved){initial=saved;recoveryStatus.textContent='Recovered revision '+saved.revision;}}catch(error){recoveryReadable=false;recoveryStatus.textContent='Recovery unavailable: '+error.message+'. Use Clear recovery to replace the record.';}
+try {recoveryEnabled.checked=recoveryPreference(sessionStorage,recoveryEnabled.checked);const saved=recoveryEnabled.checked?loadRecovery(sessionStorage):null;if(saved){initial=saved;recoveryStatus.textContent='Recovered revision '+saved.revision;}}catch(error){recoveryReadable=false;recoveryStatus.textContent='Recovery unavailable: '+error.message+'. Use Clear recovery to replace the record.';}
 let history = createHistory(initial,historyCapacity);
 function checkpoint(){
   if(!recoveryEnabled.checked||!recoveryReadable)return;
@@ -213,7 +213,7 @@ q('#open').addEventListener('change',async event=>{
   event.target.value='';
 });
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
-recoveryEnabled.addEventListener('change',()=>{if(recoveryEnabled.checked)checkpoint();else{try{clearRecovery(sessionStorage);recoveryStatus.textContent='Recovery disabled';}catch(error){recoveryStatus.textContent=error.message;}}});
+recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();checkpoint();update('New model');});
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');

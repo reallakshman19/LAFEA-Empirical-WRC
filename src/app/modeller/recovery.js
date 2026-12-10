@@ -1,5 +1,8 @@
 import {restoreDocument} from './document.js';
 export const recoveryKey='lafea.local-stress.recovery.v1';
+const preferenceKey=recoveryKey+'.enabled';
+export function recoveryPreference(storage,fallback){const value=storage.getItem(preferenceKey);return value===null?fallback:value==='true';}
+export function setRecoveryPreference(storage,enabled){storage.setItem(preferenceKey,String(enabled));}
 export function encodeRecovery(document){
   return JSON.stringify({schema:'local-stress-recovery/1',document});
 }
