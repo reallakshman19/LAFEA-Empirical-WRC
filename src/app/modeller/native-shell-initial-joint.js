@@ -23,6 +23,30 @@ function cycleMatches(trace,loop,bundle,tolerance){
  const byId=new Map(points.map(([id,...p])=>[id,p]));
  return byId.size===ids.length&&ids.every(id=>{const a=nodes.get(id),b=byId.get(id);return a&&b?.length===3&&b.every(Number.isFinite)&&Math.hypot(...a.map((x,i)=>x-b[i]))<=tolerance;});
 }
+/** Independently corroborate the imported pair, not just each mesh's own loop.
+ * A cyclic shift or reversal is a representation change, not a new physical joint.
+ * Match the native mesher's unique admissible cyclic correspondence rule. */
+function returnedStationPair(a,b,limit){
+ if(!Number.isFinite(limit)||limit<=0||a.length!==b.length||a.length<3)return null;
+ const n=a.length,distance=(p,q)=>Math.hypot(p[1]-q[1],p[2]-q[2],p[3]-q[3]);
+ let matched=null;
+ for(let shift=0;shift<n;shift++){
+  if(distance(a[0],b[shift])>limit)continue;
+  for(const direction of [1,-1]){
+   let worst=0,valid=true;
+   const order=[];
+   for(let i=0;i<n;i++){
+    const j=(shift+direction*i+n)%n,d=distance(a[i],b[j]);
+    if(!Number.isFinite(d)||d>limit){valid=false;break;}
+    order.push(j);worst=Math.max(worst,d);
+   }
+   if(!valid)continue;
+   if(matched)return null;
+   matched={maxActualOffsetMm:worst,stationPairs:a.map((p,i)=>[p[0],b[order[i]][0]])};
+  }
+ }
+ return matched;
+}
 export function nativeReturnedJointCandidates(workspace,observed,tolerance){
  if(!Number.isFinite(tolerance)||tolerance<=0)return [];
  const groups=new Map();
@@ -34,7 +58,11 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
    const loops=o.loops.filter(l=>cycleMatches(tr,l,b,tolerance));
    if(loops.length!==1)continue;
    const list=groups.get(tr.jointId)??[];
-   list.push({bodyId:b.bodyId,loopId:loops[0].id,trace:tr});groups.set(tr.jointId,list);
+   const stationById=new Map(tr.stations.map(p=>[p[0],p]));
+   const stations=tr.nodeIds.map(id=>stationById.get(id));
+   if(tr.requestedSegments!==undefined&&tr.requestedSegments!==stations.length)continue;
+   if(tr.actualSegments!==undefined&&tr.actualSegments!==stations.length)continue;
+   list.push({bodyId:b.bodyId,loopId:loops[0].id,trace:tr,stations,sourceBinding:b.sourceBinding,sourceRevision:b.sourceRevision});groups.set(tr.jointId,list);
   }
  }
  return [...groups].flatMap(([id,rows])=>{
@@ -43,6 +71,9 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   if(!id.startsWith('initial-native-pair:')||!Array.isArray(pair)||pair.length!==2||pair.some(b=>!rows.some(r=>r.bodyId===b)))return [];
   const a=rows.find(r=>r.bodyId===pair[0]),b=rows.find(r=>r.bodyId===pair[1]);
   if(a.trace.nodeIds.length!==b.trace.nodeIds.length||a.trace.maxOffsetMm!==b.trace.maxOffsetMm)return [];
-  return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
+  if(typeof a.sourceBinding!=='string'||!a.sourceBinding||a.sourceBinding!==b.sourceBinding||a.sourceRevision!==b.sourceRevision)return [];
+  const correspondence=returnedStationPair(a.stations,b.stations,a.trace.maxOffsetMm);
+  if(!correspondence)return [];
+  return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
  });
 }

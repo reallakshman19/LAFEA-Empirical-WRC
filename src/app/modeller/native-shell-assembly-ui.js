@@ -28,7 +28,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   select(q('remove-joint'),workspace.joints.map((j,i)=>[String(i),j.aBody+'/'+j.aLoop+' ↔ '+j.bBody+'/'+j.bLoop]),'Select joint');
   q('summary').textContent=workspace.bodies.map(e=>e.bundle.bodyId+' · '+(bodyObs(e.bundle.bodyId)?.review.results[0].bound?'current audited':'not yet audited')).join('\n')+'\n'+workspace.joints.length+' joints · '+workspace.cases.length+' cases';
   q('case-json').value=JSON.stringify(workspace.cases,null,2);bodyEditor?.refresh();
-  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+c.stationCount+' stations']),'Select returned native candidate');
+  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+c.stationCount+' stations · '+c.maxActualOffsetMm.toPrecision(4)+' mm max gap']),'Select returned native candidate');
   select(q('result-case'),resultRows.map(r=>[r.caseId,r.caseId]),'Select result case');resultBodies();
  }
  function resultBodies(){const row=resultRows.find(r=>r.caseId===q('result-case').value);select(q('result-body'),(row?.bodies??[]).map(b=>[b.bodyId,b.bodyId+' · '+b.maximum.stress.toPrecision(5)+' MPa']),'Select result body');const c=interfaceRows.find(x=>x.loadCaseId===q('result-case').value);select(q('result-joint'),(c?.interfaceResultants??[]).map(j=>[j.jointId,j.jointId]),'Select joint result');q('result-joint-summary').textContent='';}

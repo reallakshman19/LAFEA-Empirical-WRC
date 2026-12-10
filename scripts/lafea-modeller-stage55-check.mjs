@@ -49,3 +49,20 @@ const replaced={...a,meshSizeMm:1},replacementObs=observe('a','la-new',0);
 const proposal=proposeBatchRemesh(ws,[replaced],observed,[replacementObs],.01);
 assert.equal(proposal.state,'proposed');assert.equal(proposal.workspace.bodies[0].intent.boundaries[0].loopId,'la-new');assert.equal(ws.bodies[0].intent.boundaries[0].loopId,'la');
 assert.throws(()=>proposeBatchRemesh(ws,[replaced,replaced],observed,[replacementObs],.01),/unique/);
+
+
+ // Stage56: individually valid returned loops do not prove the physical pair.
+ const translated=(body,dx)=>({...body,nodes:body.nodes.map(([id,x,y,z])=>[id,x+dx,y,z]),nativeJointTraces:body.nativeJointTraces.map(tr=>({...tr,stations:tr.stations.map(([id,x,y,z])=>[id,x+dx,y,z])}))});
+ const returned=(host,attachment)=>nativeReturnedJointCandidates({...ws,bodies:[{...ws.bodies[0],bundle:host},{...ws.bodies[1],bundle:attachment}]},observed,.01);
+ assert.equal(returned(a,b)[0].maxActualOffsetMm,.5);
+ assert.deepEqual(returned(a,b)[0].stationPairs,[[1,1],[2,2],[3,3],[4,4]]);
+ assert.equal(returned(a,translated(b,10)).length,0);
+ const withLimit=(body,limit)=>({...body,nativeJointTraces:body.nativeJointTraces.map(tr=>({...tr,maxOffsetMm:limit}))});
+ assert.equal(returned(withLimit(a,4),withLimit(b,4)).length,0);
+ assert.equal(returned(a,{...b,nativeJointTraces:[{...b.nativeJointTraces[0],requestedSegments:8}]}).length,0);
+ assert.equal(returned(a,{...b,sourceRevision:2}).length,0);
+ assert.equal(returned(a,{...b,sourceBinding:'foreign'}).length,0);
+ const reordered={...b,nativeJointTraces:[{...b.nativeJointTraces[0],nodeIds:[3,2,1,4]}]};
+ assert.deepEqual(returned(a,reordered)[0].stationPairs,[[1,1],[2,2],[3,3],[4,4]]);
+ assert.equal(returned(translated(a,10),translated(b,10))[0].maxActualOffsetMm,.5);
+ assert.equal(returned(withLimit(a,Infinity),withLimit(b,Infinity)).length,0);
