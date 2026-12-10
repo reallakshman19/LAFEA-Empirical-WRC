@@ -1,3 +1,4 @@
+import {compareMeshToCad} from './mesh-spatial-correspondence.js';
 import {auditSolidMesh} from './solid-mesh-audit.js';
 import {auditSharedInterface} from './shared-interface-audit.js';
 /** Exact document binding and separate body-local node identity; no structural coupling inference. */
@@ -23,7 +24,13 @@ export function reviewMeshHandoff(bundle,current,tolerances){
     }
     if(expectedRegions.some(r=>!mesh.regions.some(m=>m.id===r.id))){bound=false;warnings.push(id+': missing expected physical region');}
     for(const r of mesh.regions)if(r.warning)warnings.push(id+': '+r.id+': '+r.warning);
-    try{results.push({id,state:'audited',bound,audit:auditSolidMesh(mesh,tolerances)});}
+    try{
+      const audit=auditSolidMesh(mesh,tolerances),sourceBound=bound;
+      const correspondence=compareMeshToCad(mesh,body,expectedRegions,audit,tolerances.spatialToleranceMm);
+      if(correspondence.state==='mismatch'){bound=false;warnings.push(id+': physical CAD/mesh correspondence differs');}
+      if(correspondence.state==='unavailable')warnings.push(id+': physical correspondence not established — '+(correspondence.reason??'incomplete spatial evidence'));
+      results.push({id,state:'audited',bound,sourceBound,audit,correspondence});
+    }
     catch(error){warnings.push(id+': '+error.message);results.push({id,state:'invalid',bound:false,reason:error.message});}
   }
   let interfaceEvidence=null;
@@ -33,6 +40,6 @@ export function reviewMeshHandoff(bundle,current,tolerances){
     }catch(error){warnings.push('Interface: '+error.message);}
   }
   if(ids.size>1&&!interfaceEvidence)warnings.push('Common interface nodes and weld/contact coupling are not established.');
-  if(interfaceEvidence)warnings.push('Shared mesh topology verified; structural coupling and weld/contact formulation not established.');
+  if(interfaceEvidence)warnings.push('Shared mesh topology verified internally; structural coupling and weld/contact formulation not established.');
   return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[...ids],results,warnings,solverReady:false,interfaceStatus:interfaceEvidence?'conformal-geometry':'not-verified',interfaceEvidence};
 }
