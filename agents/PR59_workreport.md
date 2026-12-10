@@ -7,11 +7,11 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 31–33 consolidated intent based on ce1cac29ecf848272357ed571c731b0e1300b939 |
+| Current HEAD | Stage31–33 production 0874abfcaad6a8d1df286c1e955c1160fae6150c; exact integrated candidate CI pending |
 | PR status | Open, unmerged |
 | Current stage | 31–33 — native attachment topology, STEP mesh-preparation geometry and designer transfer |
 | Last completed stage | 29 — exact CI 48528775642 both jobs successful, 123 browser |
-| Engineering status | Stage30 integrated CI 48536624459 running at observation; Stage31–33 implementation IN_PROGRESS |
+| Engineering status | Stage31–33 consolidated implementation authored; full benchmark and mesh scope incomplete |
 | Validation status | Exact 3aa689a8 CI 48528775642: checks and e2e success; 123 browser; mixed native logs inspected |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Preserve placed and exterior-trimmed source lineage; export actual selected BRep/region STEP from existing worker, wire designer preparation and bounded shell handoff |
@@ -58,15 +58,15 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | B2 extended hosts and noncircular contact candidate | P0 | IMPLEMENTED | 22 | 12 native host + lug case authored, 12 isolated contact cases |
 | B3 load mapping, history and graph scalability | P1 | IN_PROGRESS | 22 | 30 mappings, 100 cycles and 3 sizes authored; CI pending |
 | Native current region face ownership | P0 | IMPLEMENTED | 30 | IMP-034; 222 isolated source assertions, 5 source mutations killed; actual OCCT/browser pending |
-| Generalized actual BRep mesh preparation | P0 | IN_PROGRESS | 31–32 | actual STEP geometry + region faces, existing geometry kernel |
-| Designer workflow and solver-ready input transfer | P1 | IN_PROGRESS | 33 | existing UI, native geometry package, explicit supported shell preparation |
+| Generalized actual BRep mesh preparation | P0 | IMPLEMENTED | 31–32 | native STEP body/region export implemented; generalized FE mesh and external mesher verification pending |
+| Designer workflow and solver-ready input transfer | P1 | IMPLEMENTED | 33 | explicit native export UI and optional supported shell preparation; browser and generalized transfer pending |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
 | IMP-034 | Improvement | P0 | IMPLEMENTED | Native face membership and revision-scoped display association implemented | Yes |
-| IMP-035 | Improvement | P0 | IN_PROGRESS | Preserve source region through rigid placement and exterior trim of attachment | Yes |
-| IMP-036 | Improvement | P0 | IN_PROGRESS | Export actual trimmed STEP bodies and selected physical faces from worker | Yes |
-| IMP-037 | Improvement | P1 | IN_PROGRESS | Designer geometry preparation export and bounded downstream handoff | Yes |
+| IMP-035 | Improvement | P0 | IMPLEMENTED | Preserve source region through rigid placement and exterior trim of attachment | Yes |
+| IMP-036 | Improvement | P0 | IMPLEMENTED | Export actual trimmed STEP bodies and selected physical faces from worker | Yes |
+| IMP-037 | Improvement | P1 | IMPLEMENTED | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
 | DEC-001 | Decision | P0 | ACCEPTED | Independent modeller entry; preserve legacy sketch | Yes |
@@ -551,3 +551,6 @@ IMP-034: native region face set from actual OCCT descriptors (existing session h
 
 ## Stage 31–33 — consolidated intent before production
 Owner instruction: do all three. Roadmap https://docs.google.com/document/d/14P0x9pPGyB8-5fAISCeczycnK5JFH51zcXiIVJkPe3c/edit. Parent ce1cac29ecf848272357ed571c731b0e1300b939; CI 48536624459 running. Use existing OCCT Replicad 0.23.1 pinned source verified Shape.blobSTEP() on both body and Face wrappers; do not substitute renderer triangles. IMP-035 nativeLineage currently loses primitive box/host source identity at place-on-surface and place-on-box-face and trim-exterior; support known rigid placement and exterior subset, retain first operand authority and unresolved for unrelated roots. IMP-036 on-demand native body and per-region face STEP exports, exact current request/geometry generation; no persistent raw native hashes; separate face files require downstream CAD/mesher geometric matching, do not imply shared node connectivity. IMP-037 mesh-preparation UI scoped explicit selected/all visible bodies, user idealization and optional positive mesh size, no hidden defaults, current source snapshot and signed resultants, optional existing supported shell preparation using explicit existing model settings only; do not run solver. Native STEP and region export remain available with advisory unresolved warnings. Test 30 original independent trim references on six hosts plus 24 native STEP roundtrips and 20 actual transformed/trimmed box regions, lifecycle and existing transfer regressions; 3 critical+2 general falsifiers. No new release gates; no merge.
+
+### Stage31–33 — consolidated implementation checkpoint
+IMP-035 native source lineage across place-on-surface, place-on-box-face, place-in-frame and exterior trim (first operand only); existing root ambiguity retained. IMP-036 native exact body and per-physical-region-face STEP via pinned Replicad Shape.blobSTEP in existing worker only on explicit request; no FE/display tessellation substitution; standalone STEP and neutral JSON bundle, source/target/role and revision. IMP-037 designer control for final visible or selected body, shell/solid, optional mesh size, native export format and optional explicitly configured existing shell preparation, current document identity and request token, advisory warnings, no inferred pressure/coupling or solver readiness. Actual pure source assertions 339 and 5 source mutants killed in JS isolate. Browser cases authored: 30 analytical trim references on six hosts, 24 STEP re-import volume comparisons, 20 placed/trimmed free-end physical area exchanges across six hosts, direct STEP and revision/undo export workflow. Native results pending exact CI; STEP re-import uses same OCCT in fresh browser context, not independent external mesher; no generalized shell midsurface or tetrahedral mesh delivered. Prior 24 signed handoffs and 100 transactions must be reconciled against integrated candidate, not claimed as new work. No solver changes, no merge. Current next action verify exact CI including prior Stage30 and current native exchanges, then integrate actual compatible mesher and physical boundary mapping, expand remaining designer journeys.

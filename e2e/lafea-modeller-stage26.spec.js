@@ -12,8 +12,8 @@ const roots=[
 const families=['pipe','elbow','sphere','cone','ellipse','dished'];
 const open=async(page,features,revision=0)=>{await page.getByLabel('Open model').setInputFiles({name:'local.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'local-stress/1',revision,features}))});await expect(page.locator('#model-status')).toContainText('Model opened');};
 const ready=page=>expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
-test('30 native custom attachment trims on six host families',async({page})=>{
- test.setTimeout(240000);await page.goto('/modeller.html');
+test('30 native custom trims, 24 STEP exchanges and 20 placed attachment regions on six host families',async({page})=>{
+ test.setTimeout(360000);await page.goto('/modeller.html');
  const result=await page.evaluate(async({roots,families})=>{
   const [{createDocument,createEvaluator},{operations},{buildAssembly},{kernelPlan},{createKernelClient}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/assembly-recipes.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
   // Independent meridian implicit and local normal frame for azimuth zero.
@@ -60,10 +60,18 @@ test('30 native custom attachment trims on six host families',async({page})=>{
    const a=buildAssembly({kind:'custom-external',source,host:family,prefix:id,station:s,azimuth:0,offset:-10,inclination:0,roll:0},features,e.values);
    features.push(...a.features);expected.push({id:a.attachment,family,volume:volume(family,s,w,h)});
   }
-  const model=createDocument(features,0),e=engine.evaluate(model);
-  return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({expected,actual:r.results.map(([id,v])=>[id,v.volume]),diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(model,e.values),regions:[],tolerance:.15,angularTolerance:.15,volumeTolerance:1e-5});});
+  const chosen=expected.filter((_,i)=>i%5<4);
+  const regionExpected=chosen.filter((_,i)=>i%4<3||i<8).map(item=>{const prefix=item.id.replace(/-attachment$/,'');const source=prefix+'-source',f=features.find(f=>f.id===source),id=prefix+'-free-end';features.push({id,op:'box-face-region',params:{role:'z+',tolerance:.001},inputs:[item.id,source]});return {id,area:f.params.x*f.params.y};});
+  const model=createDocument(features,0),e=engine.evaluate(model),{regionPlan}=await import('/src/app/modeller/engineering-regions.js');
+  const native=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(Error(e));});client.submit({solids:kernelPlan(model,e.values),regions:regionPlan(model,e.values),tolerance:.15,angularTolerance:.15,volumeTolerance:1e-5,preparation:{revision:0,bodyIds:chosen.map(x=>x.id),idealization:'solid',meshSizeMm:2,format:'packet',includeShell:false,token:1}});});
+  const {inspectNativeSTEP}=await import('/e2e/fixtures/modeller-step-inspect.js');
+  const exchanged=[];for(const body of native.preparation.bodies)exchanged.push({id:body.id,state:body.state,...(body.step?await inspectNativeSTEP(body.step,'volume'):{})});
+  const exportedRegions=[];for(const region of native.preparation.regions){let area=0;for(const face of region.faces)area+=(await inspectNativeSTEP(face.step,'area')).area;exportedRegions.push({id:region.id,state:region.state,area,nativeArea:region.nativeAreaMm2});}
+  return {expected,actual:native.results.map(([id,v])=>[id,v.volume]),diagnostics:[...e.diagnostics,...native.diagnostics],chosen,exchanged,regionExpected,exportedRegions};
  },{roots,families});
  expect(result.diagnostics).toEqual([]);expect(result.expected).toHaveLength(30);const actual=new Map(result.actual);
+ expect(result.exchanged).toHaveLength(24);for(const e of result.chosen){const got=result.exchanged.find(x=>x.id===e.id);expect(got.state,e.id).toBe('exported');expect(Math.abs(got.volume-e.volume)/e.volume,e.id).toBeLessThan(.001);}
+ expect(result.regionExpected).toHaveLength(20);expect(result.exportedRegions).toHaveLength(20);for(const e of result.regionExpected){const got=result.exportedRegions.find(x=>x.id===e.id);expect(got.state,e.id).toBe('exported');expect(got.area,e.id).toBeCloseTo(e.area,4);expect(got.nativeArea,e.id).toBeCloseTo(e.area,4);}
  for(const e of result.expected){const got=actual.get(e.id);console.log('native custom trim '+JSON.stringify({...e,actual:got}));expect(Math.abs(got-e.volume)/e.volume,e.id).toBeLessThan(.001);}
 });
 test('20 native extended shell surface observations across rigid transforms',async({page})=>{
