@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local stress modeller</title></head>
 <body><main id="modeller">
 <header><a href="./index.html">← WRC / LAFEA</a><h1>Local stress modeller</h1></header>
-<p>Local host geometry — straight pipe, elbow and spherical shell. Exact Open CASCADE construction runs in a worker. Attachments, persistent topology and local FE analysis are not yet integrated.</p>
+<p>Local geometry construction — shells, solids, transforms and Boolean features in an Open CASCADE worker. Automatic surface placement, persistent topology, welds and local FE remain pending.</p>
 <div class="model-toolbar">
 <button id="new-feature" type="button">New feature</button><button id="delete-feature" type="button">Delete selected</button>
 <button id="undo" type="button">Undo</button><button id="redo" type="button">Redo</button><button id="fit" type="button">Fit</button>
@@ -12,7 +12,7 @@
 <label>Kernel mesh tolerance (mm)<input id="kernel-tolerance" type="number" min="0.0001" step="any" value="0.2"></label>
 <label>Kernel angular tolerance (rad)<input id="kernel-angle" type="number" min="0.001" max="1" step="any" value="0.15"></label>
 <label>Volume relative tolerance<input id="kernel-volume-tolerance" type="number" min="0.00000001" max="0.1" step="any" value="0.00001"></label>
-<button id="retry-kernel" type="button">Retry exact geometry</button>
+<button id="retry-kernel" type="button">Retry exact geometry</button><label>Show construction bodies<input id="show-inputs" type="checkbox"></label>
 </div>
 <div class="model-layout">
 <aside><h2>Features</h2><div id="features"></div><h2>Analytic reference volume</h2><div id="model-summary"></div><h2>Kernel volume</h2><div id="kernel-volumes"></div><pre id="kernel-status" role="status" data-state="idle"></pre></aside>

@@ -1,4 +1,4 @@
-# LS01-A/B work report — PR #59
+# LS01-A/B and LS02-A work report — PR #59
 ## 0. PR Mission Control
 | Item | Value |
 |---|---|
@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS01-B worker and BRep integration commit; parent ba80bb1fe3af1de54a8f50e9915ea5fa46371f3d |
+| Current HEAD | LS02-A solid operation integration; parent 361950da15410c64fac0fc359eb0e9f5414b8914 |
 | PR status | Open, unmerged |
-| Current stage | 3 — kernel integration and UI defect correction |
-| Last completed stage | 1 — findings before production change; core implementation |
-| Engineering status | LS01-B integrated; exact kernel execution and browser validation pending |
-| Validation status | LS01-A: 23 assertions, 5/5 mutations; previous CI build passed, 62 browser passed and 2 failed; LS01-B protocol 16 assertions, 5/5 mutations; new CI pending |
+| Current stage | 4 — composable solid operations |
+| Last completed stage | 4A — solid recipe and source mutation checkpoint |
+| Engineering status | LS02-A implemented; actual kernel and browser comparisons pending |
+| Validation status | LS01-A/B browser CI passed at 18afcd9; Node checks ongoing. LS02-A 36 assertions and 5/5 source mutations; latest runtime CI pending |
 | Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
-| Exact next action | Verify pinned npm install, Vite worker/WASM build and actual OCCT browser volumes |
+| Exact next action | Verify exact head CI, 30 OCCT cases, UI composition and then surface placement |
 ### Handover in 60 seconds
-LS01-A CI build, lint, isolation and 62 existing browser tests passed; both modeller tests timed out locating Section. LS01-B fixes explicit accessible names and adds pinned Replicad/OCCT worker with cached hollow pipe/elbow/sphere BRep, independent mass properties, mesh rendering and latest-only replies. Analytic preview explicitly labelled while kernel pending or failed. Kernel/browser execution not yet observed; no FE, welds, persistent topology or arbitrary attachment Booleans. Highest risk: runtime compatibility and OCCT redistribution terms. Next: exact-head CI and browser comparisons; then generic transforms and attachment operations.
+LS01-B pinned install, lint, build and full Chromium job passed at 18afcd9; Node suite still running. LS02-A integrates solid primitives, arbitrary-axis rotate, translate, union, subtract, intersect and trim in actual OCCT worker with dependency-generation caching. Inputs are shallow IDs and consumed bodies can be inspected. Trim preserves host, not a penetration. 36 pure assertions and five mutations executed; 30 real geometry/centroid cases and UI workflow added, not yet executed. No weld, persistent topology, local FE or global piping. Highest risk: runtime shape validity and topology references. Next: exact-head CI and surface attachment engine.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -27,12 +27,14 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Independent volume checks | P0 | VALIDATED | 2 | straight pipe, elbow, sphere |
 | Incremental evaluation | P0 | VALIDATED | 2 | 10,000 feature graph; one independent edit computes one operation |
 | 3 critical + 2 general mutations | P0 | VALIDATED | 2 | five killed on exact fetched core source |
-| Native canvas | P0 | IMPLEMENTED | 3 | Prior browser tests failed Section label; explicit aria-labelledby fix, rerun pending |
+| Native canvas | P0 | VALIDATED | 3 | LS01-B Chromium job passed at 18afcd9; LS02-A UI changes require retest |
 | Feature create/edit/delete, undo/redo, JSON | P0 | IMPLEMENTED | 2 | core tested; browser pending |
 | Build/lint/full regression | P0 | IN_PROGRESS | 3 | Previous lint/build/isolation/bundle passed; 62 old browser pass / 2 new fail; new head pending |
-| OCCT BRep worker (3 hosts) | P0 | IMPLEMENTED | 3 | Pinned packages; actual browser comparisons added; execution pending |
+| OCCT BRep worker (3 hosts) | P0 | VALIDATED | 3 | LS01-B Chromium job passed |
 | Worker revision protocol | P0 | VALIDATED | 3 | 16 assertions, five source mutations killed |
-| Persistent topology | P0 | NOT_STARTED | 3 | LS02 |
+| Generic solid feature operations | P0 | IMPLEMENTED | 4 | 9 new operations, 36 pure assertions, 5 mutations killed |
+| Actual OCCT operation matrix | P0 | IN_PROGRESS | 4 | 30 browser mass/centroid cases and UI workflow added; not yet run |
+| Persistent topology | P0 | NOT_STARTED | 4 | LS02-B |
 | Local FE | P0 | DEFERRED | 2 | LS04/05 |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -52,6 +54,10 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | ISS-003 | Defect | P0 | IMPLEMENTED | Section/Path accessible names, two e2e timeouts at prior head; explicit label fix, retest pending | Yes |
 | DEC-005 | Decision | P0 | ACCEPTED | Replicad 0.23.1 and replicad-opencascadejs 0.23.0 pinned; upstream v0.23.1 API inspected | Yes |
 | RISK-004 | Risk | P1 | INVESTIGATING | Lock integrity metadata from BREPcode public lock; npm ci must verify; OCCT redistribution compliance review before publish | Yes |
+| DEC-006 | Decision | P0 | ACCEPTED | Shallow ID recipes, cache keyed by operand generations, clone before consuming transforms | Yes |
+| DEC-007 | Decision | P0 | ACCEPTED | Trim cuts attachment only, preserves host display; generic subtract is separate | Yes |
+| RISK-005 | Risk | P0 | INVESTIGATING | Boolean mass bounds are not manifold validity or weld connectivity; actual kernel tests pending | Yes |
+| DEBT-003 | Debt | P1 | ACCEPTED | Intermediate mesh generation and copies retained; optimize terminal tessellation after measurement | Later |
 ### Evidence
 Core exact-head source verification: 23 assertions; independent pipe volume 2984513.0209103036 mm³, elbow 2812837.2543104673 mm³, sphere analytical check; 10,000 independent features then one edit computed 1. Critical mutations killed: ignore dependency version, incorrect arc length, incorrect bore. General: obsolete redo, lost restored revision. Executed in isolated JavaScript on fetched committed source with assertion adapter; actual repository Node harness and Playwright not yet run locally. Two e2e scenarios scheduled by existing CI. No actual browser screenshot or FE result claimed.
 ### Stage 2
@@ -62,3 +68,6 @@ Previous CI run 48450408533: lint/isolation/build/bundle/standalone passed; 62 e
 
 ### Stage 4A — LS02-A solid recipe checkpoint
 Implemented shallow solid-operation recipes and operand-generation cache keys. 36 focused production-source assertions and 5 mutations detected in isolated JS module environments. Actual OCCT implementation and UI integration follow in same PR. No FE or global piping. Prior run 48452373343 was still running at start. No merge.
+
+### Stage 4B — LS02-A integration
+LS01-B Chromium job 148831575043 passed. Implemented three primitives and six composable operations. Production UI uses shared field registry, ordered ID dependencies and explicit construction-body visibility. Worker uses actual OCCT mass properties, separate operand ownership, conservative Boolean volume bounds and independent cache generations. 36 pure source assertions, three critical and two general mutations killed at 361950d; actual kernel tests added: 30 mass/centroid cases, one UI composition/undo/redo. Empty/failed solid produces diagnostic without invented geometry; inputs remain editable and saveable. No automatic placement, weld or FE claim. Next: LS02-A runtime verification, LS02-B surface coordinate and semantic region lineage. No merge.

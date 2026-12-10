@@ -4,15 +4,9 @@ import { createDocument, createEvaluator, createHistory, restoreDocument } from 
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
 import { createKernelClient } from './kernel-client.js';
+import {kernelPlan,visibleBodies} from './solid-operations.js';
+import {fields,labels,referenceFields} from './operation-fields.js';
 
-const fields = Object.freeze({
-  annulus: [['outerRadius','Outer radius (mm)'],['thickness','Thickness (mm)']],
-  'line-path': [['length','Length (mm)']],
-  'arc-path': [['radius','Bend radius (mm)'],['angle','Bend angle (degrees)']],
-  'sweep-annulus': [],
-  'sphere-shell': [['outerRadius','Outer radius (mm)'],['thickness','Thickness (mm)']]
-});
-const labels = {'annulus':'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell'};
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
 const form = q('form');
@@ -25,27 +19,34 @@ let selection = null;
 const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes');
 const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance'].map(id=>q('#'+id));
-let currentAnalytic=new Map(), fitPending=false;
+let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false;
+const showInputs=q('#show-inputs');
+function renderBodies(){
+  const ids=visibleBodies(plan,showInputs.checked);
+  const preview=new Map(currentAnalytic);
+  for(const [id,value] of currentExact)preview.set(id,value);
+  viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);
+}
 const kernel=createKernelClient(result=>{
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
+  currentExact=exact;
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
     p.dataset.volume=String(value.volume);
+    p.dataset.centroid=JSON.stringify(value.centroid);
     p.textContent=id+': '+value.volume.toLocaleString('en-US',{maximumFractionDigits:3})+' mm³ (OCCT)';
     kernelVolumes.append(p);
   }
-  const preview=new Map(currentAnalytic);
-  for (const [id,value] of exact) preview.set(id,value);
-  try {viewport?.sync(preview,displaySegments);if(fitPending)viewport?.fit();fitPending=false;}
+  try {renderBodies();if(fitPending)viewport?.fit();fitPending=false;}
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
-  kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel volumes available for all current solids.'].join('\n');
+  kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
 },message=>{kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(){
   kernelVolumes.replaceChildren();
-  const solids=[...currentAnalytic].filter(([,v])=>['annular-sweep','sphere-shell'].includes(v.kind));
+  const solids=plan;
   if(!solids.length){kernel.restart();kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';return;}
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';return;}
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
@@ -79,13 +80,12 @@ function rebuildFields(feature) {
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
   }
-  if (opBox.value !== 'sweep-annulus') return;
-  for (const [index,label,allowed] of [[0,'Section',['annulus']],[1,'Path',['line-path','arc-path']]]) {
+  for (const [index,[label,allowed]] of referenceFields(opBox.value).entries()) {
     const input = document.createElement('select');
     input.name = 'ref'+index; input.required = true;
     input.add(new Option('Select feature',''));
     for (const candidate of history.current().features) {
-      if (allowed.includes(candidate.op)) input.add(new Option(candidate.id,candidate.id));
+      if (candidate.id!==selection && allowed.includes(candidate.op)) input.add(new Option(candidate.id,candidate.id));
     }
     if (feature) input.value = feature.inputs[index];
     field(label,input);
@@ -110,6 +110,8 @@ function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
   currentAnalytic=result.values;
+  plan=kernelPlan(documentModel,currentAnalytic);
+  currentExact=new Map();
   tree.replaceChildren();
   for (const feature of documentModel.features) {
     const button = document.createElement('button');
@@ -126,7 +128,7 @@ function update(message = '') {
     p.textContent = id+': '+value.volume.toLocaleString('en-US',{maximumFractionDigits:3})+' mm³';
     summary.append(p);
   }
-  try { if (viewport) { viewport.sync(result.values,displaySegments); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
+  try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
   select(selection);
@@ -143,7 +145,7 @@ form.addEventListener('submit',event=>{
     if (!selection && history.current().features.some(f=>f.id===id)) throw new Error('Feature name already exists');
     if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
     const params = Object.fromEntries(fields[opBox.value].map(([key])=>[key,Number(form.elements.namedItem(key).value)]));
-    const inputs = opBox.value==='sweep-annulus' ? [form.elements.ref0.value,form.elements.ref1.value] : [];
+    const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
     history.apply([{type:'put',feature:{id,op:opBox.value,params,inputs}}]);
     selection = id;
     update('Feature saved');
@@ -157,8 +159,9 @@ q('#delete-feature').addEventListener('click',()=>action(()=>{
 q('#undo').addEventListener('click',()=>action(()=>{history.undo();update('Undo');}));
 q('#redo').addEventListener('click',()=>action(()=>{history.redo();update('Redo');}));
 q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
-q('#retry-kernel').addEventListener('click',()=>{kernel.restart();viewport?.sync(currentAnalytic,displaySegments);requestKernel();});
-for(const input of kernelSettings) input.addEventListener('change',()=>{viewport?.sync(currentAnalytic,displaySegments);requestKernel();});
+q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
+for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
+showInputs.addEventListener('change',()=>renderBodies());
 segments.addEventListener('change',()=>action(()=>{
   if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }
   displaySegments=Number(segments.value);
@@ -186,4 +189,4 @@ q('#open').addEventListener('change',async event=>{
   event.target.value='';
 });
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {kernel.destroy();viewport?.destroy();} });
-update('Create an annular section and path, then sweep; or create a spherical shell.');
+update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');

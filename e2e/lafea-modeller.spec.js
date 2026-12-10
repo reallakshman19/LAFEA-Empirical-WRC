@@ -80,3 +80,27 @@ test('curved elbow and spherical shell use reusable feature operations',async ({
   await expect(page.locator('#model-status')).toContainText('2 evaluated · 2 reused');
   await expect(page.locator('#model-status')).not.toContainText('Display error');
 });
+
+test('compose a cut through the actual modeller property UI',async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/modeller.html');
+  const add=async(id,op,params,refs=[])=>{
+    await page.getByRole('button',{name:'New feature'}).click();
+    await page.getByLabel('Feature name').fill(id);
+    await page.getByLabel('Operation').selectOption(op);
+    for(const [label,value] of params)await page.getByLabel(label,{exact:true}).fill(value);
+    for(const [label,value] of refs)await page.getByLabel(label,{exact:true}).selectOption(value);
+    await page.getByRole('button',{name:'Apply feature'}).click();
+  };
+  await add('host','solid-box',[['X length (mm)','10'],['Y length (mm)','20'],['Z length (mm)','30']]);
+  await add('tool','translate',[['X displacement (mm)','4'],['Y displacement (mm)','0'],['Z displacement (mm)','0']],[['Source body','host']]);
+  await add('cut','subtract',[],[['Target body','host'],['Tool body','tool']]);
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="cut"]').getAttribute('data-volume'))).toBeCloseTo(2400,5);
+  await page.getByLabel('Show construction bodies').check();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(page.locator('[data-feature="cut"]')).toHaveCount(0);
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="cut"]').getAttribute('data-volume'))).toBeCloseTo(2400,5);
+});
