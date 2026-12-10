@@ -10,6 +10,24 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 export function isSurfaceHost(host){
   return host?.kind==='sphere-shell'||host?.kind==='annular-sweep';
 }
+/** Named elbow clock positions are coordinate conventions, not placement defaults.
+ * 0° = extrados (away from bend centre), 180° = intrados, ±90° = sides.
+ * Stored numeric azimuth remains authoritative.
+ */
+export const elbowClockPositions=Object.freeze([
+  Object.freeze({label:'Extrados (outer bend)',angle:0}),
+  Object.freeze({label:'Side +Z',angle:90}),
+  Object.freeze({label:'Intrados (inner bend)',angle:180}),
+  Object.freeze({label:'Side −Z',angle:270})
+]);
+export function elbowClockPosition(azimuth){
+  if(!Number.isFinite(azimuth))return null;
+  const normalized=((azimuth%360)+360)%360;
+  return elbowClockPositions.find(p=>p.angle===normalized)??null;
+}
+export function isElbowSurfaceHost(host){
+  return host?.kind==='annular-sweep'&&host.path?.kind==='arc-path';
+}
 export function surfaceFrame(host,p){
   if(!isSurfaceHost(host))throw new Error('Select a native annular sweep or spherical shell as host');
   const {station,azimuth,offset,inclination,roll}=p;

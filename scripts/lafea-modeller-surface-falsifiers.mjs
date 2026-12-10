@@ -65,6 +65,71 @@ export const FALSIFIERS=[
         "replace": "scale(normal,host.section.inner),[0,0,station*host.path.length]"
       }
     ]
-  }
+  },
+{
+  "name": "Critical: label intrados as extrados",
+  "covers": [
+    "LS02C2-EX1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "{label:'Extrados (outer bend)',angle:0}",
+      "replace": "{label:'Extrados (outer bend)',angle:180}"
+    }
+  ]
+},
+{
+  "name": "Critical: swap bend radial direction",
+  "covers": [
+    "LS02C2-EX2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "normal=[c*ct,c*st,s];",
+      "replace": "normal=[-c*ct,-c*st,s];"
+    }
+  ]
+},
+{
+  "name": "Critical: compute elbow position from inner pipe radius",
+  "covers": [
+    "LS02C2-EX3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "scale(normal,host.section.outer));",
+      "replace": "scale(normal,host.section.inner));"
+    }
+  ]
+},
+{
+  "name": "General: fail to wrap equivalent full turns",
+  "covers": [
+    "LS02C2-EX4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "const normalized=((azimuth%360)+360)%360;",
+      "replace": "const normalized=azimuth;"
+    }
+  ]
+},
+{
+  "name": "General: offer elbow positions for a straight pipe",
+  "covers": [
+    "LS02C2-EX5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "host.path?.kind==='arc-path'",
+      "replace": "host.path?.kind==='arc-path'||host.path?.kind==='line-path'"
+    }
+  ]
+}
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

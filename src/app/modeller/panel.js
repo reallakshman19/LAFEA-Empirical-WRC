@@ -7,6 +7,7 @@ import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
+import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
 const root = document.querySelector('#modeller');
@@ -93,6 +94,29 @@ function field(label,input) {
   node.append(caption,input);
   fieldsBox.append(node);
 }
+/** Named clock selector writes the existing numeric field only. */
+function bindElbowClock(){
+  const azimuth=form.elements.namedItem('azimuth'),hostRef=form.elements.namedItem('ref1');
+  if(!azimuth||!hostRef)return;
+  const clock=document.createElement('select');
+  clock.name='elbow-clock';
+  clock.add(new Option('Custom / enter angle',''));
+  for(const position of elbowClockPositions)clock.add(new Option(position.label,String(position.angle)));
+  field('Elbow attachment position',clock);
+  const label=clock.parentElement;
+  const sync=()=>{
+    label.style.display=isElbowSurfaceHost(currentAnalytic.get(hostRef.value))?'':'none';
+    const named=azimuth.value.trim()===''?null:elbowClockPosition(Number(azimuth.value));
+    clock.value=named?String(named.angle):'';
+  };
+  clock.addEventListener('change',()=>{
+    if(clock.value!=='')azimuth.value=clock.value;
+    sync();
+  });
+  azimuth.addEventListener('input',sync);
+  hostRef.addEventListener('change',sync);
+  sync();
+}
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
   for (const [key,label,choices] of fields[opBox.value] ?? []) {
@@ -113,6 +137,7 @@ function rebuildFields(feature) {
     if (feature) input.value = feature.inputs[index];
     field(label,input);
   }
+  if(opBox.value==='place-on-surface')bindElbowClock();
 }
 function select(id) {
   const feature = history.current().features.find(f=>f.id===id);

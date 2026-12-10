@@ -49,6 +49,7 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
       const [x,y,z]=trim.vertices.slice(i,i+3),r=Math.hypot(x,y);
       const clearance=c.host==='pipe'?r-100:c.host==='sphere'?Math.hypot(x,y,z)-200:Math.hypot(r-300,z)-100;
       expect(clearance,c.id+' exterior vertex').toBeGreaterThanOrEqual(-0.25);
+      if(c.id==='elbow-trunnion')expect(r,'trunnion must lie outside bend centreline').toBeGreaterThan(300);
     }
   }
   expect(result.cases).toHaveLength(6);
@@ -81,15 +82,39 @@ test('place and trim a trunnion through the native property editor',async ({page
   await add('tube-section','annulus',{'Outer radius (mm)':10,'Thickness (mm)':2});
   await add('tube-path','line-path',{'Length (mm)':70});
   await add('tube','sweep-annulus',{}, {Section:'tube-section',Path:'tube-path'});
-  await add('position','place-on-surface',{'Host station (0–1)':0.5,'Azimuth (degrees)':0,'Normal offset (mm)':-25,'Inclination (degrees)':0,'Roll (degrees)':0},{'Attachment body':'tube','Native shell host':'elbow'});
+
+  await page.getByRole('button',{name:'New feature'}).click();
+  await page.getByLabel('Feature name').fill('position');
+  await page.getByLabel('Operation').selectOption('place-on-surface');
+  for(const [label,v] of Object.entries({'Host station (0–1)':0.5,'Normal offset (mm)':-25,'Inclination (degrees)':0,'Roll (degrees)':0}))await page.getByLabel(label,{exact:true}).fill(String(v));
+  await page.getByLabel('Attachment body',{exact:true}).selectOption('tube');
+  await page.getByLabel('Native shell host',{exact:true}).selectOption('elbow');
+  const clock=page.getByLabel('Elbow attachment position',{exact:true});
+  const azimuth=page.getByLabel('Azimuth (degrees)',{exact:true});
+  await expect(clock).toBeVisible();
+  await expect(clock).toHaveValue('');
+  await clock.selectOption({label:'Extrados (outer bend)'});
+  await expect(azimuth).toHaveValue('0');
+  await azimuth.fill('180');
+  await expect(clock).toHaveValue('180');
+  await clock.selectOption({label:'Extrados (outer bend)'});
+  await expect(azimuth).toHaveValue('0');
+  await page.getByRole('button',{name:'Apply feature'}).click();
   await add('trunnion','trim-exterior',{}, {'Attachment body':'position','Native shell host':'elbow'});
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   const actual=await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume');
   expect(Number(actual)).toBeGreaterThan(0);
   expect(Number(actual)).toBeLessThan(Math.PI*(10**2-8**2)*70);
+  const centroid=async()=>JSON.parse(await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-centroid'));
+  const [cx,cy]=await centroid();
+  expect(Math.hypot(cx,cy)).toBeGreaterThan(400);
+  await page.getByRole('button',{name:'position — Place on host surface'}).click();
+  await expect(page.getByLabel('Elbow attachment position',{exact:true})).toHaveValue('0');
   await page.getByRole('button',{name:'bend — Circular path'}).click();
   await page.getByLabel('Bend radius (mm)').fill('350');
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   expect(Number(await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume'))).toBeGreaterThan(0);
+  const [rx,ry]=await centroid();
+  expect(Math.hypot(rx,ry)).toBeGreaterThan(450);
 });

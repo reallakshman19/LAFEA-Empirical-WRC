@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {surfaceFrame,frameRotation,transformPoint,frameHandedness} from '../src/app/modeller/surface-frame.js';
+import {surfaceFrame,frameRotation,transformPoint,frameHandedness,elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from '../src/app/modeller/surface-frame.js';
 import {solidOperations,visibleBodies} from '../src/app/modeller/solid-operations.js';
 const pipe={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'line-path',length:500}};
 const elbow={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'arc-path',radius:300,angle:90}};
@@ -50,3 +50,35 @@ const plan=[['host',pipe,[]],['body',body,[]],['placed',a,['body','host']],['tri
 assert.deepEqual([...visibleBodies(plan,false)].sort(),['host','trim']);
 assert.equal(visibleBodies(plan,true).size,4);
 console.log('LS02-B 30 surface frames and placement dependency checks passed');
+
+/** Independent radial distance oracle distinguishes the two bend sides. */
+assert.equal(elbowClockPositions.length,4);
+assert.equal(elbowClockPositions[0].label,'Extrados (outer bend)');
+assert.equal(elbowClockPositions[0].angle,0);
+assert.equal(elbowClockPosition(180)?.label,'Intrados (inner bend)');
+assert.equal(elbowClockPosition(90)?.label,'Side +Z');
+assert.equal(elbowClockPosition(270)?.label,'Side −Z');
+assert.equal(elbowClockPosition(37),null);
+assert.equal(elbowClockPosition(NaN),null);
+assert.equal(isElbowSurfaceHost(elbow),true);
+assert.equal(isElbowSurfaceHost(pipe),false);
+assert.equal(isElbowSurfaceHost(sphere),false);
+let extradosCases=0;
+for(const radius of [250,300,350,600])for(const station of [0.2,0.5,0.8]){
+  const host={...elbow,path:{...elbow.path,radius}};
+  for(const equivalent of [0,360,-360]){
+    const named=elbowClockPosition(equivalent);
+    assert.equal(named?.label,'Extrados (outer bend)');
+    const frame=surfaceFrame(host,{...p,station,azimuth:named.angle});
+    near(Math.hypot(frame.point[0],frame.point[1]),radius+100);
+    const end=transformPoint(frame,[0,0,70]);
+    near(Math.hypot(end[0],end[1]),radius+160);
+    near(end[2],0);
+    const inside=surfaceFrame(host,{...p,station,azimuth:180});
+    near(Math.hypot(inside.point[0],inside.point[1]),radius-100);
+    assert.ok(Math.hypot(end[0],end[1])>radius);
+    extradosCases++;
+  }
+}
+assert.equal(extradosCases,36);
+console.log('Extrados: 36 radial placement reference cases passed');
