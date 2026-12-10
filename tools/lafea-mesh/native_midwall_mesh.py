@@ -127,7 +127,7 @@ def main():
     if job or a.batch_return:
         with (a.output/"shell-return-batch.json").open("w") as f:
             header={"schema":"native-shell-return-batch/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"jointManifest":pair_observed_traces(rows)}
-            f.write(json.dumps(header)[:-1]+\', "bundles":[\')
+            f.write(json.dumps(header)[:-1]+', "bundles":[')
             for i,path in enumerate(returned):
                 if i: f.write(",")
                 f.write(path.read_text())

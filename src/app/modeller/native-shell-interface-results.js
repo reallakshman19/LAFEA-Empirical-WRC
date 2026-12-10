@@ -19,7 +19,7 @@ export function recoverInterfaceResultants(nodes,pairs,reaction){
  };
  return [...groups].map(([jointId,rows])=>{
   const specified=rows[0].resultReference;
-  if(specified!=null&&(!vec(specified)||rows.some(p=>JSON.stringify(p.resultReference)!==JSON.stringify(specified))))throw Error('Inconsistent interface resultant reference');
+  if((specified!=null&&!vec(specified))||rows.some(p=>JSON.stringify(p.resultReference??null)!==JSON.stringify(specified??null)))throw Error('Inconsistent interface resultant reference');
   const reference=specified??[0,0,0],host=rows.map(p=>nodal(p.hostNode,reference)),attachment=rows.map(p=>nodal(p.attachmentNode,reference));
   const totals=items=>({force:sum(items.map(x=>x.force)),moment:sum(items.map(x=>x.moment))});
   const h=totals(host),a=totals(attachment);

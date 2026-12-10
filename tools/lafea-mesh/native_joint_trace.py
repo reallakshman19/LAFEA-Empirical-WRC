@@ -196,7 +196,7 @@ def pair_observed_traces(rows):
             if n!=len(bb) or n<3:
                 raise ValueError("Different returned station counts")
             candidates=[]
-            for shift in range(n):
+            for shift in (i for i,p in enumerate(bb) if distance(aa[0][1:],p[1:])<=limit):
                 for direction in (1,-1):
                     order=[(shift+direction*i)%n for i in range(n)]
                     worst=max(distance(p[1:],bb[j][1:]) for p,j in zip(aa,order))
