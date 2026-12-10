@@ -1,3 +1,4 @@
+import {shellReferencePosition,transferWallPressure} from './native-shell-physical-reference.js';
 import {resolveBoundaryIntent} from './boundary-intent.js';
 import {distributeBoundaryWrench} from './boundary-wrench.js';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),scale=(a,s)=>a.map(x=>x*s);
@@ -19,7 +20,7 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
  if(loops.some(l=>l.condition==='unassigned'))throw Error('Declare each boundary condition, including free');
  if(loops.some(l=>l.role==='weld'))throw Error('Weld boundary retained in draft; no coupling to a second shell is established');
  const props=new Map(bundle.nodeProperties.map(p=>[p.nodeId,p])),points=new Map(bundle.nodes.map(([id,...p])=>[id,p]));
- const used=new Set(bundle.triangles.flat()),nodes=[];
+ const used=new Set(bundle.triangles.flat()),nodes=[],analysisPoints=new Map();
  let maxReferenceEccentricityMm=0;
  for(const id of used){
   const p=props.get(id),position=points.get(id);
@@ -28,7 +29,8 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
   const axis=[0,1,2].reduce((best,i)=>Math.abs(director[i])<Math.abs(director[best])?i:best,0),ref=[0,1,2].map(i=>i===axis?1:0);
   const rotationBasis1=unit(sub(ref,scale(director,dot(ref,director)))),rotationBasis2=unit(cross(director,rotationBasis1));
   maxReferenceEccentricityMm=Math.max(maxReferenceEccentricityMm,Math.abs((p.outerOffsetMm+p.innerOffsetMm)/2));
-  nodes.push({nodeId:String(id),position,director,rotationBasis1,rotationBasis2,sourceReference:bundle.bodyId+':native-node:'+id});
+  const analysisPosition=shellReferencePosition(position,p,intent.referenceMode);analysisPoints.set(id,analysisPosition);
+  nodes.push({nodeId:String(id),position:analysisPosition,director,rotationBasis1,rotationBasis2,sourceReference:bundle.bodyId+':native-node:'+id});
  }
  const measuredThickness=[...used].map(id=>props.get(id).thicknessMm),nominal=intent.nominalThicknessMm;
  if(nominal!=null&&!positive(nominal))throw Error('Nominal thickness must be positive or unset');
@@ -42,10 +44,15 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
  for(const id of fixed)for(const dof of dofs)constraints.push({constraintId:String(id)+':'+dof,nodeId:String(id),dof,value:0,sourceReference:'designer-fixed-boundary'});
  for(const loop of loops)if(loop.condition==='wrench'){
   if(loop.nodeIds.some(id=>fixed.has(id)))throw Error('Wrench boundary overlaps restrained nodes');
-  const w=distributeBoundaryWrench(loop.nodeIds.map(id=>({id,position:points.get(id)})),loop.reference,loop.force,loop.moment);
+  const w=distributeBoundaryWrench(loop.nodeIds.map(id=>({id,position:analysisPoints.get(id)})),loop.reference,loop.force,loop.moment);
   wrenches.push({loopId:loop.loopId,...w});
   for(const [i,n] of w.nodal.entries())nodalLoads.push({loadId:loop.loopId+':'+i,nodeId:String(n.id),fx:n.force[0],fy:n.force[1],fz:n.force[2],m1:0,m2:0,sourceReference:loop.loopId});
  }
- const pressureLoads=intent.pressureSense==='none'?[]:elements.map(e=>({pressureLoadId:'p:'+e.elementId,elementId:e.elementId,pressure:intent.pressure,sense:intent.pressureSense,sourceReference:'designer-uniform-shell-pressure'}));
- return {nodes,elements,materials:[{materialId:'native-shell',elasticModulus:intent.elasticModulus,poissonRatio:intent.poissonRatio,sourceReference:intent.materialLabel.trim()}],constraints,loadCases:[{loadCaseId:'designer-case',nodalLoads,pressureLoads,sourceReference:'explicit-native-shell-intent'}],evidence:{loops,wrenches,thicknessReconciliation,maxReferenceEccentricityMm,thicknessMethod:'three-node average of measured native signed wall thickness',pressureScope:intent.pressureSense==='none'?'none':'all shell facets',warnings:[...(nominal!=null&&thicknessReconciliation.maxAbsoluteDifferenceMm>Number.EPSILON*Math.max(1,nominal)*32?['Nominal thickness differs from native wall; native thickness retained.']:[]),'Single thin shell; no inferred weld or pressure end thrust.','Constant thickness per facet, symmetric section assumed; native signed offsets retained in source, eccentric stiffness is not represented.',...(result.correspondence?.state!=='corroborated'?['Physical CAD correspondence not corroborated; inspect source warnings.']:[])]}};
+ let pressureLoads=intent.pressureSense==='none'?[]:elements.map(e=>({pressureLoadId:'p:'+e.elementId,elementId:e.elementId,pressure:intent.pressure,sense:intent.pressureSense,sourceReference:'designer-uniform-shell-pressure'}));
+ let wallPressureEvidence=[];
+ if(intent.pressureWallSide&&intent.pressureWallSide!=='reference'){
+  const transferred=transferWallPressure(bundle,{nodes,elements},pressureLoads,()=>intent.pressureWallSide);
+  pressureLoads=transferred.remaining;nodalLoads.push(...transferred.nodalLoads);wallPressureEvidence=transferred.evidence;
+ }
+ return {nodes,elements,materials:[{materialId:'native-shell',elasticModulus:intent.elasticModulus,poissonRatio:intent.poissonRatio,sourceReference:intent.materialLabel.trim()}],constraints,loadCases:[{loadCaseId:'designer-case',nodalLoads,pressureLoads,sourceReference:'explicit-native-shell-intent'}],evidence:{loops,wrenches,wallPressureEvidence,referenceMode:intent.referenceMode??'native-reference',thicknessReconciliation,maxReferenceEccentricityMm,thicknessMethod:'three-node average of measured native signed wall thickness',pressureScope:intent.pressureSense==='none'?'none':'all shell facets',warnings:[...(nominal!=null&&thicknessReconciliation.maxAbsoluteDifferenceMm>Number.EPSILON*Math.max(1,nominal)*32?['Nominal thickness differs from native wall; native thickness retained.']:[]),'Single thin shell; no inferred weld or pressure end thrust.',intent.referenceMode==='wall-centre'?'Symmetric facet section on reconstructed wall-centre coordinates; not exact eccentric shell formulation.':'Constant thickness per facet, symmetric section assumed; native signed offsets retained in source, eccentric stiffness is not represented.',...(result.correspondence?.state!=='corroborated'?['Physical CAD correspondence not corroborated; inspect source warnings.']:[])]}};
 }

@@ -1,3 +1,4 @@
+import {transferWallPressure} from './native-shell-physical-reference.js';
 import {reviewNativeShellHandoff} from './native-shell-handoff.js';
 import {nativeShellAnalysisRecords} from './native-shell-analysis-records.js';
 import {shellPressureRegionFacets} from './mesh-spatial-correspondence.js';
@@ -29,7 +30,7 @@ function caseOverrides(workspace){
  return cases;
 }
 export function buildNativeShellAssembly(workspace,current,tolerances,observed=inspectShellAssembly(workspace,current,tolerances)){
- const observedById=new Map(observed.map(b=>[b.bodyId,b])),jointNodes=new Set(),jointLoops=new Set(),pairs=[],jointEvidence=[];
+ const observedById=new Map(observed.map(b=>[b.bodyId,b])),jointNodes=new Set(),jointLoops=new Set(),pairs=[],jointEvidence=[],pairLimits=new Map();
  const cases=caseOverrides(workspace),byBody=new Map(workspace.bodies.map(e=>[e.bundle.bodyId,e]));
  for(const j of workspace.joints??[]){
   const a=observedById.get(j.aBody),b=observedById.get(j.bBody);
@@ -41,7 +42,7 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
    jointLoops.add(key);
   }
   const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j);
-  for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push(p);}
+  for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push(p);pairLimits.set(p.hostNode,j.maxOffsetMm);}
   jointEvidence.push({...j,pairs:matched.length,maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
  }
  const nodes=[],elements=[],materials=[],constraints=[],evidence=[],loads=cases.map(c=>({loadCaseId:c.id,nodalLoads:[],pressureLoads:[],sourceReference:'assembly-case:'+c.id}));
@@ -63,13 +64,27 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
    const boundaries=base.boundaries.map(a=>a.role==='weld'?{...a,role:'other'}:{...a,...(overrides.has(a.loopId)?Object.fromEntries(['reference','force','moment'].map(k=>[k,overrides.get(a.loopId)[k]])):{} )});
    const zones=override.pressureZones;
    const records=nativeShellAnalysisRecords(e.bundle,obs.review,{...base,boundaries,...(zones!==undefined?{pressureSense:'none'}:{})});
-   if(zones!==undefined)records.loadCases[0].pressureLoads=explicitPressureZones(records.elements,zones,new Map(obs.regions.map(r=>[r.id,r.facetIds])));
+   if(zones!==undefined){
+    records.loadCases[0].pressureLoads=explicitPressureZones(records.elements,zones,new Map(obs.regions.map(r=>[r.id,r.facetIds])));
+    const sideByRegion=new Map(zones.map(z=>[z.regionId,z.wallSide??'reference']));
+    const regionSide=new Map(obs.regions.map(r=>[r.id,r.role]));
+    const transferred=transferWallPressure(e.bundle,records,records.loadCases[0].pressureLoads,p=>{
+      const id=p.sourceReference.slice('native-region:'.length),side=sideByRegion.get(id);
+      if(side==='reference')return null;
+      if(id!=='whole-body'&&regionSide.get(id)!==side)throw Error('Pressure wall side conflicts with selected native region');
+      return side;
+    });
+    records.loadCases[0].pressureLoads=transferred.remaining;
+    records.loadCases[0].nodalLoads.push(...transferred.nodalLoads);
+    records.evidence.wallPressureEvidence=transferred.evidence;
+   }
    const thrusts=[];
    for(const [k,t] of (override.endThrusts??[]).entries()){
     const loop=obs.loops.find(l=>l.id===t.loopId),assignment=base.boundaries.find(a=>a.loopId===t.loopId);
     if(!loop||!assignment||!['free','wrench'].includes(assignment.condition)||!['free-end','remote-cut'].includes(assignment.role))throw Error('Thrust requires declared free/wrench end boundary');
     if(thrusts.some(x=>x.loopId===t.loopId))throw Error('Duplicate end thrust on same loop');
-    const w=endThrust(loop.nodes,t);thrusts.push({loopId:t.loopId,...w});
+    const analysisNodes=new Map(records.nodes.map(n=>[n.nodeId,n.position]));
+    const w=endThrust(loop.nodes.map(n=>({...n,position:analysisNodes.get(String(n.id))})),t);thrusts.push({loopId:t.loopId,...w});
     for(const [j,n] of w.nodal.entries())records.loadCases[0].nodalLoads.push({loadId:'thrust:'+k+':'+j,nodeId:String(n.id),fx:n.force[0],fy:n.force[1],fz:n.force[2],m1:0,m2:0,sourceReference:'explicit-end-thrust:'+t.loopId});
    }
    if(i===0){
@@ -78,10 +93,16 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     materials.push(...records.materials.map(n=>({...n,materialId:scope(body,n.materialId)})));
     constraints.push(...records.constraints.map(n=>({...n,constraintId:scope(body,n.constraintId),nodeId:bodyNodeId(body,n.nodeId)})));
    }
-   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length});
+   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
   }
  }
  const model=createCanonicalLocalShellModel({schema:MODEL_SCHEMA,modelIdentity:'native-shell-assembly',modelVersion:'1',sourceAncestry:['native-shell-assembly-workspace/1','revision:'+current.revision],units:{...CANONICAL_UNITS},formulation:FORMULATION,nodes,elements,materials,constraints,loadCases:loads,resultRequests:{...RESULT_REQUEST,stressSurfaces:[...RESULT_REQUEST.stressSurfaces]},qualificationProfile:qualificationProfile(),limitations:[...BASE_LIMITATIONS]});
+ const byNode=new Map(nodes.map(n=>[n.nodeId,n.position]));
+ for(const p of pairs){
+  const a=byNode.get(p.hostNode),b=byNode.get(p.attachmentNode);
+  p.offset=b.map((x,i)=>x-a[i]);
+  if(Math.hypot(...p.offset)>pairLimits.get(p.hostNode))throw Error('Wall-centre joint offset exceeds declared limit');
+ }
  const fixedIds=[...new Set(constraints.map(c=>c.nodeId))];
  if(fixedIds.some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
  const tolerance=pairs.length?Math.min(...workspace.joints.map(j=>j.directorSinTolerance)):null;
