@@ -23,6 +23,29 @@ def edge_count(bundle, trace, expected, segments):
     return by_id
 
 
+def indexed_batch(output,packet,index):
+    """Read the producer's density index, not a guessed filename."""
+    output=Path(output)
+    manifest=json.loads((output/'shell-return-index.json').read_text())
+    if (manifest.get('schema')!='native-shell-return-index/1' or
+            manifest.get('sourceRevision')!=packet.get('revision') or
+            manifest.get('sourceBinding')!=packet.get('sourceBinding')):
+        raise ValueError('Return index belongs to a different CAD source')
+    entries=[v for v in manifest['variants'] if v['densityIndex']==index]
+    if len(entries)!=1:
+        raise ValueError('Expected exactly one returned density index')
+    name=entries[0]['file']
+    if not isinstance(name,str) or not name or Path(name).name!=name or name in ('.','..'):
+        raise ValueError('Invalid indexed return filename')
+    path=output/name
+    batch=json.loads(path.read_text())
+    if (batch.get('schema')!='native-shell-return-batch/1' or batch.get('densityIndex')!=index or
+            batch.get('sourceRevision')!=packet.get('revision') or
+            batch.get('sourceBinding')!=packet.get('sourceBinding')):
+        raise ValueError('Indexed batch identity differs from requested source/density')
+    return path,batch
+
+
 def audit(packet,batch,index,size=None):
     meta=packet['benchmark']; host_id,attachment_id=meta['hostId'],meta['attachmentId']
     assert batch['sourceRevision']==packet['revision'] and batch['sourceBinding']==packet['sourceBinding'],'Source binding mismatch'
@@ -62,7 +85,7 @@ def run_refinement(inputs,output):
                 out=output/f'{family}-cut-{half}-stations-{segments}'
                 out.mkdir(parents=True,exist_ok=True)
                 packet_path=out/'source-packet.json'
-                row=dict(family=family,intent='penetration',domainHalfMm=half,densityIndex=level,meshSizeMm=size,stationCount=segments,study=True,state='unresolved',input=str(packet_path),batch=str(out/'shell-return-batch-00.json'))
+                row=dict(family=family,intent='penetration',domainHalfMm=half,densityIndex=level,meshSizeMm=size,stationCount=segments,study=True,state='unresolved',input=str(packet_path),batch=None)
                 try:
                     packet=json.loads(source.read_text())
                     if packet['benchmark']['domainHalfMm']!=half:
@@ -75,7 +98,9 @@ def run_refinement(inputs,output):
                     packet_path.write_text(json.dumps(packet))
                     run=subprocess.run([sys.executable,str(Path(__file__).with_name('native_midwall_mesh.py')),str(packet_path),'--output',str(out),'--sizes',str(size),'--area-relative-tolerance','.03','--batch-return'],check=False)
                     if run.returncode: raise ValueError('Native mesher exit '+str(run.returncode))
-                    row.update(audit(packet,json.loads(Path(row['batch']).read_text()),0,size),state='paired')
+                    path,batch=indexed_batch(out,packet,0)
+                    row['batch']=str(path)
+                    row.update(audit(packet,batch,0,size),state='paired')
                     if row['pairingAuthority']!='common-cad-station-index':
                         raise ValueError('Native station index authority not present')
                 except Exception as exc:
@@ -106,10 +131,11 @@ def main():
                 if run.returncode: error='Native mesher exit '+str(run.returncode)
             except Exception as exc: error=str(exc)
             for i,size in enumerate(SIZES):
-                row=dict(family=family,intent=intent,densityIndex=i,meshSizeMm=size,state='unresolved',input=str(source),batch=str(out/f'shell-return-batch-{i:02d}.json'))
+                row=dict(family=family,intent=intent,densityIndex=i,meshSizeMm=size,state='unresolved',input=str(source),batch=None)
                 try:
                     if packet is None: raise ValueError(error or 'Source packet unavailable')
-                    batch=json.loads(Path(row['batch']).read_text())
+                    path,batch=indexed_batch(out,packet,i)
+                    row['batch']=str(path)
                     row.update(audit(packet,batch,i),state='paired')
                 except Exception as exc: row['reason']=str(exc)+(('; '+error) if error else '')
                 rows.append(row)
