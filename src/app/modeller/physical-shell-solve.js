@@ -19,19 +19,24 @@ export function solvePhysicalShellMechanical(mesh){
     constraints:mesh.cutNodes.flatMap(nodeId=>DOFS.map(dof=>({constraintId:nodeId+'-'+dof,nodeId,dof,value:0,sourceReference:'fixed local cut'}))),
     loadCases:[{loadCaseId:'mechanical',sourceReference:'local-load',pressureLoads:[],nodalLoads:mesh.freeEndForces.map((f,i)=>({loadId:'F'+i,nodeId:f.nodeId,fx:f.force[0],fy:f.force[1],fz:f.force[2],m1:0,m2:0,sourceReference:'free-end wrench'}))}],
     resultRequests:{...RESULT_REQUEST,stressSurfaces:[...RESULT_REQUEST.stressSurfaces]},qualificationProfile:qualificationProfile(),limitations:[...BASE_LIMITATIONS]};
-  const model=createCanonicalLocalShellModel(source),elements=buildShellElementEvidence(model);
+  return solveOffsetShellCases(createCanonicalLocalShellModel(source),mesh.interfacePairs,mesh.cutNodes,1e-8)[0];
+}
+/** Existing sparse offset formulation; one factorization for all explicit load cases. */
+export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
+  const elements=buildShellElementEvidence(model);
   const dofOrdering=model.nodes.flatMap(n=>DOFS.map(d=>n.nodeId+':'+d)),dofIndex=new Map(dofOrdering.map((d,i)=>[d,i]));
   const assembly={dofOrdering,dofIndex};
-  const transform=buildOffsetTransform(model.nodes,mesh.interfacePairs,mesh.cutNodes,1e-8);
-  const load=assembleLoadCase(model,model.loadCases[0],assembly,elements);
+  const transform=buildOffsetTransform(model.nodes,interfacePairs,fixedIds,tolerance);
   const contributions=elements.map(e=>reduceElement(transform,e.globalDofOrdering.map(d=>dofIndex.get(d)),e.globalStiffness)).filter(c=>c.indices.length);
-  const K=assembleSparseSymmetric(transform.size,contributions),f=reduceOffset(transform,load.forceVector);
+  const K=assembleSparseSymmetric(transform.size,contributions);
   const diagonal=K.rows.map((r,i)=>r.get(i)??0);
   if(diagonal.some(v=>!(v>0)))throw Error('Reduced stiffness has nonpositive diagonal');
   // Symmetric diagonal equilibration preserves physical stiffness and avoids mixed force/moment units dominating pivots.
   const scale=diagonal.map(v=>1/Math.sqrt(v));
   const scaled=K.rows.map((r,i)=>new Map([...r].map(([j,v])=>[j,v*scale[i]*scale[j]])));
   const factor=factorEnvelopeCholesky(K.size,scaled,{pivotTolerance:1e-13});
+  return model.loadCases.map(loadCase=>{
+  const load=assembleLoadCase(model,loadCase,assembly,elements),f=reduceOffset(transform,load.forceVector);
   const q=solveEnvelopeCholesky(factor,f.map((v,i)=>v*scale[i])).map((v,i)=>v*scale[i]);
   const displacement=expandOffset(transform,q);
   const residual=minus(sparseMultiply(K,q),f);
@@ -40,7 +45,7 @@ export function solvePhysicalShellMechanical(mesh){
     const ids=e.globalDofOrdering.map(d=>dofIndex.get(d));
     for(let a=0;a<ids.length;a++)for(let b=0;b<ids.length;b++)full[ids[a]]+=e.globalStiffness[a][b]*displacement[ids[b]];
   }
-  const reaction=minus(full,load.forceVector),fixed=new Set(mesh.cutNodes);
+  const reaction=minus(full,load.forceVector),fixed=new Set(fixedIds);
   const support=reaction.map((v,i)=>fixed.has(model.nodes[Math.floor(i/5)].nodeId)?v:0);
   const totals=generalizedTotals(model.nodes,support);
   const forceResidual=plus(load.appliedForce,totals.force),momentResidual=plus(load.appliedMomentAboutOrigin,totals.moment);
@@ -48,7 +53,8 @@ export function solvePhysicalShellMechanical(mesh){
   const strainEnergy=recovered.reduce((s,e)=>s+e.totalStrainEnergy,0),externalWork=.5*dot(q,f);
   let maximum=null;
   for(const e of recovered)for(const p of e.integrationPoints)for(const s of p.surfaces)if(!maximum||s.vonMises>maximum.vonMises)maximum={elementId:e.elementId,point:p.integrationPointId,surface:s.surface,vonMises:s.vonMises};
-  return {schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
+  return {loadCaseId:loadCase.loadCaseId,schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
     appliedForce:load.appliedForce,appliedMomentAboutOrigin:load.appliedMomentAboutOrigin,solver:factor.evidence,
-    limitations:['Ideal rigid offset joint, not resolved weld bead stress','External mechanical load only; entered pressure not applied','Fixed local cut; domain and mesh sensitivity not established','Thin shell only; no code acceptance'],pressureApplied:false};
+    limitations:['Ideal rigid offset joint, not resolved weld bead stress','Explicit pressure and end thrust only; no inferred loads','Fixed declared cut; domain and mesh sensitivity not established','Thin shell only; no code acceptance'],pressureApplied:loadCase.pressureLoads.some(p=>p.pressure>0)};
+  });
 }
