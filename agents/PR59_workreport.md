@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 22 integrated maturity candidate; parent 4b21c3deef1fe61a74034fecf301b94f4945fece |
+| Current HEAD | Stage 23 associative modelling candidate; parent 12b8124304245054df550c9c04330fc26e390c9f |
 | PR status | Open, unmerged |
-| Current stage | 22 — extended shells, semantic regions, contact and engineering benchmarks |
-| Last completed stage | 21 geometry matrix 30/30; full browser 79 passed, 1 failed |
-| Engineering status | B1/B2/B3 maturity continuation implemented; runtime and remaining scope pending |
-| Validation status | 44 isolated checks executed; new native and graph benchmarks authored |
+| Current stage | 23 — associative dimensions, physical interfaces and transfer |
+| Last completed stage | 22 — 84/84 Chromium, Node pending at inspection |
+| Engineering status | Associative box support, dimension projection, source-bound FE prep implemented; actual new tests pending |
+| Validation status | 38 isolated checks executed; 12 lug + 20 native placement + 3 workloads authored |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify Stage 22 exact CI, fix actual first divergence; finish constraint solving and broader topology |
+| Exact next action | Verify exact Stage23 and Stage22 Node; close real divergences and prepare independent review |
 ### Handover in 60 seconds
-Stage 21 expanded 30/30 native cases incl 12 pads, browser 79 passed/1 failed at accessible Projection selector. Stage 22 fixes accessible names without removing assertions. Native exact cone, ellipsoid, torisphere construction/placement and trim, flat plate reuse, planar face frame snapshot, clipping, intersection lineage, 5 advisory constraint checks and noncircular closed contact candidate. 44 isolated checks passed; 30 graph load maps, 100 history cycles, 3 workloads, 12 extended native cases, 20 region tests and UI authored; actual new CI pending. No solver change/merge.
+Stage22 corrected head browser 84/84, 12 extended hosts, 20 regions, one native noncircular lug measured 80.005334 mm²/48.000533 mm, Node pending. Stage23 implements anchored polygon dimension projection (valid seed on conflict), primitive box semantic face placement, physical shell source revision/assignment metadata and export. 38 isolated checks; 12 real lug footprint cases, 20 actual box placements before/after dimension edit, 3 native workloads, dimension UI and source export checks authored, CI pending. General topology/curve constraints and supported analysis transfer still limited; no solver or merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -179,3 +179,5 @@ Stage 22-R1: Stage21 Node 367 PASS, 12 KNOWN, 2 FAIL, both old mutation suites; 
 
 ### Stage 23 — consolidated associative modelling and engineering transfer intent
 Owner requests next three consolidated tasks. Exact Stage22 corrected-head browser job 148989245260 completed 84/84, all 12 extended hosts and 20 native intersection regions, native lug contact 80.0053342936 mm², 48.0005334294 mm and one loop; direct edge/plane regression green. Node job 148989245779 in progress at inspection. Stage23 integrated scope: explicit anchored polygon dimension projection with residuals and last valid seed on nonconvergence; semantic primitive box face placement linked to dimensions (not transient hashes), 20 native edit cases; 12 real noncircular lug footprints with independent cylindrical geometry; revision-bound physical shell source/material association and neutral export, three actual worker geometry workloads, no new solver. Use existing document/kernel, not a second model; no gates or non-configurable engineering defaults. Preserve five falsifiers with runtime results separate from isolated evidence. No merge. Status IN_PROGRESS.
+
+Stage23: 38 isolated function checks executed: 12 dimension references, 20 box face origins/handedness, five negative falsifiers (contradiction, missing anchor, wrong primitive, ambiguous plane, foreign assignment), one mismatch diagnostic. Dimensioned extrusion solves explicit fixed/horizontal/vertical/distance/coincident pairs iteratively with user tolerance and iteration limit; retains valid seed with visible warning on nonconvergence/invalid polygon; not rank/DOF classification or general curved sketch. Associative box face supports six semantic roles using dimensions, two explicit tangent offsets and normal offset, no saved hash. Native test 20 placements each before/after edit; actual 12 lug variants with cylinder strip area/perimeter oracle, native worker 10/30/100 body workloads and cache reuse/bytes/timing, all authored. Source revision and material ownership passed to existing FE preparation and engineering export, warnings not solver changes; explicit E/nu remain authoritative. Previous 30 mappings/100 cycles/graph loads not yet verified at observation. Existing visibility mutation anchor updated to include box face support, original assertion retained. Remaining general topology, arbitrary line/arc constraint solution, vertex pick, actual split native contact, pressure connectivity, full adapter coverage and 24 workflow target not claimed. No merge.

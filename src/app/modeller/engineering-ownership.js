@@ -1,5 +1,6 @@
 import {localLoadPlan} from './local-loads.js';
 import {wrcScreenPlan} from './wrc-screen.js';
+import {physicalShellPlans} from './physical-shell-source.js';
 /** Explicit engineering intent, not a solver override. */
 export function engineeringAssignment(p,inputs){
   if(inputs.length!==1||!['annular-sweep','sphere-shell','extended-shell','solid-recipe','engineering-region'].includes(inputs[0]?.kind))throw Error('Select an engineering body or region');
@@ -24,7 +25,7 @@ export function engineeringSnapshot(document,values){
     else if(v.kind==='local-load')loadReferences.push({id:f.id,inputs:f.inputs,definition:v});
   }
   warnings.push(...assignmentConsistency(assignments,values));
-  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,loadReferences,loadMappings:localLoadPlan(document,values),wrcScreenInputs:wrcScreenPlan(document,values),warnings,limitations:['Source definitions only; no mesh, native face hashes or calculated results.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
+  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,loadReferences,loadMappings:localLoadPlan(document,values),wrcScreenInputs:wrcScreenPlan(document,values),physicalShellInputs:physicalShellPlans(document,values),warnings,limitations:['Source definitions only; no mesh, native face hashes or calculated results.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
 }
 
 export function assignmentConsistency(assignments,values){

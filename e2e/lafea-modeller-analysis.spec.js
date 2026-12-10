@@ -79,6 +79,7 @@ test('physical extrados shell preparation exports intact host and paired offset 
   expect(mesh.interfacePairs).toHaveLength(24);
   expect(mesh.nodes.some(n=>n.nodeId==='HC')).toBe(true);
   expect(mesh.structuralConnectivity).toBe('not-coupled');
+  expect(Number.isSafeInteger(mesh.sourceRevision)).toBe(true);expect(mesh.sourceIds.nativeHost).toBeTruthy();expect(mesh.sourceIds.tube).toBeTruthy();expect(mesh.engineering.materialBasis).toContain('Explicit analysis elastic constants');
   expect(mesh.pressure.applied).toBe(false);
   expect(mesh.sourceIds.host).toBe('host');
   for(const n of mesh.nodes.filter(n=>n.sourceReference==='host')){

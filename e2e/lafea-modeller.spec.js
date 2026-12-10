@@ -232,3 +232,14 @@ test('native planar workplane snapshot and advisory profile checks',async ({page
   await expect(page.locator('[data-profile-check="checks"]')).toHaveAttribute('data-state','warning');
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="profile"]').getAttribute('data-volume'))).toBeCloseTo(60,7);
 });
+
+test('dimensioned polygon solves a rectangle and retains valid seed on contradiction',async ({page})=>{
+  test.setTimeout(120000);await page.goto('/modeller.html');
+  await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill('dimensioned');await page.getByLabel('Operation').selectOption('dimensioned-extrude');
+  await page.getByLabel('Closed XY profile points (JSON, mm)').fill('[[0,0],[9,0],[9,19],[0,19]]');
+  const constraints=[{kind:'fixed',a:0,x:0,y:0},{kind:'horizontal',a:0,b:1},{kind:'vertical',a:1,b:2},{kind:'horizontal',a:2,b:3},{kind:'vertical',a:3,b:0},{kind:'distance',a:0,b:1,value:10},{kind:'distance',a:1,b:2,value:20}];
+  await page.getByLabel('Dimension constraints (JSON)').fill(JSON.stringify(constraints));await page.getByLabel('Solve tolerance (mm)').fill('0.00000001');await page.getByLabel('Solve iteration limit').fill('500');await page.getByLabel('Extrusion depth (mm)').fill('5');
+  await page.getByRole('button',{name:'Apply feature'}).click();await expect(page.locator('[data-dimension-solve="dimensioned"]')).toHaveAttribute('data-state','solved');await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="dimensioned"]').getAttribute('data-volume'))).toBeCloseTo(1000,4);
+  constraints.push({kind:'fixed',a:1,x:9,y:0});await page.getByLabel('Dimension constraints (JSON)').fill(JSON.stringify(constraints));await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(page.locator('[data-dimension-solve="dimensioned"]')).toHaveAttribute('data-state','warning');await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="dimensioned"]').getAttribute('data-volume'))).toBeCloseTo(855,5);
+});

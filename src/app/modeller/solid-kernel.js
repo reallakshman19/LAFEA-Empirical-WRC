@@ -13,6 +13,7 @@ export function constructRecipe(value,dependencies){
       try{edges.push(makeLine([0,0,0],p.points[0]),makeThreePointArc(...p.points),makeLine(p.points[2],[0,0,0]));sketch=new Sketch(assembleWire(edges),{defaultOrigin:[0,0,0],defaultDirection:[0,0,1]});const shape=sketch.extrude(p.depth);sketch=null;return shape;}
       finally{sketch?.delete();for(const edge of edges)edge.delete();}
     }
+    case 'dimensioned-extrude':
     case 'polygon-extrude':
     case 'polygon-revolve': {
       const edges=[];
@@ -20,12 +21,13 @@ export function constructRecipe(value,dependencies){
       try{
         for(let i=0;i<p.points.length;i++)edges.push(makeLine([...p.points[i],0],[...p.points[(i+1)%p.points.length],0]));
         sketch=new Sketch(assembleWire(edges),{defaultOrigin:[0,0,0],defaultDirection:[0,0,1]});
-        const solid=op==='polygon-extrude'?sketch.extrude(p.depth):sketch.revolve([0,1,0],{origin:[0,0,0],angle:p.angle});sketch=null;return solid;
+        const solid=op!=='polygon-revolve'?sketch.extrude(p.depth):sketch.revolve([0,1,0],{origin:[0,0,0],angle:p.angle});sketch=null;return solid;
       }finally{sketch?.delete();for(const edge of edges)edge.delete();}
     }
     case 'translate': return a.clone().translate(p.vector);
     case 'rotate': return a.clone().rotate(p.angle,p.pivot,p.axis);
     case 'place-in-frame':
+    case 'place-on-box-face':
     case 'place-on-surface': {
       let moved=a.clone();
       if(p.angle!==0)moved=moved.rotate(p.angle,[0,0,0],p.axis);

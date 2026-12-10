@@ -1,0 +1,22 @@
+import {localLoadPlan} from './local-loads.js';
+export function analysisOwnership(model,values,hostIds,tubeIds,host,tube){
+  const warnings=[],assignments=[];
+  const thickness=v=>v?.kind==='annular-sweep'?v.section.outer-v.section.inner:v?.kind==='sphere-shell'?v.outer-v.inner:undefined;
+  for(const [part,ids,body] of [['host',hostIds,host],['attachment',tubeIds,tube]]){
+    const targets=new Set(ids.filter(Boolean));
+    const found=model.features.filter(f=>targets.has(f.inputs[0])&&values.get(f.id)?.kind==='engineering-assignment').map(f=>({id:f.id,target:f.inputs[0],material:values.get(f.id).material,thicknessMm:values.get(f.id).thickness}));
+    if(found.length>1)warnings.push(part+': multiple explicit assignments; no precedence or solver override');
+    const t=thickness(body);
+    for(const a of found){assignments.push({part,...a});if(Number.isFinite(t)&&Math.abs(a.thicknessMm-t)>Number.EPSILON*Math.max(1,t,a.thicknessMm)*32)warnings.push(part+': '+a.id+' thickness differs from native '+t+' mm');}
+  }
+  return {assignments,warnings,materialBasis:'Explicit analysis elastic constants remain authoritative; source material labels are not database-qualified.'};
+}
+
+export function physicalShellPlans(model,values){
+  const byId=new Map(model.features.map(f=>[f.id,f]));
+  const loads=new Map(localLoadPlan(model,values).map(l=>[l.id,l]));
+  return model.features.filter(f=>values.get(f.id)?.kind==='physical-shell').map(f=>{
+    const lc=byId.get(f.inputs[0]),w=byId.get(lc?.inputs[0]),trim=byId.get(w?.inputs[0]),placed=byId.get(trim?.inputs[0]);
+    return {id:f.id,sourceRevision:model.revision,load:loads.get(f.inputs[0]),settings:values.get(f.id),host:values.get(trim?.inputs[1]),tube:values.get(placed?.inputs[0]),placement:placed?.params,intent:w?.params.intent,sourceIds:{host:w?.inputs[1],nativeHost:trim?.inputs[1],attachment:trim?.id,tube:placed?.inputs[0],weld:w?.id,load:lc?.id},engineering:analysisOwnership(model,values,[w?.inputs[1],trim?.inputs[1]],[trim?.id,placed?.inputs[0]],values.get(trim?.inputs[1]),values.get(placed?.inputs[0]))};
+  });
+}

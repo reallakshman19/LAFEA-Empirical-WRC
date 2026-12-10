@@ -48,7 +48,7 @@ export const FALSIFIERS=[
     "mutations": [
       {
         "file": "src/app/modeller/solid-operations.js",
-        "find": "['trim','place-on-surface','trim-exterior','curved-pad'].includes(value.op)?inputs.slice(0,1):inputs",
+        "find": "['trim','place-on-surface','trim-exterior','curved-pad','place-on-box-face'].includes(value.op)?inputs.slice(0,1):inputs",
         "replace": "inputs"
       }
     ]

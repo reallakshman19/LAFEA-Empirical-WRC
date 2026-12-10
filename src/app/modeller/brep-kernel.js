@@ -64,7 +64,7 @@ export function createKernelSession() {
             entry.meshKey=meshKey;
           }
           let comparison={};
-          const reference=value.volume??(['translate','rotate','place-on-surface'].includes(value.op)?dependencies[0].volume:undefined);
+          const reference=value.volume??(['translate','rotate','place-in-frame','place-on-box-face','place-on-surface'].includes(value.op)?dependencies[0].volume:undefined);
           if(reference!==undefined){
             comparison=compareVolume(entry.volume,reference,volumeTolerance);
             if(!comparison.withinTolerance)diagnostics.push([id,'Kernel and reference volumes differ by '+(comparison.relativeError*100).toPrecision(5)+'%']);

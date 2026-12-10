@@ -320,3 +320,49 @@ test('native noncircular lug contact boundary is an explicit candidate',async ({
   expect(result.diagnostics).toEqual([]);const w=new Map(result.regions).get('weld');console.log('noncircular lug contact '+JSON.stringify(w));
   expect(w.state).toBe('candidate');expect(w.structuralConnectivity).toBe('not-verified');expect(w.loops).toBe(1);expect(w.area).toBeGreaterThanOrEqual(79.99);expect(w.area).toBeLessThan(81);expect(w.traceLength).toBeGreaterThanOrEqual(47.99);expect(w.traceLength).toBeLessThan(49);
 });
+
+test('12 native noncircular lug footprints match independent cylinder strip geometry',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan},{buildAssembly}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js'),import('/src/app/modeller/assembly-recipes.js')]);
+    const features=[{id:'section',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'path',op:'line-path',params:{length:500},inputs:[]},{id:'pipe',op:'sweep-annulus',params:{},inputs:['section','path']}],cases=[];
+    const engine=createEvaluator(operations);
+    for(let i=0;i<12;i++){
+      const width=16+i,thickness=3+i*.25,roll=i%2?90:0,span=roll?width:thickness,axial=roll?thickness:width,prefix='lug-'+i;
+      const a=buildAssembly({kind:'shell-lug',host:'pipe',prefix,station:.3+.03*i,azimuth:15+20*i,offset:-25,inclination:0,roll,points:JSON.stringify([[-width/2,0],[width/2,0],[width/2,75],[-width/2,75]]),plateThickness:thickness,hole:i%2?'yes':'no',holeX:0,holeY:55,holeRadius:3},features,engine.evaluate(createDocument(features,0)).values);
+      features.push(...a.features,{id:prefix+'-weld',op:'weld-interface',params:{intent:'external',weldType:'fillet',size:4,tolerance:.001},inputs:[a.attachment,a.host]});
+      const arc=200*Math.asin(span/200);cases.push({id:prefix+'-weld',area:axial*arc,trace:2*(axial+arc)});
+    }
+    const doc=createDocument(features,0),e=engine.evaluate(doc);
+    return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({cases,regions:r.regions,diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+  });
+  expect(result.diagnostics).toEqual([]);expect(result.cases).toHaveLength(12);const regions=new Map(result.regions);
+  for(const c of result.cases){const r=regions.get(c.id);expect(r.state,c.id).toBe('candidate');expect(r.loops,c.id).toBe(1);expect(Math.abs(r.area-c.area)/c.area,c.id).toBeLessThan(1e-4);expect(Math.abs(r.traceLength-c.trace)/c.trace,c.id).toBeLessThan(1e-4);console.log('lug footprint '+JSON.stringify({id:c.id,actual:r,expected:c}));}
+});
+test('20 associative box-face placements through dimensional edits and 3 native worker workloads',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const rows=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
+    const engine=createEvaluator(operations),features=[{id:'box',op:'solid-box',params:{x:20,y:30,z:40},inputs:[]},{id:'source',op:'solid-cylinder',params:{radius:2,length:8},inputs:[]}];
+    for(let i=0;i<20;i++)features.push({id:'face-'+i,op:'place-on-box-face',params:{role:['x-','x+','y-','y+','z-','z+'][i%6],u:0,v:0,offset:5},inputs:['source','box']});
+    let client,complete,fail;client=createKernelClient(r=>complete(r),e=>fail(new Error(e)));
+    const run=(features,revision)=>new Promise((resolve,reject)=>{complete=resolve;fail=reject;const doc=createDocument(features,revision),e=engine.evaluate(doc);client.submit({solids:kernelPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+    try{
+      const initial=await run(features,0),edited=features.map(f=>f.id==='box'?{...f,params:{x:50,y:60,z:70}}:f),next=await run(edited,1);
+      const collect=r=>({diagnostics:r.diagnostics,results:r.results.filter(([id])=>id.startsWith('face-')).map(([id,v])=>({id,centroid:v.centroid,volume:v.volume}))});
+      const workloads=[];
+      for(const n of [10,30,100]){
+        const bodies=Array.from({length:n},(_,i)=>({id:'work-'+i,op:'solid-box',params:{x:10+i,y:20,z:30},inputs:[]}));
+        const t=performance.now(),cold=await run(bodies,2),coldMs=performance.now()-t,changed=bodies.map((b,i)=>i===0?{...b,params:{...b.params,x:11}}:b);
+        const t2=performance.now(),warm=await run(changed,3),warmMs=performance.now()-t2;
+        workloads.push({n,coldMs,warmMs,constructed:warm.constructed,reused:warm.reused,diagnostics:[...cold.diagnostics,...warm.diagnostics],meshBytes:warm.results.reduce((s,[,v])=>s+v.mesh.vertices.byteLength+v.mesh.normals.byteLength+v.mesh.triangles.byteLength+v.mesh.edgeLines.byteLength,0)});
+      }
+      return {initial:collect(initial),next:collect(next),workloads};
+    }finally{client.destroy();}
+  });
+  for(const [r,dims] of [[rows.initial,[20,30,40]],[rows.next,[50,60,70]]]){
+    expect(r.diagnostics).toEqual([]);expect(r.results).toHaveLength(20);
+    for(const [i,v] of r.results.entries()){const role=['x-','x+','y-','y+','z-','z+'][i%6],axis='xyz'.indexOf(role[0]),expected=dims.map(n=>n/2);expected[axis]=role[1]==='+'?dims[axis]+9:-9;for(let j=0;j<3;j++)expect(v.centroid[j],v.id).toBeCloseTo(expected[j],6);expect(v.volume).toBeCloseTo(32*Math.PI,6);}
+  }
+  for(const w of rows.workloads){expect(w.diagnostics).toEqual([]);expect(w.constructed).toBe(1);expect(w.reused).toBe(w.n-1);console.log('native geometry workload '+JSON.stringify(w));}
+});

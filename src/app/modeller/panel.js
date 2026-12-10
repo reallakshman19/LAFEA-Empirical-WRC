@@ -9,6 +9,7 @@ import {mountProfileEditor} from './profile-editor.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
 import {planarFrame} from './planar-face-frame.js';
+import {boxRoleFromPlane} from './box-face-frame.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
@@ -178,7 +179,7 @@ function rebuildFields(feature) {
     field(label,input);
   }
   if(opBox.value==='place-on-surface')bindElbowClock();
-  if(['polygon-extrude','polygon-revolve'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
+  if(['polygon-extrude','polygon-revolve','dimensioned-extrude'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
 }
 function select(id,pick=null) {
   const feature = history.current().features.find(f=>f.id===id);
@@ -241,6 +242,7 @@ function update(message = '') {
     tree.append(button);
   }
   summary.replaceChildren();
+  for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
   for(const [id,value] of currentAnalytic)if(value.kind==='profile-check'){
     const row=document.createElement('p');row.dataset.profileCheck=id;row.dataset.state=value.satisfied?'satisfied':'warning';row.textContent=id+': '+value.results.map(r=>r.kind+' residual '+r.residual.toPrecision(6)+' mm').join(' · ')+' (advisory; no constraint solve)';summary.append(row);
   }
@@ -321,6 +323,13 @@ q('#face-workplane').addEventListener('click',()=>action(()=>{
   const p=planarFrame(pick?.plane);select(null);opBox.value='place-in-frame';rebuildFields(null);
   for(const [key,value] of Object.entries(p))form.elements.namedItem(key).value=String(value);
   status.textContent='Workplane snapshot from current native plane; select a source body and enter a feature name. This does not store a persistent face hash.';
+}));
+q('#box-face-attach').addEventListener('click',()=>action(()=>{
+  const hostId=selection,exact=currentExact.get(hostId),pick=currentNativeFace(selectedFace,exact?.key,exact?.mesh.faceGroups);
+  const role=boxRoleFromPlane(currentAnalytic.get(hostId),pick?.plane,Number(kernelSettings[0].value));
+  select(null);opBox.value='place-on-box-face';rebuildFields(null);
+  form.elements.namedItem('role').value=role;form.elements.namedItem('ref1').value=hostId;
+  status.textContent='Associative box face '+role+'; choose source body and explicit offsets.';
 }));
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});

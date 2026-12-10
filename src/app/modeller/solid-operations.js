@@ -3,9 +3,11 @@ import {surfaceFrame,frameRotation,isSurfaceHost} from './surface-frame.js';
 /** Shallow solid recipes: exact geometry is owned by the kernel, not the renderer. */
 import {polygonProfile,revolutionProfile} from './polygon-profile.js';
 import {workplane,sectorProfile} from './workplane.js';
-const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude'];
+import {solvePolygonDimensions} from './dimensional-profile.js';
+import {boxFaceFrame} from './box-face-frame.js';
+const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude','dimensioned-extrude'];
 const transforms=['translate','rotate','place-in-frame'];
-const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior','curved-pad'];
+const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior','curved-pad','place-on-box-face'];
 export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head',...primitives,...transforms,...booleans]);
 export function isSolid(value){
   return !!value&&['annular-sweep','sphere-shell','extended-shell','solid-recipe'].includes(value.kind);
@@ -23,7 +25,7 @@ function readPositive(p,k){
 function recipe(op,p,inputs){
   const count=primitives.includes(op)?0:transforms.includes(op)?1:2;
   if(inputs.length!==count||!inputs.every(isSolid))throw new Error(op+' requires '+count+' solid inputs');
-  let params={},volume;
+  let params={},volume,dimensionStatus;
   if(op==='solid-box'){
     params={x:readPositive(p,'x'),y:readPositive(p,'y'),z:readPositive(p,'z')};
     volume=params.x*params.y*params.z;
@@ -35,6 +37,14 @@ function recipe(op,p,inputs){
     volume=4*Math.PI*params.radius**3/3;
   }else if(op==='polygon-extrude'){
     const profile=polygonProfile(p.points),depth=readPositive(p,'depth');
+    params={points:profile.points,depth};volume=profile.area*depth;
+  }else if(op==='dimensioned-extrude'){
+    const seed=polygonProfile(p.points),depth=readPositive(p,'depth');
+    const solved=solvePolygonDimensions(JSON.parse(p.points),JSON.parse(p.constraints),p.tolerance,p.maxIterations);
+    let profile=seed,reason='';
+    if(solved.converged){try{profile=polygonProfile(JSON.stringify(solved.points));}catch(error){reason=error.message;}}
+    else reason='Dimension projection did not converge';
+    dimensionStatus={state:reason?'warning':'solved',iterations:solved.iterations,maxResidual:solved.maxResidual,reason:reason?reason+'; valid seed geometry retained':''};
     params={points:profile.points,depth};volume=profile.area*depth;
   }else if(op==='polygon-revolve'){
     const profile=revolutionProfile(polygonProfile(p.points),p.angle);
@@ -52,7 +62,9 @@ function recipe(op,p,inputs){
     params={axis:axis.map(v=>v/norm),pivot:['px','py','pz'].map(k=>readFinite(p,k)),angle:readFinite(p,'angle')};
     volume=inputs[0].volume;
   }
-  if(op==='place-on-surface'){
+  if(op==='place-on-box-face'){
+    const frame=boxFaceFrame(inputs[1],p.role,p.u,p.v,p.offset);params={origin:frame.origin,...frameRotation(frame),role:p.role};volume=inputs[0].volume;
+  }else if(op==='place-on-surface'){
     const frame=surfaceFrame(inputs[1],p);
     params={origin:frame.origin,...frameRotation(frame),hostAzimuth:p.azimuth};
     volume=inputs[0].volume;
@@ -64,7 +76,7 @@ function recipe(op,p,inputs){
     if(host.path?.kind==='arc-path'&&host.section.outer+bandThickness>=host.path.radius)throw Error('Pad band reaches the bend centreline');
     params={bandThickness};
   }
-  const result={kind:'solid-recipe',op,params};
+  const result={kind:'solid-recipe',op,params,...(dimensionStatus?{dimensionStatus}:{})};
   if(volume!==undefined){
     if(!Number.isFinite(volume)||volume<=0)throw new Error('Invalid reference volume');
     result.volume=volume;
@@ -80,7 +92,7 @@ export function kernelPlan(document,values){
 export function visibleBodies(plan,showInputs){
   const hidden=new Set();
   if(!showInputs)for(const [,value,inputs] of plan){
-    for(const id of ['trim','place-on-surface','trim-exterior','curved-pad'].includes(value.op)?inputs.slice(0,1):inputs)hidden.add(id);
+    for(const id of ['trim','place-on-surface','trim-exterior','curved-pad','place-on-box-face'].includes(value.op)?inputs.slice(0,1):inputs)hidden.add(id);
   }
   return new Set(plan.map(([id])=>id).filter(id=>!hidden.has(id)));
 }
