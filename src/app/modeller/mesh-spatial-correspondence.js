@@ -80,3 +80,23 @@ export function compareMeshToCad(mesh,body,regions,audit,tol){
  return {state:states.includes('mismatch')?'mismatch':states.includes('unavailable')?'unavailable':'corroborated',surface,centroidDistanceMm,regions:regionResults,toleranceMm:tol,
   limitation:'Finite tessellation witness; not exact trim identity, general volume occupancy or weld/contact proof'};
 }
+
+/** Reconstruct both wall-side witnesses from returned shell directors and offsets.
+ * This is one-way finite correspondence; cut-edge termination and full trim coverage are not implied. */
+export function compareShellWallWitness(bundle,body,tol){
+ if(!Number.isFinite(tol)||tol<=0)return {state:'unavailable',reason:'Configure positive CAD/mesh spatial tolerance in mm'};
+ const cad=cadTriangles(body?.surface);
+ if(!cad.length)return {state:'unavailable',reason:'Current native wall tessellation unavailable'};
+ const tree=index(cad),nodes=new Map(bundle.nodes.map(([id,...p])=>[id,p]));
+ let outer=0,inner=0;
+ for(const r of bundle.nodeProperties){
+  const p=nodes.get(r.nodeId);
+  for(const [side,offset] of [['outer',r.outerOffsetMm],['inner',r.innerOffsetMm]]){
+   const q=p.map((x,i)=>x+offset*r.director[i]),d=nearest(q,tree);
+   if(side==='outer')outer=Math.max(outer,d);else inner=Math.max(inner,d);
+  }
+ }
+ const outerDistanceMm=Math.sqrt(outer),innerDistanceMm=Math.sqrt(inner);
+ return {state:Math.max(outerDistanceMm,innerDistanceMm)<=tol?'corroborated':'mismatch',outerDistanceMm,innerDistanceMm,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
+ limitation:'One-way reconstructed wall witness; does not verify exact trim coverage, shell coupling or cut-edge termination'};
+}

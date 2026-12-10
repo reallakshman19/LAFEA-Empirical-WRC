@@ -1,11 +1,12 @@
+import {returnedMeshes} from './mesh-return-format.js';
 /** Explicit engineering intent mapped to returned mesh groups, not inferred solver properties. */
 export function projectMeshEngineering(bundle,review,snapshot){
  const warnings=[],groups=[],loads=[];
  const current=review.currentSource&&snapshot.revision===review.currentRevision;
  const audits=new Map(review.results.map(r=>[r.id,r])),assignments=snapshot.assignments??[];
- for(const mesh of bundle.meshes){
+ for(const mesh of returnedMeshes(bundle)){
   const audit=audits.get(mesh.bodyId);
-  const targets=[{id:mesh.bodyId,kind:'body',entityCount:mesh.tetrahedra?.length??0},...(mesh.regions??[]).map(r=>({id:r.id,kind:'region',entityCount:r.triangles?.length??0,state:r.state}))];
+  const targets=[{id:mesh.bodyId,kind:'body',idealization:mesh.idealization??'solid',entityCount:mesh.tetrahedra?.length??mesh.triangles?.length??0},...(mesh.regions??[]).map(r=>({id:r.id,kind:'region',entityCount:r.triangles?.length??0,state:r.state}))];
   for(const target of targets){
    const found=assignments.filter(a=>a.target===target.id);
    const state=!current||!audit?.bound||(target.kind==='region'&&target.state!=='mapped')?'unbound':found.length===1?'explicit':found.length?'ambiguous':'unassigned';

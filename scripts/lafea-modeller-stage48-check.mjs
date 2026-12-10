@@ -33,3 +33,14 @@ assert.equal(projectMeshEngineering(bundle,review,{...engineering,assignments:[.
 assert.equal(projectMeshEngineering(bundle,review,{...engineering,revision:3}).groups[0].state,'unbound');
 assert.equal(projected.solverReady,false);
 console.log('Stage 48: physical region, rigid shift, coincident tetra, inverted element, stale revision and explicit assignment checks passed');
+
+import {auditNativeShell,reviewNativeShellHandoff} from '../src/app/modeller/native-shell-handoff.js';
+const shell={schema:'local-stress-shell-mesh-handoff/1',sourceRevision:2,sourceBinding:'source',units:{length:'mm'},bodyId:'B',referenceVolumeMm3:1000/6,referenceAreaMm2:50,nodes:nodes.slice(0,3),triangles:[[1,2,3]],nodeProperties:nodes.slice(0,3).map(([id])=>({nodeId:id,director:[0,0,1],outerOffsetMm:1,innerOffsetMm:-1,thicknessMm:2}))};
+assert.equal(auditNativeShell(shell,tol).triangles,1);
+assert.throws(()=>auditNativeShell({...shell,nodeProperties:shell.nodeProperties.map(p=>({...p,director:[0,0,-1]}))},tol),/reversed/);
+assert.throws(()=>auditNativeShell({...shell,nodeProperties:shell.nodeProperties.map(p=>({...p,thicknessMm:3}))},tol),/offsets/);
+assert.equal(reviewNativeShellHandoff(shell,current,{...tol,spatialToleranceMm:undefined}).results[0].bound,true);
+assert.equal(reviewNativeShellHandoff({...shell,sourceRevision:1},current,tol).results[0].bound,false);
+assert.equal(reviewNativeShellHandoff(shell,current,tol).results[0].correspondence.state,'mismatch');
+assert.equal(projectMeshEngineering(shell,reviewNativeShellHandoff(shell,current,{...tol,spatialToleranceMm:undefined}),engineering).groups[0].idealization,'shell');
+console.log('Stage 48 native shell return: signed offsets, orientation, source binding and wall witness checked');

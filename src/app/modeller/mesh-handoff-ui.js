@@ -1,10 +1,11 @@
+import {isShellReturn,returnedMeshes} from './mesh-return-format.js';
 import {projectMeshEngineering} from './mesh-engineering-projection.js';
 /** External mesher return is audited in a separate worker, never auto-solved. */
 export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOverlay}){
   const q=id=>root.querySelector('#'+id),status=q('mesh-return-status'),input=q('mesh-return-file');
   let worker=null,receipt=null,epoch=0;
   const overlay=q('mesh-return-overlay'),region=q('mesh-return-region');
-  const refreshOverlay=()=>onOverlay?.(overlay.checked?receipt?.bundle:null,region.value);
+  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);
   overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
   function cancel(){epoch++;worker?.terminate();worker=null;receipt=null;region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();status.dataset.state='idle';status.textContent='Select a mesh handoff JSON for the current model.';}
   const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
@@ -13,7 +14,8 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     const token=epoch,source=getDocument();
     try{
       const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;
-      const tolerances={volumeRelativeTolerance:Number(q('mesh-return-volume-tol').value),areaRelativeTolerance:Number(q('mesh-return-area-tol').value),referenceRelativeTolerance:Number(q('mesh-return-reference-tol').value)};
+      const tolerances={areaRelativeTolerance:Number(q('mesh-return-area-tol').value),referenceRelativeTolerance:Number(q('mesh-return-reference-tol').value)};
+      if(!isShellReturn(bundle))tolerances.volumeRelativeTolerance=Number(q('mesh-return-volume-tol').value);
       const spatial=q('mesh-return-spatial-tol').value;
       if(spatial!=='')tolerances.spatialToleranceMm=Number(spatial);
       if(bundle.nodeIdentity==='assembly-global')tolerances.coordinateToleranceMm=Number(q('mesh-return-coordinate-tol').value);
@@ -26,7 +28,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
         if(data.error){show(data.error,'warning');return;}
         receipt={bundle,review:data.result,tolerances};
         region.replaceChildren(new Option('All returned boundaries',''));
-        for(const mesh of bundle.meshes)for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
+        for(const mesh of returnedMeshes(bundle))for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
         refreshOverlay();
         const r=data.result,n=r.results.filter(x=>x.state==='audited'&&x.bound).length;
         const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;

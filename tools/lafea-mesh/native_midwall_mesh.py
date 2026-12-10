@@ -1,4 +1,4 @@
-"""Mesh actual native midpoint STEP faces. Unmodified constant-normal-thickness host only."""
+"""Mesh actual native reference STEP faces and export revision-bound neutral shell handoffs."""
 import argparse
 import json
 import math
@@ -63,7 +63,7 @@ def main():
                         properties={tag:normal_properties(m,point) for tag,point in nodes.items()}
                         stem=a.output/("shell-%02d-%02d"%(i,j))
                         gmsh.write(str(stem.with_suffix(".msh")))
-                        stem.with_suffix(".json").write_text(json.dumps({"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()]},allow_nan=False))
+                        stem.with_suffix(".json").write_text(json.dumps({"schema":"local-stress-shell-mesh-handoff/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"units":{"length":"mm"},"referenceVolumeMm3":b.get("volumeMm3"),"referenceAreaMm2":m["areaMm2"],"importedReferenceAreaMm2":cad_area,"meshSizeMm":size,"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()]},allow_nan=False))
                         row.update(state="meshed",nodes=len(nodes),triangles=len(tris),areaMm2=area,referenceAreaMm2=cad_area,minThicknessMm=min(v["thicknessMm"] for v in properties.values()),maxThicknessMm=max(v["thicknessMm"] for v in properties.values()))
                     except Exception as exc:
                         row.update(state="unresolved",reason=str(exc))
