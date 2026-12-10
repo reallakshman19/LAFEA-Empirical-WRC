@@ -121,7 +121,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  q('result-joint').onchange=()=>{
   if(resultSignature!==JSON.stringify(workspace)||source!==getDocument()){q('result-joint-summary').textContent='Stale result: solve current workspace.';return;}
   const c=interfaceRows.find(x=>x.loadCaseId===q('result-case').value),j=c?.interfaceResultants?.find(x=>x.jointId===q('result-joint').value);
-  q('result-joint-summary').textContent=j?JSON.stringify({reference:j.reference,host:j.host,attachment:j.attachment,forceResidual:j.forceResidual,momentResidual:j.momentResidual,adjacentStress:c.interfaceStress.filter(x=>x.jointId===j.jointId)},null,2):'';
+  q('result-joint-summary').textContent=j?JSON.stringify({reference:j.reference,host:j.host,attachment:j.attachment,forceResidual:j.forceResidual,momentResidual:j.momentResidual,lineResultants:j.lineResultants?{state:j.lineResultants.state,lengthMm:j.lineResultants.lengthMm,units:j.lineResultants.units,stationCount:j.lineResultants.stations?.length,meaning:j.lineResultants.meaning}:null,adjacentStress:c.interfaceStress.filter(x=>x.jointId===j.jointId)},null,2):'';
  };
  q('result-highlight').onclick=()=>{
   try{

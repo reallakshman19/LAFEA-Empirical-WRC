@@ -1,3 +1,4 @@
+import {interfaceLineResultants} from './native-shell-line-results.js';
 import {recoverInterfaceResultants,recoverInterfaceStress} from './native-shell-interface-results.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS,DOFS} from '../../core/local-shell/constants.js';
@@ -50,6 +51,7 @@ export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
   const support=reaction.map((v,i)=>fixed.has(model.nodes[Math.floor(i/5)].nodeId)?v:0);
   const totals=generalizedTotals(model.nodes,support);
   const interfaceResultants=recoverInterfaceResultants(model.nodes,interfacePairs,reaction);
+  for(const group of interfaceResultants)group.lineResultants=interfaceLineResultants(model.nodes,group);
   const forceResidual=plus(load.appliedForce,totals.force),momentResidual=plus(load.appliedMomentAboutOrigin,totals.moment);
   const recovered=elements.map(e=>recoverElement(e,assembly,displacement,load));
   const strainEnergy=recovered.reduce((s,e)=>s+e.totalStrainEnergy,0),externalWork=.5*dot(q,f);
