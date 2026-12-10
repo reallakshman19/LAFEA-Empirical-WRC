@@ -7,14 +7,14 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage48 production 9fabfabfaffa0c10144526234a99871f898f3c5e; report-only child published with this batch |
+| Current HEAD | Stage49 intent based on 994afb9ffff71ff9a6969e7066d378b37659dc2b |
 | PR status | Open, unmerged |
-| Current stage | 48 — IR-A/B/C integrated production |
-| Last completed stage | 47 — native closure; independent Stage 2 review |
-| Engineering status | IR-A/B/C production advanced; spatial witness, coincident tetra check, shell import, group mapping and overlay IMPLEMENTED; full physical proof and consumer closure pending |
+| Current stage | 49 — integrated IR-A/B/C production |
+| Last completed stage | 48 — spatial mesh witness, shell return and overlay |
+| Engineering status | IR-A/B/C IN_PROGRESS; Stage48 exact CI still running |
 | Validation status | 23 isolated exact-source assertions executed; full native/browser CI pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Reconcile exact-head CI; complete native trimmed coverage, generalized overlap, shell termination and consumer interoperability |
+| Exact next action | Implement native trimmed-union witness, broad-phase material intersection, shell edge termination and consumer/worker UX |
 ### Handover in 60 seconds
 Stage48: Owner authorized production after independent Stage2. Existing worker now compares returned solid boundary/regions and centroid to current CAD tessellation using explicit optional mm tolerance; detects exact coincident tetra material. Native shell mesher emits revision-bound return; existing worker inspects orientation, signed offsets, thickness, and optional reconstructed wall witness. Engineering export projects explicit groups and preserves nominal resultants; viewport displays returned mesh/region wireframe. 23 isolated exact-source assertions passed, including 3 critical and 2 general controls. Native/browser replay pending; exact trimmed union, general overlaps, local shell termination/coupling, actual downstream consumer and measured browser workload still open. No merge.
 
@@ -640,3 +640,7 @@ Owner authorized production implementation following the frozen Stage 2 independ
 | RISK-IR-007 | P1 | INVESTIGATING | Finite tessellation approximation, boundary sampling and spatial index memory/time at actual workload not measured |
 
 Stage48 actual source checks: 23 assertions executed against exact authored module bodies with import/export glue isolated. Three critical negative inputs: equal-area wrong region, 100 mm shift, coincident duplicate tetra with distinct IDs. Two general: inverted tetra, stale revision. Additional shell wrong controls: reversed director, inconsistent signed thickness, stale shell revision and reconstructed wall mismatch. Floating numerical centroid assertion uses tolerance, not engineering tolerance relaxation. Existing native e2e adds overlay and engineering receipt checks; not executed locally. D: unavailable, local full Chromium/build not run. New optional CAD/mesh tolerance has no hidden default; when absent correspondence unavailable, source-bound inspection/export remains usable with warnings. No solver code changes. Previous independent verdict preserved at c570e67d7672fa4d49a1b44fc5464348def0815c. Reviewer now contributor, subsequent review self-review. One consolidated branch update; no merge.
+
+
+## Stage49 intent — Owner approved all three remaining packages
+Stage48 exact head 994afb9ffff71ff9a6969e7066d378b37659dc2b CI 48585768586 observed in progress; lint/isolation/build/bundle/standalone passed; Node/browser/native not yet reconciled. Prioritize physical material occupancy and native trim geometry rather than sampling alone. Extend existing return worker with configurable positive penetration allowance and BVH narrow phase; preserve advisory inspection/export. Add native fragment common-area witness in isolated Gmsh scratch model and explicit provenance; never fabricate exact lineage on unavailable witness. Extend native shell termination connectivity and existing consumer inputs, improve inspection and worker reuse. No solver rewrite or merge. Full matrix and actual browser evidence must be distinguished from authored tests. No separate qualification gate.
