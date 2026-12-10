@@ -1,5 +1,7 @@
 import { measureShapeVolumeProperties, setOC } from 'replicad';
 import {makeWall} from './host-geometry.js';
+import {nativeLineage} from './engineering-regions.js';
+import {resolveKernelRegions} from './region-kernel.js';
 import initOC from 'replicad-opencascadejs/src/replicad_single.js';
 import wasmUrl from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import { compareVolume } from './kernel-protocol.js';
@@ -21,7 +23,7 @@ export function createKernelSession() {
   const cache=new Map();
   let generation=0;
   return {
-    async evaluate({solids,tolerance,angularTolerance,volumeTolerance}) {
+    async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance}) {
       if (![tolerance,angularTolerance,volumeTolerance].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Invalid kernel settings');
       await initialize();
       const wanted=new Set(solids.map(([id])=>id));
@@ -41,7 +43,7 @@ export function createKernelSession() {
               if (shape.isNull) throw new Error('Kernel returned null geometry');
               const {volume,centroid}=measure(shape);
               if (!Number.isFinite(volume)||volume<=0||!centroid.every(Number.isFinite)) throw new Error('No positive solid material or invalid mass properties');
-              entry={key,shape,volume,centroid,value,generation:++generation,mesh:null,meshKey:null};
+              entry={key,shape,volume,centroid,value,lineage:nativeLineage(id,value,dependencies),generation:++generation,mesh:null,meshKey:null};
               cache.set(id,entry);constructed++;
             } catch(error) {shape.delete();throw error;}
           } else reused++;
@@ -71,7 +73,7 @@ export function createKernelSession() {
           diagnostics.push([id,String(error?.message??error)]);
         }
       }
-      return {results,diagnostics,constructed,reused};
+      return {results,diagnostics,constructed,reused,regions:resolveKernelRegions(regions,current)};
     },
     dispose() { for(const entry of cache.values()) entry.shape.delete();cache.clear(); }
   };

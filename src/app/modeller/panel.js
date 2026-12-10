@@ -6,6 +6,8 @@ import { mountViewport } from './viewport.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
+import {regionPlan} from './engineering-regions.js';
+import {loadRecovery,saveRecovery,clearRecovery} from './recovery.js';
 
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
@@ -14,10 +16,27 @@ const idBox = q('#feature-id'), opBox = q('#operation'), fieldsBox = q('#fields'
 const tree = q('#features'), status = q('#model-status'), summary = q('#model-summary');
 const segments = q('#segments'), limit = q('#history-limit');
 let historyCapacity = Number(limit.value), displaySegments = Number(segments.value);
-let history = createHistory(createDocument([],0),historyCapacity);
+const recoveryStatus=q('#recovery-status'), recoveryEnabled=q('#recover-edits');
+let initial=createDocument([],0), recoveryReadable=true;
+try {const saved=loadRecovery(sessionStorage);if(saved){initial=saved;recoveryStatus.textContent='Recovered revision '+saved.revision;}}catch(error){recoveryReadable=false;recoveryStatus.textContent='Recovery unavailable: '+error.message+'. Use Clear recovery to replace the record.';}
+let history = createHistory(initial,historyCapacity);
+function checkpoint(){
+  if(!recoveryEnabled.checked||!recoveryReadable)return;
+  try {saveRecovery(sessionStorage,history.current());recoveryStatus.textContent='Tab recovery saved: revision '+history.current().revision;}
+  catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
+}
 let selection = null;
 const engine = createEvaluator(operations);
-const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes');
+const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
+let regionRequests=[];
+function renderRegions(resolved=[]){
+  const map=new Map(resolved);regionStatus.replaceChildren();
+  for(const request of regionRequests){
+    const info=map.get(request.id),p=document.createElement('p');p.dataset.region=request.id;p.dataset.state=info?.state??'pending';
+    if(info?.state==='resolved')p.dataset.area=String(info.area);
+    p.textContent=request.id+' ('+request.role+'): '+(info?.state==='resolved'?info.faceCount+' current face(s), '+info.area.toFixed(3)+' mm²':info?.reason??'Pending current kernel');regionStatus.append(p);
+  }
+}
 const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance'].map(id=>q('#'+id));
 let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false;
 const showInputs=q('#show-inputs');
@@ -31,6 +50,7 @@ const kernel=createKernelClient(result=>{
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
   currentExact=exact;
+  renderRegions(result.regions);
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
@@ -43,15 +63,16 @@ const kernel=createKernelClient(result=>{
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
-},message=>{kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
+},message=>{renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(){
   kernelVolumes.replaceChildren();
+  renderRegions();
   const solids=plan;
   if(!solids.length){kernel.restart();kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';return;}
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';return;}
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
-  kernel.submit({solids,tolerance,angularTolerance,volumeTolerance});
+  kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance});
 }
 let viewport;
 let graphicsError = '';
@@ -74,9 +95,11 @@ function field(label,input) {
 }
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
-  for (const [key,label] of fields[opBox.value] ?? []) {
-    const input = document.createElement('input');
-    input.type = 'number'; input.step = 'any'; input.required = true; input.name = key;
+  for (const [key,label,choices] of fields[opBox.value] ?? []) {
+    const input = document.createElement(choices?'select':'input');
+    if(choices){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
+    else {input.type = 'number'; input.step = 'any';}
+    input.required = true; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
   }
@@ -111,6 +134,7 @@ function update(message = '') {
   const result = engine.evaluate(documentModel);
   currentAnalytic=result.values;
   plan=kernelPlan(documentModel,currentAnalytic);
+  regionRequests=regionPlan(documentModel,currentAnalytic);
   currentExact=new Map();
   tree.replaceChildren();
   for (const feature of documentModel.features) {
@@ -144,20 +168,20 @@ form.addEventListener('submit',event=>{
     const id = idBox.value.trim();
     if (!selection && history.current().features.some(f=>f.id===id)) throw new Error('Feature name already exists');
     if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
-    const params = Object.fromEntries(fields[opBox.value].map(([key])=>[key,Number(form.elements.namedItem(key).value)]));
+    const params = Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
     const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
     history.apply([{type:'put',feature:{id,op:opBox.value,params,inputs}}]);
     selection = id;
-    update('Feature saved');
+    checkpoint();update('Feature saved');
   });
 });
 q('#new-feature').addEventListener('click',()=>select(null));
 q('#delete-feature').addEventListener('click',()=>action(()=>{
   if (!selection) return;
-  history.apply([{type:'remove',id:selection}]); selection=null; update('Feature deleted');
+  history.apply([{type:'remove',id:selection}]); selection=null; checkpoint();update('Feature deleted');
 }));
-q('#undo').addEventListener('click',()=>action(()=>{history.undo();update('Undo');}));
-q('#redo').addEventListener('click',()=>action(()=>{history.redo();update('Redo');}));
+q('#undo').addEventListener('click',()=>action(()=>{history.undo();checkpoint();update('Undo');}));
+q('#redo').addEventListener('click',()=>action(()=>{history.redo();checkpoint();update('Redo');}));
 q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
@@ -184,9 +208,12 @@ q('#open').addEventListener('change',async event=>{
   try {
     const candidate=restoreDocument(await file.text());
     history=createHistory(candidate,historyCapacity); selection=null;
-    engine.clear(); kernel.restart(); update('Model opened'); viewport?.fit(); fitPending=true;
+    engine.clear(); kernel.restart(); checkpoint();update('Model opened'); viewport?.fit(); fitPending=true;
   } catch(error) { status.textContent='Open failed: '+error.message; }
   event.target.value='';
 });
+q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
+recoveryEnabled.addEventListener('change',()=>{if(recoveryEnabled.checked)checkpoint();else{try{clearRecovery(sessionStorage);recoveryStatus.textContent='Recovery disabled';}catch(error){recoveryStatus.textContent=error.message;}}});
+q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();checkpoint();update('New model');});
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');

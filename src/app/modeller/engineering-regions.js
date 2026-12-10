@@ -1,0 +1,63 @@
+/** Persistent semantic references; session face hashes are never saved.
+ * Supported lineage: native shell and subtract descendants retaining native host surfaces.
+ */
+export function hostFamily(v){
+  if(v?.kind==='sphere-shell')return 'sphere';
+  if(v?.kind==='annular-sweep')return v.path.kind==='line-path'?'pipe':'elbow';
+  return null;
+}
+export function regionOperation(p,inputs){
+  const [target,host]=inputs;
+  if(inputs.length!==2||!['annular-sweep','sphere-shell','solid-recipe'].includes(target?.kind))throw Error('Select target body and native root');
+  if(hostFamily(host)!==p.family)throw Error('Native host family changed; reselect region');
+  if(!['inner','outer','start','end'].includes(p.role)||p.family==='sphere'&&['start','end'].includes(p.role))throw Error('Region role unavailable for host');
+  if(!Number.isFinite(p.tolerance)||p.tolerance<=0)throw Error('Positive region tolerance required');
+  return {kind:'engineering-region',family:p.family,role:p.role,tolerance:p.tolerance};
+}
+export function regionPlan(document,values){
+  return document.features.filter(f=>values.get(f.id)?.kind==='engineering-region').map(f=>({id:f.id,target:f.inputs[0],root:f.inputs[1],...values.get(f.id)}));
+}
+export function nativeLineage(id,value,dependencies){
+  if(hostFamily(value))return {root:id,host:value};
+  if(value.op==='subtract')return dependencies[0]?.lineage??null;
+  return null;
+}
+/** Classify current surface support using OCCT surface type and sampled exact parametric points.
+ * Samples are not a general topological history algorithm; only supported native/ subtract lineage.
+ */
+export function classifySupport(host,type,points,tolerance){
+  const family=hostFamily(host);
+  if(!family||!points.length||!points.every(p=>p.length===3&&p.every(Number.isFinite)))return [];
+  const radius=family==='sphere'?[host.inner,host.outer]:[host.section.inner,host.section.outer];
+  const expected=family==='sphere'?'SPHERE':family==='pipe'?'CYLINDRE':'TORUS';
+  const all=fn=>points.every(p=>Math.abs(fn(p))<=tolerance);
+  const roles=[];
+  if(type===expected){
+    const radial=([x,y,z])=>family==='sphere'?Math.hypot(x,y,z):family==='pipe'?Math.hypot(x,y):Math.hypot(Math.hypot(x,y)-host.path.radius,z);
+    for(const [i,role] of ['inner','outer'].entries())if(all(p=>radial(p)-radius[i]))roles.push(role);
+  }
+  if(type==='PLANE'&&family==='pipe'){
+    if(all(p=>p[2]))roles.push('start');
+    if(all(p=>p[2]-host.path.length))roles.push('end');
+  }
+  if(type==='PLANE'&&family==='elbow'){
+    const a=host.path.angle*Math.PI/180;
+    // Distinguish opposite coplanar ends at 180 degrees by radial station.
+    if(all(p=>p[1])&&points.every(p=>p[0]>0))roles.push('start');
+    if(all(p=>-Math.sin(a)*p[0]+Math.cos(a)*p[1])&&points.every(p=>Math.cos(a)*p[0]+Math.sin(a)*p[1]>0))roles.push('end');
+  }
+  return roles;
+}
+export function resolveRegion(request,entry,faces){
+  if(!entry||entry.lineage?.root!==request.root||hostFamily(entry.lineage.host)!==request.family)return {state:'unresolved',reason:'Target has no matching native host lineage'};
+  const matches=[];
+  for(const face of faces){
+    const roles=classifySupport(entry.lineage.host,face.type,face.points,request.tolerance);
+    if(roles.includes(request.role)){
+      if(roles.length!==1)return {state:'unresolved',reason:'Ambiguous surface support; reduce tolerance'};
+      matches.push(face);
+    }
+  }
+  if(!matches.length)return {state:'unresolved',reason:'No matching current BRep face'};
+  return {state:'resolved',faceCount:matches.length,area:matches.reduce((s,f)=>s+f.area,0)};
+}

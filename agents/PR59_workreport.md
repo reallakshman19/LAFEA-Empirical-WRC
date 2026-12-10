@@ -1,4 +1,4 @@
-# LS01–LS02-B work report — PR #59
+# LS01–LS02-C work report — PR #59
 ## 0. PR Mission Control
 | Item | Value |
 |---|---|
@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS02-B surface placement integration; parent b2fa8921d6b5c0a5892c10500e3415f594c88f9b |
+| Current HEAD | LS02-C region/recovery integration; parent 1c71e76be949d99706602b05f955303bcda6aaab |
 | PR status | Open, unmerged |
-| Current stage | 5 — native surface placement and exterior trimming |
+| Current stage | 6 — native semantic regions and recovery |
 | Last completed stage | 4B — generic solid integration and browser results |
-| Engineering status | LS02-B implemented; runtime verification pending |
-| Validation status | LS02-A Chromium 65 clean / 1 flaky; LS02-B 30 frames, 644 assertions and 5 mutations; six actual curved cases pending |
+| Engineering status | LS02-C implemented for limited native lineage; general topology pending |
+| Validation status | LS02-C 477 source assertions, 30 semantic scenarios, 100 recovery round trips, 5 mutations; Chromium pending |
 | Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
-| Exact next action | Verify exact-head six curved host cases and repair navigation/recovery; then topology lineage |
+| Exact next action | Verify CI, assess actual native/cut face resolution, onboard IR with owner approval |
 ### Handover in 60 seconds
-LS02-A Chromium passed 65 clean and one retry; 30 kernel cases passed on retry after page execution context destroyed. LS02-B adds native surface frames on straight pipe, elbow and sphere, normalized station/azimuth, inclination/roll, normal offset and exterior trimming by solid host envelope (not just wall). Pure source tests 30 frames and 644 assertions with five mutations killed; six real curved OCCT cases added, not executed here. Native hosts only (transformed/custom hosts not supported in surface placement). No actual nozzle opening automation, welds or local FE yet. ISS-004 navigation/recovery remains open; no merge.
+LS02-C adds persisted region features with explicit target, native root, expected family, role, tolerance; runtime resolves current BRep surface support for native pipe/elbow/sphere and subtract descendants, no stored face indexes. Tab recovery stores committed document, not undo history; user can clear or disable. 477 source assertions, 30 semantic scenarios and 100 recovery round trips; 5 mutations detected. Actual Chromium recovery/region area pending. General topology lineage, transformed hosts, welds and local FE pending; navigation cause unconfirmed. No merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -37,7 +37,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Actual OCCT operation matrix | P0 | VALIDATED | 4 | 30 browser mass/centroid cases passed on retry; cut UI passed |
 | Native surface placement | P0 | IMPLEMENTED | 5 | 30 frames, 644 assertions, 5 mutations detected |
 | Curved attachments and bore composition | P0 | IN_PROGRESS | 5 | 6 external assemblies, 2 manual nozzle openings, actual browser editor scenario authored |
-| Persistent topology | P0 | NOT_STARTED | 5 | LS02-C |
+| Native semantic region references | P0 | IMPLEMENTED | 6 | Supported native and subtract lineage; actual BRep resolution pending |
+| Tab committed-edit recovery | P0 | IMPLEMENTED | 6 | 100 codec round trips; Chromium reload test pending |
+| General topology history | P0 | DEFERRED | 6 | Arbitrary Boolean/transform/attachment weld regions not supported |
 | Local FE | P0 | DEFERRED | 2 | LS04/05 |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -64,6 +66,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | ISS-004 | Defect | P0 | INVESTIGATING | Unsaved model lost after unexpected page navigation in dev browser run; likely dev reload, cause unconfirmed | Yes |
 | DEC-008 | Decision | P0 | ACCEPTED | Exterior trim removes full host envelope from attachment only; bore penetration separate | Yes |
 | RISK-006 | Risk | P0 | INVESTIGATING | Surface placement native untransformed hosts only; topology and weld connectivity pending | Yes |
+| DEC-009 | Decision | P0 | ACCEPTED | Save region intent (target/root/family/role), never face hashes; limited native support matching | Yes |
+| RISK-007 | Risk | P0 | INVESTIGATING | Surface sampling is not OCCT Generated/Modified history; coincident cutter support and arbitrary topology require stronger mapping | Yes / later |
+| DEBT-004 | Debt | P1 | ACCEPTED | Session recovery saves committed document only; undo history and tab-close recovery pending | Later |
 ### Evidence
 Core exact-head source verification: 23 assertions; independent pipe volume 2984513.0209103036 mm³, elbow 2812837.2543104673 mm³, sphere analytical check; 10,000 independent features then one edit computed 1. Critical mutations killed: ignore dependency version, incorrect arc length, incorrect bore. General: obsolete redo, lost restored revision. Executed in isolated JavaScript on fetched committed source with assertion adapter; actual repository Node harness and Playwright not yet run locally. Two e2e scenarios scheduled by existing CI. No actual browser screenshot or FE result claimed.
 ### Stage 2
@@ -86,3 +91,6 @@ Native surface placement and exterior trim are generic operations, source + host
 
 ### Stage 5B — engineering benchmark completion
 Added two manually composed nozzle penetrations using the same surface-placement operation for the bore tool and generic subtract/intersect for pressure-wall opening. Check positive removed material and independent volume balance. Added actual trunnion property-editor workflow including elbow radius edit. No automatic nozzle macro or weld/FE claim. Six curved case tests, two opening cases and one UI workflow await CI. Next LS02-C prioritizes stable physical region references and same-tab recovery (100 transactions, 30 topology edits), then LS03 custom profile constraints and editable UI. Previous navigation defect unresolved.
+
+### Stage 6 — LS02-C
+Implemented native physical region references and same-tab recovery. 477 source assertions (30 semantic support scenarios, 100 edit/serialization/reopen cycles), three critical and two general mutations detected. Face descriptions in pure checks are analytical sample data, not a claim of runtime CAD validation. Actual native pipe pressure surface area and reload UI test authored. General topology tracking, exact cut-face lineage, actual weld boundaries, solver associations and full history persistence remain pending. Previous LS02-B CI still running at start. No merge. IR approval requested once PR passes 2000 lines. Next: verify native/cut region and recovery, then custom profiles/constraints.
