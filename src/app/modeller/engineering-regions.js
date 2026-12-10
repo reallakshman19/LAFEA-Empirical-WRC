@@ -15,7 +15,12 @@ export function regionOperation(p,inputs){
   return {kind:'engineering-region',family:p.family,role:p.role,tolerance:p.tolerance};
 }
 export function regionPlan(document,values){
-  return document.features.filter(f=>values.get(f.id)?.kind==='engineering-region').map(f=>({id:f.id,target:f.inputs[0],root:f.inputs[1],...values.get(f.id)}));
+  return document.features.flatMap(f=>{
+    const value=values.get(f.id);
+    if(value?.kind==='engineering-region')return [{id:f.id,target:f.inputs[0],root:f.inputs[1],...value}];
+    if(value?.kind==='weld-interface')return [{id:f.id,target:f.inputs[0],host:f.inputs[1],...value}];
+    return [];
+  });
 }
 export function nativeLineage(id,value,dependencies){
   if(hostFamily(value))return {root:id,host:value};

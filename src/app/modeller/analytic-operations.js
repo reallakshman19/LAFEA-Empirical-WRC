@@ -1,5 +1,6 @@
 import {solidOperations} from './solid-operations.js';
 import {regionOperation} from './engineering-regions.js';
+import {weldOperation} from './weld-interface.js';
 
 /** Exact analytic source definitions for local host geometry. Not a BRep or display mesh. All dimensions in mm. */
 function positive(value, name) {
@@ -47,4 +48,4 @@ function sphereShell(p, inputs) {
   return { kind: 'sphere-shell', outer, inner, volume: 4 * Math.PI / 3 * (outer ** 3 - inner ** 3) };
 }
 
-export const operations = Object.freeze({...solidOperations,'engineering-region':regionOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});
+export const operations = Object.freeze({...solidOperations,'engineering-region':regionOperation,'weld-interface':weldOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});

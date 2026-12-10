@@ -3,9 +3,9 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
   test.setTimeout(180000);
   await page.goto('/modeller.html');
   const result=await page.evaluate(async()=>{
-    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan}]=await Promise.all([
       import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),
-      import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
+      import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js')]);
     const fs=[],cases=[],openings=[];
     const add=(id,op,params={},inputs=[])=>{fs.push({id,op,params,inputs});return id;};
     add('section','annulus',{outerRadius:100,thickness:10});
@@ -29,12 +29,14 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
         openings.push({host,cut:id+'-opening',removed:id+'-removed'});
       }
     }
+    add('elbow-weld','weld-interface',{intent:'external',weldType:'fillet',size:4,tolerance:0.001},['elbow-trunnion','elbow']);
+    add('pipe-weld','weld-interface',{intent:'penetrating',weldType:'groove',size:4,tolerance:0.001},['pipe-nozzle','pipe-nozzle-opening']);
     const doc=createDocument(fs,0),values=createEvaluator(operations).evaluate(doc);
     const result=await new Promise((resolve,reject)=>{
       const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});
-      client.submit({solids:kernelPlan(doc,values.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});
+      client.submit({solids:kernelPlan(doc,values.values),regions:regionPlan(doc,values.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});
     });
-    return {cases,openings,diagnostics:[...values.diagnostics,...result.diagnostics],results:result.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
+    return {cases,openings,regions:result.regions,diagnostics:[...values.diagnostics,...result.diagnostics],results:result.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
   });
   expect(result.diagnostics).toEqual([]);
   const byId=new Map(result.results.map(v=>[v.id,v]));
@@ -54,6 +56,18 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
   }
   expect(result.cases).toHaveLength(6);
   expect(result.openings).toHaveLength(2);
+  const interfaces=new Map(result.regions);
+  const external=interfaces.get('elbow-weld'),nozzle=interfaces.get('pipe-weld');
+  expect(external.state).toBe('footprint');
+  expect(nozzle.state).toBe('candidate');
+  for(const connection of [external,nozzle]){
+    // Projected annulus and circumference provide conservative curvature bounds.
+    expect(connection.area).toBeGreaterThanOrEqual(Math.PI*(10**2-8**2)-0.01);
+    expect(connection.area).toBeLessThan(Math.PI*(10**2-8**2)*1.05);
+    expect(connection.traceLength).toBeGreaterThanOrEqual(2*Math.PI*10-0.01);
+    expect(connection.traceLength).toBeLessThan(2*Math.PI*10*1.05);
+    expect(connection.structuralConnectivity).toBe('not-verified');
+  }
   for(const o of result.openings){
     const original=byId.get(o.host).volume,cut=byId.get(o.cut).volume,removed=byId.get(o.removed).volume;
     expect(cut).toBeGreaterThan(0);
@@ -117,4 +131,18 @@ test('place and trim a trunnion through the native property editor',async ({page
   expect(Number(await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume'))).toBeGreaterThan(0);
   const [rx,ry]=await centroid();
   expect(Math.hypot(rx,ry)).toBeGreaterThan(450);
+  await page.getByRole('button',{name:'New feature'}).click();
+  await page.getByLabel('Feature name').fill('weld');
+  await page.getByLabel('Operation').selectOption('weld-interface');
+  await page.getByLabel('Attachment intent',{exact:true}).selectOption('external');
+  await page.getByLabel('Weld type',{exact:true}).selectOption('fillet');
+  await page.getByLabel('Weld size (mm)',{exact:true}).fill('4');
+  await page.getByLabel('Geometry tolerance (mm)',{exact:true}).fill('0.001');
+  await page.getByLabel('Trimmed attachment',{exact:true}).selectOption('trunnion');
+  await page.getByLabel('Physical host',{exact:true}).selectOption('elbow');
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  const weld=page.locator('[data-region="weld"]');
+  await expect(weld).toHaveAttribute('data-state','footprint',{timeout:60000});
+  expect(Number(await weld.getAttribute('data-trace-length'))).toBeGreaterThan(2*Math.PI*10-0.01);
+  await expect(weld).toContainText('structural coupling not verified');
 });

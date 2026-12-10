@@ -130,6 +130,71 @@ export const FALSIFIERS=[
       "replace": "if(value.op==='subtract')return lineage?.transform?null:lineage??null;"
     }
   ]
+},
+{
+  "name": "Critical: bind weld to different native host",
+  "covers": [
+    "LS02C2-W1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-interface.js",
+      "find": "attachment.inputIds?.[1]!==host.lineage?.root",
+      "replace": "false"
+    }
+  ]
+},
+{
+  "name": "Critical: accept external weld on opened pressure wall",
+  "covers": [
+    "LS02C2-W2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-interface.js",
+      "find": "request.intent==='external'&&!hostFamily(host.value)",
+      "replace": "false"
+    }
+  ]
+},
+{
+  "name": "Critical: classify bore-side face as weld footprint",
+  "covers": [
+    "LS02C2-W3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-interface.js",
+      "find": "roles.includes('outer')",
+      "replace": "roles.includes('inner')"
+    }
+  ]
+},
+{
+  "name": "General: silently combine split footprint lengths",
+  "covers": [
+    "LS02C2-W4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-interface.js",
+      "find": "if(matches.length!==1)",
+      "replace": "if(!matches.length)"
+    }
+  ]
+},
+{
+  "name": "General: promote unverified nozzle overlap",
+  "covers": [
+    "LS02C2-W5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-interface.js",
+      "find": "request.intent==='external'?'footprint':'candidate'",
+      "replace": "'footprint'"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

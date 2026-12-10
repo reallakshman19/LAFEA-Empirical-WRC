@@ -43,7 +43,7 @@ export function createKernelSession() {
               if (shape.isNull) throw new Error('Kernel returned null geometry');
               const {volume,centroid}=measure(shape);
               if (!Number.isFinite(volume)||volume<=0||!centroid.every(Number.isFinite)) throw new Error('No positive solid material or invalid mass properties');
-              entry={key,shape,volume,centroid,value,lineage:nativeLineage(id,value,dependencies),generation:++generation,mesh:null,meshKey:null};
+              entry={key,shape,volume,centroid,value,inputIds:inputIds??[],lineage:nativeLineage(id,value,dependencies),generation:++generation,mesh:null,meshKey:null};
               cache.set(id,entry);constructed++;
             } catch(error) {shape.delete();throw error;}
           } else reused++;

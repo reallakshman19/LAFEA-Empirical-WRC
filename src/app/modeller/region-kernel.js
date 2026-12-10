@@ -1,7 +1,8 @@
 import {measureShapeSurfaceProperties} from 'replicad';
 import {resolveRegion} from './engineering-regions.js';
+import {assessWeld} from './weld-interface.js';
 /** Sample exact support surfaces, not tessellation. Release all temporary OCCT wrappers. */
-function describeFaces(shape){
+function describeFaces(shape,withTrace=false){
   const faces=shape.faces;
   try{return faces.map(face=>{
     const points=[];
@@ -10,7 +11,15 @@ function describeFaces(shape){
       try{points.push(p.toTuple());}finally{p.delete();}
     }
     const props=measureShapeSurfaceProperties(face);
-    try{return {type:face.geomType,points,area:props.area};}finally{props.delete();}
+    try{
+      const description={type:face.geomType,points,area:props.area};
+      if(withTrace){
+        // Replicad 0.23.1 outerWire consumes the Face wrapper; clone before extracting.
+        const wire=face.clone().outerWire();
+        try{description.outerLength=wire.length;}finally{wire.delete();}
+      }
+      return description;
+    }finally{props.delete();}
   });}finally{for(const face of faces)face.delete();}
 }
 export function resolveKernelRegions(requests,current){
@@ -18,8 +27,11 @@ export function resolveKernelRegions(requests,current){
   return requests.map(request=>{
     const entry=current.get(request.target);
     try{
-      if(entry&&!descriptions.has(request.target))descriptions.set(request.target,describeFaces(entry.shape));
-      return [request.id,resolveRegion(request,entry,descriptions.get(request.target)??[])];
+      const isWeld=request.kind==='weld-interface';
+      const key=JSON.stringify([request.target,isWeld]);
+      if(entry&&!descriptions.has(key))descriptions.set(key,describeFaces(entry.shape,isWeld));
+      const faces=descriptions.get(key)??[];
+      return [request.id,isWeld?assessWeld(request,entry,current.get(request.host),faces):resolveRegion(request,entry,faces)];
     }catch(error){return [request.id,{state:'unresolved',reason:String(error?.message??error)}];}
   });
 }

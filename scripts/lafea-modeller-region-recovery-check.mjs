@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createDocument,transact,restoreDocument} from '../src/app/modeller/document.js';
 import {hostFamily,regionOperation,regionPlan,nativeLineage,classifySupport,resolveRegion} from '../src/app/modeller/engineering-regions.js';
+import {weldOperation,assessWeld} from '../src/app/modeller/weld-interface.js';
 import {encodeRecovery,decodeRecovery} from '../src/app/modeller/recovery.js';
 const f=(id,op,params={},inputs=[])=>({id,op,params,inputs});
 const request={id:'pressure',target:'cut',root:'host',family:'pipe',role:'inner',tolerance:0.001};
@@ -83,3 +84,46 @@ for(const family of kinds)for(let i=0;i<10;i++){
 }
 assert.equal(transformedCases,30);
 console.log('LS02-C rigid transform lineage: 30 analytical surface scenarios, including pipe end regions');
+
+/** Analytic reference surface descriptions exercise classification/ownership only, not OCCT. */
+const weldParams={intent:'external',weldType:'fillet',size:4,tolerance:0.001};
+let weldCases=0;
+for(const family of ['pipe','elbow'])for(const radius of [80,100,120]){
+  const host={kind:'annular-sweep',section:{outer:radius,inner:radius-10},path:family==='pipe'?{kind:'line-path',length:500}:{kind:'arc-path',radius:300,angle:90}};
+  const trim={kind:'solid-recipe',op:'trim-exterior'};
+  const opened={kind:'solid-recipe',op:'subtract'};
+  const lineage=nativeLineage('host',host,[]);
+  const attachment={value:trim,inputIds:['placed','host']};
+  const native={value:host,lineage};
+  const cut={value:opened,lineage};
+  const ref=weldOperation(weldParams,[trim,host]);
+  assert.equal(ref.size,4);
+  const request={...ref,id:'weld',target:'trim',host:'host'};
+  const surface=family==='pipe'?'CYLINDRE':'TORUS';
+  const pts=r=>family==='pipe'?[[r,0,100],[0,r,200],[-r,0,300]]:[[300+r,0,0],[0,300,r],[300-r,0,0]];
+  const face={type:surface,points:pts(radius),area:120,outerLength:63};
+  const inner={...face,points:pts(radius-10)};
+  const got=assessWeld(request,attachment,native,[face,inner]);
+  assert.equal(got.state,'footprint');
+  assert.equal(got.area,120);
+  assert.equal(got.traceLength,63);
+  assert.equal(got.structuralConnectivity,'not-verified');
+  assert.equal(assessWeld(request,{...attachment,inputIds:['placed','other']},native,[face]).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,cut,[face]).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[inner]).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[face,face]).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[{...face,outerLength:0}]).state,'unresolved');
+  assert.equal(assessWeld({...request,tolerance:20},attachment,native,[face]).state,'unresolved');
+  const nozzle=weldOperation({...weldParams,intent:'penetrating',weldType:'groove'},[trim,opened]);
+  assert.equal(assessWeld(nozzle,attachment,cut,[face]).state,'candidate');
+  assert.equal(assessWeld(nozzle,attachment,native,[face]).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,{...native,lineage:{...lineage,transform:{}}},[face]).state,'unresolved');
+  assert.throws(()=>weldOperation({...weldParams,size:0},[trim,host]),/Positive/);
+  const model=createDocument([f('host','sweep-annulus'),f('trim','trim-exterior',{},['host']),f('weld','weld-interface',weldParams,['trim','host'])],0);
+  const saved=decodeRecovery(encodeRecovery(model));
+  assert.deepEqual(saved,model);
+  assert.deepEqual(regionPlan(saved,new Map([['weld',ref]])),[request]);
+  weldCases++;
+}
+assert.equal(weldCases,6);
+console.log('Weld interface: six analytic host cases, footprint and intent checks passed');
