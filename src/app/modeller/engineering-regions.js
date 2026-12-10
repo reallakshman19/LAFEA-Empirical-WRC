@@ -39,6 +39,7 @@ export function nativeLineage(id,value,dependencies){
   if(value.op==='subtract')return lineage??null;
   if(value.op==='intersect')return lineage??null;
   if(value.op==='trim')return lineage??null;
+  if(value.op==='trim-exterior')return lineage??null;
   if(value.op==='union'){
     // Both operands must be subsets of the same physical root in the same frame.
     // Coincident geometry from a different root is not evidence of common ownership.
@@ -47,7 +48,7 @@ export function nativeLineage(id,value,dependencies){
     if(JSON.stringify(lineage.transform??null)!==JSON.stringify(other.transform??null))return null;
     return lineage;
   }
-  if(lineage&&value.op==='place-in-frame')return {...lineage,transform:{op:'translate',params:{vector:value.params.origin},previous:{op:'rotate',params:{axis:value.params.axis,pivot:[0,0,0],angle:value.params.angle},previous:lineage.transform??null}}};
+  if(lineage&&['place-in-frame','place-on-surface','place-on-box-face'].includes(value.op))return {...lineage,transform:{op:'translate',params:{vector:value.params.origin},previous:{op:'rotate',params:{axis:value.params.axis,pivot:[0,0,0],angle:value.params.angle},previous:lineage.transform??null}}};
   if(lineage&&['translate','rotate'].includes(value.op)){
     // Shallow runtime chain; the persisted reference still names the original host.
     return {...lineage,transform:{op:value.op,params:value.params,previous:lineage.transform??null}};

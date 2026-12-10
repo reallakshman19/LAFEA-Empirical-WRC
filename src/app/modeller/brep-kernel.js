@@ -9,6 +9,7 @@ import initOC from 'replicad-opencascadejs/src/replicad_single.js';
 import wasmUrl from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import { compareVolume } from './kernel-protocol.js';
 import {constructRecipe} from './solid-kernel.js';
+import {exportNativePreparation} from './native-step-preparation.js';
 import {shapeCacheKey,booleanVolumeBounds} from './solid-operations.js';
 
 let ready;
@@ -26,7 +27,7 @@ export function createKernelSession() {
   const cache=new Map();
   let generation=0,regionCache=new Map();
   return {
-    async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance}) {
+    async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance,preparation}) {
       if (![tolerance,angularTolerance,volumeTolerance].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Invalid kernel settings');
       const oc=await initialize();
       const capacity=()=>{const n=(oc.HEAPU8??oc.HEAP8)?.buffer?.byteLength;return Number.isFinite(n)&&n>0?n:null;};
@@ -88,8 +89,10 @@ export function createKernelSession() {
       }
       const regionPlan=planRegionReuse(regions,current,regionCache);
       const resolved=finishRegionReuse(regions,regionPlan,resolveKernelRegions(regionPlan.pending,current));
-      regionCache=resolved.cache;sampleCapacity();
-      return {results,diagnostics,constructed,reused,regions:resolved.ordered,regionComputed:resolved.computed,regionReused:resolved.reused,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size,cacheRegions:regionCache.size}};
+      regionCache=resolved.cache;
+      const nativePreparation=preparation?await exportNativePreparation(preparation,current,regions,resolved.ordered):undefined;
+      sampleCapacity();
+      return {results,diagnostics,constructed,reused,regions:resolved.ordered,...(nativePreparation?{preparation:nativePreparation}:{}),regionComputed:resolved.computed,regionReused:resolved.reused,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size,cacheRegions:regionCache.size}};
     },
     dispose() { for(const entry of cache.values()) entry.shape.delete();cache.clear();regionCache.clear(); }
   };
