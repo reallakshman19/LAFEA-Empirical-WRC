@@ -382,7 +382,7 @@ limit.addEventListener('change',()=>action(()=>{
   update('History capacity changed; previous undo history cleared');
 }));
 q('#export-engineering').addEventListener('click',()=>action(()=>{
-  const model=history.current(),snapshot=engineeringSnapshot(model,engine.evaluate(model).values,currentRegionEvidence(regionEvidence,kernelSignature));
+  const model=history.current(),snapshot=engineeringSnapshot(model,engine.evaluate(model).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact);
   const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='local-stress-engineering.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }));

@@ -79,7 +79,7 @@ export function createKernelSession() {
           }
           if(value.op==='trim-exterior'&&entry.volume>dependencies[0].volume*(1+volumeTolerance))diagnostics.push([id,'Exterior trim increased attachment volume']);
           current.set(id,entry);
-          results.push([id,{kind:'brep',key:entry.generation+':'+entry.meshKey,volume:entry.volume,centroid:entry.centroid,reference,...comparison,mesh:entry.mesh}]);
+          results.push([id,{kind:'brep',generation:entry.generation,key:entry.generation+':'+entry.meshKey,volume:entry.volume,centroid:entry.centroid,reference,...comparison,mesh:entry.mesh}]);
         } catch(error) {
           const failed=cache.get(id);
           if(failed){failed.shape.delete();cache.delete(id);}

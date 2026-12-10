@@ -2,6 +2,7 @@
  * Supported lineage: native roots, subtract/intersect/trim subsets, same-root same-transform unions and rigid transforms.
  */
 import {extendedSupport} from './extended-support.js';
+import {resolvedFaceSet} from './region-face-ownership.js';
 export function hostFamily(v){
   if(v?.kind==='sphere-shell')return 'sphere';
   if(v?.kind==='annular-sweep')return v.path.kind==='line-path'?'pipe':'elbow';
@@ -114,7 +115,7 @@ export function resolveRegion(request,entry,faces){
     }
   }
   if(!matches.length)return {state:'unresolved',reason:'No matching current BRep face'};
-  return {state:'resolved',faceCount:matches.length,area:matches.reduce((s,f)=>s+f.area,0)};
+  return resolvedFaceSet(matches);
 }
 
 export function boxFaceRegion(request,entry,faces){
@@ -124,5 +125,5 @@ export function boxFaceRegion(request,entry,faces){
  if(axis<0||!Number.isFinite(target)||request.tolerance*2>=host.params[request.role[0]])return fail('Ambiguous box face tolerance');
  const matches=faces.filter(f=>f.type==='PLANE'&&f.points.length&&f.points.every(p=>Math.abs(nativePoint(p,lineage)[axis]-target)<=request.tolerance));
  if(!matches.length)return fail('No current face on requested box support');
- return {state:'resolved',faceCount:matches.length,area:matches.reduce((s,f)=>s+f.area,0)};
+ return resolvedFaceSet(matches);
 }

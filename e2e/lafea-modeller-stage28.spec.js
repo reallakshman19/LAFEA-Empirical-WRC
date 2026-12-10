@@ -108,6 +108,8 @@ test('12 invalid imported model does not replace committed source',async({page})
 test('13 export after region reassignment retains stable engineering ID',async({page})=>{
  await open(page,[...base,...split(250),region('pressure','low')]);await ready(page);await select(page,'pressure');await field(page,'Target body').selectOption('rejoin');await apply(page);await ready(page);
  const out=await save(page,'Export engineering model');expect(out.regionReferences.find(r=>r.id==='pressure').inputs).toEqual(['rejoin','host']);expect(out.source.features.filter(f=>f.id==='pressure')).toHaveLength(1);
+  const bound=out.regionOwnership.find(r=>r.id==='pressure');expect(bound).toMatchObject({target:'rejoin',root:'host',role:'inner',state:'mapped',sourceRevision:out.revision,representation:'display-tessellation-association'});expect(bound.nativeAreaMm2).toBeCloseTo(2*Math.PI*90*500,3);expect(bound.displayFaces.length).toBe(bound.nativeFaceCount);expect(bound.displayFaces.every(f=>f.surface==='CYLINDRE'&&f.triangleCount>0&&Number.isInteger(f.triangleStart))).toBe(true);expect(JSON.stringify(out.source)).not.toContain('nativeFaceIds');
+  await field(page,'Native root').selectOption('other');await apply(page);await expect(page.locator('[data-region="pressure"]')).toHaveAttribute('data-state','unresolved',{timeout:90000});const wrong=await save(page,'Export engineering model');expect(wrong.regionOwnership.find(r=>r.id==='pressure')).toMatchObject({state:'unresolved',displayFaces:[]});
 });
 test('14 explicit tab recovery opt out preserves saved export, not stale session',async({page})=>{
  await open(page,boxes,9);await ready(page);const model=await save(page);await field(page,'Recover committed edits in this tab').uncheck();await page.reload();

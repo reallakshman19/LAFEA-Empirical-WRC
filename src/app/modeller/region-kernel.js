@@ -1,5 +1,6 @@
 import {getOC,measureShapeSurfaceProperties} from 'replicad';
 import {resolveRegion,boxFaceRegion} from './engineering-regions.js';
+import {tagNativeRegion} from './region-face-ownership.js';
 import {inspectConnection} from './connection-inspection-kernel.js';
 import {assessWeld} from './weld-interface.js';
 import {placedTubeSection} from './weld-boundary.js';
@@ -47,7 +48,7 @@ function describeFaces(shape,withTrace=false,tolerance,adaptiveArea=withTrace){
       const p=face.pointOnSurface(u,v);
       try{points.push(p.toTuple());}finally{p.delete();}
     }
-    const description={id,type:face.geomType,points,area:faceArea(face,adaptiveArea?tolerance:undefined)};
+    const description={id,faceId:face.hashCode,type:face.geomType,points,area:faceArea(face,adaptiveArea?tolerance:undefined)};
     if(withTrace){
       const edges=face.edges;
       try{description.edges=edges.map(describeEdge);}finally{for(const edge of edges)edge.delete();}
@@ -89,8 +90,8 @@ export function resolveKernelRegions(requests,current){
       const key=JSON.stringify([request.target,isWeld,adaptive?request.tolerance:null]);
       if(entry&&!descriptions.has(key))descriptions.set(key,describeFaces(entry.shape,isWeld,request.tolerance,adaptive));
       const faces=descriptions.get(key)??[];
-      if(request.kind==='box-face-region')return [request.id,boxFaceRegion(request,entry,faces)];
-      if(!isWeld)return [request.id,resolveRegion(request,entry,faces)];
+      if(request.kind==='box-face-region')return [request.id,tagNativeRegion(request,entry,boxFaceRegion(request,entry,faces))];
+      if(!isWeld)return [request.id,tagNativeRegion(request,entry,resolveRegion(request,entry,faces))];
       const placed=current.get(entry?.inputIds?.[0]),source=current.get(placed?.inputIds?.[0]);
       return [request.id,assessWeld(request,entry,current.get(request.host),faces,placedTubeSection(placed,source))];
     }catch(error){return [request.id,{state:'unresolved',reason:String(error?.message??error)}];}

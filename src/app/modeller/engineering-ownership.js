@@ -1,6 +1,8 @@
 import {localLoadPlan} from './local-loads.js';
 import {interfaceEvidence} from './interface-evidence.js';
 import {geometryTransfers} from './geometry-transfer.js';
+import {regionPlan} from './engineering-regions.js';
+import {regionFaceOwnership} from './region-face-ownership.js';
 import {wrcScreenPlan} from './wrc-screen.js';
 import {physicalShellPlans} from './physical-shell-source.js';
 /** Explicit engineering intent, not a solver override. */
@@ -11,7 +13,7 @@ export function engineeringAssignment(p,inputs){
   return {kind:'engineering-assignment',material,thickness:p.thickness,targetKind:inputs[0].kind};
 }
 
-export function engineeringSnapshot(document,values,nativeRegions=[]){
+export function engineeringSnapshot(document,values,nativeRegions=[],currentBodies=new Map()){
   const assignments=[],geometry=[],warnings=[],loadReferences=[],regionReferences=[],interfaces=[];
   const seen=new Map();
   for(const f of document.features){
@@ -28,7 +30,7 @@ export function engineeringSnapshot(document,values,nativeRegions=[]){
   }
   warnings.push(...assignmentConsistency(assignments,values));
   const connections=interfaceEvidence(document,values,nativeRegions),loadMappings=localLoadPlan(document,values);
-  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,connectionEvidence:connections,loadReferences,loadMappings,geometryTransfers:geometryTransfers(document,values,loadMappings,connections,nativeRegions),wrcScreenInputs:wrcScreenPlan(document,values),physicalShellInputs:physicalShellPlans(document,values),warnings,limitations:['Source definitions and current optional native connection observations; no mesh, native face hashes or calculated stresses.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
+  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,regionOwnership:regionFaceOwnership(document,regionPlan(document,values),nativeRegions,currentBodies),interfaces,connectionEvidence:connections,loadReferences,loadMappings,geometryTransfers:geometryTransfers(document,values,loadMappings,connections,nativeRegions),wrcScreenInputs:wrcScreenPlan(document,values),physicalShellInputs:physicalShellPlans(document,values),warnings,limitations:['Source definitions, native region association and current optional native connection observations; no FE mesh, persistent native face hashes or calculated stresses.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
 }
 
 export function assignmentConsistency(assignments,values){
