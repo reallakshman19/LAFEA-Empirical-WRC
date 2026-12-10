@@ -1,0 +1,39 @@
+import {localLoadPlan} from './local-loads.js';
+
+/** Explicit screening inputs; never copy a legacy example/default case. */
+export function wrcScreenOperation(p,inputs){
+  if(inputs.length!==1||inputs[0]?.kind!=='local-load')throw Error('Select local load case');
+  if(!['THIN','LAME'].includes(p.pressureStressMethod)||!['LINEAR_GAMMA','LOG_GAMMA'].includes(p.coordinate)||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Select pressure, interpolation and thrust conventions');
+  if(![p.designPressure,p.corrosionAllowance,p.Kn,p.Kb].every(Number.isFinite)||p.designPressure<0||p.corrosionAllowance<0||p.Kn<=0||p.Kb<=0)throw Error('Enter finite pressure, corrosion and positive SCFs');
+  return {kind:'wrc-screen',designPressure:p.designPressure,corrosionAllowance:p.corrosionAllowance,pressureStressMethod:p.pressureStressMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:p.Kn,Kb:p.Kb};
+}
+/** Only a radial round attachment on a straight cylinder has an established coordinate bridge.
+ * Geometry comes from the feature graph. Existing calculator owns chart applicability.
+ * Pressure thrust is NEVER inferred or added to the entered force vector.
+ */
+export function buildWrcScreen(load,host,placement,source,intent,settings){
+  const unresolved=reason=>({state:'unavailable',reason});
+  if(load?.state!=='mapped'||!load.wrc||host?.kind!=='annular-sweep'||host.path.kind!=='line-path'||placement?.inclination!==0)return unresolved('Existing WRC coordinate bridge is radial cylinder only; retain local loads for other methods');
+  let outer,inner;
+  if(source?.kind==='annular-sweep'&&source.path.kind==='line-path')({outer,inner}=source.section);
+  else if(source?.op==='solid-cylinder'){outer=source.params.radius;inner=0;}
+  else return unresolved('Round straight attachment source required; rectangular and other footprints need their own adapter');
+  if(intent==='penetrating'&&inner<=0)return unresolved('Penetrating nozzle needs a hollow attachment');
+  if(settings.corrosionAllowance>=host.section.outer-host.section.inner)return unresolved('Corrosion allowance consumes host wall');
+  if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')return unresolved('Specify whether entered nozzle resultants include pressure thrust');
+  const input={shellType:'CYLINDER',shellOutsideDiameter:2*host.section.outer,shellThickness:host.section.outer-host.section.inner,
+    corrosionAllowance:settings.corrosionAllowance,attachmentType:intent==='external'?'TRUNNION':'ROUND',
+    trunnionConstruction:inner>0?'HOLLOW':'SOLID',attachmentOutsideDiameter:2*outer,attachmentThickness:outer-inner,
+    cylinderLength:host.path.length,attachmentStation:placement.station*host.path.length,units:'SI',forceUnit:'N',momentUnit:'N·mm',
+    loads:{...load.wrc},coordinate:settings.coordinate,curveEnd:'REFUSE',designPressure:settings.designPressure,
+    pressureStressMethod:settings.pressureStressMethod,scfMethod:'TYPED',Kn:settings.Kn,Kb:settings.Kb};
+  return {state:'ready',input,thrustBasis:settings.thrustBasis,warning:'Screening at nominal junction; no automatic pressure thrust, no structural weld verification or code acceptance. '+(settings.thrustBasis==='excluded'?'Entered loads exclude pressure thrust; user must assess missing thrust separately. ':'')+'Legacy FE reference is external-load-only, not this BRep mesh.'};
+}
+export function wrcScreenPlan(document,values){
+  const features=new Map(document.features.map(f=>[f.id,f]));
+  const mapped=new Map(localLoadPlan(document,values).map(v=>[v.id,v]));
+  return document.features.filter(f=>values.get(f.id)?.kind==='wrc-screen').map(f=>{
+    const loadFeature=features.get(f.inputs[0]),weld=features.get(loadFeature?.inputs[0]),trim=features.get(weld?.inputs[0]),placement=features.get(trim?.inputs[0]);
+    return {id:f.id,load:f.inputs[0],...buildWrcScreen(mapped.get(f.inputs[0]),values.get(trim?.inputs[1]),placement?.params,values.get(placement?.inputs[0]),weld?.params.intent,values.get(f.id))};
+  });
+}

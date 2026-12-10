@@ -260,6 +260,71 @@ export const FALSIFIERS=[
       "replace": "if(false)"
     }
   ]
+},
+{
+  "name": "Critical: use shell radius as diameter",
+  "covers": [
+    "LS04A2-1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/wrc-screen.js",
+      "find": "shellOutsideDiameter:2*host.section.outer",
+      "replace": "shellOutsideDiameter:host.section.outer"
+    }
+  ]
+},
+{
+  "name": "Critical: lose explicit pressure",
+  "covers": [
+    "LS04A2-2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/wrc-screen.js",
+      "find": "designPressure:settings.designPressure",
+      "replace": "designPressure:0"
+    }
+  ]
+},
+{
+  "name": "Critical: treat external attachment as opening",
+  "covers": [
+    "LS04A2-3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/wrc-screen.js",
+      "find": "intent==='external'?'TRUNNION':'ROUND'",
+      "replace": "'ROUND'"
+    }
+  ]
+},
+{
+  "name": "General: lose normalized station scaling",
+  "covers": [
+    "LS04A2-4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/wrc-screen.js",
+      "find": "attachmentStation:placement.station*host.path.length",
+      "replace": "attachmentStation:placement.station"
+    }
+  ]
+},
+{
+  "name": "General: ignore unknown nozzle thrust basis",
+  "covers": [
+    "LS04A2-5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/wrc-screen.js",
+      "find": "if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')",
+      "replace": "if(false)"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

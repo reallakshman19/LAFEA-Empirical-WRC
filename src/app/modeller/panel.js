@@ -8,6 +8,7 @@ import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
 import {localLoadPlan} from './local-loads.js';
+import {wrcScreenPlan} from './wrc-screen.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
@@ -159,6 +160,28 @@ function select(id) {
   for (const button of tree.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   viewport?.select(selection);
 }
+let screenEpoch=0;
+function renderWrcScreens(model,values){
+  const epoch=++screenEpoch;
+  for(const plan of wrcScreenPlan(model,values)){
+    const row=document.createElement('p');row.dataset.wrcScreen=plan.id;
+    row.dataset.state=plan.state;
+    summary.append(row);
+    if(plan.state!=='ready'){row.textContent=plan.id+': '+plan.reason;continue;}
+    row.dataset.state='pending';row.textContent=plan.id+': calculating existing WRC screening method…';
+    import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
+      if(epoch!==screenEpoch||!row.isConnected)return;
+      const result=calculateWrcAttachment(plan.input),reference=wrcFeReference(plan.input);
+      row.dataset.state=result.ok?'calculated':'unavailable';
+      row.dataset.feMode=reference.feMode;
+      if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
+      row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
+    }).catch(error=>{
+      if(epoch!==screenEpoch||!row.isConnected)return;
+      row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;
+    });
+  }
+}
 function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
@@ -194,6 +217,7 @@ function update(message = '') {
     }else row.textContent=load.id+': '+load.reason;
     summary.append(row);
   }
+  renderWrcScreens(documentModel,currentAnalytic);
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
