@@ -4,6 +4,7 @@ import { createDocument, createEvaluator, createHistory, restoreDocument } from 
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
 import {currentNativeFace} from './face-picking.js';
+import {currentEdge} from './edge-picking.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
@@ -34,6 +35,20 @@ function checkpoint(){
 }
 let selection = null, selectedFace=null;
 const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
+const edgeBox=q('#native-edge'),edgeInfo=q('#native-edge-info');
+let edgePick=null;
+function showEdges(reset=false){
+  const value=currentExact.get(selection),groups=value?.mesh.edgeGroups??[];
+  edgePick=reset?null:currentEdge(edgePick,value?.key,groups);
+  edgeBox.replaceChildren(new Option('Select edge',''));
+  for(const g of groups)edgeBox.add(new Option(g.type+' · '+g.length.toLocaleString('en-US',{maximumFractionDigits:3})+' mm · #'+g.edgeId,String(g.edgeId)));
+  edgeBox.value=edgePick?String(edgePick.edgeId):'';
+  edgeInfo.dataset.state=edgePick?'selected':'none';
+  delete edgeInfo.dataset.length;
+  if(edgePick)edgeInfo.dataset.length=String(edgePick.length);
+  edgeInfo.textContent=edgePick?selection+' · '+edgePick.type+' · '+edgePick.length+' mm (current native edge)':value?.mesh.edgeWarning||'No native edge selected.';
+  viewport?.highlightEdge(selection,edgePick);
+}
 function showFace(pick){
   selectedFace=pick;
   faceInfo.dataset.state=pick?'selected':'none';
@@ -65,6 +80,7 @@ function renderBodies(){
   const preview=new Map(currentAnalytic);
   for(const [id,value] of currentExact)preview.set(id,value);
   viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);
+  showEdges(!ids.has(selection));
 }
 const kernel=createKernelClient(result=>{
   kernelVolumes.replaceChildren();
@@ -140,9 +156,9 @@ function bindElbowClock(){
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
   for (const [key,label,choices] of fields[opBox.value] ?? []) {
-    const input = document.createElement(choices?'select':'input');
-    if(choices){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
-    else {input.type = 'number'; input.step = 'any';}
+    const input = document.createElement(Array.isArray(choices)?'select':choices==='text'?'textarea':'input');
+    if(Array.isArray(choices)){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
+    else if(choices!=='text'){input.type = 'number'; input.step = 'any';}
     input.required = true; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
@@ -175,6 +191,7 @@ function select(id,pick=null) {
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
   viewport?.select(selection,selectedFace);
+  showEdges(true);
 }
 let screenEpoch=0;
 function renderWrcScreens(screens){
@@ -247,7 +264,11 @@ function update(message = '') {
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
-faceMode.addEventListener('change',()=>{showFace(null);viewport?.select(selection);});
+edgeBox.addEventListener('change',()=>{
+  const value=currentExact.get(selection),g=value?.mesh.edgeGroups?.find(e=>String(e.edgeId)===edgeBox.value);
+  edgePick=g?{...g,key:value.key}:null;showEdges();
+});
+faceMode.addEventListener('change',()=>{showFace(null);viewport?.select(selection);showEdges(true);});
 opBox.addEventListener('change',()=>rebuildFields(null));
 form.addEventListener('submit',event=>{
   event.preventDefault();

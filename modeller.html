@@ -17,7 +17,7 @@
 <div class="model-layout">
 <aside><h2>Features</h2><div id="features"></div><h2>Analytic reference volume</h2><div id="model-summary"></div><h2>Kernel volume</h2><div id="kernel-volumes"></div><pre id="kernel-status" role="status" data-state="idle"></pre><h2>Engineering regions</h2><div id="region-status"></div></aside>
 <section id="canvas" aria-label="3D geometry viewport"></section>
-<aside><h2>Feature properties</h2><label>Pick native faces<input id="pick-native-face" type="checkbox"></label><p id="native-face-info" role="status" data-state="none">No native face selected.</p><form><label>Feature name<input id="feature-id" required></label>
+<aside><h2>Feature properties</h2><label>Pick native faces<input id="pick-native-face" type="checkbox"></label><p id="native-face-info" role="status" data-state="none">No native face selected.</p><label>Native edge of selected body<select id="native-edge"><option value="">Select edge</option></select></label><p id="native-edge-info" role="status" data-state="none">No native edge selected.</p><form><label>Feature name<input id="feature-id" required></label>
 <label>Operation<select id="operation" required></select></label><div id="fields"></div><button type="submit">Apply feature</button></form>
 <pre id="model-status" role="status"></pre></aside></div></main>
 <script type="module" src="./src/app/modeller/panel.js"></script></body></html>

@@ -11,6 +11,7 @@ export const fields=Object.freeze({
   'solid-box':[['x','X length (mm)'],['y','Y length (mm)'],['z','Z length (mm)']],
   'solid-cylinder':[['radius','Radius (mm)'],['length','Length (mm)']],
   'solid-sphere':[['radius','Radius (mm)']],
+  'polygon-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['depth','Extrusion depth (mm)']],
   translate:[['dx','X displacement (mm)'],['dy','Y displacement (mm)'],['dz','Z displacement (mm)']],
   rotate:[['ax','Axis X'],['ay','Axis Y'],['az','Axis Z'],['px','Pivot X (mm)'],['py','Pivot Y (mm)'],['pz','Pivot Z (mm)'],['angle','Angle (degrees)']],
   'place-on-surface':[['station','Host station (0–1)'],['azimuth','Azimuth (degrees)'],['offset','Normal offset (mm)'],['inclination','Inclination (degrees)'],['roll','Roll (degrees)']],
@@ -24,7 +25,7 @@ export const fields=Object.freeze({
 });
 export const labels=Object.freeze({
   annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell',
-  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
+  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];

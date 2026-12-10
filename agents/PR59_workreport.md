@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 18 M1-A/B implementation; parent c9b21b3c86254b7dbba88c73189ff052ed5b2227 |
+| Current HEAD | Stage 19 priority geometry implementation; parent e3d83ca7a44196b364bb741e768a6d260a056361 |
 | PR status | Open, unmerged |
-| Current stage | 18 — native face picking, first slice |
-| Last completed stage | 18 planning; implementation authored, runtime pending |
-| Engineering status | Native face mapping implemented; edge picking and durable lineage pending |
-| Validation status | 10 isolated checks of authored face mapping functions; real OCCT browser check authored, CI pending |
+| Current stage | 19 — native edges, polygon extrusion, priority matrix |
+| Last completed stage | 18 — exact CI green, 74/74 browser tests |
+| Engineering status | Native edge inspection and polygon extrusion implemented; 30 assembly cases authored |
+| Validation status | 33 isolated new checks; real new OCCT runs pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify exact-head CI and actual native face selection; then edge identity and persistent topology |
+| Exact next action | Verify Stage 19 exact CI, resolve runtime first divergence, extend direct edge pick and custom work planes |
 ### Handover in 60 seconds
-Owner redirected to modeller-first M1. Native session-scoped face-group mapping, face property inspection and highlighting implemented; no permanent face reference claimed. 10 isolated checks executed in JS, actual browser test added to existing spec; full runtime pending. Prior coupled solver retained. Next verify candidate and extend edge selection/persistent references. No merge.
+Stage 18 exact CI 48490539939 74/74 clean browser and Node green, actual native face test passed. Stage 19 M1/M2/M3 first slices: edge inspection with exact length and highlight via list; custom simple polygon extrusion, editable coordinates and existing booleans; 30 real assembly matrix authored across five owner-priority cases. 33 isolated source-function checks pass, full new CI pending. No claim of direct edge canvas pick, general persistent topology, all eight host types, arbitrary curved profiles, full lug weld or analysis. No merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -45,6 +45,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Local FE | P0 | IN_PROGRESS | 15 | Legacy execution wired; physical mesh preparation implemented, coupling pending |
 | Physical shell preparation | P0 | IMPLEMENTED | 15 | 36 analytic mesh/wrench cases; browser/export pending |
 | M1 native face mapping and inspection | P0 | IMPLEMENTED | 18 | 10 isolated source checks; actual OCCT browser pending |
+| M1 native edge inspection | P0 | IMPLEMENTED | 19 | list selection, current revision identity; runtime pending |
+| M2 custom polygon extrusion | P0 | IMPLEMENTED | 19 | 12 reference polygon shapes, both windings; OCCT pending |
+| M3 priority assembly matrix | P0 | IN_PROGRESS | 19 | 30 real worker cases authored, not executed |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -148,3 +151,5 @@ Stage 18 implementation: pinned upstream Replicad v0.23.1 shapes.ts:439–466 pr
 
 ### Stage 19 — M1/M2/M3 priority geometry batch (intent before implementation)
 Owner authorizes next three packages, prioritizing cylindrical nozzle, elbow extrados trunnion, straight pipe trunnion, spherical nozzle, shell lug. Stage 18 exact CI 48490539939 both jobs green; actual native box selection passed, 74/74 clean browser tests; Node face-picking check PASS. New slice: M1 native edge inspection with session-keyed identity and highlight (list selection first, direct edge ray-pick and persistent topology later); M2 reusable closed polygon profile + extrusion for custom lug, retaining all native host operations; M3 actual worker matrix 5 priority families × 6 parameter variants, independent area/volume/clearance and intentional opening checks. No solver changes or fabricated weld claims. Use existing PR and tests; 3 critical + 2 general negative cases. Record actual results separately from authored cases. No merge. Status IN_PROGRESS.
+
+Stage 19 implementation: preserve native meshEdges vertex-offset groups (pinned Replicad shapes.ts:476–585); validate unique identity and exact length metadata, optional edge inspection advisory on unsupported/degenerate mapping. Selected native edge highlights from current mesh only; list not direct canvas edge hit; invalidates on regeneration. Polygon extrusion uses user-specified JSON XY polygon and depth, rejects self intersection/zero side/overlap, normalizes winding, exact OCCT wire and extrusion; not yet curved sketch or constraint solver. Existing subtract supports separate hole operations. M3 authored 30 actual assembly cases: five configurations × six variants, positive trim volume, independent body volume, exterior signed distance, extrados, explicit penetration volume balance. Test uses existing browser spec/worker; no claim of verified contact perimeter, no change to FE. 33 checks executed using identical authored pure functions on explicit analytical inputs (9 edge/profile negative and positive plus 24 L-shape/winding checks); CF1 invalid edge range, CF2 ambiguous ID, CF3 self-intersection, GF1 stale key, GF2 missing metadata. Not actual OCCT tests or mutation harness. New 30-case browser matrix and property editor edge/extrusion test pending. RISK-011 extra edge tessellation memory/time needs measurement; advisory fallback. ISS-011 native edge ownership previously dropped; IMPLEMENTED. IMP-008 arbitrary straight polygon extrusion first slice IMPLEMENTED. No merge.

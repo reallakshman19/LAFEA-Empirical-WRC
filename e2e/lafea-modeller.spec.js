@@ -136,3 +136,28 @@ test('native face pick identifies the actual box face and clears after regenerat
   await page.getByLabel('Pick native faces').uncheck();
   await expect(info).toHaveAttribute('data-state','none');
 });
+
+
+test('custom profile extrusion and native edge inspection in the property editor',async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/modeller.html');
+  await page.getByRole('button',{name:'New feature'}).click();
+  await page.getByLabel('Feature name').fill('lug');
+  await page.getByLabel('Operation').selectOption('polygon-extrude');
+  await page.getByLabel('Closed XY profile points (JSON, mm)').fill('[[0,0],[8,0],[8,2],[2,2],[2,5],[0,5]]');
+  await page.getByLabel('Extrusion depth (mm)').fill('10');
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="lug"]').getAttribute('data-volume'))).toBeCloseTo(220,6);
+  const edges=page.getByLabel('Native edge of selected body'),info=page.locator('#native-edge-info');
+  await expect(edges.locator('option')).toHaveCount(19);
+  await edges.selectOption({index:1});
+  await expect(info).toHaveAttribute('data-state','selected');
+  const length=Number(await info.getAttribute('data-length'));
+  expect([2,3,5,6,8,10].some(n=>Math.abs(n-length)<1e-8)).toBe(true);
+  await page.getByLabel('Extrusion depth (mm)').fill('12');
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(info).toHaveAttribute('data-state','none');
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="lug"]').getAttribute('data-volume'))).toBeCloseTo(264,6);
+});

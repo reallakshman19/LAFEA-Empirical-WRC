@@ -63,6 +63,11 @@ export function describePickFaces(shape){
   try{return faces.map(face=>({faceId:face.hashCode,type:face.geomType,area:measureArea(face)}));}
   finally{for(const face of faces)face.delete();}
 }
+export function describePickEdges(shape){
+  const edges=shape.edges;
+  try{return edges.map(edge=>({edgeId:edge.hashCode,type:edge.geomType,length:edge.length}));}
+  finally{for(const edge of edges)edge.delete();}
+}
 export function resolveKernelRegions(requests,current){
   const descriptions=new Map();
   return requests.map(request=>{

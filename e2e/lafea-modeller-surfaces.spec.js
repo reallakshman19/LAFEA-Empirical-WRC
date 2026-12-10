@@ -173,3 +173,46 @@ test('place and trim a trunnion through the native property editor',async ({page
   await expect(mapped).toHaveAttribute('data-state','mapped');
   expect(JSON.parse(await mapped.getAttribute('data-host-local')).My).toBeCloseTo(2000000,6);
 });
+
+
+test('priority matrix: five local assembly families with six geometric variants each',async ({page})=>{
+  test.setTimeout(240000);
+  await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([
+      import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
+    const fs=[],cases=[];
+    const add=(id,op,params={},inputs=[])=>{fs.push({id,op,params,inputs});return id;};
+    add('section','annulus',{outerRadius:100,thickness:10});add('path','line-path',{length:500});add('arc','arc-path',{radius:300,angle:90});
+    add('pipe','sweep-annulus',{},['section','path']);add('elbow','sweep-annulus',{},['section','arc']);add('sphere','sphere-shell',{outerRadius:200,thickness:10});
+    for(let i=0;i<6;i++){
+      const radius=8+i,depth=75+i*2,station=0.35+i*0.06,azimuth=15+i*10;
+      const sec=add('ts'+i,'annulus',{outerRadius:radius,thickness:2}),path=add('tp'+i,'line-path',{length:depth});
+      const tube=add('tube'+i,'sweep-annulus',{},[sec,path]),tool=add('bore'+i,'solid-cylinder',{radius:radius-2,length:depth});
+      const lugPoints=[[0,0],[radius,0],[radius,3],[3,3],[3,8],[0,8]];
+      const lug=add('lug'+i,'polygon-extrude',{points:JSON.stringify(lugPoints),depth});
+      for(const [family,host,body,clock,penetrating] of [['cylinder-nozzle','pipe',tube,azimuth,true],['elbow-trunnion','elbow',tube,0,false],['pipe-trunnion','pipe',tube,azimuth,false],['sphere-nozzle','sphere',tube,azimuth,true],['shell-lug','pipe',lug,azimuth,false]]){
+        const id=family+'-'+i,params={station,azimuth:clock,offset:-30,inclination:0,roll:0};
+        const placed=add(id+'-placed','place-on-surface',params,[body,host]);add(id,'trim-exterior',{},[placed,host]);
+        const c={id,host,body,placed,penetrating,expectedBody:family==='shell-lug'?(3*radius+15)*depth:Math.PI*(radius**2-(radius-2)**2)*depth};
+        if(penetrating){const bore=add(id+'-bore','place-on-surface',params,[tool,host]);c.cut=add(id+'-cut','subtract',{},[host,bore]);c.removed=add(id+'-removed','intersect',{},[host,bore]);}cases.push(c);
+      }
+    }
+    const doc=createDocument(fs,0),evaluated=createEvaluator(operations).evaluate(doc);
+    const actual=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,evaluated.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});});
+    return {cases,diagnostics:[...evaluated.diagnostics,...actual.diagnostics],results:actual.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices),faceCount:v.mesh.faceGroups.length,edgeCount:v.mesh.edgeGroups.length}))};
+  });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.cases).toHaveLength(30);
+  const byId=new Map(result.results.map(v=>[v.id,v]));
+  for(const c of result.cases){
+    const body=byId.get(c.body),placed=byId.get(c.placed),trim=byId.get(c.id),host=byId.get(c.host);
+    expect(Math.abs(body.volume-c.expectedBody)/c.expectedBody,c.id+' independent volume').toBeLessThan(1e-5);
+    expect(Math.abs(placed.volume-body.volume)/body.volume,c.id+' placement volume').toBeLessThan(1e-5);
+    expect(trim.volume,c.id).toBeGreaterThan(0);expect(trim.volume,c.id).toBeLessThan(placed.volume);
+    expect(trim.faceCount,c.id+' native faces').toBeGreaterThan(0);
+    for(let j=0;j<trim.vertices.length;j+=3){const [x,y,z]=trim.vertices.slice(j,j+3),r=Math.hypot(x,y),d=c.host==='sphere'?Math.hypot(x,y,z)-200:c.host==='elbow'?Math.hypot(r-300,z)-100:r-100;expect(d,c.id+' exterior').toBeGreaterThanOrEqual(-0.25);if(c.host==='elbow')expect(r,c.id+' extrados').toBeGreaterThan(300);}
+    if(c.penetrating){const cut=byId.get(c.cut),removed=byId.get(c.removed);expect(removed.volume,c.id+' actual opening').toBeGreaterThan(0);expect(cut.volume).toBeGreaterThan(0);expect(Math.abs(host.volume-cut.volume-removed.volume)/host.volume).toBeLessThan(1e-6);}
+    console.log('priority geometry '+JSON.stringify({id:c.id,body:body.volume,trim:trim.volume,host:host.volume,cut:c.cut?byId.get(c.cut).volume:null,faces:trim.faceCount,edges:trim.edgeCount}));
+  }
+});

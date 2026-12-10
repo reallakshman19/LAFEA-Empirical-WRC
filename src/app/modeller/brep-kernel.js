@@ -1,7 +1,8 @@
 import { measureShapeVolumeProperties, setOC } from 'replicad';
 import {makeWall} from './host-geometry.js';
 import {nativeLineage} from './engineering-regions.js';
-import {resolveKernelRegions,describePickFaces} from './region-kernel.js';
+import {resolveKernelRegions,describePickFaces,describePickEdges} from './region-kernel.js';
+import {nativeEdges} from './edge-picking.js';
 import {buildNativeFaceGroups} from './face-picking.js';
 import initOC from 'replicad-opencascadejs/src/replicad_single.js';
 import wasmUrl from 'replicad-opencascadejs/src/replicad_single.wasm?url';
@@ -56,6 +57,10 @@ export function createKernelSession() {
             try{mapping=buildNativeFaceGroups(mesh,describePickFaces(entry.shape));}
             catch(error){mapping={groups:[],warning:'Native face inspection unavailable: '+String(error?.message??error)};}
             entry.mesh={vertices:Float32Array.from(mesh.vertices),normals:Float32Array.from(mesh.normals),triangles:Uint32Array.from(mesh.triangles),faceGroups:mapping.groups,faceWarning:mapping.warning};
+            let edgeMap;
+            try{edgeMap=nativeEdges(entry.shape.meshEdges({tolerance,angularTolerance}),describePickEdges(entry.shape));}
+            catch(error){edgeMap={groups:[],lines:[],warning:'Native edge inspection unavailable: '+String(error?.message??error)};}
+            Object.assign(entry.mesh,{edgeGroups:edgeMap.groups,edgeLines:Float32Array.from(edgeMap.lines),edgeWarning:edgeMap.warning});
             entry.meshKey=meshKey;
           }
           let comparison={};

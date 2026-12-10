@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {nativeFaceAt,currentNativeFace} from './face-picking.js';
+import {currentEdge} from './edge-picking.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 export function sweepMesh(value, segments) {
@@ -63,7 +64,7 @@ export function mountViewport(host, onSelect) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
-  let selected = null, selectedFace=null;
+  let selected = null, selectedFace=null, edgeOverlay=null;
   const render = () => renderer.render(scene,camera);
   controls.addEventListener('change',render);
   const resize = () => {
@@ -95,7 +96,23 @@ export function mountViewport(host, onSelect) {
       onSelect(featureId,nativeFaceAt(faceGroups,meshKey,hit.faceIndex));
     }
   });
+  function clearEdge(){
+    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}
+  }
+  function highlightEdge(id,pick){
+    clearEdge();
+    const value=entries.get(id)?.value;
+    const edge=currentEdge(pick,value?.key,value?.mesh?.edgeGroups);
+    if(edge){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.edgeLines.slice(edge.start*3,(edge.start+edge.count)*3),3));
+      edgeOverlay=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xff6d00,depthTest:false}));
+      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);
+    }
+    render();
+  }
   function select(id,pick=null) {
+    clearEdge();
     selected=id;selectedFace=pick;
     for(const [key,entry] of entries)entry.mesh.traverse(object=>{
       if(!object.material)return;
@@ -162,10 +179,10 @@ export function mountViewport(host, onSelect) {
       select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit,
+    select, fit, highlightEdge,
     destroy() {
       observer.disconnect();
-      controls.dispose();
+      controls.dispose();clearEdge();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();
