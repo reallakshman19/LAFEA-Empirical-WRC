@@ -122,3 +122,21 @@ export function suggestShellBoundaryRegions(bundle,body,regions,loops,tol){
  }
  return out;
 }
+
+/** Finite facet membership from reconstructed wall-side nodes and centroid.
+ * Only current native inner/outer regions; no automatic pressure assumption. */
+export function shellPressureRegionFacets(bundle,body,regions,tol){
+ if(!Number.isFinite(tol)||tol<=0||!body?.surface)return [];
+ const nodes=new Map(bundle.nodes.map(([id,...p])=>[id,p])),props=new Map(bundle.nodeProperties.map(p=>[p.nodeId,p])),out=[];
+ for(const region of regions){
+  if(region.target!==bundle.bodyId||region.state!=='mapped'||!['inner','outer'].includes(region.role)||!region.displayFaces?.length)continue;
+  const tris=cadTriangles(body.surface,region.displayFaces);if(!tris.length)continue;
+  const tree=index(tris),ids=[],side=region.role==='inner'?'innerOffsetMm':'outerOffsetMm';
+  const points=new Map([...nodes].map(([id,p])=>[id,p.map((x,i)=>x+props.get(id)[side]*props.get(id).director[i])]));
+  for(const [i,tri] of bundle.triangles.entries()){
+   const ps=tri.map(id=>points.get(id));if([...ps,center(ps)].every(p=>nearest(p,tree)<=tol*tol))ids.push('facet-'+i);
+  }
+  out.push({id:region.id,role:region.role,facetIds:ids,toleranceMm:tol,method:'finite reconstructed wall-side samples'});
+ }
+ return out;
+}
