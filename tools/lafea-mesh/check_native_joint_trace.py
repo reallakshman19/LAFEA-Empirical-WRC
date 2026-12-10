@@ -2,7 +2,7 @@
 import math
 import unittest
 import gmsh
-from native_joint_trace import identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
+from native_joint_trace import native_candidate_cycles, identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
 class NativeJointTrace(unittest.TestCase):
     def setUp(self):
@@ -64,5 +64,31 @@ class NativeJointTrace(unittest.TestCase):
         self.assertEqual(result["state"],"paired-native-stations",result)
         self.assertEqual(len(result["pairs"]),32)
         self.assertLessEqual(result["maxOffsetMm"],.75)
+    def test_first_mesh_body_pair(self):
+        def geometry(z):
+            gmsh.clear()
+            gmsh.model.add("first-mesh")
+            surface=gmsh.model.occ.addDisk(0,0,z,10,10)
+            remote=gmsh.model.occ.addDisk(100+z*50,0,z,8,8)
+            gmsh.model.occ.synchronize()
+            return [(2,surface),(2,remote)]
+        req={"jointId":"first","loopId":None,"selection":"native-pair","segments":24,"witnessSamples":96,"toleranceMm":.05,"maxOffsetMm":.75}
+        requests={"a":[req],"b":[req]}
+        metrics={}
+        for body,z in [("a",0),("b",.5)]:
+            metrics[(body,"first")]=native_candidate_cycles(geometry(z),req)
+        plans=paired_trace_plans(requests,metrics)
+        self.assertNotIn("reason",plans[("a","first")])
+        results=[]
+        for body,z in [("a",0),("b",.5)]:
+            rows=prescribe_native_traces(geometry(z),[req],{"first":plans[(body,"first")]})
+            self.assertEqual(rows[0]["state"],"prescribed",rows)
+            gmsh.model.mesh.generate(1)
+            place_native_stations(rows)
+            gmsh.model.mesh.generate(2)
+            observed_native_traces(rows)
+            self.assertEqual(rows[0]["state"],"native-trace-meshed",rows)
+            results.append({"bodyId":body,"state":"meshed","nativeJointTraces":rows})
+        self.assertEqual(pair_observed_traces(results)[0]["state"],"paired-native-stations")
 if __name__=="__main__":
     unittest.main()
