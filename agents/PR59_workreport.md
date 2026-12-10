@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 30 production child of intent defe1ede03ed236ea9efeb00494bc530309eb3f4; exact integrated CI pending |
+| Current HEAD | Stage 31–33 consolidated intent based on ce1cac29ecf848272357ed571c731b0e1300b939 |
 | PR status | Open, unmerged |
-| Current stage | 30 — native region membership and mesh-preparation handoff |
+| Current stage | 31–33 — native attachment topology, STEP mesh-preparation geometry and designer transfer |
 | Last completed stage | 29 — exact CI 48528775642 both jobs successful, 123 browser |
-| Engineering status | Stage29 mixed workload validated; Stage30 native region membership IMPLEMENTED; exact integrated CI pending |
+| Engineering status | Stage30 integrated CI 48536624459 running at observation; Stage31–33 implementation IN_PROGRESS |
 | Validation status | Exact 3aa689a8 CI 48528775642: checks and e2e success; 123 browser; mixed native logs inspected |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Inspect Stage30 exact CI and native exported face associations; develop actual trimmed BRep mesh preparation |
+| Exact next action | Preserve placed and exterior-trimmed source lineage; export actual selected BRep/region STEP from existing worker, wire designer preparation and bounded shell handoff |
 ### Handover in 60 seconds
-Owner approved all three modeller-first packages; no solver changes or merge. Stage29 exact CI 48528775642 passed both jobs, 123 Chromium tests. Mixed 10/50/200-body workload warm p95 151.9/189.4/205.2 ms; cold 1.02/3.84/15.12 s; 100 actual edits; each edited assembly recomputed one region and reused 3/19/79. Native region export currently provides area/count but lacks current face membership. IMP-034 preserves native shape generation, exact body/region identity and session-local native face association; never silently substitutes a face or calls display tessellation an FE mesh. Highest remaining risk is general physical-region identity across unsupported multi-root operations; next action is native region membership then actual trimmed geometry export and meshing adapter.
+Owner explicitly instructed do all three packages. Exact parent ce1cac29 Stage30 CI 48536624459 in progress at observation. Stage29 123 browser verified; Stage30 222 isolated assertions and five source mutations passed. IMP-035 attachment source regions lost on place-on-surface/box-face and trim-exterior; extend existing semantic lineage only for known rigid transforms/subsets, never guess cross-root ownership. IMP-036 real native STEP body/face export from existing OCCT worker, explicit body selection, source revision, optional mesh size and shell/solid intent; preserve existing solver and mesher, no claim of generalized FE mesh. IMP-037 designer export and engineering/physical-shell input transfer; current pending/changed revision warnings, actual explicit supported preparation only. Highest risk remains native region classification and external mesher interpretation. Consolidate into one production candidate and one CI, retain exact existing report, no merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -58,12 +58,15 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | B2 extended hosts and noncircular contact candidate | P0 | IMPLEMENTED | 22 | 12 native host + lug case authored, 12 isolated contact cases |
 | B3 load mapping, history and graph scalability | P1 | IN_PROGRESS | 22 | 30 mappings, 100 cycles and 3 sizes authored; CI pending |
 | Native current region face ownership | P0 | IMPLEMENTED | 30 | IMP-034; 222 isolated source assertions, 5 source mutations killed; actual OCCT/browser pending |
-| Generalized actual BRep mesh preparation | P0 | NOT_STARTED | 31 | existing geometry kernel, no solver changes |
-| Designer workflow and solver-ready input transfer | P1 | NOT_STARTED | 32 | existing viewport, region/mesh export and explicit assignments |
+| Generalized actual BRep mesh preparation | P0 | IN_PROGRESS | 31–32 | actual STEP geometry + region faces, existing geometry kernel |
+| Designer workflow and solver-ready input transfer | P1 | IN_PROGRESS | 33 | existing UI, native geometry package, explicit supported shell preparation |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
-| IMP-034 | Improvement | P0 | IMPLEMENTED | Current semantic native region has area/count but no face membership available for downstream mapping | Yes |
+| IMP-034 | Improvement | P0 | IMPLEMENTED | Native face membership and revision-scoped display association implemented | Yes |
+| IMP-035 | Improvement | P0 | IN_PROGRESS | Preserve source region through rigid placement and exterior trim of attachment | Yes |
+| IMP-036 | Improvement | P0 | IN_PROGRESS | Export actual trimmed STEP bodies and selected physical faces from worker | Yes |
+| IMP-037 | Improvement | P1 | IN_PROGRESS | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
 | DEC-001 | Decision | P0 | ACCEPTED | Independent modeller entry; preserve legacy sketch | Yes |
@@ -545,3 +548,6 @@ Owner: start all three consolidated packages, modeller first, no solver developm
 
 ### Stage 30 — implementation checkpoint
 IMP-034: native region face set from actual OCCT descriptors (existing session hash join), exact request target/root/role and native generation, map only to current complete validated display face groups; fail advisory on mismatched root/target, stale generation, missing or duplicate face and incomplete ranges. Export engineering model includes semantic region ID and source revision plus revision-local display association, no native hashes in persisted source, no FE mesh/solver claims. Existing worker and cache unchanged except native generation metadata. Isolated actual production function source and assertion body executed: 222 assertions (strict equivalent assertions in JS isolate, not full Node execution); 5 source mutants rejected by assertions. Browser export test extended at native split/rejoin and wrong root; exact native execution pending. Stage30 is first part of Package1, not completion of 30 geometry /20 topology matrix, generalized mesh, or transfer. Native general topology remains bounded to supported lineage; no raw BRep export yet. No new release gate or solver modification. Reconcile exact CI then next stage. No merge.
+
+## Stage 31–33 — consolidated intent before production
+Owner instruction: do all three. Roadmap https://docs.google.com/document/d/14P0x9pPGyB8-5fAISCeczycnK5JFH51zcXiIVJkPe3c/edit. Parent ce1cac29ecf848272357ed571c731b0e1300b939; CI 48536624459 running. Use existing OCCT Replicad 0.23.1 pinned source verified Shape.blobSTEP() on both body and Face wrappers; do not substitute renderer triangles. IMP-035 nativeLineage currently loses primitive box/host source identity at place-on-surface and place-on-box-face and trim-exterior; support known rigid placement and exterior subset, retain first operand authority and unresolved for unrelated roots. IMP-036 on-demand native body and per-region face STEP exports, exact current request/geometry generation; no persistent raw native hashes; separate face files require downstream CAD/mesher geometric matching, do not imply shared node connectivity. IMP-037 mesh-preparation UI scoped explicit selected/all visible bodies, user idealization and optional positive mesh size, no hidden defaults, current source snapshot and signed resultants, optional existing supported shell preparation using explicit existing model settings only; do not run solver. Native STEP and region export remain available with advisory unresolved warnings. Test 30 original independent trim references on six hosts plus 24 native STEP roundtrips and 20 actual transformed/trimmed box regions, lifecycle and existing transfer regressions; 3 critical+2 general falsifiers. No new release gates; no merge.
