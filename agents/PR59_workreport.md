@@ -7,11 +7,11 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage39–41 intent based on 6f277972f4512e88885fefbf5d3b1d2e71d03feb |
+| Current HEAD | Stage39–41 production child of intent 18d9a4ef85508bada6ac4aeeec854db5b73cff7f; exact CI pending |
 | PR status | Open, unmerged |
 | Current stage | 39–41 — native reconciliation, conformal interface and shell source, engineering handoff |
 | Last completed stage | 31–33 — exact CI 48539129600 success; 124 Chromium |
-| Engineering status | Previous native diagnostic still running; new conformal and shell source development IN_PROGRESS |
+| Engineering status | Conformal assembly adapter, exact unmodified midpoint sources and conditional handoff audit IMPLEMENTED; native verification pending |
 | Validation status | Prior exact b20af240 124 browser/388 Node; Gmsh runtime failed. Stage36–38 lint/isolation/build/standalone successful, native pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Reconcile native CI outcome; independently mesh conformal assembly domains and validate shared triangles; export exact supported native midsurface sources |
@@ -71,9 +71,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | ISS-040 | Defect | P0 | IMPLEMENTED | Gmsh CI import fails with missing libGLU.so.1; no mesh cases ran | Yes |
 | IMP-041 | Improvement | P0 | IMPLEMENTED | Six native host solids and explicit assembly body/density references | Yes |
 | IMP-042 | Improvement | P1 | IMPLEMENTED | Source-bound external mesh return, independent worker audit and engineering handoff | Yes |
-| IMP-043 | Improvement | P0 | IN_PROGRESS | Actual assembly fragmentation, shared physical interface triangles and volume provenance | Yes |
-| IMP-044 | Improvement | P0 | IN_PROGRESS | Exact unmodified uniform-thickness native host midsurface CAD export | Yes |
-| IMP-045 | Improvement | P1 | IN_PROGRESS | Explicit shared-node handoff audit and actual native workflow measurements | Yes |
+| IMP-043 | Improvement | P0 | IMPLEMENTED | Actual assembly fragmentation, shared physical interface triangles and volume provenance | Yes |
+| IMP-044 | Improvement | P0 | IMPLEMENTED | Exact unmodified uniform-thickness native host midsurface CAD export | Yes |
+| IMP-045 | Improvement | P1 | IMPLEMENTED | Explicit shared-node handoff audit and actual native workflow measurements | Yes |
 | IMP-037 | Improvement | P1 | IMPLEMENTED | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
@@ -577,3 +577,6 @@ ISS-040 actual Stage35 diagnostic failure verified from log (missing libGLU.so.1
 
 ## Stage39–41 — consolidated intent before production
 Owner: proceed with all three. Parent 6f277972f4512e88885fefbf5d3b1d2e71d03feb; CI 48545199870 still running at observation, lint/isolation/build/bundle/standalone PASS, Gmsh native and browser mesh return not yet started. Do not infer native results. IMP-043 actual Gmsh OCC fragment on selected native body pair; preserve separate body material domains from fragment provenance, reject overlap/volume mismatch diagnostically; derive common CAD surface tags, generate shared global node mesh and independently verify identical tetrahedral exterior triangle intersection, physical area, ownership and normal consistency; no automatic weld/contact formulation. 24 pairs ×3 explicit size levels; actual 72 cases pending CI. IMP-044 unmodified native constant normal thickness host midpoint surface CAD, existing envelope and support classifier, pipe/elbow/sphere/cone/torisphere; ellipsoidal unequal axes variable normal wall remains explicitly unresolved, opened/trimmed body cannot inherit uncut midsurface. STEP face export independent of display tessellation, thickness and region role retained. IMP-045 source-bound browser audit of explicit assembly-global mesh, common-node incidence; engineering handoff stays advisory, no solid solver claim; real 24 handoff journeys plus existing 100 transactions/24 signed transfers/three workloads must be reconciled separately. No artificial production gates or solver changes. No merge.
+
+### Stage39–41 — consolidated implementation checkpoint
+Previous 6f277972 CI was still running at observation; lint, isolation, production and standalone build, bundle-size passed; no native receipts. IMP-043 Gmsh OCC fragment on two explicit native solids, material volume provenance and conservation, common face adjacency, explicit per-domain sizes, actual global-node tetra mesh and shared face groups. Independent audit exact common exterior face intersection, node coordinates, opposite-side tetrahedra and area; no coordinate merging of separate meshes, no weld structural law. 24×3 conformal matrix authored and advisory CI step. IMP-044 native constant-wall unmodified midsurface export with existing OCCT outer envelope/support classifier for pipe/elbow/sphere/cone/torisphere; ellipsoid variable thickness and opened/trimmed host unresolved. Actual 2D Gmsh face mesher and 15 planned meshes; no generalized attachment midsurface, shell offsets/coupling or pressure inference. IMP-045 existing mesh-return worker conditionally audits explicit assembly-global mesh if source/regions are bound; original region remapping after fragmentation is still unresolved (conformal export has empty engineering-region arrays), so full production UI handoff not yet verified. Actual benchmark mesh audit timings recorded by matrix; 24 UI imports, 100 transactions, signed transfers and scalability evidence still to reconcile. 215 exact isolated source assertions and five source mutants killed. No Gmsh locally, no native execution claimed, no solver change, no merge.

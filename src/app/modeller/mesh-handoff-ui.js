@@ -10,6 +10,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot}){
     try{
       const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;
       const tolerances={volumeRelativeTolerance:Number(q('mesh-return-volume-tol').value),areaRelativeTolerance:Number(q('mesh-return-area-tol').value),referenceRelativeTolerance:Number(q('mesh-return-reference-tol').value)};
+      if(bundle.nodeIdentity==='assembly-global')tolerances.coordinateToleranceMm=Number(q('mesh-return-coordinate-tol').value);
       if(!Object.values(tolerances).every(x=>Number.isFinite(x)&&x>0))throw Error('Enter explicit positive audit tolerances.');
       const current=getEvidence(source);
       worker=new Worker(new URL('./mesh-handoff-worker.js',import.meta.url),{type:'module'});

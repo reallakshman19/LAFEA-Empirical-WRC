@@ -1,4 +1,5 @@
 import {auditSolidMesh} from './solid-mesh-audit.js';
+import {auditSharedInterface} from './shared-interface-audit.js';
 /** Exact document binding and separate body-local node identity; no structural coupling inference. */
 export function reviewMeshHandoff(bundle,current,tolerances){
   if(bundle?.schema!=='local-stress-mesh-handoff/1'||!Array.isArray(bundle.bodyIds)||!bundle.bodyIds.length||!Array.isArray(bundle.meshes)||bundle.units?.length!=='mm')throw Error('Invalid millimetre solid mesh handoff');
@@ -24,6 +25,13 @@ export function reviewMeshHandoff(bundle,current,tolerances){
     try{results.push({id,state:'audited',bound,audit:auditSolidMesh(mesh,tolerances)});}
     catch(error){warnings.push(id+': '+error.message);results.push({id,state:'invalid',bound:false,reason:error.message});}
   }
-  if(ids.size>1)warnings.push('Independent body meshes: common interface nodes and weld/contact coupling are not established.');
-  return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[...ids],results,warnings,solverReady:false,interfaceStatus:'not-verified'};
+  let interfaceEvidence=null;
+  if(bundle.nodeIdentity==='assembly-global'){
+    try{if(!currentSource||results.length!==ids.size||results.some(r=>r.state!=='audited'||!r.bound))throw Error('Current body/region audit incomplete');
+      interfaceEvidence=auditSharedInterface(bundle,{areaRelativeTolerance:tolerances.areaRelativeTolerance,coordinateToleranceMm:tolerances.coordinateToleranceMm});
+    }catch(error){warnings.push('Interface: '+error.message);}
+  }
+  if(ids.size>1&&!interfaceEvidence)warnings.push('Common interface nodes and weld/contact coupling are not established.');
+  if(interfaceEvidence)warnings.push('Shared mesh topology verified; structural coupling and weld/contact formulation not established.');
+  return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[...ids],results,warnings,solverReady:false,interfaceStatus:interfaceEvidence?'conformal-geometry':'not-verified',interfaceEvidence};
 }

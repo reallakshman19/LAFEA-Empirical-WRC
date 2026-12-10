@@ -1,16 +1,19 @@
 import {preparationRequest,selectedRegionFaces} from './mesh-preparation.js';
+import {exportMidwall} from './native-midwall-step.js';
 /** Only explicit export writes STEP. Ordinary editing remains incremental. */
 async function stepText(shape){
   const text=await shape.blobSTEP().text();
   if(!text.startsWith('ISO-10303-21;')||!text.includes('END-ISO-10303-21;'))throw Error('Native STEP writer returned incomplete geometry');
   return text;
 }
-export async function exportNativePreparation(input,current,requests,observations){
+export async function exportNativePreparation(input,current,requests,observations,tolerance){
   const request=preparationRequest(input),selected=new Set(request.bodyIds),regions=[],bodies=[],native=new Map(observations);
   for(const id of request.bodyIds){
     const entry=current.get(id);
     if(!entry){bodies.push({id,state:'unresolved',reason:'Current native body unavailable'});continue;}
-    try{bodies.push({id,state:'exported',volumeMm3:entry.volume,centroidMm:entry.centroid,step:await stepText(entry.shape)});}
+    try{const body={id,state:'exported',volumeMm3:entry.volume,centroidMm:entry.centroid,step:await stepText(entry.shape)};
+      if(request.idealization==='shell'&&request.format==='packet')body.midwall=await exportMidwall(entry,tolerance);
+      bodies.push(body);}
     catch(error){bodies.push({id,state:'unresolved',reason:String(error?.message??error)});}
   }
   if(request.format==='packet')for(const r of requests){

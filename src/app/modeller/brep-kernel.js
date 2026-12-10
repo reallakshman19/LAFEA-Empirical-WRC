@@ -90,7 +90,7 @@ export function createKernelSession() {
       const regionPlan=planRegionReuse(regions,current,regionCache);
       const resolved=finishRegionReuse(regions,regionPlan,resolveKernelRegions(regionPlan.pending,current));
       regionCache=resolved.cache;
-      const nativePreparation=preparation?await exportNativePreparation(preparation,current,regions,resolved.ordered):undefined;
+      const nativePreparation=preparation?await exportNativePreparation(preparation,current,regions,resolved.ordered,tolerance):undefined;
       sampleCapacity();
       return {results,diagnostics,constructed,reused,regions:resolved.ordered,...(nativePreparation?{preparation:nativePreparation}:{}),regionComputed:resolved.computed,regionReused:resolved.reused,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size,cacheRegions:regionCache.size}};
     },
