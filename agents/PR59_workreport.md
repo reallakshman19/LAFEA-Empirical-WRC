@@ -12,11 +12,11 @@
 | Current stage | 4 — composable solid operations |
 | Last completed stage | 4A — solid recipe and source mutation checkpoint |
 | Engineering status | LS02-A implemented; actual kernel and browser comparisons pending |
-| Validation status | LS01-A/B browser CI passed at 18afcd9; Node checks ongoing. LS02-A 36 assertions and 5/5 source mutations; latest runtime CI pending |
+| Validation status | LS01-A/B browser CI job green at 18afcd9 (63 clean, 1 flaky on retry); Node checks ongoing. LS02-A 36 assertions and 5/5 source mutations; latest runtime CI pending |
 | Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
 | Exact next action | Verify exact head CI, 30 OCCT cases, UI composition and then surface placement |
 ### Handover in 60 seconds
-LS01-B pinned install, lint, build and full Chromium job passed at 18afcd9; Node suite still running. LS02-A integrates solid primitives, arbitrary-axis rotate, translate, union, subtract, intersect and trim in actual OCCT worker with dependency-generation caching. Inputs are shallow IDs and consumed bodies can be inspected. Trim preserves host, not a penetration. 36 pure assertions and five mutations executed; 30 real geometry/centroid cases and UI workflow added, not yet executed. No weld, persistent topology, local FE or global piping. Highest risk: runtime shape validity and topology references. Next: exact-head CI and surface attachment engine.
+LS01-B pinned install, lint, build and Chromium job green at 18afcd9, but one unsaved-model reset on unexpected navigation passed only on retry; Node suite still running. LS02-A integrates solid primitives, arbitrary-axis rotate, translate, union, subtract, intersect and trim in actual OCCT worker with dependency-generation caching. Inputs are shallow IDs and consumed bodies can be inspected. Trim preserves host, not a penetration. 36 pure assertions and five mutations executed; 30 real geometry/centroid cases and UI workflow added, not yet executed. No weld, persistent topology, local FE or global piping. Highest risk: runtime shape validity and topology references. Next: exact-head CI and surface attachment engine.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -27,11 +27,12 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Independent volume checks | P0 | VALIDATED | 2 | straight pipe, elbow, sphere |
 | Incremental evaluation | P0 | VALIDATED | 2 | 10,000 feature graph; one independent edit computes one operation |
 | 3 critical + 2 general mutations | P0 | VALIDATED | 2 | five killed on exact fetched core source |
-| Native canvas | P0 | VALIDATED | 3 | LS01-B Chromium job passed at 18afcd9; LS02-A UI changes require retest |
+| Native canvas | P0 | VALIDATED | 3 | LS01-B 63 clean and 1 flaky; unexpected reload lost unsaved model; LS02-A requires retest |
 | Feature create/edit/delete, undo/redo, JSON | P0 | IMPLEMENTED | 2 | core tested; browser pending |
 | Build/lint/full regression | P0 | IN_PROGRESS | 3 | Previous lint/build/isolation/bundle passed; 62 old browser pass / 2 new fail; new head pending |
-| OCCT BRep worker (3 hosts) | P0 | VALIDATED | 3 | LS01-B Chromium job passed |
+| OCCT BRep worker (3 hosts) | P0 | VALIDATED | 3 | LS01-B kernel comparisons passed, pipe scenario on retry |
 | Worker revision protocol | P0 | VALIDATED | 3 | 16 assertions, five source mutations killed |
+| Unexpected navigation recovery | P0 | INVESTIGATING | 4 | Previous run 48452373343: pipe reset from pending to idle after navigation; cause not confirmed |
 | Generic solid feature operations | P0 | IMPLEMENTED | 4 | 9 new operations, 36 pure assertions, 5 mutations killed |
 | Actual OCCT operation matrix | P0 | IN_PROGRESS | 4 | 30 browser mass/centroid cases and UI workflow added; not yet run |
 | Persistent topology | P0 | NOT_STARTED | 4 | LS02-B |
@@ -58,6 +59,7 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | DEC-007 | Decision | P0 | ACCEPTED | Trim cuts attachment only, preserves host display; generic subtract is separate | Yes |
 | RISK-005 | Risk | P0 | INVESTIGATING | Boolean mass bounds are not manifold validity or weld connectivity; actual kernel tests pending | Yes |
 | DEBT-003 | Debt | P1 | ACCEPTED | Intermediate mesh generation and copies retained; optimize terminal tessellation after measurement | Later |
+| ISS-004 | Defect | P0 | INVESTIGATING | Unsaved model lost after unexpected page navigation in dev browser run; likely dev reload, cause unconfirmed | Yes |
 ### Evidence
 Core exact-head source verification: 23 assertions; independent pipe volume 2984513.0209103036 mm³, elbow 2812837.2543104673 mm³, sphere analytical check; 10,000 independent features then one edit computed 1. Critical mutations killed: ignore dependency version, incorrect arc length, incorrect bore. General: obsolete redo, lost restored revision. Executed in isolated JavaScript on fetched committed source with assertion adapter; actual repository Node harness and Playwright not yet run locally. Two e2e scenarios scheduled by existing CI. No actual browser screenshot or FE result claimed.
 ### Stage 2
@@ -71,3 +73,6 @@ Implemented shallow solid-operation recipes and operand-generation cache keys. 3
 
 ### Stage 4B — LS02-A integration
 LS01-B Chromium job 148831575043 passed. Implemented three primitives and six composable operations. Production UI uses shared field registry, ordered ID dependencies and explicit construction-body visibility. Worker uses actual OCCT mass properties, separate operand ownership, conservative Boolean volume bounds and independent cache generations. 36 pure source assertions, three critical and two general mutations killed at 361950d; actual kernel tests added: 30 mass/centroid cases, one UI composition/undo/redo. Empty/failed solid produces diagnostic without invented geometry; inputs remain editable and saveable. No automatic placement, weld or FE claim. Next: LS02-A runtime verification, LS02-B surface coordinate and semantic region lineage. No merge.
+
+### Stage 4B log reconciliation
+Exact LS01-B job log 148831575043 shows 63 clean passes, one flaky pipe scenario passing on retry. First attempt saw navigation to modeller.html while OCCT was pending, followed by empty model status idle. This is not a clean regression pass; root cause is unconfirmed. Add same-tab durable document recovery and deterministic dev/production navigation tests before claiming robustness. New LS02-A integration head 8fe3485f9f56b35d0c71df2998ef6419f25926dc; CI 48453944834 was in progress at observation. This report-only successor requires checking the material head or identical source. No merge.
