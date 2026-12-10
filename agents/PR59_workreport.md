@@ -9,12 +9,12 @@
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
 | Current HEAD | Stage50 production 6c9d2b1941a3546a36a4f6f99ccb40283f443ab7; report child |
 | PR status | Open, unmerged |
-| Current stage | 50 — designer engineering preparation |
-| Last completed stage | 49 — native trim and shell return implementation |
+| Current stage | 51 — coupled shell assemblies and operating cases |
+| Last completed stage | 50 — native single shell engineering preparation |
 | Engineering status | Boundary role/condition editor, canonical single-shell preparation, solver worker, surface quality and region-local sizing IMPLEMENTED; runtime verification pending |
 | Validation status | 67 focused assertions executed; Stage49 125 browser and 90 shell imports pass; legacy warning-count regression corrected; Stage50 actual canonical/Gmsh/UI runtime pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Advance explicit coupled shell assembly and pressure-zone/end-thrust semantics; target actual new-code defects only |
+| Exact next action | Implement explicit assembly joints, selective pressure and end thrust, persistent intent |
 ### Handover in 60 seconds
 Stage49: native OCC fragment common-area witness in isolated scratch model, positive TET4 intersections with BVH/SAT, oriented shell boundary loops and reconstructed lengths, WRC file export through existing case format, re-audit without rereading file and conditional CAD tessellation cloning. 86 executed isolated assertions; additional actual consumer test authored but not yet run; native Gmsh runtime not available locally. Stage48 exact checks/browser/solid return steps successful; conformal/shell pending at observation. Highest risk: native scratch mapping or fragment closure unavailable on curved CAD and actual shell boundary topology; preserve warnings and existing export. No solver development or merge.
 
@@ -674,3 +674,7 @@ Owner rejected repetitive manual matrix validation and authorized production-fir
 | ISS-IR-017 | P1 | IMPLEMENTED | Legacy Stage38 warning-count assertion replaced by missing-body and unavailable-intersection semantics, no weaker engineering criterion |
 
 Actual Stage49 CI 48588904848: 397 PASS/12 KNOWN/1 FAIL; new Stage49 WRC transfer PASS; 125 browser pass and 90/90 native shell return valid. Native relocated-hole Gmsh witness two tests passed, no unavailable witness in logged records. Do not repeat manual full matrices. Stage50 executed 67 isolated assertions using exact authored source module bodies, actual native shell audit code and synthetic mathematical plate case (not mocked engine): signed six-component conservation on nonuniform polygon, degenerate collinear rejection, foreign/duplicate boundary ownership, ambiguous native role, weld/wrench mismatch, stale shell, missing material, unassigned boundary, negative pressure, triangle quality and actual shell analysis-record connectivity. Actual existing canonical model/solve appended to Node test, not run locally. New Gmsh local refinement runtime not yet executed. UI workspace code wired but no browser claim at this head. Engineering decisions: only single returned shell CST/DKT; uniform whole-shell pressure explicitly selected; no inferred pressure thrust or multi-body weld law; symmetric section with averaged thickness, actual offsets retained and eccentricity reported. Local size is explicit absolute mm and influence distance; existing density settings retained. No new solver, no artificial release gate, no merge. Remaining next packages: (1) explicit multi-body shell joint definitions and physically conservative coupling using existing offset transform, (2) selective pressure regions and cut-end resultants with explicit thrust basis; (3) associative native region/boundary persistence across remeshing and practical UI improvements. Target new-path 3 critical/2 general falsifiers per package, CI broad regression only.
+
+
+## Stage51 intent before production
+Owner approved next three production tasks. Stage50 exact CI 48593536434 checks and e2e jobs both succeeded; do not manually repeat old matrices. Extend actual native shell return preparation to explicit multi-body rigid-offset joints, distinct load cases, selective native pressure surfaces and declared end thrust. Reuse existing canonical records, load assembly, sparse offset mechanics and existing viewport. Preserve source binding and full user intent in reopenable assembly file; do not silently transfer mesh-specific IDs across remesh. Confirm geometry association and expose unresolved items without blocking draft/export. Focus new-path falsifiers; no new solver or merge.
