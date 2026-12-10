@@ -9,12 +9,12 @@
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
 | Current HEAD | Tested production e10600cec66062f9b52d0567237e8951b343e4ef; subsequent report-only commit |
 | PR status | Open, unmerged |
-| Current stage | 24-R1 — adaptive connection volume correction |
+| Current stage | 25 — owner-authorized modeller contribution |
 | Last completed stage | 23 — 87/87 browser; 374 PASS 12 KNOWN Node |
 | Engineering status | Tested physical geometry and source transfer validated; structural coupling unverified |
 | Validation status | 376 PASS/12 KNOWN; 91/91 browser, 15/15 native witnesses |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Owner relay cold Stage1 prompt; await independent findings before candidate disclosure |
+| Exact next action | Implement three consolidated modeller tasks on exact current head; no merge |
 ### Handover in 60 seconds
 Stage 24-R1 VERIFIED — 2026-12-10. Exact tested production head e10600cec66062f9b52d0567237e8951b343e4ef, CI 48511118377 both jobs SUCCESS; 376 PASS/12 KNOWN, 91/91 Chromium, 15/15 native witnesses, 20 split regions, 12 rounded solids, 24 adapters (12 supported/12 unsupported), SVG drag passed. Five budget assertions and five mutation suite passed (aggregate script evidence, individual mutation logs not emitted). CF1 blind bore and CF3 pad interference also native negative cases; CF2 residual wall, GF1 endpoint offset and GF2 invalid radius isolated mutation coverage, not separately native negative cases. Max bore conservation residual 0.000003415627702452184 mm³, max independent oracle error 0.000002621452949824743 mm³, original .01 tolerance retained. ISS-024 closed for tested geometry. Structural connectivity remains not verified; no solver rewrite or merge. Next: cold IR Stage1 (24 UI, 30 geometry, 12 analysis), then Stage2 three-level comparison and five falsifiers, then owner reconciliation/roadmap. Cold reviewer receipt/execution not verified.
 ## 1. Mission and engineering intent
@@ -511,3 +511,6 @@ Stage 24-R1 VERIFIED — 2026-12-10. Exact tested production head e10600cec66062
   }
 ]
 ```
+
+## Stage 25 — Owner-authorized modeller contribution: intent before code
+Owner authorized all three geometry-focused tasks. Existing LS01–LS06 and PR #59 retained; reviewer role changes to contributor for affected scope, no independent approval. Base for contribution 1cef8b12e0023d97619fb59d8b76e53df7da1cb5. Retain OCCT, existing feature graph, WRC/FE engines and mesh producers. Scope: genuine reusable line/circular-arc profile extrusion and custom existing-solid external assembly; connect current native footprint/bore/pad evidence to exact feature ownership (advisory, never structural proof); feature search and dependency navigation without mutation or remesh. Plan 30 native profile cases, 6 host families, 20 interface association cases, 24 UI interactions, 100 lifecycle cycles, three graph workloads and 3 critical + 2 general falsifiers. Existing native assembly/worker tests reused; no synthetic solver or new release gates. IMP-025 reusable curved profiles; IMP-026 custom attachments; RISK-025 unrelated/stale connection evidence; IMP-027 feature navigation. All IN_PROGRESS. No merge.
