@@ -59,3 +59,6 @@ Opened draft PR #59, rename PR_PENDING_workreport.md to this single report using
 
 ### Stage 3 — LS01-B
 Previous CI run 48450408533: lint/isolation/build/bundle/standalone passed; 62 existing browser cases passed; both modeller cases timed out on Section. Explicit control labels implemented. OCCT worker uses upstream pinned v0.23.1 API (https://github.com/sgenoud/replicad/tree/v0.23.1); no runtime CDN. Package integrity entries sourced from https://github.com/RandoTechNerd/BREPcode/blob/main/package-lock.json and must be verified by npm ci. Worker protocol test: 16 assertions and 3 critical + 2 general mutations killed in isolated JS on authored source. Real BRep volume results for pipe, elbow, sphere must come from Chromium CI; none claimed yet. No local install due DNS failure. No production merge. Next: exact-head CI repair, then LS02 reusable transformed features and attachment Boolean/trim with semantic references. No global piping.
+
+### Stage 4A — LS02-A solid recipe checkpoint
+Implemented shallow solid-operation recipes and operand-generation cache keys. 36 focused production-source assertions and 5 mutations detected in isolated JS module environments. Actual OCCT implementation and UI integration follow in same PR. No FE or global piping. Prior run 48452373343 was still running at start. No merge.
