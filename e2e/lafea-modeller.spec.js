@@ -161,3 +161,35 @@ test('custom profile extrusion and native edge inspection in the property editor
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   expect(Number(await page.locator('[data-kernel-feature="lug"]').getAttribute('data-volume'))).toBeCloseTo(264,6);
 });
+
+test('editable profile vertices, assembly recipe transaction and engineering export',async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/modeller.html');
+  const add=async(id,op,params={},refs={})=>{await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill(id);await page.getByLabel('Operation').selectOption(op);for(const [name,value] of Object.entries(params))await page.getByLabel(name,{exact:true}).fill(String(value));for(const [name,value] of Object.entries(refs))await page.getByLabel(name,{exact:true}).selectOption(value);await page.getByRole('button',{name:'Apply feature'}).click();};
+  await add('sec','annulus',{'Outer radius (mm)':100,'Thickness (mm)':10});
+  await add('path','line-path',{'Length (mm)':500});
+  await add('pipe','sweep-annulus',{}, {Section:'sec',Path:'path'});
+  await page.locator('#assembly-tools summary').click();
+  await page.getByLabel('Assembly configuration').selectOption('pipe-trunnion');
+  await page.getByLabel('Assembly host',{exact:true}).selectOption('pipe');
+  for(const [name,value] of Object.entries({'Assembly feature prefix':'support','Assembly host station (0–1)':0.5,'Assembly azimuth (degrees; extrados = 0)':0,'Assembly overlap offset (mm)':-25,'Assembly inclination (degrees)':0,'Assembly roll (degrees)':0,'Attachment outer radius (mm)':10,'Attachment length (mm)':70}))await page.getByLabel(name,{exact:true}).fill(String(value));
+  await page.getByLabel('Trunnion section').selectOption('hollow');
+  await page.getByLabel('Attachment thickness (mm)').fill('2');
+  await page.getByRole('button',{name:'Create editable assembly'}).click();
+  await expect(page.locator('[data-feature="support-attachment"]')).toHaveCount(1);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(page.locator('[data-feature="support-attachment"]')).toHaveCount(0);
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(page.locator('[data-feature="support-attachment"]')).toHaveCount(1);
+  await add('material','engineering-assignment',{'Material identifier (explicit)':'SA-106 B','Engineering thickness (mm)':10},{'Engineering target':'pipe'});
+  await expect(page.locator('[data-engineering-assignment="material"]')).toContainText('SA-106 B');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export engineering model'}).click()]);
+  const stream=await download.createReadStream();let content='';for await(const chunk of stream)content+=chunk.toString();const exported=JSON.parse(content);
+  expect(exported.assignments).toEqual([{id:'material',target:'pipe',material:'SA-106 B',thicknessMm:10}]);
+  await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill('ring');await page.getByLabel('Operation').selectOption('polygon-revolve');
+  await page.getByLabel('Closed XY profile points (JSON, mm)').fill('[[10,0],[12,0],[12,30],[10,30]]');
+  await page.getByLabel('Vertex 2 X',{exact:true}).fill('13');await page.getByLabel('Vertex 2 X',{exact:true}).press('Tab');
+  await expect(page.getByLabel('Closed XY profile points (JSON, mm)')).toHaveValue('[[10,0],[13,0],[12,30],[10,30]]');
+  await page.getByLabel('Revolution angle (degrees)').fill('180');await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+});

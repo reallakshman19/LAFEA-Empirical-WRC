@@ -216,3 +216,36 @@ test('priority matrix: five local assembly families with six geometric variants 
     console.log('priority geometry '+JSON.stringify({id:c.id,body:body.volume,trim:trim.volume,host:host.volume,cut:c.cut?byId.get(c.cut).volume:null,faces:trim.faceCount,edges:trim.edgeCount}));
   }
 });
+
+test('consolidated recipes and revolution use native OCCT and ordinary editable features',async ({page})=>{
+  test.setTimeout(240000);
+  await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator,createHistory},{operations},{kernelPlan},{createKernelClient},{buildAssembly},{engineeringSnapshot}]=await Promise.all([
+      import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/assembly-recipes.js'),import('/src/app/modeller/engineering-ownership.js')]);
+    const features=[{id:'section',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'line',op:'line-path',params:{length:500},inputs:[]},{id:'arc',op:'arc-path',params:{radius:300,angle:90},inputs:[]},{id:'pipe',op:'sweep-annulus',params:{},inputs:['section','line']},{id:'elbow',op:'sweep-annulus',params:{},inputs:['section','arc']},{id:'sphere',op:'sphere-shell',params:{outerRadius:200,thickness:10},inputs:[]},{id:'revolution',op:'polygon-revolve',params:{points:'[[10,0],[12,0],[12,30],[10,30]]',angle:360},inputs:[]}];
+    const history=createHistory(createDocument(features,0),100),engine=createEvaluator(operations);
+    const cases=[];
+    for(const [kind,host] of [['cylinder-nozzle','pipe'],['elbow-trunnion','elbow'],['pipe-trunnion','pipe'],['sphere-nozzle','sphere'],['shell-lug','pipe']]){
+      const recipe=buildAssembly({kind,host,prefix:kind,station:0.5,azimuth:0,offset:-25,inclination:0,roll:0,radius:10,length:70,thickness:2,section:'hollow',points:'[[-10,0],[10,0],[10,70],[-10,70]]',plateThickness:4,hole:'yes',holeX:0,holeY:50,holeRadius:3},history.current().features,engine.evaluate(history.current()).values);
+      history.apply(recipe.features.map(feature=>({type:'put',feature})));cases.push({kind,...recipe,original:host});
+    }
+    history.apply([{type:'put',feature:{id:'material',op:'engineering-assignment',params:{material:'SA-106 B',thickness:10},inputs:['pipe']}}]);
+    const doc=history.current(),evaluated=engine.evaluate(doc),snapshot=engineeringSnapshot(doc,evaluated.values);
+    const actual=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,evaluated.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});});
+    return {cases,revision:doc.revision,assignments:snapshot.assignments,diagnostics:[...evaluated.diagnostics,...actual.diagnostics],results:actual.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
+  });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.revision).toBe(6);
+  expect(result.assignments).toEqual([{id:'material',target:'pipe',material:'SA-106 B',thicknessMm:10}]);
+  const solids=new Map(result.results.map(v=>[v.id,v]));
+  expect(solids.get('revolution').volume).toBeCloseTo(Math.PI*(12**2-10**2)*30,5);
+  expect(solids.get('shell-lug-plate-hole').volume).toBeCloseTo((20*70-Math.PI*3**2)*4,5);
+  for(const c of result.cases){
+    const trim=solids.get(c.attachment);expect(trim.volume,c.kind).toBeGreaterThan(0);
+    if(c.intent==='penetrating')expect(solids.get(c.host).volume,c.kind).toBeLessThan(solids.get(c.original).volume);
+    else expect(c.host).toBe(c.original);
+    for(let i=0;i<trim.vertices.length;i+=3){const [x,y,z]=trim.vertices.slice(i,i+3),r=Math.hypot(x,y);const gap=c.original==='sphere'?Math.hypot(x,y,z)-200:c.original==='elbow'?Math.hypot(r-300,z)-100:r-100;expect(gap,c.kind).toBeGreaterThanOrEqual(-0.25);if(c.original==='elbow')expect(r).toBeGreaterThan(300);}
+    console.log('consolidated recipe '+JSON.stringify({kind:c.kind,volume:trim.volume,host:solids.get(c.host).volume}));
+  }
+});

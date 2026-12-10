@@ -8,13 +8,14 @@ export function constructRecipe(value,dependencies){
     case 'solid-box': return makeBox([0,0,0],[p.x,p.y,p.z]);
     case 'solid-cylinder': return makeCylinder(p.radius,p.length,[0,0,0],[0,0,1]);
     case 'solid-sphere': return makeSphere(p.radius);
-    case 'polygon-extrude': {
+    case 'polygon-extrude':
+    case 'polygon-revolve': {
       const edges=[];
       let sketch;
       try{
         for(let i=0;i<p.points.length;i++)edges.push(makeLine([...p.points[i],0],[...p.points[(i+1)%p.points.length],0]));
         sketch=new Sketch(assembleWire(edges),{defaultOrigin:[0,0,0],defaultDirection:[0,0,1]});
-        const solid=sketch.extrude(p.depth);sketch=null;return solid;
+        const solid=op==='polygon-extrude'?sketch.extrude(p.depth):sketch.revolve([0,1,0],{origin:[0,0,0],angle:p.angle});sketch=null;return solid;
       }finally{sketch?.delete();for(const edge of edges)edge.delete();}
     }
     case 'translate': return a.clone().translate(p.vector);

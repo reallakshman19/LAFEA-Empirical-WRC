@@ -18,3 +18,13 @@ export function polygonProfile(raw){
   if(twice<0)points=points.slice().reverse();
   return {points,area:Math.abs(twice)/2};
 }
+
+export function revolutionProfile(profile,angle){
+  if(!Number.isFinite(angle)||angle<=0||angle>360)throw Error('Revolution angle must be in (0,360] degrees');
+  if(profile.points.some(p=>p[0]<0))throw Error('Profile must lie on the nonnegative radial X side of the Y axis');
+  let moment=0;
+  for(let i=0;i<profile.points.length;i++){const a=profile.points[i],b=profile.points[(i+1)%profile.points.length];moment+=(a[0]+b[0])*(a[0]*b[1]-b[0]*a[1]);}
+  const volume=Math.abs(moment)/6*angle*Math.PI/180;
+  if(!Number.isFinite(volume)||volume<=0)throw Error('Invalid revolution volume');
+  return {points:profile.points,angle,volume};
+}

@@ -1,8 +1,8 @@
 import {surfaceFrame,frameRotation,isSurfaceHost} from './surface-frame.js';
 
 /** Shallow solid recipes: exact geometry is owned by the kernel, not the renderer. */
-import {polygonProfile} from './polygon-profile.js';
-const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude'];
+import {polygonProfile,revolutionProfile} from './polygon-profile.js';
+const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve'];
 const transforms=['translate','rotate'];
 const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior'];
 export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell',...primitives,...transforms,...booleans]);
@@ -35,6 +35,9 @@ function recipe(op,p,inputs){
   }else if(op==='polygon-extrude'){
     const profile=polygonProfile(p.points),depth=readPositive(p,'depth');
     params={points:profile.points,depth};volume=profile.area*depth;
+  }else if(op==='polygon-revolve'){
+    const profile=revolutionProfile(polygonProfile(p.points),p.angle);
+    params={points:profile.points,angle:profile.angle};volume=profile.volume;
   }else if(op==='translate'){
     params={vector:['dx','dy','dz'].map(k=>readFinite(p,k))};
     volume=inputs[0].volume;

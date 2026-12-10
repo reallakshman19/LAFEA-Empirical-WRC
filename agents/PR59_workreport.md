@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 19 priority geometry implementation; parent e3d83ca7a44196b364bb741e768a6d260a056361 |
+| Current HEAD | Stage 20 integrated first delivery; parent 3af6f6456c85a95a4fac9c4569224c9d90f2c31b |
 | PR status | Open, unmerged |
-| Current stage | 19 — native edges, polygon extrusion, priority matrix |
-| Last completed stage | 18 — exact CI green, 74/74 browser tests |
-| Engineering status | Native edge inspection and polygon extrusion implemented; 30 assembly cases authored |
-| Validation status | 33 isolated new checks; real new OCCT runs pending |
+| Current stage | 20 — consolidated geometry, assembly and engineering ownership |
+| Last completed stage | 19 — actual browser 76/76, 30/30 cases |
+| Engineering status | B1/B2/B3 first integrated delivery implemented, substantial remaining scope |
+| Validation status | 51 isolated checks; actual new OCCT/browser cases authored, pending CI |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify Stage 19 exact CI, resolve runtime first divergence, extend direct edge pick and custom work planes |
+| Exact next action | Verify integrated CI; extend B1 native topology/planes/constraints, B2 geometry variants/welds, B3 actual adapters |
 ### Handover in 60 seconds
-Stage 18 exact CI 48490539939 74/74 clean browser and Node green, actual native face test passed. Stage 19 M1/M2/M3 first slices: edge inspection with exact length and highlight via list; custom simple polygon extrusion, editable coordinates and existing booleans; 30 real assembly matrix authored across five owner-priority cases. 33 isolated source-function checks pass, full new CI pending. No claim of direct edge canvas pick, general persistent topology, all eight host types, arbitrary curved profiles, full lug weld or analysis. No merge.
+Stage 19 76 browser passes and actual 30 geometry cases confirmed. Stage 20 integrated first slice adds graphical coordinate profile editing and native revolution, aligned views, five atomic assembly recipes including upright lug with optional hole, explicit engineering assignments and neutral export. 51 isolated checks pass; new native and UI cases pending. No new solver, no merge; general topology/constraints/extended hosts/noncircular weld/analysis adapter/performance work remains.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -48,6 +48,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | M1 native edge inspection | P0 | IMPLEMENTED | 19 | list selection, current revision identity; runtime pending |
 | M2 custom polygon extrusion | P0 | IMPLEMENTED | 19 | 12 reference polygon shapes, both windings; OCCT pending |
 | M3 priority assembly matrix | P0 | IN_PROGRESS | 19 | 30 real worker cases authored, not executed |
+| B1 profile editing and revolve | P0 | IMPLEMENTED | 20 | native kernel + UI authored, runtime pending |
+| B2 five editable assembly recipes | P0 | IMPLEMENTED | 20 | atomic graph, native browser authored |
+| B3 engineering intent and neutral source export | P1 | IMPLEMENTED | 20 | no solver override, actual UI export pending |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -156,3 +159,5 @@ Stage 19 implementation: preserve native meshEdges vertex-offset groups (pinned 
 
 ### Stage 20 — consolidated B1–B3 implementation intent (before production edits)
 Owner approved three larger execution batches. Preserve existing LS01–LS06 and M1–M4. Exact Stage 19 CI 48492887007 e2e job 148967888833 completed success, 76/76; actual 30 priority witnesses, matrix 20.7s, custom polygon/edge UI 836ms. Node job still running at observation. First integrated delivery: B1 graphical polygon editing and exact polygon revolve, orthographic navigation; B2 editable atomic recipes for all five primary families including correctly oriented plate lug with optional lifting hole; B3 explicit engineering assignments and revision-bound neutral model export, no change to WRC/FE numerical engine. General topology, arbitrary constraints, extended hosts and complete adapter/performance matrix remain open. Avoid extra CI cycles and report-only pushes except intent checkpoint. Three critical/two general falsification categories per batch with independently calculated geometry, graph ownership and export witnesses. No merge. Status IN_PROGRESS.
+
+Stage 20 integrated implementation: graphical vertex table/preview, explicit exact polygon revolution about Y (positive radial half-plane, Pappus first moment), aligned perspective views, property focus on double click. B2 common five recipe graph expands normal features in one transaction; explicit host, dimensions, station, clock, offset, inclination and roll. Nozzles cut only host, external trunnions preserve host, extrados restricted to 0, upright plate lug with optional drilled hole and centred transverse thickness. Contact/weld still separate; no pad/extended host claim. B3 explicit material identifier/thickness by body or semantic region, duplicate assignment warning, revision-bound export of source definitions without cached results; solver inputs unchanged. 51 isolated checks executed: 24 revolution independent annular section references, recipe identity/host/intent/collision and ownership/export checks. Negative examples: wrong radial side/angle, extrados, wrong host, duplicate feature, missing input, wrong engineering target, missing material, duplicate assignment and no cached result. NOT full per-batch 3 critical +2 general native falsifiers; native tests authored in existing browser specs for all 5 recipes, revolve volume, lug hole, atomic undo/redo, property editor and export. General topology, direct edge/vertex pick, face planes, constraints, curved profiles, extended hosts, reinforcement, noncircular weld topology, downstream mapping and performance remain unfinished. Stage 20 risks: profile editing is vertex table/preview not freehand CAD; aligned perspective not orthographic; recipe cannot prove contact until kernel and explicit weld; engineering assignments are intent not applied to analysis. Do not merge.

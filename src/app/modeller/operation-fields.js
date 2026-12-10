@@ -12,6 +12,7 @@ export const fields=Object.freeze({
   'solid-cylinder':[['radius','Radius (mm)'],['length','Length (mm)']],
   'solid-sphere':[['radius','Radius (mm)']],
   'polygon-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['depth','Extrusion depth (mm)']],
+  'polygon-revolve':[['points','Closed XY profile points (JSON, mm)','text'],['angle','Revolution angle (degrees)']],
   translate:[['dx','X displacement (mm)'],['dy','Y displacement (mm)'],['dz','Z displacement (mm)']],
   rotate:[['ax','Axis X'],['ay','Axis Y'],['az','Axis Z'],['px','Pivot X (mm)'],['py','Pivot Y (mm)'],['pz','Pivot Z (mm)'],['angle','Angle (degrees)']],
   'place-on-surface':[['station','Host station (0–1)'],['azimuth','Azimuth (degrees)'],['offset','Normal offset (mm)'],['inclination','Inclination (degrees)'],['roll','Roll (degrees)']],
@@ -20,12 +21,13 @@ export const fields=Object.freeze({
   'wrc-screen':[['designPressure','Design pressure (MPa)'],['corrosionAllowance','Shell corrosion allowance (mm)'],['pressureStressMethod','Pressure stress method',['THIN','LAME']],['coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']],['thrustBasis','Entered nozzle pressure thrust',['included','excluded','not-applicable']],['Kn','Membrane SCF Kn'],['Kb','Bending SCF Kb']],
   'local-load':[['frame','Load coordinate frame',['attachment','global']],['forceUnit','Force unit',Object.keys(FORCE_UNITS)],['momentUnit','Moment unit',Object.keys(MOMENT_UNITS)],...['Fx','Fy','Fz','Mx','My','Mz'].map(k=>[k,k]),['rx','Application offset local X (mm)'],['ry','Application offset local Y (mm)'],['rz','Application offset local Z (mm)']],
   'weld-interface':[['intent','Attachment intent',['external','penetrating']],['weldType','Weld type',['fillet','groove']],['size','Weld size (mm)'],['tolerance','Geometry tolerance (mm)']],
+  'engineering-assignment':[['material','Material identifier (explicit)','text'],['thickness','Engineering thickness (mm)']],
   'engineering-region':[['family','Native host family',['pipe','elbow','sphere']],['role','Physical region',['inner','outer','start','end']],['tolerance','Region tolerance (mm)']],
   'trim-exterior':[],union:[],subtract:[],intersect:[],trim:[]
 });
 export const labels=Object.freeze({
   annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell',
-  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
+  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];
@@ -33,6 +35,7 @@ export function referenceFields(op){
   if(op==='wrc-screen')return [['Local load reference',['local-load']]];
   if(op==='local-load')return [['Weld reference',['weld-interface']]];
   if(op==='weld-interface')return [['Trimmed attachment',['trim-exterior']],['Physical host',['sweep-annulus','sphere-shell','subtract']]];
+  if(op==='engineering-assignment')return [['Engineering target',[...solidOperationNames,'engineering-region']]];
   if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
   if(['translate','rotate'].includes(op))return [['Source body',solidOperationNames]];

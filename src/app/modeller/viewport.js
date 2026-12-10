@@ -180,6 +180,15 @@ export function mountViewport(host, onSelect) {
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,
+    alignedView(axis){
+      const directions={front:[0,-1,0],side:[1,0,0],top:[0,0,1],iso:[1,-1,0.75]};
+      if(!directions[axis])return;
+      const direction=new THREE.Vector3(...directions[axis]).normalize();
+      const distance=Math.max(camera.position.distanceTo(controls.target),1);
+      camera.up.set(0,axis==='top'?1:0,axis==='top'?0:1);
+      camera.position.copy(controls.target).addScaledVector(direction,distance);
+      camera.lookAt(controls.target);controls.update();fit();
+    },
     destroy() {
       observer.disconnect();
       controls.dispose();clearEdge();

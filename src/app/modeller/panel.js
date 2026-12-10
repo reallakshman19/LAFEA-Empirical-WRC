@@ -5,6 +5,9 @@ import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
 import {currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
+import {mountProfileEditor} from './profile-editor.js';
+import {mountAssemblyEditor} from './assembly-editor.js';
+import {engineeringSnapshot} from './engineering-ownership.js';
 import { createKernelClient } from './kernel-client.js';
 import {kernelPlan,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
@@ -174,6 +177,7 @@ function rebuildFields(feature) {
     field(label,input);
   }
   if(opBox.value==='place-on-surface')bindElbowClock();
+  if(['polygon-extrude','polygon-revolve'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
 }
 function select(id,pick=null) {
   const feature = history.current().features.find(f=>f.id===id);
@@ -215,10 +219,12 @@ function renderWrcScreens(screens){
     });
   }
 }
+let assemblyEditor;
 function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
   currentAnalytic=result.values;
+  assemblyEditor?.refreshHosts();
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
@@ -230,9 +236,13 @@ function update(message = '') {
     button.textContent = feature.id+' — '+(labels[feature.op] ?? feature.op);
     button.setAttribute('aria-pressed',String(feature.id===selection));
     button.addEventListener('click',()=>select(feature.id));
+    button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});
     tree.append(button);
   }
   summary.replaceChildren();
+  const ownership=engineeringSnapshot(documentModel,currentAnalytic);
+  for(const a of ownership.assignments){const row=document.createElement('p');row.dataset.engineeringAssignment=a.id;row.textContent=a.target+': '+a.material+' · '+a.thicknessMm+' mm (assigned intent; analysis inputs unchanged)';summary.append(row);}
+  for(const warning of ownership.warnings){const row=document.createElement('p');row.textContent=warning;summary.append(row);}
   for (const [id,value] of result.values) {
     if (!('volume' in value)) continue;
     const p = document.createElement('p');
@@ -261,6 +271,11 @@ function update(message = '') {
   select(selection);
   if(changedGeometry)requestKernel();
 }
+assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
+  getDocument:()=>history.current(),getValues:()=>currentAnalytic,
+  apply:recipe=>{history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
+  onError:error=>{status.textContent=error.message;}
+});
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
@@ -291,6 +306,7 @@ q('#delete-feature').addEventListener('click',()=>action(()=>{
 q('#undo').addEventListener('click',()=>action(()=>{history.undo();checkpoint();update('Undo');}));
 q('#redo').addEventListener('click',()=>action(()=>{history.redo();checkpoint();update('Redo');}));
 q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
+q('#aligned-view').addEventListener('change',event=>viewport?.alignedView(event.target.value));
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
 showInputs.addEventListener('change',()=>renderBodies());
@@ -304,6 +320,11 @@ limit.addEventListener('change',()=>action(()=>{
   historyCapacity=Number(limit.value);
   history=createHistory(history.current(),historyCapacity);
   update('History capacity changed; previous undo history cleared');
+}));
+q('#export-engineering').addEventListener('click',()=>action(()=>{
+  const model=history.current(),snapshot=engineeringSnapshot(model,engine.evaluate(model).values);
+  const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='local-stress-engineering.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }));
 q('#save').addEventListener('click',()=>action(()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(history.current(),null,2)],{type:'application/json'}));

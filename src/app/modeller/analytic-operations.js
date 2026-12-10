@@ -1,4 +1,5 @@
 import {solidOperations} from './solid-operations.js';
+import {engineeringAssignment} from './engineering-ownership.js';
 import {regionOperation} from './engineering-regions.js';
 import {weldOperation} from './weld-interface.js';
 import {localLoadOperation} from './local-loads.js';
@@ -52,4 +53,4 @@ function sphereShell(p, inputs) {
   return { kind: 'sphere-shell', outer, inner, volume: 4 * Math.PI / 3 * (outer ** 3 - inner ** 3) };
 }
 
-export const operations = Object.freeze({...solidOperations,'engineering-region':regionOperation,'weld-interface':weldOperation,'local-load':localLoadOperation,'wrc-screen':wrcScreenOperation,'legacy-fe':legacyFeOperation,'physical-shell':physicalShellOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});
+export const operations = Object.freeze({...solidOperations,'engineering-assignment':engineeringAssignment,'engineering-region':regionOperation,'weld-interface':weldOperation,'local-load':localLoadOperation,'wrc-screen':wrcScreenOperation,'legacy-fe':legacyFeOperation,'physical-shell':physicalShellOperation,annulus, 'line-path':linePath, 'arc-path':arcPath, 'sweep-annulus':sweepAnnulus, 'sphere-shell':sphereShell});
