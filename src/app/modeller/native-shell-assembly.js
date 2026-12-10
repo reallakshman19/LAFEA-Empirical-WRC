@@ -1,3 +1,4 @@
+import {meshTriangleQuality} from './mesh-triangle-quality.js';
 import {transferWallPressure} from './native-shell-physical-reference.js';
 import {reviewNativeShellHandoff} from './native-shell-handoff.js';
 import {nativeShellAnalysisRecords} from './native-shell-analysis-records.js';
@@ -20,7 +21,8 @@ export function inspectShellAssembly(workspace,current,tolerances){
   const dirs=new Map(b.nodeProperties.map(p=>[p.nodeId,p.director]));
   const loops=(r.audit?.termination?.loops??[]).map(l=>({...l,points:l.nodeIds.map(id=>pts.get(id)),nodes:l.nodeIds.map(id=>({id,position:pts.get(id),director:dirs.get(id)}))}));
   const regions=r.bound?shellPressureRegionFacets(b,current.bodies.find(x=>x.id===b.bodyId),current.regions??[],tolerances.spatialToleranceMm):[];
-  bodies.push({bodyId:b.bodyId,review,loops,regions});
+  const quality=r.state==='audited'?Float32Array.from(meshTriangleQuality({nodes:b.nodes,boundaryTriangles:b.triangles}),x=>x??NaN):null;
+  bodies.push({bodyId:b.bodyId,review,loops,regions,quality});
  }
  return bodies;
 }
@@ -43,7 +45,7 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
   }
   const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j);
   for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push(p);pairLimits.set(p.hostNode,j.maxOffsetMm);}
-  jointEvidence.push({...j,pairs:matched.length,maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
+  jointEvidence.push({...j,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
  }
  const nodes=[],elements=[],materials=[],constraints=[],evidence=[],loads=cases.map(c=>({loadCaseId:c.id,nodalLoads:[],pressureLoads:[],sourceReference:'assembly-case:'+c.id}));
  const scopeRecords=(body,records,caseIndex)=>{
@@ -103,6 +105,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
   p.offset=b.map((x,i)=>x-a[i]);
   if(Math.hypot(...p.offset)>pairLimits.get(p.hostNode))throw Error('Wall-centre joint offset exceeds declared limit');
  }
+ const pairByHost=new Map(pairs.map(p=>[p.hostNode,p]));
+ for(const j of jointEvidence){j.maxAnalysisOffsetMm=Math.max(...j.hostNodes.map(id=>Math.hypot(...pairByHost.get(id).offset)));delete j.hostNodes;}
  const fixedIds=[...new Set(constraints.map(c=>c.nodeId))];
  if(fixedIds.some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
  const tolerance=pairs.length?Math.min(...workspace.joints.map(j=>j.directorSinTolerance)):null;

@@ -1,3 +1,4 @@
+import {selectQualityFacets} from './native-shell-result-map.js';
 import {boundaryRoles,boundaryConditions,resolveBoundaryIntent} from './boundary-intent.js';
 const num=e=>e.value.trim()===''?null:Number(e.value);
 const list=(el,items,placeholder)=>{const old=el.value;el.replaceChildren(new Option(placeholder,''),...items.map(([id,label])=>new Option(label,id)));if(items.some(([id])=>id===old))el.value=old;};
@@ -21,7 +22,7 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
  function refreshBody(){
   const e=entry(),i=e?.intent??{},o=obs(),a=o?.review.results[0]?.audit;
   q('edit-material').value=i.materialLabel??'';q('edit-e').value=i.elasticModulus??'';q('edit-nu').value=i.poissonRatio??'';q('edit-thickness').value=i.nominalThicknessMm??'';
-  q('edit-pressure-sense').value=i.pressureSense??'';q('edit-pressure').value=i.pressure??'';q('edit-size').value=e?.targetMeshSizeMm??'';
+  q('edit-reference-mode').value=i.referenceMode??'native-reference';q('edit-wall-side').value=i.pressureWallSide??'reference';q('edit-pressure-sense').value=i.pressureSense??'';q('edit-pressure').value=i.pressure??'';q('edit-size').value=e?.targetMeshSizeMm??'';
   list(loop,(o?.loops??[]).map(l=>[l.id,l.id+' · '+(i.boundaries?.find(x=>x.loopId===l.id)?.role??'unassigned')]),'Select boundary');
   const snapshot=e?getSnapshot(getDocument()):{assignments:[],geometryTransfers:[]},assignments=snapshot.assignments.filter(x=>x.target===body.value);
   q('edit-evidence').textContent=(a?'Native thickness '+a.minThicknessMm+'–'+a.maxThicknessMm+' mm. ':'Native audit unavailable. ')+(assignments.length===1?'CAD assignment: '+assignments[0].material+' / '+assignments[0].thicknessMm+' mm':assignments.length?'Multiple CAD assignments; no precedence assumed.':'No CAD material assignment.');
@@ -35,7 +36,7 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
   const e=entry();if(!e)throw Error('Select body');
   const nominalThicknessMm=num(q('edit-thickness')),targetMeshSizeMm=num(q('edit-size'));
   if([nominalThicknessMm,targetMeshSizeMm].some(v=>v!==null&&(!Number.isFinite(v)||v<=0)))throw Error('Positive nominal thickness and mesh size or leave unset');
-  Object.assign(e.intent,{materialLabel:q('edit-material').value.trim(),elasticModulus:num(q('edit-e')),poissonRatio:num(q('edit-nu')),nominalThicknessMm,pressureSense:q('edit-pressure-sense').value,pressure:num(q('edit-pressure'))});e.targetMeshSizeMm=targetMeshSizeMm;
+  Object.assign(e.intent,{materialLabel:q('edit-material').value.trim(),elasticModulus:num(q('edit-e')),poissonRatio:num(q('edit-nu')),nominalThicknessMm,referenceMode:q('edit-reference-mode').value,pressureWallSide:q('edit-wall-side').value,pressureSense:q('edit-pressure-sense').value,pressure:num(q('edit-pressure'))});e.targetMeshSizeMm=targetMeshSizeMm;
   show('Body intent saved; native wall thickness remains authoritative. Draft can be incomplete.');
  });
  q('edit-save-boundary').onclick=()=>mutate(()=>{
@@ -45,6 +46,12 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
   resolveBoundaryIntent(o.loops,[a]);e.intent.boundaries=[...e.intent.boundaries.filter(x=>x.loopId!==id),a];show('Boundary intent updated.');
  });
  q('edit-highlight').onclick=()=>{const e=entry(),l=obs()?.loops.find(l=>l.id===loop.value);if(!e||!l){show('Inspect and select boundary');return;}onOverlay({meshes:[{bodyId:e.bundle.bodyId,nodes:e.bundle.nodes,boundaryTriangles:e.bundle.triangles,regions:[],boundaryLoops:[l]}]},JSON.stringify([e.bundle.bodyId,l.id,'loop']));};
+ q('edit-quality-highlight').onclick=()=>{
+  try{const e=entry();if(!e)throw Error('Select body');const result=selectQualityFacets(e.bundle,obs()?.quality,num(q('edit-quality-threshold')));
+  onOverlay({meshes:[{bodyId:e.bundle.bodyId,nodes:e.bundle.nodes,boundaryTriangles:result.indices.map(i=>e.bundle.triangles[i]),regions:[],qualityHighlight:true}]},'');
+  show(result.indices.length+'/'+result.total+' facets below selected quality threshold; minimum '+(result.minimum??'unavailable')+'. Enter an explicit target mesh size and export settings to remesh.');
+  }catch(e){show(e.message);}
+ };
  q('edit-mesh-settings').onclick=()=>{try{download('native-shell-mesh-settings.json',shellMeshSettings(workspace()));show('Settings exported for native_midwall_mesh.py --workspace-settings.');}catch(e){show(e.message);}};
  return {refresh(){list(body,workspace().bodies.map(e=>[e.bundle.bodyId,e.bundle.bodyId]),'Select shell body');refreshBody();}};
 }

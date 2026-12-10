@@ -1,3 +1,4 @@
+import {assemblyFacetResults} from './native-shell-result-map.js';
 import {proposeCommonShellTrace} from './common-shell-refinement.js';
 import {inspectShellAssembly,buildNativeShellAssembly} from './native-shell-assembly.js';
 import {solveOffsetShellCases} from './physical-shell-solve.js';
@@ -14,6 +15,6 @@ self.onmessage=({data})=>{
   let solved;
   if(prepared.pairs.length)solved=solveOffsetShellCases(prepared.model,prepared.pairs,prepared.fixedIds,prepared.tolerance);
   else {const result=calculateLocalShell(prepared.model,{preconditioner:workspace.preconditioner});solved={qualification:result.qualification,loadCaseResults:result.loadCaseResults};}
-  self.postMessage({solved,modelHash:prepared.model.semanticHash,jointEvidence:prepared.jointEvidence,evidence:prepared.evidence,limitations:prepared.limitations});
+  self.postMessage({solved,bodyResults:assemblyFacetResults(solved),modelHash:prepared.model.semanticHash,jointEvidence:prepared.jointEvidence,evidence:prepared.evidence,limitations:prepared.limitations});
  }catch(error){self.postMessage({error:String(error?.message??error)});}
 };
