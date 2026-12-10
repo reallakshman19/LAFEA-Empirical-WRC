@@ -9,12 +9,12 @@
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
 | Current HEAD | Stage53 production b1230cec236f6def74c27c435e98e5f5773cc458; test/report child |
 | PR status | Open, unmerged |
-| Current stage | 53 — native trace meshing and physical shell reference |
+| Current stage | 54 — composite traces, interface reactions and integrated mesher exchange |
 | Last completed stage | 51 — coupled shell assembly and operating cases |
 | Engineering status | Native single-closed-curve trace sizing, explicit wall-centre/reference pressure, body facet results and batch remesh implemented; runtime pending |
 | Validation status | 45 focused source assertions passed; native Gmsh and new browser/FE runtime not run locally |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify native curved interface generation and address composite curve ownership, physical coupled stress accuracy and designer workflow gaps |
+| Exact next action | Implement composite CAD curve chain and native station pairing, interface resultants, combined mesher exchange |
 ### Handover in 60 seconds
 Stage53: Stage52 PR ref retry failed again; candidate branch retained. Native Gmsh settings prescribe explicit subdivisions on a uniquely identified closed exterior CAD curve per body; count and node IDs recorded, no assumed pairing. Explicit wall-centre coordinates and physical-wall pressure equivalent force/moment transfer, recomputed offset joint geometry; existing symmetric thin-shell model retained. Body/case facet peak visualization, quality highlighting and multiple-body remesh proposal. 45 isolated source assertions passed; no actual Gmsh/Chromium/full FE execution on candidate. Highest risks: composite or unequal native curve parameterizations, native Gmsh behavior, recentered geometry approximation and pressure transfer fidelity. No merge.
 
@@ -725,3 +725,7 @@ Owner authorized the three next production packages. Stage52 preserved on verifi
 | RISK-IR-032 | P1 | INVESTIGATING | Browser and coupled solver integration not executed at new head. Existing PR update failed without force; preserve exact candidate branch. |
 
 Executed 45 focused actual source assertions, including wall-centre shift, invalid reference mode and offset, positive/reversed physical pressure with force and moment conservation, invalid/degenerate and foreign facet, signed remote load under wall-centre change, exact source and equal requested segment count, invalid/foreign/unobserved native settings, body-specific facet identity and quality threshold. Native Gmsh and full solve/Chromium not run locally. Existing full CI only, no manual matrix replay. No new solver or hidden engineering settings; native reference remains legacy option and is configurable. Native curve request is restricted to one uniquely identified closed curve per selected loop; no claim of cylinder/elbow/head full coverage. Next production: composite CAD trace ordering and actual synchronized native stations; physical wall pressure/offset accuracy and local stress reporting; CAD-to-remesh workflow integration. No merge.
+
+
+## Stage54 intent before implementation
+Owner selected all three production tasks. Stage51 exact CI 48599829895 completed successful checks and e2e; Stage53 candidate has no CI run because existing workflow triggers PR/main only and candidate is on separate branch. Preserve verified candidate branch; no force/merge. Implement native exterior curve-chain matching from selected loop, deterministic segment allocation and ordered actual mesh station recovery, paired-body phase/orientation matching with explicit offset. Use existing K u - f residual to recover interface force/moment in global coordinates, aggregate at explicit host joint reference and report equilibrium without claiming weld stress. Combine native CAD packet and workspace settings into one source-bound mesher job and batch mesh returns; retain external Gmsh rather than invent browser-native Gmsh. Add focused checks, no manual repeat. Enable existing CI on candidate branch for exact-head runtime evidence; no new qualification gate.
