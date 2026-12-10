@@ -8,7 +8,7 @@ export function nativeJointMeshSettings(workspace,observed,index,settings){
  for(const [bodyId,loopId] of [[joint.aBody,joint.aLoop],[joint.bBody,joint.bLoop]]){
   const o=observed.find(b=>b.bodyId===bodyId),loop=o?.loops.find(l=>l.id===loopId);
   if(!o?.review.results[0].bound||!loop)throw Error('Inspect both current joint loops');
-  requests[bodyId]=[{jointId:'joint-'+index,loopId,points:loop.points,segments,toleranceMm,witnessSamples}];
+  requests[bodyId]=[{jointId:'joint-'+index,loopId,points:loop.points,segments,toleranceMm,witnessSamples,...(Number.isFinite(joint.maxOffsetMm)&&joint.maxOffsetMm>0?{maxOffsetMm:joint.maxOffsetMm}:{})}];
  }
  const bodySizes=Object.fromEntries(workspace.bodies.filter(b=>b.targetMeshSizeMm!=null&&b.bundle.sourceBinding===bodies[0].bundle.sourceBinding&&b.bundle.sourceRevision===bodies[0].bundle.sourceRevision).map(b=>[b.bundle.bodyId,b.targetMeshSizeMm]));
  if(Object.values(bodySizes).some(v=>!Number.isFinite(v)||v<=0))throw Error('Invalid body mesh size');

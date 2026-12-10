@@ -107,7 +107,6 @@ def allocate_stations(breaks,segments):
     for s in raw:
         if not values or s-values[-1]>EPS:
             values.append(s)
-    values.append(1.0)
     if len(values)-1>segments:
         raise ValueError("Segment count below native edge partition count")
     widths=[b-a for a,b in zip(values,values[1:])]

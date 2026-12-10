@@ -1,24 +1,12 @@
-"""Source-bound native shell joint trace discretization.
+"""Native closed and composite shell trace selection, common CAD station placement.
 
-The explicitly selected old mesh loop identifies a native exterior CAD curve.
-Only a unique single closed curve is supported; composite boundaries are left
-to ordinary meshing and the browser common-trace proposal. No node movement,
-weld inference, or claim of cross-body matching until actual return review.
+Only explicit source-loop witnesses are used. Curves remain native; internal
+mesh nodes are placed on their actual CAD parameter domain before 2D meshing.
+Post-mesh station and adjacency evidence remain separate from weld mechanics.
 """
 import math
 import gmsh
-
-def distance(a,b):
-    return math.dist(a,b)
-
-def segment_distance(p,a,b):
-    d=[y-x for x,y in zip(a,b)]
-    dd=sum(x*x for x in d)
-    t=max(0,min(1,sum((x-y)*z for x,y,z in zip(p,a,d))/dd)) if dd else 0
-    return distance(p,[x+t*y for x,y in zip(a,d)])
-
-def polygon_distance(p,points):
-    return min(segment_distance(p,a,points[(i+1)%len(points)]) for i,a in enumerate(points))
+from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan
 
 def validate_trace_request(req):
     points=req.get("points")
@@ -33,53 +21,192 @@ def validate_trace_request(req):
         raise ValueError("Degenerate selected loop witness")
     return points,n,tol,samples
 
-def curve_witness(tag,points,tol,samples):
+def native_curve(tag,samples,tol):
     low,high=gmsh.model.getParametrizationBounds(1,tag)
     a,b=float(low[0]),float(high[0])
-    ends=gmsh.model.getValue(1,tag,[a,b])
-    if distance(ends[:3],ends[3:])>tol:
-        return None
-    # Closest native curve points for every original loop vertex.
-    for p in points:
-        nearest,_=gmsh.model.getClosestPoint(1,tag,p)
-        if distance(p,nearest[:3])>tol:
-            return None
-    # Reverse finite witness guards against matching only part of another curve.
-    values=gmsh.model.getValue(1,tag,[a+(b-a)*i/samples for i in range(samples)])
-    reverse=max(polygon_distance(values[3*i:3*i+3],points) for i in range(samples))
-    return reverse if reverse<=tol else None
+    params=[a+(b-a)*i/samples for i in range(samples+1)]
+    flat=gmsh.model.getValue(1,tag,params)
+    points=[list(map(float,flat[3*i:3*i+3])) for i in range(samples+1)]
+    ends=sorted({abs(t) for d,t in gmsh.model.getBoundary([(1,tag)],combined=False,oriented=False) if d==0})
+    if len(ends)<=1 and distance(points[0],points[-1])<=tol:
+        start=end=ends[0] if ends else -tag
+    elif len(ends)==2:
+        coords={t:gmsh.model.getValue(0,t,[]) for t in ends}
+        start=min(ends,key=lambda t:distance(coords[t],points[0]))
+        end=next(t for t in ends if t!=start)
+        if distance(coords[start],points[0])>tol or distance(coords[end],points[-1])>tol:
+            raise ValueError("Native curve endpoints do not match topology")
+    else:
+        raise ValueError("Native edge endpoint topology unavailable")
+    return {"tag":tag,"start":start,"end":end,"parameters":params,"points":points}
 
-def prescribe_native_traces(surfaces,requests):
+def identify_chain(surfaces,req):
+    points,n,tol,samples=validate_trace_request(req)
     boundary=sorted({abs(t) for d,t in gmsh.model.getBoundary(surfaces,combined=True,oriented=False) if d==1})
+    matching=[]
+    for tag in boundary:
+        try:
+            curve=native_curve(tag,samples,tol)
+        except ValueError:
+            continue
+        reverse=max(polygon_distance(p,points) for p in curve["points"])
+        if reverse<=tol:
+            matching.append(curve)
+    chain=ordered_chain(matching,tol)
+    for p in points:
+        if min(distance(p,gmsh.model.getClosestPoint(1,c["tag"],p)[0][:3]) for c in chain)>tol:
+            raise ValueError("Selected loop is not covered by native curve chain")
+    return chain_metric(chain)
+
+def chain_signature(metric):
+    return [(e["tag"],e["start"],e["end"],e["parameters"],e["points"]) for e in metric["edges"]]
+
+def paired_trace_plans(requests,metrics):
+    """Preflight both native bodies, then allocate one shared station domain."""
+    grouped={}
+    for body,rows in requests.items():
+        for req in rows:
+            grouped.setdefault(req.get("jointId"),[]).append((body,req))
+    plans={}
+    for joint,rows in grouped.items():
+        try:
+            if len(rows)!=2 or rows[0][0]==rows[1][0]:
+                raise ValueError("Paired trace needs exactly two different native bodies")
+            (a,ra),(b,rb)=rows
+            _,n,_,samples=validate_trace_request(ra)
+            _,nb,_,sb=validate_trace_request(rb)
+            offset=ra.get("maxOffsetMm")
+            if n!=nb or samples!=sb or offset!=rb.get("maxOffsetMm") or not isinstance(offset,(int,float)) or not math.isfinite(offset) or offset<=0:
+                raise ValueError("Paired bodies require common explicit stations, samples and offset")
+            ma,mb=metrics[(a,joint)],metrics[(b,joint)]
+            common=synchronize_chains(ma,mb,n,offset,samples)
+            for body,m,key in [(a,ma,"a"),(b,mb,"b")]:
+                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"maxOffsetMm":offset}
+        except Exception as exc:
+            for body,_ in rows:
+                plans[(body,joint)]={"reason":str(exc)}
+    return plans
+
+def prescribe_native_traces(surfaces,requests,plans=None):
     evidence=[];used=set()
     for req in requests:
         row={"jointId":req.get("jointId"),"loopId":req.get("loopId"),"state":"unresolved"}
         try:
-            points,n,tol,samples=validate_trace_request(req)
-            matches=[]
-            for tag in boundary:
-                witness=curve_witness(tag,points,tol,samples)
-                if witness is not None:
-                    matches.append((tag,witness))
-            if len(matches)!=1:
-                raise ValueError("Selected loop does not uniquely identify one closed native exterior curve")
-            tag,reverse=matches[0]
-            if tag in used:
+            _,n,tol,_=validate_trace_request(req)
+            metric=identify_chain(surfaces,req)
+            planned=(plans or {}).get(req.get("jointId"))
+            if planned and "reason" in planned:
+                raise ValueError(planned["reason"])
+            if planned and planned["signature"]!=chain_signature(metric):
+                raise ValueError("Native chain changed between paired preflight and mesh generation")
+            edges=planned["edges"] if planned else single_chain_plan(metric,n)
+            tags=[p["tag"] for p in edges]
+            if any(tag in used for tag in tags):
                 raise ValueError("Native curve already assigned")
-            gmsh.model.mesh.setTransfiniteCurve(tag,n+1)
-            used.add(tag)
-            row.update(state="prescribed",curveTag=tag,requestedSegments=n,reverseWitnessMm=reverse,toleranceMm=tol)
+            for p in edges:
+                gmsh.model.mesh.setTransfiniteCurve(p["tag"],p["segments"]+1)
+            used.update(tags)
+            row.update(state="prescribed",curveTags=tags,requestedSegments=n,toleranceMm=tol,edgePlans=edges,
+                       commonStationPlan=bool(planned),maxOffsetMm=planned.get("maxOffsetMm") if planned else None,
+                       phase=planned.get("phase") if planned else None,direction=planned.get("direction") if planned else None)
         except Exception as exc:
             row["reason"]=str(exc)
         evidence.append(row)
     return evidence
 
+def place_native_stations(evidence):
+    """Existing 1D mesh topology, exact native curve coordinates at planned parameters."""
+    for row in evidence:
+        if row["state"]!="prescribed":
+            continue
+        try:
+            expected=[]
+            for edge in row["edgePlans"]:
+                ids,_,params=gmsh.model.mesh.getNodes(1,edge["tag"],False,True)
+                ordered=sorted(zip(params,ids),key=lambda r:r[0])
+                if len(ordered)!=len(edge["parameters"]):
+                    raise ValueError("Generated native curve interior node count differs")
+                for (_,tag),p in zip(ordered,edge["parameters"]):
+                    xyz=gmsh.model.getValue(1,edge["tag"],[p])
+                    gmsh.model.mesh.setNode(int(tag),xyz,[p])
+                    expected.append([int(tag),*map(float,xyz)])
+            row["expectedInteriorNodes"]=expected
+        except Exception as exc:
+            row.update(state="placement-unresolved",reason=str(exc))
+    return evidence
+
+def mesh_cycle(edges):
+    adjacency={}
+    for a,b in edges:
+        if a==b or b in adjacency.get(a,[]):
+            raise ValueError("Duplicate or degenerate native mesh edge")
+        adjacency.setdefault(a,[]).append(b);adjacency.setdefault(b,[]).append(a)
+    if not adjacency or any(len(n)!=2 for n in adjacency.values()):
+        raise ValueError("Native mesh trace is not one closed cycle")
+    start=min(adjacency);cycle=[start];prev=start;v=min(adjacency[start])
+    while v!=start:
+        if v in cycle:
+            raise ValueError("Repeated station before cycle closure")
+        cycle.append(v);prev,v=v,next(n for n in adjacency[v] if n!=prev)
+    if len(cycle)!=len(adjacency):
+        raise ValueError("Disconnected native mesh trace")
+    return cycle
+
 def observed_native_traces(evidence):
     for row in evidence:
         if row["state"]!="prescribed":
             continue
-        types,tags,connectivity=gmsh.model.mesh.getElements(1,row["curveTag"])
-        count=sum(len(group) for group in tags)
-        node_ids=sorted({int(v) for group in connectivity for v in group})
-        row.update(actualSegments=count,nodeIds=node_ids,state="native-trace-meshed" if count==row["requestedSegments"] else "count-mismatch")
+        try:
+            edges=[]
+            for tag in row["curveTags"]:
+                types,_,conn=gmsh.model.mesh.getElements(1,tag)
+                for typ,flat in zip(types,conn):
+                    if int(typ)!=1:
+                        raise ValueError("Expected linear native curve elements")
+                    edges.extend((int(flat[i]),int(flat[i+1])) for i in range(0,len(flat),2))
+            cycle=mesh_cycle(edges)
+            actual=[[tag,*map(float,gmsh.model.mesh.getNode(tag)[0])] for tag in cycle]
+            by_id={p[0]:p[1:] for p in actual}
+            expected=row.pop("expectedInteriorNodes",[])
+            residual=max((distance(p[1:],by_id[p[0]]) if p[0] in by_id else math.inf for p in expected),default=0)
+            matched=len(edges)==row["requestedSegments"] and len(cycle)==row["requestedSegments"] and residual<=row["toleranceMm"]
+            row.update(actualSegments=len(edges),nodeIds=cycle,stations=actual,stationResidualMm=residual if math.isfinite(residual) else None,state="native-trace-meshed" if matched else "station-mismatch")
+        except Exception as exc:
+            row.update(state="observation-unresolved",reason=str(exc))
     return evidence
+
+def pair_observed_traces(rows):
+    """Independent actual mesh station phase comparison; no weld inference."""
+    grouped={}
+    for body in rows:
+        if body.get("state")!="meshed":
+            continue
+        for trace in body.get("nativeJointTraces",[]):
+            grouped.setdefault(trace["jointId"],[]).append((body["bodyId"],trace))
+    out=[]
+    for joint,items in grouped.items():
+        result={"jointId":joint,"state":"unresolved"}
+        try:
+            if len(items)!=2 or items[0][0]==items[1][0]:
+                raise ValueError("Select one returned mesh per paired body")
+            (a,ra),(b,rb)=items
+            if any(r["state"]!="native-trace-meshed" or not r.get("commonStationPlan") for r in [ra,rb]):
+                raise ValueError("Common native station generation unavailable")
+            aa,bb=ra["stations"],rb["stations"];n=len(aa);limit=ra["maxOffsetMm"]
+            if n!=len(bb) or n<3:
+                raise ValueError("Different returned station counts")
+            candidates=[]
+            for shift in range(n):
+                for direction in (1,-1):
+                    order=[(shift+direction*i)%n for i in range(n)]
+                    worst=max(distance(p[1:],bb[j][1:]) for p,j in zip(aa,order))
+                    if worst<=limit:
+                        candidates.append((worst,order))
+            if len(candidates)!=1:
+                raise ValueError("Returned station phase ambiguous or beyond offset")
+            worst,order=candidates[0]
+            result.update(state="paired-native-stations",aBody=a,bBody=b,maxOffsetMm=worst,pairs=[[p[0],bb[j][0]] for p,j in zip(aa,order)])
+        except Exception as exc:
+            result["reason"]=str(exc)
+        out.append(result)
+    return out
