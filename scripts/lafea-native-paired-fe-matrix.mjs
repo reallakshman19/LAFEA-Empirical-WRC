@@ -51,7 +51,7 @@ for(const row of rows){
   const actual=solveOffsetShellCases(prepared.model,prepared.pairs,prepared.fixedIds,prepared.tolerance);
   record.elapsedMs=performance.now()-started;record.heapDeltaBytes=process.memoryUsage().heapUsed-heapStart;
   record.nodes=prepared.model.nodes.length;record.facets=prepared.model.elements.length;
-  record.cases=actual.map(r=>({id:r.loadCaseId,peakMPa:r.maximum?.vonMises,energy:r.strainEnergy,energyResidual:r.energyResidual,forceResidual:Math.hypot(...r.forceResidual),momentResidual:Math.hypot(...r.momentResidual),reducedResidual:r.reducedResidual,pressureApplied:r.pressureApplied}));
+  record.cases=actual.map(r=>({id:r.loadCaseId,peakMPa:r.maximum?.vonMises,energy:r.strainEnergy,energyResidual:r.energyResidual,forceResidual:Math.hypot(...r.forceResidual),momentResidual:Math.hypot(...r.momentResidual),reducedResidual:r.reducedResidual,pressureApplied:r.pressureApplied,traceStress:r.interfaceStress.map(s=>({jointId:s.jointId,side:s.side,facetCount:s.facetCount,pointOnlyFacetCount:s.pointOnlyFacetCount,traceAdjacent:s.traceAdjacent}))}));
   const byId=new Map(record.cases.map(c=>[c.id,c])),expected=workspace.cases.length;
   if(record.cases.length!==expected||record.cases.some(c=>!Number.isFinite(c.peakMPa)||c.peakMPa<=0||!Number.isFinite(c.energy)||c.energy<=0||c.forceResidual>.5||c.momentResidual>1||c.reducedResidual>.5||Math.abs(c.energyResidual)>1e-5*Math.max(1,c.energy)))throw Error('Actual FE residual/energy/stress discrepancy');
   if(row.densityIndex===0){
@@ -68,7 +68,7 @@ for(const row of rows){
 }
 const refinements=[];
 for(const family of ['cylinder','elbow','sphere'])for(const intent of ['penetration','external']){
- const levels=results.filter(r=>r.family===family&&r.intent===intent).map(r=>({densityIndex:r.densityIndex,state:r.state,peakMPa:r.cases.find(c=>c.id==='signed-0-1')?.peakMPa,facets:r.facets}));
+ const levels=results.filter(r=>r.family===family&&r.intent===intent).map(r=>({densityIndex:r.densityIndex,state:r.state,peakMPa:r.cases.find(c=>c.id==='signed-0-1')?.peakMPa,facets:r.facets,traceStress:r.cases.find(c=>c.id==='signed-0-1')?.traceStress}));
  refinements.push({family,intent,levels,meaning:'observed ideal-joint peak sensitivity; not weld/code acceptance'});
 }
 const signed=results.filter(r=>r.state==='solved'&&r.densityIndex===0).reduce((n,r)=>n+r.cases.filter(c=>c.id.startsWith('signed-')).length,0);

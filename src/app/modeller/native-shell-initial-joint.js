@@ -22,6 +22,7 @@ function cycleMatches(trace,loop,bundle,tolerance){
  if(ids.some(id=>!expected.has(id)))return false;
  const boundary=new Set(loop.nodeIds.map((id,i)=>edge(id,loop.nodeIds[(i+1)%ids.length])));
  if(ids.some((id,i)=>!boundary.has(edge(id,ids[(i+1)%ids.length]))))return false;
+ if(points.some(p=>!Array.isArray(p)||p.length!==4||!Number.isSafeInteger(p[0])))return false;
  const byId=new Map(points.map(([id,...p])=>[id,p]));
  return byId.size===ids.length&&ids.every(id=>{const a=nodes.get(id),b=byId.get(id);return a&&b?.length===3&&b.every(Number.isFinite)&&Math.hypot(...a.map((x,i)=>x-b[i]))<=tolerance;});
 }

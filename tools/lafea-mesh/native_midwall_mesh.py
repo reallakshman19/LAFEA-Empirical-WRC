@@ -8,6 +8,7 @@ import gmsh
 from native_solid_mesh import load_step, connectivity
 from shell_wall_properties import normal_properties
 from native_host_imprint import attachment_axis, imprint_host
+from native_trace_mesh_audit import audit_retained_traces
 from shell_return_variants import density_variants, variant_rows, write_shell_return_batches
 from native_joint_trace import native_candidate_cycles, identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
@@ -150,6 +151,7 @@ def main():
                             director=[sum(properties[tag]['director'][k] for tag in (a0,b0,c0)) for k in range(3)]
                             oriented.append([a0,c0,b0] if sum(x*y for x,y in zip(n,director))<0 else [a0,b0,c0])
                         tris=oriented
+                        audit_retained_traces(trace_evidence,nodes,tris)
                         stem=a.output/("shell-%02d-%02d"%(i,j))
                         gmsh.write(str(stem.with_suffix(".msh")))
                         stem.with_suffix(".json").write_text(json.dumps({"schema":"local-stress-shell-mesh-handoff/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"units":{"length":"mm"},"referenceVolumeMm3":b.get("volumeMm3"),"referenceAreaMm2":m["areaMm2"],"importedReferenceAreaMm2":cad_area,"meshSizeMm":size,"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()],"nativeJointTraces":trace_evidence},allow_nan=False))
