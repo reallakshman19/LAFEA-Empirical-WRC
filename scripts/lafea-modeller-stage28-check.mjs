@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {nativeLineage,resolveRegion} from '../src/app/modeller/engineering-regions.js';
+import {featureIndex,branchRemoval} from '../src/app/modeller/feature-navigation.js';
+import {createDocument,createHistory,restoreDocument} from '../src/app/modeller/document.js';
+const host={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'line-path',length:500}};
+const root=nativeLineage('host',host,[]),other=nativeLineage('other',host,[]);
+const derive=(op,lineage,second)=>nativeLineage('result',{op},[{lineage},...(second?[{lineage:second}]:[])]);
+const q={root:'host',family:'pipe',role:'inner',tolerance:.001};
+for(let i=0;i<5;i++){
+ const h=100+i*50,lower=derive('intersect',root),upper=derive('subtract',root),joined=derive('union',lower,upper);
+ const face=(lo,hi)=>({type:'CYLINDRE',points:[[90,0,lo],[0,90,hi]],area:2*Math.PI*90*(hi-lo)});
+ const a=resolveRegion(q,{lineage:lower},[face(0,h)]),b=resolveRegion(q,{lineage:upper},[face(h,500)]);
+ assert.equal(a.state,'resolved');assert.equal(b.state,'resolved');assert.ok(Math.abs(a.area+b.area-2*Math.PI*90*500)<1e-8);
+ assert.equal(resolveRegion(q,{lineage:joined},[face(0,500)]).state,'resolved');
+ assert.equal(resolveRegion(q,{lineage:joined},[{...face(0,500),points:[[95,0,0],[0,95,500]]}]).state,'unresolved');
+ assert.equal(derive('union',lower,other),null);
+}
+const moved=nativeLineage('moved',{op:'translate',params:{vector:[1,2,3]}},[{lineage:root}]);
+assert.equal(derive('union',root,moved),null);
+assert.equal(derive('union',root),null);
+assert.equal(derive('trim',root),root);
+const f=(id,inputs=[])=>({id,op:'source',inputs,params:{}});
+const features=[f('host'),f('tool'),f('cut',['host','tool']),f('region',['cut','host']),f('assignment',['region']),f('independent',['tool'])];
+const index=featureIndex(features),changes=branchRemoval(index,'host');
+assert.deepEqual(changes.map(x=>x.id),['host','cut','region','assignment']);
+assert.deepEqual(branchRemoval(index,'region').map(x=>x.id),['region','assignment']);
+const history=createHistory(createDocument(features,0),10);
+history.apply(changes);assert.deepEqual(history.current().features.map(f=>f.id),['tool','independent']);
+history.undo();assert.deepEqual(history.current().features,createDocument(features,0).features);
+history.redo();assert.deepEqual(restoreDocument(JSON.stringify(history.current())).features.map(f=>f.id),['tool','independent']);
+console.log('20 split/rejoin/removal/unrelated-root source challenges and atomic branch lifecycle passed');

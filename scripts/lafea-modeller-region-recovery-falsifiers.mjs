@@ -152,7 +152,7 @@ export const FALSIFIERS=[
   "mutations": [
     {
       "file": "src/app/modeller/weld-interface.js",
-      "find": "request.intent==='external'&&!hostFamily(host.value)",
+      "find": "request.intent==='external'&&!regionHostFamily(host.value)",
       "replace": "false"
     }
   ]

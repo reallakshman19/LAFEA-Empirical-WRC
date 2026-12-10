@@ -1,5 +1,5 @@
 /** Persistent semantic references; session face hashes are never saved.
- * Supported lineage: native shell, subtract descendants and rigid transforms retaining host surfaces.
+ * Supported lineage: native roots, subtract/intersect/trim subsets, same-root same-transform unions and rigid transforms.
  */
 import {extendedSupport} from './extended-support.js';
 export function hostFamily(v){
@@ -37,6 +37,15 @@ export function nativeLineage(id,value,dependencies){
   const lineage=dependencies[0]?.lineage;
   if(value.op==='subtract')return lineage??null;
   if(value.op==='intersect')return lineage??null;
+  if(value.op==='trim')return lineage??null;
+  if(value.op==='union'){
+    // Both operands must be subsets of the same physical root in the same frame.
+    // Coincident geometry from a different root is not evidence of common ownership.
+    const other=dependencies[1]?.lineage;
+    if(dependencies.length!==2||!lineage||!other||lineage.root!==other.root)return null;
+    if(JSON.stringify(lineage.transform??null)!==JSON.stringify(other.transform??null))return null;
+    return lineage;
+  }
   if(lineage&&value.op==='place-in-frame')return {...lineage,transform:{op:'translate',params:{vector:value.params.origin},previous:{op:'rotate',params:{axis:value.params.axis,pivot:[0,0,0],angle:value.params.angle},previous:lineage.transform??null}}};
   if(lineage&&['translate','rotate'].includes(value.op)){
     // Shallow runtime chain; the persisted reference still names the original host.

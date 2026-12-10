@@ -119,7 +119,7 @@ test('24 geometry handoffs across six hosts retain explicit adapter limits',asyn
 for(const family of families)test('designer lifecycle: '+family,async({page})=>{
  test.setTimeout(150000);await page.goto('/modeller.html');
  await open(page,[...roots,F('custom','solid-box',{x:5,y:6,z:40})]);await ready(page);
- await page.locator('#assembly-tools summary').click();await page.getByLabel('Assembly configuration').selectOption('custom-external');await page.getByLabel('Assembly host').selectOption(family);await page.getByLabel('Custom attachment source body').selectOption('custom');
+ await page.locator('#assembly-tools summary').click();await page.getByLabel('Assembly configuration').selectOption('custom-external');await page.getByLabel('Assembly host',{exact:true}).selectOption(family);await page.getByLabel('Custom attachment source body').selectOption('custom');
  for(const [label,value] of [['Assembly feature prefix','custom-joint'],['Assembly host station (0–1)','.5'],['Assembly azimuth (degrees; extrados = 0)','0'],['Assembly overlap offset (mm)','-10'],['Assembly inclination (degrees)','0'],['Assembly roll (degrees)','0']])await page.getByLabel(label,{exact:true}).fill(value);
  await page.getByRole('button',{name:'Create editable assembly'}).click();await ready(page);
  const attachment=page.locator('[data-kernel-feature="custom-joint-attachment"]');const before=Number(await attachment.getAttribute('data-volume'));expect(before).toBeGreaterThan(0);
@@ -152,7 +152,7 @@ test('100 UI editing transactions and three actual CAD cache workloads',async({p
    const run=revision=>{const m=createDocument(features,revision),e=engine.evaluate(m);return new Promise((resolve,reject)=>{receive=resolve;fail=reject;client.submit({solids:kernelPlan(m,e.values),regions:[],tolerance:.2,angularTolerance:.15,volumeTolerance:1e-5});});};
    const start=performance.now(),cold=await run(0),coldMs=performance.now()-start,samples=[];let warm;
    for(let i=0;i<5;i++){features[0]={...features[0],params:{...features[0].params,x:500+i}};const t=performance.now();warm=await run(i+1);samples.push(performance.now()-t);if(warm.constructed!==1||warm.reused!==n-1||warm.diagnostics.length)throw Error('Unexpected cache behavior');}
-   samples.sort((a,b)=>a-b);out.push({n,coldMs,p50:samples[2],p95:samples[4],constructed:warm.constructed,reused:warm.reused,diagnostics:cold.diagnostics,meshBytes:warm.results.reduce((s,[,v])=>s+v.mesh.vertices.byteLength+v.mesh.normals.byteLength+v.mesh.triangles.byteLength+v.mesh.edgeLines.byteLength,0)});client.destroy();
+   samples.sort((a,b)=>a-b);out.push({n,coldMs,p50:samples[2],p95:samples[4],constructed:warm.constructed,reused:warm.reused,diagnostics:cold.diagnostics,memory:warm.memory,coldMemory:cold.memory,meshBytes:warm.results.reduce((s,[,v])=>s+v.mesh.vertices.byteLength+v.mesh.normals.byteLength+v.mesh.triangles.byteLength+v.mesh.edgeLines.byteLength,0)});client.destroy();
   }
   return out;
  });

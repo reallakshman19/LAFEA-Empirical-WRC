@@ -29,7 +29,7 @@ test('structured curved profile, dependency search and source-preserving custom 
   }
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
-  await page.locator('#assembly-tools summary').click();await page.getByLabel('Assembly configuration').selectOption('custom-external');await page.getByLabel('Assembly host').selectOption('host');await page.getByLabel('Custom attachment source body').selectOption('custom');
+  await page.locator('#assembly-tools summary').click();await page.getByLabel('Assembly configuration').selectOption('custom-external');await page.getByLabel('Assembly host',{exact:true}).selectOption('host');await page.getByLabel('Custom attachment source body').selectOption('custom');
   for(const [label,value] of [['Assembly feature prefix','lug'],['Assembly host station (0–1)','.5'],['Assembly azimuth (degrees; extrados = 0)','0'],['Assembly overlap offset (mm)','-20'],['Assembly inclination (degrees)','0'],['Assembly roll (degrees)','0']])await page.getByLabel(label,{exact:true}).fill(value);
   await page.getByRole('button',{name:'Create editable assembly'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});await expect(page.locator('[data-kernel-feature="lug-attachment"]')).toBeVisible();

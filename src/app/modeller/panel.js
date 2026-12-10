@@ -7,7 +7,7 @@ import {currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
 import {mountCurvedProfileEditor} from './curved-profile-editor.js';
-import {featureIndex,filterFeatures,featureConnections,featurePage} from './feature-navigation.js';
+import {featureIndex,filterFeatures,featureConnections,featurePage,branchRemoval} from './feature-navigation.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
@@ -257,6 +257,11 @@ function renderRelations(){
     const title=document.createElement('strong');title.textContent=label+' ('+ids.length+')';relations.append(title);
     for(const id of ids){const button=document.createElement('button');button.type='button';button.textContent=label+': '+id;
       button.addEventListener('click',()=>{featureSearch.value='';const index=history.current().features.findIndex(f=>f.id===id);featurePageIndex=Math.floor(index/Number(acceptedPageSize));renderFeatureTree();select(id);});relations.append(button);}
+  }
+  if(c.usedBy.length){
+    const changes=branchRemoval(navigationIndex,selection),id=selection,details=document.createElement('details'),caption=document.createElement('summary'),names=document.createElement('textarea'),remove=document.createElement('button');
+    caption.textContent='Review '+changes.length+' features in deletion branch';names.readOnly=true;names.rows=5;names.setAttribute('aria-label','Features affected by branch deletion');names.value=changes.map(x=>x.id).join('\n');details.append(caption,names);
+    remove.type='button';remove.textContent='Delete branch ('+changes.length+' features)';remove.addEventListener('click',()=>action(()=>{history.apply(branchRemoval(featureIndex(history.current().features),id));selection=null;checkpoint();update('Branch deleted; Undo restores all '+changes.length+' features');}));relations.append(details,remove);
   }
 }
 featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree();});

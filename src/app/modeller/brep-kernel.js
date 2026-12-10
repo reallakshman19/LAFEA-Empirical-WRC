@@ -27,7 +27,10 @@ export function createKernelSession() {
   return {
     async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance}) {
       if (![tolerance,angularTolerance,volumeTolerance].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Invalid kernel settings');
-      await initialize();
+      const oc=await initialize();
+      const capacity=()=>{const n=(oc.HEAPU8??oc.HEAP8)?.buffer?.byteLength;return Number.isFinite(n)&&n>0?n:null;};
+      let peakObservedWasmHeapCapacityBytes=capacity();
+      const sampleCapacity=()=>{const n=capacity();if(n!==null)peakObservedWasmHeapCapacityBytes=Math.max(peakObservedWasmHeapCapacityBytes??0,n);};
       const wanted=new Set(solids.map(([id])=>id));
       for (const [id,entry] of cache) if (!wanted.has(id)) {entry.shape.delete();cache.delete(id);}
       const results=[],diagnostics=[],current=new Map();
@@ -80,9 +83,10 @@ export function createKernelSession() {
           const failed=cache.get(id);
           if(failed){failed.shape.delete();cache.delete(id);}
           diagnostics.push([id,String(error?.message??error)]);
-        }
+        }finally{sampleCapacity();}
       }
-      return {results,diagnostics,constructed,reused,regions:resolveKernelRegions(regions,current)};
+      const resolvedRegions=resolveKernelRegions(regions,current);sampleCapacity();
+      return {results,diagnostics,constructed,reused,regions:resolvedRegions,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size}};
     },
     dispose() { for(const entry of cache.values()) entry.shape.delete();cache.clear(); }
   };
