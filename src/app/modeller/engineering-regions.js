@@ -1,16 +1,19 @@
 /** Persistent semantic references; session face hashes are never saved.
  * Supported lineage: native shell, subtract descendants and rigid transforms retaining host surfaces.
  */
+import {extendedSupport} from './extended-support.js';
 export function hostFamily(v){
   if(v?.kind==='sphere-shell')return 'sphere';
   if(v?.kind==='annular-sweep')return v.path.kind==='line-path'?'pipe':'elbow';
   return null;
 }
+/** Geometry-only extension. Analysis adapters still own method applicability. */
+export function regionHostFamily(v){return hostFamily(v)??(v?.kind==='extended-shell'?v.family:null);}
 export function regionOperation(p,inputs){
   const [target,host]=inputs;
-  if(inputs.length!==2||!['annular-sweep','sphere-shell','solid-recipe'].includes(target?.kind))throw Error('Select target body and native root');
-  if(hostFamily(host)!==p.family)throw Error('Native host family changed; reselect region');
-  if(!['inner','outer','start','end'].includes(p.role)||p.family==='sphere'&&['start','end'].includes(p.role))throw Error('Region role unavailable for host');
+  if(inputs.length!==2||!['annular-sweep','sphere-shell','extended-shell','solid-recipe'].includes(target?.kind))throw Error('Select target body and native root');
+  if(regionHostFamily(host)!==p.family)throw Error('Native host family changed; reselect region');
+  if(!['inner','outer','start','end'].includes(p.role)||(p.family==='sphere'&&['start','end'].includes(p.role)||['ellipsoid','torisphere'].includes(p.family)&&p.role==='end'))throw Error('Region role unavailable for host');
   if(!Number.isFinite(p.tolerance)||p.tolerance<=0)throw Error('Positive region tolerance required');
   return {kind:'engineering-region',family:p.family,role:p.role,tolerance:p.tolerance};
 }
@@ -30,7 +33,7 @@ export function regionPlan(document,values){
 }
 export function nativeLineage(id,value,dependencies){
   if(value.op==='solid-box')return {root:id,host:value};
-  if(hostFamily(value))return {root:id,host:value};
+  if(regionHostFamily(value))return {root:id,host:value};
   const lineage=dependencies[0]?.lineage;
   if(value.op==='subtract')return lineage??null;
   if(value.op==='intersect')return lineage??null;
@@ -67,6 +70,7 @@ export function nativePoint(point,lineage){
  * Samples are not a general topological history algorithm; only native, subtract and rigid-transform lineage.
  */
 export function classifySupport(host,type,points,tolerance){
+  if(host?.kind==='extended-shell')return extendedSupport(host,type,points,tolerance);
   const family=hostFamily(host);
   if(!family||!points.length||!points.every(p=>p.length===3&&p.every(Number.isFinite)))return [];
   const radius=family==='sphere'?[host.inner,host.outer]:[host.section.inner,host.section.outer];
@@ -90,7 +94,7 @@ export function classifySupport(host,type,points,tolerance){
   return roles;
 }
 export function resolveRegion(request,entry,faces){
-  if(!entry||entry.lineage?.root!==request.root||hostFamily(entry.lineage.host)!==request.family)return {state:'unresolved',reason:'Target has no matching native host lineage'};
+  if(!entry||entry.lineage?.root!==request.root||regionHostFamily(entry.lineage.host)!==request.family)return {state:'unresolved',reason:'Target has no matching native host lineage'};
   const matches=[];
   for(const face of faces){
     const type=request.family==='elbow'&&face.type==='REVOLUTION_SURFACE'?'TORUS':face.type;

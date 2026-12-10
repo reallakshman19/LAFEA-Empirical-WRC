@@ -7,7 +7,7 @@ import {currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
 import {mountCurvedProfileEditor} from './curved-profile-editor.js';
-import {featureIndex,filterFeatures,featureConnections} from './feature-navigation.js';
+import {featureIndex,filterFeatures,featureConnections,featurePage} from './feature-navigation.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
@@ -237,10 +237,13 @@ function renderWrcScreens(screens){
 }
 let assemblyEditor,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
+const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0;
 function renderFeatureTree(){
   const all=history.current().features,matched=filterFeatures(all,featureSearch.value,labels);
+  const page=featurePage(matched,featurePageIndex,Number(pageSize.value));featurePageIndex=page.page;
   tree.replaceChildren();featureCount.textContent=matched.length+' / '+all.length+' features';
-  for(const feature of matched){
+  q('#feature-page-status').textContent=(page.page+1)+' / '+page.pages;prevFeatures.disabled=page.page===0;nextFeatures.disabled=page.page+1===page.pages;
+  for(const feature of page.items){
     const button=document.createElement('button');button.type='button';button.dataset.feature=feature.id;
     button.textContent=feature.id+' — '+(labels[feature.op]??feature.op);
     button.setAttribute('aria-pressed',String(feature.id===selection));
@@ -253,10 +256,13 @@ function renderRelations(){
   for(const [label,ids] of [['Input',c.inputs],['Used by',c.usedBy]]){
     const title=document.createElement('strong');title.textContent=label+' ('+ids.length+')';relations.append(title);
     for(const id of ids){const button=document.createElement('button');button.type='button';button.textContent=label+': '+id;
-      button.addEventListener('click',()=>{featureSearch.value='';renderFeatureTree();select(id);});relations.append(button);}
+      button.addEventListener('click',()=>{featureSearch.value='';const index=history.current().features.findIndex(f=>f.id===id);featurePageIndex=Math.floor(index/Number(pageSize.value));renderFeatureTree();select(id);});relations.append(button);}
   }
 }
-featureSearch.addEventListener('input',renderFeatureTree);
+featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree();});
+let acceptedPageSize=pageSize.value;
+pageSize.addEventListener('change',()=>{if(!pageSize.checkValidity()||!pageSize.value){pageSize.value=acceptedPageSize;return;}acceptedPageSize=pageSize.value;featurePageIndex=0;renderFeatureTree();});
+prevFeatures.addEventListener('click',()=>{featurePageIndex--;renderFeatureTree();});nextFeatures.addEventListener('click',()=>{featurePageIndex++;renderFeatureTree();});
 function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
@@ -266,7 +272,7 @@ function update(message = '') {
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
-  navigationIndex=featureIndex(documentModel.features);renderFeatureTree();
+  navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(pageSize.value));}renderFeatureTree();
   summary.replaceChildren();
   for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
   for(const [id,value] of currentAnalytic)if(value.kind==='profile-check'){

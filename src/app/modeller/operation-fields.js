@@ -36,7 +36,7 @@ export const fields=Object.freeze({
   'local-load':[['frame','Load coordinate frame',['attachment','global']],['forceUnit','Force unit',Object.keys(FORCE_UNITS)],['momentUnit','Moment unit',Object.keys(MOMENT_UNITS)],...['Fx','Fy','Fz','Mx','My','Mz'].map(k=>[k,k]),['rx','Application offset local X (mm)'],['ry','Application offset local Y (mm)'],['rz','Application offset local Z (mm)']],
   'weld-interface':[['intent','Attachment intent',['external','penetrating']],['weldType','Weld type',['fillet','groove']],['size','Weld size (mm)'],['tolerance','Geometry tolerance (mm)']],
   'engineering-assignment':[['material','Material identifier (explicit)','text'],['thickness','Engineering thickness (mm)']],
-  'engineering-region':[['family','Native host family',['pipe','elbow','sphere']],['role','Physical region',['inner','outer','start','end']],['tolerance','Region tolerance (mm)']],
+  'engineering-region':[['family','Native host family',['pipe','elbow','sphere','cone','ellipsoid','torisphere']],['role','Physical region',['inner','outer','start','end']],['tolerance','Region tolerance (mm)']],
   'trim-exterior':[],union:[],subtract:[],intersect:[],trim:[]
 });
 export const labels=Object.freeze({
@@ -48,10 +48,10 @@ export function referenceFields(op){
   if(op==='legacy-fe')return [['WRC screen reference',['wrc-screen']]];
   if(op==='wrc-screen')return [['Local load reference',['local-load']]];
   if(op==='local-load')return [['Weld reference',['weld-interface']]];
-  if(op==='weld-interface')return [['Trimmed attachment',['trim-exterior']],['Physical host',['sweep-annulus','sphere-shell','subtract']]];
+  if(op==='weld-interface')return [['Trimmed attachment',['trim-exterior']],['Physical host',['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head','subtract']]];
   if(op==='profile-check')return [['Profile body',['polygon-extrude','polygon-revolve','sector-extrude']]];
   if(op==='engineering-assignment')return [['Engineering target',[...solidOperationNames,'engineering-region']]];
-  if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
+  if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
   if(['translate','rotate','place-in-frame'].includes(op))return [['Source body',solidOperationNames]];
   if(op==='box-face-region')return [['Target body',solidOperationNames],['Primitive box root',['solid-box']]];

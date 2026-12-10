@@ -1,5 +1,6 @@
 import {localLoadPlan} from './local-loads.js';
 import {interfaceEvidence} from './interface-evidence.js';
+import {geometryTransfers} from './geometry-transfer.js';
 import {wrcScreenPlan} from './wrc-screen.js';
 import {physicalShellPlans} from './physical-shell-source.js';
 /** Explicit engineering intent, not a solver override. */
@@ -26,7 +27,8 @@ export function engineeringSnapshot(document,values,nativeRegions=[]){
     else if(v.kind==='local-load')loadReferences.push({id:f.id,inputs:f.inputs,definition:v});
   }
   warnings.push(...assignmentConsistency(assignments,values));
-  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,connectionEvidence:interfaceEvidence(document,values,nativeRegions),loadReferences,loadMappings:localLoadPlan(document,values),wrcScreenInputs:wrcScreenPlan(document,values),physicalShellInputs:physicalShellPlans(document,values),warnings,limitations:['Source definitions and current optional native connection observations; no mesh, native face hashes or calculated stresses.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
+  const connections=interfaceEvidence(document,values,nativeRegions),loadMappings=localLoadPlan(document,values);
+  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,connectionEvidence:connections,loadReferences,loadMappings,geometryTransfers:geometryTransfers(document,values,loadMappings,connections,nativeRegions),wrcScreenInputs:wrcScreenPlan(document,values),physicalShellInputs:physicalShellPlans(document,values),warnings,limitations:['Source definitions and current optional native connection observations; no mesh, native face hashes or calculated stresses.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
 }
 
 export function assignmentConsistency(assignments,values){

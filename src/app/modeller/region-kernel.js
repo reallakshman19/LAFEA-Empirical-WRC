@@ -24,7 +24,7 @@ function measureArea(face){
   try{return props.area;}finally{props.delete();}
 }
 /** BRep edge identity is confirmed with isSame, never a saved hash or vertex coordinate. */
-function describeFaces(shape,withTrace=false,tolerance){
+function describeFaces(shape,withTrace=false,tolerance,adaptiveArea=withTrace){
   const faces=shape.faces,registry=new Map();let edgeId=0;
   function describeEdge(edge){
     const hash=edge.hashCode,bucket=registry.get(hash)??[];
@@ -47,7 +47,7 @@ function describeFaces(shape,withTrace=false,tolerance){
       const p=face.pointOnSurface(u,v);
       try{points.push(p.toTuple());}finally{p.delete();}
     }
-    const description={id,type:face.geomType,points,area:faceArea(face,withTrace?tolerance:undefined)};
+    const description={id,type:face.geomType,points,area:faceArea(face,adaptiveArea?tolerance:undefined)};
     if(withTrace){
       const edges=face.edges;
       try{description.edges=edges.map(describeEdge);}finally{for(const edge of edges)edge.delete();}
@@ -85,8 +85,9 @@ export function resolveKernelRegions(requests,current){
     try{
       if(['bore-inspection','pad-inspection'].includes(request.kind))return [request.id,inspectConnection(request,current,describeFaces)];
       const isWeld=request.kind==='weld-interface';
-      const key=JSON.stringify([request.target,isWeld,isWeld?request.tolerance:null]);
-      if(entry&&!descriptions.has(key))descriptions.set(key,describeFaces(entry.shape,isWeld,request.tolerance));
+      const adaptive=isWeld||entry?.lineage?.host?.kind==='extended-shell';
+      const key=JSON.stringify([request.target,isWeld,adaptive?request.tolerance:null]);
+      if(entry&&!descriptions.has(key))descriptions.set(key,describeFaces(entry.shape,isWeld,request.tolerance,adaptive));
       const faces=descriptions.get(key)??[];
       if(request.kind==='box-face-region')return [request.id,boxFaceRegion(request,entry,faces)];
       if(!isWeld)return [request.id,resolveRegion(request,entry,faces)];

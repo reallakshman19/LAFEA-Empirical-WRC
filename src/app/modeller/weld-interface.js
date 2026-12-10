@@ -1,11 +1,11 @@
-import {classifySupport,hostFamily} from './engineering-regions.js';
+import {classifySupport,hostFamily,regionHostFamily} from './engineering-regions.js';
 import {circularFootprint} from './weld-boundary.js';
 import {boundaryContact} from './contact-boundary.js';
 
 /** An explicit weld intent, not a solid weld bead or a structural coupling. */
 export function weldOperation(p,inputs){
   if(inputs.length!==2||inputs[0]?.op!=='trim-exterior')throw Error('Select an exterior-trimmed attachment and physical host');
-  if(!hostFamily(inputs[1])&&inputs[1]?.op!=='subtract')throw Error('Select native shell or opened shell');
+  if(!regionHostFamily(inputs[1])&&inputs[1]?.op!=='subtract')throw Error('Select native shell or opened shell');
   if(!['external','penetrating'].includes(p.intent))throw Error('Select attachment intent');
   if(!['fillet','groove'].includes(p.weldType))throw Error('Select weld type');
   if(!Number.isFinite(p.size)||p.size<=0||!Number.isFinite(p.tolerance)||p.tolerance<=0)throw Error('Positive weld size and geometry tolerance required');
@@ -17,8 +17,8 @@ export function assessWeld(request,attachment,host,faces,section){
   if(!attachment||!host||attachment.value.op!=='trim-exterior'||attachment.inputIds?.[1]!==host.lineage?.root)return unresolved('Trim host and physical host do not share native root');
   if(host.lineage?.transform)return unresolved('Transformed host interface not supported by native exterior trim');
   const native=host.lineage?.host;
-  if(!hostFamily(native))return unresolved('Native host unavailable');
-  if(request.intent==='external'&&!hostFamily(host.value))return unresolved('External weld requires uncut native pressure wall');
+  if(!regionHostFamily(native))return unresolved('Native host unavailable');
+  if(request.intent==='external'&&!regionHostFamily(host.value))return unresolved('External weld requires uncut native pressure wall');
   if(request.intent==='penetrating'&&host.value.op!=='subtract')return unresolved('Penetrating weld requires explicit opened host');
   const matches=[];
   for(const face of faces){

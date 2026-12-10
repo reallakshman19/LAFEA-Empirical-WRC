@@ -1,7 +1,8 @@
 import {makeCylinder,getOC,measureShapeVolumeProperties} from 'replicad';
 import {volumeIntegrationBudget} from './connection-evidence.js';
 import {hostEnvelope,outerEnvelope} from './host-geometry.js';
-import {classifySupport,hostFamily} from './engineering-regions.js';
+import {extendedEnvelope} from './extended-shell-kernel.js';
+import {classifySupport,hostFamily,regionHostFamily} from './engineering-regions.js';
 import {inspectBoreVolumes,inspectPadVolumes,sameBoreAxis} from './connection-evidence.js';
 /** Integrate actual trimmed BRep geometry, not display triangles. Allocate an absolute
  * inspection error budget across conservation operands. OCCT's relative error is
@@ -37,7 +38,7 @@ export function inspectConnection(request,current,describeFaces){
  const target=current.get(request.target),attachment=current.get(request.attachment);
  if(!target||!attachment||attachment.value.op!=='trim-exterior')return unavailable('Current native operands unavailable');
  const root=current.get(attachment.inputIds[1]),placed=current.get(attachment.inputIds[0]),tube=current.get(placed?.inputIds[0]),native=root?.value;
- if(!root||!hostFamily(native)||placed?.value.op!=='place-on-surface')return unavailable('Direct placement on supported native pressure shell required');
+ if(!root||!regionHostFamily(native)||placed?.value.op!=='place-on-surface')return unavailable('Direct placement on supported native pressure shell required');
  const vt=request.volumeTolerance,overlap=(a,b)=>common(a,b,vt);
  const finish=(result,measurements)=>({...result,measurements,reason:result.issues.join(' · ')||'Native geometry measured; pressure and structural coupling not verified',structuralConnectivity:'not-verified'});
  if(request.kind==='pad-inspection'){
@@ -53,7 +54,7 @@ export function inspectConnection(request,current,describeFaces){
  if(2*request.probeLength>length)return unavailable('End probes overlap; reduce probe length');
  let inner,outer,start,end;
  try{
-  inner=hostEnvelope(native,native.kind==='sphere-shell'?native.inner:native.section.inner,p.hostAzimuth);outer=outerEnvelope(native,p.hostAzimuth);
+  inner=native.kind==='extended-shell'?extendedEnvelope(native,true):hostEnvelope(native,native.kind==='sphere-shell'?native.inner:native.section.inner,p.hostAzimuth);outer=outerEnvelope(native,p.hostAzimuth);
   start=cylinder(radius,request.probeLength,0,p);end=cylinder(radius,request.probeLength,length-request.probeLength,p);
   const m={nativeVolume:volume(root.shape,vt),openedVolume:volume(target.shape,vt),removed:overlap(root.shape,tool.shape),residual:overlap(target.shape,tool.shape),startInside:overlap(start,inner),endInsideOuter:overlap(end,outer),tubeOverlap:overlap(tool.shape,attachment.shape),probeVolume:Math.PI*radius*radius*request.probeLength};
   return finish(inspectBoreVolumes(m,request.volumeTolerance),m);

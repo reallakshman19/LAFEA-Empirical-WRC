@@ -8,6 +8,11 @@ export function filterFeatures(features,query,labels){
   const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return features.filter(f=>{const hay=(f.id+' '+f.op+' '+(labels[f.op]??'')).toLowerCase();return words.every(w=>hay.includes(w));});
 }
+export function featurePage(features,page,size){
+  if(!Number.isSafeInteger(size)||size<1)throw Error('Feature page size must be a positive integer');
+  const pages=Math.max(1,Math.ceil(features.length/size)),current=Math.max(0,Math.min(Number.isSafeInteger(page)?page:0,pages-1));
+  return {items:features.slice(current*size,(current+1)*size),page:current,pages,total:features.length};
+}
 export function featureConnections(index,id){
   const feature=index.byId.get(id);
   return feature?{inputs:[...new Set(feature.inputs)],usedBy:index.users.get(id)??[]}:null;

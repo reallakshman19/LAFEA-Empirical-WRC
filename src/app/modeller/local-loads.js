@@ -1,5 +1,5 @@
 import {surfaceFrame} from './surface-frame.js';
-import {hostFamily} from './engineering-regions.js';
+import {regionHostFamily} from './engineering-regions.js';
 import {toWrcLoads} from '../wrc/vessel-axes.js';
 import {FORCE_UNITS,MOMENT_UNITS} from '../wrc/wrc-units.js';
 
@@ -44,7 +44,7 @@ export function localLoadPlan(document,values){
   return document.features.filter(f=>values.get(f.id)?.kind==='local-load').map(f=>{
     const load=values.get(f.id),weld=features.get(f.inputs[0]);
     const trim=features.get(weld?.inputs[0]),placement=features.get(trim?.inputs[0]),root=trim?.inputs[1];
-    const host=values.get(root),family=hostFamily(host),physicalHost=weld?.inputs[1];
+    const host=values.get(root),family=regionHostFamily(host),physicalHost=weld?.inputs[1];
     const unresolved=reason=>({id:f.id,weld:f.inputs[0],state:'unresolved',reason});
     if(weld?.op!=='weld-interface'||trim?.op!=='trim-exterior'||placement?.op!=='place-on-surface'||placement.inputs[1]!==root||!family||!values.has(placement.id))return unresolved('Weld requires direct placement on its actual native trim host');
     if(nativeRoot(physicalHost)!==root||(weld.params.intent==='external'&&physicalHost!==root)||(weld.params.intent==='penetrating'&&features.get(physicalHost)?.op!=='subtract'))return unresolved('Weld physical host does not match placement and attachment intent');
