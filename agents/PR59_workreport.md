@@ -7,12 +7,12 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS04-B2 physical shell preparation; parent 7adf3bb919352821d7f0d555c892ca3b7ea0dbd5 |
+| Current HEAD | LS04-B2 CI coverage correction; parent f621d07b297f517c0a8450c6fe72b00464a337aa |
 | PR status | Open, unmerged |
 | Current stage | 15 — LS04-B2 physical shell preparation |
-| Last completed stage | 12 — load editor/reload browser verified |
+| Last completed stage | 13 — WRC calculator Node regression verified |
 | Engineering status | Physical native midsurfaces and equilibrated force inputs prepared; offset structural coupling and solver execution pending |
-| Validation status | Stage 14 both CI jobs still running; 17678 new isolated mesh/wrench assertions and five targeted mutations detected |
+| Validation status | Stage 13 checks and e2e passed; stage 14 e2e passed but new spec omitted; 17678 new isolated assertions and five mutations; latest full CI pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Verify stage 14/15 runtime, then develop and validate offset structural coupling in existing shell formulation |
 ### Handover in 60 seconds
@@ -127,3 +127,6 @@ Parent e2e passed 68 clean/1 flaky; numerical job not completed at observation, 
 
 ### Stage 15 — LS04-B2 physical shell preparation
 Owner directed two next tasks. Stage 14 run 48479800047 both jobs still in progress; stage 13 checks also pending. DEC-008: existing canonical CST/DKT model has five DOFs, one director per node and only prescribed DOF constraints; shared sharp-junction node would impose unjustified rotations. Generate distinct native host and tube midsurface meshes and explicit interface node pairs/offsets rather than fake connection. Native analytic cylinder/torus near-side projection, radial hollow attachment only, configurable patch radius, 3 refinement input levels, separate host/attachment material/thickness, intact external host centre fan or idealized nozzle opening. User pressure and fixed/free cut boundary intent recorded, not applied; candidate wetted element IDs; no inferred pressure thrust. Exact free-end force-couple distribution conserves all six resultants about nominal junction. Explicit download from graph; source identities retained. 17678 isolated new assertions across 36 geometry/wrench cases, five falsifiers detected. No actual BRep opening overlap, canonical coupled model, pressure load assembly, solver execution, convergence or weld stress claim. Near-side projection and coarse central fan are bounded initial preparation; arbitrary shapes and robust sharp-joint equations pending. Full latest CI/browser not run locally. Next actual runtime reconciliation then offset constraint assembly and independent mechanics cases. No merge.
+
+### Stage 15A — CI coverage reconciliation
+Actual stage 13 checks job 148920012753 completed successfully and logs report PASS wrc-calculator-check.mjs (contains graph-derived 8-point independent oracle), surface check and legacy FE checks. Stage 14 e2e job 148924289267 completed 68 clean + one navigation flake; inspection of actual command revealed explicit allowlist omitted newly created e2e/lafea-modeller-analysis.spec.js. ISS-008: green run did not execute newly authored WRC/FE scenarios. Added existing file to both lint and Playwright commands (no additional workflow or gate), added real downloadable extrados physical shell test with torus midsurface residual, intact host center, offset pairs and explicit uncoupled/pressure status. Removed unused helper. These three browser scenarios remain pending; do not claim passes. Stage 14 numerical job still running at observation. No merge.

@@ -3,7 +3,6 @@ import {surfaceFrame} from './surface-frame.js';
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,s)=>a.map(v=>v*s);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const norm=a=>Math.hypot(...a);
 const rad=a=>a*Math.PI/180,deg=a=>a*180/Math.PI;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
