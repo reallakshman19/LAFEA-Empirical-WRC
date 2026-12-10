@@ -16,7 +16,7 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   role.value=a?.role??'unassigned';condition.value=a?.condition??'unassigned';
   fields.forEach((f,i)=>{const v=[...(a?.reference??[null,null,null]),...(a?.force??[null,null,null]),...(a?.moment??[null,null,null])][i];f.value=v??'';});
   if(!loop)return;
-  const matches=receipt.review.results[0].audit.termination.regionCandidates;
+  const matches=receipt.review.results.find(r=>r.id===receipt.bundle.bodyId)?.audit?.termination?.regionCandidates??[];
   const c=boundaryCandidates(loop,matches);
   q('mesh-designer-candidate').textContent=(c.suggestion??'No unique role suggestion')+' · '+(c.regionIds.join(', ')||'No native region match')+' · '+loop.midLengthMm.toPrecision(6)+' mm';
   onOverlay({meshes:[{...returnedMeshes(receipt.bundle)[0],boundaryLoops:[loop]}]},JSON.stringify([receipt.bundle.bodyId,loop.id,'loop']));
@@ -32,6 +32,7 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   loopSelect.selectedOptions[0].textContent=l.id+' · '+role.value+' / '+condition.value;setStatus('Boundary intent retained for this returned mesh.');
  };
  q('mesh-designer-load').onclick=()=>{
+  if(!receipt)return;
   const l=selected(),id=q('mesh-designer-load-id').value,snapshot=getSnapshot(getDocument());
   const transfer=snapshot.geometryTransfers.find(x=>x.id===id&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(receipt?.bundle.bodyId));
   const mapping=transfer&&snapshot.loadMappings.find(x=>x.id===id&&x.state==='mapped');

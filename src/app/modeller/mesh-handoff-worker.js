@@ -1,6 +1,5 @@
 import {meshTriangleQuality} from './mesh-triangle-quality.js';
-import {returnedMeshes} from './mesh-return-format.js';
-import {isShellReturn} from './mesh-return-format.js';
+import {returnedMeshes,isShellReturn} from './mesh-return-format.js';
 import {reviewNativeShellHandoff} from './native-shell-handoff.js';
 import {reviewMeshHandoff} from './mesh-handoff.js';
 self.onmessage=({data})=>{
