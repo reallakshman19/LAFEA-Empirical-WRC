@@ -18,6 +18,7 @@ export function inspectInteriorTraces(bundle){
      rows.filter(r=>r.jointId===t.jointId).length!==1||
      !Array.isArray(ids)||ids.length<3||new Set(ids).size!==ids.length||!Array.isArray(stations)||stations.length!==ids.length||
      t.actualSegments!==ids.length||t.requestedSegments!==ids.length||!Number.isFinite(tol)||tol<=0)continue;
+  if(stations.some(p=>!Array.isArray(p)||p.length!==4||!Number.isSafeInteger(p[0])))continue;
   const byId=new Map(stations.map(([id,...p])=>[id,p]));
   if(byId.size!==ids.length||ids.some((id,i)=>{
    const p=points.get(id),q=byId.get(id),d=dirs.get(id);

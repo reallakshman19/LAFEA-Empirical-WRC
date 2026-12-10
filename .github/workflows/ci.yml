@@ -97,6 +97,14 @@ jobs:
         if: always()
         continue-on-error: true
         run: npx playwright test e2e/native-shell-handoff.spec.js
+      - name: Native paired local-stress production route (18 real CAD/Gmsh variants)
+        if: always()
+        continue-on-error: true
+        run: |
+          npx playwright test e2e/native-paired-input.spec.js || echo 'Some actual CAD paired inputs unresolved'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_paired_returns.py reports/native-paired-input reports/native-midwall/paired || echo 'Native paired return matrix incomplete; inspect actual rows'
+          node scripts/lafea-native-paired-fe-matrix.mjs reports/native-midwall/paired || echo 'Native coupled FE matrix incomplete; inspect actual rows'
+          npx playwright test e2e/native-paired-workspace.spec.js
       - name: Upload native mesh diagnostic
         if: always()
         uses: actions/upload-artifact@v4
@@ -107,6 +115,7 @@ jobs:
             reports/native-solid-mesh/
             reports/native-conformal/
             reports/native-midwall-input.json
+            reports/native-paired-input/
             reports/native-midwall/
             reports/native-handoff-receipts/
       - name: Upload Playwright report

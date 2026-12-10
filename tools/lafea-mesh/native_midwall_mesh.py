@@ -140,6 +140,16 @@ def main():
                         if not tris or abs(area-cad_area)>cad_area*a.area_relative_tolerance:
                             raise ValueError("Midpoint triangle area differs")
                         properties={tag:normal_properties(m,point) for tag,point in nodes.items()}
+                        # Neutral shell winding follows the authoritative native wall director.
+                        # The .msh retains Gmsh's raw element orientation.
+                        oriented=[]
+                        for a0,b0,c0 in tris:
+                            a1,b1,c1=[nodes[k] for k in (a0,b0,c0)]
+                            u=[b1[k]-a1[k] for k in range(3)];v=[c1[k]-a1[k] for k in range(3)]
+                            n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+                            director=[sum(properties[tag]['director'][k] for tag in (a0,b0,c0)) for k in range(3)]
+                            oriented.append([a0,c0,b0] if sum(x*y for x,y in zip(n,director))<0 else [a0,b0,c0])
+                        tris=oriented
                         stem=a.output/("shell-%02d-%02d"%(i,j))
                         gmsh.write(str(stem.with_suffix(".msh")))
                         stem.with_suffix(".json").write_text(json.dumps({"schema":"local-stress-shell-mesh-handoff/1","sourceRevision":packet.get("revision"),"sourceBinding":packet.get("sourceBinding"),"units":{"length":"mm"},"referenceVolumeMm3":b.get("volumeMm3"),"referenceAreaMm2":m["areaMm2"],"importedReferenceAreaMm2":cad_area,"meshSizeMm":size,"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()],"nativeJointTraces":trace_evidence},allow_nan=False))
