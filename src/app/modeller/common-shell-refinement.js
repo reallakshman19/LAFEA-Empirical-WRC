@@ -5,6 +5,7 @@ import {nativeLoopPairs} from './native-shell-joints.js';
 export function proposeCommonShellTrace(workspace,current,tolerances,settings){
  const j=workspace.joints[settings.jointIndex];
  if(!j)throw Error('Select existing explicit joint');
+ if(j.hostTraceKind==='interior')throw Error('Interior trace refinement needs native remeshing to preserve both adjacent host facets; export native mesher job.');
  const observed=inspectShellAssembly(workspace,current,tolerances);
  const a=observed.find(o=>o.bodyId===j.aBody),b=observed.find(o=>o.bodyId===j.bBody);
  if(!a?.review.results[0].bound||!b?.review.results[0].bound)throw Error('Inspect both current shell bodies');

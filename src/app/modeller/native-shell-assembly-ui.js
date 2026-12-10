@@ -1,3 +1,4 @@
+import {hostJointTraces,validateJointTraceKinds} from './native-shell-interior-trace.js';
 import {initialNativeJointJob,nativeReturnedJointCandidates} from './native-shell-initial-joint.js';
 import {buildShellMesherJob,unpackShellReturns} from './native-shell-mesher-job.js';
 import {nativeJointMeshSettings} from './native-joint-mesh-settings.js';
@@ -17,18 +18,19 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  const bodyObs=id=>observed.find(b=>b.bodyId===id);
  const currentCase=()=>workspace.cases.find(c=>c.id===q('case').value);
  const bodyCase=()=>{const c=currentCase(),id=q('case-body').value;if(!c||!id)throw Error('Select load case and body');c.bodies??=[];let b=c.bodies.find(x=>x.bodyId===id);if(!b){b={bodyId:id};c.bodies.push(b);}return b;};
- function loops(side){select(q(side+'-loop'),(bodyObs(q(side+'-body').value)?.loops??[]).map(l=>[l.id,l.id+' · '+l.nodeIds.length+' nodes']),'Select loop');}
+ function loops(side){const o=bodyObs(q(side+'-body').value);select(q(side+'-loop'),(side==='a'?hostJointTraces(o):o?.loops??[]).map(l=>[l.id,l.id+' · '+(l.kind==='interior'?'intact host trace':'boundary')+' · '+l.nodeIds.length+' nodes']),'Select trace');}
  function caseOptions(){
   select(q('case-loop'),(bodyObs(q('case-body').value)?.loops??[]).map(l=>[l.id,l.id]),'Select boundary');
   select(q('region'),[['whole-body','Whole shell'],...(bodyObs(q('case-body').value)?.regions??[]).filter(r=>r.facetIds.length).map(r=>[r.id,r.id+' · '+r.facetIds.length+' facets'])],'Select pressure region');
  }
  function render(){
+  if(resultSignature&&(!matchesWorkspaceStamp(workspace,resultSignature)||source!==getDocument())){resultRows=[];interfaceRows=[];resultSignature=null;}
   for(const side of ['a','b','case'])select(q(side+'-body'),bodyOptions(),'Select shell body');
   loops('a');loops('b');caseOptions();select(q('case'),workspace.cases.map(c=>[c.id,c.id]),'Select load case');
   select(q('remove-joint'),workspace.joints.map((j,i)=>[String(i),j.aBody+'/'+j.aLoop+' ↔ '+j.bBody+'/'+j.bLoop]),'Select joint');
   q('summary').textContent=workspace.bodies.map(e=>e.bundle.bodyId+' · '+(bodyObs(e.bundle.bodyId)?.review.results[0].bound?'current audited':'not yet audited')).join('\n')+'\n'+workspace.joints.length+' joints · '+workspace.cases.length+' cases';
   q('case-json').value=JSON.stringify(workspace.cases,null,2);bodyEditor?.refresh();
-  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+c.stationCount+' stations · '+c.maxActualOffsetMm.toPrecision(4)+' mm max gap']),'Select returned native candidate');
+  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+(c.hostTraceKind==='interior'?'intact host':'boundary')+' · '+c.stationCount+' stations · '+c.maxActualOffsetMm.toPrecision(4)+' mm max gap']),'Select returned native candidate');
   select(q('result-case'),resultRows.map(r=>[r.caseId,r.caseId]),'Select result case');resultBodies();
  }
  function resultBodies(){const row=resultRows.find(r=>r.caseId===q('result-case').value);select(q('result-body'),(row?.bodies??[]).map(b=>[b.bodyId,b.bodyId+' · '+b.maximum.stress.toPrecision(5)+' MPa']),'Select result body');const c=interfaceRows.find(x=>x.loadCaseId===q('result-case').value);select(q('result-joint'),(c?.interfaceResultants??[]).map(j=>[j.jointId,j.jointId]),'Select joint result');q('result-joint-summary').textContent='';}
@@ -43,13 +45,13 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   try{
    if(!ws.bodies.length)throw Error('Add native shell engineering intent files');
    const tol=tolerances();if(action!=='inspect'&&action!=='refine'&&action!=='remesh'){const edited=JSON.parse(q('case-json').value);if(!Array.isArray(edited))throw Error('Load cases must be a list');ws.cases=edited;}
-   const dispatchStamp=workspaceStamp(ws);
+   const dispatchStamp=workspaceStamp(ws),caseText=q('case-json').value;
    worker=new Worker(new URL('./native-shell-assembly-worker.js',import.meta.url),{type:'module'});
    const finish=()=>{worker?.terminate();worker=null;};
    worker.onmessage=({data})=>{
     if(token!==epoch)return;
     finish();
-    if(doc!==getDocument()||!matchesWorkspaceStamp(workspace,dispatchStamp)){show('Calculation belongs to an earlier model or load case; current work preserved.');return;}
+    if(doc!==getDocument()||!matchesWorkspaceStamp(workspace,dispatchStamp)||(['prepare','solve'].includes(action)&&caseText!==q('case-json').value)){show('Calculation belongs to an earlier model or load case; current work preserved.');return;}
     if(data.error){show(data.error);return;}
     if(callback){callback(data);return;}
     if(data.observed){observed=data.observed;source=doc;render();show('Current native shell audits complete. Confirm joint and load intent.');}
@@ -80,9 +82,12 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   const reference=['joint-rx','joint-ry','joint-rz'].map(id=>number(q(id)));if(reference.some(v=>v!==null)&&!reference.every(Number.isFinite))throw Error('Enter all three joint result reference coordinates or leave blank for global origin');
   const j={resultReference:reference.every(Number.isFinite)?reference:null,aBody:q('a-body').value,aLoop:q('a-loop').value,bBody:q('b-body').value,bLoop:q('b-loop').value,maxOffsetMm:number(q('offset')),directorSinTolerance:number(q('director-tol'))};
   if(!j.aBody||!j.bBody||!j.aLoop||!j.bLoop||j.aBody===j.bBody||!(j.maxOffsetMm>0)||!(j.directorSinTolerance>0&&j.directorSinTolerance<1))throw Error('Select distinct bodies, loops and explicit tolerances');
-  for(const [body,loop] of [[j.aBody,j.aLoop],[j.bBody,j.bLoop]]){
+  const host=hostJointTraces(bodyObs(j.aBody)).find(l=>l.id===j.aLoop),attachment=bodyObs(j.bBody)?.loops.find(l=>l.id===j.bLoop);
+  if(host?.kind==='interior')j.hostTraceKind='interior';
+  const kind=validateJointTraceKinds(j,host,attachment);
+  for(const [body,loop] of (kind==='interior'?[[j.bBody,j.bLoop]]:[[j.aBody,j.aLoop],[j.bBody,j.bLoop]])){
    const a=workspace.bodies.find(e=>e.bundle.bodyId===body)?.intent.boundaries.find(a=>a.loopId===loop);
-   if(a?.role!=='weld'||a.condition!=='free')throw Error('Set both joint boundaries to weld/free in the body intent editor first');
+   if(a?.role!=='weld'||a.condition!=='free')throw Error('Set the selected actual joint boundaries to weld/free in the body intent editor first');
   }
   return j;
  }
@@ -107,12 +112,13 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   if(workspace.bodies.length)throw Error('Use existing assembly mesher job for imported bodies; first mesh requires an empty assembly');
   const ids=getSnapshot(getDocument()).geometry.map(g=>g.id),a=q('initial-host').value,b=q('initial-attachment').value;
   const job=buildShellMesherJob(workspace,observed,getDocument(),number(q('job-size')),number(q('job-area-tol')));
-  const next=initialNativeJointJob(job,ids,a,b,{segments:number(q('native-segments')),witnessSamples:number(q('native-samples')),toleranceMm:number(q('native-tol')),maxOffsetMm:number(q('initial-offset'))});
-  prepareShellJob(next,[a,b]);show('Preparing first native pair; candidate boundary selection remains geometric, not a weld assignment.');
+  const hostTraceKind=q('initial-trace-kind').value;if(!hostTraceKind)throw Error('Select penetration boundary or intact host attachment');
+  const next=initialNativeJointJob(job,ids,a,b,{hostTraceKind,segments:number(q('native-segments')),witnessSamples:number(q('native-samples')),toleranceMm:number(q('native-tol')),maxOffsetMm:number(q('initial-offset'))});
+  prepareShellJob(next,[a,b]);show('Preparing first native pair; geometric trace is not a weld assignment.');
  });
  q('use-native-candidate').onclick=action(()=>{
   nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));const c=nativeCandidates.find(c=>c.id===q('native-returned-candidate').value);if(!c)throw Error('Inspect current native meshes and enter correspondence tolerance');
-  q('a-body').value=c.aBody;q('b-body').value=c.bBody;loops('a');loops('b');q('a-loop').value=c.aLoop;q('b-loop').value=c.bLoop;q('offset').value=c.maxOffsetMm;show('Candidate loops selected; assign both weld/free roles and confirm explicit joint and director tolerance.');
+  q('a-body').value=c.aBody;q('b-body').value=c.bBody;loops('a');loops('b');q('a-loop').value=c.aLoop;q('b-loop').value=c.bLoop;q('offset').value=c.maxOffsetMm;show(c.hostTraceKind==='interior'?'Intact host trace selected; assign attachment boundary weld/free, then add explicit joint. Host trace is not a free boundary.':'Candidate loops selected; assign both weld/free roles and confirm explicit joint and director tolerance.');
  });
  q('native-job').onclick=action(()=>{
   if(workspace.bodies.length&&source!==getDocument())throw Error('Inspect current assembly before combining native mesh settings');
@@ -141,7 +147,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  };
  q('delete-joint').onclick=action(()=>{if(q('remove-joint').value!=='')workspace.joints.splice(Number(q('remove-joint').value),1);render();});
  q('preview').onclick=action(()=>{
-  const body=q('a-body').value,loop=bodyObs(body)?.loops.find(l=>l.id===q('a-loop').value),b=workspace.bodies.find(e=>e.bundle.bodyId===body)?.bundle;
+  const body=q('a-body').value,loop=hostJointTraces(bodyObs(body)).find(l=>l.id===q('a-loop').value),b=workspace.bodies.find(e=>e.bundle.bodyId===body)?.bundle;
   if(!loop||!b)throw Error('Select audited loop');onOverlay({meshes:[{bodyId:body,nodes:b.nodes,boundaryTriangles:b.triangles,regions:[],boundaryLoops:[loop]}]},JSON.stringify([body,loop.id,'loop']));
  });
  q('delete-case').onclick=action(()=>{const id=q('case').value;if(id)workspace.cases=workspace.cases.filter(c=>c.id!==id);render();});

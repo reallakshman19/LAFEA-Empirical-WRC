@@ -6,6 +6,7 @@ Post-mesh station and adjacency evidence remain separate from weld mechanics.
 """
 import math
 import gmsh
+from native_host_imprint import radial_error
 from native_trace_return import pair_observed_traces
 from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan, closed_components, select_native_pair
 
@@ -43,9 +44,29 @@ def native_curve(tag,samples,tol):
         raise ValueError("Native edge endpoint topology unavailable")
     return {"tag":tag,"start":start,"end":end,"parameters":params,"points":points}
 
+def trace_edges(surfaces,req):
+    topology=req.get("traceTopology","boundary")
+    if topology=="boundary":
+        return sorted({abs(t) for d,t in gmsh.model.getBoundary(surfaces,combined=True,oriented=False) if d==1})
+    if topology!="interior" or req.get("imprintError") or not req.get("imprintAxis"):
+        raise ValueError(req.get("imprintError","Explicit native interior imprint unavailable"))
+    ownership={}
+    for surface in surfaces:
+        for tag in {abs(t) for d,t in gmsh.model.getBoundary([surface],combined=False,oriented=False) if d==1}:
+            ownership.setdefault(tag,set()).add(surface[1])
+    _,_,tol,samples=validate_trace_request(req)
+    edges=[]
+    for tag,faces in ownership.items():
+        if len(faces)!=2:
+            continue
+        curve=native_curve(tag,samples,tol)
+        if all(radial_error(p,req["imprintAxis"])<=tol for p in curve["points"]):
+            edges.append(tag)
+    return sorted(edges)
+
 def native_candidate_cycles(surfaces,req):
     _,_,tol,samples=validate_trace_request(req)
-    boundary=sorted({abs(t) for d,t in gmsh.model.getBoundary(surfaces,combined=True,oriented=False) if d==1})
+    boundary=trace_edges(surfaces,req)
     curves=[]
     for tag in boundary:
         try:
@@ -59,7 +80,7 @@ def native_candidate_cycles(surfaces,req):
 
 def identify_chain(surfaces,req):
     points,n,tol,samples=validate_trace_request(req)
-    boundary=sorted({abs(t) for d,t in gmsh.model.getBoundary(surfaces,combined=True,oriented=False) if d==1})
+    boundary=trace_edges(surfaces,req)
     matching=[]
     for tag in boundary:
         try:
@@ -113,7 +134,7 @@ def paired_trace_plans(requests,metrics):
 def prescribe_native_traces(surfaces,requests,plans=None):
     evidence=[];used=set()
     for req in requests:
-        row={"jointId":req.get("jointId"),"loopId":req.get("loopId"),"state":"unresolved"}
+        row={"jointId":req.get("jointId"),"loopId":req.get("loopId"),"state":"unresolved","traceTopology":req.get("traceTopology","boundary"),"attachmentBodyId":req.get("attachmentBodyId")}
         try:
             _,n,tol,_=validate_trace_request(req)
             planned=(plans or {}).get(req.get("jointId"))

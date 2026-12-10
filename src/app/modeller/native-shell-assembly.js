@@ -1,3 +1,4 @@
+import {inspectInteriorTraces,hostJointTraces,validateJointTraceKinds} from './native-shell-interior-trace.js';
 import {meshTriangleQuality} from './mesh-triangle-quality.js';
 import {transferWallPressure} from './native-shell-physical-reference.js';
 import {reviewNativeShellHandoff} from './native-shell-handoff.js';
@@ -22,7 +23,8 @@ export function inspectShellAssembly(workspace,current,tolerances){
   const loops=(r.audit?.termination?.loops??[]).map(l=>({...l,points:l.nodeIds.map(id=>pts.get(id)),nodes:l.nodeIds.map(id=>({id,position:pts.get(id),director:dirs.get(id)}))}));
   const regions=r.bound?shellPressureRegionFacets(b,current.bodies.find(x=>x.id===b.bodyId),current.regions??[],tolerances.spatialToleranceMm):[];
   const quality=r.state==='audited'?Float32Array.from(meshTriangleQuality({nodes:b.nodes,boundaryTriangles:b.triangles}),x=>x??NaN):null;
-  bodies.push({bodyId:b.bodyId,review,loops,regions,quality});
+  const interiorTraces=r.bound?inspectInteriorTraces(b):[];
+  bodies.push({bodyId:b.bodyId,review,loops,interiorTraces,regions,quality});
  }
  return bodies;
 }
@@ -36,16 +38,18 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
  const cases=caseOverrides(workspace),byBody=new Map(workspace.bodies.map(e=>[e.bundle.bodyId,e]));
  for(const [jointIndex,j] of (workspace.joints??[]).entries()){
   const a=observedById.get(j.aBody),b=observedById.get(j.bBody);
-  const al=a?.loops.find(l=>l.id===j.aLoop),bl=b?.loops.find(l=>l.id===j.bLoop);
-  if(!al||!bl||!a.review.results[0].bound||!b.review.results[0].bound)throw Error('Joint requires two current audited boundary loops');
-  for(const [body,loop] of [[j.aBody,j.aLoop],[j.bBody,j.bLoop]]){
+  const al=hostJointTraces(a).find(l=>l.id===j.aLoop),bl=b?.loops.find(l=>l.id===j.bLoop);
+  if(!al||!bl||!a.review.results[0].bound||!b.review.results[0].bound)throw Error('Joint requires current audited host trace and attachment boundary');
+  const hostTraceKind=validateJointTraceKinds(j,al,bl);
+  const boundarySides=hostTraceKind==='interior'?[[j.bBody,j.bLoop]]:[[j.aBody,j.aLoop],[j.bBody,j.bLoop]];
+  for(const [body,loop] of boundarySides){
    const key=scope(body,loop),assignment=byBody.get(body).intent.boundaries.find(x=>x.loopId===loop);
    if(jointLoops.has(key)||assignment?.role!=='weld'||assignment?.condition!=='free')throw Error('Explicit weld role/free condition and unique joint loop required: '+key);
    jointLoops.add(key);
   }
   const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j);
   for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push({...p,jointId:'joint-'+jointIndex,resultReference:j.resultReference??null});pairLimits.set(p.hostNode,j.maxOffsetMm);}
-  jointEvidence.push({...j,jointId:'joint-'+jointIndex,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
+  jointEvidence.push({...j,jointId:'joint-'+jointIndex,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),hostTraceKind,method:hostTraceKind==='interior'?'intact two-sided host trace; ideal rigid offset':'explicit matching boundary loops; ideal rigid offset'});
  }
  const nodes=[],elements=[],materials=[],constraints=[],evidence=[],loads=cases.map(c=>({loadCaseId:c.id,nodalLoads:[],pressureLoads:[],sourceReference:'assembly-case:'+c.id}));
  const scopeRecords=(body,records,caseIndex)=>{
@@ -109,5 +113,5 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
  const fixedIds=[...new Set(constraints.map(c=>c.nodeId))];
  if(fixedIds.some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
  const tolerance=pairs.length?Math.min(...workspace.joints.map(j=>j.directorSinTolerance)):null;
- return {model,pairs,fixedIds,tolerance,jointEvidence,evidence,limitations:['Explicit ideal rigid-offset matching shell loops only; no weld bead stress, contact or nonmatching interpolation.','Native pressure zone membership is finite tessellation corroboration, not exact trimmed CAD proof.','Closed-end thrust only when explicitly requested; symmetric facet thickness idealization.']};
+ return {model,pairs,fixedIds,tolerance,jointEvidence,evidence,limitations:['Explicit ideal rigid-offset matching shell traces; interior host trace preserves host facets, not weld bead stress, contact or nonmatching interpolation.','Native pressure zone membership is finite tessellation corroboration, not exact trimmed CAD proof.','Closed-end thrust only when explicitly requested; symmetric facet thickness idealization.']};
 }

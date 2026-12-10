@@ -12,7 +12,9 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  const old=workspace.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
  if(!old||old.bundle.sourceBinding!==replacement.sourceBinding||old.bundle.sourceRevision!==replacement.sourceRevision)throw Error('Replacement is not the same source body/revision');
  if(!oldObservation.review.results[0].bound||!newObservation.review.results[0].bound)throw Error('Both old and new body audits must be current');
- const proposals=reconcileLoopIds(oldObservation.loops,newObservation.loops,toleranceMm),map=new Map(proposals.map(x=>[x.oldId,x.newId]));
+ const boundary=reconcileLoopIds(oldObservation.loops,newObservation.loops,toleranceMm);
+ const interior=(oldObservation.interiorTraces??[]).map(a=>reconcileLoopIds([a],(newObservation.interiorTraces??[]).filter(b=>b.attachmentBodyId===a.attachmentBodyId),toleranceMm)[0]);
+ const proposals=[...boundary,...interior].map(p=>({...p,newId:p.newId&&interior.filter(q=>q.newId===p.newId).length>1?null:p.newId})),map=new Map(proposals.map(x=>[x.oldId,x.newId]));
  const references=new Set(old.intent.boundaries.map(a=>a.loopId));
  for(const j of workspace.joints){if(j.aBody===replacement.bodyId)references.add(j.aLoop);if(j.bBody===replacement.bodyId)references.add(j.bLoop);}
  for(const c of workspace.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])references.add(a.loopId);

@@ -56,8 +56,10 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   worker=new Worker(new URL('./native-shell-analysis-worker.js',import.meta.url),{type:'module'});
   const finish=()=>{worker?.terminate();worker=null;};
   worker.onmessage=({data})=>{
-   if(token!==epoch||source!==getDocument())return;
-   finish();if(data.error){setStatus(data.error);return;}
+   if(token!==epoch)return;
+   finish();
+   if(source!==getDocument()||capture!==receipt||JSON.stringify(intent)!==JSON.stringify(currentIntent())){setStatus('Earlier geometry or engineering inputs changed; current draft retained.');return;}
+   if(data.error){setStatus(data.error);return;}
    if(data.prepared){download('native-shell-analysis-model.json',{...data.prepared,sourceBinding:capture.bundle.sourceBinding,intent,sourceRevision:capture.bundle.sourceRevision});setStatus('Existing canonical shell model exported. '+data.prepared.evidence.warnings.join(' '));}
    if(data.solved){download('native-shell-analysis-result.json',{...data.solved,intent,sourceRevision:capture.bundle.sourceRevision});setStatus(data.solved.qualification.summary+(data.solved.maximum?' · peak '+data.solved.maximum.vonMises.toPrecision(6)+' MPa':'')+' · idealized single thin shell; no weld or pressure end thrust.');}
   };

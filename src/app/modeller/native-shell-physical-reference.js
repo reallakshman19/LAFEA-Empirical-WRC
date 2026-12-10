@@ -26,8 +26,11 @@ export function wallFacetPressure(wall,referenceNodes,pressure,sense){
  * force couple for the unavailable drilling component. */
 export function physicalFacetGeneralizedLoads(wall,referenceNodes,pressure,sense){
  const check=wallFacetPressure(wall,referenceNodes,pressure,sense),f=mul(check.requestedForce,1/3);
+ // Integral of N_i times the linear offset field: A/12*(2*e_i+e_j+e_k).
+ // Dividing by the consistent force weight A/3 yields this effective offset.
+ const offsets=wall.map((p,i)=>sub(p,referenceNodes[i].position)),totalOffset=offsets.reduce(add,[0,0,0]);
  const rows=referenceNodes.map((r,i)=>{
-  const moment=cross(sub(wall[i],r.position),f),m1=dot(moment,r.rotationBasis1),m2=dot(moment,r.rotationBasis2);
+  const moment=cross(mul(add(totalOffset,offsets[i]),.25),f),m1=dot(moment,r.rotationBasis1),m2=dot(moment,r.rotationBasis2);
   const represented=add(mul(r.rotationBasis1,m1),mul(r.rotationBasis2,m2));
   return {id:r.id,force:[...f],m1,m2,represented,missing:sub(moment,represented)};
  });
@@ -36,7 +39,7 @@ export function physicalFacetGeneralizedLoads(wall,referenceNodes,pressure,sense
  for(const [i,row] of rows.entries())row.force=add(row.force,correction.nodal[i].force);
  const appliedForce=rows.reduce((s,r)=>add(s,r.force),[0,0,0]);
  const appliedMoment=rows.reduce((s,r,i)=>add(s,add(cross(sub(referenceNodes[i].position,check.reference),r.force),r.represented)),[0,0,0]);
- return {...check,nodal:rows.map(({id,force,m1,m2})=>({id,force,m1,m2})),appliedForce,appliedMoment,forceResidual:sub(appliedForce,check.requestedForce),momentResidual:appliedMoment,drillingMomentRedistributed:missing,method:'consistent physical triangle traction, tangent offset moments, residual drilling force couple'};
+ return {...check,nodal:rows.map(({id,force,m1,m2})=>({id,force,m1,m2})),appliedForce,appliedMoment,forceResidual:sub(appliedForce,check.requestedForce),momentResidual:appliedMoment,drillingMomentRedistributed:missing,method:'linear consistent physical triangle traction and offset moments; residual drilling force couple'};
 }
 export function transferWallPressure(bundle,records,loads,sideFor){
  const nodes=new Map(bundle.nodes.map(([id,...p])=>[String(id),p])),props=new Map(bundle.nodeProperties.map(p=>[String(p.nodeId),p])),modelNodes=new Map(records.nodes.map(n=>[n.nodeId,n])),elements=new Map(records.elements.map(e=>[e.elementId,e]));

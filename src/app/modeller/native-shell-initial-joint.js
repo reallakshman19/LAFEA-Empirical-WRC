@@ -1,6 +1,8 @@
+import {hostJointTraces} from './native-shell-interior-trace.js';
 /** First-mesh native joint discovery is explicit body-pair intent, not a weld assignment. */
 export function initialNativeJointJob(job,bodyIds,host,attachment,settings){
- const {segments,witnessSamples,toleranceMm,maxOffsetMm}=settings;
+ const {segments,witnessSamples,toleranceMm,maxOffsetMm,hostTraceKind}=settings;
+ if(hostTraceKind!==undefined&&!['boundary','interior'].includes(hostTraceKind))throw Error('Select explicit host trace topology');
  if(host===attachment||!bodyIds.includes(host)||!bodyIds.includes(attachment))throw Error('Select two distinct current native CAD bodies');
  if(!Number.isSafeInteger(segments)||segments<3||!Number.isSafeInteger(witnessSamples)||witnessSamples<3||![toleranceMm,maxOffsetMm].every(v=>Number.isFinite(v)&&v>0))throw Error('Explicit native segment/sample counts, CAD tolerance and maximum offset required');
  const next={...job,settings:{...job.settings,jointTraces:{...job.settings.jointTraces}}};
@@ -8,7 +10,7 @@ export function initialNativeJointJob(job,bodyIds,host,attachment,settings){
  for(const id of [host,attachment]){
   const old=next.settings.jointTraces[id]??[];
   if(old.some(r=>r.jointId===jointId))throw Error('Duplicate native body pair');
-  next.settings.jointTraces[id]=[...old,{jointId,loopId:null,selection:'native-pair',segments,witnessSamples,toleranceMm,maxOffsetMm}];
+  next.settings.jointTraces[id]=[...old,{jointId,loopId:null,selection:'native-pair',segments,witnessSamples,toleranceMm,maxOffsetMm,...(hostTraceKind==='interior'&&id===host?{traceTopology:'interior',attachmentBodyId:attachment}:{})}];
  }
  return next;
 }
@@ -55,14 +57,14 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   if(!o?.review.results[0].bound)continue;
   for(const tr of b.nativeJointTraces??[]){
    if(tr.state!=='native-trace-meshed'||!tr.commonStationPlan||tr.selection!=='native-pair')continue;
-   const loops=o.loops.filter(l=>cycleMatches(tr,l,b,tolerance));
+   const loops=hostJointTraces(o).filter(l=>(l.kind??'boundary')===(tr.traceTopology??'boundary')&&cycleMatches(tr,l,b,tolerance));
    if(loops.length!==1)continue;
    const list=groups.get(tr.jointId)??[];
    const stationById=new Map(tr.stations.map(p=>[p[0],p]));
    const stations=tr.nodeIds.map(id=>stationById.get(id));
    if(tr.requestedSegments!==undefined&&tr.requestedSegments!==stations.length)continue;
    if(tr.actualSegments!==undefined&&tr.actualSegments!==stations.length)continue;
-   list.push({bodyId:b.bodyId,loopId:loops[0].id,trace:tr,stations,sourceBinding:b.sourceBinding,sourceRevision:b.sourceRevision});groups.set(tr.jointId,list);
+   list.push({bodyId:b.bodyId,loopId:loops[0].id,kind:loops[0].kind??'boundary',attachmentBodyId:loops[0].attachmentBodyId,trace:tr,stations,sourceBinding:b.sourceBinding,sourceRevision:b.sourceRevision});groups.set(tr.jointId,list);
   }
  }
  return [...groups].flatMap(([id,rows])=>{
@@ -72,8 +74,9 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   const a=rows.find(r=>r.bodyId===pair[0]),b=rows.find(r=>r.bodyId===pair[1]);
   if(a.trace.nodeIds.length!==b.trace.nodeIds.length||a.trace.maxOffsetMm!==b.trace.maxOffsetMm)return [];
   if(typeof a.sourceBinding!=='string'||!a.sourceBinding||a.sourceBinding!==b.sourceBinding||a.sourceRevision!==b.sourceRevision)return [];
+  if(b.kind!=='boundary'||(a.kind==='interior'&&a.attachmentBodyId!==b.bodyId))return [];
   const correspondence=returnedStationPair(a.stations,b.stations,a.trace.maxOffsetMm);
   if(!correspondence)return [];
-  return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
+  return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,hostTraceKind:a.kind,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
  });
 }

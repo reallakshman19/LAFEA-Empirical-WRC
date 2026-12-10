@@ -7,6 +7,7 @@ import tempfile
 import gmsh
 from native_solid_mesh import load_step, connectivity
 from shell_wall_properties import normal_properties
+from native_host_imprint import attachment_axis, imprint_host
 from shell_return_variants import density_variants, variant_rows, write_shell_return_batches
 from native_joint_trace import native_candidate_cycles, identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
@@ -19,15 +20,40 @@ def load_midwall(midwall,temp):
     gmsh.model.occ.synchronize()
     return gmsh.model.getEntities(2)
 
-def native_trace_preflight(packet,requests,temp):
+def prepare_midwall(body,packet,requests,temp,area_tolerance):
+    surfaces=load_midwall(body["midwall"],temp)
+    effective=[dict(r) for r in requests]
+    interior=[r for r in effective if r.get("traceTopology")=="interior"]
+    if not interior:
+        return surfaces,effective
+    try:
+        by_id={b["id"]:b for b in packet["bodies"]}
+        for req in interior:
+            target=req.get("attachmentBodyId")
+            if target==body["id"] or target not in by_id or by_id[target].get("midwall",{}).get("state")!="exported":
+                raise ValueError("Current straight annular attachment reference required")
+            axis=attachment_axis(by_id[target]["midwall"],req.get("maxOffsetMm"))
+            surfaces=imprint_host(gmsh,surfaces,axis,area_tolerance)
+            req["imprintAxis"]=axis
+    except Exception as exc:
+        # Ordinary native shell meshing remains available; never remove host
+        # material or substitute an exterior loop for a failed imprint.
+        surfaces=load_midwall(body["midwall"],temp)
+        for req in interior:
+            req.pop("imprintAxis",None)
+            req["imprintError"]=str(exc)
+        print("Native interior imprint unresolved: "+str(exc),flush=True)
+    return surfaces,effective
+
+def native_trace_preflight(packet,requests,temp,area_tolerance):
     metrics={}
     for body in packet["bodies"]:
         reqs=requests.get(body["id"],[])
         if not reqs or body.get("midwall",{}).get("state")!="exported":
             continue
         try:
-            surfaces=load_midwall(body["midwall"],temp)
-            for req in reqs:
+            surfaces,effective=prepare_midwall(body,packet,reqs,temp,area_tolerance)
+            for req in effective:
                 try:
                     metrics[(body["id"],req.get("jointId"))]=native_candidate_cycles(surfaces,req) if req.get("selection")=="native-pair" else identify_chain(surfaces,req)
                 except Exception as exc:
@@ -75,7 +101,7 @@ def main():
     try:
         gmsh.option.setNumber("General.Terminal",0)
         with tempfile.TemporaryDirectory() as td:
-            plans=native_trace_preflight(packet,joint_traces,td) if joint_traces else {}
+            plans=native_trace_preflight(packet,joint_traces,td,a.area_relative_tolerance) if joint_traces else {}
             for i,b in enumerate(packet["bodies"]):
                 m=b.get("midwall",{})
                 if m.get("state")!="exported":
@@ -84,14 +110,14 @@ def main():
                 for j,size in enumerate([overrides[b["id"]]] if b["id"] in overrides else a.sizes):
                     row={"bodyId":b["id"],"densityIndex":None if b["id"] in overrides else j,"meshSizeMm":size,"thicknessMm":m["thicknessMm"]}
                     try:
-                        surfaces=load_midwall(m,td)
+                        surfaces,effective=prepare_midwall(b,packet,joint_traces.get(b['id'],[]),td,a.area_relative_tolerance)
                         cad_area=sum(gmsh.model.occ.getMass(2,t) for _,t in surfaces)
                         if abs(cad_area-m["areaMm2"])>m["areaMm2"]*a.area_relative_tolerance:
                             raise ValueError("Native midpoint CAD area differs")
                         gmsh.option.setNumber("Mesh.MeshSizeMin",size)
                         gmsh.option.setNumber("Mesh.MeshSizeMax",size)
                         gmsh.option.setNumber("Mesh.ElementOrder",1)
-                        trace_evidence=prescribe_native_traces(surfaces,joint_traces.get(b["id"],[]),{joint:plan for (body,joint),plan in plans.items() if body==b["id"]})
+                        trace_evidence=prescribe_native_traces(surfaces,effective,{joint:plan for (body,joint),plan in plans.items() if body==b["id"]})
                         if any(r["state"]=="prescribed" for r in trace_evidence):
                             gmsh.model.mesh.generate(1)
                             place_native_stations(trace_evidence)
@@ -100,6 +126,9 @@ def main():
                         tags,flat,_=gmsh.model.mesh.getNodes()
                         nodes={int(t):[float(x) for x in flat[3*k:3*k+3]] for k,t in enumerate(tags)}
                         tris=[r for _,t in surfaces for r in connectivity(2,t,2,3)]
+                        # Only retained host/attachment shell facets own analysis nodes.
+                        used={tag for ids in tris for tag in ids}
+                        nodes={tag:point for tag,point in nodes.items() if tag in used}
                         area=0
                         for ids in tris:
                             x,y,z=[nodes[k] for k in ids]
