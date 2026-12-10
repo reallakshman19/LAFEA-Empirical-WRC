@@ -42,7 +42,7 @@ function recipe(op,p,inputs){
   }
   if(op==='place-on-surface'){
     const frame=surfaceFrame(inputs[1],p);
-    params={origin:frame.origin,...frameRotation(frame)};
+    params={origin:frame.origin,...frameRotation(frame),hostAzimuth:p.azimuth};
     volume=inputs[0].volume;
   }else if(op==='trim-exterior'){
     if(!isSurfaceHost(inputs[1]))throw new Error('Exterior trim requires a native shell host');

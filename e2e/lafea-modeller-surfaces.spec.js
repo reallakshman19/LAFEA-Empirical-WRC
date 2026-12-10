@@ -60,12 +60,13 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
   const external=interfaces.get('elbow-weld'),nozzle=interfaces.get('pipe-weld');
   expect(external.state).toBe('footprint');
   expect(nozzle.state).toBe('candidate');
-  for(const connection of [external,nozzle]){
-    // Projected annulus and circumference provide conservative curvature bounds.
-    expect(connection.area).toBeGreaterThanOrEqual(Math.PI*(10**2-8**2)-0.01);
-    expect(connection.area).toBeLessThan(Math.PI*(10**2-8**2)*1.05);
-    expect(connection.traceLength).toBeGreaterThanOrEqual(2*Math.PI*10-0.01);
-    expect(connection.traceLength).toBeLessThan(2*Math.PI*10*1.05);
+  for(const [id,connection] of [['elbow-weld',external],['pipe-weld',nozzle]]){
+    // Keep original physical bounds; add identity and raw values to failure output.
+    console.log(id+' area='+connection.area+' trace='+connection.traceLength+' faces='+connection.faceCount);
+    expect(connection.area,id+' full annular footprint').toBeGreaterThanOrEqual(Math.PI*(10**2-8**2)-0.01);
+    expect(connection.area,id+' footprint upper bound').toBeLessThan(Math.PI*(10**2-8**2)*1.05);
+    expect(connection.traceLength,id+' complete outer trace').toBeGreaterThanOrEqual(2*Math.PI*10-0.01);
+    expect(connection.traceLength,id+' trace upper bound').toBeLessThan(2*Math.PI*10*1.05);
     expect(connection.structuralConnectivity).toBe('not-verified');
   }
   for(const o of result.openings){
@@ -143,6 +144,11 @@ test('place and trim a trunnion through the native property editor',async ({page
   await page.getByRole('button',{name:'Apply feature'}).click();
   const weld=page.locator('[data-region="weld"]');
   await expect(weld).toHaveAttribute('data-state','footprint',{timeout:60000});
-  expect(Number(await weld.getAttribute('data-trace-length'))).toBeGreaterThan(2*Math.PI*10-0.01);
+  const footprint=Number(await weld.getAttribute('data-area')),trace=Number(await weld.getAttribute('data-trace-length'));
+  console.log('resized extrados footprint='+footprint+' trace='+trace);
+  expect(footprint).toBeGreaterThanOrEqual(Math.PI*(10**2-8**2)-0.01);
+  expect(footprint).toBeLessThan(Math.PI*(10**2-8**2)*1.05);
+  expect(trace).toBeGreaterThan(2*Math.PI*10-0.01);
+  expect(trace).toBeLessThan(2*Math.PI*10*1.05);
   await expect(weld).toContainText('structural coupling not verified');
 });

@@ -28,6 +28,15 @@ export function elbowClockPosition(azimuth){
 export function isElbowSurfaceHost(host){
   return host?.kind==='annular-sweep'&&host.path?.kind==='arc-path';
 }
+/** A periodic section seam is a representation choice, not a physical dimension.
+ * Put it opposite the attachment azimuth; rotate about -Y in the XZ section.
+ */
+export function bendSectionSeamRotation(centerRadius,startPoint,attachmentAzimuth){
+  if(!Number.isFinite(centerRadius)||!Array.isArray(startPoint)||startPoint.length!==3||!startPoint.every(Number.isFinite)||!Number.isFinite(attachmentAzimuth))throw Error('Invalid bend seam input');
+  const start=Math.atan2(startPoint[2],startPoint[0]-centerRadius)*180/Math.PI;
+  const target=attachmentAzimuth+180;
+  return ((target-start+180)%360+360)%360-180;
+}
 export function surfaceFrame(host,p){
   if(!isSurfaceHost(host))throw new Error('Select a native annular sweep or spherical shell as host');
   const {station,azimuth,offset,inclination,roll}=p;

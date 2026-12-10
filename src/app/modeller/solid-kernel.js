@@ -16,7 +16,10 @@ export function constructRecipe(value,dependencies){
       return moved.translate(p.origin);
     }
     case 'trim-exterior': {
-      const host=dependencies[1].value, envelope=hostEnvelope(host,outerRadius(host));
+      const host=dependencies[1].value;
+      const placed=dependencies[0].value;
+      const azimuth=placed.op==='place-on-surface'?placed.params.hostAzimuth:undefined;
+      const envelope=hostEnvelope(host,outerRadius(host),azimuth);
       try{return a.cut(envelope);}finally{envelope.delete();}
     }
     case 'union': return a.fuse(b);

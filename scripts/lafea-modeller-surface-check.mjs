@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {surfaceFrame,frameRotation,transformPoint,frameHandedness,elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from '../src/app/modeller/surface-frame.js';
+import {surfaceFrame,frameRotation,transformPoint,frameHandedness,elbowClockPositions,elbowClockPosition,isElbowSurfaceHost,bendSectionSeamRotation} from '../src/app/modeller/surface-frame.js';
 import {solidOperations,visibleBodies} from '../src/app/modeller/solid-operations.js';
 const pipe={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'line-path',length:500}};
 const elbow={kind:'annular-sweep',section:{outer:100,inner:90},path:{kind:'arc-path',radius:300,angle:90}};
@@ -82,3 +82,23 @@ for(const radius of [250,300,350,600])for(const station of [0.2,0.5,0.8]){
 }
 assert.equal(extradosCases,36);
 console.log('Extrados: 36 radial placement reference cases passed');
+
+/** Native circle seam rotation independently checked by vector dot product.
+ * Seam moves opposite chosen physical attachment; it does not move section centre/radius.
+ */
+let seamCases=0;
+for(const major of [250,300,600])for(const startAngle of [0,90,180,270,37])for(const attachment of [-360,0,90,180,270,397]){
+  const q=startAngle*Math.PI/180;
+  const start=[major+100*Math.cos(q),0,100*Math.sin(q)];
+  const turn=bendSectionSeamRotation(major,start,attachment);
+  assert.ok(turn>=-180&&turn<180,'Expected canonical rotation range');
+  const r=(startAngle+turn)*Math.PI/180,a=attachment*Math.PI/180;
+  near(Math.cos(r)*Math.cos(a)+Math.sin(r)*Math.sin(a),-1);
+  const placed=solidOperations['place-on-surface']({...p,azimuth:attachment},[body,elbow]);
+  assert.equal(placed.params.hostAzimuth,attachment);
+  seamCases++;
+}
+assert.equal(seamCases,90);
+assert.throws(()=>bendSectionSeamRotation(300,[400,0,NaN],0),/Invalid/);
+assert.throws(()=>bendSectionSeamRotation(300,[400,0,0],NaN),/Invalid/);
+console.log('Periodic bend section: 90 seam orientation cases passed');

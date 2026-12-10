@@ -130,6 +130,71 @@ export const FALSIFIERS=[
       "replace": "host.path?.kind==='arc-path'||host.path?.kind==='line-path'"
     }
   ]
+},
+{
+  "name": "Critical: put periodic seam on attachment rather than opposite",
+  "covers": [
+    "LS02C2-S1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "const target=attachmentAzimuth+180;",
+      "replace": "const target=attachmentAzimuth;"
+    }
+  ]
+},
+{
+  "name": "Critical: omit major radius in section coordinates",
+  "covers": [
+    "LS02C2-S2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "startPoint[0]-centerRadius",
+      "replace": "startPoint[0]"
+    }
+  ]
+},
+{
+  "name": "Critical: reverse section azimuth sense",
+  "covers": [
+    "LS02C2-S3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "Math.atan2(startPoint[2],",
+      "replace": "Math.atan2(-startPoint[2],"
+    }
+  ]
+},
+{
+  "name": "General: lose selected placement angle in kernel recipe",
+  "covers": [
+    "LS02C2-S4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/solid-operations.js",
+      "find": "hostAzimuth:p.azimuth",
+      "replace": "hostAzimuth:0"
+    }
+  ]
+},
+{
+  "name": "General: fail to normalize periodic section rotation",
+  "covers": [
+    "LS02C2-S5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/surface-frame.js",
+      "find": "((target-start+180)%360+360)%360-180",
+      "replace": "target-start"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);
