@@ -1,9 +1,11 @@
 import {buildAssembly} from './assembly-recipes.js';
+import {isSolid} from './solid-operations.js';
+import {isSurfaceHost} from './surface-frame.js';
 export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   const kind=document.createElement('select'),body=document.createElement('select'),inputs=document.createElement('div'),run=document.createElement('button'),out=document.createElement('p');
   kind.setAttribute('aria-label','Assembly configuration');body.setAttribute('aria-label','Assembly host');
   kind.add(new Option('Select assembly',''));
-  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug']])kind.add(new Option(label,value));
+  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['custom-external','Custom external attachment']])kind.add(new Option(label,value));
   const controls=new Map();
   function field(name,label,type='number',choices=[]){
     const wrapper=document.createElement('label'),node=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');
@@ -14,14 +16,18 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   }
   function refreshHosts(){
     const prior=body.value,values=getValues();body.replaceChildren(new Option('Select native host',''));
-    for(const [id,value] of values)if(value.kind==='sphere-shell'||value.kind==='annular-sweep')body.add(new Option(id,id));
+    for(const [id,value] of values)if(kind.value==='custom-external'?isSurfaceHost(value):value.kind==='sphere-shell'||value.kind==='annular-sweep')body.add(new Option(id,id));
     body.value=prior;
+    const source=controls.get('source')?.node;
+    if(source){const previous=source.value;source.replaceChildren(new Option('Select existing solid',''));for(const [id,value] of values)if(isSolid(value)&&id!==body.value)source.add(new Option(id,id));source.value=previous;}
   }
   function rebuild(){
     controls.clear();inputs.replaceChildren();if(!kind.value)return;
     field('prefix','Assembly feature prefix','text');
     field('station','Assembly host station (0–1)');field('azimuth','Assembly azimuth (degrees; extrados = 0)');field('offset','Assembly overlap offset (mm)');field('inclination','Assembly inclination (degrees)');field('roll','Assembly roll (degrees)');
-    if(kind.value==='shell-lug'){
+    if(kind.value==='custom-external'){
+      field('source','Custom attachment source body','select');
+    }else if(kind.value==='shell-lug'){
       field('points','Lug outline XY coordinates (JSON, mm)','textarea');field('plateThickness','Lug plate thickness (mm)');
       const hole=field('hole','Lifting hole','select',['yes','no']);
       const hx=field('holeX','Hole centre X (mm)'),hy=field('holeY','Hole centre Y (mm)'),hr=field('holeRadius','Hole radius (mm)');
@@ -34,8 +40,9 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
       const pr=field('padOuterRadius','Pad outer radius (mm)'),pt=field('padThickness','Radial pad thickness (mm)');
       const sync=()=>{pr.parentElement.hidden=pt.parentElement.hidden=pad.value!=='yes';};pad.addEventListener('change',sync);sync();
     }
+    refreshHosts();
   }
-  kind.addEventListener('change',rebuild);body.addEventListener('focus',refreshHosts);
+  kind.addEventListener('change',rebuild);body.addEventListener('focus',refreshHosts);body.addEventListener('change',refreshHosts);
   run.type='button';run.textContent='Create editable assembly';out.setAttribute('role','status');
   run.addEventListener('click',()=>{try{
     const spec={kind:kind.value,host:body.value};for(const [name,{node,type}] of controls)spec[name]=type==='number'?(node.value===''?null:Number(node.value)):node.value;

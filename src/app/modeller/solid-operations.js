@@ -6,7 +6,8 @@ import {workplane,sectorProfile} from './workplane.js';
 import {solvePolygonDimensions} from './dimensional-profile.js';
 import {boxFaceFrame} from './box-face-frame.js';
 import {roundedRectangle} from './rounded-profile.js';
-const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude','dimensioned-extrude','rounded-rectangle-extrude'];
+import {curvedProfile} from './curved-profile.js';
+const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude','dimensioned-extrude','rounded-rectangle-extrude','curved-profile-extrude'];
 const transforms=['translate','rotate','place-in-frame'];
 const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior','curved-pad','place-on-box-face'];
 export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head',...primitives,...transforms,...booleans]);
@@ -50,6 +51,8 @@ function recipe(op,p,inputs){
   }else if(op==='polygon-revolve'){
     const profile=revolutionProfile(polygonProfile(p.points),p.angle);
     params={points:profile.points,angle:profile.angle};volume=profile.volume;
+  }else if(op==='curved-profile-extrude'){
+    const r=curvedProfile(p.segments,p.depth);params={segments:r.segments,depth:r.depth};volume=r.volume;
   }else if(op==='rounded-rectangle-extrude'){
     const r=roundedRectangle(p);params={segments:r.segments,depth:r.depth};volume=r.volume;
   }else if(op==='sector-extrude'){

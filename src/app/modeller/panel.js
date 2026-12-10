@@ -6,6 +6,9 @@ import { mountViewport } from './viewport.js';
 import {currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
+import {mountCurvedProfileEditor} from './curved-profile-editor.js';
+import {featureIndex,filterFeatures,featureConnections} from './feature-navigation.js';
+import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
 import {planarFrame} from './planar-face-frame.js';
@@ -63,7 +66,14 @@ function showFace(pick){
 }
 const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
-let regionRequests=[];
+let regionRequests=[],regionEvidence=null;
+function renderConnections(){
+  const host=q('#connection-status');host.replaceChildren();
+  for(const c of interfaceEvidence(history.current(),currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature))){
+    const row=document.createElement('p');row.dataset.connection=c.id;row.dataset.wall=c.hostWall;
+    row.textContent=c.id+': '+c.intent+' · '+c.hostWall+' · contact '+(c.contact?.state??'pending')+' · bore '+c.bore.map(b=>b.id+': '+b.state).join(', ')+' · pads '+c.pads.map(p=>p.id+': '+p.state).join(', ')+' · structural coupling not verified. '+c.warnings.join(' · ');host.append(row);
+  }
+}
 function renderRegions(resolved=[]){
   const map=new Map(resolved);regionStatus.replaceChildren();
   for(const request of regionRequests){
@@ -94,7 +104,7 @@ const kernel=createKernelClient(result=>{
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
   currentExact=exact;
-  renderRegions(result.regions);
+  regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
@@ -107,11 +117,11 @@ const kernel=createKernelClient(result=>{
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
-},message=>{renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
+},message=>{regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(){
   kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   kernelVolumes.replaceChildren();
-  renderRegions();
+  regionEvidence=null;renderRegions();renderConnections();
   const solids=plan;
   if(!solids.length){kernel.restart();kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';return;}
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';return;}
@@ -183,6 +193,7 @@ function rebuildFields(feature) {
   }
   if(opBox.value==='place-on-surface')bindElbowClock();
   if(['polygon-extrude','polygon-revolve','dimensioned-extrude'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
+  if(opBox.value==='curved-profile-extrude')mountCurvedProfileEditor(fieldsBox,form.elements.namedItem('segments'));
 }
 function select(id,pick=null) {
   const feature = history.current().features.find(f=>f.id===id);
@@ -200,7 +211,7 @@ function select(id,pick=null) {
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
   viewport?.select(selection,selectedFace);
-  showEdges(true);
+  showEdges(true);renderRelations();
 }
 let screenEpoch=0;
 function renderWrcScreens(screens){
@@ -224,7 +235,28 @@ function renderWrcScreens(screens){
     });
   }
 }
-let assemblyEditor;
+let assemblyEditor,navigationIndex=featureIndex([]);
+const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
+function renderFeatureTree(){
+  const all=history.current().features,matched=filterFeatures(all,featureSearch.value,labels);
+  tree.replaceChildren();featureCount.textContent=matched.length+' / '+all.length+' features';
+  for(const feature of matched){
+    const button=document.createElement('button');button.type='button';button.dataset.feature=feature.id;
+    button.textContent=feature.id+' — '+(labels[feature.op]??feature.op);
+    button.setAttribute('aria-pressed',String(feature.id===selection));
+    button.addEventListener('click',()=>select(feature.id));
+    button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});tree.append(button);
+  }
+}
+function renderRelations(){
+  relations.replaceChildren();const c=featureConnections(navigationIndex,selection);if(!c)return;
+  for(const [label,ids] of [['Input',c.inputs],['Used by',c.usedBy]]){
+    const title=document.createElement('strong');title.textContent=label+' ('+ids.length+')';relations.append(title);
+    for(const id of ids){const button=document.createElement('button');button.type='button';button.textContent=label+': '+id;
+      button.addEventListener('click',()=>{featureSearch.value='';renderFeatureTree();select(id);});relations.append(button);}
+  }
+}
+featureSearch.addEventListener('input',renderFeatureTree);
 function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
@@ -233,17 +265,8 @@ function update(message = '') {
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
-  if(changedGeometry)currentExact=new Map();
-  tree.replaceChildren();
-  for (const feature of documentModel.features) {
-    const button = document.createElement('button');
-    button.type = 'button'; button.dataset.feature = feature.id;
-    button.textContent = feature.id+' — '+(labels[feature.op] ?? feature.op);
-    button.setAttribute('aria-pressed',String(feature.id===selection));
-    button.addEventListener('click',()=>select(feature.id));
-    button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});
-    tree.append(button);
-  }
+  if(changedGeometry){currentExact=new Map();regionEvidence=null;}
+  navigationIndex=featureIndex(documentModel.features);renderFeatureTree();
   summary.replaceChildren();
   for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
   for(const [id,value] of currentAnalytic)if(value.kind==='profile-check'){
@@ -277,7 +300,7 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  select(selection);
+  select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
@@ -349,7 +372,7 @@ limit.addEventListener('change',()=>action(()=>{
   update('History capacity changed; previous undo history cleared');
 }));
 q('#export-engineering').addEventListener('click',()=>action(()=>{
-  const model=history.current(),snapshot=engineeringSnapshot(model,engine.evaluate(model).values);
+  const model=history.current(),snapshot=engineeringSnapshot(model,engine.evaluate(model).values,currentRegionEvidence(regionEvidence,kernelSignature));
   const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='local-stress-engineering.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }));

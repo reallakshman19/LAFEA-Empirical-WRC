@@ -1,6 +1,8 @@
 import {padSpec} from './pad-geometry.js';
+import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
+  if(spec.kind==='custom-external')return customExternalAssembly(spec,features,values);
   const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
