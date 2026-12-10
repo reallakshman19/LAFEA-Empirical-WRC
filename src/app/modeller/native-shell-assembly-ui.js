@@ -1,3 +1,4 @@
+import {initialNativeJointJob,nativeReturnedJointCandidates} from './native-shell-initial-joint.js';
 import {buildShellMesherJob,unpackShellReturns} from './native-shell-mesher-job.js';
 import {nativeJointMeshSettings} from './native-joint-mesh-settings.js';
 import {mountAssemblyBodyEditor} from './native-shell-body-editor.js';
@@ -8,7 +9,7 @@ const download=(name,data)=>{const url=URL.createObjectURL(new Blob([JSON.string
 export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapshot,onOverlay,prepareShellJob}){
  const q=id=>root.querySelector('#assembly-'+id),status=q('status');
  let workspace={schema:ASSEMBLY_WORKSPACE,bodies:[],joints:[],cases:[]},observed=[],worker=null,epoch=0,source=null,proposed=null;
- let bodyEditor=null,resultRows=[],resultSignature=null,interfaceRows=[];
+ let bodyEditor=null,resultRows=[],resultSignature=null,interfaceRows=[],nativeCandidates=[];
  const stop=()=>{epoch++;worker?.terminate();worker=null;};
  const show=s=>{status.textContent=s;};
  const select=(el,items,placeholder)=>{const old=el.value;el.replaceChildren(new Option(placeholder,''),...items.map(([id,label])=>new Option(label,id)));if(items.some(([id])=>id===old))el.value=old;};
@@ -27,6 +28,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   select(q('remove-joint'),workspace.joints.map((j,i)=>[String(i),j.aBody+'/'+j.aLoop+' ↔ '+j.bBody+'/'+j.bLoop]),'Select joint');
   q('summary').textContent=workspace.bodies.map(e=>e.bundle.bodyId+' · '+(bodyObs(e.bundle.bodyId)?.review.results[0].bound?'current audited':'not yet audited')).join('\n')+'\n'+workspace.joints.length+' joints · '+workspace.cases.length+' cases';
   q('case-json').value=JSON.stringify(workspace.cases,null,2);bodyEditor?.refresh();
+  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+c.stationCount+' stations']),'Select returned native candidate');
   select(q('result-case'),resultRows.map(r=>[r.caseId,r.caseId]),'Select result case');resultBodies();
  }
  function resultBodies(){const row=resultRows.find(r=>r.caseId===q('result-case').value);select(q('result-body'),(row?.bodies??[]).map(b=>[b.bodyId,b.bodyId+' · '+b.maximum.stress.toPrecision(5)+' MPa']),'Select result body');const c=interfaceRows.find(x=>x.loadCaseId===q('result-case').value);select(q('result-joint'),(c?.interfaceResultants??[]).map(j=>[j.jointId,j.jointId]),'Select joint result');q('result-joint-summary').textContent='';}
@@ -96,6 +98,18 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   const nativeTraceSettings={segments:number(q('native-segments')),witnessSamples:number(q('native-samples')),toleranceMm:number(q('native-tol'))};
   const settings=nativeJointMeshSettings(workspace,observed,Number(index),nativeTraceSettings);workspace.joints[Number(index)].nativeTraceSettings=nativeTraceSettings;
   download('native-shell-mesh-settings.json',settings);show('Native trace settings saved to joint and exported for native_midwall_mesh.py --workspace-settings. Check actual returned curve evidence and pairing.');
+ });
+ q('load-native-bodies').onclick=action(()=>{const ids=getSnapshot(getDocument()).geometry.map(g=>[g.id,g.id+' · '+g.operation]);select(q('initial-host'),ids,'Select native host');select(q('initial-attachment'),ids,'Select native attachment');});
+ q('initial-native-job').onclick=action(()=>{
+  if(workspace.bodies.length)throw Error('Use existing assembly mesher job for imported bodies; first mesh requires an empty assembly');
+  const ids=getSnapshot(getDocument()).geometry.map(g=>g.id),a=q('initial-host').value,b=q('initial-attachment').value;
+  const job=buildShellMesherJob(workspace,observed,getDocument(),number(q('job-size')),number(q('job-area-tol')));
+  const next=initialNativeJointJob(job,ids,a,b,{segments:number(q('native-segments')),witnessSamples:number(q('native-samples')),toleranceMm:number(q('native-tol')),maxOffsetMm:number(q('initial-offset'))});
+  prepareShellJob(next,[a,b]);show('Preparing first native pair; candidate boundary selection remains geometric, not a weld assignment.');
+ });
+ q('use-native-candidate').onclick=action(()=>{
+  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));const c=nativeCandidates.find(c=>c.id===q('native-returned-candidate').value);if(!c)throw Error('Inspect current native meshes and enter correspondence tolerance');
+  q('a-body').value=c.aBody;q('b-body').value=c.bBody;loops('a');loops('b');q('a-loop').value=c.aLoop;q('b-loop').value=c.bLoop;q('offset').value=c.maxOffsetMm;show('Candidate loops selected; assign both weld/free roles and confirm explicit joint and director tolerance.');
  });
  q('native-job').onclick=action(()=>{
   if(workspace.bodies.length&&source!==getDocument())throw Error('Inspect current assembly before combining native mesh settings');
