@@ -15,7 +15,7 @@ export function resolveBoundaryIntent(loops,assignments){
   const loop=ids.get(a.loopId);
   if(!loop||seen.has(a.loopId))throw Error('Foreign or duplicate boundary assignment');
   if(!boundaryRoles.includes(a.role)||!boundaryConditions.includes(a.condition))throw Error('Unknown boundary role or condition');
-  if(a.condition==='wrench'&&a.role!=='free-end'&&a.role!=='other')throw Error('Wrench requires explicit free-end or other load boundary');
+  if(a.condition==='wrench'&&!['free-end','remote-cut','other'].includes(a.role))throw Error('Wrench requires explicit free-end, remote-cut or other load boundary');
   seen.add(a.loopId);result.push({...a,nodeIds:[...loop.nodeIds]});
  }
  return [...result,...loops.filter(l=>!seen.has(l.id)).map(l=>({loopId:l.id,role:'unassigned',condition:'unassigned',nodeIds:[...l.nodeIds]}))];

@@ -51,9 +51,9 @@ export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
   const forceResidual=plus(load.appliedForce,totals.force),momentResidual=plus(load.appliedMomentAboutOrigin,totals.moment);
   const recovered=elements.map(e=>recoverElement(e,assembly,displacement,load));
   const strainEnergy=recovered.reduce((s,e)=>s+e.totalStrainEnergy,0),externalWork=.5*dot(q,f);
-  let maximum=null;
-  for(const e of recovered)for(const p of e.integrationPoints)for(const s of p.surfaces)if(!maximum||s.vonMises>maximum.vonMises)maximum={elementId:e.elementId,point:p.integrationPointId,surface:s.surface,vonMises:s.vonMises};
-  return {loadCaseId:loadCase.loadCaseId,schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
+  let maximum=null;const byMaterial=new Map(),materialByElement=new Map(model.elements.map(e=>[e.elementId,e.materialId]));
+  for(const e of recovered)for(const p of e.integrationPoints)for(const s of p.surfaces){const peak={elementId:e.elementId,point:p.integrationPointId,surface:s.surface,vonMises:s.vonMises},id=materialByElement.get(e.elementId);if(!maximum||s.vonMises>maximum.vonMises)maximum=peak;if(!byMaterial.has(id)||s.vonMises>byMaterial.get(id).vonMises)byMaterial.set(id,peak);}
+  return {loadCaseId:loadCase.loadCaseId,schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,materialPeaks:[...byMaterial].map(([materialId,peak])=>({materialId,...peak})),strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
     appliedForce:load.appliedForce,appliedMomentAboutOrigin:load.appliedMomentAboutOrigin,solver:factor.evidence,
     limitations:['Ideal rigid offset joint, not resolved weld bead stress','Explicit pressure and end thrust only; no inferred loads','Fixed declared cut; domain and mesh sensitivity not established','Thin shell only; no code acceptance'],pressureApplied:loadCase.pressureLoads.some(p=>p.pressure>0)};
   });

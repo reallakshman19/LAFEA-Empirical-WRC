@@ -1,9 +1,12 @@
+import {proposeCommonShellTrace} from './common-shell-refinement.js';
 import {inspectShellAssembly,buildNativeShellAssembly} from './native-shell-assembly.js';
 import {solveOffsetShellCases} from './physical-shell-solve.js';
 import {calculateLocalShell} from '../../core/local-shell/calculate.js';
 self.onmessage=({data})=>{
  try{
-  const {workspace,current,tolerances,action}=data,observed=inspectShellAssembly(workspace,current,tolerances);
+  const {workspace,current,tolerances,action}=data;
+  if(action==='refine'){self.postMessage({refinement:proposeCommonShellTrace(workspace,current,tolerances,data.settings)});return;}
+  const observed=inspectShellAssembly(workspace,current,tolerances);
   if(action==='inspect'){self.postMessage({observed});return;}
   const prepared=buildNativeShellAssembly(workspace,current,tolerances,observed);
   if(action==='prepare'){self.postMessage({prepared});return;}
