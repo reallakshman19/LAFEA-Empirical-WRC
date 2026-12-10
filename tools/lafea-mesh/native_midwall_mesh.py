@@ -13,11 +13,20 @@ def main():
     p.add_argument("packet",type=Path)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--sizes",type=float,nargs="+",required=True)
+    p.add_argument("--workspace-settings",type=Path,help="Explicit source-bound per-body shell mesh sizes")
     p.add_argument("--area-relative-tolerance",type=float,required=True)
     a=p.parse_args()
     if not all(math.isfinite(x) and x>0 for x in [*a.sizes,a.area_relative_tolerance]):
         p.error("Explicit positive mesh sizes and area tolerance required")
     packet=json.loads(a.packet.read_text())
+    overrides={}
+    if a.workspace_settings:
+        settings=json.loads(a.workspace_settings.read_text())
+        if settings.get("schema")!="native-shell-mesh-settings/1" or settings.get("sourceRevision")!=packet.get("revision") or settings.get("sourceBinding")!=packet.get("sourceBinding"):
+            p.error("Workspace mesh settings belong to a different CAD source")
+        overrides=settings.get("bodySizes",{})
+        if not isinstance(overrides,dict) or any(k not in {b["id"] for b in packet["bodies"]} or not isinstance(v,(int,float)) or not math.isfinite(v) or v<=0 for k,v in overrides.items()):
+            p.error("Invalid per-body mesh sizes")
     a.output.mkdir(parents=True,exist_ok=True)
     rows=[]
     gmsh.initialize()
@@ -29,7 +38,7 @@ def main():
                 if m.get("state")!="exported":
                     rows.append({"bodyId":b["id"],"state":"unresolved","reason":m.get("reason","No native midwall")})
                     continue
-                for j,size in enumerate(a.sizes):
+                for j,size in enumerate([overrides[b["id"]]] if b["id"] in overrides else a.sizes):
                     row={"bodyId":b["id"],"meshSizeMm":size,"thicknessMm":m["thicknessMm"]}
                     try:
                         gmsh.clear()
@@ -72,7 +81,8 @@ def main():
     finally:
         gmsh.finalize()
         (a.output/"manifest.json").write_text(json.dumps(rows,indent=2))
-    return 0 if sum(r["state"]=="meshed" for r in rows)==sum(b.get("midwall",{}).get("state")=="exported" for b in packet["bodies"])*len(a.sizes) else 1
+    expected=sum(1 if b["id"] in overrides else len(a.sizes) for b in packet["bodies"] if b.get("midwall",{}).get("state")=="exported")
+    return 0 if sum(r["state"]=="meshed" for r in rows)==expected else 1
 
 if __name__=="__main__":
     raise SystemExit(main())
