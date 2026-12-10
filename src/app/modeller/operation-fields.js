@@ -13,6 +13,9 @@ export const fields=Object.freeze({
   'solid-sphere':[['radius','Radius (mm)']],
   'polygon-extrude':[['points','Closed XY profile points (JSON, mm)','text'],['depth','Extrusion depth (mm)']],
   'polygon-revolve':[['points','Closed XY profile points (JSON, mm)','text'],['angle','Revolution angle (degrees)']],
+  'sector-extrude':[['radius','Sector radius (mm)'],['angle','Sector angle (degrees)'],['depth','Extrusion depth (mm)']],
+  'place-in-frame':[['ox','Plane origin X (mm)'],['oy','Plane origin Y (mm)'],['oz','Plane origin Z (mm)'],['ux','Plane X direction X'],['uy','Plane X direction Y'],['uz','Plane X direction Z'],['nx','Plane normal X'],['ny','Plane normal Y'],['nz','Plane normal Z']],
+  'curved-pad':[['bandThickness','Radial pad thickness (mm)']],
   translate:[['dx','X displacement (mm)'],['dy','Y displacement (mm)'],['dz','Z displacement (mm)']],
   rotate:[['ax','Axis X'],['ay','Axis Y'],['az','Axis Z'],['px','Pivot X (mm)'],['py','Pivot Y (mm)'],['pz','Pivot Z (mm)'],['angle','Angle (degrees)']],
   'place-on-surface':[['station','Host station (0–1)'],['azimuth','Azimuth (degrees)'],['offset','Normal offset (mm)'],['inclination','Inclination (degrees)'],['roll','Roll (degrees)']],
@@ -27,7 +30,7 @@ export const fields=Object.freeze({
 });
 export const labels=Object.freeze({
   annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell',
-  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
+  'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];
@@ -38,8 +41,8 @@ export function referenceFields(op){
   if(op==='engineering-assignment')return [['Engineering target',[...solidOperationNames,'engineering-region']]];
   if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
-  if(['translate','rotate'].includes(op))return [['Source body',solidOperationNames]];
-  if(['place-on-surface','trim-exterior'].includes(op))return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell']]];
+  if(['translate','rotate','place-in-frame'].includes(op))return [['Source body',solidOperationNames]];
+  if(['place-on-surface','trim-exterior','curved-pad'].includes(op))return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell']]];
   if(op==='trim')return [['Attachment body',solidOperationNames],['Host tool',solidOperationNames]];
   if(['union','subtract','intersect'].includes(op))return [['Target body',solidOperationNames],['Tool body',solidOperationNames]];
   return [];

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
+import {pickScreenEdge} from './screen-edge-pick.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 export function sweepMesh(value, segments) {
@@ -49,12 +50,12 @@ export function sweepMesh(value, segments) {
   return geometry;
 }
 
-export function mountViewport(host, onSelect) {
+export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
   host.append(renderer.domElement);
-  const camera = new THREE.PerspectiveCamera(45,1,0.1,10000);
+  let camera = new THREE.PerspectiveCamera(45,1,0.1,10000),orthoHalf=1;
   camera.up.set(0,0,1);
   camera.position.set(400,-400,300);
   const controls = new OrbitControls(camera,renderer.domElement);
@@ -70,7 +71,8 @@ export function mountViewport(host, onSelect) {
   const resize = () => {
     const width = Math.max(1,host.clientWidth), height = Math.max(1,host.clientHeight);
     renderer.setSize(width,height,false);
-    camera.aspect = width/height;
+    if(camera.isOrthographicCamera){camera.left=-orthoHalf*width/height;camera.right=orthoHalf*width/height;camera.top=orthoHalf;camera.bottom=-orthoHalf;}
+    else camera.aspect=width/height;
     camera.updateProjectionMatrix();
     render();
   };
@@ -90,6 +92,8 @@ export function mountViewport(host, onSelect) {
     if (!start || Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 4) return;
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
+    const edgeTolerance=edgeOptions();
+    if(edgeTolerance!==null){const edge=pickScreenEdge(entries,camera,ray,group.children,rect,event,edgeTolerance);if(edge)onSelect(edge.id,null,edge.pick);return;}
     const hit = ray.intersectObjects(group.children,true)[0];
     if (hit) {
       const {featureId,meshKey,faceGroups}=hit.object.userData;
@@ -128,8 +132,10 @@ export function mountViewport(host, onSelect) {
     if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     const radius = Math.max(size.length()/2,0.01);
-    const half = Math.min(camera.fov*Math.PI/360,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
+    const aspect=Math.max(1,host.clientWidth)/Math.max(1,host.clientHeight);
+    const half = Math.min(Math.PI/8,Math.atan(Math.tan(Math.PI/8)*aspect));
     const distance = radius/Math.sin(half)*1.15;
+    if(camera.isOrthographicCamera){orthoHalf=radius*1.15*Math.max(1,1/aspect);camera.zoom=1;camera.left=-orthoHalf*aspect;camera.right=orthoHalf*aspect;camera.top=orthoHalf;camera.bottom=-orthoHalf;}
     const direction = camera.position.clone().sub(controls.target).normalize();
     camera.position.copy(center).addScaledVector(direction,distance);
     camera.near = Math.max(radius/10000,0.00001);
@@ -180,6 +186,11 @@ export function mountViewport(host, onSelect) {
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,
+    projection(kind){
+      if((kind==='orthographic')===camera.isOrthographicCamera)return;
+      const next=kind==='orthographic'?new THREE.OrthographicCamera(-1,1,1,-1,.1,10000):new THREE.PerspectiveCamera(45,1,.1,10000);
+      next.position.copy(camera.position);next.up.copy(camera.up);next.quaternion.copy(camera.quaternion);camera=next;controls.object=next;resize();fit();
+    },
     alignedView(axis){
       const directions={front:[0,-1,0],side:[1,0,0],top:[0,0,1],iso:[1,-1,0.75]};
       if(!directions[axis])return;

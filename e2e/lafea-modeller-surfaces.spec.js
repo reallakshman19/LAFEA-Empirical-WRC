@@ -249,3 +249,37 @@ test('consolidated recipes and revolution use native OCCT and ordinary editable 
     console.log('consolidated recipe '+JSON.stringify({kind:c.kind,volume:trim.volume,host:solids.get(c.host).volume}));
   }
 });
+
+test('30 expanded priority variants: inclined nozzle, solid trunnion, reinforcement and lug hole',async ({page})=>{
+  test.setTimeout(240000);await page.goto('/modeller.html');
+  const rows=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{buildAssembly}]=await Promise.all([
+      import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/assembly-recipes.js')]);
+    const base=[{id:'section',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'path',op:'line-path',params:{length:500},inputs:[]},{id:'arc',op:'arc-path',params:{radius:300,angle:90},inputs:[]},{id:'pipe',op:'sweep-annulus',params:{},inputs:['section','path']},{id:'elbow',op:'sweep-annulus',params:{},inputs:['section','arc']},{id:'sphere',op:'sphere-shell',params:{outerRadius:200,thickness:10},inputs:[]}];
+    const out=[];
+    for(let i=0;i<6;i++){
+      const features=[...base],cases=[],engine=createEvaluator(operations);
+      for(const [kind,host] of [['cylinder-nozzle','pipe'],['elbow-trunnion','elbow'],['pipe-trunnion','pipe'],['sphere-nozzle','sphere'],['shell-lug','pipe']]){
+        const prefix=kind+'-'+i,values=engine.evaluate(createDocument(features,0)).values;
+        const spec={kind,host,prefix,station:0.4+i*.04,azimuth:kind==='elbow-trunnion'?0:15+i*10,offset:-30,inclination:kind==='shell-lug'?0:(i%3)*10,roll:0,radius:10,length:85,thickness:2,section:i%2?'solid':'hollow',points:'[[-10,0],[10,0],[10,75],[-10,75]]',plateThickness:4+i*.2,hole:i%2?'yes':'no',holeX:0,holeY:55,holeRadius:3,pad:kind==='shell-lug'?'no':i>=3?'yes':'no',padOuterRadius:17,padThickness:3};
+        const a=buildAssembly(spec,features,values);features.push(...a.features);cases.push({kind,original:host,...a,spec});
+      }
+      const doc=createDocument(features,0),evaluated=engine.evaluate(doc);
+      const actual=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,evaluated.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});});
+      const solids=new Map(actual.results);
+      const data=id=>{const v=solids.get(id);return v?{volume:v.volume,vertices:Array.from(v.mesh.vertices)}:null;};
+      out.push({diagnostics:[...evaluated.diagnostics,...actual.diagnostics],cases:cases.map(c=>({kind:c.kind,original:c.original,intent:c.intent,spec:c.spec,attachment:data(c.attachment),pad:c.pad?data(c.pad):null,host:data(c.host)?.volume,originalVolume:data(c.original)?.volume}))});
+    }
+    return out;
+  });
+  let count=0,pads=0;
+  for(const row of rows){expect(row.diagnostics).toEqual([]);for(const c of row.cases){
+    count++;expect(c.attachment?.volume,c.spec.prefix).toBeGreaterThan(0);
+    const clearance=([x,y,z])=>{const r=Math.hypot(x,y);return c.original==='sphere'?Math.hypot(x,y,z)-200:c.original==='elbow'?Math.hypot(r-300,z)-100:r-100;};
+    for(let i=0;i<c.attachment.vertices.length;i+=3){const p=c.attachment.vertices.slice(i,i+3);expect(clearance(p),c.spec.prefix).toBeGreaterThanOrEqual(-.25);if(c.original==='elbow')expect(Math.hypot(p[0],p[1])).toBeGreaterThan(300);}
+    if(c.intent==='penetrating')expect(c.host).toBeLessThan(c.originalVolume);else expect(c.host).toBe(c.originalVolume);
+    if(c.spec.pad==='yes'){pads++;expect(c.pad?.volume,c.spec.prefix).toBeGreaterThan(0);for(let i=0;i<c.pad.vertices.length;i+=3){const d=clearance(c.pad.vertices.slice(i,i+3));expect(d,c.spec.prefix+' pad inside').toBeGreaterThanOrEqual(-.25);expect(d,c.spec.prefix+' pad outside').toBeLessThanOrEqual(3.25);}}
+    console.log('expanded priority '+JSON.stringify({id:c.spec.prefix,attachment:c.attachment.volume,host:c.host,pad:c.pad?.volume??null}));
+  }}
+  expect(count).toBe(30);expect(pads).toBe(12);
+});

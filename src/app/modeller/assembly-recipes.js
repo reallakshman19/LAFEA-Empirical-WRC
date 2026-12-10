@@ -1,3 +1,4 @@
+import {padSpec} from './pad-geometry.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
   const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug'];
@@ -14,7 +15,7 @@ export function buildAssembly(spec,features,values){
   if(spec.kind==='elbow-trunnion'&&((azimuth%360)+360)%360!==0)throw Error('Priority elbow trunnion must be on extrados (0 degrees)');
   if(offset>=0)throw Error('Use a negative starting offset to overlap the host before trimming');
   const placement={station,azimuth,offset,inclination,roll};
-  let source,bore=null,opened=spec.host;
+  let source,bore=null,opened=spec.host,pad=null;
   const nozzle=spec.kind.endsWith('nozzle');
   if(spec.kind==='shell-lug'){
     const depth=positive('plateThickness');
@@ -44,6 +45,15 @@ export function buildAssembly(spec,features,values){
   }
   const placed=add('placed','place-on-surface',placement,[source,spec.host]);
   const attachment=add('attachment','trim-exterior',{},[placed,spec.host]);
+  if(spec.pad==='yes'){
+    if(spec.kind==='shell-lug')throw Error('Circular reinforcement recipe is not appropriate for a lug');
+    const p=padSpec(positive('radius'),positive('padOuterRadius'),positive('padThickness'));
+    const section=add('pad-section','annulus',{outerRadius:p.outerRadius,thickness:p.thickness});
+    const path=add('pad-path','line-path',{length:positive('length')});
+    const ring=add('pad-ring','sweep-annulus',{},[section,path]);
+    const positioned=add('pad-position','place-on-surface',placement,[ring,spec.host]);
+    pad=add('reinforcement','curved-pad',{bandThickness:p.bandThickness},[positioned,spec.host]);
+  }else if(spec.pad&&spec.pad!=='no')throw Error('Choose reinforcement intent');
   if(bore){const tool=add('bore-position','place-on-surface',placement,[bore,spec.host]);opened=add('opened-host','subtract',{},[spec.host,tool]);}
-  return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external'};
+  return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
 }

@@ -26,6 +26,7 @@ export function nativeLineage(id,value,dependencies){
   if(hostFamily(value))return {root:id,host:value};
   const lineage=dependencies[0]?.lineage;
   if(value.op==='subtract')return lineage??null;
+  if(lineage&&value.op==='place-in-frame')return {...lineage,transform:{op:'translate',params:{vector:value.params.origin},previous:{op:'rotate',params:{axis:value.params.axis,pivot:[0,0,0],angle:value.params.angle},previous:lineage.transform??null}}};
   if(lineage&&['translate','rotate'].includes(value.op)){
     // Shallow runtime chain; the persisted reference still names the original host.
     return {...lineage,transform:{op:value.op,params:value.params,previous:lineage.transform??null}};

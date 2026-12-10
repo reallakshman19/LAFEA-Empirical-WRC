@@ -38,7 +38,7 @@ function checkpoint(){
 }
 let selection = null, selectedFace=null;
 const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
-const edgeBox=q('#native-edge'),edgeInfo=q('#native-edge-info');
+const edgeBox=q('#native-edge'),edgeInfo=q('#native-edge-info'),edgeMode=q('#pick-native-edges'),edgeTolerance=q('#edge-pick-tolerance');
 let edgePick=null;
 function showEdges(reset=false){
   const value=currentExact.get(selection),groups=value?.mesh.edgeGroups??[];
@@ -117,7 +117,7 @@ function requestKernel(){
 let viewport;
 let graphicsError = '';
 try {
-  viewport = mountViewport(q('#canvas'),(id,pick) => select(id,faceMode.checked?pick:null));
+  viewport = mountViewport(q('#canvas'),(id,pick,edge) => {select(id,faceMode.checked?pick:null);if(edge){edgePick=edge;showEdges();}},()=>edgeMode.checked&&edgeTolerance.checkValidity()&&edgeTolerance.value!==''?Number(edgeTolerance.value):null);
 } catch (error) {
   graphicsError = 'WebGL unavailable: '+error.message+'. Geometry editing and saving remain available.';
 }
@@ -283,7 +283,8 @@ edgeBox.addEventListener('change',()=>{
   const value=currentExact.get(selection),g=value?.mesh.edgeGroups?.find(e=>String(e.edgeId)===edgeBox.value);
   edgePick=g?{...g,key:value.key}:null;showEdges();
 });
-faceMode.addEventListener('change',()=>{showFace(null);viewport?.select(selection);showEdges(true);});
+faceMode.addEventListener('change',()=>{if(faceMode.checked)edgeMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
+edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
 opBox.addEventListener('change',()=>rebuildFields(null));
 form.addEventListener('submit',event=>{
   event.preventDefault();
@@ -307,6 +308,7 @@ q('#undo').addEventListener('click',()=>action(()=>{history.undo();checkpoint();
 q('#redo').addEventListener('click',()=>action(()=>{history.redo();checkpoint();update('Redo');}));
 q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
 q('#aligned-view').addEventListener('change',event=>viewport?.alignedView(event.target.value));
+q('#projection-mode').addEventListener('change',event=>viewport?.projection(event.target.value));
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
 showInputs.addEventListener('change',()=>renderBodies());

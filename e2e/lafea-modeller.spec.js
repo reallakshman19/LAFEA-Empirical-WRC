@@ -193,3 +193,26 @@ test('editable profile vertices, assembly recipe transaction and engineering exp
   await page.getByLabel('Revolution angle (degrees)').fill('180');await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
 });
+
+test('native sector, explicit workplane, orthographic edge hit and engineering mismatch',async ({page})=>{
+  test.setTimeout(120000);await page.goto('/modeller.html');
+  const add=async(id,op,params={},refs={})=>{await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill(id);await page.getByLabel('Operation').selectOption(op);for(const [name,value] of Object.entries(params))await page.getByLabel(name,{exact:true}).fill(String(value));for(const [name,value] of Object.entries(refs))await page.getByLabel(name,{exact:true}).selectOption(value);await page.getByRole('button',{name:'Apply feature'}).click();};
+  await add('sector','sector-extrude',{'Sector radius (mm)':10,'Sector angle (degrees)':90,'Extrusion depth (mm)':20});
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="sector"]').getAttribute('data-volume'))).toBeCloseTo(500*Math.PI,5);
+  await add('positioned','place-in-frame',{'Plane origin X (mm)':30,'Plane origin Y (mm)':40,'Plane origin Z (mm)':50,'Plane X direction X':0,'Plane X direction Y':1,'Plane X direction Z':0,'Plane normal X':1,'Plane normal Y':0,'Plane normal Z':0},{'Source body':'sector'});
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  const centroid=JSON.parse(await page.locator('[data-kernel-feature="positioned"]').getAttribute('data-centroid'));
+  expect(centroid[0]).toBeCloseTo(40,5);expect(centroid[1]).toBeCloseTo(40+40/(3*Math.PI),5);expect(centroid[2]).toBeCloseTo(50+40/(3*Math.PI),5);
+  await page.getByRole('button',{name:'New model (clear current)'}).click();
+  await add('box','solid-box',{'X length (mm)':20,'Y length (mm)':10,'Z length (mm)':30});
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  await page.getByLabel('Projection',{exact:true}).selectOption('orthographic');await page.getByLabel('Aligned view',{exact:true}).selectOption('front');
+  await page.getByLabel('Pick native edges on canvas').check();
+  const canvas=page.locator('#canvas canvas'),rect=await canvas.boundingBox(),half=Math.hypot(20,10,30)/2*1.15*Math.max(1,rect.height/rect.width);
+  await canvas.click({position:{x:rect.width/2,y:rect.height/2-15/half*rect.height/2}});
+  const info=page.locator('#native-edge-info');await expect(info).toHaveAttribute('data-state','selected');expect(Number(await info.getAttribute('data-length'))).toBeCloseTo(20,7);
+  await page.getByRole('button',{name:'New model (clear current)'}).click();await add('sphere','sphere-shell',{'Outer radius (mm)':100,'Thickness (mm)':10});
+  await add('assignment','engineering-assignment',{'Material identifier (explicit)':'SA-106 B','Engineering thickness (mm)':8},{'Engineering target':'sphere'});
+  await expect(page.locator('#model-summary')).toContainText('assigned thickness differs from native wall');
+});

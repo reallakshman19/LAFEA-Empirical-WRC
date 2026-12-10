@@ -30,6 +30,9 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
       field('radius','Attachment outer radius (mm)');field('length','Attachment length (mm)');
       if(!kind.value.endsWith('nozzle')){const section=field('section','Trunnion section','select',['hollow','solid']);const thickness=field('thickness','Attachment thickness (mm)');const sync=()=>{thickness.parentElement.hidden=section.value!=='hollow';};section.addEventListener('change',sync);sync();}
       else field('thickness','Attachment thickness (mm)');
+      const pad=field('pad','Circular reinforcement pad','select',['yes','no']);
+      const pr=field('padOuterRadius','Pad outer radius (mm)'),pt=field('padThickness','Radial pad thickness (mm)');
+      const sync=()=>{pr.parentElement.hidden=pt.parentElement.hidden=pad.value!=='yes';};pad.addEventListener('change',sync);sync();
     }
   }
   kind.addEventListener('change',rebuild);body.addEventListener('focus',refreshHosts);

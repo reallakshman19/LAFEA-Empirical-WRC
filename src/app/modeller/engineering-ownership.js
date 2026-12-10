@@ -1,3 +1,5 @@
+import {localLoadPlan} from './local-loads.js';
+import {wrcScreenPlan} from './wrc-screen.js';
 /** Explicit engineering intent, not a solver override. */
 export function engineeringAssignment(p,inputs){
   if(inputs.length!==1||!['annular-sweep','sphere-shell','solid-recipe','engineering-region'].includes(inputs[0]?.kind))throw Error('Select an engineering body or region');
@@ -21,5 +23,16 @@ export function engineeringSnapshot(document,values){
     else if(v.kind==='weld-interface')interfaces.push({id:f.id,inputs:f.inputs,definition:v});
     else if(v.kind==='local-load')loadReferences.push({id:f.id,inputs:f.inputs,definition:v});
   }
-  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,loadReferences,warnings,limitations:['Source definitions only; no mesh, native face hashes or calculated results.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
+  warnings.push(...assignmentConsistency(assignments,values));
+  return {schema:'local-stress-engineering/1',revision:document.revision,units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'},source:document,geometry,assignments,regionReferences,interfaces,loadReferences,loadMappings:localLoadPlan(document,values),wrcScreenInputs:wrcScreenPlan(document,values),warnings,limitations:['Source definitions only; no mesh, native face hashes or calculated results.','Assignments are persisted intent; existing analysis inputs remain explicit and are not silently overridden.']};
+}
+
+export function assignmentConsistency(assignments,values){
+  const warnings=[];
+  for(const a of assignments){
+    const v=values.get(a.target);
+    const native=v?.kind==='annular-sweep'&&v.section?v.section.outer-v.section.inner:v?.kind==='sphere-shell'?v.outer-v.inner:null;
+    if(Number.isFinite(native)&&Math.abs(native-a.thicknessMm)>Number.EPSILON*Math.max(1,native,a.thicknessMm)*32)warnings.push(a.id+': assigned thickness differs from native wall ('+native+' mm); analysis uses native geometry until explicitly reconciled');
+  }
+  return warnings;
 }

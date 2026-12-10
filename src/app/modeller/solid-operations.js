@@ -2,9 +2,10 @@ import {surfaceFrame,frameRotation,isSurfaceHost} from './surface-frame.js';
 
 /** Shallow solid recipes: exact geometry is owned by the kernel, not the renderer. */
 import {polygonProfile,revolutionProfile} from './polygon-profile.js';
-const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve'];
-const transforms=['translate','rotate'];
-const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior'];
+import {workplane,sectorProfile} from './workplane.js';
+const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude'];
+const transforms=['translate','rotate','place-in-frame'];
+const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior','curved-pad'];
 export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell',...primitives,...transforms,...booleans]);
 export function isSolid(value){
   return !!value&&['annular-sweep','sphere-shell','solid-recipe'].includes(value.kind);
@@ -38,6 +39,10 @@ function recipe(op,p,inputs){
   }else if(op==='polygon-revolve'){
     const profile=revolutionProfile(polygonProfile(p.points),p.angle);
     params={points:profile.points,angle:profile.angle};volume=profile.volume;
+  }else if(op==='sector-extrude'){
+    const sector=sectorProfile(p);params={points:sector.points,depth:sector.depth};volume=sector.volume;
+  }else if(op==='place-in-frame'){
+    const frame=workplane(p);params={origin:frame.origin,...frameRotation(frame)};volume=inputs[0].volume;
   }else if(op==='translate'){
     params={vector:['dx','dy','dz'].map(k=>readFinite(p,k))};
     volume=inputs[0].volume;
@@ -53,6 +58,11 @@ function recipe(op,p,inputs){
     volume=inputs[0].volume;
   }else if(op==='trim-exterior'){
     if(!isSurfaceHost(inputs[1]))throw new Error('Exterior trim requires a native shell host');
+  }else if(op==='curved-pad'){
+    const host=inputs[1],bandThickness=readPositive(p,'bandThickness');
+    if(!isSurfaceHost(host))throw Error('Select a native shell for the pad');
+    if(host.path?.kind==='arc-path'&&host.section.outer+bandThickness>=host.path.radius)throw Error('Pad band reaches the bend centreline');
+    params={bandThickness};
   }
   const result={kind:'solid-recipe',op,params};
   if(volume!==undefined){
@@ -70,7 +80,7 @@ export function kernelPlan(document,values){
 export function visibleBodies(plan,showInputs){
   const hidden=new Set();
   if(!showInputs)for(const [,value,inputs] of plan){
-    for(const id of ['trim','place-on-surface','trim-exterior'].includes(value.op)?inputs.slice(0,1):inputs)hidden.add(id);
+    for(const id of ['trim','place-on-surface','trim-exterior','curved-pad'].includes(value.op)?inputs.slice(0,1):inputs)hidden.add(id);
   }
   return new Set(plan.map(([id])=>id).filter(id=>!hidden.has(id)));
 }
