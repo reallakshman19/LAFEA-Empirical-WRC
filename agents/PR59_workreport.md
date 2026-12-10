@@ -7,15 +7,17 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage 48 intent based on c570e67d7672fa4d49a1b44fc5464348def0815c |
+| Current HEAD | Stage48 production 9fabfabfaffa0c10144526234a99871f898f3c5e; report-only child published with this batch |
 | PR status | Open, unmerged |
 | Current stage | 48 — IR-A/B/C integrated production |
 | Last completed stage | 47 — native closure; independent Stage 2 review |
-| Engineering status | IR-A/B/C IN_PROGRESS; Stage 47 independent falsifiers retained |
-| Validation status | Exact ebde948: 396 Node PASS/12 KNOWN,125 browser,90 solid,78 regions,90 shells,72 geometry,60 complete conformal,44/48 unique receipts |
+| Engineering status | IR-A/B/C production advanced; spatial witness, coincident tetra check, shell import, group mapping and overlay IMPLEMENTED; full physical proof and consumer closure pending |
+| Validation status | 23 isolated exact-source assertions executed; full native/browser CI pending |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Implement spatial correspondence, engineering group projection and mesh overlay |
+| Exact next action | Reconcile exact-head CI; complete native trimmed coverage, generalized overlap, shell termination and consumer interoperability |
 ### Handover in 60 seconds
+Stage48: Owner authorized production after independent Stage2. Existing worker now compares returned solid boundary/regions and centroid to current CAD tessellation using explicit optional mm tolerance; detects exact coincident tetra material. Native shell mesher emits revision-bound return; existing worker inspects orientation, signed offsets, thickness, and optional reconstructed wall witness. Engineering export projects explicit groups and preserves nominal resultants; viewport displays returned mesh/region wireframe. 23 isolated exact-source assertions passed, including 3 critical and 2 general controls. Native/browser replay pending; exact trimmed union, general overlaps, local shell termination/coupling, actual downstream consumer and measured browser workload still open. No merge.
+
 Owner instructed proceed and update as usual. Exact ebde948289b952ebb47baa527f0c00d1cb7e1577 CI 48566247619 actual logs 149221689095/149221688449: 396 Node PASS/12 KNOWN,125 browser,90/90 solid,78/78 region,90/90 shell,72/72 conformal geometry,60 complete,44/48 unique UI receipts (96 attempts with retries). All 12 ellipse audits and four ellipse UI handoffs now pass, 12 dished audits/four handoffs fail missing history for source face 2. ISS-054 elliptical area ownership corrected for tested matrix; ISS-055 general incomplete native face history handling. Preserve valid known descendants, inspect all known history even if earlier source missing, reject foreign boundary, reconcile missing via existing geometric union with unchanged area/coverage constraints, explicitly classify partial-history versus complete or sampled-only. Do not use missing history as reason to disregard conflicting evidence. Native Gmsh and browser exact results pending. Cold and Stage2 prompts and roadmap update. No merge, solver modification, or claimed independent execution.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
@@ -625,3 +627,16 @@ Generic incomplete face-history reconciliation checks all supplied descendants b
 
 ## Stage 48 — Owner-authorized IR-A/B/C production continuation
 Owner authorized production implementation following the frozen Stage 2 independent review, 80/15/5 emphasis. Source candidate c570e67d7672fa4d49a1b44fc5464348def0815c; independent report archive retained separately. Mission: correct mesh correspondence false positives, expose explicit engineering mapping, make returned meshes inspectable in the existing viewport. Reuse exact CAD tessellation, native face ownership, existing workers, load mappings and handoff. No new solver, merge or release gate. Reviewer now contributor; this is self-review of changes. Remaining exact native trimmed union, noncoincident overlap, shell termination and consumer integration are explicitly open.
+
+### Stage 48 engineering item register delta
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| ISS-IR-001 | P0 | IMPLEMENTED | Bidirectional tessellated region witness with user-configured tolerance; equal-area swap detected |
+| ISS-IR-002 | P0 | IMPLEMENTED | CAD centroid and boundary witness; 100 mm rigid shift detected |
+| ISS-IR-003 | P0 | IMPLEMENTED | Exact coincident tetra geometry rejected across distinct IDs within a body; noncoincident and interbody overlap remain open |
+| ISS-IR-004 | P0 | IN_PROGRESS | Existing native finite sampled union supplemented; exact trim-loop/occupancy proof remains open |
+| IMP-IR-005 | P0 | IMPLEMENTED | Explicit body/region group mapping and nominal resultant metadata; native shell return, signed offsets and director inspection; solverReady false |
+| IMP-IR-006 | P1 | IMPLEMENTED | Existing viewport returned mesh overlay and region selection; stale-source clearing |
+| RISK-IR-007 | P1 | INVESTIGATING | Finite tessellation approximation, boundary sampling and spatial index memory/time at actual workload not measured |
+
+Stage48 actual source checks: 23 assertions executed against exact authored module bodies with import/export glue isolated. Three critical negative inputs: equal-area wrong region, 100 mm shift, coincident duplicate tetra with distinct IDs. Two general: inverted tetra, stale revision. Additional shell wrong controls: reversed director, inconsistent signed thickness, stale shell revision and reconstructed wall mismatch. Floating numerical centroid assertion uses tolerance, not engineering tolerance relaxation. Existing native e2e adds overlay and engineering receipt checks; not executed locally. D: unavailable, local full Chromium/build not run. New optional CAD/mesh tolerance has no hidden default; when absent correspondence unavailable, source-bound inspection/export remains usable with warnings. No solver code changes. Previous independent verdict preserved at c570e67d7672fa4d49a1b44fc5464348def0815c. Reviewer now contributor, subsequent review self-review. One consolidated branch update; no merge.
