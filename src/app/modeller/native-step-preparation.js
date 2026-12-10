@@ -10,11 +10,13 @@ export async function exportNativePreparation(input,current,requests,observation
   const request=preparationRequest(input),selected=new Set(request.bodyIds),regions=[],bodies=[],native=new Map(observations);
   for(const id of request.bodyIds){
     const entry=current.get(id);
-    if(!entry){bodies.push({id,state:'unresolved',reason:'Current native body unavailable'});continue;}
-    try{const body={id,state:'exported',volumeMm3:entry.volume,centroidMm:entry.centroid,step:await stepText(entry.shape)};
-      if(request.idealization==='shell'&&request.format==='packet')body.midwall=await exportMidwall(entry,tolerance);
-      bodies.push(body);}
-    catch(error){bodies.push({id,state:'unresolved',reason:String(error?.message??error)});}
+    const shell=request.idealization==='shell'&&request.format==='packet';
+    if(!entry){const reason='Current native body unavailable';bodies.push({id,state:'unresolved',reason,...(shell?{midwall:{state:'unresolved',reason}}:{})});continue;}
+    const body={id,volumeMm3:entry.volume,centroidMm:entry.centroid,...(Number.isFinite(entry.value.volume)?{analyticVolumeMm3:entry.value.volume}:{})};
+    try{body.step=await stepText(entry.shape);body.state='exported';}
+    catch(error){body.state='unresolved';body.reason=String(error?.message??error);}
+    if(shell){try{body.midwall=await exportMidwall(entry,tolerance);}catch(error){body.midwall={state:'unresolved',reason:String(error?.message??error)};}}
+    bodies.push(body);
   }
   if(request.format==='packet')for(const r of requests){
     if(!selected.has(r.target)||!['engineering-region','box-face-region'].includes(r.kind))continue;

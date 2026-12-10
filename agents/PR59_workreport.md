@@ -11,7 +11,7 @@
 | PR status | Open, unmerged |
 | Current stage | 42–43 — native export recovery and generalized physical reference shells |
 | Last completed stage | 31–33 — exact CI 48539129600 success; 124 Chromium |
-| Engineering status | Stage41 CI failed midpoint export; runtime reconciliation and shell geometry continuation IN_PROGRESS; Owner authorized IR after two P0 tasks |
+| Engineering status | Exact CAD/preview separation, final-body native reference clipping and variable wall normal offsets IMPLEMENTED; native CI pending; IR cold assignment prepared separately |
 | Validation status | Exact e958e9a checks PASS 392/12 KNOWN; Chromium 124 PASS/1 FAIL; native diagnostics not executed because midpoint e2e failure skipped Gmsh setup |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Preserve exact BRep independent of display tessellation; explicit failure evidence; final-body clipped native shell reference; variable-normal offsets; separate diagnostics; prepare cold IR handover without candidate disclosure |
@@ -74,9 +74,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | IMP-043 | Improvement | P0 | IMPLEMENTED | Actual assembly fragmentation, shared physical interface triangles and volume provenance | Yes |
 | IMP-044 | Improvement | P0 | IMPLEMENTED | Exact unmodified uniform-thickness native host midsurface CAD export | Yes |
 | IMP-045 | Improvement | P1 | IMPLEMENTED | Explicit shared-node handoff audit and actual native workflow measurements | Yes |
-| ISS-048 | Defect | P0 | IN_PROGRESS | Midwall test failure and diagnostic setup skipped; exact export depends on display pipeline | Yes |
-| IMP-049 | Improvement | P0 | IN_PROGRESS | Final BRep clipped native shell reference and variable wall offsets | Yes |
-| IMP-050 | Improvement | P0 | IN_PROGRESS | Native analytic/STEP and independent imported CAD volume reconciliation | Yes |
+| ISS-048 | Defect | P0 | IMPLEMENTED | Midwall test failure and diagnostic setup skipped; exact export depends on display pipeline | Yes |
+| IMP-049 | Improvement | P0 | IMPLEMENTED | Final BRep clipped native shell reference and variable wall offsets | Yes |
+| IMP-050 | Improvement | P0 | IMPLEMENTED | Native analytic/STEP and independent imported CAD volume reconciliation | Yes |
 | IMP-037 | Improvement | P1 | IMPLEMENTED | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
@@ -592,3 +592,6 @@ Exact prior 6f277972 diagnostic: Gmsh import 4.15.2 verified; all 72 attachment 
 
 ## Stage42–43 — intent before production
 Owner: complete first two P0 tasks, then onboard IR. Prior exact e958e9a6 CI 48547759131 checks passed 392/12 KNOWN, e2e 124 pass/1 failure at midpoint test body.midwall undefined, after failure Gmsh setup skipped; no new native diagnostic results. Previously actual Gmsh 87/90 generated, ellipse import volume mismatch remains. ISS-048 preserve valid BRep despite display tessellation failure; export midwall independent of body STEP error, explicit reason for missing body; move Gmsh preparation to always-run independent diagnostic after browser regression, capture input before assertions and retain partial outputs. IMP-049 common native candidate reference faces with actual final solid using OCCT BRepAlgoAPI_Common_3 (pinned Replicad 0.23.1 source confirms constructor and cast API), apply exact rigid lineage, clip openings/trim to physical wall, explicit ellipsoid homologous-axis reference and ray-based normal offsets, never claim exact normal midpoint for variable shell. Six families ×4 modified cases ×3 densities. IMP-050 actual source/STEP independent volume measurements and Gmsh numeric discrepancy; no relaxed tolerances and no unobserved root cause claim. Tests 3 critical and 2 general source falsifiers; actual native CI still required. Prepare separate cold Stage1 prompt and owner-only status; no independent reviewer return claimed; no solver modifications, no merge.
+
+### Stage42–43 implementation checkpoint
+Prior exact e958e9a CI checks 392 PASS/12 KNOWN, browser 124 passed/1 failed undefined midpoint on unavailable body; native steps skipped Gmsh setup (nominal advisory green not evidence). ISS-048 valid CAD kept when display tessellation fails; native body and reference STEP export separately reported; 6 roots/24 modified cases with actual reference and failure packet written before assertions; native diagnostics always-run, time allowance 60 min. IMP-049 existing kernel native root reference face transformed then OCCT common with actual final material (no uncut inheritance); constant-wall roots + average-axis ellipsoid reference with normal-intersection offsets, explicitly not exact equal-normal-offset surface; Python mesh node director/thickness and signed offset output; 6 root +24 modified bodies x3 densities authored, area conservation and rigid invariance. IMP-050 actual six host volume witness analytic/native/OCCT STEP re-import added, Gmsh discrepancy numeric diagnostic preserved. Ellipse import RCA not resolved, no relaxed tolerance. 515 actual isolated pure source assertions and five source mutations killed; native OCCT/Gmsh and browser tests pending. No solver changes, no merge. Independent Stage1 cold handover only, no candidate exposed to cold reviewer; Owner authorized IR, distinct reviewer receipt not yet established.

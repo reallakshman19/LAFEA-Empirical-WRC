@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import gmsh
 from native_solid_mesh import load_step, connectivity
+from shell_wall_properties import normal_properties
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -59,10 +60,11 @@ def main():
                             area+=f
                         if not tris or abs(area-cad_area)>cad_area*a.area_relative_tolerance:
                             raise ValueError("Midpoint triangle area differs")
+                        properties={tag:normal_properties(m,point) for tag,point in nodes.items()}
                         stem=a.output/("shell-%02d-%02d"%(i,j))
                         gmsh.write(str(stem.with_suffix(".msh")))
-                        stem.with_suffix(".json").write_text(json.dumps({"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris},allow_nan=False))
-                        row.update(state="meshed",nodes=len(nodes),triangles=len(tris),areaMm2=area,referenceAreaMm2=cad_area)
+                        stem.with_suffix(".json").write_text(json.dumps({"bodyId":b["id"],"thicknessMm":m["thicknessMm"],"nodes":[[t,*p] for t,p in nodes.items()],"triangles":tris,"sourceRoot":m["sourceRoot"],"offsetModel":m["offsetModel"],"nodeProperties":[{"nodeId":t,**v} for t,v in properties.items()]},allow_nan=False))
+                        row.update(state="meshed",nodes=len(nodes),triangles=len(tris),areaMm2=area,referenceAreaMm2=cad_area,minThicknessMm=min(v["thicknessMm"] for v in properties.values()),maxThicknessMm=max(v["thicknessMm"] for v in properties.values()))
                     except Exception as exc:
                         row.update(state="unresolved",reason=str(exc))
                     rows.append(row)

@@ -55,7 +55,9 @@ export function createKernelSession() {
             } catch(error) {shape.delete();throw error;}
           } else reused++;
           const meshKey=JSON.stringify([tolerance,angularTolerance]);
-          if (entry.meshKey!==meshKey) {
+          current.set(id,entry);
+          // Physical CAD remains available when display tessellation fails.
+          try{if (entry.meshKey!==meshKey) {
             const mesh=entry.shape.mesh({tolerance,angularTolerance});
             if (!mesh.vertices.length || !mesh.triangles.length) throw new Error('Kernel returned empty tessellation');
             let mapping;
@@ -67,6 +69,10 @@ export function createKernelSession() {
             catch(error){edgeMap={groups:[],lines:[],warning:'Native edge inspection unavailable: '+String(error?.message??error)};}
             Object.assign(entry.mesh,{edgeGroups:edgeMap.groups,edgeLines:Float32Array.from(edgeMap.lines),edgeWarning:edgeMap.warning});
             entry.meshKey=meshKey;
+          }}catch(error){
+            diagnostics.push([id,'Display tessellation unavailable; exact BRep retained: '+String(error?.message??error)]);
+            entry.mesh={vertices:new Float32Array(),normals:new Float32Array(),triangles:new Uint32Array(),faceGroups:[],faceWarning:'Display tessellation unavailable; exact CAD remains exportable',edgeGroups:[],edgeLines:new Float32Array(),edgeWarning:'Display tessellation unavailable'};
+            entry.meshKey=null;
           }
           let comparison={};
           const reference=value.volume??(['translate','rotate','place-in-frame','place-on-box-face','place-on-surface'].includes(value.op)?dependencies[0].volume:undefined);
