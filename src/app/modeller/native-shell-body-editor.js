@@ -23,7 +23,7 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
   q('edit-material').value=i.materialLabel??'';q('edit-e').value=i.elasticModulus??'';q('edit-nu').value=i.poissonRatio??'';q('edit-thickness').value=i.nominalThicknessMm??'';
   q('edit-pressure-sense').value=i.pressureSense??'';q('edit-pressure').value=i.pressure??'';q('edit-size').value=e?.targetMeshSizeMm??'';
   list(loop,(o?.loops??[]).map(l=>[l.id,l.id+' · '+(i.boundaries?.find(x=>x.loopId===l.id)?.role??'unassigned')]),'Select boundary');
-  const snapshot=getSnapshot(getDocument()),assignments=snapshot.assignments.filter(x=>x.target===body.value);
+  const snapshot=e?getSnapshot(getDocument()):{assignments:[],geometryTransfers:[]},assignments=snapshot.assignments.filter(x=>x.target===body.value);
   q('edit-evidence').textContent=(a?'Native thickness '+a.minThicknessMm+'–'+a.maxThicknessMm+' mm. ':'Native audit unavailable. ')+(assignments.length===1?'CAD assignment: '+assignments[0].material+' / '+assignments[0].thicknessMm+' mm':assignments.length?'Multiple CAD assignments; no precedence assumed.':'No CAD material assignment.');
   list(q('edit-load'),snapshot.geometryTransfers.filter(x=>x.state==='mapped'&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(body.value)).map(x=>[x.id,x.id]),'Select mapped load');
   chooseLoop();
