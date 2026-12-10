@@ -152,3 +152,12 @@ for(const family of ['pipe','elbow'])for(const radius of [80,100,120]){
 }
 assert.equal(weldCases,6);
 console.log('Weld interface: six analytic host cases with complete/split/partial boundary checks passed');
+
+// Workplane placement must retain prior rigid lineage, including inverse mapping.
+const planeHost={kind:'annular-sweep',section:{inner:9,outer:10},path:{kind:'line-path',length:30}};
+const rootLineage=nativeLineage('root-plane',planeHost,[]);
+const firstLineage=nativeLineage('shifted-plane',{op:'translate',params:{vector:[5,0,0]}},[{lineage:rootLineage}]);
+const nextLineage=nativeLineage('placed-plane',{op:'place-in-frame',params:{origin:[0,4,0],axis:[0,0,1],angle:90}},[{lineage:firstLineage}]);
+const slicedLineage=nativeLineage('intersected-plane',{op:'intersect'},[{lineage:nextLineage}]);
+const planeRegion={root:'root-plane',family:'pipe',role:'outer',tolerance:.001};
+assert.deepEqual(resolveRegion(planeRegion,{lineage:slicedLineage},[{id:1,type:'CYLINDRE',points:[[0,19,5],[-10,9,10],[0,-1,15]],area:100}]),{state:'resolved',faceCount:1,area:100});

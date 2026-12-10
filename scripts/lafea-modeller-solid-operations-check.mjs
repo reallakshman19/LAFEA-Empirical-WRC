@@ -54,3 +54,8 @@ assert.throws(()=>operations.translate({dx:1,dy:2,dz:3},[]),/requires/);
 assert.throws(()=>operations.rotate({ax:0,ay:0,az:0},[v.get('box')]),/nonzero/);
 assert.throws(()=>booleanVolumeBounds('union',[0,3]),/Invalid/);
 console.log('LS02-A solid recipes passed');
+
+// Host ownership must remain visible for the new curved pad construction too.
+const padPlan=[['native',{kind:'sphere-shell'},[]],['positioned',{kind:'solid-recipe',op:'translate'},[]],['pad',{kind:'solid-recipe',op:'curved-pad'},['positioned','native']]];
+assert.deepEqual([...visibleBodies(padPlan,false)].sort(),['native','pad']);
+assert.equal(visibleBodies(padPlan,true).size,3);

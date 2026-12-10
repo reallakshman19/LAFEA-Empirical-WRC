@@ -113,8 +113,8 @@ export const FALSIFIERS=[
   "mutations": [
     {
       "file": "src/app/modeller/engineering-regions.js",
-      "find": "previous:lineage.transform??null",
-      "replace": "previous:null"
+      "find": "return {...lineage,transform:{op:value.op,params:value.params,previous:lineage.transform??null}};",
+      "replace": "return {...lineage,transform:{op:value.op,params:value.params,previous:null}};"
     }
   ]
 },
