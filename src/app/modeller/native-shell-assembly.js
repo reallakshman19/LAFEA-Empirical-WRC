@@ -5,6 +5,7 @@ import {reviewNativeShellHandoff} from './native-shell-handoff.js';
 import {nativeShellAnalysisRecords} from './native-shell-analysis-records.js';
 import {shellPressureRegionFacets} from './mesh-spatial-correspondence.js';
 import {bodyNodeId,nativeLoopPairs} from './native-shell-joints.js';
+import {nativeJointStationAuthority} from './native-shell-initial-joint.js';
 import {explicitPressureZones,endThrust} from './native-shell-pressure.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS} from '../../core/local-shell/constants.js';
@@ -47,9 +48,10 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
    if(jointLoops.has(key)||assignment?.role!=='weld'||assignment?.condition!=='free')throw Error('Explicit weld role/free condition and unique joint loop required: '+key);
    jointLoops.add(key);
   }
-  const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j);
+  const authority=nativeJointStationAuthority(byBody.get(j.aBody).bundle,byBody.get(j.bBody).bundle,al,bl);
+  const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j,authority?.stationPairs??null);
   for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push({...p,jointId:'joint-'+jointIndex,resultReference:j.resultReference??null});pairLimits.set(p.hostNode,j.maxOffsetMm);}
-  jointEvidence.push({...j,jointId:'joint-'+jointIndex,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),hostTraceKind,method:hostTraceKind==='interior'?'intact two-sided host trace; ideal rigid offset':'explicit matching boundary loops; ideal rigid offset'});
+  jointEvidence.push({...j,jointId:'joint-'+jointIndex,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),hostTraceKind,pairingAuthority:authority?{method:'source-bound common native cycle',nativeJointId:authority.nativeJointId,selection:authority.selection,maxNativeStationGapMm:authority.maxActualOffsetMm}:{method:'explicit selected loop mutual-nearest correspondence'},method:hostTraceKind==='interior'?'intact two-sided host trace; ideal rigid offset':'explicit matching boundary loops; ideal rigid offset'});
  }
  const nodes=[],elements=[],materials=[],constraints=[],evidence=[],loads=cases.map(c=>({loadCaseId:c.id,nodalLoads:[],pressureLoads:[],sourceReference:'assembly-case:'+c.id}));
  const scopeRecords=(body,records,caseIndex)=>{

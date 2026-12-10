@@ -166,11 +166,11 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   const token=epoch,doc=getDocument(),files=[...q('replacement').files];if(!files.length)return;
   const replacements=unpackShellReturns(await Promise.all(files.map(parse)));if(token!==epoch||doc!==getDocument())return;
   if(source!==doc||replacements.some(b=>!bodyObs(b.bodyId))||new Set(replacements.map(b=>b.bodyId)).size!==replacements.length)throw Error('Inspect existing assembly and select unique replacement bodies');
-  const tolerance=number(q('remesh-tol')),original=workspaceStamp(workspace);
+  const tolerance=number(q('remesh-tol')),draftState=caseDraft.prepareRemesh(workspace,q('case-json').value),original=workspaceStamp(workspace);
   proposed=null;
-  run('remesh',workspace,data=>{const p=data.remesh;show(JSON.stringify(p.reviews));if(p.state==='proposed'&&matchesWorkspaceStamp(workspace,original))proposed={...p,original};},{replacements,tolerance});
+  run('remesh',workspace,data=>{const p=data.remesh;show(JSON.stringify(p.reviews)+(draftState.warning?' · '+draftState.warning:''));if(p.state==='proposed'&&matchesWorkspaceStamp(workspace,original))proposed={...p,original,draftState};},{replacements,tolerance});
  });
- q('apply-remesh').onclick=action(()=>{if(proposed?.state!=='proposed'||!matchesWorkspaceStamp(workspace,proposed.original))throw Error('No current uniquely associated replacement proposal; re-inspect after edits');workspace=proposed.workspace;proposed=null;render();run('inspect');});
+ q('apply-remesh').onclick=action(()=>{if(proposed?.state!=='proposed'||!matchesWorkspaceStamp(workspace,proposed.original))throw Error('No current uniquely associated replacement proposal; re-inspect after edits');const draftResult=proposed.draftState?caseDraft.afterRemesh(proposed.workspace,q('case-json').value,proposed.draftState):null;workspace=proposed.workspace;proposed=null;if(draftResult)q('case-json').value=draftResult.text;render();run('inspect',workspace,draftResult?.warning?data=>{observed=data.observed;source=getDocument();render();show('Remeshed assembly inspected. '+draftResult.warning);}:undefined);});
  q('prepare').onclick=()=>run('prepare');
  q('solve').onclick=()=>{workspace.preconditioner=q('preconditioner').value;if(!workspace.joints.length&&!['IC0','JACOBI'].includes(workspace.preconditioner)){show('Choose existing preconditioner for uncoupled calculation');return;}run('solve');};
  q('cancel').onclick=()=>{stop();show('Assembly action cancelled.');};

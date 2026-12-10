@@ -50,7 +50,7 @@ for(const row of rows){
   const prepared=buildNativeShellAssembly(workspace,current,tolerances,observed);
   const actual=solveOffsetShellCases(prepared.model,prepared.pairs,prepared.fixedIds,prepared.tolerance);
   record.elapsedMs=performance.now()-started;record.heapDeltaBytes=process.memoryUsage().heapUsed-heapStart;
-  record.nodes=prepared.model.nodes.length;record.facets=prepared.model.elements.length;
+  record.nodes=prepared.model.nodes.length;record.facets=prepared.model.elements.length;record.pairingAuthority=prepared.jointEvidence.map(j=>j.pairingAuthority);
   record.cases=actual.map(r=>({id:r.loadCaseId,peakMPa:r.maximum?.vonMises,energy:r.strainEnergy,energyResidual:r.energyResidual,forceResidual:Math.hypot(...r.forceResidual),momentResidual:Math.hypot(...r.momentResidual),reducedResidual:r.reducedResidual,pressureApplied:r.pressureApplied,traceStress:r.interfaceStress.map(s=>({jointId:s.jointId,side:s.side,facetCount:s.facetCount,pointOnlyFacetCount:s.pointOnlyFacetCount,traceAdjacent:s.traceAdjacent}))}));
   const byId=new Map(record.cases.map(c=>[c.id,c])),expected=workspace.cases.length;
   if(record.cases.length!==expected||record.cases.some(c=>!Number.isFinite(c.peakMPa)||c.peakMPa<=0||!Number.isFinite(c.energy)||c.energy<=0||c.forceResidual>.5||c.momentResidual>1||c.reducedResidual>.5||Math.abs(c.energyResidual)>1e-5*Math.max(1,c.energy)))throw Error('Actual FE residual/energy/stress discrepancy');

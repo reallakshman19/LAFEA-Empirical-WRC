@@ -9,6 +9,15 @@ export function createCaseDraft(){
  }
  return {
   dirty,commit,
+  prepareRemesh(workspace,raw){
+   if(!dirty(raw))return {raw,warning:null};
+   try{commit(workspace,raw);return {raw,warning:null};}
+   catch(error){return {raw,warning:'Incomplete case draft retained; its boundary references may require reconciliation after remesh: '+error.message};}
+  },
+  afterRemesh(workspace,raw,original){
+   if(raw!==original.raw||original.warning){rendered=format(workspace.cases);return {text:raw,warning:'Unapplied case text retained; review boundary identities against the remeshed geometry before applying.'};}
+   rendered=format(workspace.cases);return {text:rendered,warning:null};
+  },
   render(cases,raw){if(dirty(raw))return raw;rendered=format(cases);return rendered;},
   restore(workspace){rendered=format(workspace.cases);const raw=workspace.caseDraftText;delete workspace.caseDraftText;return typeof raw==='string'?raw:rendered;},
   archive(workspace,raw){

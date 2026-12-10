@@ -81,3 +81,29 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,hostTraceKind:a.kind,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
  });
 }
+
+/** Reuse a common native station plan only for the explicitly selected, currently
+ * audited cycles. Works for first native pairs and explicit-loop remesh returns.
+ * The joint's engineering limit is still enforced by nativeLoopPairs. */
+export function nativeJointStationAuthority(aBundle,bBundle,aLoop,bLoop){
+ if(!aBundle||!bBundle||aBundle.bodyId===bBundle.bodyId||typeof aBundle.sourceBinding!=='string'||!aBundle.sourceBinding||aBundle.sourceBinding!==bBundle.sourceBinding||aBundle.sourceRevision!==bBundle.sourceRevision)return null;
+ const matching=(bundle,loop)=>(bundle.nativeJointTraces??[]).filter(t=>{
+  if(t.state!=='native-trace-meshed'||!t.commonStationPlan||typeof t.jointId!=='string'||!t.jointId||!['native-pair','explicit-loop'].includes(t.selection)||!Number.isFinite(t.toleranceMm)||t.toleranceMm<=0||(t.traceTopology??'boundary')!==(loop.kind??'boundary'))return false;
+  if(!Array.isArray(t.nodeIds)||t.requestedSegments!==t.nodeIds.length||t.actualSegments!==t.nodeIds.length)return false;
+  return cycleMatches(t,loop,bundle,t.toleranceMm);
+ });
+ const aa=matching(aBundle,aLoop),bb=matching(bBundle,bLoop);
+ const shared=[];
+ for(const a of aa)for(const b of bb){
+  if(a.jointId!==b.jointId||a.selection!==b.selection)continue;
+  if(a.selection==='native-pair'&&a.jointId!=='initial-native-pair:'+JSON.stringify([aBundle.bodyId,bBundle.bodyId]))continue;
+  if((a.traceTopology==='interior'&&a.attachmentBodyId!==bBundle.bodyId)||b.traceTopology==='interior')continue;
+  if(a.maxOffsetMm!==b.maxOffsetMm)throw Error('Contradictory common native station offset limits');
+  const ordered=t=>{const points=new Map(t.stations.map(p=>[p[0],p]));return t.nodeIds.map(id=>points.get(id));};
+  const pair=returnedStationPair(ordered(a),ordered(b),a.maxOffsetMm);
+  if(!pair)throw Error('Current native station cycle is ambiguous or exceeds its source limit');
+  shared.push({nativeJointId:a.jointId,selection:a.selection,...pair});
+ }
+ if(shared.length>1)throw Error('Multiple common native station authorities for the selected joint');
+ return shared[0]??null;
+}
