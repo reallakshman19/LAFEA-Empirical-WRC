@@ -1,3 +1,4 @@
+from region_mesh_sizing import apply_region_sizing
 """Actual conformal two-body solid preparation. No weld constitutive law or solver invocation."""
 import argparse
 import json
@@ -60,7 +61,7 @@ def fragment_pair(bodies, regions, temp, tol, distance_tol, include_history):
     return parts, boundaries, shared, group, area, bindings, history
 
 
-def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
+def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, local_sizing=()):
     history_warning = None
     try:
         parts, boundaries, shared, group, area, bindings, history = fragment_pair(bodies, regions, temp, measure_tol, distance_tol, True)
@@ -77,8 +78,7 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
                 points[t] = min(size, points.get(t, size))
     for tag, size in points.items():
         gmsh.model.mesh.setSize([(0, tag)], size)
-    gmsh.option.setNumber("Mesh.MeshSizeMin", min(sizes))
-    gmsh.option.setNumber("Mesh.MeshSizeMax", max(sizes))
+    sizing_records = apply_region_sizing(local_sizing, [r for group in mappings for r in group], min(sizes), max(sizes))
     gmsh.option.setNumber("Mesh.ElementOrder", 1)
     gmsh.option.setNumber("Mesh.SaveAll", 1)
     gmsh.model.mesh.generate(3)
@@ -96,7 +96,7 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output):
                        "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":regions})
     common = [row for t in shared for row in connectivity(2,t,2,3)]
     gmsh.write(str(output.with_suffix(".msh")))
-    return {"meshes":meshes,"nodeIdentity":"assembly-global", "regionAssociation":"native-fragment-history" if history is not None else "sampled-union", **({"associationWarning":history_warning} if history_warning else {}),"interfaces":[{"bodyIds":[b["id"] for b in bodies],
+    return {"meshes":meshes,"localSizing":sizing_records,"nodeIdentity":"assembly-global", "regionAssociation":"native-fragment-history" if history is not None else "sampled-union", **({"associationWarning":history_warning} if history_warning else {}),"interfaces":[{"bodyIds":[b["id"] for b in bodies],
              "physicalGroup":group,"surfaceTags":shared,"referenceAreaMm2":area,"triangles":common}]}
 
 
@@ -129,7 +129,7 @@ def main():
                         pair=[bodies[x] for x in assembly["bodyIds"]]
                         if len(pair)!=2 or any(b["state"]!="exported" for b in pair):
                             raise ValueError("Two explicit native solid domains required")
-                        result=mesh_pair(pair,packet["regions"],Path(td),sizes,args.measure_relative_tolerance,args.distance_tolerance_mm,out)
+                        result=mesh_pair(pair,packet["regions"],Path(td),sizes,args.measure_relative_tolerance,args.distance_tolerance_mm,out,packet.get("localSizing", []))
                         bundle={"schema":"local-stress-mesh-handoff/1","sourceRevision":packet["revision"],"sourceBinding":packet.get("sourceBinding"),"units":packet["units"],"bodyIds":assembly["bodyIds"],"assemblyId":assembly["id"],"densityIndex":j,"solverReady":False,**result}
                         out.with_suffix(".json").write_text(json.dumps(bundle,allow_nan=False))
                         row.update(state="meshed",file=out.with_suffix(".json").name)

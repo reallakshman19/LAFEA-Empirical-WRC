@@ -48,7 +48,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     receipt={bundle,review:data.result,tolerances};
     for(const mesh of returnedMeshes(bundle))for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
     refreshOverlay();const r=data.result,n=r.results.filter(x=>x.state==='audited'&&x.bound).length;
-    renderReview(r);designer.accept(receipt);
+    renderReview(r);designer.accept(receipt,data.quality);
     const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;
     show(n+'/'+r.bodyIds.length+' current body meshes audited. Spatial correspondence '+spatialCount+'/'+r.bodyIds.length+' (finite tessellation witness). '+r.warnings.join(' · ')+' No solver execution.','ready');
    };

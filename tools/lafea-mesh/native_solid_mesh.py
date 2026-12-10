@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 import gmsh
 from native_trim_witness import native_region_witness
+from region_mesh_sizing import apply_region_sizing
 
 
 def load_step(text, path):
@@ -109,7 +110,7 @@ def connectivity(dim, tag, expected_type, width):
     return rows
 
 
-def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
+def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, local_sizing=()):
     gmsh.clear()
     gmsh.model.add("body")
     volumes = load_body(body, temp/"body.step")
@@ -149,8 +150,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
         except Exception as exc:
             mappings.append({**record, "state": "unresolved", "reason": str(exc)})
     gmsh.option.setNumber("Mesh.ElementOrder", 1)
-    gmsh.option.setNumber("Mesh.MeshSizeMin", size)
-    gmsh.option.setNumber("Mesh.MeshSizeMax", size)
+    sizing_records = apply_region_sizing(local_sizing, mappings, size, size)
     gmsh.option.setNumber("Mesh.SaveAll", 1)
     gmsh.model.mesh.generate(3)
     tags, flat, _ = gmsh.model.mesh.getNodes()
@@ -164,7 +164,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
     return {"bodyId": body["id"], "meshSizeMm": size, "referenceVolumeMm3": reference,
             "importedVolumeMm3": volume, "nodes": nodes, "tetrahedra": tets,
             "boundaryTriangles": [row for rows in boundary.values() for row in rows],
-            "regions": mappings}
+            "regions": mappings, "localSizing": sizing_records}
 
 
 def main():
@@ -211,7 +211,7 @@ def main():
                         if body["state"] != "exported":
                             raise ValueError(body.get("reason", "Native body unresolved"))
                         mesh = mesh_body(body, regions, size, args.distance_tolerance_mm,
-                                         args.measure_relative_tolerance, temp, stem)
+                                         args.measure_relative_tolerance, temp, stem, packet.get("localSizing", []))
                         stem.with_suffix(".json").write_text(json.dumps(mesh, allow_nan=False))
                         record.update(state="meshed", mesh=stem.with_suffix(".json").name,
                                       msh=stem.with_suffix(".msh").name)

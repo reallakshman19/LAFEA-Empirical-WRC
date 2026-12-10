@@ -1,5 +1,4 @@
 import {boundaryRoles,boundaryConditions,boundaryCandidates} from './boundary-intent.js';
-import {meshTriangleQuality} from './mesh-triangle-quality.js';
 import {returnedMeshes,isShellReturn} from './mesh-return-format.js';
 const download=(name,value)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 const number=input=>input.value.trim()===''?null:Number(input.value);
@@ -42,7 +41,7 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
  q('mesh-designer-quality').onclick=()=>{
   if(!receipt)return;const threshold=number(q('mesh-designer-quality-limit'));
   if(!Number.isFinite(threshold)||threshold<=0||threshold>1){setStatus('Enter a triangle mean-ratio threshold in (0,1].');return;}
-  const meshes=returnedMeshes(receipt.bundle);quality??=meshes.map(meshTriangleQuality);
+  const meshes=returnedMeshes(receipt.bundle);if(!quality){setStatus('Surface quality unavailable; re-audit mesh.');return;}
   let total=0,bad=0,min=Infinity;
   const filtered=meshes.map((m,i)=>{const rows=m.boundaryTriangles.filter((_,j)=>{const v=quality[i][j];if(!Number.isFinite(v))return false;total++;min=Math.min(min,v);if(v<threshold){bad++;return true;}return false;});return {...m,boundaryTriangles:rows,qualityHighlight:true};});
   onOverlay({meshes:filtered},'');setStatus(bad+'/'+total+' triangles below '+threshold+'; minimum '+(Number.isFinite(min)?min.toPrecision(5):'unavailable')+'. Surface triangle quality only.');
@@ -66,8 +65,8 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
  q('mesh-designer-prepare').onclick=()=>execute('prepare');q('mesh-designer-solve').onclick=()=>execute('solve');
  q('mesh-designer-stop').onclick=()=>{stop();setStatus('Analysis cancelled.');};
  q('mesh-designer-draft').onclick=()=>{if(receipt)download('native-shell-engineering-intent.json',{schema:'native-shell-engineering-intent/1',sourceBinding:receipt.bundle.sourceBinding,sourceRevision:receipt.bundle.sourceRevision,bundle:receipt.bundle,review:receipt.review,intent:currentIntent(),solverReady:false});};
- return {suspend(){stop();host.hidden=true;},cancel(){stop();receipt=null;source=null;quality=null;assignments.clear();host.hidden=true;loopSelect.replaceChildren();},accept(value){
-  stop();if(receipt?.bundle!==value.bundle)assignments.clear();receipt=value;source=getDocument();quality=null;host.hidden=false;
+ return {suspend(){stop();host.hidden=true;},cancel(){stop();receipt=null;source=null;quality=null;assignments.clear();host.hidden=true;loopSelect.replaceChildren();},accept(value,qualityRows){
+  stop();if(receipt?.bundle!==value.bundle)assignments.clear();receipt=value;source=getDocument();quality=qualityRows;host.hidden=false;
   loopSelect.replaceChildren(new Option('Select boundary',''));
   for(const l of loops()){const a=assignments.get(l.id);loopSelect.add(new Option(l.id+(a?' · '+a.role+' / '+a.condition:''),l.id));}
   const load=q('mesh-designer-load-id');load.replaceChildren(new Option('Select mapped load',''));

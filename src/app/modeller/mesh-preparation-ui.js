@@ -12,16 +12,27 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
     const url=URL.createObjectURL(new Blob([value],{type})),a=document.createElement('a');
     a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
+  q('prepare-load-regions').onclick=()=>{
+    const source=getDocument(),select=q('prepare-local-region'),ids=new Set(getBodyIds(q('prepare-scope').value));
+    select.replaceChildren(new Option('None',''));
+    for(const r of getSnapshot(source).regionOwnership)if(r.state==='mapped'&&ids.has(r.target))select.add(new Option(r.id+' · '+r.target,r.id));
+  };
   q('prepare-geometry').addEventListener('click',()=>{
     try{
       const source=getDocument(),format=q('prepare-format').value;
       const request=preparationRequest({revision:source.revision,bodyIds:getBodyIds(q('prepare-scope').value),idealization:q('prepare-idealization').value,meshSizeMm:q('prepare-size').value===''?null:Number(q('prepare-size').value),format,includeShell:q('prepare-shell').checked,token:++token});
-      pending={request,source};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
+      let localSizing=null;const regionId=q('prepare-local-region').value;
+      if(regionId){const r=getSnapshot(source).regionOwnership.find(x=>x.id===regionId&&x.state==='mapped'&&request.bodyIds.includes(x.target));
+        const sizeMm=Number(q('prepare-local-size').value),distanceMm=Number(q('prepare-local-distance').value);
+        if(request.idealization==='solid'&&r&&[sizeMm,distanceMm].every(v=>Number.isFinite(v)&&v>0))localSizing={regionId,bodyId:r.target,sizeMm,distanceMm};
+        else localSizing={regionId,warning:'Local solid refinement not applied: choose current solid region and explicit positive size/distance.'};
+      }
+      pending={request,source,localSizing};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');}
   });
   return {cancel,accept(response){
     if(!pending||!response)return;
-    const {request,source}=pending;
+    const {request,source,localSizing}=pending;
     if(response.token!==request.token)return;
     pending=null;
     if(source!==getDocument()||!preparationMatches(request,response,source)){show('Model changed; request a current geometry export.','warning');return;}
@@ -40,6 +51,7 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
         if(!shellMeshes.length)warnings.push('No supported configured shell preparation for the selected bodies.');
       }
       const packet=preparationPacket(request,response,{...snapshot,warnings:[...snapshot.warnings,...warnings]},shellMeshes);
+      if(localSizing){if(localSizing.warning)packet.warnings.push(localSizing.warning);else packet.localSizing=[localSizing];}
       download(JSON.stringify(packet,null,2),'local-stress-mesh-preparation.json','application/json');
       show(packet.bodies.filter(b=>b.state==='exported').length+'/'+packet.bodies.length+' native bodies, '+packet.regions.filter(r=>r.state==='exported').length+' physical regions, '+packet.shellPreparations.length+' supported shell preparations exported. '+packet.warnings.length+' advisory warnings. Not a general solver-ready mesh.','ready');
     }catch(error){show(error.message,'warning');}
