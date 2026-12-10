@@ -77,6 +77,7 @@ test('30 native custom trims, 24 STEP exchanges and 20 placed attachment regions
  expect(result.regionExpected).toHaveLength(20);expect(result.exportedRegions).toHaveLength(20);for(const e of result.regionExpected){const got=result.exportedRegions.find(x=>x.id===e.id);expect(got.state,e.id).toBe('exported');expect(got.area,e.id).toBeCloseTo(e.area,4);expect(got.nativeArea,e.id).toBeCloseTo(e.area,4);}
  for(const e of result.expected){const got=actual.get(e.id);console.log('native custom trim '+JSON.stringify({...e,actual:got}));expect(Math.abs(got-e.volume)/e.volume,e.id).toBeLessThan(.001);}
  for(const h of result.hostVolumes)console.log('native host volume witness '+JSON.stringify(h));
+ for(const h of result.hostVolumes){expect(h.stepRoundTripVolumeMm3,h.id+' native STEP round trip').toBeGreaterThan(0);expect(Math.abs(h.stepRoundTripVolumeMm3-h.nativeVolumeMm3)/h.nativeVolumeMm3,h.id+' native STEP mass conservation').toBeLessThan(.0001);}
  await mkdir('reports',{recursive:true});await writeFile('reports/native-mesh-input.json',JSON.stringify({schema:'local-stress-mesh-preparation/1',revision:result.preparation.revision,units:{length:'mm'},idealization:'solid',sourceBinding:result.sourceBinding,assemblies:result.assemblies,hostVolumeWitnesses:result.hostVolumes,bodyIds:result.preparation.bodyIds,bodies:result.preparation.bodies,regions:result.preparation.regions}));
  await writeFile('reports/native-mesh-size-overrides.json',JSON.stringify(Object.fromEntries(families.map(id=>[id,[16,12,8]]))));
 });

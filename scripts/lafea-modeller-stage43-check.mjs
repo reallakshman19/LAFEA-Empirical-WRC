@@ -8,7 +8,8 @@ assert.equal(shellReference({...entry,value:{kind:'solid-recipe',op:'subtract'}}
 assert.ok(shellReference({value:src}).reason);
 assert.ok(shellReference({value:src,lineage:{host:src}}).reason);
 for(let i=0;i<=100;i++){
- const a=i*Math.PI/200,p=[195*Math.cos(a),0,95*Math.sin(a)],v=ellipsoidNormalOffsets(src,p);
+ const a=i*Math.PI/200,p=[195*Math.cos(a),0,95*Math.sin(a)];let v;
+ assert.doesNotThrow(()=>{v=ellipsoidNormalOffsets(src,p);},'Valid reference points must yield physical signed offsets');
  assert.ok(v.outerOffsetMm>0&&v.innerOffsetMm<0);
  assert.ok(Math.abs(Math.hypot(...v.director)-1)<1e-12);
  assert.ok(Math.abs(v.thicknessMm-(v.outerOffsetMm-v.innerOffsetMm))<1e-12);

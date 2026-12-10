@@ -18,6 +18,20 @@ def load_step(text, path):
     gmsh.model.occ.synchronize()
 
 
+def load_body(body, path):
+    before = set(gmsh.model.getEntities(3))
+    load_step(body["step"], path)
+    volumes = sorted(set(gmsh.model.getEntities(3))-before)
+    if body.get("exchangeRepresentation") == "native-complementary-solid-partition" and len(volumes)>1:
+        _, maps = gmsh.model.occ.fragment(volumes[:1], volumes[1:])
+        gmsh.model.occ.synchronize()
+        parts = [{(d,t) for d,t in group if d==3} for group in maps]
+        if len(parts)!=len(volumes) or not all(parts) or sum(len(p) for p in parts)!=len(set().union(*parts)):
+            raise ValueError("Native exchange partition has overlapping or unowned material")
+        volumes = sorted(set().union(*parts))
+    return volumes
+
+
 def signature(tag):
     return (gmsh.model.occ.getMass(2, tag),
             tuple(gmsh.model.occ.getCenterOfMass(2, tag)),
@@ -97,8 +111,7 @@ def connectivity(dim, tag, expected_type, width):
 def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
     gmsh.clear()
     gmsh.model.add("body")
-    load_step(body["step"], temp/"body.step")
-    volumes = gmsh.model.getEntities(3)
+    volumes = load_body(body, temp/"body.step")
     if not volumes:
         raise ValueError("STEP contains no solid volume")
     volume = sum(gmsh.model.occ.getMass(3, tag) for _, tag in volumes)

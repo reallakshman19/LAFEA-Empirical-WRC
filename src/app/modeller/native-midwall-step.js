@@ -1,14 +1,8 @@
 import {cast,getOC,Face,measureShapeSurfaceProperties} from 'replicad';
 import {shellReference} from './shell-reference.js';
+import {partitionNative,forwardShape} from './native-exchange-partition.js';
 import {outerEnvelope} from './host-geometry.js';
 import {classifySupport,hostFamily} from './engineering-regions.js';
-function forwardShape(shape,transform){
- const chain=[];for(let t=transform;t;t=t.previous)chain.push(t);
- let result=shape.clone();
- try{for(const t of chain.reverse()){
-  const p=t.params;result=t.op==='translate'?result.translate(p.vector):result.rotate(p.angle,p.pivot,p.axis);
- }return result;}catch(error){result.delete();throw error;}
-}
 /** OCCT common of a reference face and final material solid. */
 function clipFace(face,solid){
  const oc=getOC(),progress=new oc.Message_ProgressRange_1();
@@ -22,7 +16,7 @@ function clipFace(face,solid){
   return shape instanceof Face?[shape.clone()]:shape.faces;
  }finally{shape?.delete();op?.delete();progress.delete();}
 }
-export async function exportMidwall(entry,tolerance){
+export async function exportMidwall(entry,tolerance,volumeTolerance){
  const def=shellReference(entry);
  if(!def.reference)return {state:'unresolved',reason:def.reason};
  let shape,faces=[];
@@ -42,9 +36,11 @@ export async function exportMidwall(entry,tolerance){
    try{
     patches=def.clipToMaterial?clipFace(moved,entry.shape):[moved.clone()];
     for(const patch of patches){
-     const props=measureShapeSurfaceProperties(patch);
-     try{const step=await patch.blobSTEP().text();if(!step.startsWith('ISO-10303-21;')||!step.includes('END-ISO-10303-21;')||!(props.area>0))throw Error('Incomplete native reference face');parts.push({ordinal:parts.length,areaMm2:props.area,step});}
-     finally{props.delete();}
+     const exchange=partitionNative(patch,entry,volumeTolerance,true);
+     try{for(const part of exchange){const props=measureShapeSurfaceProperties(part);
+       try{const step=await part.blobSTEP().text();if(!step.startsWith('ISO-10303-21;')||!step.includes('END-ISO-10303-21;')||!(props.area>0))throw Error('Incomplete native reference face');parts.push({ordinal:parts.length,areaMm2:props.area,step});}
+       finally{props.delete();}
+     }}finally{for(const part of exchange)part.delete();}
     }
    }finally{for(const patch of patches)patch.delete();moved.delete();}
   }

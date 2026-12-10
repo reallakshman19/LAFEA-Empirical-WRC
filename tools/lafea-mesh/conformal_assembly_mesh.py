@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import tempfile
 import gmsh
-from native_solid_mesh import load_step, connectivity
+from native_solid_mesh import load_body, connectivity
 from fragment_region_mapping import map_regions
 
 
@@ -18,9 +18,7 @@ def fragment_pair(bodies, temp, tol):
     gmsh.model.add("assembly")
     inputs = []
     for i, body in enumerate(bodies):
-        before = set(gmsh.model.getEntities(3))
-        load_step(body["step"], temp/("body-%d.step" % i))
-        volumes = sorted(set(gmsh.model.getEntities(3))-before)
+        volumes = load_body(body, temp/("body-%d.step" % i))
         if not volumes:
             raise ValueError("Native body has no solid volume")
         inputs.append(volumes)
