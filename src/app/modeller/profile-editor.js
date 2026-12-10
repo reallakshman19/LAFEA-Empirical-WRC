@@ -25,7 +25,9 @@ export function mountProfileEditor(host,input){
     svg.setAttribute('viewBox',[loX-pad,loY-pad,w+2*pad,h+2*pad].join(' '));
     const shape=document.createElementNS(svg.namespaceURI,'polygon');
     shape.setAttribute('points',p.map(([a,b])=>a+','+(-b)).join(' '));shape.setAttribute('fill','rgba(59,130,246,.15)');shape.setAttribute('stroke','currentColor');shape.setAttribute('stroke-width',String(span*.012));svg.append(shape);
-    for(const [a,b] of p){const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',a);dot.setAttribute('cy',-b);dot.setAttribute('r',span*.018);dot.setAttribute('fill','currentColor');svg.append(dot);}
+    p.forEach(([a,b],i)=>{const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',a);dot.setAttribute('cy',-b);dot.setAttribute('r',span*.025);dot.setAttribute('fill','currentColor');dot.dataset.vertex=String(i);dot.style.cursor='move';dot.style.touchAction='none';svg.append(dot);
+      dot.addEventListener('pointerdown',event=>{event.preventDefault();const m=svg.getScreenCTM()?.inverse(),next=read();if(!m||!next)return;dot.setPointerCapture(event.pointerId);const move=e=>{const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);next[i]=[point.x,-point.y];dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y);shape.setAttribute('points',next.map(([x,y])=>x+','+(-y)).join(' '));};const finish=e=>{dot.removeEventListener('pointermove',move);dot.removeEventListener('pointerup',finish);dot.removeEventListener('pointercancel',cancel);move(e);write(next);};const cancel=()=>draw();dot.addEventListener('pointermove',move);dot.addEventListener('pointerup',finish);dot.addEventListener('pointercancel',cancel);});
+    });
   }
   add.addEventListener('click',()=>{const p=read();if(p&&x.value!==''&&y.value!==''&&Number.isFinite(Number(x.value))&&Number.isFinite(Number(y.value))){write([...p,[Number(x.value),Number(y.value)]]);x.value='';y.value='';}});
   input.addEventListener('input',draw);wrap.append(caption,svg,table,x,y,add,info);host.append(wrap);draw();

@@ -243,3 +243,11 @@ test('dimensioned polygon solves a rectangle and retains valid seed on contradic
   constraints.push({kind:'fixed',a:1,x:9,y:0});await page.getByLabel('Dimension constraints (JSON)').fill(JSON.stringify(constraints));await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('[data-dimension-solve="dimensioned"]')).toHaveAttribute('data-state','warning');await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="dimensioned"]').getAttribute('data-volume'))).toBeCloseTo(855,5);
 });
+
+test('profile vertex direct manipulation writes the editable coordinate source',async ({page})=>{
+  await page.goto('/modeller.html');await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill('drag');await page.getByLabel('Operation').selectOption('polygon-extrude');
+  const input=page.getByLabel('Closed XY profile points (JSON, mm)');await input.fill('[[0,0],[10,0],[10,20],[0,20]]');
+  const point=page.locator('svg[aria-label="Profile preview"] [data-vertex="2"]'),b=await point.boundingBox();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+12,b.y+b.height/2-8,{steps:4});await page.mouse.up();
+  const p=JSON.parse(await input.inputValue());expect(p[2][0]).toBeGreaterThan(10);expect(p[2][1]).toBeGreaterThan(20);expect(p[0]).toEqual([0,0]);
+});

@@ -111,3 +111,23 @@ test('actual extrados mechanical shell worker returns equilibrium evidence',asyn
   expect(r.pressureApplied).toBe(false);
   console.log('physical mechanical shell evidence '+JSON.stringify(r));
 });
+
+test('24 source-to-existing-shell-preparation transfer cases including unsupported geometry',async ({page})=>{
+  test.setTimeout(120000);await page.goto('/modeller.html');
+  const rows=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{buildAssembly},{physicalShellPlans,buildPhysicalShell}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/assembly-recipes.js'),import('/src/app/modeller/physical-shell-plan.js')]);
+    const F=(id,op,params={},inputs=[])=>({id,op,params,inputs}),base=[F('section','annulus',{outerRadius:100,thickness:10}),F('line','line-path',{length:500}),F('arc','arc-path',{radius:300,angle:90}),F('pipe','sweep-annulus',{},['section','line']),F('elbow','sweep-annulus',{},['section','arc']),F('sphere','sphere-shell',{outerRadius:200,thickness:10})],out=[];
+    for(const [kind,host,supported] of [['pipe-trunnion','pipe',true],['elbow-trunnion','elbow',true],['sphere-nozzle','sphere',false],['shell-lug','pipe',false]]){
+      const engine=createEvaluator(operations),a=buildAssembly({kind,host,prefix:kind,station:.5,azimuth:0,offset:-25,inclination:0,roll:0,radius:10,length:70,thickness:2,section:'hollow',points:'[[-10,0],[10,0],[10,70],[-10,70]]',plateThickness:4,hole:'no'},base,engine.evaluate(createDocument(base,0)).values),w=F('weld','weld-interface',{intent:a.intent,weldType:'fillet',size:4,tolerance:.001},[a.attachment,a.host]);
+      for(let i=0;i<6;i++){
+        const keys=['Fx','Fy','Fz','Mx','My','Mz'],p={frame:'attachment',forceUnit:'N',momentUnit:'N·mm',rx:0,ry:0,rz:0};keys.forEach((k,j)=>p[k]=i===j?1000:0);
+        const features=[...base,...a.features,w,F('load','local-load',p,['weld']),F('physical','physical-shell',{patchRadius:30,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['load'])],doc=createDocument(features,i+1),e=engine.evaluate(doc),plan=physicalShellPlans(doc,e.values)[0];
+        try{const mesh=buildPhysicalShell(plan);const force=mesh.freeEndForces.reduce((s,f)=>s.map((v,j)=>v+f.force[j]),[0,0,0]),wanted=['Fx','Fy','Fz'].map(k=>plan.load.global[k]);out.push({kind,i,supported,prepared:true,force,wanted,revision:mesh.sourceRevision,sourceIds:mesh.sourceIds,pressure:mesh.pressure.applied});}
+        catch(error){out.push({kind,i,supported,prepared:false,reason:error.message});}
+      }
+    }
+    return out;
+  });
+  expect(rows).toHaveLength(24);for(const r of rows){expect(r.prepared,r.kind+' '+r.i).toBe(r.supported);if(r.prepared){expect(r.revision).toBe(r.i+1);expect(r.sourceIds.load).toBe('load');expect(r.pressure).toBe(false);for(let j=0;j<3;j++)expect(r.force[j]).toBeCloseTo(r.wanted[j],7);}else expect(r.reason).toContain('Preparation supports');}
+  console.log('24 existing adapter transfer cases: 12 supported preparations and 12 explicit unsupported outcomes');
+});

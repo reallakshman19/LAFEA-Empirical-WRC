@@ -366,3 +366,48 @@ test('20 associative box-face placements through dimensional edits and 3 native 
   }
   for(const w of rows.workloads){expect(w.diagnostics).toEqual([]);expect(w.constructed).toBe(1);expect(w.reused).toBe(w.n-1);console.log('native geometry workload '+JSON.stringify(w));}
 });
+
+test('native connection witnesses: six bores, six pads and three split lug footprints',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan},{buildAssembly}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js'),import('/src/app/modeller/assembly-recipes.js')]);
+    const features=[{id:'section',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'path',op:'line-path',params:{length:500},inputs:[]},{id:'pipe',op:'sweep-annulus',params:{},inputs:['section','path']}],cases=[],engine=createEvaluator(operations);
+    const add=(id,op,params,inputs)=>features.push({id,op,params,inputs});
+    for(let i=0;i<6;i++){
+      const prefix='nozzle'+i,valid=i<3;
+      const a=buildAssembly({kind:'cylinder-nozzle',host:'pipe',prefix,station:.4+i*.03,azimuth:20*i,offset:valid?-25:-5,inclination:0,roll:0,radius:10,length:70,thickness:2},features,engine.evaluate(createDocument(features,0)).values);
+      features.push(...a.features);add(prefix+'-check','bore-inspection',{tolerance:.001,volumeTolerance:.01,probeLength:2},[a.host,a.attachment]);cases.push({id:prefix+'-check',state:valid?'measured':'warning'});
+      const b=buildAssembly({kind:'pipe-trunnion',host:'pipe',prefix:'pad'+i,station:.4+i*.03,azimuth:20*i,offset:-25,inclination:0,roll:0,radius:10,length:70,thickness:2,section:'hollow',pad:'yes',padOuterRadius:17,padThickness:3},features,engine.evaluate(createDocument(features,0)).values);
+      if(!valid){const ring=b.features.find(f=>f.id==='pad'+i+'-pad-section');ring.params.thickness=9;}
+      features.push(...b.features);add('pad'+i+'-check','pad-inspection',{tolerance:.001,volumeTolerance:.01},[b.pad,b.attachment]);cases.push({id:'pad'+i+'-check',state:valid?'measured':'warning'});
+    }
+    for(let i=0;i<3;i++){
+      const prefix='split'+i,thickness=4+i,leg=10+i,halfGap=5,halfWidth=halfGap+leg;
+      const outline=[[-halfWidth,0],[-halfGap,0],[-halfGap,45],[halfGap,45],[halfGap,0],[halfWidth,0],[halfWidth,75],[-halfWidth,75]];
+      const a=buildAssembly({kind:'shell-lug',host:'pipe',prefix,station:.4+i*.05,azimuth:45+20*i,offset:-25,inclination:0,roll:0,points:JSON.stringify(outline),plateThickness:thickness,hole:'no'},features,engine.evaluate(createDocument(features,0)).values);
+      features.push(...a.features);add(prefix+'-check','weld-interface',{intent:'external',weldType:'fillet',size:4,tolerance:.001},[a.attachment,a.host]);const arc=200*Math.asin(thickness/200);cases.push({id:prefix+'-check',state:'candidate',loops:2,area:2*leg*arc,trace:4*(leg+arc)});
+    }
+    const doc=createDocument(features,0),e=engine.evaluate(doc);
+    return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({cases,regions:r.regions,diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+  });
+  expect(result.diagnostics).toEqual([]);const regions=new Map(result.regions);
+  for(const c of result.cases){const r=regions.get(c.id);console.log('connection witness '+JSON.stringify({expected:c,actual:r}));expect(r.state,c.id).toBe(c.state);expect(r.structuralConnectivity).toBe('not-verified');if(c.loops){expect(r.loops).toBe(c.loops);expect(r.area).toBeCloseTo(c.area,4);expect(r.traceLength).toBeCloseTo(c.trace,4);}else expect(r.measurements).toBeTruthy();}
+});
+test('20 persistent box regions through native split cuts and 12 exact rounded profiles',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js')]);
+    const features=[],regions=[],rounds=[],add=(id,op,params={},inputs=[])=>{features.push({id,op,params,inputs});return id;};
+    for(let i=0;i<10;i++){
+      const w=30+i,h=40+i,z=20+i,slot=2+i*.2,b=add('box'+i,'solid-box',{x:w,y:h,z}),tool=add('tool'+i,'solid-box',{x:slot,y:h+2,z:z}),shift=add('shift'+i,'translate',{dx:(w-slot)/2,dy:-1,dz:z/2},[tool]),cut=add('cut'+i,'subtract',{},[b,shift]),moved=add('move'+i,'translate',{dx:15,dy:25,dz:35},[cut]);
+      regions.push({id:add('top'+i,'box-face-region',{role:'z+',tolerance:.001},[moved,b]),area:(w-slot)*h,faces:2},{id:add('bottom'+i,'box-face-region',{role:'z-',tolerance:.001},[moved,b]),area:w*h,faces:1});
+    }
+    for(let i=0;i<12;i++){const width=20+i,height=30+i,radius=2+i/4,depth=5;rounds.push({id:add('round'+i,'rounded-rectangle-extrude',{width,height,radius,depth}),volume:((width-2*radius)*height+2*radius*(height-2*radius)+Math.PI*radius**2)*depth});}
+    const doc=createDocument(features,0),e=createEvaluator(operations).evaluate(doc);
+    return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({regions,rounds,actual:r.regions,volumes:r.results.map(([id,v])=>[id,v.volume]),diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+  });
+  expect(result.diagnostics).toEqual([]);const r=new Map(result.actual),v=new Map(result.volumes);
+  for(const c of result.regions){const a=r.get(c.id);expect(a.state,c.id).toBe('resolved');expect(a.faceCount,c.id).toBe(c.faces);expect(a.area,c.id).toBeCloseTo(c.area,5);}
+  for(const c of result.rounds)expect(v.get(c.id),c.id).toBeCloseTo(c.volume,5);
+  console.log('20 split support regions and 12 radius-constrained native solids passed');
+});
