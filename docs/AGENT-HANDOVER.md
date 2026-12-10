@@ -1,18 +1,22 @@
 # Agent handover: LAFEA + Empirical/WRC
 
-**Start here.** Brought up to date 2026-12-04, when `main` was at `9f38a25` (PR #38, Phase 7.3, merged). CI was
-green on that PR (329 node checks pass, 12 KNOWN, 0 fail; 49 browser tests pass), and the site was deployed. This
-file is the current entry point for any agent picking the work up. It says what the app is, how it is built, the
+**Start here.** Brought up to date 2026-12-10, when `main` was at `d6bdc03` (PR #57, modelling tool step C3,
+merged). CI was green on that PR. The same commit locally gave 353 node checks passing, 12 KNOWN, 0 failing, and
+62 browser tests passing. The core of the modelling tool (C0–C3) is done. The next work is six cards for
+low-effort agents ([modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md)). This file is the
+current entry point for any agent picking the work up. It says what the app is, how it is built, the
 rules, how to verify a change, where things stand, what comes next, and (§9) a prompt to start the next session.
 
 Then read, as needed:
 
 | File | What it holds |
 |---|---|
-| [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md) | **The next 5 coding steps, in order** (7.4, then 8.1–8.4), each with its files, checks, "done when" and what it needs from the owner. Each starts only on the owner's yes. |
-| [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md) | Phases 6–8, step by step, with the reasons. Phase 6 and steps 7.1–7.3 are done. |
-| [HANDOVER.md](HANDOVER.md) §3 | Component notes, one section per piece of work (§3.1 calculator … §3.3t the FE chapter in the reports). Current. Its §1, §2, §4–§7 describe 2026-11-26 and are history. |
-| [NEXT-PHASE-PLAN.md](NEXT-PHASE-PLAN.md) | The owner's direction, the roadmap, and **every decision made so far (1–12)** with dates. |
+| [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md) | **What comes next:** the six low-effort cards (K3, K4, K12, K13, K16, K18), step by step against the built core, in four waves, with the rules, the review and the prompt. |
+| [SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md) | The modelling tool spec (decisions 21 and 22): invariants, architecture, the core C0–C3 (done), every card K3–K18, the order. |
+| `docs/modelling-tool/work-packages.json` | The cards in machine-readable form: allowed and denied files, checks, criteria. `wp-scope.mjs` and the coverage check read it. A work package never edits it. |
+| [HANDOVER.md](HANDOVER.md) §3 | Component notes, one section per piece of work (§3.1 calculator … §3.3zk shared sketch interaction). Current. Its §1, §2, §4–§7 describe 2026-11-26 and are history. |
+| [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md), [PLAN-NEXT-3-PHASES.md](PLAN-NEXT-3-PHASES.md), [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) | Earlier plans, now done except 8.4 (parked). History. |
+| [NEXT-PHASE-PLAN.md](NEXT-PHASE-PLAN.md) | The owner's direction, the roadmap, and **every decision made so far** with dates. |
 | [AUDIT-AND-ROADMAP.md](AUDIT-AND-ROADMAP.md) | The original audit, then a dated progress entry for every step, with its checks. |
 | [01_WRC537_METHOD_DEFINITION.md](01_WRC537_METHOD_DEFINITION.md) | The WRC 537 method as implemented (inherited spec). |
 | [LUG-BENCHMARK-REQUEST.md](LUG-BENCHMARK-REQUEST.md) | The 3 lug cases the owner is asked to run in a licensed program (PL-02). |
@@ -65,6 +69,10 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/vessel-model.js` | The vessel model: shell keys, attachments, `caseFor(vessel, i)`, `normalizeCase`, `EXAMPLE_VESSELS`. |
 | `src/app/wrc/vessel-sketch.js`, `vessel-unrolled.js` | Side view and end section (the WRC adapter); the unrolled shell (drag, keyboard). |
 | `src/app/sketch/svg-kit.js`, `canvas-snap.js`, `history.js` | Shared drawing steps K1 and K2 (decision 21): the drawing pieces, the snapping and the undo stack, used by both sides. No engine imports (`wrc-sketch-kit-source-guard.mjs`). |
+| `src/app/sketch/scene.js`, `render-svg.js`, `hit.js` | Modelling tool C1: a drawing as plain data (`validateScene`, items, layers), drawn to SVG (`renderScene`, screen or print; editing hooks on screen only), hit-testing and tab order. Pure. |
+| `src/app/sketch/adapter-contract.js`, `adapters.json` | C2: the rules every drawing adapter keeps (`checkAdapter`) and the list of adapters, each checked on its fixtures. Never edited by a work package. |
+| `src/app/sketch/interact.js` | C3: what a person does on any sketch: the number box, selecting, F2, focus after a redraw (`mountSketch`), Ctrl+Z and Ctrl+Y (`bindUndoKeys`), refusals from the adapter's fields (`valueProblem`). The only DOM file in the folder. |
+| `scripts/lib/falsify.mjs`, `scripts/wp-scope.mjs`, `scripts/*-falsifiers.mjs` | C0: falsifiers break the code in memory and must see their check fail; `wp-scope` checks a branch's files against its card. |
 | `src/app/wrc/vessel-3d.js`, `software-3d.js` | The 3-D preview: a software renderer with no WebGL dependency, lazy-loaded. |
 | `src/app/wrc/vessel-checks.js` | A4 warnings: `checkVessel`, `vesselChecks(cases, batches)` (refusals, spacing < 2.5·√(Rm·T)), `vesselMessages`. |
 | `src/app/wrc/vessel-axes.js` | A5 global axes ⇄ WRC loads per attachment angle (`frameAt`, `toWrcLoads`, `toGlobalLoads`). |
@@ -124,7 +132,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 **Workflow**
 1. **Branch and PR for every change.** Never push to `main`.
 2. **Merging is per PR, on the owner's words**, e.g. "Yes, merge when green". Approval for one PR is not approval
-   for the next. **Never enable auto-merge.** Merge with `gh pr merge N --merge`, then
+   for the next. **Never enable auto-merge.** Merge with `gh pr merge N --merge --match-head-commit <sha>`, then
    `git checkout main` and `git pull --ff-only`.
 3. **Ask before starting each phase or feature.** A plan in a doc is a proposal until the owner says yes.
 4. **Commit messages end with** `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -200,14 +208,15 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 | What | Command | Expect (2026-12-04) |
 |---|---|---|
-| All node checks | `npm run check:all` | **329 pass in CI** (PR #38), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper). Locally 2 fewer pass: the 2 B01 route checks are SKIPPED without python3. About 11 min in CI, about 25 min locally. |
+| All node checks | `npm run check:all` | **353 pass** (2026-12-08, PR #57's commit), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper). About 13 min in CI, about 25 min locally. |
 | One check | `node scripts/<name>.mjs`, or `node scripts/run-all-checks.mjs <substring>` | — |
 | WRC only | `npm run check:wrc` | pass: γ = 5 hand calc exact (Au = 72.67 MPa); CAESAR II γ 48 worst point 2.0% (tolerance 3%); PV Elite WRC 297 reference |
 | Lint | `npx eslint <files>` (CI lints the list in `ci.yml`) | clean |
 | Isolation | `npm run check:boundary` | pass |
 | Build | `npm run build`, `npm run build:lafea` | pass |
-| First-load size | `npm run check:bundle-size` after `build` | about 283.3 kB (limit 500 kB) |
-| App e2e | the spec list in `ci.yml`'s e2e job (**49 tests in 21 files**) | all pass in CI (1.5 min) |
+| First-load size | `npm run check:bundle-size` after `build` | under the 500 kB limit (about 283 kB at PR #38; the modelling tool adds a few kB) |
+| App e2e | the spec list in `ci.yml`'s e2e job (**62 tests in 27 files**) | all pass in CI (4.5 min) and locally (2.4 min) |
+| Modelling tool | `node scripts/run-all-checks.mjs wrc-sketch`; `node scripts/wrc-sketch-falsifier-coverage-check.mjs`; `node scripts/wp-scope.mjs <card>` | pass; coverage: 6 built cards, 32 criteria |
 | Phase 7 FE checks | `wrc-vessel-fe-check` (6), `wrc-vessel-fe-map-check` (7), `wrc-vessel-fe-report-check` (7) | pass; the map and report checks each solve N2 once (about 30 s) |
 | FE checks (in `check:all`) | `wrc-nozzle-fe-check`, `wrc-nozzle-fe-shear-check`, `wrc-lug-fe-check`, `wrc-lug-fe-route-check` | pass, 1–5 min each |
 
@@ -263,82 +272,100 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ---
 
-## 7. Where things stand (2026-12-06)
+## 7. Where things stand (2026-12-10)
 
-**Latest:** step E1, spheres and heads (PR #44). Its full handover and the next 5 proposed steps are in
-[HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md). Phase 7.4 and Phase 8.1–8.3 are merged (PRs #40–#43).
+**`main` is at `d6bdc03`** (PR #57, modelling tool step C3, merged 2026-12-08). CI was green on that PR: the
+checks job passed in 13 minutes, the e2e job in 4.5 minutes. The same commit's full local run gave 353 pass,
+12 KNOWN, 0 fail, and 62 browser tests passing.
 
-**Done:**
-- Phase 5 (5.1 fast first load; 5.2 the full FE cross-check; 5.3 the plate form; 5.5 inherited-check clean-up).
-- PL-01 … PL-08:
-  - pads, lugs, the lug FE and its route;
-  - the UI work (PL-06);
-  - the γ sweep (PL-07, all 45 points);
-  - the stronger solvers (PL-08: IC(0) for the shell FE, a direct fallback for the continuum).
-- **Stage A (canvas): A1–A6.** **Stage B (empirical solver on the canvas): B1–B4.**
-- **Phase 6 (PL-10):** one project file, one report, CSV tables (PR #35).
-- **Phase 7, steps 7.1–7.3** (stage C's first half), all on 2026-12-03/04:
+### 7.1 Done, by track
 
-| Step | PR | What it gave | Notes |
+**Empirical (WRC 537) track:**
+- the calculator (cylinders), pads, lugs, load cases and the code check;
+- spheres and heads (E1, PR #44);
+- thin-shell or Lamé pressure stress (E2, PR #45, decision 17);
+- Kn and Kb from Appendix B (E3, PR #46, decision 18);
+- allowables by load type (E4, PR #47, decision 19);
+- the optional hold at a curve's last plotted point (E5, PR #48, decision 20);
+- the sphere benchmark request (PR #49).
+
+**FE track (kept apart, decision 7 and rule 7):**
+- the nozzle and lug shell FE cross-check, with IC(0) PCG;
+- FE for every attachment (7.1);
+- the FE field next to the estimate (7.2);
+- the FE chapter in the reports (7.3);
+- the benchmarks page (7.4);
+- plane strain (8.3), Certify Kt (8.1) and the Q8 diagnosis (8.2).
+
+**Canvas (vessel):**
+- stage A (A1–A6) and stage B (B1–B4);
+- one project file and one report (Phase 6);
+- S1 (select on the sketch) and S2 (edit a dimension on the sketch), PR #50.
+
+**The modelling tool** ([SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md), decisions 21 and 22):
+
+| Step | PR | What it gave | HANDOVER |
 |---|---|---|---|
-| 7.1 | #36 | "Shell FE for every attachment": a queue in the existing worker, one attachment and load case at a time, with progress, cancel and a session cache keyed by the FE's inputs. A table of WRC 537 / FE / FE÷WRC. | HANDOVER §3.3r. Cache keys round numbers to 10 significant figures, so a units round trip does not miss the cache. |
-| 7.2 | #37 | "Shell FE next to the estimate": the FE field of every solved attachment on the unrolled shell, under the estimate, on the estimate's colours (amber above its top); the probe reads both drawings. | HANDOVER §3.3s. FE +s is the direction the angle increases, checked for all axes settings. Drawn *under*, not beside, the estimate. |
-| 7.3 | #38 | The FE comparison as a chapter of the vessel report (after the attachments) and the project report's Part B, with the model's limits (KI-10) on the page, coverage, every run, the FE map and each run's 8 points. | HANDOVER §3.3t. The WRC 537 sections are byte-identical with or without FE; a stale result is reported as "not solved". |
+| K1 | #51 | The drawings frozen (fingerprints); the drawing pieces moved to `src/app/sketch/` | §3.3zf |
+| K2 | #52 | Undo and redo (`history.js`) | §3.3zg |
+| spec | #53 | The plan rewritten as a spec: core C0–C3, then cards K3–K18 with tests and falsifiers | — |
+| C0 | #54 | The falsifier harness (`scripts/lib/falsify.mjs`, in-memory mutations), the coverage check, the scope guard (`wp-scope.mjs`), the cards (`docs/modelling-tool/work-packages.json`) | §3.3zh |
+| C1 | #55 | The scene model (`scene.js`), the renderer (`render-svg.js`), hit-testing (`hit.js`); the WRC sketch drawn through them, byte-identical | §3.3zi |
+| C2 | #56 | The adapter contract (`adapter-contract.js`) and its suite, the registry (`adapters.json`), the WRC adapter (`wrcVesselAdapter`) | §3.3zj |
+| C3 | #57 | Shared interaction (`interact.js`: `mountSketch`, `bindUndoKeys`, `valueProblem`); the WRC panel on the adapter, with the sketch and undo e2e unedited | §3.3zk |
 
-**Decisions made:** 1–14, in NEXT-PHASE-PLAN.md "Decisions needed from you", each with its date.
+**The core is done.** Every built card's falsifiable criteria are covered by a falsifier: 6 built cards, 32
+criteria (`wrc-sketch-falsifier-coverage-check.mjs`).
 
-**Not done from the Phase 7 plan (a known gap):** the 7.2 plan also put a table of WRC 537 / FE at the 8 points for
-each attachment under the FE drawing. The app shows only each run's governing value; the 8-point tables are in the
-reports (7.3). It is listed under "After these five" in NEXT-5-CODING-STEPS.md.
+### 7.2 Next (each on the owner's yes)
+
+**The modelling tool, order 2:** the six low-effort cards. Each one runs on its own branch, gets its own PR and a
+high-effort review, and is merged by the owner. The plan, written against the built code:
+[modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md). It runs in four waves:
+
+| Wave | Cards | Files (disjoint within a wave) |
+|---|---|---|
+| A | K3 plate adapter; K18 keyboard help | `plate-sketch.js`, `lafea-view.js`, `adapters.json` / `interact.js`, `wrc.css` |
+| B | K16 plate undo; K13 export | `lafea-view.js` / `export.js`, `interact.js`, `wrc-panel.js` |
+| C | K4 two-way highlight | `interact.js` and the two panels' mount options |
+| D | K12 layers panel | `render-svg.js` (one option), `vessel-sketch.js`, `wrc-panel.js`, `interact.js` |
+
+After those come order 3 (K5, K6, K7, K8, K9, K14, K15, K17, at medium effort) and order 4 (K10 and K11, both
+optional).
+
+**Corrections made on 2026-12-10, before anyone starts:** the first draft of these cards did not match the built
+code, so the cards in `work-packages.json` and the spec's §6 were changed:
+- **K3:** the plate's supports are FREE, FIXED, ROLLER_X and ROLLER_Y (not "pinned" and "symmetry").
+- **CSS:** the sketch's styles live in `wrc.css`; there is no `sketch.css`.
+- **K4:** needs a `boxOf(field)` option from each panel.
+- **K12:** needs a `hidden` option in `renderScene`.
+- **K13:** gets its scene from `adapter.scene()`, with the units and title from the panel.
+
+The plan's §6 gives the details.
+
+**Parked:** 8.4, a direct solve for small shell models (KI-11).
 
 **Open, waiting on the owner (don't start without their input):**
-- **Benchmarks:** WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles.
-- **PL-02:** the 3 lug cases in `docs/LUG-BENCHMARK-REQUEST.md`, run in a licensed program.
-- **PL-05:** the thin-plate lug method needs their copy of EN 13445-3 (clause 16) or PD 5500 (Annex G), and which
+- Benchmarks: WRC 537 output (inputs and the 8-point table) from CAESAR II or PV Elite for more nozzles.
+- PL-02: the 3 lug cases in `docs/LUG-BENCHMARK-REQUEST.md`, run in a licensed program.
+- PL-05: the thin-plate lug method needs their copy of EN 13445-3 (clause 16) or PD 5500 (Annex G), and which
   one to follow.
-- **Sphere benchmark (step E1):** the 3 cases in `docs/SPHERE-BENCHMARK-REQUEST.md` run in CAESAR II or PV Elite with
-  WRC 537 (requested 2026-12-07; our results are frozen with the request).
+- The sphere benchmark: the 3 cases in `docs/SPHERE-BENCHMARK-REQUEST.md` (our results are frozen with the
+  request).
 
-**Empirical track (decision 16):** E1 spheres and heads is done (PR #44). E2, the pressure stress choice (thin
-shell or Lamé, decision 17), is done (PR #45, HANDOVER §3.3z). E3, Kn and Kb from Appendix B (decision 18), is
-done (PR #46, HANDOVER §3.3za). E4, allowables by load type (decision 19), is
-done (PR #47, HANDOVER §3.3zb). E5, the optional hold at a curve's last plotted point (decision 20), is done
-(PR #48, HANDOVER §3.3zc). The sphere benchmark request is done (PR #49, HANDOVER §3.3zd).
+**Known gap:** the 7.2 plan also put an 8-point WRC 537 / FE table under the FE drawing. The app shows each run's
+governing value only; the 8-point tables are in the reports.
 
-**Canvas, sketch editing:** S1 select an attachment on the sketch and S2 edit a dimension by double-click are done
-(PR #50, HANDOVER §3.3ze).
+### 7.3 Known issues that matter most (all 19 are on the status page)
 
-**One drawing tool for WRC and LAFEA (decision 21, [SHARED-DRAWING-PLAN.md](SHARED-DRAWING-PLAN.md)):** steps K1 to
-K11, each on the owner's yes; the old S3–S6 are folded in. K1 (freeze the drawings, move the drawing pieces to
-`src/app/sketch/`) is done (PR #51, HANDOVER §3.3zf). K2 (undo and redo) is done (PR #52, HANDOVER
-§3.3zg). The plan is now a spec, approved as recommended (decision 22): the core C0–C3 at high effort (falsifier harness
-and scope guard, scene model, adapter contract, shared interaction), then work packages K3–K18 as cards a
-low-effort agent can carry out, each with allowed files, criteria, tests and falsifiers. C0 (the falsifier
-harness, coverage check and scope guard) is done (PR #54, HANDOVER §3.3zh). C1 (the scene model, renderer and
-hit-testing; the WRC sketch drawn through them) is done (PR #55, HANDOVER §3.3zi). C2 (the adapter contract, its
-suite, the registry, and the WRC adapter) is done (PR #56, HANDOVER §3.3zj). C3 (the sketch's number box, selecting
-and undo keys shared in `src/app/sketch/interact.js`, the panel on the adapter) is built on
-`feat/c3-shared-interaction` (HANDOVER §3.3zk). With C3 the core is ready. Next, on the owner's yes: hand out the
-first low-effort cards (spec §7, order 2: K3, K4, K12, K13, K16, K18), each with the §5 rules on top, and a
-high-effort review of each PR.
-
-**Next (each on the owner's yes):** the five steps in [HANDOVER-E1-SPHERES.md](HANDOVER-E1-SPHERES.md) §6:
-1. ~~E2, Lamé (thick-wall) pressure stress~~ (built, decision 17);
-2. ~~E3, Kn / Kb from WRC 537 Appendix B~~ (built, decision 18);
-3. ~~E4, allowables by load type~~ (built, decision 19);
-4. ~~E5, an optional "last point of the curve" mode~~ (built, decision 20);
-5. ~~the sphere benchmark request and its Benchmarks card~~ (built; waits on the owner's runs).
-
-Parked: 8.4, a direct solve for small shell models (KI-11), the last step of [NEXT-5-CODING-STEPS.md](NEXT-5-CODING-STEPS.md).
-
-**Known issues that matter most** (all 19 are on the status page):
-- **KI-01**, interpolated γ is judgement (evidence: PL-07). **KI-03**, cylinders and spheres (step E1), no WRC 297 or saddles.
-- **KI-06/KI-07:** WRC shear is pure shear, and stresses only at 8 points.
+- **KI-01:** interpolated γ is judgement (evidence: PL-07).
+- **KI-03:** cylinders, spheres and heads only; no WRC 297 or saddles.
+- **KI-06 and KI-07:** WRC shear is pure shear, and stresses are given only at 8 points.
 - **KI-10:** the FE cross-check is a simplified model (a ratio, not a pass/fail).
 - **KI-12:** the plate form covers one shape family.
 - **KI-18:** work is saved per tab, per browser.
-- **KNOWN thick-cylinder check:** on the strongly distorted Q8 mesh one probe converges in an oscillating way
-  (a mesh-convergence question, not a solver one).
+- **The KNOWN thick-cylinder check:** on the strongly distorted Q8 mesh, one probe converges in an oscillating
+  way. That is a mesh-convergence question, not a solver one.
 
 ---
 
@@ -370,17 +397,44 @@ Parked: 8.4, a direct solve for small shell models (KI-11), the last step of [NE
   the hover then hits nothing.
 - **An e2e that compares HTML** must set the selection first: selecting an attachment changes the drawing.
 
+**From the modelling tool core (C0–C3, 2026-12-08):**
+- **A falsifier's `find` text must occur exactly once in its file.** If it occurs twice the harness reports it as
+  stale; if it occurs nowhere, the same. The harness normalizes line endings to LF before matching, so write
+  a multi-line `find` with `\n`.
+- **The source guard scans falsifier files too.** A forbidden word inside a mutation's text (an engine name, a DOM
+  call) trips it. Split the string (`'docu' + 'ment'`) rather than weaken the guard.
+- **A falsifier that survives** usually means the check is too weak, not that the falsifier is wrong. C1's freeze
+  falsifiers survived until 10 more fingerprints were added, taken on `main` in a separate worktree.
+- **Python edits on CRLF files:** read the bytes, normalize to LF, edit, put the CRLF back. Don't write
+  backslash escapes (`\n`, `\\`) inside Python strings that end up in JS source or docs: they turn into real
+  newlines or wrong escapes (this very note was garbled that way once). Use the editor tool for those lines.
+- **`wp-scope` flags `work-packages.json` on a core PR:** that file is denied to every card, so the agent can't
+  mark itself built. The reviewer flips the status. Say so in the PR body.
+- **The LAFEA plate e2e can time out under load** (C2 hit it). Run it alone before debugging.
+- **A Node check can't import a file that imports CSS.** Keep CSS imports in the panels (`wrc-panel.js`,
+  `lafea-view.js`), never in `src/app/sketch/`.
+
 ---
 
-## 9. Prompt to start the next session
+## 9. Prompts to start the next sessions
 
-Paste this to the next agent:
+**For a high-effort session (the coordinator and reviewer).** Paste this:
 
 > You are continuing the LAFEA + Empirical/WRC app (repo reallakshman19/LAFEA-Empirical-WRC, public; local
 > checkout `D:\CodeE\LAFEA and Empherical`). Read `docs/AGENT-HANDOVER.md` first, all of it, and follow its
-> rules (§3) every time: a branch and PR for every change, merge only on my words, never auto-merge, ask before
-> each step, plain language, keep FE and empirical apart, no client name in any committed file, no bulletin or
-> CAESAR/PV Elite PDFs. Then read `docs/HANDOVER-E1-SPHERES.md`. E1 (spheres and heads, PR #44) is merged;
-> the next step proposed is E2, Lamé pressure (its §6 step 1). Before writing code: check out `main`, pull, confirm
-> CI is green on the last merge, and tell me in a few lines what E2 will change and how it will be checked. Then
-> wait for my yes.
+> rules (§3) every time:
+> - a branch and PR for every change; merge only on my words; never auto-merge;
+> - ask before each step; plain language;
+> - keep FE and empirical apart;
+> - no client name in any committed file, and no bulletin or CAESAR/PV Elite PDFs.
+>
+> The modelling tool's core (C0–C3) is merged. Then read `docs/modelling-tool/LOW-EFFORT-PLAN.md`. Your job is:
+> - to hand its cards to low-effort agents, wave by wave (§3), with the prompt in its §7;
+> - to review each of their PRs by its §5;
+> - after review, to mark each card built in `docs/modelling-tool/work-packages.json`.
+>
+> Before anything else: check out `main`, pull, confirm CI is green on the last merge, and tell me in a few lines
+> which wave you propose to start and how you will check it. Then wait for my yes.
+
+**For a low-effort agent on one card:** use the prompt in
+[modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md) §7, with the card id filled in.

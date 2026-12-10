@@ -109,13 +109,13 @@
     {
       "id": "K3", "title": "Plate adapter: a dimensioned sketch of the LAFEA plate", "status": "planned", "effort": "LOW-MEDIUM", "dependsOn": ["C3"],
       "allow": ["src/app/lafea/plate-sketch.js", "src/app/lafea/lafea-view.js", "src/app/lafea/workbench.css", "src/app/sketch/adapters.json", "scripts/lafea-plate-sketch-*.mjs", "e2e/lafea-plate-sketch.spec.js"],
-      "deny": ["src/app/lafea/lafea-plate.js", "src/app/wrc/**"],
+      "deny": ["src/app/lafea/lafea-plate.js", "src/app/wrc/**", "src/core/**"],
       "checks": ["scripts/lafea-plate-sketch-check.mjs"],
       "e2e": ["e2e/lafea-plate-sketch.spec.js"],
       "criteria": [
         { "id": "K3-AC1", "text": "L, H and the hole diameter are dimensions with a field, in display units", "falsifiable": true },
         { "id": "K3-AC2", "text": "No hole is drawn for a rectangular plate", "falsifiable": true },
-        { "id": "K3-AC3", "text": "Each edge's glyph matches its support", "falsifiable": true },
+        { "id": "K3-AC3", "text": "Each edge's drawing matches its support (FREE, FIXED, ROLLER_X, ROLLER_Y)", "falsifiable": true },
         { "id": "K3-AC4", "text": "A traction arrow points the way its sign says", "falsifiable": true },
         { "id": "K3-AC5", "text": "Commit goes through the plate form box: the same result and saved plate as typing", "falsifiable": false },
         { "id": "K3-AC6", "text": "The adapter contract passes", "falsifiable": true },
@@ -124,8 +124,8 @@
       ]
     },
     {
-      "id": "K4", "title": "Two-way highlight between the sketch and the form", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "e2e/wrc-sketch-highlight.spec.js"], "deny": [],
+      "id": "K4", "title": "Two-way highlight between the sketch and the form", "status": "planned", "effort": "LOW", "dependsOn": ["K3"],
+      "allow": ["src/app/sketch/interact.js", "src/app/wrc/wrc.css", "src/app/lafea/workbench.css", "src/app/wrc/wrc-panel.js", "src/app/lafea/lafea-view.js", "e2e/wrc-sketch-highlight.spec.js"], "deny": [],
       "checks": [], "e2e": ["e2e/wrc-sketch-highlight.spec.js"],
       "criteria": [
         { "id": "K4-AC1", "text": "In each direction exactly the matching items are marked", "falsifiable": false },
@@ -135,7 +135,7 @@
     },
     {
       "id": "K5", "title": "Zoom, pan and Fit", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C3"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/viewport.js", "src/app/sketch/sketch.css", "scripts/wrc-sketch-viewport-*.mjs", "e2e/wrc-sketch-viewport.spec.js"], "deny": [],
+      "allow": ["src/app/sketch/interact.js", "src/app/sketch/viewport.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-viewport-*.mjs", "e2e/wrc-sketch-viewport.spec.js"], "deny": [],
       "checks": ["scripts/wrc-sketch-viewport-check.mjs"], "e2e": ["e2e/wrc-sketch-viewport.spec.js"],
       "criteria": [
         { "id": "K5-AC1", "text": "Zoom keeps the point under the pointer still (0.5 px)", "falsifiable": true },
@@ -210,17 +210,17 @@
       ]
     },
     {
-      "id": "K12", "title": "Layers panel", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "e2e/wrc-sketch-layers.spec.js"], "deny": [],
-      "checks": [], "e2e": ["e2e/wrc-sketch-layers.spec.js"],
+      "id": "K12", "title": "Layers panel", "status": "planned", "effort": "LOW-MEDIUM", "dependsOn": ["C3"],
+      "allow": ["src/app/sketch/render-svg.js", "src/app/sketch/interact.js", "src/app/wrc/vessel-sketch.js", "src/app/wrc/wrc-panel.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-layers-*.mjs", "e2e/wrc-sketch-layers.spec.js"], "deny": [],
+      "checks": ["scripts/wrc-sketch-layers-check.mjs"], "e2e": ["e2e/wrc-sketch-layers.spec.js"],
       "criteria": [
-        { "id": "K12-AC1", "text": "A hidden layer's items are not in the DOM nor the tab order", "falsifiable": false },
-        { "id": "K12-AC2", "text": "Print ignores the toggles", "falsifiable": false }
+        { "id": "K12-AC1", "text": "A hidden layer's items are not in the DOM nor the tab order", "falsifiable": true },
+        { "id": "K12-AC2", "text": "Print ignores the toggles", "falsifiable": true }
       ]
     },
     {
       "id": "K13", "title": "Export the drawing", "status": "planned", "effort": "LOW", "dependsOn": ["C1"],
-      "allow": ["src/app/sketch/export.js", "src/app/sketch/interact.js", "scripts/wrc-sketch-export-*.mjs", "e2e/wrc-sketch-export.spec.js"], "deny": [],
+      "allow": ["src/app/sketch/export.js", "src/app/sketch/interact.js", "src/app/wrc/wrc-panel.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-export-*.mjs", "e2e/wrc-sketch-export.spec.js"], "deny": [],
       "checks": ["scripts/wrc-sketch-export-check.mjs"], "e2e": ["e2e/wrc-sketch-export.spec.js"],
       "criteria": [
         { "id": "K13-AC1", "text": "The SVG equals the print render plus the title block", "falsifiable": true },
@@ -230,7 +230,7 @@
     },
     {
       "id": "K14", "title": "Context menu on the sketch", "status": "planned", "effort": "MEDIUM", "dependsOn": ["C3"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "src/app/wrc/wrc-panel.js", "e2e/wrc-sketch-menu.spec.js"], "deny": [],
+      "allow": ["src/app/sketch/interact.js", "src/app/wrc/wrc.css", "src/app/wrc/wrc-panel.js", "e2e/wrc-sketch-menu.spec.js"], "deny": [],
       "checks": [], "e2e": ["e2e/wrc-sketch-menu.spec.js"],
       "criteria": [
         { "id": "K14-AC1", "text": "Each action equals its button", "falsifiable": false },
@@ -267,7 +267,7 @@
     },
     {
       "id": "K18", "title": "Keyboard help", "status": "planned", "effort": "LOW", "dependsOn": ["C3"],
-      "allow": ["src/app/sketch/interact.js", "src/app/sketch/sketch.css", "scripts/wrc-sketch-keys-*.mjs", "e2e/wrc-sketch-keys.spec.js"], "deny": [],
+      "allow": ["src/app/sketch/interact.js", "src/app/wrc/wrc.css", "scripts/wrc-sketch-keys-*.mjs", "e2e/wrc-sketch-keys.spec.js"], "deny": [],
       "checks": ["scripts/wrc-sketch-keys-check.mjs"], "e2e": ["e2e/wrc-sketch-keys.spec.js"],
       "criteria": [
         { "id": "K18-AC1", "text": "Every key handled in interact.js is in the table", "falsifiable": true },
