@@ -2,7 +2,7 @@
 import math
 import unittest
 import gmsh
-from native_joint_trace import prescribe_native_traces, observed_native_traces
+from native_joint_trace import identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
 class NativeJointTrace(unittest.TestCase):
     def setUp(self):
@@ -26,5 +26,43 @@ class NativeJointTrace(unittest.TestCase):
         self.assertEqual(rows[0]["actualSegments"],24)
         self.assertEqual(len(rows[0]["nodeIds"]),24)
         self.assertEqual(rows[0]["state"],"native-trace-meshed")
+    def test_composite_common_native_stations(self):
+        def geometry(z,composite):
+            gmsh.clear()
+            gmsh.model.add("composite")
+            if not composite:
+                tag=gmsh.model.occ.addDisk(0,0,z,10,10)
+            else:
+                center=gmsh.model.occ.addPoint(0,0,z)
+                pts=[gmsh.model.occ.addPoint(10*math.cos(i*math.pi/2),10*math.sin(i*math.pi/2),z) for i in range(4)]
+                arcs=[gmsh.model.occ.addCircleArc(pts[i],center,pts[(i+1)%4]) for i in range(4)]
+                tag=gmsh.model.occ.addPlaneSurface([gmsh.model.occ.addCurveLoop(arcs)])
+            gmsh.model.occ.synchronize()
+            return [(2,tag)]
+        def request(z):
+            return {"jointId":"J","loopId":"L","points":[[10*math.cos(2*math.pi*i/128),10*math.sin(2*math.pi*i/128),z] for i in range(128)],"segments":32,"witnessSamples":128,"toleranceMm":.05,"maxOffsetMm":.75}
+        requests={"host":[request(0)],"attachment":[request(.5)]}
+        metrics={}
+        for body,z,composite in [("host",0,False),("attachment",.5,True)]:
+            metrics[(body,"J")]=identify_chain(geometry(z,composite),requests[body][0])
+        plans=paired_trace_plans(requests,metrics)
+        self.assertNotIn("reason",plans[("host","J")])
+        self.assertEqual(len(plans[("attachment","J")]["edges"]),4)
+        returns=[]
+        for body,z,composite in [("host",0,False),("attachment",.5,True)]:
+            rows=prescribe_native_traces(geometry(z,composite),requests[body],{"J":plans[(body,"J")]})
+            self.assertEqual(rows[0]["state"],"prescribed",rows)
+            gmsh.option.setNumber("Mesh.ElementOrder",1)
+            gmsh.model.mesh.generate(1)
+            place_native_stations(rows)
+            gmsh.model.mesh.generate(2)
+            observed_native_traces(rows)
+            self.assertEqual(rows[0]["state"],"native-trace-meshed",rows)
+            self.assertEqual(rows[0]["actualSegments"],32)
+            returns.append({"bodyId":body,"state":"meshed","nativeJointTraces":rows})
+        result=pair_observed_traces(returns)[0]
+        self.assertEqual(result["state"],"paired-native-stations",result)
+        self.assertEqual(len(result["pairs"]),32)
+        self.assertLessEqual(result["maxOffsetMm"],.75)
 if __name__=="__main__":
     unittest.main()
