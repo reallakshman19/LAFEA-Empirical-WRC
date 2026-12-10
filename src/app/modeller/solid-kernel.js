@@ -1,4 +1,5 @@
 import {makeBox,makeCylinder,makeSphere} from 'replicad';
+import {hostEnvelope,outerRadius} from './host-geometry.js';
 /** Replicad transforms consume their wrapper: clone borrowed operands. Boolean methods preserve operands. */
 export function constructRecipe(value,dependencies){
   const {op,params:p}=value;
@@ -9,6 +10,15 @@ export function constructRecipe(value,dependencies){
     case 'solid-sphere': return makeSphere(p.radius);
     case 'translate': return a.clone().translate(p.vector);
     case 'rotate': return a.clone().rotate(p.angle,p.pivot,p.axis);
+    case 'place-on-surface': {
+      let moved=a.clone();
+      if(p.angle!==0)moved=moved.rotate(p.angle,[0,0,0],p.axis);
+      return moved.translate(p.origin);
+    }
+    case 'trim-exterior': {
+      const host=dependencies[1].value, envelope=hostEnvelope(host,outerRadius(host));
+      try{return a.cut(envelope);}finally{envelope.delete();}
+    }
     case 'union': return a.fuse(b);
     case 'subtract':
     case 'trim': return a.cut(b);

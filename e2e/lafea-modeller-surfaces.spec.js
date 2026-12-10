@@ -1,0 +1,51 @@
+import {test,expect} from '@playwright/test';
+test('six curved-host exterior attachment constructions with real OCCT',async ({page})=>{
+  test.setTimeout(180000);
+  await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([
+      import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),
+      import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
+    const fs=[],cases=[];
+    const add=(id,op,params={},inputs=[])=>{fs.push({id,op,params,inputs});return id;};
+    add('section','annulus',{outerRadius:100,thickness:10});
+    add('path','line-path',{length:500});
+    add('arc','arc-path',{radius:300,angle:90});
+    add('pipe','sweep-annulus',{},['section','path']);
+    add('elbow','sweep-annulus',{},['section','arc']);
+    add('sphere','sphere-shell',{outerRadius:200,thickness:10});
+    add('tube-section','annulus',{outerRadius:10,thickness:2});
+    add('tube-path','line-path',{length:70});
+    add('tube','sweep-annulus',{},['tube-section','tube-path']);
+    add('plate','solid-box',{x:15,y:8,z:65});
+    for(const [id,host,body,azimuth] of [['pipe-nozzle','pipe','tube',30],['elbow-trunnion','elbow','tube',0],['sphere-nozzle','sphere','tube',30],['pipe-lug','pipe','plate',90],['sphere-lug','sphere','plate',180],['elbow-bracket','elbow','plate',90]]){
+      const placed=add(id+'-placed','place-on-surface',{station:0.5,azimuth,offset:-25,inclination:0,roll:0},[body,host]);
+      add(id,'trim-exterior',{},[placed,host]);cases.push({id,host,placed});
+    }
+    const doc=createDocument(fs,0),values=createEvaluator(operations).evaluate(doc);
+    const result=await new Promise((resolve,reject)=>{
+      const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});
+      client.submit({solids:kernelPlan(doc,values.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});
+    });
+    return {cases,diagnostics:[...values.diagnostics,...result.diagnostics],results:result.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
+  });
+  expect(result.diagnostics).toEqual([]);
+  const byId=new Map(result.results.map(v=>[v.id,v]));
+  for(const c of result.cases){
+    const trim=byId.get(c.id),placed=byId.get(c.placed);
+    expect(trim,c.id).toBeTruthy();
+    expect(trim.volume).toBeGreaterThan(0);
+    expect(trim.volume).toBeLessThan(placed.volume);
+    // Independent analytic signed-distance oracle checks each tessellated vertex.
+    // Stations are remote from end caps; this checks that no residual body lies in the bore.
+    for(let i=0;i<trim.vertices.length;i+=3){
+      const [x,y,z]=trim.vertices.slice(i,i+3),r=Math.hypot(x,y);
+      const clearance=c.host==='pipe'?r-100:c.host==='sphere'?Math.hypot(x,y,z)-200:Math.hypot(r-300,z)-100;
+      expect(clearance,c.id+' exterior vertex').toBeGreaterThanOrEqual(-0.25);
+    }
+  }
+  expect(result.cases).toHaveLength(6);
+  expect(byId.get('pipe').volume).toBeCloseTo(Math.PI*(100**2-90**2)*500,3);
+  expect(byId.get('elbow').volume).toBeCloseTo(Math.PI*(100**2-90**2)*300*Math.PI/2,3);
+  expect(byId.get('sphere').volume).toBeCloseTo(4*Math.PI/3*(200**3-190**3),3);
+});

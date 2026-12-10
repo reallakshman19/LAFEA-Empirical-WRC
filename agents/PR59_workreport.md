@@ -1,4 +1,4 @@
-# LS01-A/B and LS02-A work report — PR #59
+# LS01–LS02-B work report — PR #59
 ## 0. PR Mission Control
 | Item | Value |
 |---|---|
@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS02-A solid operation integration; parent 361950da15410c64fac0fc359eb0e9f5414b8914 |
+| Current HEAD | LS02-B surface placement integration; parent b2fa8921d6b5c0a5892c10500e3415f594c88f9b |
 | PR status | Open, unmerged |
-| Current stage | 4 — composable solid operations |
+| Current stage | 5 — native surface placement and exterior trimming |
 | Last completed stage | 4A — solid recipe and source mutation checkpoint |
-| Engineering status | LS02-A implemented; actual kernel and browser comparisons pending |
-| Validation status | LS01-A/B browser CI job green at 18afcd9 (63 clean, 1 flaky on retry); Node checks ongoing. LS02-A 36 assertions and 5/5 source mutations; latest runtime CI pending |
+| Engineering status | LS02-B implemented; runtime verification pending |
+| Validation status | LS02-A Chromium 65 clean / 1 flaky; LS02-B 30 frames, 644 assertions and 5 mutations; six actual curved cases pending |
 | Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
-| Exact next action | Verify exact head CI, 30 OCCT cases, UI composition and then surface placement |
+| Exact next action | Verify exact-head six curved host cases and repair navigation/recovery; then topology lineage |
 ### Handover in 60 seconds
-LS01-B pinned install, lint, build and Chromium job green at 18afcd9, but one unsaved-model reset on unexpected navigation passed only on retry; Node suite still running. LS02-A integrates solid primitives, arbitrary-axis rotate, translate, union, subtract, intersect and trim in actual OCCT worker with dependency-generation caching. Inputs are shallow IDs and consumed bodies can be inspected. Trim preserves host, not a penetration. 36 pure assertions and five mutations executed; 30 real geometry/centroid cases and UI workflow added, not yet executed. No weld, persistent topology, local FE or global piping. Highest risk: runtime shape validity and topology references. Next: exact-head CI and surface attachment engine.
+LS02-A Chromium passed 65 clean and one retry; 30 kernel cases passed on retry after page execution context destroyed. LS02-B adds native surface frames on straight pipe, elbow and sphere, normalized station/azimuth, inclination/roll, normal offset and exterior trimming by solid host envelope (not just wall). Pure source tests 30 frames and 644 assertions with five mutations killed; six real curved OCCT cases added, not executed here. Native hosts only (transformed/custom hosts not supported in surface placement). No actual nozzle opening automation, welds or local FE yet. ISS-004 navigation/recovery remains open; no merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -60,6 +60,8 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | RISK-005 | Risk | P0 | INVESTIGATING | Boolean mass bounds are not manifold validity or weld connectivity; actual kernel tests pending | Yes |
 | DEBT-003 | Debt | P1 | ACCEPTED | Intermediate mesh generation and copies retained; optimize terminal tessellation after measurement | Later |
 | ISS-004 | Defect | P0 | INVESTIGATING | Unsaved model lost after unexpected page navigation in dev browser run; likely dev reload, cause unconfirmed | Yes |
+| DEC-008 | Decision | P0 | ACCEPTED | Exterior trim removes full host envelope from attachment only; bore penetration separate | Yes |
+| RISK-006 | Risk | P0 | INVESTIGATING | Surface placement native untransformed hosts only; topology and weld connectivity pending | Yes |
 ### Evidence
 Core exact-head source verification: 23 assertions; independent pipe volume 2984513.0209103036 mm³, elbow 2812837.2543104673 mm³, sphere analytical check; 10,000 independent features then one edit computed 1. Critical mutations killed: ignore dependency version, incorrect arc length, incorrect bore. General: obsolete redo, lost restored revision. Executed in isolated JavaScript on fetched committed source with assertion adapter; actual repository Node harness and Playwright not yet run locally. Two e2e scenarios scheduled by existing CI. No actual browser screenshot or FE result claimed.
 ### Stage 2
@@ -76,3 +78,6 @@ LS01-B Chromium job 148831575043 passed. Implemented three primitives and six co
 
 ### Stage 4B log reconciliation
 Exact LS01-B job log 148831575043 shows 63 clean passes, one flaky pipe scenario passing on retry. First attempt saw navigation to modeller.html while OCCT was pending, followed by empty model status idle. This is not a clean regression pass; root cause is unconfirmed. Add same-tab durable document recovery and deterministic dev/production navigation tests before claiming robustness. New LS02-A integration head 8fe3485f9f56b35d0c71df2998ef6419f25926dc; CI 48453944834 was in progress at observation. This report-only successor requires checking the material head or identical source. No merge.
+
+### Stage 5 — LS02-B
+Native surface placement and exterior trim are generic operations, source + host references. Geometry frame is right-handed and radius-dependent; attachment local +Z outward before tilt and roll. 30 frame scenarios, 644 source assertions, three critical and two general mutations detected. Six real worker benchmark constructions with independent exterior signed-distance vertex oracle and preserved host volume checks are authored; not executed locally. These test external tube/plate geometry, not complete pressure nozzle penetrations or welds. Prior exact-head CI 48454111195 browser 65 clean, one flaky due unexpected navigation; Node pending. ISS-004 recovery unresolved. No global piping or merge.

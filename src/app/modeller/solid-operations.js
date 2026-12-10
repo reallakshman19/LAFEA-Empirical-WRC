@@ -1,7 +1,9 @@
+import {surfaceFrame,frameRotation,isSurfaceHost} from './surface-frame.js';
+
 /** Shallow solid recipes: exact geometry is owned by the kernel, not the renderer. */
 const primitives=['solid-box','solid-cylinder','solid-sphere'];
 const transforms=['translate','rotate'];
-const booleans=['union','subtract','intersect','trim'];
+const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior'];
 export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell',...primitives,...transforms,...booleans]);
 export function isSolid(value){
   return !!value&&['annular-sweep','sphere-shell','solid-recipe'].includes(value.kind);
@@ -38,6 +40,13 @@ function recipe(op,p,inputs){
     params={axis:axis.map(v=>v/norm),pivot:['px','py','pz'].map(k=>readFinite(p,k)),angle:readFinite(p,'angle')};
     volume=inputs[0].volume;
   }
+  if(op==='place-on-surface'){
+    const frame=surfaceFrame(inputs[1],p);
+    params={origin:frame.origin,...frameRotation(frame)};
+    volume=inputs[0].volume;
+  }else if(op==='trim-exterior'){
+    if(!isSurfaceHost(inputs[1]))throw new Error('Exterior trim requires a native shell host');
+  }
   const result={kind:'solid-recipe',op,params};
   if(volume!==undefined){
     if(!Number.isFinite(volume)||volume<=0)throw new Error('Invalid reference volume');
@@ -54,7 +63,7 @@ export function kernelPlan(document,values){
 export function visibleBodies(plan,showInputs){
   const hidden=new Set();
   if(!showInputs)for(const [,value,inputs] of plan){
-    for(const id of value.op==='trim'?inputs.slice(0,1):inputs)hidden.add(id);
+    for(const id of ['trim','place-on-surface','trim-exterior'].includes(value.op)?inputs.slice(0,1):inputs)hidden.add(id);
   }
   return new Set(plan.map(([id])=>id).filter(id=>!hidden.has(id)));
 }
