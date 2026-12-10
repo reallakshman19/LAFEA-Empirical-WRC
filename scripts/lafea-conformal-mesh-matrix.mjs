@@ -13,7 +13,11 @@ for(const r of rows){
   assert.deepEqual(b.bodyIds,r.bodyIds);
   const start=performance.now(),audit=b.meshes.map(m=>auditSolidMesh(m,{volumeRelativeTolerance:Number(volumeTol),areaRelativeTolerance:Number(areaTol)}));
   const interfaceEvidence=auditSharedInterface(b,{areaRelativeTolerance:Number(areaTol),coordinateToleranceMm:Number(coordTol)});
-  assert.ok(b.meshes.every(m=>m.regions.every(r=>r.state==='mapped')),'Unresolved post-fragment engineering region');
+  const unresolved=b.meshes.flatMap(m=>m.regions.filter(r=>r.state!=='mapped').map(r=>({bodyId:m.bodyId,id:r.id,reason:r.reason})));
+  if(unresolved.length){
+   console.log('conformal geometry only '+JSON.stringify({...r,interfaceEvidence,auditMs:performance.now()-start,unresolved}));
+   throw Error('Unresolved post-fragment engineering region: '+JSON.stringify(unresolved));
+  }
   const row={...r,audit,interfaceEvidence,auditMs:performance.now()-start};results.push(row);console.log('actual conformal mesh '+JSON.stringify(row));
  }catch(e){errors.push({...r,error:e.message});console.error('conformal mesh failure '+JSON.stringify(errors.at(-1)));}
 }

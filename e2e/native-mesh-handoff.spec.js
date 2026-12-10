@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {readFile,readdir} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 test('24 actual external assembly mesh handoffs use current model and advisory audit',async({page})=>{
  test.setTimeout(360000);await page.goto('/modeller.html');
@@ -12,11 +12,24 @@ test('24 actual external assembly mesh handoffs use current model and advisory a
  await page.getByLabel('Area relative tolerance',{exact:true}).fill('0.03');
  await page.getByLabel('Native reference relative tolerance',{exact:true}).fill('0.0001');
  if(conformal)await page.getByLabel('Shared interface coordinate tolerance (mm, for conformal meshes)',{exact:true}).fill('0.000001');
+ const receipts=[];
  for(const file of files){
-  await page.getByLabel('External mesh handoff',{exact:true}).setInputFiles(join(dir,file));
-  await expect(page.locator('#mesh-return-status')).toHaveAttribute('data-state','ready',{timeout:30000});
-  await expect(page.locator('#mesh-return-status')).toContainText('2/2 current body meshes audited');
+  const start=performance.now();
+  try{
+   const source=JSON.parse(await readFile(join(dir,file),'utf8'));
+   await page.getByLabel('External mesh handoff',{exact:true}).setInputFiles(join(dir,file));
+   await expect(page.locator('#mesh-return-status')).toHaveAttribute('data-state','ready',{timeout:30000});
+   const status=await page.locator('#mesh-return-status').textContent(),auditMs=performance.now()-start;
+   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export engineering mesh handoff'}).click()]);
+   const out=JSON.parse(await readFile(await download.path(),'utf8'));
+   const bound=out.review.results.filter(r=>r.bound&&r.state==='audited').length;
+   const valid=bound===2&&out.solverReady===false&&out.review.currentSource===true&&out.review.interfaceStatus===(conformal?'conformal-geometry':'not-verified')&&JSON.stringify(out.review.bodyIds)===JSON.stringify(source.bodyIds)&&status.includes('2/2 current body meshes audited');
+   receipts.push({file,bodyIds:source.bodyIds,bound,interfaceStatus:out.review.interfaceStatus,currentSource:out.review.currentSource,solverReady:out.solverReady,auditMs,exportMs:performance.now()-start,valid,status});
+  }catch(error){receipts.push({file,valid:false,error:String(error?.message??error),elapsedMs:performance.now()-start});}
+  console.log('native handoff receipt '+JSON.stringify(receipts.at(-1)));
  }
- const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export engineering mesh handoff'}).click()]);
- const out=JSON.parse(await readFile(await download.path(),'utf8'));expect(out.solverReady).toBe(false);expect(out.review.currentSource).toBe(true);expect(out.review.interfaceStatus).toBe(conformal?'conformal-geometry':'not-verified');
+ await mkdir('reports/native-handoff-receipts',{recursive:true});
+ await writeFile('reports/native-handoff-receipts/'+(conformal?'conformal':'independent')+'.json',JSON.stringify(receipts,null,2));
+ expect(receipts).toHaveLength(24);
+ expect(receipts.filter(r=>!r.valid),JSON.stringify(receipts.filter(r=>!r.valid))).toHaveLength(0);
 });
