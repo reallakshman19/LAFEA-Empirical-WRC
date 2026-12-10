@@ -64,6 +64,37 @@ class NativeJointTrace(unittest.TestCase):
         self.assertEqual(result["state"],"paired-native-stations",result)
         self.assertEqual(len(result["pairs"]),32)
         self.assertLessEqual(result["maxOffsetMm"],.75)
+    def test_nearby_native_seams_do_not_force_sliver_station(self):
+        def geometry(z,angle):
+            gmsh.clear()
+            gmsh.model.add("near-seam")
+            surface=gmsh.model.occ.addDisk(0,0,z,10,10)
+            gmsh.model.occ.rotate([(2,surface)],0,0,z,0,0,1,angle)
+            gmsh.model.occ.synchronize()
+            return [(2,surface)]
+        req={"jointId":"seams","loopId":None,"selection":"native-pair","segments":24,"witnessSamples":192,"toleranceMm":.03,"maxOffsetMm":.75}
+        settings={"host":[req],"attachment":[req]}
+        metrics={}
+        for body,z,angle in [("host",0,0),("attachment",.5,.002)]:
+            metrics[(body,"seams")]=native_candidate_cycles(geometry(z,angle),req)
+        plans=paired_trace_plans(settings,metrics)
+        self.assertNotIn("reason",plans[("host","seams")])
+        self.assertTrue(plans[("host","seams")]["alignedEndpointPairs"])
+        returns=[]
+        for body,z,angle in [("host",0,0),("attachment",.5,.002)]:
+            rows=prescribe_native_traces(geometry(z,angle),[req],{"seams":plans[(body,"seams")]})
+            gmsh.option.setNumber("Mesh.ElementOrder",1)
+            gmsh.model.mesh.generate(1)
+            place_native_stations(rows)
+            gmsh.model.mesh.generate(2)
+            observed_native_traces(rows)
+            self.assertEqual(rows[0]["state"],"native-trace-meshed",rows)
+            self.assertEqual(rows[0]["actualSegments"],24)
+            self.assertGreater(rows[0]["minStationChordMm"],1.0)
+            returns.append({"bodyId":body,"state":"meshed","nativeJointTraces":rows})
+        pair=pair_observed_traces(returns)[0]
+        self.assertEqual(pair["state"],"paired-native-stations",pair)
+        self.assertLessEqual(pair["maxOffsetMm"],.75)
     def test_first_mesh_body_pair(self):
         def geometry(z):
             gmsh.clear()

@@ -130,6 +130,68 @@ def edge_plan(metric,stations,origin,direction):
         raise ValueError("Native edge endpoint stations not reconciled")
     return plans
 
+def periodic_map(value,knots):
+    """Monotone degree-one map on a closed normalized arc domain."""
+    first_x,first_y=knots[0]
+    x=first_x+wrap(value-first_x)
+    extended=knots+[(first_x+1,first_y+1)]
+    i=max(0,min(len(knots)-1,bisect.bisect_right([p[0] for p in extended],x)-1))
+    (a,b),(c,d)=extended[i:i+2]
+    return wrap(b+(d-b)*(x-a)/(c-a))
+
+
+def common_endpoint_alignment(a,b,origin,direction,segments,max_offset):
+    """Pair mutually nearest *topological* endpoints within half a nominal interval.
+
+    Preserve each body's actual endpoints; align their station identity through
+    an orientation-preserving arc map, never weld, move or delete a CAD vertex.
+    Distinct/unmatched endpoints remain mandatory independent stations.
+    The proximity scale is derived from the requested segment count, not a new tolerance.
+    """
+    aa=[wrap(e['startLength']/a['length']) for e in a['edges']]
+    bb=[wrap(direction*(e['startLength']/b['length']-origin)) for e in b['edges']]
+    signed=lambda x,y:(y-x+.5)%1-.5
+    def nearest(x,ys):
+        choices=sorted((abs(signed(x,y)),y) for y in ys)
+        if len(choices)>1 and choices[1][0]-choices[0][0]<=EPS:
+            return None
+        return choices[0][1]
+    knots=[]
+    for x in aa:
+        y=nearest(x,bb)
+        if y is None or nearest(y,aa)!=x or abs(signed(x,y))>1/(2*segments):
+            continue
+        if distance(point_at(a,x),point_at(b,origin+direction*y))>max_offset:
+            continue
+        knots.append((x,x+signed(x,y)))
+    knots.sort()
+    if not knots or any(v[1]-u[1]<=EPS for u,v in zip(knots,knots[1:])) or knots[-1][1]>=knots[0][1]+1-EPS:
+        return []
+    return knots
+
+
+def paired_station_domains(a,b,origin,direction,segments,max_offset,samples):
+    """Try seam-aligned mapping; retain prior valid phase if physical gap grows too far."""
+    aa=[e['startLength']/a['length'] for e in a['edges']]
+    bb=[wrap(direction*(e['startLength']/b['length']-origin)) for e in b['edges']]
+    knots=common_endpoint_alignment(a,b,origin,direction,segments,max_offset)
+    for alignment in ([knots,[]] if knots else [[]]):
+        inverse=[(y,x) for x,y in alignment]
+        forward=lambda x:periodic_map(x,alignment) if alignment else wrap(x)
+        breaks=aa+[periodic_map(y,inverse) if alignment else y for y in bb]
+        try:
+            stations=allocate_stations(breaks,segments)
+            other=[forward(s) for s in stations]
+            witnesses=stations+breaks+[i/samples for i in range(samples)]
+            worst=max(distance(point_at(a,x),point_at(b,origin+direction*forward(x))) for x in witnesses)
+            if worst>max_offset:
+                continue
+            pa,pb=edge_plan(a,stations,0.0,1),edge_plan(b,other,origin,direction)
+            return pa,pb,stations,alignment,worst
+        except ValueError:
+            continue
+    raise ValueError('No common native station plan within declared offset')
+
 def synchronize_chains(a,b,segments,max_offset,samples):
     """Pair two native sampled arc-length domains, including differing edge seams."""
     origin=phase_at(b,point_at(a,0.0))
@@ -141,9 +203,8 @@ def synchronize_chains(a,b,segments,max_offset,samples):
     if len(options)!=1:
         raise ValueError("Native phase/orientation ambiguous or exceeds declared offset")
     direction,worst=options[0]
-    breaks=[e["startLength"]/a["length"] for e in a["edges"]]+[wrap(direction*(e["startLength"]/b["length"]-origin)) for e in b["edges"]]
-    stations=allocate_stations(breaks,segments)
-    return {"a":edge_plan(a,stations,0.0,1),"b":edge_plan(b,stations,origin,direction),"stations":stations,"direction":direction,"phase":origin,"sampledMaxOffsetMm":worst}
+    pa,pb,stations,alignment,worst=paired_station_domains(a,b,origin,direction,segments,max_offset,samples)
+    return {"a":pa,"b":pb,"stations":stations,"direction":direction,"phase":origin,"sampledMaxOffsetMm":worst,"alignedEndpointPairs":[[x,wrap(y)] for x,y in alignment]}
 
 def single_chain_plan(metric,segments):
     breaks=[e["startLength"]/metric["length"] for e in metric["edges"]]

@@ -33,7 +33,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   select(q('remove-joint'),workspace.joints.map((j,i)=>[String(i),j.aBody+'/'+j.aLoop+' ↔ '+j.bBody+'/'+j.bLoop]),'Select joint');
   q('summary').textContent=workspace.bodies.map(e=>e.bundle.bodyId+' · '+(bodyObs(e.bundle.bodyId)?.review.results[0].bound?'current audited':'not yet audited')).join('\n')+'\n'+workspace.joints.length+' joints · '+workspace.cases.length+' cases';
   q('case-json').value=caseDraft.render(workspace.cases,q('case-json').value);bodyEditor?.refresh();
-  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+(c.hostTraceKind==='interior'?'intact host':'boundary')+' · '+c.stationCount+' stations · '+c.maxActualOffsetMm.toPrecision(4)+' mm max gap']),'Select returned native candidate');
+  nativeCandidates=nativeReturnedJointCandidates(workspace,observed,number(q('native-tol')));select(q('native-returned-candidate'),nativeCandidates.map(c=>[c.id,c.aBody+'/'+c.aLoop+' ↔ '+c.bBody+'/'+c.bLoop+' · '+(c.hostTraceKind==='interior'?'intact host':'boundary')+' · '+c.stationCount+' stations · '+c.maxActualOffsetMm.toPrecision(4)+' mm max gap · '+c.minStationChordMm.toPrecision(4)+' mm min station edge']),'Select returned native candidate');
   select(q('result-case'),resultRows.map(r=>[r.caseId,r.caseId]),'Select result case');resultBodies();
  }
  function resultBodies(){const row=resultRows.find(r=>r.caseId===q('result-case').value);select(q('result-body'),(row?.bodies??[]).map(b=>[b.bodyId,b.bodyId+' · '+b.maximum.stress.toPrecision(5)+' MPa']),'Select result body');const c=interfaceRows.find(x=>x.loadCaseId===q('result-case').value);select(q('result-joint'),(c?.interfaceResultants??[]).map(j=>[j.jointId,j.jointId]),'Select joint result');q('result-joint-summary').textContent='';}
@@ -57,7 +57,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
     if(doc!==getDocument()||!matchesWorkspaceStamp(workspace,dispatchStamp)||(['prepare','solve'].includes(action)&&caseText!==q('case-json').value)){show('Calculation belongs to an earlier model or load case; current work preserved.');return;}
     if(data.error){show(data.error);return;}
     if(callback){callback(data);return;}
-    if(data.observed){observed=data.observed;source=doc;render();show('Current native shell audits complete. Confirm joint and load intent.');}
+    if(data.observed){observed=data.observed;source=doc;render();show('Current native shell audits complete. Confirm joint and load intent.'+(caseDraft.warning()?' '+caseDraft.warning():''));}
     if(data.prepared){download('native-shell-coupled-model.json',data.prepared);show('Canonical model and explicit offset pairs exported. '+data.prepared.limitations.join(' '));}
     if(data.solved){resultRows=data.bodyResults??[];interfaceRows=Array.isArray(data.solved)?data.solved:[];resultSignature=dispatchStamp;render();download('native-shell-coupled-results.json',data);show(Array.isArray(data.solved)?data.solved.map(r=>r.loadCaseId+': '+(r.maximum?.vonMises??'unavailable')+' MPa · residual '+r.reducedResidual).join(' | '):data.solved.qualification?.summary);}
    };

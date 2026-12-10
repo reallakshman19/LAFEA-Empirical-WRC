@@ -78,7 +78,9 @@ export function nativeReturnedJointCandidates(workspace,observed,tolerance){
   if(b.kind!=='boundary'||(a.kind==='interior'&&a.attachmentBodyId!==b.bodyId))return [];
   const correspondence=returnedStationPair(a.stations,b.stations,a.trace.maxOffsetMm);
   if(!correspondence)return [];
-  return [{id,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,hostTraceKind:a.kind,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
+  const chords=rows.flatMap(r=>r.stations.map((p,i)=>Math.hypot(...p.slice(1).map((v,k)=>v-r.stations[(i+1)%r.stations.length][k+1]))));
+  const minStationChordMm=Math.min(...chords),maxStationChordMm=Math.max(...chords);
+  return [{id,minStationChordMm,maxStationChordMm,aBody:a.bodyId,aLoop:a.loopId,bBody:b.bodyId,bLoop:b.loopId,hostTraceKind:a.kind,stationCount:a.trace.nodeIds.length,maxOffsetMm:a.trace.maxOffsetMm,...correspondence,meaning:'candidate native trace; structural connection requires explicit designer assignment'}];
  });
 }
 

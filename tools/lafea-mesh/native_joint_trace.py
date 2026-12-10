@@ -125,7 +125,7 @@ def paired_trace_plans(requests,metrics):
             else:
                 common=synchronize_chains(ma,mb,n,offset,samples)
             for body,m,key in [(a,ma,"a"),(b,mb,"b")]:
-                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"selection":"native-pair" if automatic else "explicit-loop","phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"maxOffsetMm":offset}
+                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"selection":"native-pair" if automatic else "explicit-loop","phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"alignedEndpointPairs":common["alignedEndpointPairs"],"maxOffsetMm":offset}
         except Exception as exc:
             for body,_ in rows:
                 plans[(body,joint)]={"reason":str(exc)}
@@ -160,7 +160,9 @@ def prescribe_native_traces(surfaces,requests,plans=None):
             used.update(tags)
             row.update(state="prescribed",curveTags=tags,requestedSegments=n,toleranceMm=tol,edgePlans=edges,
                        commonStationPlan=bool(planned),selection=req.get("selection","explicit-loop"),maxOffsetMm=planned.get("maxOffsetMm") if planned else None,
-                       phase=planned.get("phase") if planned else None,direction=planned.get("direction") if planned else None)
+                       phase=planned.get("phase") if planned else None,direction=planned.get("direction") if planned else None,
+                       alignedEndpointPairs=planned.get("alignedEndpointPairs",[]) if planned else [],
+                       sampledMaxOffsetMm=planned.get("sampledMaxOffsetMm") if planned else None)
         except Exception as exc:
             row["reason"]=str(exc)
         evidence.append(row)
@@ -222,7 +224,9 @@ def observed_native_traces(evidence):
             expected=row.pop("expectedInteriorNodes",[])
             residual=max((distance(p[1:],by_id[p[0]]) if p[0] in by_id else math.inf for p in expected),default=0)
             matched=len(edges)==row["requestedSegments"] and len(cycle)==row["requestedSegments"] and residual<=row["toleranceMm"]
-            row.update(actualSegments=len(edges),nodeIds=cycle,stations=actual,stationResidualMm=residual if math.isfinite(residual) else None,state="native-trace-meshed" if matched else "station-mismatch")
+            chords=[distance(p[1:],actual[(i+1)%len(actual)][1:]) for i,p in enumerate(actual)]
+            row.update(actualSegments=len(edges),nodeIds=cycle,stations=actual,stationResidualMm=residual if math.isfinite(residual) else None,state="native-trace-meshed" if matched else "station-mismatch",
+                       minStationChordMm=min(chords),maxStationChordMm=max(chords),meanStationChordMm=sum(chords)/len(chords))
         except Exception as exc:
             row.update(state="observation-unresolved",reason=str(exc))
     return evidence
