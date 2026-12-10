@@ -6,7 +6,7 @@ import {projectMeshEngineering} from './mesh-engineering-projection.js';
 export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOverlay}){
  const q=id=>root.querySelector('#'+id),status=q('mesh-return-status'),input=q('mesh-return-file');
  const overlay=q('mesh-return-overlay'),region=q('mesh-return-region'),details=q('mesh-return-details'),reaudit=q('mesh-return-reaudit');
- const designer=mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument});
+ const designer=mountNativeShellDesigner(root,{onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);},getSnapshot,getDocument});
  let worker=null,receipt=null,loaded=null,epoch=0;
  const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);

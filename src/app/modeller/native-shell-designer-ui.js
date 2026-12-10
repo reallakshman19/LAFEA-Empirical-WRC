@@ -32,8 +32,9 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   loopSelect.selectedOptions[0].textContent=l.id+' · '+role.value+' / '+condition.value;setStatus('Boundary intent retained for this returned mesh.');
  };
  q('mesh-designer-load').onclick=()=>{
-  const l=selected(),id=q('mesh-designer-load-id').value;
-  const mapping=getSnapshot(getDocument()).loadMappings.find(x=>x.id===id&&x.state==='mapped');
+  const l=selected(),id=q('mesh-designer-load-id').value,snapshot=getSnapshot(getDocument());
+  const transfer=snapshot.geometryTransfers.find(x=>x.id===id&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(receipt?.bundle.bodyId));
+  const mapping=transfer&&snapshot.loadMappings.find(x=>x.id===id&&x.state==='mapped');
   if(!l||!mapping){setStatus('Choose a current mapped local load and boundary.');return;}
   const {global:g,reference:r}=mapping;[...r,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);
   role.value='free-end';condition.value='wrench';setStatus('Mapped junction wrench copied; confirm assignment to selected boundary.');
@@ -70,7 +71,7 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   loopSelect.replaceChildren(new Option('Select boundary',''));
   for(const l of loops()){const a=assignments.get(l.id);loopSelect.add(new Option(l.id+(a?' · '+a.role+' / '+a.condition:''),l.id));}
   const load=q('mesh-designer-load-id');load.replaceChildren(new Option('Select mapped load',''));
-  for(const l of getSnapshot(source).loadMappings.filter(x=>x.state==='mapped'))load.add(new Option(l.id,l.id));
+  for(const l of getSnapshot(source).geometryTransfers.filter(x=>x.state==='mapped'&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(value.bundle.bodyId)))load.add(new Option(l.id,l.id));
   q('mesh-designer-shell-controls').hidden=!isShellReturn(value.bundle);
   setStatus('Select boundary or inspect surface quality. Material, conditions and pressure require explicit intent.');
  },getIntent:()=>receipt?currentIntent():null};
