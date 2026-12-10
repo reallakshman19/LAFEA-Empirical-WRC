@@ -148,3 +148,41 @@ def synchronize_chains(a,b,segments,max_offset,samples):
 def single_chain_plan(metric,segments):
     breaks=[e["startLength"]/metric["length"] for e in metric["edges"]]
     return edge_plan(metric,allocate_stations(breaks,segments),0.0,1)
+
+def closed_components(curves,tolerance):
+    """Find separate native boundary cycles using topology, never proximity merging."""
+    adjacency={}
+    for c in curves:
+        for v in set([c["start"],c["end"]]):
+            adjacency.setdefault(v,[]).append(c)
+    remaining={c["tag"]:c for c in curves};metrics=[];unresolved=[]
+    while remaining:
+        first=next(iter(remaining.values()));stack=[first];group=[]
+        while stack:
+            c=stack.pop()
+            if c["tag"] not in remaining:
+                continue
+            remaining.pop(c["tag"]);group.append(c)
+            for v in (c["start"],c["end"]):
+                stack.extend(adjacency[v])
+        try:
+            metrics.append(chain_metric(ordered_chain(group,tolerance)))
+        except ValueError as exc:
+            unresolved.append({"tags":[c["tag"] for c in group],"reason":str(exc)})
+    return metrics,unresolved
+
+def select_native_pair(a_candidates,b_candidates,segments,max_offset,samples):
+    """Unique compatible native cycle pair only; competing candidates remain unresolved."""
+    matches=[]
+    for a in a_candidates:
+        for b in b_candidates:
+            try:
+                common=synchronize_chains(a,b,segments,max_offset,samples)
+                matches.append((a,b,common))
+                if len(matches)>1:
+                    raise RuntimeError("Multiple compatible native boundary pairs; select explicit mesh loops")
+            except ValueError:
+                continue
+    if len(matches)!=1:
+        raise ValueError("No unique compatible native boundary pair")
+    return matches[0]

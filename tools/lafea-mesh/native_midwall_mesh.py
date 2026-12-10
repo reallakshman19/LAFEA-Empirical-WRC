@@ -7,7 +7,7 @@ import tempfile
 import gmsh
 from native_solid_mesh import load_step, connectivity
 from shell_wall_properties import normal_properties
-from native_joint_trace import identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
+from native_joint_trace import native_candidate_cycles, identify_chain, paired_trace_plans, prescribe_native_traces, place_native_stations, observed_native_traces, pair_observed_traces
 
 def load_midwall(midwall,temp):
     gmsh.clear()
@@ -28,7 +28,7 @@ def native_trace_preflight(packet,requests,temp):
             surfaces=load_midwall(body["midwall"],temp)
             for req in reqs:
                 try:
-                    metrics[(body["id"],req.get("jointId"))]=identify_chain(surfaces,req)
+                    metrics[(body["id"],req.get("jointId"))]=native_candidate_cycles(surfaces,req) if req.get("selection")=="native-pair" else identify_chain(surfaces,req)
                 except Exception as exc:
                     print("Native trace preflight unresolved: "+str(exc),flush=True)
         except Exception as exc:

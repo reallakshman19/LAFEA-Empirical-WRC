@@ -6,7 +6,7 @@ Post-mesh station and adjacency evidence remain separate from weld mechanics.
 """
 import math
 import gmsh
-from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan
+from native_curve_chain import distance, polygon_distance, ordered_chain, chain_metric, synchronize_chains, single_chain_plan, closed_components, select_native_pair
 
 def validate_trace_request(req):
     points=req.get("points")
@@ -15,6 +15,8 @@ def validate_trace_request(req):
     samples=req.get("witnessSamples")
     if not isinstance(n,int) or isinstance(n,bool) or n<3 or not isinstance(samples,int) or isinstance(samples,bool) or samples<3 or not isinstance(tol,(float,int)) or not math.isfinite(tol) or tol<=0:
         raise ValueError("Explicit segment count, witness sample count and positive CAD tolerance required")
+    if req.get("selection")=="native-pair":
+        return None,n,tol,samples
     if not isinstance(points,list) or len(points)<3 or any(not isinstance(p,list) or len(p)!=3 or any(not isinstance(x,(int,float)) or not math.isfinite(x) for x in p) for p in points):
         raise ValueError("Invalid selected loop witness")
     if any(distance(p,points[(i+1)%len(points)])<=0 for i,p in enumerate(points)):
@@ -39,6 +41,20 @@ def native_curve(tag,samples,tol):
     else:
         raise ValueError("Native edge endpoint topology unavailable")
     return {"tag":tag,"start":start,"end":end,"parameters":params,"points":points}
+
+def native_candidate_cycles(surfaces,req):
+    _,_,tol,samples=validate_trace_request(req)
+    boundary=sorted({abs(t) for d,t in gmsh.model.getBoundary(surfaces,combined=True,oriented=False) if d==1})
+    curves=[]
+    for tag in boundary:
+        try:
+            curves.append(native_curve(tag,samples,tol))
+        except Exception as exc:
+            raise ValueError("Native boundary curve unavailable: "+str(exc)) from exc
+    metrics,unresolved=closed_components(curves,tol)
+    if unresolved:
+        raise ValueError("Unresolved native boundary topology: "+str(unresolved))
+    return metrics
 
 def identify_chain(surfaces,req):
     points,n,tol,samples=validate_trace_request(req)
@@ -79,9 +95,15 @@ def paired_trace_plans(requests,metrics):
             if n!=nb or samples!=sb or offset!=rb.get("maxOffsetMm") or not isinstance(offset,(int,float)) or not math.isfinite(offset) or offset<=0:
                 raise ValueError("Paired bodies require common explicit stations, samples and offset")
             ma,mb=metrics[(a,joint)],metrics[(b,joint)]
-            common=synchronize_chains(ma,mb,n,offset,samples)
+            automatic=ra.get("selection")=="native-pair" and rb.get("selection")=="native-pair"
+            if automatic:
+                ma,mb,common=select_native_pair(ma,mb,n,offset,samples)
+            elif ra.get("selection")=="native-pair" or rb.get("selection")=="native-pair":
+                raise ValueError("Both bodies must use same native trace selection mode")
+            else:
+                common=synchronize_chains(ma,mb,n,offset,samples)
             for body,m,key in [(a,ma,"a"),(b,mb,"b")]:
-                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"maxOffsetMm":offset}
+                plans[(body,joint)]={"edges":common[key],"signature":chain_signature(m),"selection":"native-pair" if automatic else "explicit-loop","phase":common["phase"],"direction":common["direction"],"sampledMaxOffsetMm":common["sampledMaxOffsetMm"],"maxOffsetMm":offset}
         except Exception as exc:
             for body,_ in rows:
                 plans[(body,joint)]={"reason":str(exc)}
@@ -93,10 +115,18 @@ def prescribe_native_traces(surfaces,requests,plans=None):
         row={"jointId":req.get("jointId"),"loopId":req.get("loopId"),"state":"unresolved"}
         try:
             _,n,tol,_=validate_trace_request(req)
-            metric=identify_chain(surfaces,req)
             planned=(plans or {}).get(req.get("jointId"))
             if planned and "reason" in planned:
                 raise ValueError(planned["reason"])
+            if req.get("selection")=="native-pair":
+                if not planned:
+                    raise ValueError("Native body-pair preflight unavailable")
+                matches=[m for m in native_candidate_cycles(surfaces,req) if chain_signature(m)==planned["signature"]]
+                if len(matches)!=1:
+                    raise ValueError("Native selected cycle changed since preflight")
+                metric=matches[0]
+            else:
+                metric=identify_chain(surfaces,req)
             if planned and planned["signature"]!=chain_signature(metric):
                 raise ValueError("Native chain changed between paired preflight and mesh generation")
             edges=planned["edges"] if planned else single_chain_plan(metric,n)
@@ -107,7 +137,7 @@ def prescribe_native_traces(surfaces,requests,plans=None):
                 gmsh.model.mesh.setTransfiniteCurve(p["tag"],p["segments"]+1)
             used.update(tags)
             row.update(state="prescribed",curveTags=tags,requestedSegments=n,toleranceMm=tol,edgePlans=edges,
-                       commonStationPlan=bool(planned),maxOffsetMm=planned.get("maxOffsetMm") if planned else None,
+                       commonStationPlan=bool(planned),selection=req.get("selection","explicit-loop"),maxOffsetMm=planned.get("maxOffsetMm") if planned else None,
                        phase=planned.get("phase") if planned else None,direction=planned.get("direction") if planned else None)
         except Exception as exc:
             row["reason"]=str(exc)
