@@ -6,7 +6,7 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
     const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([
       import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),
       import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
-    const fs=[],cases=[];
+    const fs=[],cases=[],openings=[];
     const add=(id,op,params={},inputs=[])=>{fs.push({id,op,params,inputs});return id;};
     add('section','annulus',{outerRadius:100,thickness:10});
     add('path','line-path',{length:500});
@@ -18,16 +18,23 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
     add('tube-path','line-path',{length:70});
     add('tube','sweep-annulus',{},['tube-section','tube-path']);
     add('plate','solid-box',{x:15,y:8,z:65});
+    add('bore','solid-cylinder',{radius:8,length:70});
     for(const [id,host,body,azimuth] of [['pipe-nozzle','pipe','tube',30],['elbow-trunnion','elbow','tube',0],['sphere-nozzle','sphere','tube',30],['pipe-lug','pipe','plate',90],['sphere-lug','sphere','plate',180],['elbow-bracket','elbow','plate',90]]){
       const placed=add(id+'-placed','place-on-surface',{station:0.5,azimuth,offset:-25,inclination:0,roll:0},[body,host]);
       add(id,'trim-exterior',{},[placed,host]);cases.push({id,host,placed});
+      if(id.endsWith('-nozzle')){
+        const tool=add(id+'-bore','place-on-surface',{station:0.5,azimuth,offset:-25,inclination:0,roll:0},['bore',host]);
+        add(id+'-opening','subtract',{},[host,tool]);
+        add(id+'-removed','intersect',{},[host,tool]);
+        openings.push({host,cut:id+'-opening',removed:id+'-removed'});
+      }
     }
     const doc=createDocument(fs,0),values=createEvaluator(operations).evaluate(doc);
     const result=await new Promise((resolve,reject)=>{
       const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});
       client.submit({solids:kernelPlan(doc,values.values),tolerance:0.1,angularTolerance:0.12,volumeTolerance:1e-5});
     });
-    return {cases,diagnostics:[...values.diagnostics,...result.diagnostics],results:result.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
+    return {cases,openings,diagnostics:[...values.diagnostics,...result.diagnostics],results:result.results.map(([id,v])=>({id,volume:v.volume,vertices:Array.from(v.mesh.vertices)}))};
   });
   expect(result.diagnostics).toEqual([]);
   const byId=new Map(result.results.map(v=>[v.id,v]));
@@ -45,7 +52,44 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
     }
   }
   expect(result.cases).toHaveLength(6);
+  expect(result.openings).toHaveLength(2);
+  for(const o of result.openings){
+    const original=byId.get(o.host).volume,cut=byId.get(o.cut).volume,removed=byId.get(o.removed).volume;
+    expect(cut).toBeGreaterThan(0);
+    expect(removed).toBeGreaterThan(0);
+    expect(Math.abs(original-cut-removed)/original).toBeLessThan(1e-6);
+  }
   expect(byId.get('pipe').volume).toBeCloseTo(Math.PI*(100**2-90**2)*500,3);
   expect(byId.get('elbow').volume).toBeCloseTo(Math.PI*(100**2-90**2)*300*Math.PI/2,3);
   expect(byId.get('sphere').volume).toBeCloseTo(4*Math.PI/3*(200**3-190**3),3);
+});
+
+test('place and trim a trunnion through the native property editor',async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/modeller.html');
+  const add=async(id,op,params={},refs={})=>{
+    await page.getByRole('button',{name:'New feature'}).click();
+    await page.getByLabel('Feature name').fill(id);
+    await page.getByLabel('Operation').selectOption(op);
+    for(const [label,v] of Object.entries(params))await page.getByLabel(label,{exact:true}).fill(String(v));
+    for(const [label,v] of Object.entries(refs))await page.getByLabel(label,{exact:true}).selectOption(v);
+    await page.getByRole('button',{name:'Apply feature'}).click();
+  };
+  await add('section','annulus',{'Outer radius (mm)':100,'Thickness (mm)':10});
+  await add('bend','arc-path',{'Bend radius (mm)':300,'Bend angle (degrees)':90});
+  await add('elbow','sweep-annulus',{}, {Section:'section',Path:'bend'});
+  await add('tube-section','annulus',{'Outer radius (mm)':10,'Thickness (mm)':2});
+  await add('tube-path','line-path',{'Length (mm)':70});
+  await add('tube','sweep-annulus',{}, {Section:'tube-section',Path:'tube-path'});
+  await add('position','place-on-surface',{'Host station (0–1)':0.5,'Azimuth (degrees)':0,'Normal offset (mm)':-25,'Inclination (degrees)':0,'Roll (degrees)':0},{'Attachment body':'tube','Native shell host':'elbow'});
+  await add('trunnion','trim-exterior',{}, {'Attachment body':'position','Native shell host':'elbow'});
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  const actual=await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume');
+  expect(Number(actual)).toBeGreaterThan(0);
+  expect(Number(actual)).toBeLessThan(Math.PI*(10**2-8**2)*70);
+  await page.getByRole('button',{name:'bend — Circular path'}).click();
+  await page.getByLabel('Bend radius (mm)').fill('350');
+  await page.getByRole('button',{name:'Apply feature'}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  expect(Number(await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume'))).toBeGreaterThan(0);
 });

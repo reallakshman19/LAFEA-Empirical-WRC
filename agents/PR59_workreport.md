@@ -10,7 +10,7 @@
 | Current HEAD | LS02-B surface placement integration; parent b2fa8921d6b5c0a5892c10500e3415f594c88f9b |
 | PR status | Open, unmerged |
 | Current stage | 5 — native surface placement and exterior trimming |
-| Last completed stage | 4A — solid recipe and source mutation checkpoint |
+| Last completed stage | 4B — generic solid integration and browser results |
 | Engineering status | LS02-B implemented; runtime verification pending |
 | Validation status | LS02-A Chromium 65 clean / 1 flaky; LS02-B 30 frames, 644 assertions and 5 mutations; six actual curved cases pending |
 | Current blocker | No local GitHub DNS access; full checkout/build unavailable in this execution environment |
@@ -34,8 +34,10 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Worker revision protocol | P0 | VALIDATED | 3 | 16 assertions, five source mutations killed |
 | Unexpected navigation recovery | P0 | INVESTIGATING | 4 | Previous run 48452373343: pipe reset from pending to idle after navigation; cause not confirmed |
 | Generic solid feature operations | P0 | IMPLEMENTED | 4 | 9 new operations, 36 pure assertions, 5 mutations killed |
-| Actual OCCT operation matrix | P0 | IN_PROGRESS | 4 | 30 browser mass/centroid cases and UI workflow added; not yet run |
-| Persistent topology | P0 | NOT_STARTED | 4 | LS02-B |
+| Actual OCCT operation matrix | P0 | VALIDATED | 4 | 30 browser mass/centroid cases passed on retry; cut UI passed |
+| Native surface placement | P0 | IMPLEMENTED | 5 | 30 frames, 644 assertions, 5 mutations detected |
+| Curved attachments and bore composition | P0 | IN_PROGRESS | 5 | 6 external assemblies, 2 manual nozzle openings, actual browser editor scenario authored |
+| Persistent topology | P0 | NOT_STARTED | 5 | LS02-C |
 | Local FE | P0 | DEFERRED | 2 | LS04/05 |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -81,3 +83,6 @@ Exact LS01-B job log 148831575043 shows 63 clean passes, one flaky pipe scenario
 
 ### Stage 5 — LS02-B
 Native surface placement and exterior trim are generic operations, source + host references. Geometry frame is right-handed and radius-dependent; attachment local +Z outward before tilt and roll. 30 frame scenarios, 644 source assertions, three critical and two general mutations detected. Six real worker benchmark constructions with independent exterior signed-distance vertex oracle and preserved host volume checks are authored; not executed locally. These test external tube/plate geometry, not complete pressure nozzle penetrations or welds. Prior exact-head CI 48454111195 browser 65 clean, one flaky due unexpected navigation; Node pending. ISS-004 recovery unresolved. No global piping or merge.
+
+### Stage 5B — engineering benchmark completion
+Added two manually composed nozzle penetrations using the same surface-placement operation for the bore tool and generic subtract/intersect for pressure-wall opening. Check positive removed material and independent volume balance. Added actual trunnion property-editor workflow including elbow radius edit. No automatic nozzle macro or weld/FE claim. Six curved case tests, two opening cases and one UI workflow await CI. Next LS02-C prioritizes stable physical region references and same-tab recovery (100 transactions, 30 topology edits), then LS03 custom profile constraints and editable UI. Previous navigation defect unresolved.
