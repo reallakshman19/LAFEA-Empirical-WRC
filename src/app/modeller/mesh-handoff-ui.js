@@ -1,3 +1,4 @@
+import {mountNativeShellAssembly} from './native-shell-assembly-ui.js';
 import {mountNativeShellDesigner} from './native-shell-designer-ui.js';
 import {isShellReturn,returnedMeshes} from './mesh-return-format.js';
 import {projectMeshEngineering} from './mesh-engineering-projection.js';
@@ -6,13 +7,14 @@ import {projectMeshEngineering} from './mesh-engineering-projection.js';
 export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOverlay}){
  const q=id=>root.querySelector('#'+id),status=q('mesh-return-status'),input=q('mesh-return-file');
  const overlay=q('mesh-return-overlay'),region=q('mesh-return-region'),details=q('mesh-return-details'),reaudit=q('mesh-return-reaudit');
+ const assembly=mountNativeShellAssembly(root,{getDocument,getEvidence,onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);}});
  const designer=mountNativeShellDesigner(root,{onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);},getSnapshot,getDocument});
  let worker=null,receipt=null,loaded=null,epoch=0;
  const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);
  overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
  function clearReceipt(){receipt=null;details.replaceChildren();region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();}
- function cancel(){epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
+ function cancel(){assembly.cancel();epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
  function renderReview(r){
   details.replaceChildren();
   for(const result of r.results){
