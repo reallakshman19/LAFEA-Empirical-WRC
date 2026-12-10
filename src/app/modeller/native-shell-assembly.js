@@ -68,10 +68,9 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
    const records=nativeShellAnalysisRecords(e.bundle,obs.review,{...base,boundaries,...(zones!==undefined?{pressureSense:'none'}:{})});
    if(zones!==undefined){
     records.loadCases[0].pressureLoads=explicitPressureZones(records.elements,zones,new Map(obs.regions.map(r=>[r.id,r.facetIds])));
-    const sideByRegion=new Map(zones.map(z=>[z.regionId,z.wallSide??'reference']));
     const regionSide=new Map(obs.regions.map(r=>[r.id,r.role]));
     const transferred=transferWallPressure(e.bundle,records,records.loadCases[0].pressureLoads,p=>{
-      const id=p.sourceReference.slice('native-region:'.length),side=sideByRegion.get(id);
+      const id=p.sourceReference.slice('native-region:'.length),side=p.wallSide??'reference';
       if(side==='reference')return null;
       if(id!=='whole-body'&&regionSide.get(id)!==side)throw Error('Pressure wall side conflicts with selected native region');
       return side;

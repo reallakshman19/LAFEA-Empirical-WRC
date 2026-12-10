@@ -43,15 +43,18 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
   try{
    if(!ws.bodies.length)throw Error('Add native shell engineering intent files');
    const tol=tolerances();if(action!=='inspect'&&action!=='refine'&&action!=='remesh'){const edited=JSON.parse(q('case-json').value);if(!Array.isArray(edited))throw Error('Load cases must be a list');ws.cases=edited;}
+   const dispatchStamp=workspaceStamp(ws);
    worker=new Worker(new URL('./native-shell-assembly-worker.js',import.meta.url),{type:'module'});
    const finish=()=>{worker?.terminate();worker=null;};
    worker.onmessage=({data})=>{
-    if(token!==epoch||doc!==getDocument())return;
-    finish();if(data.error){show(data.error);return;}
+    if(token!==epoch)return;
+    finish();
+    if(doc!==getDocument()||!matchesWorkspaceStamp(workspace,dispatchStamp)){show('Calculation belongs to an earlier model or load case; current work preserved.');return;}
+    if(data.error){show(data.error);return;}
     if(callback){callback(data);return;}
     if(data.observed){observed=data.observed;source=doc;render();show('Current native shell audits complete. Confirm joint and load intent.');}
     if(data.prepared){download('native-shell-coupled-model.json',data.prepared);show('Canonical model and explicit offset pairs exported. '+data.prepared.limitations.join(' '));}
-    if(data.solved){resultRows=data.bodyResults??[];interfaceRows=Array.isArray(data.solved)?data.solved:[];resultSignature=workspaceStamp(workspace);render();download('native-shell-coupled-results.json',data);show(Array.isArray(data.solved)?data.solved.map(r=>r.loadCaseId+': '+(r.maximum?.vonMises??'unavailable')+' MPa · residual '+r.reducedResidual).join(' | '):data.solved.qualification?.summary);}
+    if(data.solved){resultRows=data.bodyResults??[];interfaceRows=Array.isArray(data.solved)?data.solved:[];resultSignature=dispatchStamp;render();download('native-shell-coupled-results.json',data);show(Array.isArray(data.solved)?data.solved.map(r=>r.loadCaseId+': '+(r.maximum?.vonMises??'unavailable')+' MPa · residual '+r.reducedResidual).join(' | '):data.solved.qualification?.summary);}
    };
    worker.onerror=e=>{if(token===epoch){finish();show(e.message||'Assembly worker failed');}};
    worker.postMessage({workspace:ws,current:getEvidence(doc,Number.isFinite(tol.spatialToleranceMm)),tolerances:tol,action,settings});show('Running '+action+' on current native shell bodies…');
@@ -143,7 +146,7 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapsh
  });
  q('delete-case').onclick=action(()=>{const id=q('case').value;if(id)workspace.cases=workspace.cases.filter(c=>c.id!==id);render();});
  q('add-case').onclick=action(()=>{const id=q('case-name').value.trim();if(!id||workspace.cases.some(c=>c.id===id))throw Error('Unique case name required');workspace.cases.push({id,bodies:[]});render();q('case').value=id;});
- q('add-pressure').onclick=action(()=>{const b=bodyCase(),regionId=q('region').value,pressure=number(q('pressure')),sense=q('pressure-sense').value;if(!regionId||pressure===null||pressure<0||!sense)throw Error('Explicit region, pressure and sense required');b.pressureZones=(b.pressureZones??[]).filter(z=>z.regionId!==regionId);b.pressureZones.push({regionId,pressure,sense,wallSide:q('case-wall-side').value});render();});
+ q('add-pressure').onclick=action(()=>{const regionId=q('region').value,pressure=number(q('pressure')),sense=q('pressure-sense').value,wallSide=q('case-wall-side').value;if(!regionId||!Number.isFinite(pressure)||pressure<0||!sense||!['reference','inner','outer'].includes(wallSide))throw Error('Explicit region, pressure, sense and wall side required');const b=bodyCase();b.pressureZones=(b.pressureZones??[]).filter(z=>z.regionId!==regionId||(z.wallSide??'reference')!==wallSide);b.pressureZones.push({regionId,pressure,sense,wallSide});render();show('Pressure assigned to '+wallSide+' side; other physical wall loads retained.');});
  q('preview-pressure').onclick=action(()=>{const body=q('case-body').value,b=workspace.bodies.find(e=>e.bundle.bodyId===body)?.bundle,r=bodyObs(body)?.regions.find(r=>r.id===q('region').value);if(!b)throw Error('Select body');const triangles=q('region').value==='whole-body'?b.triangles:r?.facetIds.map(id=>b.triangles[Number(id.slice(6))]);if(!triangles?.length)throw Error('Region has no corroborated facets');onOverlay({meshes:[{bodyId:body,nodes:b.nodes,boundaryTriangles:triangles,regions:[],qualityHighlight:true}]},'');});
  const values=keys=>keys.map(k=>number(q(k)));
  q('add-wrench').onclick=action(()=>{const b=bodyCase(),loopId=q('case-loop').value,reference=values(['rx','ry','rz']),force=values(['fx','fy','fz']),moment=values(['mx','my','mz']);if(!loopId||![...reference,...force,...moment].every(Number.isFinite))throw Error('Explicit boundary and all nine values required');b.wrenches=(b.wrenches??[]).filter(w=>w.loopId!==loopId);b.wrenches.push({loopId,reference,force,moment});render();});

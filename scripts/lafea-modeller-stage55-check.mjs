@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {explicitPressureZones} from '../src/app/modeller/native-shell-pressure.js';
+import {transferWallPressure} from '../src/app/modeller/native-shell-physical-reference.js';
 import {physicalFacetGeneralizedLoads} from '../src/app/modeller/native-shell-physical-reference.js';
 import {interfaceLineResultants} from '../src/app/modeller/native-shell-line-results.js';
 import {initialNativeJointJob,nativeReturnedJointCandidates} from '../src/app/modeller/native-shell-initial-joint.js';
@@ -66,3 +68,20 @@ assert.throws(()=>proposeBatchRemesh(ws,[replaced,replaced],observed,[replacemen
  assert.deepEqual(returned(a,reordered)[0].stationPairs,[[1,1],[2,2],[3,3],[4,4]]);
  assert.equal(returned(translated(a,10),translated(b,10))[0].maxActualOffsetMm,.5);
  assert.equal(returned(withLimit(a,Infinity),withLimit(b,Infinity)).length,0);
+
+// Stage57: simultaneous physical wall pressure; no duplicate reference loads.
+const pressureElements57=[{elementId:'facet-0',nodeIds:['1','2','3']}];
+const innerZone57={regionId:'whole-body',wallSide:'inner',pressure:7,sense:'ALONG_ELEMENT_NORMAL'};
+const outerZone57={...innerZone57,wallSide:'outer',pressure:2,sense:'OPPOSITE_ELEMENT_NORMAL'};
+const dual57=explicitPressureZones(pressureElements57,[innerZone57,outerZone57],new Map());
+assert.equal(dual57.length,2);assert.equal(new Set(dual57.map(l=>l.pressureLoadId)).size,2);
+assert.throws(()=>explicitPressureZones(pressureElements57,[innerZone57,innerZone57],new Map()),/Overlapping/);
+assert.throws(()=>explicitPressureZones(pressureElements57,[innerZone57,{...outerZone57,wallSide:'reference'}],new Map()),/Overlapping/);
+assert.throws(()=>explicitPressureZones(pressureElements57,[{...innerZone57,wallSide:'invalid'}],new Map()),/wall side/);
+const xy57=[[0,0,0],[3,0,0],[0,2,0]],bundle57={nodes:xy57.map((p,i)=>[i+1,...p]),nodeProperties:xy57.map((_,i)=>({nodeId:i+1,director:[0,0,1],outerOffsetMm:1,innerOffsetMm:-1}))};
+const records57={nodes:xy57.map((position,i)=>({nodeId:String(i+1),position,rotationBasis1:[1,0,0],rotationBasis2:[0,1,0]})),elements:pressureElements57};
+const evaluate57=loads=>transferWallPressure(bundle57,records57,loads,l=>l.wallSide??null);
+const total57=o=>o.nodalLoads.reduce((a,n)=>a.map((x,i)=>x+[n.fx,n.fy,n.fz][i]),[0,0,0]);
+assert.deepEqual(total57(evaluate57(dual57)).map(x=>Math.round(x*1e8)/1e8),[0,0,15]);assert.equal(evaluate57(dual57).evidence.length,2);
+assert.deepEqual(total57(evaluate57([...dual57].reverse())).map(x=>Math.round(x*1e8)/1e8),[0,0,15]);
+assert.ok(total57(evaluate57(explicitPressureZones(pressureElements57,[innerZone57,{...outerZone57,pressure:7}],new Map()))).every(x=>Math.abs(x)<1e-8));

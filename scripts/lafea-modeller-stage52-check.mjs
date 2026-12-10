@@ -59,6 +59,30 @@ draft.joints=[{aBody:'host',aLoop:hi.id,bBody:'tube',bLoop:tl.id,maxOffsetMm:1,d
 assert.throws(()=>nativeLoopPairs({bodyId:'host',nodes:hi.nodes},{bodyId:'tube',nodes:tl.nodes},draft.joints[0]),/equally/);
 const proposal=proposeCommonShellTrace(draft,c,tol,{jointIndex:0,minTriangleQuality:.1,associationToleranceMm:.001});
 assert.equal(proposal.pairCount,8);assert.equal(proposal.reviews[0].addedNodes,4);assert.equal(draft.bodies[0].bundle.nodes.length,8);
-const prepared=buildNativeShellAssembly(proposal.workspace,c,tol);
-assert.equal(prepared.pairs.length,8);assert.ok(prepared.model.elements.length>ht.length+tt.length);
+// Sharp square corners have cos(45°)=0.707 director alignment; the existing
+// minimum is 0.8. Preserve refinement checks, and explicitly reject this
+// incompatible shell idealization instead of changing the solver threshold.
+assert.throws(()=>buildNativeShellAssembly(proposal.workspace,c,tol),/incoherent director alignment/);
+// Separate compatible curved shell: an octagonal trace, cos(22.5°)>0.8.
+const outer8=Array.from({length:8},(_,i)=>[4*Math.cos(i*Math.PI/4),4*Math.sin(i*Math.PI/4),0]);
+const inner8=outer8.map(p=>p.map(x=>x/2)),ht8=[];
+for(let i=0;i<8;i++){const a=i+1,b=(i+1)%8+1;ht8.push([a,a+8,b+8],[a,b+8,b]);}
+const fine8=inner8.flatMap((p,i)=>[p,p.map((x,k)=>(x+inner8[(i+1)%8][k])/2)]),n8=fine8.length;
+const tn8=[...fine8.map(p=>[p[0],p[1],.5]),...fine8.map(p=>[p[0],p[1],5])],tt8=[];
+for(let i=0;i<n8;i++){const a=i+1,b=(i+1)%n8+1;tt8.push([a,b,b+n8],[a,b+n8,a+n8]);}
+const area8=ps=>Math.abs(ps.reduce((s,p,i)=>{const q=ps[(i+1)%ps.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
+const perimeter8=ps=>ps.reduce((s,p,i)=>s+Math.hypot(...p.map((x,j)=>x-ps[(i+1)%ps.length][j])),0);
+const host8=body('host8',[...inner8,...outer8],ht8,area8(outer8)-area8(inner8),false);
+const tube8=body('tube8',tn8,tt8,perimeter8(inner8)*4.5,true);
+const c8={...c,bodies:[host8,tube8].map(b=>({id:b.bodyId,volumeMm3:b.referenceVolumeMm3}))};
+const draft8={...draft,bodies:[host8,tube8].map(bundle=>({bundle,intent:{...intent,nominalThicknessMm:2,boundaries:[]}})),joints:[]};
+const obs8=inspectShellAssembly(draft8,c8,tol);
+const hi8=obs8[0].loops.find(l=>l.nodeIds.every(id=>id<=8)),ho8=obs8[0].loops.find(l=>l.nodeIds.every(id=>id>8)),tl8=obs8[1].loops.find(l=>l.nodeIds.every(id=>id<=n8)),tu8=obs8[1].loops.find(l=>l.nodeIds.every(id=>id>n8));
+draft8.bodies[0].intent.boundaries=[{loopId:hi8.id,role:'weld',condition:'free'},{loopId:ho8.id,role:'remote-cut',condition:'fixed'}];
+draft8.bodies[1].intent.boundaries=[{loopId:tl8.id,role:'weld',condition:'free'},{loopId:tu8.id,role:'free-end',condition:'free'}];
+draft8.joints=[{aBody:'host8',aLoop:hi8.id,bBody:'tube8',bLoop:tl8.id,maxOffsetMm:1,directorSinTolerance:.01}];
+const proposal8=proposeCommonShellTrace(draft8,c8,tol,{jointIndex:0,minTriangleQuality:.1,associationToleranceMm:.001});
+assert.equal(proposal8.pairCount,16);assert.equal(proposal8.reviews[0].addedNodes,8);
+const prepared=buildNativeShellAssembly(proposal8.workspace,c8,tol);
+assert.equal(prepared.pairs.length,16);assert.ok(prepared.model.elements.length>ht8.length+tt8.length);
 console.log('Stage52 common native trace refinement, remote wrench, body sizing and actual assembly preparation');
