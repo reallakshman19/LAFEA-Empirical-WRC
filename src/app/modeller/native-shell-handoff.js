@@ -1,3 +1,4 @@
+import {shellBoundaryTopology} from './shell-boundary-topology.js';
 import {compareShellWallWitness} from './mesh-spatial-correspondence.js';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
@@ -31,7 +32,8 @@ export function auditNativeShell(bundle,tolerances){
   for(let i=0;i<3;i++){const e=key([ids[i],ids[(i+1)%3]]),count=(edges.get(e)??0)+1;if(count>2)throw Error('Nonmanifold shell edge');edges.set(e,count);}
  }
  if(!positive(bundle.referenceAreaMm2)||Math.abs(area-bundle.referenceAreaMm2)>bundle.referenceAreaMm2*areaRelativeTolerance)throw Error('Shell area differs from exported reference');
- return {nodes:nodes.size,triangles:seen.size,boundaryEdges:[...edges.values()].filter(n=>n===1).length,areaMm2:area,minThicknessMm,maxThicknessMm,referenceAreaMm2:bundle.referenceAreaMm2};
+ const termination=shellBoundaryTopology(bundle.triangles,nodes,properties);
+ return {nodes:nodes.size,triangles:seen.size,boundaryEdges:termination.boundaryEdges,areaMm2:area,minThicknessMm,maxThicknessMm,referenceAreaMm2:bundle.referenceAreaMm2,termination};
 }
 export function reviewNativeShellHandoff(bundle,current,tolerances){
  if(bundle?.schema!=='local-stress-shell-mesh-handoff/1'||typeof bundle.bodyId!=='string'||bundle.units?.length!=='mm')throw Error('Invalid native shell handoff');

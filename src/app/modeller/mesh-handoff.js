@@ -1,3 +1,4 @@
+import {auditMaterialIntersection} from './material-intersection.js';
 import {compareMeshToCad} from './mesh-spatial-correspondence.js';
 import {auditSolidMesh} from './solid-mesh-audit.js';
 import {auditSharedInterface} from './shared-interface-audit.js';
@@ -33,6 +34,16 @@ export function reviewMeshHandoff(bundle,current,tolerances){
     }
     catch(error){warnings.push(id+': '+error.message);results.push({id,state:'invalid',bound:false,reason:error.message});}
   }
+  let materialIntersection={state:'unavailable',reason:'No complete internally audited mesh set'};
+  if(results.length===ids.size&&results.every(r=>r.state==='audited')){
+    try{materialIntersection=auditMaterialIntersection(bundle.meshes,tolerances.overlapToleranceMm);}
+    catch(error){materialIntersection={state:'unavailable',reason:String(error.message??error)};}
+  }
+  if(materialIntersection.state==='overlap-detected'){
+    const {a,b}=materialIntersection.witness;
+    for(const r of results)if(r.id===a.bodyId||r.id===b.bodyId)r.bound=false;
+    warnings.push('Positive material intersection: '+a.bodyId+' tetra '+a.elementIndex+' / '+b.bodyId+' tetra '+b.elementIndex);
+  }else if(materialIntersection.state==='unavailable')warnings.push('Material intersection not established: '+materialIntersection.reason);
   let interfaceEvidence=null;
   if(bundle.nodeIdentity==='assembly-global'){
     try{if(!currentSource||results.length!==ids.size||results.some(r=>r.state!=='audited'||!r.bound))throw Error('Current body/region audit incomplete');
@@ -41,5 +52,5 @@ export function reviewMeshHandoff(bundle,current,tolerances){
   }
   if(ids.size>1&&!interfaceEvidence)warnings.push('Common interface nodes and weld/contact coupling are not established.');
   if(interfaceEvidence)warnings.push('Shared mesh topology verified internally; structural coupling and weld/contact formulation not established.');
-  return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[...ids],results,warnings,solverReady:false,interfaceStatus:interfaceEvidence?'conformal-geometry':'not-verified',interfaceEvidence};
+  return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[...ids],results,warnings,materialIntersection,solverReady:false,interfaceStatus:interfaceEvidence?'conformal-geometry':'not-verified',interfaceEvidence};
 }
