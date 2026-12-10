@@ -24,3 +24,27 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  for(const c of next.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])a.loopId=map.get(a.loopId);
  return {state:'proposed',proposals,workspace:next,warning:'Pressure regions will be re-associated; joint pairing must be recalculated on the replacement mesh.'};
 }
+
+/** Mesh bundles are replaced, never edited in place by the assembly workspace.
+ * Keep their identities and compare only engineering metadata on each view action. */
+export function workspaceStamp(workspace){
+ const {bodies,...metadata}=workspace;
+ return {bundles:bodies.map(b=>b.bundle),metadata:JSON.stringify({...metadata,bodies:bodies.map(({bundle,...entry})=>entry)})};
+}
+export function matchesWorkspaceStamp(workspace,stamp){
+ if(!stamp||stamp.bundles.length!==workspace.bodies.length||workspace.bodies.some((b,i)=>b.bundle!==stamp.bundles[i]))return false;
+ return workspaceStamp(workspace).metadata===stamp.metadata;
+}
+export function proposeBatchRemesh(workspace,replacements,oldObserved,newObserved,tolerance){
+ if(new Set(replacements.map(b=>b.bodyId)).size!==replacements.length)throw Error('Select unique replacement bodies');
+ let next=workspace;const reviews=[];
+ for(const replacement of replacements){
+  const old=oldObserved.find(b=>b.bodyId===replacement.bodyId),fresh=newObserved.find(b=>b.bodyId===replacement.bodyId);
+  if(!old||!fresh)throw Error('Current replacement body not found');
+  const p=remeshAssemblyBody(next,replacement,old,fresh,tolerance);
+  reviews.push({bodyId:replacement.bodyId,state:p.state,proposals:p.proposals,unresolved:p.unresolved});
+  if(p.state!=='proposed')return {state:'unresolved',reviews};
+  next=p.workspace;
+ }
+ return {state:'proposed',workspace:next,reviews};
+}

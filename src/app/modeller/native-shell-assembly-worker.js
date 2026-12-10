@@ -1,3 +1,4 @@
+import {proposeBatchRemesh} from './native-shell-workspace.js';
 import {assemblyFacetResults} from './native-shell-result-map.js';
 import {proposeCommonShellTrace} from './common-shell-refinement.js';
 import {inspectShellAssembly,buildNativeShellAssembly} from './native-shell-assembly.js';
@@ -8,6 +9,11 @@ self.onmessage=({data})=>{
   const {workspace,current,tolerances,action}=data;
   if(action==='refine'){self.postMessage({refinement:proposeCommonShellTrace(workspace,current,tolerances,data.settings)});return;}
   const observed=inspectShellAssembly(workspace,current,tolerances);
+  if(action==='remesh'){
+   const replacements=data.settings.replacements;
+   const fresh=inspectShellAssembly({...workspace,bodies:replacements.map(bundle=>({bundle,intent:{boundaries:[]}}))},current,tolerances);
+   self.postMessage({remesh:proposeBatchRemesh(workspace,replacements,observed,fresh,data.settings.tolerance)});return;
+  }
   if(action==='inspect'){self.postMessage({observed});return;}
   const prepared=buildNativeShellAssembly(workspace,current,tolerances,observed);
   if(action==='prepare'){self.postMessage({prepared});return;}
