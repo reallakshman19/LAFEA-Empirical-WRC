@@ -111,7 +111,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output):
     gmsh.model.addPhysicalGroup(3, [tag for _, tag in volumes], name=body["id"])
     mappings = []
     for r in regions:
-        record = {"id": r["id"], "target": r["target"], "role": r["role"]}
+        record = {"id": r["id"], "target": r["target"], "root": r["root"], "role": r["role"]}
         if r["state"] != "exported":
             mappings.append({**record, "state": "unresolved", "reason": r.get("reason", "Native region unresolved")})
             continue
@@ -153,6 +153,7 @@ def main():
     p.add_argument("packet", type=Path)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--sizes", nargs="+", type=float, required=True)
+    p.add_argument("--body-size-overrides", type=Path, help="JSON object of body IDs to one explicit mesh size per density index")
     p.add_argument("--distance-tolerance-mm", type=float, required=True)
     p.add_argument("--measure-relative-tolerance", type=float, required=True)
     args = p.parse_args()
@@ -167,10 +168,16 @@ def main():
     ids = packet["bodyIds"]
     if len(set(ids)) != len(ids) or len(bodies) != len(ids) or {b["id"] for b in bodies} != set(ids):
         p.error("Native body set inconsistent with selection")
+    overrides = json.loads(args.body_size_overrides.read_text()) if args.body_size_overrides else {}
+    if not isinstance(overrides, dict) or any(key not in ids or not isinstance(sizes, list) or len(sizes) != len(args.sizes) or len(set(sizes)) != len(sizes) or not all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in sizes) for key, sizes in overrides.items()):
+        p.error("Explicit body size overrides must name selected bodies and supply one distinct positive size per density index")
+    assemblies = packet.get("assemblies", [{"id": "selection", "bodyIds": ids}])
+    if len({a["id"] for a in assemblies}) != len(assemblies) or any(not a["bodyIds"] or len(set(a["bodyIds"])) != len(a["bodyIds"]) or not set(a["bodyIds"]).issubset(ids) for a in assemblies):
+        p.error("Invalid assembly body references")
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = {"schema": "local-stress-solid-mesh/1", "sourceRevision": packet["revision"],
                 "units": packet["units"], "engine": "Gmsh "+gmsh.__version__, "records": [],
-                "sourcePacket": str(args.packet), "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
+                "sourcePacket": str(args.packet), "assemblies": assemblies, "densityCount": len(args.sizes), "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal", 0)
@@ -178,8 +185,8 @@ def main():
             temp = Path(td)
             for i, body in enumerate(bodies):
                 regions = [r for r in packet["regions"] if r["target"] == body["id"]]
-                for j, size in enumerate(args.sizes):
-                    record = {"bodyId": body["id"], "meshSizeMm": size}
+                for j, size in enumerate(overrides.get(body["id"], args.sizes)):
+                    record = {"bodyId": body["id"], "meshSizeMm": size, "densityIndex": j}
                     stem = args.output/("body-%03d-size-%02d" % (i, j))
                     try:
                         if body["state"] != "exported":

@@ -12,6 +12,7 @@ import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
 import {mountMeshPreparation} from './mesh-preparation-ui.js';
+import {mountMeshHandoff} from './mesh-handoff-ui.js';
 import {planarFrame} from './planar-face-frame.js';
 import {boxRoleFromPlane} from './box-face-frame.js';
 import { createKernelClient } from './kernel-client.js';
@@ -94,6 +95,7 @@ const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance
 let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false,kernelSignature=null;
 const showInputs=q('#show-inputs');
 const meshPreparation=mountMeshPreparation(document,{getDocument:()=>history.current(),getBodyIds:scope=>scope==='selected'?(plan.some(([id])=>id===selection)?[selection]:[]):[...visibleBodies(plan,false)],submit:request=>requestKernel(request),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact)});
+const meshHandoff=mountMeshHandoff(document,{getDocument:()=>history.current(),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact),getEvidence:source=>({revision:source.revision,sourceBinding:JSON.stringify(source),bodies:[...currentExact].map(([id,b])=>({id,volumeMm3:b.volume})),regions:engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact).regionOwnership})});
 function renderBodies(){
   const ids=visibleBodies(plan,showInputs.checked);
   if(selectedFace&&(!ids.has(selection)||!currentNativeFace(selectedFace,currentExact.get(selection)?.key,currentExact.get(selection)?.mesh.faceGroups)))showFace(null);
@@ -122,7 +124,7 @@ const kernel=createKernelClient(result=>{
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
 },message=>{meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(preparation){
-  if(!preparation)meshPreparation.cancel();
+  if(!preparation){meshPreparation.cancel();meshHandoff.cancel();}
   kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   kernelVolumes.replaceChildren();
   regionEvidence=null;renderRegions();renderConnections();
@@ -272,7 +274,7 @@ featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree
 pageSize.addEventListener('change',()=>{if(!pageSize.checkValidity()||!pageSize.value){pageSize.value=acceptedPageSize;return;}acceptedPageSize=pageSize.value;featurePageIndex=0;renderFeatureTree();});
 prevFeatures.addEventListener('click',()=>{featurePageIndex--;renderFeatureTree();});nextFeatures.addEventListener('click',()=>{featurePageIndex++;renderFeatureTree();});
 function update(message = '') {
-  meshPreparation.cancel();
+  meshPreparation.cancel();meshHandoff.cancel();
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
   currentAnalytic=result.values;

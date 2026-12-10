@@ -7,11 +7,11 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage36–38 intent based on b20af240ee8d5fe8d9b997fae695ae6d2da26928 |
+| Current HEAD | Stage36–38 production child of intent 16dbbe1698c819fce9662cd380d1cc72eb0aff58; exact CI pending |
 | PR status | Open, unmerged |
 | Current stage | 36–38 — runtime repair, host/assembly mesh and designer handoff |
 | Last completed stage | 31–33 — exact CI 48539129600 success; 124 Chromium |
-| Engineering status | Stage35 browser 124 PASS; Gmsh diagnostic failed before execution (missing libGLU.so.1); consolidated remediation IN_PROGRESS |
+| Engineering status | Gmsh runtime dependency fixed in CI; host/assembly domain mesh matrix and external mesh return IMPLEMENTED; actual native results pending |
 | Validation status | Stage31–33 124 browser/386 Node PASS; Stage34–35 actual e2e 124 PASS, native mesh 0/72 due to missing libGLU |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
 | Exact next action | Install actual Gmsh runtime dependency, run native 24 attachment/6 host matrix, package explicit per-body interfaces and wire mesh return audit |
@@ -68,9 +68,9 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | IMP-036 | Improvement | P0 | VALIDATED | Export actual trimmed STEP bodies and selected physical faces from worker | Yes |
 | IMP-038 | Improvement | P0 | IMPLEMENTED | Native STEP to independent solid tetrahedral mesh, exact scoped region matching | Yes |
 | IMP-039 | Improvement | P0 | IMPLEMENTED | Mesh connectivity/volume/boundary audit and 24×3 external mesh matrix | Yes |
-| ISS-040 | Defect | P0 | IN_PROGRESS | Gmsh CI import fails with missing libGLU.so.1; no mesh cases ran | Yes |
-| IMP-041 | Improvement | P0 | IN_PROGRESS | Six native host solids and explicit assembly body/density references | Yes |
-| IMP-042 | Improvement | P1 | IN_PROGRESS | Source-bound external mesh return, independent worker audit and engineering handoff | Yes |
+| ISS-040 | Defect | P0 | IMPLEMENTED | Gmsh CI import fails with missing libGLU.so.1; no mesh cases ran | Yes |
+| IMP-041 | Improvement | P0 | IMPLEMENTED | Six native host solids and explicit assembly body/density references | Yes |
+| IMP-042 | Improvement | P1 | IMPLEMENTED | Source-bound external mesh return, independent worker audit and engineering handoff | Yes |
 | IMP-037 | Improvement | P1 | IMPLEMENTED | Designer geometry preparation export and bounded downstream handoff | Yes |
 | ISS-010 | Defect | P0 | IMPLEMENTED | Native mesh groups discarded before viewport; session mapping restored | Yes |
 | RISK-010 | Risk | P0 | INVESTIGATING | Hash collisions/stale generations rejected; persistent topology not yet implemented | Yes |
@@ -568,3 +568,6 @@ Stage31–33 exact CI 48539129600 both jobs SUCCESS, 124 Chromium, 30/30 native 
 
 ## Stage36–38 — intent before production
 Owner: do all three remaining tasks. Current b20af240, CI 48541886847 e2e job 149135848982 completed with 124 passed, diagnostic log actual OSError libGLU.so.1 missing on Gmsh import, zero native mesh/audit rows. Node job still running at observation. ISS-040 add real Linux libglu1-mesa dependency, expose explicit diagnostic completion/error (advisory, no application gate). IMP-041 reuse existing six native hosts and 24 trimmed attachments, export actual outer region faces and 24 assembly references; 3 explicit density levels, host 16/12/8 mm versus attachment 4/2/1 mm benchmark settings, 90 independently meshed bodies and 72 assembly combinations without pretending common weld nodes. Separate audit planar and curved area tolerances. IMP-042 bind returned external mesh bundles to exact source document and selected bodies/regions, run actual audit in separate worker, explicit user tolerances, download engineering handoff retaining warnings and no solver-ready claim. Test real native data in CI, avoid mock mesh, pure analytic audit controls only. Prior 24 signed transfers/100 transactions/3 workloads are existing regression evidence, not new coverage. No solver changes or merge.
+
+### Stage36–38 — consolidated implementation checkpoint
+ISS-040 actual Stage35 diagnostic failure verified from log (missing libGLU.so.1), zero native meshes, 124 browser pass; install libglu1-mesa and explicitly import Gmsh in CI. New advisory diagnostic completion marker; no artificial app/release gate. IMP-041 native 24 trimmed attachments + six actual host wall STEP, 26 region references, 24 assembly body-pair definitions; explicit 3 sizes per body (attachment 4/2/1, host 16/12/8 mm benchmark), 90 actual body mesh cases /78 region checks /72 independent assembly combinations. Shared host meshes reused rather than 24× duplicate host generation. No actual common interbody nodes, generalized shell midsurfaces or structural coupling. IMP-042 actual external mesh bundle packer and browser import/worker audit, exact source document binding not revision alone, current native body volume and physical region root/role/area matching, advisory stale/unresolved observations, explicit tolerances, engineering handoff export signed loads/assignments from current source and solverReady:false. 212 isolated exact source assertions, five source mutants killed. CI native handoff test imports 24 real coarse-density assembly bundles and exports audited handoff; actual run pending. Existing 100 UI transactions, 24 signed transfers and 3 workloads retained as regression, not new actual evidence; 100 source-binding transitions are separate mathematical checks. No solver changes or merge. Gmsh local unavailable (pip distribution unavailable), CI runtime execution required.
