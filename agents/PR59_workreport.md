@@ -7,14 +7,14 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | Stage47 intent based on ebde948289b952ebb47baa527f0c00d1cb7e1577 |
+| Current HEAD | Stage 48 intent based on c570e67d7672fa4d49a1b44fc5464348def0815c |
 | PR status | Open, unmerged |
-| Current stage | 47 — reconcile partial native face history |
-| Last completed stage | 46 — ellipse conformal 12/12, dished 0/12, exact CI 48566247619 |
-| Engineering status | ISS-054 ellipse VALIDATED; ISS-055 torispherical incomplete native history IMPLEMENTED; exact verification pending; 60/72 full audits,44/48 UI |
+| Current stage | 48 — IR-A/B/C integrated production |
+| Last completed stage | 47 — native closure; independent Stage 2 review |
+| Engineering status | IR-A/B/C IN_PROGRESS; Stage 47 independent falsifiers retained |
 | Validation status | Exact ebde948: 396 Node PASS/12 KNOWN,125 browser,90 solid,78 regions,90 shells,72 geometry,60 complete conformal,44/48 unique receipts |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Reconcile partial history with body-scoped sampled geometric area closure, require all valid known descendants retained; reject contradictory foreign history; update actual IR evidence |
+| Exact next action | Implement spatial correspondence, engineering group projection and mesh overlay |
 ### Handover in 60 seconds
 Owner instructed proceed and update as usual. Exact ebde948289b952ebb47baa527f0c00d1cb7e1577 CI 48566247619 actual logs 149221689095/149221688449: 396 Node PASS/12 KNOWN,125 browser,90/90 solid,78/78 region,90/90 shell,72/72 conformal geometry,60 complete,44/48 unique UI receipts (96 attempts with retries). All 12 ellipse audits and four ellipse UI handoffs now pass, 12 dished audits/four handoffs fail missing history for source face 2. ISS-054 elliptical area ownership corrected for tested matrix; ISS-055 general incomplete native face history handling. Preserve valid known descendants, inspect all known history even if earlier source missing, reject foreign boundary, reconcile missing via existing geometric union with unchanged area/coverage constraints, explicitly classify partial-history versus complete or sampled-only. Do not use missing history as reason to disregard conflicting evidence. Native Gmsh and browser exact results pending. Cold and Stage2 prompts and roadmap update. No merge, solver modification, or claimed independent execution.
 ## 1. Mission and engineering intent
@@ -621,3 +621,7 @@ Exact Stage46 native results: 12/12 ellipse conformal audits corrected, 12/12 di
 
 ### Stage47 implementation
 Generic incomplete face-history reconciliation checks all supplied descendants before accepting missing evidence, rejects foreign identity, retains valid descendants as mandatory members, and requires unchanged geometric area/coverage checks for the entire region. Complete history remains restrictive; incomplete and sampled-only paths explicitly carry association/missing-source tags and warnings to browser receipt. Actual audit logs carry association modes and evidence counts. Source tests expanded (1,213 checks) including 100 split/merge and partial/complete/absent cases; local execution pending. No face family special casing, tolerance relaxation or solver changes. Native correction must be verified on exact CI. No merge. Stage46 validated ellipse 12/12; dished remains 0/12 at that head; no invented independent review completion.
+
+
+## Stage 48 — Owner-authorized IR-A/B/C production continuation
+Owner authorized production implementation following the frozen Stage 2 independent review, 80/15/5 emphasis. Source candidate c570e67d7672fa4d49a1b44fc5464348def0815c; independent report archive retained separately. Mission: correct mesh correspondence false positives, expose explicit engineering mapping, make returned meshes inspectable in the existing viewport. Reuse exact CAD tessellation, native face ownership, existing workers, load mappings and handoff. No new solver, merge or release gate. Reviewer now contributor; this is self-review of changes. Remaining exact native trimmed union, noncoincident overlap, shell termination and consumer integration are explicitly open.
