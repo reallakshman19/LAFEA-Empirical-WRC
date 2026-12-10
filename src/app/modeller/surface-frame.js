@@ -2,13 +2,14 @@
  * Station is normalized [0,1]; azimuth, inclination and roll are degrees.
  * XYZ frame columns are tangent, transverse, outward normal. No mesh picking approximation.
  */
+import {extendedSurface} from './extended-shell.js';
 const rad=a=>a*Math.PI/180;
 const scale=(a,s)=>a.map(v=>v*s);
 const plus=(a,b)=>a.map((v,i)=>v+b[i]);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function isSurfaceHost(host){
-  return host?.kind==='sphere-shell'||host?.kind==='annular-sweep';
+  return host?.kind==='sphere-shell'||host?.kind==='annular-sweep'||host?.kind==='extended-shell';
 }
 /** Named elbow clock positions are coordinate conventions, not placement defaults.
  * 0° = extrados (away from bend centre), 180° = intrados, ±90° = sides.
@@ -38,12 +39,13 @@ export function bendSectionSeamRotation(centerRadius,startPoint,attachmentAzimut
   return ((target-start+180)%360+360)%360-180;
 }
 export function surfaceFrame(host,p){
-  if(!isSurfaceHost(host))throw new Error('Select a native annular sweep or spherical shell as host');
+  if(!isSurfaceHost(host))throw new Error('Select a native shell as host');
   const {station,azimuth,offset,inclination,roll}=p;
   if(![station,azimuth,offset,inclination,roll].every(Number.isFinite)||station<0||station>1||Math.abs(inclination)>=90)throw new Error('Invalid placement: station 0–1 and inclination strictly between -90 and 90 degrees');
   const phi=rad(azimuth),c=Math.cos(phi),s=Math.sin(phi);
   let point,normal,tangent;
-  if(host.kind==='sphere-shell'){
+  if(host.kind==='extended-shell')({point,normal,tangent}=extendedSurface(host,station,azimuth));
+  else if(host.kind==='sphere-shell'){
     const theta=Math.PI*station,a=Math.sin(theta),b=Math.cos(theta);
     normal=[a*c,a*s,b];tangent=[b*c,b*s,-a];point=scale(normal,host.outer);
   }else if(host.path.kind==='line-path'){

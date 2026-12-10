@@ -6,9 +6,9 @@ import {workplane,sectorProfile} from './workplane.js';
 const primitives=['solid-box','solid-cylinder','solid-sphere','polygon-extrude','polygon-revolve','sector-extrude'];
 const transforms=['translate','rotate','place-in-frame'];
 const booleans=['union','subtract','intersect','trim','place-on-surface','trim-exterior','curved-pad'];
-export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell',...primitives,...transforms,...booleans]);
+export const solidOperationNames=Object.freeze(['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head',...primitives,...transforms,...booleans]);
 export function isSolid(value){
-  return !!value&&['annular-sweep','sphere-shell','solid-recipe'].includes(value.kind);
+  return !!value&&['annular-sweep','sphere-shell','extended-shell','solid-recipe'].includes(value.kind);
 }
 function readFinite(p,k){
   const v=p[k];
@@ -60,7 +60,7 @@ function recipe(op,p,inputs){
     if(!isSurfaceHost(inputs[1]))throw new Error('Exterior trim requires a native shell host');
   }else if(op==='curved-pad'){
     const host=inputs[1],bandThickness=readPositive(p,'bandThickness');
-    if(!isSurfaceHost(host))throw Error('Select a native shell for the pad');
+    if(!isSurfaceHost(host)||host.kind==='extended-shell')throw Error('Curved pad band is available on pipe, elbow and sphere; extended-shell pads are not yet implemented');
     if(host.path?.kind==='arc-path'&&host.section.outer+bandThickness>=host.path.radius)throw Error('Pad band reaches the bend centreline');
     params={bandThickness};
   }

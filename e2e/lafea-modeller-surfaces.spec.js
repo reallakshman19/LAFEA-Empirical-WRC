@@ -283,3 +283,40 @@ test('30 expanded priority variants: inclined nozzle, solid trunnion, reinforcem
   }}
   expect(count).toBe(30);expect(pads).toBe(12);
 });
+
+test('12 extended host constructions in native OCCT',async ({page})=>{
+  test.setTimeout(180000);await page.goto('/modeller.html');
+  const data=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js')]);
+    const features=[],cases=[],add=(id,op,params={},inputs=[])=>{features.push({id,op,params,inputs});return id;};
+    add('tube','solid-cylinder',{radius:5,length:40});
+    for(let i=0;i<3;i++){
+      const a=100+10*i,b=65+5*i,L=150+10*i,t=5+i,gap=t*Math.hypot(1,(b-a)/L),R=100+10*i,H=50+5*i,r=R-5,h=H-5;
+      const rim=100+5*i,C=190+10*i,K=15+i,thickness=4+i*.25,center=rim-K,depth=Math.sqrt((C-K)**2-center**2),alpha=Math.atan2(depth,center);
+      const numeric=(rc,rk)=>{let v=0;for(const [lo,hi,rad,origin] of [[0,alpha,rk,center],[alpha,Math.PI/2,rc,0]]){const d=(hi-lo)/20000;for(let j=0;j<20000;j++){const q=lo+(j+.5)*d;v+=Math.PI*(origin+rad*Math.cos(q))**2*rad*Math.cos(q)*d;}}return v;};
+      for(const [op,p,expected] of [['cone-shell',{startRadius:a,endRadius:b,length:L,thickness:t},Math.PI*L*(gap*(a+b)-gap*gap)],['ellipsoid-head',{outerRadius:R,outerDepth:H,innerRadius:r,innerDepth:h},2*Math.PI/3*(R**2*H-r**2*h)],['torisphere-head',{rimRadius:rim,crownRadius:C,knuckleRadius:K,thickness},numeric(C,K)-numeric(C-thickness,K-thickness)]]){
+        const id=add(op+'-'+i,op,p),placed=add(id+'-placed','place-on-surface',{station:.4,azimuth:35,offset:-15,inclination:0,roll:0},['tube',id]),trim=add(id+'-trim','trim-exterior',{},[placed,id]);cases.push({id,trim,expected});
+      }
+      const p=add('plate-'+i,'solid-box',{x:80,y:60,z:8+i}),pos=add(p+'-placed','translate',{dx:40,dy:30,dz:3+i},['tube']),trim=add(p+'-trim','trim',{},[pos,p]);cases.push({id:p,trim,expected:80*60*(8+i),trimExpected:35*Math.PI*25});
+    }
+    const doc=createDocument(features,0),e=createEvaluator(operations).evaluate(doc);
+    const actual=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+    const byId=new Map(actual.results);
+    return {diagnostics:[...e.diagnostics,...actual.diagnostics],cases:cases.map(c=>({...c,volume:byId.get(c.id)?.volume,attachment:byId.get(c.trim)?.volume}))};
+  });
+  expect(data.diagnostics).toEqual([]);expect(data.cases).toHaveLength(12);
+  for(const c of data.cases){expect(Math.abs(c.volume-c.expected)/c.expected,c.id+' shell volume').toBeLessThan(1e-5);expect(c.attachment,c.id+' attachment').toBeGreaterThan(0);expect(c.attachment,c.id+' trim').toBeLessThan(40*Math.PI*25);if(c.trimExpected)expect(c.attachment).toBeCloseTo(c.trimExpected,5);console.log('extended host '+JSON.stringify(c));}
+});
+test('native noncircular lug contact boundary is an explicit candidate',async ({page})=>{
+  test.setTimeout(120000);await page.goto('/modeller.html');
+  const result=await page.evaluate(async()=>{
+    const [{createDocument,createEvaluator},{operations},{kernelPlan},{createKernelClient},{regionPlan},{buildAssembly}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-regions.js'),import('/src/app/modeller/assembly-recipes.js')]);
+    const features=[{id:'section',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'path',op:'line-path',params:{length:500},inputs:[]},{id:'pipe',op:'sweep-annulus',params:{},inputs:['section','path']}];
+    const engine=createEvaluator(operations),root=createDocument(features,0),a=buildAssembly({kind:'shell-lug',host:'pipe',prefix:'lug',station:.5,azimuth:45,offset:-25,inclination:0,roll:0,points:'[[-10,0],[10,0],[10,70],[-10,70]]',plateThickness:4,hole:'no'},features,engine.evaluate(root).values);
+    features.push(...a.features,{id:'weld',op:'weld-interface',params:{intent:'external',weldType:'fillet',size:4,tolerance:.001},inputs:[a.attachment,a.host]});
+    const doc=createDocument(features,0),e=engine.evaluate(doc);
+    return new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve({regions:r.regions,diagnostics:[...e.diagnostics,...r.diagnostics]});},e=>{client.destroy();reject(new Error(e));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.1,angularTolerance:.12,volumeTolerance:1e-5});});
+  });
+  expect(result.diagnostics).toEqual([]);const w=new Map(result.regions).get('weld');console.log('noncircular lug contact '+JSON.stringify(w));
+  expect(w.state).toBe('candidate');expect(w.structuralConnectivity).toBe('not-verified');expect(w.loops).toBe(1);expect(w.area).toBeGreaterThanOrEqual(79.99);expect(w.area).toBeLessThan(81);expect(w.traceLength).toBeGreaterThanOrEqual(47.99);expect(w.traceLength).toBeLessThan(49);
+});

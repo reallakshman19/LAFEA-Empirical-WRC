@@ -1,5 +1,5 @@
 import {makeBox,makeCylinder,makeSphere,makeLine,makeThreePointArc,assembleWire,Sketch} from 'replicad';
-import {hostEnvelope,outerRadius} from './host-geometry.js';
+import {hostEnvelope,outerRadius,outerEnvelope} from './host-geometry.js';
 /** Replicad transforms consume their wrapper: clone borrowed operands. Boolean methods preserve operands. */
 export function constructRecipe(value,dependencies){
   const {op,params:p}=value;
@@ -41,7 +41,7 @@ export function constructRecipe(value,dependencies){
       const host=dependencies[1].value;
       const placed=dependencies[0].value;
       const azimuth=placed.op==='place-on-surface'?placed.params.hostAzimuth:undefined;
-      const envelope=hostEnvelope(host,outerRadius(host),azimuth);
+      const envelope=outerEnvelope(host,azimuth);
       try{return a.cut(envelope);}finally{envelope.delete();}
     }
     case 'union': return a.fuse(b);

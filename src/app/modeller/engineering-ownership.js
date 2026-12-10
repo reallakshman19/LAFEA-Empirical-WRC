@@ -2,7 +2,7 @@ import {localLoadPlan} from './local-loads.js';
 import {wrcScreenPlan} from './wrc-screen.js';
 /** Explicit engineering intent, not a solver override. */
 export function engineeringAssignment(p,inputs){
-  if(inputs.length!==1||!['annular-sweep','sphere-shell','solid-recipe','engineering-region'].includes(inputs[0]?.kind))throw Error('Select an engineering body or region');
+  if(inputs.length!==1||!['annular-sweep','sphere-shell','extended-shell','solid-recipe','engineering-region'].includes(inputs[0]?.kind))throw Error('Select an engineering body or region');
   const material=typeof p.material==='string'?p.material.trim():'';
   if(!material||!Number.isFinite(p.thickness)||p.thickness<=0)throw Error('Explicit material identifier and positive thickness required');
   return {kind:'engineering-assignment',material,thickness:p.thickness,targetKind:inputs[0].kind};
@@ -18,7 +18,7 @@ export function engineeringSnapshot(document,values){
       const target=f.inputs[0];
       if(seen.has(target))warnings.push('Multiple assignments for '+target+'; no precedence assumed');
       seen.set(target,f.id);assignments.push({id:f.id,target,material:v.material,thicknessMm:v.thickness});
-    }else if(['annular-sweep','sphere-shell','solid-recipe'].includes(v.kind))geometry.push({id:f.id,operation:f.op,inputs:f.inputs,definition:v});
+    }else if(['annular-sweep','sphere-shell','extended-shell','solid-recipe'].includes(v.kind))geometry.push({id:f.id,operation:f.op,inputs:f.inputs,definition:v});
     else if(v.kind==='engineering-region')regionReferences.push({id:f.id,inputs:f.inputs,definition:v});
     else if(v.kind==='weld-interface')interfaces.push({id:f.id,inputs:f.inputs,definition:v});
     else if(v.kind==='local-load')loadReferences.push({id:f.id,inputs:f.inputs,definition:v});
@@ -31,7 +31,7 @@ export function assignmentConsistency(assignments,values){
   const warnings=[];
   for(const a of assignments){
     const v=values.get(a.target);
-    const native=v?.kind==='annular-sweep'&&v.section?v.section.outer-v.section.inner:v?.kind==='sphere-shell'?v.outer-v.inner:null;
+    const native=v?.kind==='annular-sweep'&&v.section?v.section.outer-v.section.inner:v?.kind==='sphere-shell'?v.outer-v.inner:v?.kind==='extended-shell'&&v.family!=='ellipsoid'?v.thickness:null;
     if(Number.isFinite(native)&&Math.abs(native-a.thicknessMm)>Number.EPSILON*Math.max(1,native,a.thicknessMm)*32)warnings.push(a.id+': assigned thickness differs from native wall ('+native+' mm); analysis uses native geometry until explicitly reconciled');
   }
   return warnings;

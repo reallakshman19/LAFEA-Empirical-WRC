@@ -8,6 +8,9 @@ export const fields=Object.freeze({
   'arc-path':[['radius','Bend radius (mm)'],['angle','Bend angle (degrees)']],
   'sweep-annulus':[],
   'sphere-shell':[['outerRadius','Outer radius (mm)'],['thickness','Thickness (mm)']],
+  'cone-shell':[['startRadius','Start outer radius (mm)'],['endRadius','End outer radius (mm)'],['length','Axial length (mm)'],['thickness','Normal wall thickness (mm)']],
+  'ellipsoid-head':[['outerRadius','Outer equatorial radius (mm)'],['outerDepth','Outer crown depth (mm)'],['innerRadius','Inner equatorial radius (mm)'],['innerDepth','Inner crown depth (mm)']],
+  'torisphere-head':[['rimRadius','Outer rim radius (mm)'],['crownRadius','Outer crown radius (mm)'],['knuckleRadius','Outer knuckle radius (mm)'],['thickness','Normal wall thickness (mm)']],
   'solid-box':[['x','X length (mm)'],['y','Y length (mm)'],['z','Z length (mm)']],
   'solid-cylinder':[['radius','Radius (mm)'],['length','Length (mm)']],
   'solid-sphere':[['radius','Radius (mm)']],
@@ -29,7 +32,7 @@ export const fields=Object.freeze({
   'trim-exterior':[],union:[],subtract:[],intersect:[],trim:[]
 });
 export const labels=Object.freeze({
-  annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell',
+  annulus:'Annular section','line-path':'Straight path','arc-path':'Circular path','sweep-annulus':'Sweep section along path','sphere-shell':'Spherical shell','cone-shell':'Conical shell','ellipsoid-head':'Ellipsoidal head (explicit inner axes)','torisphere-head':'Torispherical head',
   'solid-box':'Solid box','solid-cylinder':'Solid cylinder','solid-sphere':'Solid sphere','polygon-extrude':'Extrude custom polygon','polygon-revolve':'Revolve custom polygon about Y','sector-extrude':'Extrude circular sector','place-in-frame':'Place on explicit workplane','curved-pad':'Trim reinforcement to curved host band',translate:'Translate body',rotate:'Rotate body',union:'Union bodies',subtract:'Subtract tool',intersect:'Intersect bodies','physical-shell':'Physical shell preparation','legacy-fe':'Cylindrical shell FE reference','wrc-screen':'WRC 537 screening','local-load':'Local load case','weld-interface':'Weld interface','engineering-region':'Engineering region reference','engineering-assignment':'Assign engineering material and thickness',trim:'Trim attachment by host material','place-on-surface':'Place on host surface','trim-exterior':'Trim outside host envelope'
 });
 export function referenceFields(op){
@@ -42,7 +45,8 @@ export function referenceFields(op){
   if(op==='engineering-region')return [['Target body',solidOperationNames],['Native root',['sweep-annulus','sphere-shell']]];
   if(op==='sweep-annulus')return [['Section',['annulus']],['Path',['line-path','arc-path']]];
   if(['translate','rotate','place-in-frame'].includes(op))return [['Source body',solidOperationNames]];
-  if(['place-on-surface','trim-exterior','curved-pad'].includes(op))return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell']]];
+  if(op==='curved-pad')return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell']]];
+  if(['place-on-surface','trim-exterior'].includes(op))return [['Attachment body',solidOperationNames],['Native shell host',['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head']]];
   if(op==='trim')return [['Attachment body',solidOperationNames],['Host tool',solidOperationNames]];
   if(['union','subtract','intersect'].includes(op))return [['Target body',solidOperationNames],['Tool body',solidOperationNames]];
   return [];

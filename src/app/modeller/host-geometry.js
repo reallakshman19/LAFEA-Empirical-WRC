@@ -1,5 +1,6 @@
 import {makeCylinder,makeSphere,makeCircle,assembleWire,Sketch} from 'replicad';
 import {bendSectionSeamRotation} from './surface-frame.js';
+import {extendedEnvelope} from './extended-shell-kernel.js';
 
 /** A full periodic edge, not drawCircle's two semicircular arc edges.
  * Physical geometry is unchanged when its parametric seam is rephased.
@@ -30,11 +31,12 @@ export function hostEnvelope(value,radius,attachmentAzimuth){
   return bendEnvelope(path,radius,attachmentAzimuth);
 }
 export function outerRadius(value){return value.kind==='sphere-shell'?value.outer:value.section.outer;}
+export function outerEnvelope(value,azimuth){return value.kind==='extended-shell'?extendedEnvelope(value):hostEnvelope(value,outerRadius(value),azimuth);}
 export function makeWall(value){
   let outer,inner;
   try{
-    outer=hostEnvelope(value,outerRadius(value));
-    inner=hostEnvelope(value,value.kind==='sphere-shell'?value.inner:value.section.inner);
+    outer=outerEnvelope(value);
+    inner=value.kind==='extended-shell'?extendedEnvelope(value,true):hostEnvelope(value,value.kind==='sphere-shell'?value.inner:value.section.inner);
     return outer.cut(inner);
   }finally{outer?.delete();inner?.delete();}
 }

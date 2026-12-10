@@ -1,5 +1,6 @@
 import {classifySupport,hostFamily} from './engineering-regions.js';
 import {circularFootprint} from './weld-boundary.js';
+import {boundaryContact} from './contact-boundary.js';
 
 /** An explicit weld intent, not a solid weld bead or a structural coupling. */
 export function weldOperation(p,inputs){
@@ -30,9 +31,10 @@ export function assessWeld(request,attachment,host,faces,section){
       matches.push(face);
     }
   }
-  const footprint=circularFootprint(matches,section,request.tolerance);
+  const footprint=section?circularFootprint(matches,section,request.tolerance):boundaryContact(matches,request.tolerance);
   if(!footprint.ok)return {...unresolved(footprint.reason),faceEvidence:faces.map(f=>({type:f.type,area:f.area,edges:f.edges?.length,matched:matches.includes(f)}))};
   const {area,traceLength,innerLength,faceCount,edgeCount}=footprint;
+  if(!section)return {state:'candidate',area,traceLength,innerLength,faceCount,edgeCount,loops:footprint.loops,traceKind:footprint.traceKind,structuralConnectivity:'not-verified',reason:'Closed topological contact boundary candidate; independent expected footprint and structural coupling not verified'};
   const state=request.intent==='external'?'footprint':'candidate';
   return {state,area,traceLength,innerLength,faceCount,edgeCount,structuralConnectivity:'not-verified',reason:state==='candidate'?'Opened-host overlap requires independent verification':'Geometric footprint only; structural coupling not verified'};
 }
