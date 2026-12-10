@@ -171,15 +171,15 @@ export const FALSIFIERS=[
   ]
 },
 {
-  "name": "General: silently combine split footprint lengths",
+  "name": "General: accept duplicate contact patches",
   "covers": [
     "LS02C2-W4"
   ],
   "mutations": [
     {
-      "file": "src/app/modeller/weld-interface.js",
-      "find": "if(matches.length!==1)",
-      "replace": "if(!matches.length)"
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(new Set(faces.map(f=>f.id)).size!==faces.length)",
+      "replace": "if(false)"
     }
   ]
 },
@@ -193,6 +193,71 @@ export const FALSIFIERS=[
       "file": "src/app/modeller/weld-interface.js",
       "find": "request.intent==='external'?'footprint':'candidate'",
       "replace": "'footprint'"
+    }
+  ]
+},
+{
+  "name": "Critical: accept incomplete projected outer boundary",
+  "covers": [
+    "LS02C2-B1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(!outerCoverage.complete)",
+      "replace": "if(false)"
+    }
+  ]
+},
+{
+  "name": "Critical: omit full annular area lower bound",
+  "covers": [
+    "LS02C2-B2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(area<projectedArea-areaSlack)",
+      "replace": "if(false)"
+    }
+  ]
+},
+{
+  "name": "Critical: omit complete outer trace lower bound",
+  "covers": [
+    "LS02C2-B3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(traceLength<2*Math.PI*section.outer-tolerance)",
+      "replace": "if(false)"
+    }
+  ]
+},
+{
+  "name": "General: double count shared BRep edges",
+  "covers": [
+    "LS02C2-B4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(!edges.has(edge.id))edges.set(edge.id,edge);",
+      "replace": "edges.set(edges.size,edge);"
+    }
+  ]
+},
+{
+  "name": "General: accept incomplete inner boundary",
+  "covers": [
+    "LS02C2-B5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/weld-boundary.js",
+      "find": "if(section.inner>0&&!angularCoverage(inner,Math.max(1e-9,tolerance/section.inner)).complete)",
+      "replace": "if(false)"
     }
   ]
 }

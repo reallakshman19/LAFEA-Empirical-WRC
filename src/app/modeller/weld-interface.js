@@ -1,4 +1,5 @@
 import {classifySupport,hostFamily} from './engineering-regions.js';
+import {circularFootprint} from './weld-boundary.js';
 
 /** An explicit weld intent, not a solid weld bead or a structural coupling. */
 export function weldOperation(p,inputs){
@@ -10,7 +11,7 @@ export function weldOperation(p,inputs){
   return {kind:'weld-interface',role:'weld',intent:p.intent,weldType:p.weldType,size:p.size,tolerance:p.tolerance};
 }
 /** Resolve exact trimmed face support. Never treat a proposed seam as FE connectivity. */
-export function assessWeld(request,attachment,host,faces){
+export function assessWeld(request,attachment,host,faces,section){
   const unresolved=reason=>({state:'unresolved',reason});
   if(!attachment||!host||attachment.value.op!=='trim-exterior'||attachment.inputIds?.[1]!==host.lineage?.root)return unresolved('Trim host and physical host do not share native root');
   if(host.lineage?.transform)return unresolved('Transformed host interface not supported by native exterior trim');
@@ -20,16 +21,18 @@ export function assessWeld(request,attachment,host,faces){
   if(request.intent==='penetrating'&&host.value.op!=='subtract')return unresolved('Penetrating weld requires explicit opened host');
   const matches=[];
   for(const face of faces){
-    const roles=classifySupport(native,face.type,face.points,request.tolerance);
+    // A revolved analytic circle may be reported as a generic revolution surface.
+    // Keep the native torus residual test; do not accept by type label alone.
+    const type=hostFamily(native)==='elbow'&&face.type==='REVOLUTION_SURFACE'?'TORUS':face.type;
+    const roles=classifySupport(native,type,face.points,request.tolerance);
     if(roles.includes('outer')){
       if(roles.length!==1)return unresolved('Ambiguous host surface support');
       matches.push(face);
     }
   }
-  // A split footprint needs boundary union/lineage, not a sum of perimeter fragments.
-  if(matches.length!==1)return unresolved('Expected one continuous trimmed host-contact face');
-  const {area,outerLength}=matches[0];
-  if(!Number.isFinite(area)||area<=0||!Number.isFinite(outerLength)||outerLength<=0)return unresolved('Invalid contact area or outer boundary length');
+  const footprint=circularFootprint(matches,section,request.tolerance);
+  if(!footprint.ok)return {...unresolved(footprint.reason),faceEvidence:faces.map(f=>({type:f.type,area:f.area,edges:f.edges?.length,matched:matches.includes(f)}))};
+  const {area,traceLength,innerLength,faceCount,edgeCount}=footprint;
   const state=request.intent==='external'?'footprint':'candidate';
-  return {state,area,traceLength:outerLength,faceCount:1,structuralConnectivity:'not-verified',reason:state==='candidate'?'Opened-host overlap requires independent verification':'Geometric footprint only; structural coupling not verified'};
+  return {state,area,traceLength,innerLength,faceCount,edgeCount,structuralConnectivity:'not-verified',reason:state==='candidate'?'Opened-host overlap requires independent verification':'Geometric footprint only; structural coupling not verified'};
 }

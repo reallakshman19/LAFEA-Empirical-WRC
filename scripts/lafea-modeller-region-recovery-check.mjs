@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createDocument,transact,restoreDocument} from '../src/app/modeller/document.js';
 import {hostFamily,regionOperation,regionPlan,nativeLineage,classifySupport,resolveRegion} from '../src/app/modeller/engineering-regions.js';
 import {weldOperation,assessWeld} from '../src/app/modeller/weld-interface.js';
+import {placedTubeSection,circularFootprint} from '../src/app/modeller/weld-boundary.js';
 import {encodeRecovery,decodeRecovery} from '../src/app/modeller/recovery.js';
 const f=(id,op,params={},inputs=[])=>({id,op,params,inputs});
 const request={id:'pressure',target:'cut',root:'host',family:'pipe',role:'inner',tolerance:0.001};
@@ -85,45 +86,69 @@ for(const family of kinds)for(let i=0;i<10;i++){
 assert.equal(transformedCases,30);
 console.log('LS02-C rigid transform lineage: 30 analytical surface scenarios, including pipe end regions');
 
-/** Analytic reference surface descriptions exercise classification/ownership only, not OCCT. */
+/** Independent circular tube/host intersection oracle; no CAD runtime claim.
+ * Coordinates are derived directly from cylinder or torus equation and exact circular projection.
+ */
 const weldParams={intent:'external',weldType:'fillet',size:4,tolerance:0.001};
 let weldCases=0;
 for(const family of ['pipe','elbow'])for(const radius of [80,100,120]){
   const host={kind:'annular-sweep',section:{outer:radius,inner:radius-10},path:family==='pipe'?{kind:'line-path',length:500}:{kind:'arc-path',radius:300,angle:90}};
-  const trim={kind:'solid-recipe',op:'trim-exterior'};
-  const opened={kind:'solid-recipe',op:'subtract'};
+  const trim={kind:'solid-recipe',op:'trim-exterior'},opened={kind:'solid-recipe',op:'subtract'};
   const lineage=nativeLineage('host',host,[]);
-  const attachment={value:trim,inputIds:['placed','host']};
-  const native={value:host,lineage};
-  const cut={value:opened,lineage};
+  const attachment={value:trim,inputIds:['placed','host']},native={value:host,lineage},cut={value:opened,lineage};
   const ref=weldOperation(weldParams,[trim,host]);
   assert.equal(ref.size,4);
   const request={...ref,id:'weld',target:'trim',host:'host'};
-  const surface=family==='pipe'?'CYLINDRE':'TORUS';
-  const pts=r=>family==='pipe'?[[r,0,100],[0,r,200],[-r,0,300]]:[[300+r,0,0],[0,300,r],[300-r,0,0]];
-  const face={type:surface,points:pts(radius),area:120,outerLength:63};
-  const inner={...face,points:pts(radius-10)};
-  const got=assessWeld(request,attachment,native,[face,inner]);
+  const surface=family==='pipe'?'CYLINDRE':'REVOLUTION_SURFACE';
+  const origin=family==='pipe'?[radius-25,0,250]:[300+radius-25,0,0];
+  const section=placedTubeSection({value:{op:'place-on-surface',params:{origin,axis:[0,1,0],angle:90}}},{value:{kind:'annular-sweep',path:{kind:'line-path',length:70},section:{outer:10,inner:8}}});
+  const point=(r,a,h=radius)=>{
+    const y=r*Math.sin(a),z=-r*Math.cos(a);
+    const x=family==='pipe'?Math.sqrt(h*h-y*y):Math.sqrt((300+Math.sqrt(h*h-z*z))**2-y*y);
+    return [x,y,z+origin[2]];
+  };
+  const arc=(id,r,a,b)=>({id,length:r*Math.abs(b-a)*1.002,points:Array.from({length:33},(_,i)=>point(r,a+(b-a)*i/32))});
+  const seam={id:99,length:2,points:[point(8,0),point(9,0),point(10,0)]};
+  const face={id:1,type:surface,points:[point(8,0),point(9,0.2),point(10,0.4)],area:120,edges:[arc(1,10,0,2*Math.PI),arc(2,8,0,2*Math.PI)]};
+  const inner={...face,id:2,points:[point(8,0,radius-10),point(9,0.2,radius-10),point(10,0.4,radius-10)]};
+  const got=assessWeld(request,attachment,native,[face,inner],section);
   assert.equal(got.state,'footprint');
   assert.equal(got.area,120);
-  assert.equal(got.traceLength,63);
+  assert.equal(got.traceLength,face.edges[0].length);
   assert.equal(got.structuralConnectivity,'not-verified');
-  assert.equal(assessWeld(request,{...attachment,inputIds:['placed','other']},native,[face]).state,'unresolved');
-  assert.equal(assessWeld(request,attachment,cut,[face]).state,'unresolved');
-  assert.equal(assessWeld(request,attachment,native,[inner]).state,'unresolved');
-  assert.equal(assessWeld(request,attachment,native,[face,face]).state,'unresolved');
-  assert.equal(assessWeld(request,attachment,native,[{...face,outerLength:0}]).state,'unresolved');
-  assert.equal(assessWeld({...request,tolerance:20},attachment,native,[face]).state,'unresolved');
+  assert.equal(assessWeld(request,{...attachment,inputIds:['placed','other']},native,[face],section).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,cut,[face],section).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[inner],section).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[face,face],section).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,native,[{...face,edges:[{...face.edges[0],length:0},face.edges[1]]}],section).state,'unresolved');
+  assert.equal(assessWeld({...request,tolerance:20},attachment,native,[face],section).state,'unresolved');
   const nozzle=weldOperation({...weldParams,intent:'penetrating',weldType:'groove'},[trim,opened]);
-  assert.equal(assessWeld(nozzle,attachment,cut,[face]).state,'candidate');
-  assert.equal(assessWeld(nozzle,attachment,native,[face]).state,'unresolved');
-  assert.equal(assessWeld(request,attachment,{...native,lineage:{...lineage,transform:{}}},[face]).state,'unresolved');
+  assert.equal(assessWeld(nozzle,attachment,cut,[face],section).state,'candidate');
+  assert.equal(assessWeld(nozzle,attachment,native,[face],section).state,'unresolved');
+  assert.equal(assessWeld(request,attachment,{...native,lineage:{...lineage,transform:{}}},[face],section).state,'unresolved');
   assert.throws(()=>weldOperation({...weldParams,size:0},[trim,host]),/Positive/);
   const model=createDocument([f('host','sweep-annulus'),f('trim','trim-exterior',{},['host']),f('weld','weld-interface',weldParams,['trim','host'])],0);
   const saved=decodeRecovery(encodeRecovery(model));
   assert.deepEqual(saved,model);
   assert.deepEqual(regionPlan(saved,new Map([['weld',ref]])),[request]);
+  // Two physical half patches share a seam but no physical boundary edge is double counted.
+  const halves=[{...face,id:3,area:60,edges:[arc(3,10,0,Math.PI),arc(4,8,0,Math.PI),seam]},
+    {...face,id:4,area:60,edges:[arc(5,10,Math.PI,2*Math.PI),arc(6,8,Math.PI,2*Math.PI),seam]}];
+  const split=assessWeld(request,attachment,native,halves,section);
+  assert.equal(split.state,'footprint');
+  assert.equal(split.area,got.area);
+  assert.equal(split.traceLength,got.traceLength);
+  assert.equal(split.faceCount,2);
+  assert.equal(split.edgeCount,5);
+  assert.equal(assessWeld(request,attachment,native,[halves[0]],section).state,'unresolved');
+  assert.equal(circularFootprint([{...face,area:56.67}],section,0.001).ok,false);
+  assert.equal(circularFootprint([{...face,edges:[{...face.edges[0],length:60.567},face.edges[1]]}],section,0.001).ok,false);
+  assert.equal(circularFootprint([{...face,edges:[face.edges[0]]}],section,0.001).ok,false);
+  assert.equal(circularFootprint([{...face,edges:[face.edges[0],{...face.edges[0],id:7},face.edges[1]]}],section,0.001).ok,false);
+  assert.equal(circularFootprint([{...face,edges:[face.edges[0],face.edges[0],face.edges[1]]}],section,0.001).traceLength,got.traceLength);
+  assert.equal(circularFootprint([{...face,edges:[arc(1,10,0,Math.PI),arc(2,8,0,2*Math.PI)]}],section,0.001).ok,false);
+  assert.equal(circularFootprint([{...face,edges:[arc(1,10,0,2*Math.PI),arc(2,8,0,Math.PI)]}],section,0.001).ok,false);
   weldCases++;
 }
 assert.equal(weldCases,6);
-console.log('Weld interface: six analytic host cases, footprint and intent checks passed');
+console.log('Weld interface: six analytic host cases with complete/split/partial boundary checks passed');

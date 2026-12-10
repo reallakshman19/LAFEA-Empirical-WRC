@@ -58,8 +58,9 @@ test('six curved-host exterior attachment constructions with real OCCT',async ({
   expect(result.openings).toHaveLength(2);
   const interfaces=new Map(result.regions);
   const external=interfaces.get('elbow-weld'),nozzle=interfaces.get('pipe-weld');
-  expect(external.state).toBe('footprint');
-  expect(nozzle.state).toBe('candidate');
+  console.log('weld interface evidence '+JSON.stringify(result.regions));
+  expect(external.state,JSON.stringify(external)).toBe('footprint');
+  expect(nozzle.state,JSON.stringify(nozzle)).toBe('candidate');
   for(const [id,connection] of [['elbow-weld',external],['pipe-weld',nozzle]]){
     // Keep original physical bounds; add identity and raw values to failure output.
     console.log(id+' area='+connection.area+' trace='+connection.traceLength+' faces='+connection.faceCount);
@@ -143,7 +144,9 @@ test('place and trim a trunnion through the native property editor',async ({page
   await page.getByLabel('Physical host',{exact:true}).selectOption('elbow');
   await page.getByRole('button',{name:'Apply feature'}).click();
   const weld=page.locator('[data-region="weld"]');
-  await expect(weld).toHaveAttribute('data-state','footprint',{timeout:60000});
+  await expect(weld).not.toHaveAttribute('data-state','pending',{timeout:60000});
+  console.log('resized weld state '+await weld.textContent());
+  await expect(weld).toHaveAttribute('data-state','footprint');
   const footprint=Number(await weld.getAttribute('data-area')),trace=Number(await weld.getAttribute('data-trace-length'));
   console.log('resized extrados footprint='+footprint+' trace='+trace);
   expect(footprint).toBeGreaterThanOrEqual(Math.PI*(10**2-8**2)-0.01);
