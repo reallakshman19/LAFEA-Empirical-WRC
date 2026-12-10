@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/** Display-only tessellation. The exact analytic source is owned by the document. */
+export function sweepMesh(value, segments) {
+  const { section, path } = value;
+  const steps = path.kind === 'line-path' ? 1 : Math.max(2, Math.ceil(segments * path.angle / 360));
+  const vertices = [], indices = [];
+  const ring = segments + 1, surface = (steps + 1) * ring;
+  for (const radius of [section.outer, section.inner]) {
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      for (let j = 0; j <= segments; j++) {
+        const v = 2 * Math.PI * j / segments;
+        if (path.kind === 'line-path') {
+          vertices.push(radius * Math.cos(v), radius * Math.sin(v), u * path.length);
+        } else {
+          const angle = u * path.angle * Math.PI / 180;
+          const r = path.radius + radius * Math.cos(v);
+          vertices.push(r * Math.cos(angle), r * Math.sin(angle), radius * Math.sin(v));
+        }
+      }
+    }
+  }
+  const quad = (a,b,c,d,reverse) => {
+    indices.push(...(reverse ? [a,c,b,a,d,c] : [a,b,c,a,c,d]));
+  };
+  for (let side = 0; side < 2; side++) {
+    for (let i = 0; i < steps; i++) {
+      for (let j = 0; j < segments; j++) {
+        const a = side * surface + i * ring + j;
+        quad(a,a+1,a+ring+1,a+ring,side === 1);
+      }
+    }
+  }
+  for (const i of [0,steps]) {
+    for (let j = 0; j < segments; j++) {
+      const a = i * ring + j;
+      quad(a,a+1,a+1+surface,a+surface,i === 0);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function mountViewport(host, onSelect) {
+  const scene = new THREE.Scene();
+  const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
+  host.append(renderer.domElement);
+  const camera = new THREE.PerspectiveCamera(45,1,0.1,10000);
+  camera.up.set(0,0,1);
+  camera.position.set(400,-400,300);
+  const controls = new OrbitControls(camera,renderer.domElement);
+  const group = new THREE.Group();
+  scene.add(group,new THREE.HemisphereLight(0xffffff,0x506070,2));
+  const light = new THREE.DirectionalLight(0xffffff,2);
+  light.position.set(3,-4,5);
+  scene.add(light);
+  const entries = new Map();
+  let selected = null;
+  const render = () => renderer.render(scene,camera);
+  controls.addEventListener('change',render);
+  const resize = () => {
+    const width = Math.max(1,host.clientWidth), height = Math.max(1,host.clientHeight);
+    renderer.setSize(width,height,false);
+    camera.aspect = width/height;
+    camera.updateProjectionMatrix();
+    render();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  const dispose = entry => {
+    group.remove(entry.mesh);
+    entry.mesh.traverse(object => {
+      object.geometry?.dispose();
+      object.material?.dispose();
+    });
+  };
+  const ray = new THREE.Raycaster();
+  let start = null;
+  renderer.domElement.addEventListener('pointerdown',event => { start = [event.clientX,event.clientY]; });
+  renderer.domElement.addEventListener('pointerup',event => {
+    if (!start || Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 4) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
+    const hit = ray.intersectObjects(group.children,true)[0];
+    if (hit) onSelect(hit.object.userData.featureId);
+  });
+  function select(id) {
+    selected = id;
+    for (const [key,entry] of entries) entry.mesh.traverse(object => {
+      if (object.material) object.material.color.set(key === selected ? 0xe9a842 : 0x7baac9);
+    });
+    render();
+  }
+  function fit() {
+    const box = new THREE.Box3().setFromObject(group);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length()/2,0.01);
+    const half = Math.min(camera.fov*Math.PI/360,Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
+    const distance = radius/Math.sin(half)*1.15;
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    camera.position.copy(center).addScaledVector(direction,distance);
+    camera.near = Math.max(radius/10000,0.00001);
+    camera.far = distance+radius*10;
+    camera.updateProjectionMatrix();
+    controls.target.copy(center);
+    controls.update();
+    render();
+  }
+  resize();
+  return {
+    sync(values, segments) {
+      const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell'].includes(v.kind)));
+      const empty = entries.size === 0;
+      for (const [id,entry] of entries) {
+        if (solids.get(id) === entry.value && segments === entry.segments) continue;
+        dispose(entry); entries.delete(id);
+      }
+      for (const [id,value] of solids) {
+        if (entries.has(id)) continue;
+        const mesh = new THREE.Group();
+        const geoms = value.kind === 'annular-sweep' ? [sweepMesh(value,segments)] :
+          [new THREE.SphereGeometry(value.outer,segments,Math.max(4,segments/2)),new THREE.SphereGeometry(value.inner,segments,Math.max(4,segments/2))];
+        for (const geometry of geoms) {
+          const item = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
+          item.userData.featureId = id;
+          mesh.add(item);
+        }
+        group.add(mesh);
+        entries.set(id,{mesh,value,segments});
+      }
+      select(selected);
+      if (empty && entries.size) fit();
+    },
+    select, fit,
+    destroy() {
+      observer.disconnect();
+      controls.dispose();
+      for (const entry of entries.values()) dispose(entry);
+      renderer.dispose();
+      renderer.domElement.remove();
+    }
+  };
+}

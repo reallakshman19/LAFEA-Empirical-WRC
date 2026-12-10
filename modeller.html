@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local stress modeller</title></head>
+<body><main id="modeller">
+<header><a href="./index.html">← WRC / LAFEA</a><h1>Local stress modeller</h1></header>
+<p>Analytic geometry construction — straight pipe, elbow and spherical shell. BRep intersections and local FE analysis are not yet integrated.</p>
+<div class="model-toolbar">
+<button id="new-feature" type="button">New feature</button><button id="delete-feature" type="button">Delete selected</button>
+<button id="undo" type="button">Undo</button><button id="redo" type="button">Redo</button><button id="fit" type="button">Fit</button>
+<button id="save" type="button">Save model</button><label>Open model<input id="open" type="file" accept=".json,application/json"></label>
+<label>Display segments<input id="segments" type="number" min="8" max="128" step="2" value="48"></label>
+<label>History limit<input id="history-limit" type="number" min="1" max="500" step="1" value="100"></label>
+</div>
+<div class="model-layout">
+<aside><h2>Features</h2><div id="features"></div><h2>Physical volume</h2><div id="model-summary"></div></aside>
+<section id="canvas" aria-label="3D geometry viewport"></section>
+<aside><h2>Feature properties</h2><form><label>Feature name<input id="feature-id" required></label>
+<label>Operation<select id="operation" required></select></label><div id="fields"></div><button type="submit">Apply feature</button></form>
+<pre id="model-status" role="status"></pre></aside></div></main>
+<script type="module" src="./src/app/modeller/panel.js"></script></body></html>

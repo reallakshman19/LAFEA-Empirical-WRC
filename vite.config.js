@@ -22,6 +22,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        modeller: fileURLToPath(new URL('./modeller.html', import.meta.url)),
         lafea: fileURLToPath(new URL('./lafea.html', import.meta.url)),
       },
     },

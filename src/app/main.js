@@ -221,7 +221,11 @@ export function mountApp(root) {
     getLafea: () => controllers.get('LAFEA') ?? null,
     appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
   });
-  nav.append(brand, tablist, project.createMenu());
+  const modellerLink = doc.createElement('a');
+  modellerLink.className = 'app-nav__tab';
+  modellerLink.href = './modeller.html';
+  modellerLink.textContent = 'Local modeller';
+  nav.append(brand, tablist, modellerLink, project.createMenu());
 
   const views = doc.createElement('div');
   views.className = 'app-views';

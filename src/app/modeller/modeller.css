@@ -1,0 +1,20 @@
+body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 var(--ui-font); }
+#modeller { padding:12px; max-width:1700px; margin:auto; }
+#modeller header { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+#modeller h1 { margin:0; font-size:20px; }
+#modeller a { color:var(--ui-accent); }
+.model-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; }
+.model-layout { display:grid; grid-template-columns:minmax(190px,260px) minmax(0,1fr) minmax(220px,290px); gap:10px; }
+.model-layout aside { min-width:0; border:1px solid var(--ui-line); padding:10px; background:var(--ui-panel); }
+#canvas { min-height:480px; height:65vh; background:#182636; position:relative; overflow:hidden; }
+#canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+#features, #fields, #modeller form { display:grid; gap:8px; }
+#modeller label { display:grid; gap:3px; min-width:0; }
+#modeller input, #modeller select, #modeller button { font:inherit; color:var(--ui-text); background:var(--ui-control); border:1px solid var(--ui-control-line); border-radius:4px; padding:6px; max-width:100%; box-sizing:border-box; }
+#modeller button { cursor:pointer; }
+#features button { text-align:left; overflow-wrap:anywhere; }
+#features button[aria-pressed=true] { border-color:var(--ui-accent); }
+#model-status { white-space:pre-wrap; overflow-wrap:anywhere; }
+#model-summary p { overflow-wrap:anywhere; }
+.model-toolbar input[type=number] { width:95px; }
+@media(max-width:850px) { .model-layout { grid-template-columns:1fr; } #canvas { min-height:320px; height:50vh; } }
