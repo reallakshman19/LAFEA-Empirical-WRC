@@ -57,9 +57,11 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,onOverlay
  });
  q('open').onchange=action(async()=>{const token=epoch,doc=getDocument(),file=q('open').files[0];if(!file)return;const parsed=loadAssemblyWorkspace(await parse(file));if(token!==epoch||doc!==getDocument())return;workspace=parsed;observed=[];source=null;
   for(const [k,id] of [['areaRelativeTolerance','mesh-return-area-tol'],['referenceRelativeTolerance','mesh-return-reference-tol'],['spatialToleranceMm','mesh-return-spatial-tol']])if(workspace.tolerances?.[k]!==undefined)root.querySelector('#'+id).value=workspace.tolerances[k];
-  q('preconditioner').value=workspace.preconditioner??'';render();run('inspect');
+  q('preconditioner').value=workspace.preconditioner??'';
+  if(workspace.localSizing){for(const id of ['prepare-scope','prepare-idealization','prepare-size','prepare-local-region','prepare-local-size','prepare-local-distance']){const value=workspace.localSizing[id],el=root.querySelector('#'+id);if(value===undefined||!el)continue;if(el.tagName==='SELECT'&&value&&!Array.from(el.options).some(o=>o.value===value))el.add(new Option(value,value));el.value=value;}}
+  render();run('inspect');
  });
- q('save').onclick=action(()=>{workspace.cases=JSON.parse(q('case-json').value);workspace.preconditioner=q('preconditioner').value;try{workspace.tolerances=tolerances();}catch(e){show('Saving draft without complete audit settings: '+e.message);}download('native-shell-assembly-workspace.json',workspace);});
+ q('save').onclick=action(()=>{workspace.cases=JSON.parse(q('case-json').value);workspace.preconditioner=q('preconditioner').value;workspace.localSizing=Object.fromEntries(['prepare-scope','prepare-idealization','prepare-size','prepare-local-region','prepare-local-size','prepare-local-distance'].map(id=>[id,root.querySelector('#'+id).value]));try{workspace.tolerances=tolerances();}catch(e){show('Saving draft without complete audit settings: '+e.message);}download('native-shell-assembly-workspace.json',workspace);});
  q('inspect').onclick=()=>run('inspect');
  for(const side of ['a','b'])q(side+'-body').onchange=()=>loops(side);
  q('case-body').onchange=caseOptions;
@@ -87,9 +89,9 @@ export function mountNativeShellAssembly(root,{getDocument,getEvidence,onOverlay
  q('replacement').onchange=action(async()=>{const token=epoch,doc=getDocument(),file=q('replacement').files[0];if(!file)return;const replacement=await parse(file);if(token!==epoch||doc!==getDocument())return;
   const old=bodyObs(replacement.bodyId);if(source!==doc||!old)throw Error('Inspect existing assembly first');
   const tolerance=number(q('remesh-tol')),draft={...workspace,bodies:[{bundle:replacement,intent:{boundaries:[]}}]};
-  run('inspect',draft,data=>{try{proposed=remeshAssemblyBody(workspace,replacement,old,data.observed[0],tolerance);show(JSON.stringify({state:proposed.state,proposals:proposed.proposals,unresolved:proposed.unresolved}));}catch(e){show(e.message);}});
+  run('inspect',draft,data=>{try{proposed={...remeshAssemblyBody(workspace,replacement,old,data.observed[0],tolerance),original:JSON.stringify(workspace)};show(JSON.stringify({state:proposed.state,proposals:proposed.proposals,unresolved:proposed.unresolved}));}catch(e){show(e.message);}});
  });
- q('apply-remesh').onclick=action(()=>{if(proposed?.state!=='proposed')throw Error('No uniquely associated replacement proposal');workspace=proposed.workspace;proposed=null;render();run('inspect');});
+ q('apply-remesh').onclick=action(()=>{if(proposed?.state!=='proposed'||proposed.original!==JSON.stringify(workspace))throw Error('No current uniquely associated replacement proposal; re-inspect after edits');workspace=proposed.workspace;proposed=null;render();run('inspect');});
  q('prepare').onclick=()=>run('prepare');
  q('solve').onclick=()=>{workspace.preconditioner=q('preconditioner').value;if(!workspace.joints.length&&!['IC0','JACOBI'].includes(workspace.preconditioner)){show('Choose existing preconditioner for uncoupled calculation');return;}run('solve');};
  q('cancel').onclick=()=>{stop();show('Assembly action cancelled.');};

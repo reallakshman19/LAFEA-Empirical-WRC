@@ -4,7 +4,7 @@ export function loadAssemblyWorkspace(parsed){
  if(parsed?.schema!==ASSEMBLY_WORKSPACE||!Array.isArray(parsed.bodies)||!Array.isArray(parsed.joints)||!Array.isArray(parsed.cases))throw Error('Not a native shell assembly workspace');
  if(parsed.bodies.some(e=>e.bundle?.schema!=='local-stress-shell-mesh-handoff/1'||!e.intent||!Array.isArray(e.intent.boundaries)))throw Error('Invalid native shell body or engineering intent');
  if(new Set(parsed.bodies.map(e=>e.bundle.bodyId)).size!==parsed.bodies.length)throw Error('Duplicate assembly body');
- return structuredClone(parsed);
+ return JSON.parse(JSON.stringify(parsed));
 }
 /** Source binding must stay exact. Remesh changes node IDs, never semantic body identity.
  * All referenced loops must have a unique geometric witness before the explicit replace action. */
@@ -18,7 +18,7 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  for(const c of workspace.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])references.add(a.loopId);
  const unresolved=[...references].filter(id=>!map.get(id));
  if(unresolved.length)return {state:'unresolved',proposals,unresolved};
- const next=structuredClone(workspace),entry=next.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
+ const next=JSON.parse(JSON.stringify(workspace)),entry=next.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
  entry.bundle=replacement;entry.intent.boundaries=entry.intent.boundaries.map(a=>({...a,loopId:map.get(a.loopId)}));
  for(const j of next.joints){if(j.aBody===replacement.bodyId)j.aLoop=map.get(j.aLoop);if(j.bBody===replacement.bodyId)j.bLoop=map.get(j.bLoop);}
  for(const c of next.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])a.loopId=map.get(a.loopId);
