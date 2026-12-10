@@ -34,7 +34,7 @@ function caseOverrides(workspace){
 export function buildNativeShellAssembly(workspace,current,tolerances,observed=inspectShellAssembly(workspace,current,tolerances)){
  const observedById=new Map(observed.map(b=>[b.bodyId,b])),jointNodes=new Set(),jointLoops=new Set(),pairs=[],jointEvidence=[],pairLimits=new Map();
  const cases=caseOverrides(workspace),byBody=new Map(workspace.bodies.map(e=>[e.bundle.bodyId,e]));
- for(const j of workspace.joints??[]){
+ for(const [jointIndex,j] of (workspace.joints??[]).entries()){
   const a=observedById.get(j.aBody),b=observedById.get(j.bBody);
   const al=a?.loops.find(l=>l.id===j.aLoop),bl=b?.loops.find(l=>l.id===j.bLoop);
   if(!al||!bl||!a.review.results[0].bound||!b.review.results[0].bound)throw Error('Joint requires two current audited boundary loops');
@@ -44,8 +44,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
    jointLoops.add(key);
   }
   const matched=nativeLoopPairs({bodyId:j.aBody,nodes:al.nodes},{bodyId:j.bBody,nodes:bl.nodes},j);
-  for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push(p);pairLimits.set(p.hostNode,j.maxOffsetMm);}
-  jointEvidence.push({...j,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
+  for(const p of matched){if(jointNodes.has(p.hostNode)||jointNodes.has(p.attachmentNode))throw Error('Repeated joint node');jointNodes.add(p.hostNode);jointNodes.add(p.attachmentNode);pairs.push({...p,jointId:'joint-'+jointIndex,resultReference:j.resultReference??null});pairLimits.set(p.hostNode,j.maxOffsetMm);}
+  jointEvidence.push({...j,jointId:'joint-'+jointIndex,pairs:matched.length,hostNodes:matched.map(p=>p.hostNode),maxActualOffsetMm:Math.max(...matched.map(p=>Math.hypot(...p.offset))),method:'explicit matching loops; ideal rigid offset'});
  }
  const nodes=[],elements=[],materials=[],constraints=[],evidence=[],loads=cases.map(c=>({loadCaseId:c.id,nodalLoads:[],pressureLoads:[],sourceReference:'assembly-case:'+c.id}));
  const scopeRecords=(body,records,caseIndex)=>{

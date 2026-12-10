@@ -1,3 +1,4 @@
+import {recoverInterfaceResultants,recoverInterfaceStress} from './native-shell-interface-results.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS,DOFS} from '../../core/local-shell/constants.js';
 import {buildShellElementEvidence} from '../../core/local-shell/element.js';
@@ -48,12 +49,13 @@ export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
   const reaction=minus(full,load.forceVector),fixed=new Set(fixedIds);
   const support=reaction.map((v,i)=>fixed.has(model.nodes[Math.floor(i/5)].nodeId)?v:0);
   const totals=generalizedTotals(model.nodes,support);
+  const interfaceResultants=recoverInterfaceResultants(model.nodes,interfacePairs,reaction);
   const forceResidual=plus(load.appliedForce,totals.force),momentResidual=plus(load.appliedMomentAboutOrigin,totals.moment);
   const recovered=elements.map(e=>recoverElement(e,assembly,displacement,load));
   const strainEnergy=recovered.reduce((s,e)=>s+e.totalStrainEnergy,0),externalWork=.5*dot(q,f);
   let maximum=null;const facetPeaks=new Map(),byMaterial=new Map(),materialByElement=new Map(model.elements.map(e=>[e.elementId,e.materialId]));
   for(const e of recovered)for(const p of e.integrationPoints)for(const s of p.surfaces){const peak={elementId:e.elementId,point:p.integrationPointId,surface:s.surface,vonMises:s.vonMises},id=materialByElement.get(e.elementId);if(!maximum||s.vonMises>maximum.vonMises)maximum=peak;if(!byMaterial.has(id)||s.vonMises>byMaterial.get(id).vonMises)byMaterial.set(id,peak);if(!facetPeaks.has(e.elementId)||s.vonMises>facetPeaks.get(e.elementId))facetPeaks.set(e.elementId,s.vonMises);}
-  return {loadCaseId:loadCase.loadCaseId,schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,facetPeaks:[...facetPeaks],materialPeaks:[...byMaterial].map(([materialId,peak])=>({materialId,...peak})),strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
+  return {loadCaseId:loadCase.loadCaseId,schema:'physical-shell-mechanical-result/1',structuralConnectivity:'ideal-rigid-offset',fullDofs:dofOrdering.length,reducedDofs:transform.size,maximum,interfaceResultants,interfaceStress:recoverInterfaceStress(model,recovered,interfacePairs),facetPeaks:[...facetPeaks],materialPeaks:[...byMaterial].map(([materialId,peak])=>({materialId,...peak})),strainEnergy,externalWork,energyResidual:strainEnergy-externalWork,reducedResidual:max(residual),forceResidual,momentResidual,
     appliedForce:load.appliedForce,appliedMomentAboutOrigin:load.appliedMomentAboutOrigin,solver:factor.evidence,
     limitations:['Ideal rigid offset joint, not resolved weld bead stress','Explicit pressure and end thrust only; no inferred loads','Fixed declared cut; domain and mesh sensitivity not established','Thin shell only; no code acceptance'],pressureApplied:loadCase.pressureLoads.some(p=>p.pressure>0)||loadCase.nodalLoads.some(p=>p.sourceReference==='physical-wall-pressure'&&Math.hypot(p.fx,p.fy,p.fz)>0)};
   });
