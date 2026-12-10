@@ -46,7 +46,8 @@ export async function writePartitionedBody(shape,entry,tolerance,write){
  if(!isEllipticalLineage(entry))return {step:await write(shape),exchangeRepresentation:'native-solid'};
  const pieces=partitionNative(shape,entry,tolerance);let compound;
  try{
-  compound=makeCompound(pieces);
+  // Replicad makeCompound consumes its operands; keep owned originals for cleanup.
+  compound=makeCompound(pieces.map(piece=>piece.clone()));
   return {step:await write(compound),exchangeRepresentation:'native-complementary-solid-partition',partitionCount:pieces.length};
  }finally{compound?.delete();for(const piece of pieces)piece.delete();}
 }
