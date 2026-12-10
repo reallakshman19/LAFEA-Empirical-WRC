@@ -111,13 +111,17 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
       returnedOverlay=new THREE.Group();const selectedRegion=region?JSON.parse(region):null;
       for(const mesh of bundle.meshes){
         if(selectedRegion&&selectedRegion[0]!==mesh.bodyId)continue;
+        if(selectedRegion?.[2]==='loop'){
+          const loop=mesh.boundaryLoops?.find(l=>l.id===selectedRegion[1]),nodes=new Map(mesh.nodes.map(([id,...p])=>[id,p]));
+          if(loop&&loop.nodeIds.every(id=>nodes.has(id))){const positions=loop.nodeIds.flatMap(id=>nodes.get(id));const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));const line=new THREE.LineLoop(geometry,new THREE.LineBasicMaterial({color:0xff9e31,depthTest:false}));line.renderOrder=4;returnedOverlay.add(line);}continue;
+        }
         const triangles=selectedRegion?mesh.regions.find(r=>r.id===selectedRegion[1])?.triangles:mesh.boundaryTriangles;
         if(!Array.isArray(triangles)||!Array.isArray(mesh.nodes))continue;
         const nodes=new Map(mesh.nodes.map(([id,...p])=>[id,p])),positions=[],indices=[],local=new Map();
         for(const tri of triangles){if(tri.length!==3||tri.some(id=>!nodes.has(id)||nodes.get(id).length!==3||!nodes.get(id).every(Number.isFinite)))continue;
           for(const id of tri){if(!local.has(id)){local.set(id,positions.length/3);positions.push(...nodes.get(id));}indices.push(local.get(id));}}
         const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex(indices);
-        const overlay=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0x18b7a1,wireframe:true,depthTest:false,transparent:true,opacity:0.72}));overlay.renderOrder=3;returnedOverlay.add(overlay);
+        const overlay=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:mesh.qualityHighlight?0xff503a:0x18b7a1,wireframe:true,depthTest:false,transparent:true,opacity:0.72}));overlay.renderOrder=3;returnedOverlay.add(overlay);
       }
       scene.add(returnedOverlay);
     }

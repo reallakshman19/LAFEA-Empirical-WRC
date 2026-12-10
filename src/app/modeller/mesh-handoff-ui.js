@@ -1,3 +1,4 @@
+import {mountNativeShellDesigner} from './native-shell-designer-ui.js';
 import {isShellReturn,returnedMeshes} from './mesh-return-format.js';
 import {projectMeshEngineering} from './mesh-engineering-projection.js';
 /** One import session; repeat an audit without parsing the original file again.
@@ -5,12 +6,13 @@ import {projectMeshEngineering} from './mesh-engineering-projection.js';
 export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOverlay}){
  const q=id=>root.querySelector('#'+id),status=q('mesh-return-status'),input=q('mesh-return-file');
  const overlay=q('mesh-return-overlay'),region=q('mesh-return-region'),details=q('mesh-return-details'),reaudit=q('mesh-return-reaudit');
+ const designer=mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument});
  let worker=null,receipt=null,loaded=null,epoch=0;
  const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);
  overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
  function clearReceipt(){receipt=null;details.replaceChildren();region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();}
- function cancel(){epoch++;worker?.terminate();worker=null;loaded=null;clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
+ function cancel(){epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
  function renderReview(r){
   details.replaceChildren();
   for(const result of r.results){
@@ -28,7 +30,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  function audit(){
   if(!loaded){show('Select a mesh handoff file first.','warning');return;}
   const {bundle,source}=loaded;if(source!==getDocument()){cancel();return;}
-  const token=++epoch;worker?.terminate();worker=null;clearReceipt();
+  const token=++epoch;worker?.terminate();worker=null;designer.suspend();clearReceipt();
   try{
    const tolerances={areaRelativeTolerance:Number(q('mesh-return-area-tol').value),referenceRelativeTolerance:Number(q('mesh-return-reference-tol').value)};
    if(!isShellReturn(bundle))tolerances.volumeRelativeTolerance=Number(q('mesh-return-volume-tol').value);
@@ -46,7 +48,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     receipt={bundle,review:data.result,tolerances};
     for(const mesh of returnedMeshes(bundle))for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
     refreshOverlay();const r=data.result,n=r.results.filter(x=>x.state==='audited'&&x.bound).length;
-    renderReview(r);
+    renderReview(r);designer.accept(receipt);
     const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;
     show(n+'/'+r.bodyIds.length+' current body meshes audited. Spatial correspondence '+spatialCount+'/'+r.bodyIds.length+' (finite tessellation witness). '+r.warnings.join(' · ')+' No solver execution.','ready');
    };
@@ -64,7 +66,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  reaudit.addEventListener('click',audit);
  q('mesh-return-export').addEventListener('click',()=>{
   if(!receipt){show('Import a mesh handoff to inspect and export.','warning');return;}
-  const snapshot=getSnapshot(getDocument()),out={schema:'local-stress-engineering-mesh-handoff/1',...receipt,engineering:snapshot,meshEngineering:projectMeshEngineering(receipt.bundle,receipt.review,snapshot),solverReady:false};
+  const snapshot=getSnapshot(getDocument()),out={schema:'local-stress-engineering-mesh-handoff/1',...receipt,engineering:snapshot,meshEngineering:projectMeshEngineering(receipt.bundle,receipt.review,snapshot),designerIntent:designer.getIntent(),solverReady:false};
   const url=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='local-stress-engineering-mesh-handoff.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
