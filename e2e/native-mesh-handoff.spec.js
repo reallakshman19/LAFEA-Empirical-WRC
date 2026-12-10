@@ -20,9 +20,20 @@ test('24 actual external assembly mesh handoffs use current model and advisory a
    await page.getByLabel('External mesh handoff',{exact:true}).setInputFiles(join(dir,file));
    await expect(page.locator('#mesh-return-status')).toHaveAttribute('data-state','ready',{timeout:30000});
    const status=await page.locator('#mesh-return-status').textContent(),auditMs=performance.now()-start;
+   if(file===files[0]){
+    await page.getByLabel('Show returned mesh overlay',{exact:true}).check();
+    await expect(page.locator('#canvas')).toHaveAttribute('data-returned-mesh','visible');
+    const regions=page.locator('#mesh-return-region option');
+    if(await regions.count()>1)await page.locator('#mesh-return-region').selectOption({index:1});
+    await page.getByLabel('Show returned mesh overlay',{exact:true}).uncheck();
+    await expect(page.locator('#canvas')).toHaveAttribute('data-returned-mesh','hidden');
+   }
    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export engineering mesh handoff'}).click()]);
    const out=JSON.parse(await readFile(await download.path(),'utf8'));
    const bound=out.review.results.filter(r=>r.bound&&r.state==='audited').length;
+   expect(out.meshEngineering.sourceRevision).toBe(out.review.currentRevision);
+   expect(out.meshEngineering.solverReady).toBe(false);
+   expect(out.review.results.every(r=>r.correspondence?.state==='unavailable')).toBe(true);
    const valid=bound===2&&out.solverReady===false&&out.review.currentSource===true&&out.review.interfaceStatus===(conformal?'conformal-geometry':'not-verified')&&JSON.stringify(out.review.bodyIds)===JSON.stringify(source.bodyIds)&&status.includes('2/2 current body meshes audited');
    receipts.push({file,bodyIds:source.bodyIds,bound,interfaceStatus:out.review.interfaceStatus,currentSource:out.review.currentSource,solverReady:out.solverReady,auditMs,exportMs:performance.now()-start,valid,status});
   }catch(error){receipts.push({file,valid:false,error:String(error?.message??error),elapsedMs:performance.now()-start});}
