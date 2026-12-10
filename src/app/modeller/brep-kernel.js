@@ -1,6 +1,7 @@
 import { measureShapeVolumeProperties, setOC } from 'replicad';
 import {makeWall} from './host-geometry.js';
 import {nativeLineage} from './engineering-regions.js';
+import {planRegionReuse,finishRegionReuse} from './region-cache.js';
 import {resolveKernelRegions,describePickFaces,describePickEdges} from './region-kernel.js';
 import {nativeEdges} from './edge-picking.js';
 import {buildNativeFaceGroups} from './face-picking.js';
@@ -23,7 +24,7 @@ function measure(shape) {
 /** One worker owns BRep wrappers. Physical geometry is cached separately from tessellation. */
 export function createKernelSession() {
   const cache=new Map();
-  let generation=0;
+  let generation=0,regionCache=new Map();
   return {
     async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance}) {
       if (![tolerance,angularTolerance,volumeTolerance].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Invalid kernel settings');
@@ -85,9 +86,11 @@ export function createKernelSession() {
           diagnostics.push([id,String(error?.message??error)]);
         }finally{sampleCapacity();}
       }
-      const resolvedRegions=resolveKernelRegions(regions,current);sampleCapacity();
-      return {results,diagnostics,constructed,reused,regions:resolvedRegions,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size}};
+      const regionPlan=planRegionReuse(regions,current,regionCache);
+      const resolved=finishRegionReuse(regions,regionPlan,resolveKernelRegions(regionPlan.pending,current));
+      regionCache=resolved.cache;sampleCapacity();
+      return {results,diagnostics,constructed,reused,regions:resolved.ordered,regionComputed:resolved.computed,regionReused:resolved.reused,memory:{wasmHeapCapacityBytes:capacity(),peakObservedWasmHeapCapacityBytes,cacheBodies:cache.size,cacheRegions:regionCache.size}};
     },
-    dispose() { for(const entry of cache.values()) entry.shape.delete();cache.clear(); }
+    dispose() { for(const entry of cache.values()) entry.shape.delete();cache.clear();regionCache.clear(); }
   };
 }
