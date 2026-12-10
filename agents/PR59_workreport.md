@@ -7,16 +7,16 @@
 | PR | #59 — draft |
 | Branch | feat/ls01-local-stress-modeller |
 | Base | c2d26d30d3639401b33374925a6a042303350f65 |
-| Current HEAD | LS04-A2/B1 WRC UI and FE worker; parent fdfc439c2f6bd0ad5508110224f32f2af1961ffb |
+| Current HEAD | LS04-B2 physical shell preparation; parent 7adf3bb919352821d7f0d555c892ca3b7ea0dbd5 |
 | PR status | Open, unmerged |
-| Current stage | 14 — LS04-A2/B1 WRC UI and legacy shell FE execution |
+| Current stage | 15 — LS04-B2 physical shell preparation |
 | Last completed stage | 12 — load editor/reload browser verified |
-| Engineering status | WRC screen and existing cylindrical FE worker wired; latest numerical/browser verification pending; actual BRep FE coupling not implemented |
-| Validation status | Stage 13 Chromium 68 clean, 1 flaky; Node checks still in progress/log unavailable. 1589 isolated assertions and 5 new mutations; new runtime tests authored |
+| Engineering status | Physical native midsurfaces and equilibrated force inputs prepared; offset structural coupling and solver execution pending |
+| Validation status | Stage 14 both CI jobs still running; 17678 new isolated mesh/wrench assertions and five targeted mutations detected |
 | Verification limitation | Full local checkout/build and Chromium not executed in this agent; existing CI will verify candidate |
-| Exact next action | Verify actual WRC/FE oracle and browser runs, then real BRep local shell coupling |
+| Exact next action | Verify stage 14/15 runtime, then develop and validate offset structural coupling in existing shell formulation |
 ### Handover in 60 seconds
-Stage 13 Chromium job 148920013166 68 clean + one navigation flake; numerical job 148920012753 still running, logs returned 404. Stage 14 adds actual WRC browser oracle/pressure edit, real legacy shell FE worker with explicit mesh/material settings, run/cancel/current revision handling, unchanged CAD payload reuse. 1589 isolated assertions, five mutations detected. Actual two-intent three-refinement mesh assembly and one FE solve benchmark authored, not executed locally. FE remains idealized straight cylinder rigid-plug reference, external loads only; no actual elbow weld coupling. No merge.
+Stage 14 exact-head checks and e2e still running at observation; no new solver validation claimed. Stage 15 generates native cylinder/torus near-side local host midsurface and straight hollow attachment midsurface, separate director bases, external intact host vs penetrating idealized opening, paired offset nodes, two material regions, explicit cut BC and pressure region intent, exact circular ring force-couple resultants. 17678 new isolated assertions, 36 cases (2 assemblies x 3 refinements x 6 resultants), five mutations detected. Export from existing modeller, no coupled FE execution. Core five-DOF sharp joint cannot simply merge nodes. Next numerical/runtime reconciliation then actual constraint assembly. No merge.
 ## 1. Mission and engineering intent
 Support arbitrary local stress geometry with native construction commands; no global pipe network. Preserve engineering inputs, exact units and association integrity. New code composes source definitions and derives display meshes, not vice versa. Do not misrepresent the analytic source definitions as a general BRep kernel. No mock solver, no merge, no added release gates. Current standalone JSON document is separate from existing vessel/plate project; explicit integration planned.
 ## 2. Mission status
@@ -42,7 +42,8 @@ Support arbitrary local stress geometry with native construction commands; no gl
 | Rigid-transform region identity | P0 | IMPLEMENTED | 7 | 30 analytical cases; real BRep browser pending |
 | Named elbow extrados placement | P0 | IMPLEMENTED | 8 | 36 independent radial reference cases; BRep/inspector test pending |
 | General topology history | P0 | DEFERRED | 7 | Arbitrary Boolean/attachment weld regions not supported |
-| Local FE | P0 | DEFERRED | 2 | LS04/05 |
+| Local FE | P0 | IN_PROGRESS | 15 | Legacy execution wired; physical mesh preparation implemented, coupling pending |
+| Physical shell preparation | P0 | IMPLEMENTED | 15 | 36 analytic mesh/wrench cases; browser/export pending |
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -123,3 +124,6 @@ Owner directed next. Exact parent e2e job 148915515011 passed 68 clean, 1 flaky;
 
 ### Stage 14 — LS04-A2 / LS04-B1
 Parent e2e passed 68 clean/1 flaky; numerical job not completed at observation, log 404. No claim of prior actual graph WRC oracle yet. Added dedicated actual WRC browser gamma=5 / pressure edit / undo workflow; existing independent eight-point check retained. Added legacy-fe feature referencing WRC screen; explicit mesh and elastic settings incl preconditioner, no hidden copied defaults. Shared nozzle-worker.js solves on explicit click; one active worker per workspace, cancel and revision invalidation, no stale results. Existing WRC FE reference external load only, no pressure/SCFs, rigid plug approximation; result and DOF shown, no physical weld/BRep or elbow FE claim. Unchanged serialized CAD plan/regions/settings retains exact result and avoids resubmission, reset on model replacement. 1589 isolated assertions, 5 specific mutations detected. Existing actual mesh regression extended two intents × three mesh levels with six directional inputs; numerical convergence not claimed. New real browser run compares radial-load stress to existing frozen 21.58 MPa oracle, cancel and invalidation; all runtime tests pending. No merge.
+
+### Stage 15 — LS04-B2 physical shell preparation
+Owner directed two next tasks. Stage 14 run 48479800047 both jobs still in progress; stage 13 checks also pending. DEC-008: existing canonical CST/DKT model has five DOFs, one director per node and only prescribed DOF constraints; shared sharp-junction node would impose unjustified rotations. Generate distinct native host and tube midsurface meshes and explicit interface node pairs/offsets rather than fake connection. Native analytic cylinder/torus near-side projection, radial hollow attachment only, configurable patch radius, 3 refinement input levels, separate host/attachment material/thickness, intact external host centre fan or idealized nozzle opening. User pressure and fixed/free cut boundary intent recorded, not applied; candidate wetted element IDs; no inferred pressure thrust. Exact free-end force-couple distribution conserves all six resultants about nominal junction. Explicit download from graph; source identities retained. 17678 isolated new assertions across 36 geometry/wrench cases, five falsifiers detected. No actual BRep opening overlap, canonical coupled model, pressure load assembly, solver execution, convergence or weld stress claim. Near-side projection and coarse central fan are bounded initial preparation; arbitrary shapes and robust sharp-joint equations pending. Full latest CI/browser not run locally. Next actual runtime reconciliation then offset constraint assembly and independent mechanics cases. No merge.

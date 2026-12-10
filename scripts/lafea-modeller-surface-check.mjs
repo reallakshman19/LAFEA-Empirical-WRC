@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {physicalShellOperation,preparePhysicalShell} from '../src/app/modeller/physical-shell.js';
 import {legacyFeOperation} from '../src/app/modeller/legacy-fe.js';
 import {localLoadOperation,mapLocalLoad,localLoadPlan} from '../src/app/modeller/local-loads.js';
 import {wrcScreenOperation,buildWrcScreen,wrcScreenPlan} from '../src/app/modeller/wrc-screen.js';
@@ -225,3 +226,49 @@ assert.equal(feEval.diagnostics.size,0);
 assert.deepEqual(feEval.values.get('fe').options,feOptions);
 assert.deepEqual(evaluator.evaluate(restoreDocument(JSON.stringify(feModel))).values.get('fe').options,feOptions);
 console.log('Legacy FE settings: three refinement levels, explicit material, validation and recovery passed');
+
+/** Independent analytic residuals and wrench sums, no solver execution. */
+const shellSettings={patchRadius:30,sectors:16,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:1,boundary:'fixed',thrustBasis:'included'};
+const tubeSource={kind:'annular-sweep',section:{outer:10,inner:8},path:{kind:'line-path',length:70}};
+let shellCases=0;
+for(const [host,intent] of [[pipe,'penetrating'],[elbow,'external']])for(const sectors of [12,24,48]){
+  const s=physicalShellOperation({...shellSettings,sectors},[{kind:'local-load'}]);
+  const position={...p,azimuth:0,offset:-25,inclination:0,roll:0};
+  const basis=surfaceFrame(host,position);
+  for(let k=0;k<6;k++){
+    const values=[0,0,0,0,0,0];values[k]=k<3?10000:2000000;
+    const global=Object.fromEntries(['Fx','Fy','Fz','Mx','My','Mz'].map((name,i)=>[name,values[i]]));
+    const actual=preparePhysicalShell(host,position,tubeSource,intent,{state:'mapped',reference:basis.point,global},s);
+    assert.equal(actual.interfacePairs.length,sectors);
+    assert.equal(actual.structuralConnectivity,'not-coupled');
+    assert.equal(actual.nodes.some(n=>n.nodeId==='HC'),intent==='external');
+    assert.equal(actual.pressure.applied,false);
+    assert.equal(actual.pressure.wettedElementCandidates.length,actual.elements.filter(e=>e.materialId==='host'||intent==='penetrating').length);
+    const nodes=new Map(actual.nodes.map(n=>[n.nodeId,n]));
+    assert.equal(nodes.size,actual.nodes.length);
+    assert.equal(actual.cutNodes.length,sectors);
+    assert.equal(actual.materials[1].elasticModulus,190000);
+    for(const node of actual.nodes){
+      const [x,y,z]=node.position;
+      const radius=host===pipe?Math.hypot(x,y):Math.hypot(Math.hypot(x,y)-host.path.radius,z);
+      if(node.sourceReference==='host')near(radius,95);
+      else if(node.nodeId.startsWith('T0:'))near(radius,100);
+      near(Math.hypot(...node.director),1);
+    }
+    for(const pair of actual.interfacePairs){
+      const h=nodes.get(pair.hostNode),t=nodes.get(pair.attachmentNode);
+      vector(pair.offset,t.position.map((v,i)=>v-h.position[i]));
+      assert.ok(Math.hypot(...pair.offset)>4.9);
+    }
+    const F=[0,0,0],M=[0,0,0];
+    for(const entry of actual.freeEndForces){
+      const [x,y,z]=nodes.get(entry.nodeId).position.map((v,i)=>v-basis.point[i]),[fx,fy,fz]=entry.force;
+      F[0]+=fx;F[1]+=fy;F[2]+=fz;M[0]+=y*fz-z*fy;M[1]+=z*fx-x*fz;M[2]+=x*fy-y*fx;
+    }
+    for(let i=0;i<3;i++){assert.ok(Math.abs(F[i]-values[i])<1e-6);assert.ok(Math.abs(M[i]-values[i+3])<1e-5);}
+    shellCases++;
+  }
+}
+assert.equal(shellCases,36);
+assert.throws(()=>physicalShellOperation({...shellSettings,tubeE:0},[{kind:'local-load'}]),/Invalid/);
+console.log('Physical shell preparation: 36 actual analytic mesh/wrench cases; separate interface pairs; no structural solve');

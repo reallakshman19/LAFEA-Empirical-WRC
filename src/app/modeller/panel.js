@@ -10,6 +10,7 @@ import {regionPlan} from './engineering-regions.js';
 import {localLoadPlan} from './local-loads.js';
 import {wrcScreenPlan} from './wrc-screen.js';
 import {createLegacyFeView} from './legacy-fe-view.js';
+import {renderPhysicalShells} from './physical-shell-plan.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
 
@@ -224,6 +225,7 @@ function update(message = '') {
   const screens=wrcScreenPlan(documentModel,currentAnalytic);
   renderWrcScreens(screens);
   legacyFeView.render(documentModel,currentAnalytic,screens);
+  renderPhysicalShells(summary,documentModel,currentAnalytic);
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');

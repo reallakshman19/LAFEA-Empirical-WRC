@@ -390,6 +390,71 @@ export const FALSIFIERS=[
       "replace": "options:{...options,plugFactor:20,preconditioner:p.preconditioner}"
     }
   ]
+},
+{
+  "name": "Critical: use outer instead of mean host radius",
+  "covers": [
+    "LS04B2-1"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/physical-shell.js",
+      "find": "const R=(host.section.outer+host.section.inner)/2",
+      "replace": "const R=host.section.outer"
+    }
+  ]
+},
+{
+  "name": "Critical: cut away external trunnion host wall",
+  "covers": [
+    "LS04B2-2"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/physical-shell.js",
+      "find": "if(intent==='external'){",
+      "replace": "if(intent==='penetrating'){"
+    }
+  ]
+},
+{
+  "name": "Critical: omit free-end lever arm",
+  "covers": [
+    "LS04B2-3"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/physical-shell.js",
+      "find": "const atCenter=sub(M,cross(sub(center,reference),F));",
+      "replace": "const atCenter=M;"
+    }
+  ]
+},
+{
+  "name": "General: omit attachment material input",
+  "covers": [
+    "LS04B2-4"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/physical-shell.js",
+      "find": "elasticModulus:s.tubeE",
+      "replace": "elasticModulus:s.hostE"
+    }
+  ]
+},
+{
+  "name": "General: lose interface offset",
+  "covers": [
+    "LS04B2-5"
+  ],
+  "mutations": [
+    {
+      "file": "src/app/modeller/physical-shell.js",
+      "find": "offset:sub(rootPoint,hostPoint)",
+      "replace": "offset:[0,0,0]"
+    }
+  ]
 }
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);
