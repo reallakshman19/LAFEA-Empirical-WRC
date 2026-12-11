@@ -264,7 +264,7 @@ function markWrcGeometry(){
   }
 }
 function renderWrcScreens(screens){
-  const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map()};
+  const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
   for(const plan of screens){
     const row=document.createElement('p');row.dataset.wrcScreen=plan.id;
     row.dataset.state=plan.state;
@@ -291,7 +291,8 @@ function renderWrcScreens(screens){
       markWrcGeometry();refreshScreenDrawing(epoch);
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
-      row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;
+      if(screenStore.source===source&&history.current()===source){screenStore.entries.delete(plan.id);screenStore.failures.set(plan.id,error.message);}
+      row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;refreshScreenDrawing(epoch);
     });
   }
 }

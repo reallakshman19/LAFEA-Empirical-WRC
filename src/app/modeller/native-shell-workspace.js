@@ -1,4 +1,5 @@
 import {reconcileLoopIds} from './native-shell-joints.js';
+import {copyWorkspaceMetadata} from './workspace-metadata-copy.js';
 export const ASSEMBLY_WORKSPACE='native-shell-assembly-workspace/1';
 export function loadAssemblyWorkspace(parsed){
  if(parsed?.schema!==ASSEMBLY_WORKSPACE||!Array.isArray(parsed.bodies)||!Array.isArray(parsed.joints)||!Array.isArray(parsed.cases))throw Error('Not a native shell assembly workspace');
@@ -21,7 +22,7 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  const mapped=[...references].map(id=>map.get(id)).filter(Boolean),counts=new Map();for(const id of mapped)counts.set(id,(counts.get(id)??0)+1);
  const unresolved=[...references].filter(id=>!map.get(id)||counts.get(map.get(id))!==1);
  if(unresolved.length)return {state:'unresolved',proposals,unresolved};
- const next=JSON.parse(JSON.stringify(workspace)),entry=next.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
+ const next=copyWorkspaceMetadata(workspace),entry=next.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
  entry.bundle=replacement;entry.intent.boundaries=entry.intent.boundaries.map(a=>({...a,loopId:map.get(a.loopId)}));
  for(const j of next.joints){if(j.aBody===replacement.bodyId)j.aLoop=map.get(j.aLoop);if(j.bBody===replacement.bodyId)j.bLoop=map.get(j.bLoop);}
  for(const c of next.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])a.loopId=map.get(a.loopId);

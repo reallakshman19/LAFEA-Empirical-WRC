@@ -81,3 +81,19 @@ test('actual current estimated map probe at twelve physical locations',async({pa
  }
  await page.keyboard.press('Escape');await expect(out).not.toHaveAttribute('data-state',/inside|estimated/);
 });
+
+test('CSV and compare retain current status through model edit, undo and reopen',async({page})=>{
+ test.setTimeout(120000);await sample(page);
+ const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=Number(await wrc.getAttribute('data-stress'));
+ const save=async()=>{const p=page.waitForEvent('download');await page.locator('#save').click();return (await p).path();};
+ const exportCsv=async()=>{const p=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const d=await p;let s='';for await(const c of await d.createReadStream())s+=c.toString();return s;};
+ const original=await save();await page.getByText('Compare saved model',{exact:true}).click();
+ const compare=page.getByLabel('Compare with saved model');
+ await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+ expect(await exportCsv()).toContain('"calculated"');
+ await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
+ await radius.fill('40');await radius.press('Tab');await expect(wrc).toHaveAttribute('data-state','calculated');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
+ await compare.setInputFiles(original);await expect(page.getByText(/changed \([1-9][0-9]*\):/)).toBeVisible();
+ const changed=await exportCsv();expect(changed).toContain('"calculated"');expect(changed).not.toBe(await (async()=>{await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',String(before));return exportCsv();})());
+ await page.getByLabel('Open model').setInputFiles(original);await expect(wrc).toHaveAttribute('data-stress',String(before));await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+});
