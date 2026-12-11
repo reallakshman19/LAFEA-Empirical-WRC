@@ -45,10 +45,11 @@ export function reviewNativeShellHandoff(bundle,current,tolerances){
  try{
   const audit=auditNativeShell(bundle,tolerances),correspondence=compareShellWallWitness(bundle,body,tolerances.spatialToleranceMm);
   if(correspondence.state==='mismatch')warnings.push('Reconstructed shell wall differs from native CAD tessellation.');
+  if(correspondence.trimmedBoundaryWitnesses?.length)warnings.push('Normal wall reconstruction crosses a finite CAD cut at '+correspondence.trimmedBoundaryWitnesses.length+' boundary nodes; cut intersection corroborated, exact wall coverage and pressure termination remain unverified.');
   if(correspondence.state==='unavailable')warnings.push('Shell physical correspondence not established: '+correspondence.reason);
   audit.termination.regionCandidates=sourceBound?suggestShellBoundaryRegions(bundle,body,current.regions??[],audit.termination.loops,tolerances.spatialToleranceMm):[];
   result={id:bundle.bodyId,state:'audited',sourceBound,bound:sourceBound&&correspondence.state!=='mismatch',audit,correspondence};
  }catch(error){warnings.push(error.message);result={id:bundle.bodyId,state:'invalid',sourceBound,bound:false,reason:error.message};}
  warnings.push('Shell reference area is supplied by the export; exact current trimmed midsurface and cut-edge treatment are not independently established. No weld/contact formulation inferred.');
- return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[bundle.bodyId],results:[result],warnings,idealization:'shell',solverReady:false,interfaceStatus:'not-verified',interfaceEvidence:null};
+ return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,sourceBinding:currentSource?current.sourceBinding:null,bodyIds:[bundle.bodyId],results:[result],warnings,idealization:'shell',solverReady:false,interfaceStatus:'not-verified',interfaceEvidence:null};
 }

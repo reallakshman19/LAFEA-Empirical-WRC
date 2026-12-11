@@ -56,7 +56,7 @@ export function transferWallPressure(bundle,records,loads,sideFor){
   if(dot(n,average(e.nodeIds.map(id=>props.get(id).director)))<=0)throw Error('Reconstructed pressure wall orientation reversed');
   const w=physicalFacetGeneralizedLoads(wall,ref,load.pressure,load.sense);
   for(const f of w.nodal)nodal.set(f.id,add(nodal.get(f.id)??[0,0,0,0,0],[...f.force,f.m1,f.m2]));
-  evidence.push({elementId:e.elementId,side,areaMm2:w.areaMm2,force:w.appliedForce,reference:w.reference,momentResidual:w.momentResidual,forceResidual:w.forceResidual,drillingMomentRedistributed:w.drillingMomentRedistributed,method:w.method,pressure:load.pressure});
+  evidence.push({elementId:e.elementId,sourceReference:load.sourceReference,side,areaMm2:w.areaMm2,force:w.appliedForce,reference:w.reference,momentResidual:w.momentResidual,forceResidual:w.forceResidual,drillingMomentRedistributed:w.drillingMomentRedistributed,method:w.method,pressure:load.pressure});
  }
  return {remaining,nodalLoads:[...nodal].map(([id,f])=>({loadId:'wall-pressure:'+id,nodeId:id,fx:f[0],fy:f[1],fz:f[2],m1:f[3],m2:f[4],sourceReference:'physical-wall-pressure'})),evidence};
 }

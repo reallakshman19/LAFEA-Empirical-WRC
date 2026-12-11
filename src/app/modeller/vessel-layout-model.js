@@ -1,6 +1,6 @@
 import {linkedFeatureChanges} from './assembly-links.js';
 import {alignedFootprint} from './rectangular-attachment.js';
-import {wrapAngle} from '../sketch/canvas-snap.js';
+import {shellLocation} from './physical-shell-location.js';
 import {spacingLimit,footprint,edgeGap} from '../wrc/vessel-checks.js';
 import {stressMap} from '../wrc/vessel-stressmap.js';
 /** Stable document identity, not merely a reusable revision number after reopening. */
@@ -8,10 +8,10 @@ export function currentScreenEntries(store,doc){
   return store?.source===doc?store.entries:new Map();
 }
 export function moveAssembly(doc,link,x,y){
-  if(![x,y].every(Number.isFinite)||!(link.hostPath?.params.length>0))throw Error('Invalid attachment movement.');
+  const location=shellLocation(x,y,link.hostPath?.params.length);
   const placement=doc.features.find(f=>f.id===link.placement.id);
   if(!placement)throw Error('Attachment was removed.');
-  return linkedFeatureChanges(doc,{...placement,params:{...placement.params,station:Math.min(1,Math.max(0,x/link.hostPath.params.length)),azimuth:wrapAngle(y)}});
+  return linkedFeatureChanges(doc,{...placement,params:{...placement.params,station:location.station,azimuth:location.angle}});
 }
 export function supportedFootprint(l){
   return l.placement.params.inclination===0&&(!l.rectangle||!!alignedFootprint(l.rectangle,l.placement.params))&&!l.unresolved;

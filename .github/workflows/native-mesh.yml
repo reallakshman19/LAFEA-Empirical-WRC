@@ -58,6 +58,12 @@ jobs:
           /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_solid_mesh.py reports/native-mesh-input.json --output reports/native-solid-mesh --sizes 4 2 1 --body-size-overrides reports/native-mesh-size-overrides.json --distance-tolerance-mm 0.001 --measure-relative-tolerance 0.0001 || echo 'Native generation reported unresolved cases; audit remaining actual outputs'
           node scripts/lafea-modeller-native-mesh-matrix.mjs reports/native-solid-mesh reports/native-mesh-input.json 0.03 0.0001
           echo 'NATIVE SOLID MESH DIAGNOSTIC COMPLETED: 90 body meshes / 78 region observations / 72 separate-body assembly combinations'
+      - name: Source-linked native boundary intent diagnostic (four hosts, three densities)
+        if: always()
+        continue-on-error: true
+        run: |
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_solid_mesh.py reports/native-intent-input.json --output reports/native-intent-mesh --sizes 24 18 12 --distance-tolerance-mm 0.001 --measure-relative-tolerance 0.0001
+          python3 tools/lafea-mesh/check_native_intent_returns.py reports/native-intent-input.json reports/native-intent-mesh
       - name: Native mesh return workflow (real external mesh files)
         if: always()
         continue-on-error: true
@@ -79,6 +85,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_midwall_mesh.py reports/native-midwall-input.json --output reports/native-midwall --sizes 16 12 8 --area-relative-tolerance 0.03
+      - name: Source-linked native shell engineering solve (three densities)
+        if: always()
+        continue-on-error: true
+        run: |
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_midwall_mesh.py reports/native-linked-shell-input.json --output reports/native-linked-shell --sizes 8 6 4 --area-relative-tolerance 0.03
+          node scripts/lafea-native-linked-shell-check.mjs reports/native-linked-shell-input.json reports/native-linked-shell
       - name: Native shell return workflow (90 actual external shell mesh files)
         if: always()
         continue-on-error: true
@@ -90,6 +102,7 @@ jobs:
           npx playwright test e2e/native-paired-input.spec.js || echo 'Some actual CAD paired inputs unresolved'
           /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_paired_returns.py reports/native-paired-input reports/native-midwall/paired || echo 'Native paired return matrix incomplete; inspect actual rows'
           node scripts/lafea-native-paired-fe-matrix.mjs reports/native-midwall/paired || echo 'Native coupled FE matrix incomplete; inspect actual rows'
+          node scripts/lafea-native-linked-pair-diagnostic.mjs reports/native-midwall/paired || echo 'Linked native pair diagnostic incomplete; inspect actual rows'
           npx playwright test e2e/native-paired-workspace.spec.js
       - name: Native joint and local cut sensitivity (27 actual shell variants)
         if: always()
@@ -107,8 +120,12 @@ jobs:
           path: |
             reports/native-mesh-input.json
             reports/native-solid-mesh/
+            reports/native-intent-input.json
+            reports/native-intent-mesh/
             reports/native-conformal/
             reports/native-midwall-input.json
+            reports/native-linked-shell-input.json
+            reports/native-linked-shell/
             reports/native-paired-input/
             reports/native-midwall/
             reports/native-handoff-receipts/

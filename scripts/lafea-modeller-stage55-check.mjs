@@ -37,7 +37,7 @@ assert.throws(()=>initialNativeJointJob(job,['a','b'],'a','b',{...settings,segme
 const makeBody=(id,z)=>({bodyId:id,sourceBinding:'source',sourceRevision:1,nodes:square.map((p,i)=>[i+1,p[0],p[1],z]),nativeJointTraces:[{...planned.settings.jointTraces[id][0],state:'native-trace-meshed',commonStationPlan:true,nodeIds:[1,2,3,4],stations:square.map((p,i)=>[i+1,p[0],p[1],z])}]});
 const a=makeBody('a',0),b=makeBody('b',.5);
 const ws={bodies:[{bundle:a,intent:{boundaries:[{loopId:'la',role:'weld'}]}},{bundle:b,intent:{boundaries:[]}}],joints:[],cases:[]};
-const observe=(bodyId,id,z)=>({bodyId,review:{results:[{bound:true}]},loops:[{id,nodeIds:[1,2,3,4],points:square.map(p=>[p[0],p[1],z])}]});
+const observe=(bodyId,id,z)=>({bodyId,review:{currentSource:true,sourceBinding:'source',currentRevision:1,results:[{id:bodyId,state:'audited',bound:true}]},loops:[{id,nodeIds:[1,2,3,4],points:square.map(p=>[p[0],p[1],z])}]});
 const observed=[observe('a','la',0),observe('b','lb',.5)];
 assert.equal(nativeReturnedJointCandidates(ws,observed,.01).length,1);
 const corrupt={...b,nativeJointTraces:[{...b.nativeJointTraces[0],nodeIds:[1,3,2,4]}]};
@@ -49,7 +49,7 @@ assert.equal(matchesWorkspaceStamp({...ws,cases:[{id:'changed'}]},stamp),false);
 assert.equal(matchesWorkspaceStamp({...ws,bodies:[{...ws.bodies[0],intent:{boundaries:[]}},ws.bodies[1]]},stamp),false);
 const replaced={...a,meshSizeMm:1},replacementObs=observe('a','la-new',0);
 const proposal=proposeBatchRemesh(ws,[replaced],observed,[replacementObs],.01);
-assert.equal(proposal.state,'proposed');assert.equal(proposal.workspace.bodies[0].intent.boundaries[0].loopId,'la-new');assert.equal(ws.bodies[0].intent.boundaries[0].loopId,'la');
+assert.equal(proposal.state,'proposed');assert.equal(proposal.workspace.bodies[0].intent.boundaries[0].loopId,'la-new');assert.equal(ws.bodies[0].intent.boundaries[0].loopId,'la');assert.equal(proposal.workspace.bodies[1].bundle,b);assert.equal(proposeBatchRemesh(ws,[replaced],observed,[{...replacementObs,review:{...replacementObs.review,sourceBinding:'foreign'}}],.01).state,'unresolved');
 assert.throws(()=>proposeBatchRemesh(ws,[replaced,replaced],observed,[replacementObs],.01),/unique/);
 
 

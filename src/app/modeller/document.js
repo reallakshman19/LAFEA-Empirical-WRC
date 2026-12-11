@@ -1,4 +1,5 @@
 /** Immutable local-stress feature document and incremental evaluator. No DOM or kernel dependencies. */
+const canonicalDocuments=new WeakSet();
 function canonical(value) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -48,7 +49,8 @@ export function createDocument(features, revision) {
   if (!Number.isSafeInteger(revision) || revision < 0) throw new TypeError('Invalid revision');
   const data = canonical(features);
   orderFeatures(data);
-  return freeze({ schema: 'local-stress/1', revision, features: data });
+  const document=freeze({ schema: 'local-stress/1', revision, features: data });
+  canonicalDocuments.add(document);return document;
 }
 
 export function transact(document, changes) {
@@ -113,7 +115,7 @@ export function createEvaluator(operations) {
           diagnostics.set(f.id, 'Dependency unavailable');
           continue;
         }
-        const signature = JSON.stringify([f.op, canonical(f.params), f.inputs, deps.map(d => d.version)]);
+        const signature = JSON.stringify([f.op, canonicalDocuments.has(document)?f.params:canonical(f.params), f.inputs, deps.map(d => d.version)]);
         const previous = cache.get(f.id);
         if (previous?.signature === signature) {
           current.set(f.id, previous);

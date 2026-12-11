@@ -129,3 +129,30 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
   #canvas { height:50vh; min-height:300px; }
   .model-settings__panel { right:auto; left:0; }
 }
+
+.feature-row { display:flex; gap:4px; min-width:0; }
+.feature-row > button[data-feature] { flex:1; min-width:0; }
+.feature-eye { flex:none; width:30px; padding:0; }
+.feature-row[data-state=failed] > button[data-feature] { border-color:var(--ui-warn); }
+.feature-view-actions { display:flex; gap:4px; flex-wrap:wrap; margin:4px 0; }
+
+/* Keep full control names and one row at the established desktop breakpoint. */
+@media (min-width:1280px) {
+  #modeller .model-bar { gap:4px; padding:5px 6px; font-size:12px; }
+  #modeller .model-bar h1 { font-size:14px; }
+  #modeller .model-bar .model-group { gap:3px; padding-left:4px; }
+  #modeller .model-bar button, #modeller .model-bar .model-open, #modeller .model-bar summary { padding:3px 5px; }
+  #modeller .model-bar .model-check { gap:3px; }
+}
+#modeller input.feature-eye { flex:none; width:18px; height:18px; margin:auto 2px; cursor:pointer; }
+
+/* Desktop centre bar: one accessible scrollable strip, no hidden actions. */
+@media (min-width:1280px) {
+ #modeller .model-viewbar { flex-wrap:nowrap; overflow-x:auto; min-width:0; font-size:12px; gap:4px; padding:3px 4px; scrollbar-width:thin; }
+ #modeller .model-viewbar > * { flex-shrink:0; }
+ #modeller .model-viewbar > .model-spacer { flex:1 1 auto; }
+ #modeller .model-viewbar button, #modeller .model-viewbar select, #modeller .model-viewbar input[type=number] { padding:3px 4px; }
+ #modeller .model-viewbar input[type=number] { width:58px; }
+ #modeller .model-viewbar .model-inline, #modeller .model-viewbar .model-check { gap:3px; }
+ #modeller #canvas-height { width:46px; }
+}

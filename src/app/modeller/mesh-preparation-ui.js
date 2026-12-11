@@ -1,10 +1,12 @@
 import {shellMesherJobPacket} from './native-shell-mesher-job.js';
+import {mountMeshSizeAdvisory} from './mesh-size-advisory.js';
 import {preparationRequest,preparationMatches,preparationPacket,shellMatchesSelectedBodies} from './mesh-preparation.js';
 import {buildPhysicalShell} from './physical-shell-plan.js';
 /** Capture immutable source document; edits never silently export stale geometry. */
 export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot}){
   const q=id=>root.querySelector('#'+id),state=q('prepare-status');
   let token=0,pending=null;
+  mountMeshSizeAdvisory(root,getSnapshot,getDocument);
   const show=(message,kind='idle')=>{state.textContent=message;state.dataset.state=kind;};
   function cancel(message='Geometry preparation canceled by a model or kernel settings change.'){
     if(pending){pending=null;show(message,'warning');}

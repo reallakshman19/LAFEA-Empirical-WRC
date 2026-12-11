@@ -173,3 +173,21 @@ test('100 UI editing transactions and three actual CAD cache workloads',async({p
  });
  for(const w of workloads){expect(w.diagnostics).toEqual([]);expect(w.constructed).toBe(1);expect(w.reused).toBe(w.n-1);console.log('CAD workload '+JSON.stringify(w));}
 });
+
+test('native pressure and support source model across four host families',async({page})=>{
+ test.setTimeout(180000);await page.goto('/modeller.html');
+ const packet=await page.evaluate(async roots=>{
+  const [{createDocument,createEvaluator},{operations},{kernelPlan},{regionPlan},{createKernelClient},{engineeringSnapshot}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/engineering-regions.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-ownership.js')]);
+  const f=(id,op,params={},inputs=[])=>({id,op,params,inputs}),features=[...roots],ids=['pipe','elbow','sphere','cone'];
+  for(const id of ids){
+   const inner=id+'-intent-inner',support=id+'-intent-support-region';
+   features.push(f(inner,'engineering-region',{family:id,role:'inner',tolerance:.001},[id,id]),f(support,'engineering-region',{family:id,role:id==='sphere'?'outer':'start',tolerance:.001},[id,id]),f(id+'-pressure','pressure-intent',{pressure:2,thrustBasis:'excluded'},[inner]),f(id+'-support','support-intent',{x:id==='sphere'?'free':'fixed',y:'free',z:id==='sphere'?'free':'fixed'},[support]));
+  }
+  const model=createDocument(features,0),e=createEvaluator(operations).evaluate(model);
+  const native=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},err=>{client.destroy();reject(Error(err));});client.submit({solids:kernelPlan(model,e.values),regions:regionPlan(model,e.values),tolerance:.15,angularTolerance:.15,volumeTolerance:1e-5,preparation:{revision:0,bodyIds:ids,idealization:'solid',meshSizeMm:12,format:'packet',includeShell:false,token:1}});});
+  const snapshot=engineeringSnapshot(model,e.values,native.regions,new Map(native.results));
+  return {schema:'local-stress-mesh-preparation/1',revision:model.revision,sourceBinding:JSON.stringify(model),units:snapshot.units,idealization:'solid',bodyIds:ids,bodies:native.preparation.bodies,regions:native.preparation.regions,engineering:snapshot,assemblies:ids.map(id=>({id,bodyIds:[id]}))};
+ },roots);
+ expect(packet.regions).toHaveLength(8);expect(packet.regions.every(r=>r.state==='exported')).toBe(true);expect(packet.engineering.solverIntents).toHaveLength(8);expect(packet.engineering.solverIntents.every(i=>i.mapping==='mapped')).toBe(true);
+ await mkdir('reports',{recursive:true});await writeFile('reports/native-intent-input.json',JSON.stringify(packet));
+});

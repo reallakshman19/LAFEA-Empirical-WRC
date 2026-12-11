@@ -54,7 +54,7 @@ test('actual producer UI download and native LAFEA edit/reopen across three sour
      f('Imported-load','local-load',{frame:'attachment',forceUnit:'N',momentUnit:'N·mm',Fx:1000,Fy:-300,Fz:500,Mx:2000,My:4000,Mz:-1000,rx:2,ry:4,rz:7},['Imported-weld']),
      f('Imported-shell','physical-shell',{patchRadius:120,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['Imported-load'])]};
    await open(Buffer.from(JSON.stringify(engineering)));
-   await page.locator('#mesh-preparation summary').click();await page.locator('#prepare-idealization').selectOption('shell');await page.locator('#prepare-shell').check();
+   await page.locator('#mesh-preparation > summary').click();await page.locator('#prepare-idealization').selectOption('shell');await page.locator('#prepare-shell').check();
    const packet=JSON.parse((await save('#prepare-geometry')).toString());
    expect(packet.shellPreparations).toHaveLength(1);const mesh=packet.shellPreparations[0];
    expect(mesh.physicalBodyIds).toEqual({host:'shell:S:world',attachment:body});
