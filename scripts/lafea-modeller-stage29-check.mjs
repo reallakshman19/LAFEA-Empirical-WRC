@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {regionCacheKey,planRegionReuse,finishRegionReuse} from '../src/app/modeller/region-cache.js';
+const request={id:'w',target:'trim',host:'host',kind:'weld-interface',tolerance:.001};
+const region={id:'r',target:'host',root:'host',kind:'engineering-region',family:'pipe',role:'outer',tolerance:.001};
+const bore={id:'b',target:'opened',attachment:'trim',kind:'bore-inspection',volumeTolerance:.01};
+const cur=new Map([['trim',{generation:1}],['host',{generation:2}],['opened',{generation:3}],['other',{generation:4}]]);
+const requests=[request,region,bore],observed=[['w',{state:'candidate',area:12}],['r',{state:'resolved',area:500}],['b',{state:'measured',measurements:{removed:10}}]];
+const first=finishRegionReuse(requests,planRegionReuse(requests,cur,new Map()),observed);
+assert.equal(first.computed,3);assert.equal(first.reused,0);assert.deepEqual(first.ordered,observed);
+for(let i=0;i<100;i++){
+ const next=new Map(cur);next.set('other',{generation:5+i});
+ const plan=planRegionReuse(requests,next,first.cache);
+ assert.equal(plan.hits.size,3);assert.equal(plan.pending.length,0);
+ assert.deepEqual(finishRegionReuse(requests,plan,[]).ordered,observed);
+}
+const changed=new Map(cur);changed.set('trim',{generation:8});
+assert.deepEqual(planRegionReuse(requests,changed,first.cache).pending.map(r=>r.id),['w','b']);
+const changedHost=new Map(cur);changedHost.set('host',{generation:9});
+assert.deepEqual(planRegionReuse(requests,changedHost,first.cache).pending.map(r=>r.id),['w','r']);
+const changedOpened=new Map(cur);changedOpened.set('opened',{generation:10});
+assert.deepEqual(planRegionReuse(requests,changedOpened,first.cache).pending.map(r=>r.id),['b']);
+const changedTolerance={...request,tolerance:.01};
+assert.notEqual(regionCacheKey(changedTolerance,cur),regionCacheKey(request,cur));
+assert.equal(planRegionReuse([changedTolerance],cur,first.cache).pending.length,1);
+const missing=new Map(cur);missing.delete('host');
+assert.deepEqual(planRegionReuse(requests,missing,first.cache).pending.map(r=>r.id),['w','r']);
+const only=finishRegionReuse([region],planRegionReuse([region],cur,first.cache),[]);
+assert.deepEqual([...only.cache.keys()],['r']);assert.deepEqual(only.ordered,[observed[1]]);
+const retry=finishRegionReuse([request],planRegionReuse([request],cur,new Map()),[['w',{state:'unresolved',reason:'transient'}]]);
+assert.equal(retry.cache.size,0);assert.equal(planRegionReuse([request],cur,retry.cache).pending.length,1);
+console.log('100 unrelated edits retain native observation identities; operand, request, prune and retry checks passed');

@@ -36,7 +36,7 @@ export function recoverLoadCase(model, assembly, elements, loadEvidence, solutio
   };
 }
 
-function recoverElement(element, assembly, displacement, loadEvidence) {
+export function recoverElement(element, assembly, displacement, loadEvidence) {
   const indices = element.globalDofOrdering.map((identity) => assembly.dofIndex.get(identity));
   const global = indices.map((index) => displacement[index]);
   const local = matrixVector(element.nodalBasisTransformation.matrix, global);
@@ -146,7 +146,8 @@ function nodalDisplacements(model, vector) {
 function constrainedReactions(model, assembly, reaction) {
   const constraints = new Map(model.constraints.map((item) => [`${item.nodeId}:${item.dof}`, item]));
   return assembly.dofOrdering.filter((identity) => constraints.has(identity)).map((identity) => {
-    const [nodeId, dof] = identity.split(':');
+    const split=identity.lastIndexOf(':');
+    const nodeId=identity.slice(0,split),dof=identity.slice(split+1);
     return {
       constraintId: constraints.get(identity).constraintId,
       nodeId,

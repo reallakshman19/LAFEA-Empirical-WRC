@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {worldShellStress,recoverInterfaceTraceSamples} from '../src/app/modeller/native-shell-trace-samples.js';
+import {traceSectorSummary} from './lib/lafea-trace-sector-study.mjs';
+const c=Math.sqrt(.5),frame={ex:[c,c,0],ey:[-c,c,0],ez:[0,0,1]},tensor={sigmaX:100,sigmaY:20,tauXY:0};
+const near=(a,b)=>assert.ok(a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<1e-10));
+near(worldShellStress(tensor,frame),[60,60,0,40,0,0]);
+near(worldShellStress({sigmaX:-100,sigmaY:-20,tauXY:0},frame),[-60,-60,0,-40,0,0]);
+near(worldShellStress({sigmaX:20,sigmaY:100,tauXY:0},{ex:frame.ey,ey:frame.ex.map(x=>-x)}),worldShellStress(tensor,frame));
+const model={nodes:[['h0',[0,0,0]],['h1',[2,0,0]],['h2',[0,2,0]],['h3',[1,1,0]],['a0',[0,0,1]],['a1',[2,0,1]],['a2',[0,2,1]]].map(([nodeId,position])=>({nodeId,position}))};
+const ev=(elementId,nodeIds)=>({elementId,nodeIds,localFrame:{ex:[1,0,0],ey:[0,1,0],ez:[0,0,1]},dktIntegrationPoints:[{integrationPointId:'p',weight:1}]});
+const e=[ev('edge',['h0','h1','h3']),ev('touch',['h0','h3','a0']),ev('attachment',['a0','a1','a2'])];
+const r=e.map(x=>({elementId:x.elementId,membraneStress:tensor,integrationPoints:[{integrationPointId:'p',barycentric:[.5,.25,.25],surfaces:[{surface:'TOP',z:1,combinedStress:tensor,vonMises:Math.sqrt(8400)}]}]}));
+const profiles=recoverInterfaceTraceSamples(model,r,[0,1,2].map(i=>({jointId:'J',hostNode:'h'+i,attachmentNode:'a'+i})),e),h=profiles.find(p=>p.side==='host'),a=profiles.find(p=>p.side==='attachment');
+assert.ok(h.edges.flatMap(x=>x.facets).every(x=>x.elementId!=='touch'));assert.equal(h.state,'partial');assert.equal(h.missingEdges,2);
+near(h.edges[0].facets[0].samples[0].referencePositionMm,[.75,.25,0]);assert.equal(a.facetIncidences,3);assert.equal(a.state,'recovered');
+for(const b of traceSectorSummary(profiles,[0,0,0],[0,0,1],12).bins)near(b.meanWorldMPa,[100,20,0,0,0,0]);
+console.log('Stage64 world stress and physical trace sample controls: 8 passed');

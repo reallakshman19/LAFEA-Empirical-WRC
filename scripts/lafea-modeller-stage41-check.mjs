@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {nativeMidwall} from '../src/app/modeller/native-midwall.js';
+import {auditSharedInterface} from '../src/app/modeller/shared-interface-audit.js';
+const a={bodyId:'host',nodes:[[1,0,0,0],[2,1,0,0],[3,0,1,0],[4,0,0,1]],tetrahedra:[[1,2,3,4]]};
+const b={bodyId:'attachment',nodes:[[1,0,0,0],[2,1,0,0],[3,0,1,0],[5,0,0,-1]],tetrahedra:[[1,3,2,5]]};
+const bundle={nodeIdentity:'assembly-global',meshes:[a,b],interfaces:[{bodyIds:['host','attachment'],referenceAreaMm2:.5,triangles:[[1,2,3]]}]};
+const tol={areaRelativeTolerance:1e-6,coordinateToleranceMm:1e-6};
+const run=x=>auditSharedInterface(x,tol);
+assert.equal(run(bundle).state,'conformal-geometry');assert.equal(run(bundle).areaMm2,.5);assert.equal(run(bundle).nodes,3);assert.equal(run(bundle).structuralCoupling,'not-verified');
+assert.throws(()=>run({...bundle,nodeIdentity:'body-local'}),/global-node/);
+assert.throws(()=>run({...bundle,interfaces:[{...bundle.interfaces[0],bodyIds:['foreign','attachment']}]}),/ownership/);
+assert.throws(()=>run({...bundle,interfaces:[{...bundle.interfaces[0],triangles:[[1,2,5]]}]}),/triangle set/);
+assert.throws(()=>run({...bundle,meshes:[a,{...b,nodes:b.nodes.map(n=>n[0]===2?[2,1.1,0,0]:n)}]}),/coordinates differ/);
+assert.throws(()=>run({...bundle,meshes:[a,{...b,nodes:b.nodes.map(n=>n[0]===5?[5,0,0,2]:n)}]}),/opposite sides/);
+assert.throws(()=>run({...bundle,interfaces:[{...bundle.interfaces[0],referenceAreaMm2:1}]}),/area differs/);
+for(let i=1;i<=100;i++){const R=100+i,t=i/10;const r=nativeMidwall({kind:'annular-sweep',section:{outer:R,inner:R-t}});assert.ok(Math.abs(r.thicknessMm-t)<1e-10);assert.ok(Math.abs(r.reference.section.outer-(R-t/2))<1e-10);}
+assert.equal(nativeMidwall({kind:'sphere-shell',outer:200,inner:190}).reference.outer,195);
+assert.equal(nativeMidwall({kind:'extended-shell',family:'cone',r0:100,r1:160,i0:92,i1:152,thickness:8}).reference.r0,96);
+assert.equal(nativeMidwall({kind:'extended-shell',family:'torisphere',R:200,C:350,K:40,thickness:8}).reference.K,36);
+assert.ok(nativeMidwall({kind:'extended-shell',family:'ellipsoid'}).reason);assert.ok(nativeMidwall({kind:'solid-recipe',op:'subtract'}).reason);
+console.log('Native midpoint and common interface audit: 100 analytic thickness transitions and shared face falsifiers passed');

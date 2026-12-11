@@ -574,3 +574,6 @@ things:
 - **2026-12-10:** the core C0–C3 is done (PRs #54–#57). The first six cards were checked against the built code
   and corrected (the plate's supports, where the sketch's CSS lives, what K4, K12 and K13 need from the panels),
   and given a step-by-step plan for the low-effort agents: [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md).
+- **2026-12-11:** the local stress modeller (PR #59 and stages 52–65) landed on the owner's go-ahead as its own
+  page, `modeller.html` (decision 23). It is not part of this spec and changes nothing in it: the out-of-scope
+  list in §1 still applies to the shared SVG sketch.

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {positiveTetIntersection,auditMaterialIntersection} from '../src/app/modeller/material-intersection.js';
+import {shellBoundaryTopology} from '../src/app/modeller/shell-boundary-topology.js';
+import {modellerWrcCase} from '../src/app/modeller/wrc-case-export.js';
+import {CASE_SCHEMA,vesselFromFile,caseFor} from '../src/app/wrc/vessel-model.js';
+import {frameAt,toGlobalLoads,toWrcLoads} from '../src/app/wrc/vessel-axes.js';
+const a=[[0,0,0],[10,0,0],[0,10,0],[0,0,10]],move=d=>a.map(p=>p.map((v,i)=>v+d[i]));
+const m=(bodyId,pts)=>({bodyId,nodes:pts.map((p,i)=>[i+1,...p]),tetrahedra:[[1,2,3,4]]});
+assert.equal(positiveTetIntersection(a,move([2,2,2]),.001),true);
+assert.equal(positiveTetIntersection(a,move([20,0,0]),.001),false);
+assert.equal(positiveTetIntersection(a,[[0,0,0],[0,10,0],[10,0,0],[0,0,-10]],.001),false);
+assert.equal(auditMaterialIntersection([m('a',a),m('b',move([2,2,2]))],.001).state,'overlap-detected');
+assert.equal(auditMaterialIntersection([m('a',a),m('b',move([20,0,0]))],.001).state,'no-positive-intersection-detected');
+const many=Array.from({length:20},(_,i)=>m('m'+i,move([i*20,0,0])));
+assert.equal(auditMaterialIntersection(many,.001).state,'no-positive-intersection-detected');
+assert.equal(auditMaterialIntersection([...many,m('wrong',move([102,2,2]))],.001).state,'overlap-detected');
+assert.equal(auditMaterialIntersection([m('a',a)],undefined).state,'unavailable');
+const local={bodyId:'single-body',nodes:[...m('a',a).nodes,...move([2,2,2]).map((p,i)=>[i+5,...p])],tetrahedra:[[1,2,3,4],[5,6,7,8]]};
+assert.equal(auditMaterialIntersection([local],.001).state,'overlap-detected');
+const nodes=new Map([[1,[0,0,0]],[2,[1,0,0]],[3,[1,1,0]],[4,[0,1,0]]]),properties=new Map([...nodes].map(([id])=>[id,{director:[0,0,1],outerOffsetMm:1,innerOffsetMm:-1}]));
+const l=shellBoundaryTopology([[1,2,3],[1,3,4]],nodes,properties);
+assert.equal(l.loops.length,1);assert.equal(l.loops[0].midLengthMm,4);assert.equal(l.loops[0].outerLengthMm,4);assert.equal(l.boundaryEdges,4);
+assert.throws(()=>shellBoundaryTopology([[1,2,3],[1,4,3]],nodes,properties),/winding/);
+const keys=['P','Vc','Vl','Mc','Ml','Mt'];
+for(const angle of [0,90,180,270])for(let i=0;i<6;i++){
+ const loads=Object.fromEntries(keys.map((k,j)=>[k,j===i?(i%2?-1:1)*(i+1)*100:0]));
+ const plan={id:'screen',load:'LC',sourceRevision:7,state:'ready',input:{attachmentAngle:angle,loads,forceUnit:'N',momentUnit:'N·mm'},thrustBasis:'excluded'};
+ const packet=modellerWrcCase({...plan,input:{...plan.input,axes:{up:'Z',axis:'+Z',zero:'+X'},units:'SI',shellType:'CYLINDER',shellOutsideDiameter:200,shellThickness:10,cylinderLength:500,attachmentStation:250,attachmentType:'ROUND',attachmentOutsideDiameter:30}},CASE_SCHEMA);
+ const restored=caseFor(vesselFromFile(packet));
+ assert.deepEqual(restored.loadCases[0].loads,loads);assert.equal(restored.attachmentAngle,angle);
+ const frame=frameAt(restored.axes,angle),roundTrip=toWrcLoads(toGlobalLoads(loads,frame),frame);
+ for(const k of keys)assert.ok(Math.abs(roundTrip[k]-loads[k])<1e-9);
+ assert.deepEqual(packet.case.loadCases[0].loads,loads);assert.equal(packet.case.attachmentAngle,angle);assert.equal(packet.modellerSource.sourceRevision,7);
+}
+assert.throws(()=>modellerWrcCase({state:'ready',input:{attachmentAngle:0,loads:{P:1}}},'case'),/Incomplete/);
+console.log('Stage49: generalized tetra intersection, oriented shell loops and 24 signed WRC export cases');

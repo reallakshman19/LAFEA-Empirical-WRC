@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {nativeFaceAt,currentNativeFace} from './face-picking.js';
+import {currentEdge} from './edge-picking.js';
+import {pickScreenEdge} from './screen-edge-pick.js';
+
+/** Display-only tessellation. The exact analytic source is owned by the document. */
+export function sweepMesh(value, segments) {
+  const { section, path } = value;
+  const steps = path.kind === 'line-path' ? 1 : Math.max(2, Math.ceil(segments * path.angle / 360));
+  const vertices = [], indices = [];
+  const ring = segments + 1, surface = (steps + 1) * ring;
+  const curved = path.kind === 'arc-path';
+  for (const radius of [section.outer, section.inner]) {
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      for (let j = 0; j <= segments; j++) {
+        const v = 2 * Math.PI * j / segments;
+        if (path.kind === 'line-path') {
+          vertices.push(radius * Math.cos(v), radius * Math.sin(v), u * path.length);
+        } else {
+          const angle = u * path.angle * Math.PI / 180;
+          const r = path.radius + radius * Math.cos(v);
+          vertices.push(r * Math.cos(angle), r * Math.sin(angle), radius * Math.sin(v));
+        }
+      }
+    }
+  }
+  const quad = (a,b,c,d,reverse) => {
+    indices.push(...(reverse ? [a,c,b,a,d,c] : [a,b,c,a,c,d]));
+  };
+  for (let side = 0; side < 2; side++) {
+    for (let i = 0; i < steps; i++) {
+      for (let j = 0; j < segments; j++) {
+        const a = side * surface + i * ring + j;
+        quad(a,a+1,a+ring+1,a+ring,(side === 1) !== curved);
+      }
+    }
+  }
+  for (const i of [0,steps]) {
+    for (let j = 0; j < segments; j++) {
+      const a = i * ring + j;
+      quad(a,a+1,a+1+surface,a+surface,(i === 0) !== curved);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function mountViewport(host, onSelect,edgeOptions=()=>null) {
+  const scene = new THREE.Scene();
+  const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
+  host.append(renderer.domElement);
+  let camera = new THREE.PerspectiveCamera(45,1,0.1,10000),orthoHalf=1;
+  camera.up.set(0,0,1);
+  camera.position.set(400,-400,300);
+  const controls = new OrbitControls(camera,renderer.domElement);
+  const group = new THREE.Group();
+  scene.add(group,new THREE.HemisphereLight(0xffffff,0x506070,2));
+  const light = new THREE.DirectionalLight(0xffffff,2);
+  light.position.set(3,-4,5);
+  scene.add(light);
+  const entries = new Map();
+  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
+  const visibleHit=hit=>!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0;
+  const render = () => renderer.render(scene,camera);
+  controls.addEventListener('change',render);
+  const resize = () => {
+    const width = Math.max(1,host.clientWidth), height = Math.max(1,host.clientHeight);
+    renderer.setSize(width,height,false);
+    if(camera.isOrthographicCamera){camera.left=-orthoHalf*width/height;camera.right=orthoHalf*width/height;camera.top=orthoHalf;camera.bottom=-orthoHalf;}
+    else camera.aspect=width/height;
+    camera.updateProjectionMatrix();
+    render();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  const dispose = entry => {
+    group.remove(entry.mesh);
+    entry.mesh.traverse(object => {
+      object.geometry?.dispose();
+      for(const material of Array.isArray(object.material)?object.material:[object.material])material?.dispose();
+    });
+  };
+  const ray = new THREE.Raycaster();
+  let start = null;
+  renderer.domElement.addEventListener('pointerdown',event => { start = [event.clientX,event.clientY]; });
+  renderer.domElement.addEventListener('pointerup',event => {
+    if (!start || Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 4) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
+    const edgeTolerance=edgeOptions();
+    if(edgeTolerance!==null){const edge=pickScreenEdge(entries,camera,ray,group.children,rect,event,edgeTolerance,sectionPlane);if(edge)onSelect(edge.id,null,edge.pick);return;}
+    const hit = ray.intersectObjects(group.children,true).find(visibleHit);
+    if (hit) {
+      const {featureId,meshKey,faceGroups}=hit.object.userData;
+      onSelect(featureId,nativeFaceAt(faceGroups,meshKey,hit.faceIndex));
+    }
+  });
+  function clearReturned(){
+    if(!returnedOverlay)return;
+    scene.remove(returnedOverlay);returnedOverlay.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});returnedOverlay=null;
+  }
+  function showReturnedMesh(bundle,region=''){
+    clearReturned();
+    if(bundle){
+      returnedOverlay=new THREE.Group();const selectedRegion=region?JSON.parse(region):null;
+      for(const mesh of bundle.meshes){
+        if(selectedRegion&&selectedRegion[0]!==mesh.bodyId)continue;
+        if(selectedRegion?.[2]==='loop'){
+          const loop=mesh.boundaryLoops?.find(l=>l.id===selectedRegion[1]),nodes=new Map(mesh.nodes.map(([id,...p])=>[id,p]));
+          if(loop&&loop.nodeIds.every(id=>nodes.has(id))){const positions=loop.nodeIds.flatMap(id=>nodes.get(id));const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));const line=new THREE.LineLoop(geometry,new THREE.LineBasicMaterial({color:0xff9e31,depthTest:false}));line.renderOrder=4;returnedOverlay.add(line);}continue;
+        }
+        const triangles=selectedRegion?mesh.regions.find(r=>r.id===selectedRegion[1])?.triangles:mesh.boundaryTriangles;
+        if(!Array.isArray(triangles)||!Array.isArray(mesh.nodes))continue;
+        const nodes=new Map(mesh.nodes.map(([id,...p])=>[id,p])),positions=[],indices=[],local=new Map();
+        for(const tri of triangles){if(tri.length!==3||tri.some(id=>!nodes.has(id)||nodes.get(id).length!==3||!nodes.get(id).every(Number.isFinite)))continue;
+          for(const id of tri){if(!local.has(id)){local.set(id,positions.length/3);positions.push(...nodes.get(id));}indices.push(local.get(id));}}
+        const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex(indices);
+        const overlay=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:mesh.qualityHighlight?0xff503a:0x18b7a1,wireframe:true,depthTest:false,transparent:true,opacity:0.72}));overlay.renderOrder=3;returnedOverlay.add(overlay);
+      }
+      scene.add(returnedOverlay);
+    }
+    host.dataset.returnedMesh=returnedOverlay?'visible':'hidden';render();
+  }
+  function clearEdge(){
+    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}
+  }
+  function highlightEdge(id,pick){
+    clearEdge();
+    const value=entries.get(id)?.value;
+    const edge=currentEdge(pick,value?.key,value?.mesh?.edgeGroups);
+    if(edge){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.edgeLines.slice(edge.start*3,(edge.start+edge.count)*3),3));
+      edgeOverlay=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xff6d00,depthTest:false}));
+      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);
+    }
+    render();
+  }
+  function select(id,pick=null) {
+    clearEdge();
+    selected=id;selectedFace=pick;
+    for(const [key,entry] of entries)entry.mesh.traverse(object=>{
+      if(!object.material)return;
+      if(Array.isArray(object.material)){
+        const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
+        for(const g of object.geometry.groups)g.materialIndex=key===selected&&(!face||g.start===face.start)?1:0;
+      }else object.material.color.set(key===selected?0xe9a842:0x7baac9);
+    });
+    render();
+  }
+  function fit() {
+    const box = new THREE.Box3().setFromObject(group);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length()/2,0.01);
+    const aspect=Math.max(1,host.clientWidth)/Math.max(1,host.clientHeight);
+    const half = Math.min(Math.PI/8,Math.atan(Math.tan(Math.PI/8)*aspect));
+    const distance = radius/Math.sin(half)*1.15;
+    if(camera.isOrthographicCamera){orthoHalf=radius*1.15*Math.max(1,1/aspect);camera.zoom=1;camera.left=-orthoHalf*aspect;camera.right=orthoHalf*aspect;camera.top=orthoHalf;camera.bottom=-orthoHalf;}
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    camera.position.copy(center).addScaledVector(direction,distance);
+    camera.near = Math.max(radius/10000,0.00001);
+    camera.far = distance+radius*10;
+    camera.updateProjectionMatrix();
+    controls.target.copy(center);
+    controls.update();
+    render();
+  }
+  resize();
+  return {
+    sync(values, segments) {
+      const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell','brep'].includes(v.kind)));
+      const empty = entries.size === 0;
+      for (const [id,entry] of entries) {
+        const value=solids.get(id);
+        if ((value === entry.value || (value?.kind==='brep' && entry.value.kind==='brep' && value.key===entry.value.key)) && segments === entry.segments) continue;
+        dispose(entry); entries.delete(id);
+      }
+      for (const [id,value] of solids) {
+        if (entries.has(id)) continue;
+        const mesh = new THREE.Group();
+        let geoms;
+        if(value.kind==='brep'){
+          const geometry=new THREE.BufferGeometry();
+          geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.vertices,3));
+          geometry.setIndex(new THREE.BufferAttribute(value.mesh.triangles,1));
+          if(value.mesh.normals.length===value.mesh.vertices.length)geometry.setAttribute('normal',new THREE.BufferAttribute(value.mesh.normals,3));
+          else geometry.computeVertexNormals();
+          geoms=[geometry];
+        }else geoms=value.kind === 'annular-sweep' ? [sweepMesh(value,segments)] :
+          [new THREE.SphereGeometry(value.outer,segments,Math.max(4,segments/2)),new THREE.SphereGeometry(value.inner,segments,Math.max(4,segments/2))];
+        for (const geometry of geoms) {
+          const item = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
+          item.userData.featureId = id;
+          if(value.kind==='brep'&&value.mesh.faceGroups?.length){
+            item.userData.meshKey=value.key;
+            item.userData.faceGroups=value.mesh.faceGroups;
+            for(const g of value.mesh.faceGroups)geometry.addGroup(g.start,g.count,0);
+            item.material=[item.material,new THREE.MeshStandardMaterial({color:0xe9a842,side:THREE.DoubleSide})];
+          }
+          mesh.add(item);
+        }
+        group.add(mesh);
+        entries.set(id,{mesh,value,segments});
+      }
+      select(selected,selectedFace);
+      if (empty && entries.size) fit();
+    },
+    select, fit, highlightEdge,showReturnedMesh,
+    section(axis,offset){
+      const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+      sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
+      renderer.clippingPlanes=sectionPlane?[sectionPlane]:[];clearEdge();render();
+    },
+    projection(kind){
+      if((kind==='orthographic')===camera.isOrthographicCamera)return;
+      const next=kind==='orthographic'?new THREE.OrthographicCamera(-1,1,1,-1,.1,10000):new THREE.PerspectiveCamera(45,1,.1,10000);
+      next.position.copy(camera.position);next.up.copy(camera.up);next.quaternion.copy(camera.quaternion);camera=next;controls.object=next;resize();fit();
+    },
+    alignedView(axis){
+      const directions={front:[0,-1,0],side:[1,0,0],top:[0,0,1],iso:[1,-1,0.75]};
+      if(!directions[axis])return;
+      const direction=new THREE.Vector3(...directions[axis]).normalize();
+      const distance=Math.max(camera.position.distanceTo(controls.target),1);
+      camera.up.set(0,axis==='top'?1:0,axis==='top'?0:1);
+      camera.position.copy(controls.target).addScaledVector(direction,distance);
+      camera.lookAt(controls.target);controls.update();fit();
+    },
+    destroy() {
+      observer.disconnect();
+      controls.dispose();clearEdge();clearReturned();
+      for (const entry of entries.values()) dispose(entry);
+      renderer.dispose();
+      renderer.domElement.remove();
+    }
+  };
+}

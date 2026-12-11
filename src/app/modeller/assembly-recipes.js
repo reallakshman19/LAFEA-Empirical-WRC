@@ -1,0 +1,61 @@
+import {padSpec} from './pad-geometry.js';
+import {customExternalAssembly} from './custom-attachment.js';
+/** Recipes expand to ordinary editable features, never a parallel geometry store. */
+export function buildAssembly(spec,features,values){
+  if(spec.kind==='custom-external')return customExternalAssembly(spec,features,values);
+  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug'];
+  if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
+  const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
+  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
+  const prefix=String(spec.prefix??'').trim();if(!prefix)throw Error('Enter an assembly feature prefix');
+  const existing=new Set(features.map(f=>f.id)),created=[];
+  const add=(suffix,op,params={},inputs=[])=>{const id=prefix+'-'+suffix;if(existing.has(id))throw Error('Assembly feature already exists: '+id);existing.add(id);created.push({id,op,params,inputs});return id;};
+  const finite=(name)=>{const v=spec[name];if(!Number.isFinite(v))throw Error('Enter '+name);return v;};
+  const positive=name=>{const v=finite(name);if(v<=0)throw Error(name+' must be positive');return v;};
+  const station=finite('station'),azimuth=finite('azimuth'),offset=finite('offset'),inclination=finite('inclination'),roll=finite('roll');
+  if(station<0||station>1||Math.abs(inclination)>=90)throw Error('Station or inclination out of range');
+  if(spec.kind==='elbow-trunnion'&&((azimuth%360)+360)%360!==0)throw Error('Priority elbow trunnion must be on extrados (0 degrees)');
+  if(offset>=0)throw Error('Use a negative starting offset to overlap the host before trimming');
+  const placement={station,azimuth,offset,inclination,roll};
+  let source,bore=null,opened=spec.host,pad=null;
+  const nozzle=spec.kind.endsWith('nozzle');
+  if(spec.kind==='shell-lug'){
+    const depth=positive('plateThickness');
+    if(typeof spec.points!=='string'||!spec.points.trim())throw Error('Enter the lug profile');
+    source=add('plate','polygon-extrude',{points:spec.points,depth});
+    if(spec.hole==='yes'){
+      const radius=positive('holeRadius'),dx=finite('holeX'),dy=finite('holeY');
+      const drill=add('hole-tool','solid-cylinder',{radius,length:depth});
+      const move=add('hole-position','translate',{dx,dy,dz:0},[drill]);
+      source=add('plate-hole','subtract',{},[source,move]);
+    }else if(spec.hole!=='no')throw Error('Choose lifting hole intent');
+    // XY sketch becomes XZ plate; extrusion becomes centered transverse thickness.
+    source=add('upright','rotate',{ax:1,ay:0,az:0,px:0,py:0,pz:0,angle:90},[source]);
+    source=add('centered','translate',{dx:0,dy:depth/2,dz:0},[source]);
+  }else{
+    const outerRadius=positive('radius'),length=positive('length');
+    if(nozzle||spec.section==='hollow'){
+      const thickness=positive('thickness');if(thickness>=outerRadius)throw Error('Thickness must be smaller than radius');
+      const section=add('section','annulus',{outerRadius,thickness}),path=add('path','line-path',{length});
+      source=add('tube','sweep-annulus',{},[section,path]);
+      if(nozzle){
+        // Bore is explicit; owner supplies overlap and length, not hidden geometry.
+        bore=add('bore-tool','solid-cylinder',{radius:outerRadius-thickness,length});
+      }
+    }else if(spec.section==='solid')source=add('solid','solid-cylinder',{radius:outerRadius,length});
+    else throw Error('Choose solid or hollow section');
+  }
+  const placed=add('placed','place-on-surface',placement,[source,spec.host]);
+  const attachment=add('attachment','trim-exterior',{},[placed,spec.host]);
+  if(spec.pad==='yes'){
+    if(spec.kind==='shell-lug')throw Error('Circular reinforcement recipe is not appropriate for a lug');
+    const p=padSpec(positive('radius'),positive('padOuterRadius'),positive('padThickness'));
+    const section=add('pad-section','annulus',{outerRadius:p.outerRadius,thickness:p.thickness});
+    const path=add('pad-path','line-path',{length:positive('length')});
+    const ring=add('pad-ring','sweep-annulus',{},[section,path]);
+    const positioned=add('pad-position','place-on-surface',placement,[ring,spec.host]);
+    pad=add('reinforcement','curved-pad',{bandThickness:p.bandThickness},[positioned,spec.host]);
+  }else if(spec.pad&&spec.pad!=='no')throw Error('Choose reinforcement intent');
+  if(bore){const tool=add('bore-position','place-on-surface',placement,[bore,spec.host]);opened=add('opened-host','subtract',{},[spec.host,tool]);}
+  return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
+}
