@@ -47,7 +47,7 @@ export function distributeRingWrench(nodes,reference,wrench,axis,radius){
 /** Actual native midsurface coordinates; separate shell directors at sharp joints.
  * This is a mesh-preparation artifact, NOT a coupled canonical solver source.
  */
-export function preparePhysicalShell(host,placement,tube,intent,load,s){
+export function preparePhysicalShell(host,placement,tube,intent,load,s,worldFrame=null){
   if(host?.kind!=='annular-sweep'||!['line-path','arc-path'].includes(host.path.kind)||tube?.kind!=='annular-sweep'||tube.path.kind!=='line-path'||placement.inclination!==0)throw Error('Preparation supports radial hollow straight attachments on native cylinder or elbow');
   if(!['external','penetrating'].includes(intent)||load?.state!=='mapped')throw Error('Matching attachment intent and mapped load required');
   if(intent==='penetrating'&&s.pressure>0&&s.thrustBasis==='not-applicable')throw Error('Declare pressure thrust basis');
@@ -90,7 +90,24 @@ export function preparePhysicalShell(host,placement,tube,intent,load,s){
     pairs.push({hostNode:h(0,i),attachmentNode:t(0,i),offset:sub(rootPoint,hostPoint)});
   }
   for(let j=0;j<s.tubeRings;j++)for(let i=0;i<n;i++)quad('T'+j+':'+i,t(j,i),t(j,i+1),t(j+1,i+1),t(j+1,i),'attachment',tt);
-  const forces=distributeRingWrench(freeNodes,load.reference,load.global,frame.normal,a);
+  // Build the implicit shell projection in its native coordinates, then transform
+  // points, directors and offsets consistently BEFORE applying world resultants.
+  let loadAxis=frame.normal;
+  if(worldFrame){
+    const {origin,x,y,z}=worldFrame,basis=[x,y,z];
+    if(![origin,x,y,z].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||
+       Math.abs(dot(cross(x,y),z)-1)>1e-9||basis.some(v=>Math.abs(dot(v,v)-1)>1e-9)||Math.abs(dot(x,y))+Math.abs(dot(x,z))+Math.abs(dot(y,z))>1e-9)throw Error('Invalid rigid shell world frame');
+    const direction=v=>[0,1,2].map(i=>v[0]*x[i]+v[1]*y[i]+v[2]*z[i]);
+    const expected=add(origin,direction(frame.point));
+    if(Math.hypot(...sub(expected,load.reference))>1e-8*Math.max(1,Math.hypot(...expected)))throw Error('Mapped load reference differs from transformed shell junction');
+    for(const node of nodes){
+      node.position=add(origin,direction(node.position));
+      node.director=direction(node.director);node.rotationBasis1=direction(node.rotationBasis1);node.rotationBasis2=direction(node.rotationBasis2);
+    }
+    for(const pair of pairs)pair.offset=direction(pair.offset);
+    loadAxis=direction(frame.normal);
+  }
+  const forces=distributeRingWrench(freeNodes,load.reference,load.global,loadAxis,a);
   const wetted=elements.filter(e=>e.materialId==='host'||intent==='penetrating').map(e=>e.elementId);
   return {schema:'physical-shell-preparation/1',intent,nodes,elements,materials:[{materialId:'host',elasticModulus:s.hostE,poissonRatio:s.hostNu},{materialId:'attachment',elasticModulus:s.tubeE,poissonRatio:s.tubeNu}],interfacePairs:pairs,cutNodes,boundary:s.boundary,freeEndForces:forces,reference:load.reference,pressure:{value:s.pressure,wettedElementCandidates:wetted,thrustBasis:s.thrustBasis,applied:false},structuralConnectivity:'not-coupled',limitations:['Separate directors and offset pairs require verified structural coupling','Penetrating shell opening is a midsurface idealization; actual bore overlap not established','Pressure region candidates are not assembled loads; cut-end thrust and BC sensitivity pending','No FE solution or weld stress claim']};
 }
