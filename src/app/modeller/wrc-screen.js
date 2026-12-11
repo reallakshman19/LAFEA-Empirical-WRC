@@ -2,12 +2,29 @@ import {assemblyLinks} from './assembly-links.js';
 import {rectangularDimensions,alignedFootprint} from './rectangular-attachment.js';
 import {localLoadPlan} from './local-loads.js';
 
+export function wrcAllowableInputs(p) {
+  const out={};
+  for(const key of ['allowableS','allowableSps']){
+    const value=p[key];
+    if(value==null||value==='')continue;
+    if(!Number.isFinite(value)||value<=0)throw Error(key==='allowableS'?'Allowable S must be positive':'Secondary limit SPS must be positive');
+    out[key]=value;
+  }
+  if(out.allowableSps!=null&&out.allowableS==null)throw Error('Enter allowable S before a secondary limit SPS');
+  if(p.bendingClass!=null&&p.bendingClass!==''){
+    if(!['Q','PB'].includes(p.bendingClass))throw Error('Select WRC bending classification');
+    out.bendingClass=p.bendingClass;
+  }
+  if(out.allowableS!=null&&!out.bendingClass)throw Error('Choose WRC bending classification when entering allowable S');
+  return out;
+}
+
 /** Explicit screening inputs; never copy a legacy example/default case. */
 export function wrcScreenOperation(p,inputs){
   if(inputs.length!==1||inputs[0]?.kind!=='local-load')throw Error('Select local load case');
   if(!['THIN','LAME'].includes(p.pressureStressMethod)||!['LINEAR_GAMMA','LOG_GAMMA'].includes(p.coordinate)||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Select pressure, interpolation and thrust conventions');
   if(![p.designPressure,p.corrosionAllowance,p.Kn,p.Kb].every(Number.isFinite)||p.designPressure<0||p.corrosionAllowance<0||p.Kn<=0||p.Kb<=0)throw Error('Enter finite pressure, corrosion and positive SCFs');
-  return {kind:'wrc-screen',designPressure:p.designPressure,corrosionAllowance:p.corrosionAllowance,pressureStressMethod:p.pressureStressMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:p.Kn,Kb:p.Kb};
+  return {kind:'wrc-screen',designPressure:p.designPressure,corrosionAllowance:p.corrosionAllowance,pressureStressMethod:p.pressureStressMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:p.Kn,Kb:p.Kb,...wrcAllowableInputs(p)};
 }
 /** Only a radial round attachment on a straight cylinder has an established coordinate bridge.
  * Geometry comes from the feature graph. Existing calculator owns chart applicability.
@@ -30,7 +47,7 @@ export function buildWrcScreen(load,host,placement,source,intent,settings){
     trunnionConstruction:inner>0?'HOLLOW':'SOLID',attachmentOutsideDiameter:rectangle?'':2*outer,attachmentThickness:rectangle?'':outer-inner,...(rectangle?{attachmentLength:rectangle.length,attachmentWidth:rectangle.width}:{}),
     cylinderLength:host.path.length,attachmentStation:placement.station*host.path.length,attachmentAngle:placement.azimuth,axes:{up:'Z',axis:'+Z',zero:'+X'},units:'SI',forceUnit:'N',momentUnit:'N·mm',
     loads:{...load.wrc},coordinate:settings.coordinate,curveEnd:'REFUSE',designPressure:settings.designPressure,
-    pressureStressMethod:settings.pressureStressMethod,scfMethod:'TYPED',Kn:settings.Kn,Kb:settings.Kb};
+    pressureStressMethod:settings.pressureStressMethod,scfMethod:'TYPED',Kn:settings.Kn,Kb:settings.Kb,...wrcAllowableInputs(settings)};
   return {state:'ready',input,thrustBasis:settings.thrustBasis,warning:'Screening at nominal junction; no automatic pressure thrust, no structural weld verification or code acceptance. '+(settings.thrustBasis==='excluded'?'Entered loads exclude pressure thrust; user must assess missing thrust separately. ':'')+'Legacy FE reference is external-load-only, not this BRep mesh.'};
 }
 export function wrcScreenPlan(document,values){

@@ -207,11 +207,11 @@ function bindElbowClock(){
 }
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
-  for (const [key,label,choices] of fields[opBox.value] ?? []) {
+  for (const [key,label,choices,optional] of fields[opBox.value] ?? []) {
     const input = document.createElement(Array.isArray(choices)?'select':choices==='text'?'textarea':'input');
     if(Array.isArray(choices)){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
     else if(choices!=='text'){input.type = 'number'; input.step = 'any';}
-    input.required = true; input.name = key;
+    input.required = !optional; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
   }
@@ -288,6 +288,8 @@ function renderWrcScreens(screens){
       row.dataset.feMode=reference.feMode;
       if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
       row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
+      const checks=result.locations?.map(location=>location.result.codeCheck).filter(Boolean)??[];
+      if(result.ok&&checks.length)row.append(' Allowables screen '+(checks.every(check=>check.pass)?'PASS':'FAIL')+' (not a full code assessment).');
       markWrcGeometry();refreshScreenDrawing(epoch);
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
@@ -407,7 +409,7 @@ edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=fal
 opBox.addEventListener('change',()=>{rebuildFields(null);viewport?.showDraft([],displaySegments);});
 const draftEngine=createEvaluator(operations);
 function formFeature(){
-  const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
+  const params=Object.fromEntries(fields[opBox.value].map(([key,,choices,optional])=>{const value=form.elements.namedItem(key).value;return [key,choices||optional&&value===''?value:Number(value)];}));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
   const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);return {id:idBox.value.trim(),op:opBox.value,params:{...(prior&&JSON.stringify(prior.inputs)===JSON.stringify(inputs)?prior.params:{}),...params},inputs};
 }

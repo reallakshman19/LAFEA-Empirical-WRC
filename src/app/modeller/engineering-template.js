@@ -1,6 +1,7 @@
 import {buildAssembly} from './assembly-recipes.js';
 import {createDocument,createEvaluator} from './document.js';
 import {operations} from './analytic-operations.js';
+import {wrcAllowableInputs} from './wrc-screen.js';
 import {mountPipeCatalogue,pipeCatalogueRow} from './pipe-catalogue.js';
 
 export const TEMPLATE_FAMILIES=Object.freeze({
@@ -38,7 +39,7 @@ export function engineeringTemplate(family,p){
     const pressure=number('pressure'),ca=number('corrosionAllowance');
     if(pressure<0||ca<0||ca>=thickness)throw Error('Pressure or corrosion allowance is invalid');
     if(!['included','excluded','not-applicable'].includes(p.thrustBasis)||!['THIN','LAME'].includes(p.pressureMethod)||!['LINEAR_GAMMA','LOG_GAMMA'].includes(p.coordinate))throw Error('Choose WRC assumptions');
-    result.push(feature(prefix+'-wrc','wrc-screen',{designPressure:pressure,corrosionAllowance:ca,pressureStressMethod:p.pressureMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:positive('Kn'),Kb:positive('Kb')},[load]));
+    result.push(feature(prefix+'-wrc','wrc-screen',{designPressure:pressure,corrosionAllowance:ca,pressureStressMethod:p.pressureMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:positive('Kn'),Kb:positive('Kb'),...wrcAllowableInputs(p)},[load]));
   }
   if(p.createRegions===true){
     for(const role of ['inner','outer',...(host==='sphere'?[]:['start','end'])])result.push(feature(prefix+'-host-'+role,'engineering-region',{family:host,role,tolerance:positive('tolerance')},[recipe.host,host]));
@@ -65,8 +66,8 @@ export function mountEngineeringTemplate(host,{create}){
     attachmentCatalogue=mountPipeCatalogue(inputs,inputs.querySelector('[name=attachmentOD]'),inputs.querySelector('[name=attachmentWall]'),'Hollow attachment NPS / schedule');
     add('weldType','Weld type',['fillet','groove']);
     add('createRegions','Create physical host region references',['yes','no']);
-    if(spec.host==='pipe'){for(const key of ['pressure','corrosionAllowance','Kn','Kb'])add(key,labels[key]);add('pressureMethod','Pressure stress method',['THIN','LAME']);add('coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']);add('thrustBasis','Pressure thrust',['included','excluded','not-applicable']);}
+    if(spec.host==='pipe'){for(const key of ['pressure','corrosionAllowance','Kn','Kb'])add(key,labels[key]);add('pressureMethod','Pressure stress method',['THIN','LAME']);add('coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']);add('thrustBasis','Pressure thrust',['included','excluded','not-applicable']);add('allowableS','Allowable S (MPa, optional)');add('allowableSps','Secondary limit SPS (MPa, blank uses calculator 3S rule)');add('bendingClass','WRC bending classification',['Q','PB']);const note=document.createElement('p');note.textContent='Optional screening only. Q = secondary bending; PB = primary bending. Leave S blank to calculate stresses without an allowables check.';inputs.append(note);}
   }
   family.addEventListener('change',rebuild);
-  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):NaN):el.value]));p.hostCatalogue=hostCatalogue();p.attachmentCatalogue=attachmentCatalogue();p.createRegions=p.createRegions==='yes';const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
+  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):['allowableS','allowableSps'].includes(el.name)?'':NaN):el.value]));p.hostCatalogue=hostCatalogue();p.attachmentCatalogue=attachmentCatalogue();p.createRegions=p.createRegions==='yes';const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
 }
