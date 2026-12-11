@@ -136,11 +136,25 @@ Production first commit 91c042ef29a3710078dae4343feee8c5ddb3692c. R5 CI487611673
 Local source-level actual Node v22.16.0: exact offset-coupling.js blob 1c2ca43b1bf1ede37c7f79cf208eb8b6c710133c and constants.js 7133e7516efaa3e2bc8044acd58765d6aa22a91d verified by git hash-object. 12 analytical DOF cases passed, independently derived coupled kinematics, displacement, virtual work and diagonal stiffness congruence. 6 critical and 2 general mutations killed: ignore support, full fixity instead of selected axes, wrong axis, admit restraint on coupled interface, nonzero prescribed displacement, unsupported DOF; wrong offset sign and lost legacy fixity. This is exact-source producer self-review, not full FE solve or IR. Actual native shell solve and new browser verification pending. Zero prescribed translations only; constrained joint node is outside current disjoint rigid-offset formulation (existing restriction), not an artificial editing/export gate. No arbitrary local frame/elastic restraint claim. Mapped support UI copies axes explicitly; provenance in UI message, durable source-linked support custody still needs extension. Existing full fixed remains unchanged. 
 IR same cold Stage1 and concept: verify original source and minimum five critical/two general, no candidate exposure. Stage2 owner-held updated with R6 and exact evidence. Independent review return not observed.
 
-# 10. Next five tasks — rolling roadmap
-1. M01-R6 closure: verify R6 actual 3-axis exchange, 4 template native builds and 14 physical references, 47 source rows, 20 integrated UI actions. Prefer actual new cross-app paths over separate importer.
-2. M02-R7: 7 geometry families, 12 mapped restraint cases, 12 signed transforms, 10 remaps; persist copied support source identity and validate boundary membership, no silent rotational fixity.
-3. M03-R7: run two new coupled FE cases plus 8 actual source-bound material/pressure/restraint transfers, 12 native meshes, 4 equilibria, 2 WRC frozen values. Use existing FE engine and native Gmsh; target changed pathways, no general solid solver claim.
-4. M04-R7: 2/5/10 attachment layouts, 12 distance/angle checks, 12 probe points, 10 comparisons and 3 CSV cases; use existing copy/measurement/map engine.
-5. M05-R7: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/retry cases, actual worker timing/memory. Optimize measurements, not speculation.
+# 10. R7 — support provenance and engineering workflow closure
 
-Status IN_PROGRESS. Draft PR66 unmerged; PR65 untouched. All five workstreams advanced or reconciled, not complete.
+Production head 56ff4f19a5ea4a01a91bfdaa6e57e11a81daedfa. R5 run48761167331 completed both checks and Chromium, actual application 156/156, cross-app all three axes passed. R6 run48763594956 lint/isolation/build/bundle pass; both Node and Chromium still running at last observation. R7 run48764434388 in progress; native diagnostics skipped, no R7 native execution claimed.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| M01-R7 | Modeller integration | INVESTIGATING | R5 completed exchange; actual R7 saved-model download/reopen comparison test added, no separate importer |
+| IMP-026 | M02 source-linked restraint custody | IMPLEMENTED | Persist body, source binding, revision, region, original loop, axes and intent; re-check current corroborated region on preparation, retain explicit user edits with warning |
+| IMP-027 | M03 material sensitivity | IMPLEMENTED | Existing coupled FE benchmark now additionally solves two doubled-E cases, compares half strain energy and unchanged stress/load, execution pending |
+| IMP-028 | M04 copy and CSV | IMPLEMENTED | Copy station uses actual host path length not drawing span; escape/model-change cancels pick; real CSV download test added |
+| IMP-029 | M05 concurrent comparison | IMPLEMENTED | Newer file selection supersedes earlier async read, avoids stale output or clearing latest input; actual browser verification pending |
+
+Producer executed exact committed support-source.js blob 38abd5e3758abe90812f264b0976db1b75c5ef4a with Node v22.16.0, local git hash-object match. Baseline persisted support x/z and remapped loop-old to loop-new with unique same region, no warning; stale/foreign/ambiguous cases retained explicit data and emitted advisory. Six critical mutants killed (foreign source, stale revision, changed axes, full-fixity substitution, foreign region, ambiguous loop); two general mutants killed (lost intent, lost remap history). Evidence https://drive.google.com/file/d/1honCss9CEpcBmD3cBGeywkMSn1MtrHOj/view ; checker https://drive.google.com/file/d/1hxaLqsYTN7iZDydT6cEhSrS0Nr1xAXkG/view ; exact source https://drive.google.com/file/d/1QFgFfDYY90SHkYEzTWpVYTj_p8_wsE82/view . Analytical source-level cases, not actual native remesh or full FE solve. Source binding retains original native source; remap current status requires current reviewed body and unique end-region corroboration. UI and solver integration not independently verified. No merge.
+
+# 11. Next five tasks — rolling roadmap
+1. M01-R8: reconcile latest CI and actual 3-axis exchange, 4 templates, 14 region references, 47 catalogue rows and 20 integrated UI actions; avoid another importer.
+2. M02-R8: execute 12 physical restraint cases over 7 supported families, 12 signed load transforms and 10 native remaps including copied support persistence, preserve partial translation and source identity.
+3. M03-R8: execute 4 new analytical coupled FE cases (2 translation-only, 2 doubled-E), 8 actual material/pressure/support transfers, 12 native meshes, 4 equilibria and 2 frozen WRC benchmarks. Target changed routes, no general solid solver claim.
+4. M04-R8: exercise 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons and 3 CSV cases; verify actual copy location and undo, reuse drawing/map.
+5. M05-R8: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/retry cases, actual latency and memory; measure before further optimization.
+
+Status IN_PROGRESS. All five advanced or reconciled; no complete task closure or independent reviewer claim. PR66 draft unmerged, PR65 unchanged.
