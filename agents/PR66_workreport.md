@@ -7,14 +7,14 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 684d0558eb4fef24ad764536e7fca5399d675bf8 (subsequent report-only commit) |
+| Latest production HEAD | 1ba74bba9bbe3c3988c8431e12032f0114597635 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
-| Engineering status | IN_PROGRESS; R15 app CI passed; new linked pair 0/3, R16 designer and source changes pending validation |
-| Exact next action | Inspect R16 CI48786821325 and native48786875403 source-audit rows, verify actual designer workflow |
+| Engineering status | IN_PROGRESS; R16 native diagnosis pending; R17 export custody and metadata copy implemented |
+| Exact next action | Reconcile R16 native48786875403, R16 CI48786821325 and R17 CI48787958132 |
 
 ## Handover in 60 seconds
-R14/R15 app CI430 PASS/12 KNOWN/1 EXTERNAL, Chromium161/161, 3 axes. Native R15 45 existing coupled variants and 3 linked independent pipe solves pass; new linked pair 0/3 density cases at zero native joint candidates before 12 solves. R16 adds exact worst wall witness/source audit (no tolerance change), shared physical coordinates, remesh observation custody, actual graphical copy and 12 probe tests. Local exact location module16/16 cases and8/8 mutants passed. R16 CI48786821325/native48786875403 pending. Highest risk: physical trimmed-pair correspondence cause unresolved. No merge; no independent return.
+R15 full app CI passed; new native linked pair0/3 before solve, R16 diagnostic pending. R17 WRC CSV distinguishes pending/unavailable/calculated and exact plan identity, model comparison canonicalizes once, remesh copies metadata not unchanged meshes. Exact local modules22/22 cases and10/10 mutants killed; isolated 5/25/100 analytical plate-array metadata-copy timing measured. R16/R17 actual browser, remesh and native linked-pair evidence pending. Highest risk remains physical trimmed-pair correspondence. No merge or independent return.
 
 # 1. Mission and engineering intent
 Single authoritative feature graph, linked geometry edits, explicit physical region and load intent, separate WRC and FE consumers, no global piping solver. Preserve existing kernel and empirical values. No mocks, hidden engineering defaults, or artificial application gates. Native meshing groups provide mappings, not solver acceptance.
@@ -28,10 +28,10 @@ Single authoritative feature graph, linked geometry edits, explicit physical reg
 | M02 engineering source ownership | P0 | IMPLEMENTED | 2 | pressure, material, restraint provenance; R10 packet digest 8/8 mutations; native remaps outstanding |
 | M03 WRC handoff and coupled shell | P0 | IN_PROGRESS | 2 | R15 45 existing variants and 3 independent linked solves; new linked pair 0/3, diagnosis pending |
 | M03 native solid pressure/support | P0 | VALIDATED | 2 | R11 12/12 actual meshes, 24/24 boundary records, no solid solver |
-| M04 professional tools | P1 | IN_PROGRESS | 2 | R14 12 actual graphical measurements passed; R16 actual 2/5/10 copy and 12 probe tests authored |
+| M04 professional tools | P1 | IN_PROGRESS | 2 | R14 12 graphical measurements; R16 copy/probes and R17 CSV/compare authored, browser pending |
 | M05 performance/recovery | P1 | IN_PROGRESS | 2 | 60 analytic edits, 15 warm OCCT edits measured; complex workload and recovery matrix outstanding |
 | R10 source identity falsifiers | P0 | VALIDATED | 2 | 6 critical + 2 general killed; exact committed blob |
-| Full CI | P0 | IN_PROGRESS | 2 | R14/R15 complete, R16 CI48786821325 running |
+| Full CI | P0 | IN_PROGRESS | 2 | R14/R15 complete, R16/R17 CI active |
 | Independent review | P0 | NOT_STARTED | 2 | Stage1/2 and concept prepared; no reviewer return |
 
 # 3. Engineering item register
@@ -291,11 +291,25 @@ Production 684d0558eb4fef24ad764536e7fca5399d675bf8, first batch 63bf542407c07ba
 
 Actual local Node v22.16.0 exact physical-shell-location.js blob a42282ed01d6dc5aab999e125e84e893924dd9b7 verified git hash-object. 16/16 explicit analytical input cases passed; six critical mutations killed (negative station, beyond end, unknown physical length, nonfinite coordinate, angular padding, drawn extent substituted), two general (angle wrapping, normalized station). Evidence https://drive.google.com/file/d/1h8X6p0aZmMlbfcN-6CW_AcGgCbbCgt5e/view ; checker https://drive.google.com/file/d/1BsPzkzGqjbZV-Df2c169LIJcTtIwhvhQ/view ; exact source https://drive.google.com/file/d/1fGV3E7Ilb3Vhr4M4hpSRdGc2BRNeCCHp/view . Pure source-level producer evidence, not actual copy/probe/remesh or FE verification. New browser assertions account for screen-pixel resolution using SVG transform, not an engineering tolerance. R16 CI48786821325 and native48786875403 observed running; label removed after launch to avoid duplicate native runs. Existing solver and acceptance tolerances unchanged. Ten distinct files changed across R16 two commits (7+5 with 2 overlapping); new test source, not actual completed journeys. No independent reviewer return. No merge.
 
-# 20. Next five tasks — rolling roadmap
-1. M01-R17: reconcile R16 full CI and 2/5/10 save/open/undo/redo journey, 14 semantic region inventory and 20 integrated actions; 4 templates/47 legacy catalogue rows/161 prior browsers already evidenced. Avoid duplicate importer.
-2. M02-R17: inspect new remesh source guard on actual native workspace, remaining7 remap receipts of target10, 7 geometry families/12 restraint cases/12 signed transforms. Prefer actual existing source association over additional metadata.
-3. M03-R17: inspect all 3 new linked pair source-audit rows with precise inner/outer worst-node distances, source binding and station traces; repair demonstrated cause and then execute 12 linked pressure cases plus 2 frozen WRC benchmarks. Do not loosen tolerances, repeat historical solves as new or add solver.
-4. M04-R17: verify new actual 2/5/10 layout and 12 probe targets, 10 compare/3 CSV downloads, copy/undo. Twelve graphical measurements already passed R14; finish practical workflows, no further feature expansion.
-5. M05-R17: reconcile 5/10 attachment wait/save timing, extend 25/100/500 complex-feature workloads, 24 journeys/5 recoveries with actual viewport and memory measurements; no speedup claims before data.
+# 20. R17 — export custody, metadata-only remesh proposals and comparison
 
-Status IN_PROGRESS. PR66 draft unmerged; PR65 unchanged. Stage1 and concept original cold source; Stage2 owner-held. No independent return.
+Production 1ba74bba9bbe3c3988c8431e12032f0114597635. R16 CI48786821325 and native48786875403 remain running at observation; new native linked-pair diagnostic not yet returned, so R15 failure remains unresolved (0/3 density cases, no new coupled solves). R16 native browser input and boundary intent steps succeeded as reported, detailed logs not yet reconciled. No redundant native matrix launched for R17. R14/R15 completed application 430 PASS/12 KNOWN/1 EXTERNAL and Chromium161/161, 3 producer axes, historical 45 existing coupled variants and three linked independent solves.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| IMP-051 | M01 saved-model comparison | IMPLEMENTED | canonicalize each document once per combined content/order comparison, retain existing diff contract; actual browser edit/undo/reopen comparison authored |
+| ISS-020 | M02 remesh proposal data ownership | IMPLEMENTED | copy mutable metadata only; unchanged mesh bundles retained by identity, replacement updates new entry, original boundary/joint/load records isolated. Assumes bundles immutable by existing workspace convention, not enforced deep freeze |
+| ISS-019 | M03 linked coupled pair | INVESTIGATING | R16 native detailed audit still running; no speculative tolerance/solver changes or new native run |
+| ISS-021 | M04 current WRC CSV | IMPLEMENTED | explicit pending/unavailable/calculated state, reason column, verify current model and screen/load/plan identity, finite governing result, calculation exceptions retained in screen store. Existing CSV formula neutralization preserved. New real download/edit/undo/reopen test authored |
+| IMP-052 | M05 remesh metadata-copy efficiency | VALIDATED (isolated) | actual Node measurement on explicit triangulated plate arrays, 5/25/100 bodies, 16k/80k/320k facets, five repetitions each. Full JSON-copy medians9.063/39.514/115.718ms vs metadata copy0.03049/0.05063/0.08085ms. Not native remesh, worker transfer, viewport performance or total memory benchmark |
+
+Actual Node v22.16.0 exact results-csv.js blob da439791d4d61fa43d3b10a1dc4c91c90aa7c556 and workspace-metadata-copy.js blob a9ed569d66b7a5f02a723ed213c3c3b316cda1fe verified with git hash-object. 22/22 local contract cases (16 CSV,6 copy), seven critical mutations killed: foreign document, foreign plan, unavailable plan, hidden failure, foreign entry, invalid result, aliased metadata; three general: lost pending status, unnecessary full mesh clone, lost spreadsheet neutralization. Explicit analytical test vectors, no mock calculator/solver/browser. Evidence https://drive.google.com/file/d/1-73qZpczg-V7F8TXrJLpvpLBfZFdBsZf/view ; checker https://drive.google.com/file/d/1zrhTvHUo_sfYCK0ebnFGhNL3dgUKV9DD/view ; exact CSV https://drive.google.com/file/d/1gBHhfdk-HVqhsMEf426hi59t372a-aDr/view ; exact copy https://drive.google.com/file/d/1IuScHKuYZw50F53ikDBph8tL56uvXyV0/view . R17 six production/test files changed, panel528 lines. Added eighth CSV column reason (previous seven headers/order retained); downstream consumers expecting fixed seven columns may need adjustment. Actual new browser journey and remesh integration pending, no separate per-workstream full falsifier closure. R17 CI48787958132 running, native skipped deliberately, R16 native remains active. No merge, no independent review return.
+
+# 21. Next five tasks — rolling roadmap
+1. M01-R18: reconcile R16 and R17 CI, 2/5/10 attachment save/open/undo/redo and 14 semantic regions/20 integrated actions, 4 templates and47 pinned legacy rows already evidenced. Finish existing workflows rather than new importers.
+2. M02-R18: verify actual native remesh observation custody and metadata-only proposal integration; remaining7 remap receipts of10, 7 families/12 restraints/12 signed transformations. Preserve current physical ownership.
+3. M03-R18: inspect all3 R16 linked pair source-audit rows; fix demonstrated correspondence cause then execute12 coupled cases/2 frozen WRC values, no relaxed tolerance or duplicate solver. Do not count existing historical FE variants as new linked proof.
+4. M04-R18: verify12 actual probe targets, 2/5/10 graphical copy, three CSV downloads and comparisons through edit/undo/reopen; close remaining comparisons against10 target. Twelve graphical measurements already verified.
+5. M05-R18: reconcile 5/10 attachment timing, 25/100/500-feature native workloads, 24 journeys/5 recovery cases and full viewport latency/total memory. Metadata-only copy measured in isolation; test real worker and view before claiming application speedup.
+
+Status IN_PROGRESS. Draft PR66 unmerged; PR65 unchanged. IR Stage1 and concept source-first; Stage2 owner-held. No independent return.
