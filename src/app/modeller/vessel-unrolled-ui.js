@@ -7,7 +7,7 @@ import {physicalPlotLocation} from './physical-shell-location.js';
 export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notice}){
   const slot=root.querySelector('#drawing-unrolled'),info=root.querySelector('#drawing-spacing'),snap=root.querySelector('#drawing-snap'),capture=root.querySelector('#drawing-snap-radius'),ca=root.querySelector('#drawing-spacing-ca'),showMap=root.querySelector('#drawing-map');
   let state=null,drag=null,currentMap=null,probePosition=null;slot.tabIndex=-1;
-  const probeLabel=document.createElement('label'),probeMode=document.createElement('input'),probeOutput=document.createElement('p');probeMode.type='checkbox';probeLabel.textContent='Probe estimated stress map';probeLabel.append(probeMode);probeOutput.setAttribute('role','status');probeOutput.dataset.role='modeller-stress-probe';slot.before(probeLabel);slot.after(probeOutput);
+  const probeLabel=document.createElement('label'),probeMode=document.createElement('input'),probeOutput=document.createElement('p');probeMode.type='checkbox';probeLabel.textContent='Probe estimated stress map';probeLabel.append(probeMode);probeOutput.setAttribute('role','status');probeOutput.dataset.role='modeller-stress-probe';probeOutput.style.minHeight='3em';slot.before(probeLabel);slot.after(probeOutput);
   function renderProbe(){
     for(const key of ['station','angle','value','state'])delete probeOutput.dataset[key];
     if(!probeMode.checked){probeOutput.textContent='';return;}
