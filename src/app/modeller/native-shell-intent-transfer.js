@@ -1,0 +1,21 @@
+/** Transfer only explicit engineering definitions to the existing native shell analysis editor.
+ * A physical-region pressure is not a uniform pressure or automatic end thrust. */
+export function linkedShellMaterial(snapshot,bodyId,review){
+  if(!review?.currentSource||review.currentRevision!==snapshot.revision||!review.results.some(r=>r.id===bodyId&&r.bound&&r.state==='audited'))throw Error('Current audited shell source required');
+  const matches=(snapshot.assignments??[]).filter(a=>a.target===bodyId);
+  if(matches.length!==1||!matches[0].materialId||!matches[0].properties)throw Error('Assign one explicit linked material to this body');
+  const a=matches[0],p=a.properties;
+  if(!Number.isFinite(p.elasticModulus)||p.elasticModulus<=0||!Number.isFinite(p.poissonRatio)||p.poissonRatio<=-1||p.poissonRatio>=.5||!p.grade?.trim()||!p.source?.trim())throw Error('Invalid referenced material properties');
+  return {materialLabel:p.grade+' | '+p.source+' | '+a.materialId,elasticModulus:p.elasticModulus,poissonRatio:p.poissonRatio,nominalThicknessMm:a.thicknessMm,materialId:a.materialId};
+}
+export function linkedShellPressure(snapshot,bodyId,regionId,observation){
+  const review=observation?.review;
+  if(!review?.currentSource||review.currentRevision!==snapshot.revision||!review.results.some(r=>r.id===bodyId&&r.bound&&r.state==='audited'))throw Error('Current audited shell source required');
+  const ownership=(snapshot.regionOwnership??[]).find(r=>r.id===regionId&&r.target===bodyId&&r.role==='inner'&&r.state==='mapped');
+  const region=observation.regions?.find(r=>r.id===regionId&&r.role==='inner'&&r.facetIds?.length);
+  const found=(snapshot.solverIntents??[]).filter(i=>i.regionId===regionId&&i.kind==='pressure-intent');
+  if(!ownership||!region||found.length!==1||found[0].mapping!=='mapped')throw Error('Choose one current inner pressure intent and corroborated shell region');
+  const p=found[0];
+  if(!Number.isFinite(p.pressureMPa)||p.pressureMPa<0||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Invalid pressure or thrust basis');
+  return {zone:{regionId,pressure:p.pressureMPa,sense:'ALONG_ELEMENT_NORMAL',wallSide:'inner'},intentId:p.id,thrustBasis:p.thrustBasis};
+}

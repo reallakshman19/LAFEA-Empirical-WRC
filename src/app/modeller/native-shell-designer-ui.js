@@ -1,5 +1,6 @@
 import {boundaryRoles,boundaryConditions,boundaryCandidates} from './boundary-intent.js';
 import {returnedMeshes,isShellReturn} from './mesh-return-format.js';
+import {linkedShellMaterial} from './native-shell-intent-transfer.js';
 const download=(name,value)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 const number=input=>input.value.trim()===''?null:Number(input.value);
 export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument}){
@@ -24,6 +25,8 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
  for(const value of boundaryRoles)role.add(new Option(value,value));
  for(const value of boundaryConditions)condition.add(new Option(value,value));
  loopSelect.addEventListener('change',updateSelected);
+ const materialButton=document.createElement('button');materialButton.type='button';materialButton.textContent='Use linked modeller material';q('mesh-designer-material').parentElement.after(materialButton);
+ materialButton.onclick=()=>{try{if(!receipt||source!==getDocument()||!isShellReturn(receipt.bundle))throw Error('Import current shell mesh');const m=linkedShellMaterial(getSnapshot(source),receipt.bundle.bodyId,receipt.review);stop();q('mesh-designer-material').value=m.materialLabel;q('mesh-designer-e').value=m.elasticModulus;q('mesh-designer-nu').value=m.poissonRatio;setStatus('Referenced material copied into explicit analysis inputs. Native wall thickness remains authoritative; verify temperature basis.');}catch(e){setStatus(e.message);}};
  const currentIntent=()=>({materialLabel:q('mesh-designer-material').value,elasticModulus:number(q('mesh-designer-e')),poissonRatio:number(q('mesh-designer-nu')),pressureSense:q('mesh-designer-pressure-sense').value,pressure:number(q('mesh-designer-pressure')),preconditioner:q('mesh-designer-preconditioner').value,boundaries:[...assignments.values()]});
  q('mesh-designer-assign').onclick=()=>{
   const l=selected();if(!l)return;

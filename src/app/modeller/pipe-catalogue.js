@@ -57,7 +57,7 @@ export function pipeCatalogueRow(nps,schedule){
 }
 export function mountPipeCatalogue(host,od,wall,caption){
   const label=document.createElement('label'),select=document.createElement('select');
-  label.textContent=caption+' (optional)';select.add(new Option('Custom dimensions',''));
+  label.textContent=caption+' (optional)';select.setAttribute('aria-label',caption+' (optional)');select.add(new Option('Custom dimensions',''));
   for(const [nps,schedule] of PIPE_ROWS)select.add(new Option('NPS '+nps+' / '+schedule,JSON.stringify([nps,schedule])));
   label.append(select);host.append(label);
   select.onchange=()=>{if(!select.value)return;const row=pipeCatalogueRow(...JSON.parse(select.value));od.value=String(row.odMm);wall.value=String(row.thicknessMm);};
