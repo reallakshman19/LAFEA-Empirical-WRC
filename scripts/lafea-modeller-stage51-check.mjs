@@ -71,3 +71,24 @@ assert.equal(solved.length,2);same(solved[0].appliedForce,[0,0,110+.2*(areaPolyg
 for(const r of solved){assert.ok(Number.isFinite(r.maximum.vonMises));assert.ok(Math.hypot(...r.forceResidual)<.5);assert.ok(Math.hypot(...r.momentResidual)<1);close(r.strainEnergy,r.externalWork,1e-5);}
 assert.equal(solved[0].pressureApplied,true);assert.equal(solved[1].pressureApplied,false);
 console.log('Stage51: explicit coupled shell case assembly, native pressure facets, end thrust and remesh intent');
+
+// Exact same canonical FE assembly and loads, change only outer support to all translations.
+const translationWorkspace=JSON.parse(JSON.stringify(ws));
+translationWorkspace.bodies[0].intent.boundaries.find(x=>x.loopId===ho).condition='translations';
+translationWorkspace.bodies[0].intent.boundaries.find(x=>x.loopId===ho).fixedTranslations=['x','y','z'];
+const translated=buildNativeShellAssembly(translationWorkspace,current,tol,obs);
+assert.equal(translated.fixedIds.length,0);
+assert.equal(translated.model.constraints.length,3*n);
+assert.ok(translated.model.constraints.every(c=>['UX','UY','UZ'].includes(c.dof)));
+const translatedSolved=solveOffsetShellCases(translated.model,translated.pairs,translated.fixedIds,translated.tolerance);
+assert.equal(translatedSolved.length,2);
+for(const [i,r] of translatedSolved.entries()){
+ assert.equal(r.reducedDofs,solved[i].reducedDofs+2*n);
+ same(r.appliedForce,solved[i].appliedForce);
+ assert.ok(Number.isFinite(r.maximum.vonMises));
+ assert.ok(Math.hypot(...r.forceResidual)<.5);
+ assert.ok(Math.hypot(...r.momentResidual)<1);
+ close(r.strainEnergy,r.externalWork,1e-5);
+}
+assert.equal(translatedSolved[0].pressureApplied,true);
+console.log('R6: coupled translation-only supports retained '+2*n+' free rotations; two signed equilibrium cases');

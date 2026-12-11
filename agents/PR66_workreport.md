@@ -121,11 +121,26 @@ Exact source-level Node v22.16.0 producer self-review: native-shell-intent-trans
 
 IR source-first original baseline and archived plan unchanged. Maintain same three documents, do not disclose Stage 2 to cold reviewer before recorded Stage 1 return. Owner minimum 5 critical +2 general. No review recipient/return evidenced. No merge.
 
-# 9. Next five tasks — rolling roadmap
-1. M01-R5: re-run actual 3-axis producer import/edit/reopen and signed FE packet exchange; 4 templates, 14 physical regions, 47 legacy rows, 20 UI journeys; reuse existing importer rather than create another.
-2. M02-R5: complete explicit linked material and restraint workflows over 7 families, 12 restraint cases, 12 transforms, 10 remaps. Distinguish partial translation restraints from full shell fixity; no silent rotational constraints.
-3. M03-R5: execute 8 actual source-bound material/pressure transfers across 4 host families, 12 meshes, 4 independent equilibria and 2 frozen WRC benchmarks; preserve thrust source basis and apply existing shell core, not invent solid solver. R3 actual 45 solved variants are historical evidence; target new R5 inputs rather than replay unchanged matrices.
-4. M04-R5: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons and 3 CSV export cases including literal spreadsheet text; reuse existing display/map and drawing.
-5. M05-R5: 25/100/500 nodes, 60 edits, 24 integrated journeys, 5 cancellation/recovery cases; use measured worker round trips and actual memory/timing, not speculative rewrite.
+# 9. R6 — exact translational support and existing coupled solver
 
-Status IN_PROGRESS. Five workstreams advanced, not closed. PR66 draft unmerged, PR65 unchanged.
+Production first commit 91c042ef29a3710078dae4343feee8c5ddb3692c. R5 CI48761167331 actual app 156/156; actual cross-app exchange 1/1 (all three producer axes). All axes exported four attachments and 96-node FE packet; axis force/moment vectors in runner logs, volume relative error below 6e-8. R5 Node checks still running at initial observation; no exact R6 full suite result yet. No external importer replacement. Existing R3 native 45/45 solved variants and R5 exchange are historical evidence, not R6 new support validation.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| ISS-006 | M01 external exchange | VALIDATED | R5 all three axes actual edit/undo/redo/reopen/export and signed FE packet |
+| IMP-022 | M02 translation restraint | IMPLEMENTED | separate translations condition, configurable global axes, explicit free; native loop match requires unique mapped start/end region |
+| IMP-023 | M03 coupled offset solver | IMPLEMENTED | zero prescribed individual DOFs eliminated exactly, support reactions restricted to actual constrained DOFs; full fixed remains five DOFs; two actual analytical coupled-shell solve cases authored in existing stage51 check |
+| IMP-024 | M04 copy placement | IMPLEMENTED | pick developed coordinates to existing copy form, confirm name/copy; does not automatically add geometry or copy loads |
+| IMP-025 | M05 parameter/recovery | IMPLEMENTED | single parameter lookup, actual worker cancel/retry timing browser journey authored |
+
+Local source-level actual Node v22.16.0: exact offset-coupling.js blob 1c2ca43b1bf1ede37c7f79cf208eb8b6c710133c and constants.js 7133e7516efaa3e2bc8044acd58765d6aa22a91d verified by git hash-object. 12 analytical DOF cases passed, independently derived coupled kinematics, displacement, virtual work and diagonal stiffness congruence. 6 critical and 2 general mutations killed: ignore support, full fixity instead of selected axes, wrong axis, admit restraint on coupled interface, nonzero prescribed displacement, unsupported DOF; wrong offset sign and lost legacy fixity. This is exact-source producer self-review, not full FE solve or IR. Actual native shell solve and new browser verification pending. Zero prescribed translations only; constrained joint node is outside current disjoint rigid-offset formulation (existing restriction), not an artificial editing/export gate. No arbitrary local frame/elastic restraint claim. Mapped support UI copies axes explicitly; provenance in UI message, durable source-linked support custody still needs extension. Existing full fixed remains unchanged. 
+IR same cold Stage1 and concept: verify original source and minimum five critical/two general, no candidate exposure. Stage2 owner-held updated with R6 and exact evidence. Independent review return not observed.
+
+# 10. Next five tasks — rolling roadmap
+1. M01-R6 closure: verify R6 actual 3-axis exchange, 4 template native builds and 14 physical references, 47 source rows, 20 integrated UI actions. Prefer actual new cross-app paths over separate importer.
+2. M02-R7: 7 geometry families, 12 mapped restraint cases, 12 signed transforms, 10 remaps; persist copied support source identity and validate boundary membership, no silent rotational fixity.
+3. M03-R7: run two new coupled FE cases plus 8 actual source-bound material/pressure/restraint transfers, 12 native meshes, 4 equilibria, 2 WRC frozen values. Use existing FE engine and native Gmsh; target changed pathways, no general solid solver claim.
+4. M04-R7: 2/5/10 attachment layouts, 12 distance/angle checks, 12 probe points, 10 comparisons and 3 CSV cases; use existing copy/measurement/map engine.
+5. M05-R7: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/retry cases, actual worker timing/memory. Optimize measurements, not speculation.
+
+Status IN_PROGRESS. Draft PR66 unmerged; PR65 untouched. All five workstreams advanced or reconciled, not complete.
