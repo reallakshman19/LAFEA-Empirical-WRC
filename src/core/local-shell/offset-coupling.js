@@ -2,7 +2,6 @@
  * Shared translation and spatial rotation are interface variables, not drilling stiffness.
  * q_full = T q_reduced. Supports are eliminated exactly; no penalty springs.
  */
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const axes=[[1,0,0],[0,1,0],[0,0,1]];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);

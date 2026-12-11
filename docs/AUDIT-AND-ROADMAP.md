@@ -1240,6 +1240,15 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
+its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
+OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
+shell FE of the welded pair, plus a native mesh hand-off with Gmsh outside the app. Reviewed before landing: no
+WRC, EMP1 or frozen data changes; the modeller's γ = 5 case gives the frozen oracle at all 8 points to 1e-9; the
+new joint's hand calculation re-derived; the main page's first-load JS 395.0 → 397.8 kB. Landing fixes: the CI
+trigger on the feature branch removed, the two bridge checks moved out of the WRC checks, three lint warnings
+fixed, records added. Still open: the native mesh CI steps cannot fail the build. Details: HANDOVER §3.3zl.
+
 **2026-12-10: handover after the core, and the low-effort agents' plan.** The agent handover is brought up to date
 (main at PR #57; 353 checks pass, 62 browser tests). The first six cards (K3, K4, K12, K13, K16, K18) were checked
 against the built core and corrected where they did not match it. They are now in a step-by-step plan with four

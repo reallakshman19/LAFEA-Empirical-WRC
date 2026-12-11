@@ -989,11 +989,45 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Checks:** `wrc-sketch-interact-check.mjs` (C3-AC2, C3-AC3), 9 falsifiers, all killed. C3-AC1: the sketch,
   undo, vessel and unrolled e2e pass with no edit to their spec files.
 
+### 3.3zl The local stress modeller (decision 23)
+
+- **Why:** the owner's task R05: a 3-D modeller for local stress at one attachment, with geometry ready to mesh
+  and to solve. Built in PR #59 (stages 1–51) and on `feat/ls01-stage52-common-trace` (stages 52–65), and landed
+  as one PR on the owner's go-ahead (2026-12-11). It is outside the modelling-tool spec (decision 22), which still
+  governs the shared SVG sketch.
+- **Files:** `modeller.html` (its own page, a third Vite entry; "Local modeller" in the app menu);
+  `src/app/modeller/*` (the feature graph, the OpenCascade worker through `replicad`, placement on shell surfaces,
+  welds, junction loads, the WRC and legacy-FE links, the shell FE of the welded pair, the mesh hand-off and the
+  native shell workspace); `tools/lafea-mesh/*` (Python and Gmsh 4.15.2, run outside the app);
+  `src/core/local-shell/offset-coupling.js` (new) and `recovery.js` (AGENT-HANDOVER §2, upstream code changed);
+  the stage-by-stage report `agents/PR59_workreport.md`.
+- **Links to the rest of the app:** a round radial attachment on a straight pipe becomes a WRC case, calculated by
+  the unchanged `calculateWrc537` or saved as a `.wrc.json` case. The legacy shell-FE request keeps the same
+  junction loads. Nothing in the modeller writes to the vessel file or changes an empirical number.
+- **Limits:** the patch shell FE joins the pair with an ideal rigid offset joint and takes mechanical loads only;
+  the native shell route also takes explicit wall-pressure zones. Both are labelled "mesh/domain convergence
+  pending"; there is no pass/fail or code acceptance anywhere in the modeller. Native meshing needs Gmsh outside
+  the browser.
+- **Checks:** `scripts/lafea-modeller-*-check.mjs` and `-falsifiers.mjs` (in `check:all`);
+  `lafea-offset-joint-check.mjs` (a hand calculation of the joint: reduced stiffness, solution, equilibrium and
+  work); `lafea-physical-shell-mechanics-check.mjs`; and two bridge checks moved out of the WRC checks when the
+  work landed: `lafea-modeller-wrc-bridge-check.mjs` (the γ = 5 oracle built in the modeller, 8 points to 1e-9)
+  and `lafea-modeller-legacy-fe-bridge-check.mjs`. Browser: `e2e/lafea-modeller*.spec.js` in the e2e job.
+- **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
+  their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
+  lint warnings fixed; these records added.
+- **Still open:** the CI steps for the native meshes are diagnostics. They install Gmsh, report, and cannot fail
+  the build (`continue-on-error`, `|| echo`), and they add about 13 minutes to the e2e job. Make them gates, or
+  move them to a separate manual workflow, once the native route is to be relied on.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
   - **checks job:** lint → `check:boundary` → `build` → `build:lafea` → `env -u GITHUB_ACTIONS npm run check:all`;
   - **e2e job:** the app specs on Chromium: wrc-calculator, lafea-example, lafea-plate, app-status, app-ui.
+    Since decision 23 it also runs the modeller specs, then the native mesh diagnostics (Gmsh in a venv, the
+    native mesh, shell and paired-route returns) as steps that report but cannot fail the job, and uploads their
+    evidence as the `native-solid-mesh-evidence` artifact. Time limit 60 minutes.
 - **`pages.yml`:** builds `dist/` and deploys on every push to `main`.
 - **Three non-obvious fixes. Do not undo them:**
   1. **`.gitattributes` `docs/emp1/*.md text eol=crlf`.** The EMP1 oracle checks hash these files, and the

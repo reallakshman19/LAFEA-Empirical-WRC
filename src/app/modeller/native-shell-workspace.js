@@ -31,7 +31,7 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  * Keep their identities and compare only engineering metadata on each view action. */
 export function workspaceStamp(workspace){
  const {bodies,...metadata}=workspace;
- return {bundles:bodies.map(b=>b.bundle),metadata:JSON.stringify({...metadata,bodies:bodies.map(({bundle,...entry})=>entry)})};
+ return {bundles:bodies.map(b=>b.bundle),metadata:JSON.stringify({...metadata,bodies:bodies.map(({bundle:_bundle,...entry})=>entry)})};
 }
 export function matchesWorkspaceStamp(workspace,stamp){
  if(!stamp||stamp.bundles.length!==workspace.bodies.length||workspace.bodies.some((b,i)=>b.bundle!==stamp.bundles[i]))return false;

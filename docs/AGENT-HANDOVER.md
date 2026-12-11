@@ -40,7 +40,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 - **Repo:** https://github.com/reallakshman19/LAFEA-Empirical-WRC (**public**)
 - **Live app:** https://reallakshman19.github.io/LAFEA-Empirical-WRC/ (deployed by `pages.yml` on every push to `main`)
-- **Stack:** Vite 7, vanilla JS ES modules, `base: './'`, **no runtime npm dependencies**. Node 22. Playwright for e2e.
+- **Stack:** Vite 7, vanilla JS ES modules, `base: './'`, **no runtime npm dependencies on the main page**. The separate modeller page (`modeller.html`, decision 23) bundles `replicad` 0.23.1 and `replicad-opencascadejs` 0.23.0 (OpenCascade as WebAssembly, about 11 MB, loaded by its worker only); see `docs/modelling-tool/THIRD-PARTY-KERNEL.md`. Node 22. Playwright for e2e.
 - **Upstream:** extracted from [reallakshman19/Advanced_Analysis](https://github.com/reallakshman19/Advanced_Analysis)
   at `11eca8e40` (490 modules under `src/core`, `src/workspace`, `src/lafea-app`).
 
@@ -51,6 +51,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | **Empirical / WRC** (default) | `src/app/wrc/wrc-panel.js` | The canvas: one cylindrical shell with up to 20 attachments (round nozzles and trunnions, rectangular lugs), drawn in side view, end section, unrolled view and 3-D. A WRC 537 calculation per attachment: up to 20 load cases, pads, pressure, Kn/Kb, code check. Loads can be in local WRC axes or global (CAESAR II) axes. Warnings on the layout, the method per attachment, an estimated stress map with a probe, a per-attachment report and a whole-vessel report. A shell-FE cross-check per attachment, on request, and (Phase 7) the same FE for every attachment and load case in one queued run, its stress field drawn on the unrolled shell next to the estimate, and its comparison as a chapter of the vessel and project reports. SI or US units. An "advanced" sub-tab with the inherited EMP.1 workflow. |
 | **LAFEA** | `src/app/lafea/lafea-view.js` | The worked cantilever example, and the plate form (plane stress, a rectangle with an optional central hole, convergence study, Kt). The inherited workbench, lazy-loaded. |
 | **Status & roadmap** | `src/app/status/status-panel.js` | Known issues, plans, roadmap and decisions, from `status-content.js`. |
+| **Local modeller** (own page, decision 23) | `modeller.html` → `src/app/modeller/panel.js` | A 3-D feature graph for one local attachment: native shell hosts (pipe, elbow, sphere and others), attachments placed on the surface, trimmed and welded, loads at the junction; OpenCascade solids in a worker; a WRC 537 link (round radial attachment on a straight pipe, to the unchanged calculator or a `.wrc.json` case); shell FE of the welded pair (ideal joint, convergence pending); the native mesh hand-off with Gmsh outside the app (`tools/lafea-mesh`). HANDOVER §3.3zl. |
 
 ---
 
@@ -101,6 +102,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `scripts/lafea-q8-distortion-diagnosis.mjs` | Phase 8.2: the diagnosis of the distorted-Q8 finding in the KNOWN thick-cylinder check (per level: probe value, error, parent coordinates, Gauss-point errors; a fifth level in memory). About 90 s. A diagnosis, not a check, so not in `check:all` (HANDOVER §3.3w). |
 | `scripts/lafea-plate-kt-study-check.mjs` | Phase 8.1 (PL-09): "Certify Kt", the study on the hole-edge peak; three plates' verdicts frozen. About 5 minutes. The per-level arc angle it uses is an optional field in the upstream study request (HANDOVER §3.3v). |
 | `e2e/wrc-*.spec.js`, `e2e/lafea-example|plate|workbench-ui.spec.js`, `e2e/app-*.spec.js` | This app's browser tests (all in CI's e2e job). |
+| `modeller.html`, `src/app/modeller/*`, `tools/lafea-mesh/*` | Decision 23: the local stress modeller (PR #59 and stages 52–65). Its checks are `scripts/lafea-modeller-*` (with falsifiers), `lafea-offset-joint-check.mjs`, `lafea-physical-shell-mechanics-check.mjs`, and the two bridges `lafea-modeller-wrc-bridge-check.mjs` and `lafea-modeller-legacy-fe-bridge-check.mjs`; its browser tests are `e2e/lafea-modeller*.spec.js` and `e2e/native-*.spec.js`. Stage-by-stage report: `agents/PR59_workreport.md`. HANDOVER §3.3zl. |
 
 **Upstream code changed here, with reasons recorded:**
 - `src/core/lafea-linear-solve/`: `pcg.js` (optional `preconditioner`, `refinement`, `stagnationLimit`; the default
@@ -109,6 +111,12 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 - `src/core/local-continuum/solver.js`: the direct fallback when PCG does not converge.
 - `src/core/lafea-meshing/constrained-delaunay*`: mesher speed fixes (PL-03 / 5.3).
 - `validation/bucket-01/12-cantilever-oracle.json`: L4 `solverMethod` only (PL-08 step 2).
+- `src/core/local-shell/offset-coupling.js` (new, decision 23): the modeller's ideal joint between two shell nodes
+  whose directors are not parallel (shared translation and spatial rotation, eliminated exactly; no penalty
+  springs). Hand-checked by `scripts/lafea-offset-joint-check.mjs`. Nothing else in the core calls it.
+- `src/core/local-shell/recovery.js` (decision 23): `recoverElement` is exported for the modeller's per-element
+  stresses, and a DOF identity is split at its last `:` so node ids that contain `:` (the modeller's namespaced
+  bodies) work. Existing node ids have no `:`, so their results are unchanged.
 
 ### 2.1 Solve paths (what runs when)
 

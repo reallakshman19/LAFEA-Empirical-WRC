@@ -227,5 +227,8 @@ const requestDoc = readFileSync(new URL('../docs/LUG-BENCHMARK-REQUEST.md', impo
 assert.ok(pl02.needs.includes('docs/LUG-BENCHMARK-REQUEST.md'), 'PL-02 must point at the request');
 const requestCases = JSON.parse(readFileSync(new URL('../validation/emp1/lug-benchmark-request/lug-benchmark-cases-v1.json', import.meta.url))).cases;
 for (const c of requestCases) assert.ok(requestDoc.includes(`| ${c.caseId}`) && pl02.items[0].includes(c.caseId), `PL-02 and the request must both list ${c.caseId}`);
+// Decision 23 (2026-12-11): the local stress modeller, on its own page.
+assert.equal(STATUS_TODAY.find((t) => t.area === 'Local stress modeller')?.state, 'PARTIAL', 'the modeller is listed as partial');
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-11: the local stress modeller \(decision 23\)/u.test(d)), 'decision 23 recorded');
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {recoverInterfaceResultants,recoverInterfaceStress} from '../src/app/modeller/native-shell-interface-results.js';
-import {nativeJointMeshSettings} from '../src/app/modeller/native-joint-mesh-settings.js';
+import '../src/app/modeller/native-joint-mesh-settings.js'; // module must load; its values are checked elsewhere
 import {buildShellMesherJob,shellMesherJobPacket,unpackShellReturns} from '../src/app/modeller/native-shell-mesher-job.js';
 const same=(a,b)=>a.forEach((x,i)=>assert.ok(Math.abs(x-b[i])<1e-10,x+' vs '+b[i]));
 const host={nodeId:'H',position:[0,0,0],rotationBasis1:[1,0,0],rotationBasis2:[0,1,0]};

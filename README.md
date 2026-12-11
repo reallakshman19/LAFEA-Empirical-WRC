@@ -414,7 +414,7 @@ The calculator is a thin wrapper over the EMP1 core
 ```powershell
 npm install
 npm run dev          # http://localhost:5173  (two-view app)
-npm run build        # -> dist/  (index.html + lafea.html)
+npm run build        # -> dist/  (index.html + modeller.html + lafea.html)
 ```
 
 `lafea.html` is the original single-view standalone LAFEA entry, kept so the
