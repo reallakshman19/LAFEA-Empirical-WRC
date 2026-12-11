@@ -10,6 +10,7 @@ import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.
 import {mountParameters} from './parameter-manager.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
 import {mountModelComparison} from './model-comparison.js';
+import {downloadResultsCsv} from './results-csv.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, transact } from './document.js';
@@ -304,7 +305,7 @@ function renderFeatureTree(){
     button.addEventListener('click',()=>select(feature.id));
     button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});
     const row=document.createElement('div'),mark=document.createElement('span'),failure=kernelFailures.get(feature.id)??analyticDiagnostics.get(feature.id);row.className='feature-row';row.dataset.featureRow=feature.id;row.dataset.state=failure?'failed':currentAnalytic.has(feature.id)?(plan.some(([id])=>id===feature.id)&&!currentExact.has(feature.id)?'waiting':'built'):'waiting';mark.textContent={failed:'✗ ',built:'✓ ',waiting:'… '}[row.dataset.state];mark.setAttribute('aria-hidden','true');button.prepend(mark);if(failure)button.title=failure+(staleBodies.has(feature.id)?' · last good body shown':'');row.append(button);
-    if(drawn.has(feature.id)){const eye=document.createElement('button');eye.type='button';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.setAttribute('aria-pressed',String(!hiddenBodies.has(feature.id)));eye.textContent=hiddenBodies.has(feature.id)?'○':'◉';eye.onclick=()=>{if(hiddenBodies.has(feature.id))hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);renderFeatureTree();};row.append(eye);}tree.append(row);
+    if(drawn.has(feature.id)){const eye=document.createElement('input');eye.type='checkbox';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.checked=!hiddenBodies.has(feature.id);eye.onchange=()=>{if(eye.checked)hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);};row.append(eye);}tree.append(row);
   }
   tree.scrollTop=scroll;
 }
@@ -378,6 +379,7 @@ const viewActions=document.createElement('div');viewActions.className='feature-v
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
 mountEngineeringTemplate(designerTools,{create:model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering template created');viewport?.fit();fitPending=true;}});
 mountModelComparison(designerTools,()=>history.current());
+const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.parentElement.insertBefore(resultsExport,summary);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
@@ -399,7 +401,7 @@ const draftEngine=createEvaluator(operations);
 function formFeature(){
   const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
-  return {id:idBox.value.trim(),op:opBox.value,params,inputs};
+  const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);return {id:idBox.value.trim(),op:opBox.value,params:{...prior?.params,...params},inputs};
 }
 function previewPropertyEdit(){
   const note=q('#draft-note');viewport?.showDraft([],displaySegments);note.textContent='';
@@ -461,9 +463,10 @@ q('#box-face-attach').addEventListener('click',()=>action(()=>{
   form.elements.namedItem('role').value=role;form.elements.namedItem('ref1').value=hostId;
   status.textContent='Associative box face '+role+'; choose source body and explicit offsets.';
 }));
+const cancelKernel=document.createElement('button');cancelKernel.type='button';cancelKernel.textContent='Cancel geometry computation';q('#retry-kernel').before(cancelKernel);cancelKernel.onclick=()=>{kernel.restart();meshPreparation.cancel('Canceled by user');meshHandoff.cancel();clashInspector?.invalidate();regionEvidence=null;kernelSignature=null;currentExact=new Map();staleBodies=new Map();renderRegions();renderConnections();renderBodies();renderFeatureTree();kernelStatus.dataset.state='idle';kernelStatus.textContent='Geometry canceled; model remains editable. Retry exact geometry to rebuild.';};
 q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
 for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
-showInputs.addEventListener('change',()=>renderBodies());
+showInputs.addEventListener('change',()=>{renderBodies();renderFeatureTree();});
 segments.addEventListener('change',()=>action(()=>{
   if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }
   displaySegments=Number(segments.value);

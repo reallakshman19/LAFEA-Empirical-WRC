@@ -1,6 +1,7 @@
 import {buildAssembly} from './assembly-recipes.js';
 import {createDocument,createEvaluator} from './document.js';
 import {operations} from './analytic-operations.js';
+import {mountPipeCatalogue,pipeCatalogueRow} from './pipe-catalogue.js';
 
 export const TEMPLATE_FAMILIES=Object.freeze({
   'nozzle-on-pipe':{host:'pipe',recipe:'cylinder-nozzle',nozzle:true},
@@ -18,6 +19,8 @@ export function engineeringTemplate(family,p){
   const host=spec.host,section=host+'-section',path=host+'-path';
   const hostFeatures=host==='sphere'?[feature(host,'sphere-shell',{outerRadius:hostRadius,thickness})]:
     [feature(section,'annulus',{outerRadius:hostRadius,thickness}),feature(path,host==='pipe'?'line-path':'arc-path',host==='pipe'?{length:positive('hostLength')}:{radius:positive('bendRadius'),angle:positive('bendAngle')}),feature(host,'sweep-annulus',{},[section,path])];
+  const hostCatalog=p.hostCatalogue?pipeCatalogueRow(p.hostCatalogue.nps,p.hostCatalogue.schedule):null;
+  if(hostCatalog&&host!=='sphere'&&hostCatalog.odMm===p.hostOD&&hostCatalog.thicknessMm===p.hostWall)hostFeatures[0].params.catalogueSource=hostCatalog;
   const evaluated=createEvaluator(operations).evaluate(createDocument(hostFeatures,0));
   if(evaluated.diagnostics.size)throw Error([...evaluated.diagnostics.values()].join('; '));
   const offset=number('overlap');if(offset<=0)throw Error('Enter positive overlap into the host');
@@ -25,6 +28,8 @@ export function engineeringTemplate(family,p){
   const construction=spec.nozzle?'hollow':p.construction;
   if(!['solid','hollow'].includes(construction))throw Error('Choose construction');
   const recipe=buildAssembly({kind:spec.recipe,host,prefix,station:number('station'),azimuth:host==='elbow'?0:number('azimuth'),offset:-offset,inclination:0,roll:0,radius,length:positive('projection')+offset,section:construction,...(construction==='hollow'?{thickness:positive('attachmentWall')}:{}),pad:'no'},hostFeatures,evaluated.values);
+  const attachmentCatalog=p.attachmentCatalogue?pipeCatalogueRow(p.attachmentCatalogue.nps,p.attachmentCatalogue.schedule):null;
+  if(attachmentCatalog&&construction==='hollow'&&attachmentCatalog.odMm===p.attachmentOD&&attachmentCatalog.thicknessMm===p.attachmentWall){const section=recipe.features.find(f=>f.op==='annulus');if(section)section.params.catalogueSource=attachmentCatalog;}
   if(!['fillet','groove'].includes(p.weldType))throw Error('Choose weld type');
   const weld=prefix+'-weld',load=prefix+'-load';
   const loads=Object.fromEntries(['Fx','Fy','Fz','Mx','My','Mz'].map(k=>[k,number(k)]));
@@ -43,7 +48,9 @@ export function mountEngineeringTemplate(host,{create}){
   summary.textContent='New model from engineering template';family.setAttribute('aria-label','Engineering template');family.add(new Option('Select template',''));
   for(const key of Object.keys(TEMPLATE_FAMILIES))family.add(new Option(key.replaceAll('-',' '),key));
   button.type='button';button.textContent='Create template model';status.setAttribute('role','status');details.append(summary,family,inputs,button,status);host.prepend(details);
+  let hostCatalogue=()=>null,attachmentCatalogue=()=>null;
   function rebuild(){
+    hostCatalogue=()=>null;attachmentCatalogue=()=>null;
     inputs.replaceChildren();const spec=TEMPLATE_FAMILIES[family.value];if(!spec)return;
     const add=(key,label,choices)=>{const row=document.createElement('label'),el=document.createElement(choices?'select':'input');row.textContent=label;el.name=key;if(choices){el.add(new Option('Select',''));for(const choice of choices)el.add(new Option(choice,choice));}else{el.type=key==='prefix'?'text':'number';if(el.type==='number')el.step='any';}row.append(el);inputs.append(row);};
     add('prefix','Attachment name');
@@ -51,9 +58,11 @@ export function mountEngineeringTemplate(host,{create}){
     if(spec.host==='elbow'){const note=document.createElement('p');note.textContent='Extrados placement (0 degrees)';inputs.append(note);}
     if(!spec.nozzle)add('construction','Construction',['solid','hollow']);
     for(const key of keys)add(key,labels[key]);
+    if(spec.host!=='sphere')hostCatalogue=mountPipeCatalogue(inputs,inputs.querySelector('[name=hostOD]'),inputs.querySelector('[name=hostWall]'),'Host NPS / schedule');
+    attachmentCatalogue=mountPipeCatalogue(inputs,inputs.querySelector('[name=attachmentOD]'),inputs.querySelector('[name=attachmentWall]'),'Hollow attachment NPS / schedule');
     add('weldType','Weld type',['fillet','groove']);
     if(spec.host==='pipe'){for(const key of ['pressure','corrosionAllowance','Kn','Kb'])add(key,labels[key]);add('pressureMethod','Pressure stress method',['THIN','LAME']);add('coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']);add('thrustBasis','Pressure thrust',['included','excluded','not-applicable']);}
   }
   family.addEventListener('change',rebuild);
-  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):NaN):el.value]));const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
+  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):NaN):el.value]));p.hostCatalogue=hostCatalogue();p.attachmentCatalogue=attachmentCatalogue();const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
 }

@@ -11,6 +11,7 @@ import gmsh
 from native_trim_witness import native_region_witness
 from region_mesh_sizing import apply_region_sizing
 from solver_intent_groups import map_solver_intents
+from solid_boundary_loads import boundary_conditions
 
 
 def load_step(text, path):
@@ -166,7 +167,8 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, loca
     return {"bodyId": body["id"], "meshSizeMm": size, "referenceVolumeMm3": reference,
             "importedVolumeMm3": volume, "nodes": nodes, "tetrahedra": tets,
             "boundaryTriangles": [row for rows in boundary.values() for row in rows],
-            "regions": mappings, "localSizing": sizing_records, "solverIntentGroups": intent_groups}
+            "regions": mappings, "localSizing": sizing_records, "solverIntentGroups": intent_groups,
+            "boundaryConditions": boundary_conditions(nodes, tets, mappings, intent_groups)}
 
 
 def main():

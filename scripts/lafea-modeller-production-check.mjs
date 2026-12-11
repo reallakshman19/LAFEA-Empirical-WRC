@@ -7,6 +7,9 @@ import {supportIntent,pressureIntent,solverIntents} from '../src/app/modeller/so
 import {leaveModellerCase,takeModellerCase} from '../src/app/project/modeller-handoff.js';
 import {compareModels} from '../src/app/modeller/model-comparison.js';
 import {meshSizeSuggestion} from '../src/app/modeller/mesh-size-advisory.js';
+import {PIPE_ROWS,pipeCatalogueRow} from '../src/app/modeller/pipe-catalogue.js';
+import {materialDefinition,materialAssignment,resolvedMaterialSettings} from '../src/app/modeller/material-reference.js';
+import {resultsCsv} from '../src/app/modeller/results-csv.js';
 
 const base={hostOD:220,hostWall:20,hostLength:300,bendRadius:330,bendAngle:90,attachmentOD:60,attachmentWall:5,projection:75,overlap:25,station:.5,azimuth:0,prefix:'n',construction:'hollow',weldType:'groove',weldSize:5,tolerance:.001,Fx:500,Fy:-400,Fz:3000,Mx:-150000,My:-250000,Mz:-80000,pressure:1,corrosionAllowance:0,pressureMethod:'THIN',coordinate:'LINEAR_GAMMA',thrustBasis:'excluded',Kn:1,Kb:1};
 for(const family of ['nozzle-on-pipe','trunnion-on-pipe','trunnion-on-elbow','nozzle-on-sphere']){
@@ -43,3 +46,9 @@ for(const n of [25,100,500]){
   console.log(n+' analytic nodes: '+(elapsed/20).toFixed(3)+' ms mean evaluation; native BRep not measured');
 }
 console.log('Production checks passed');
+
+assert.equal(PIPE_ROWS.length,47);for(const [nps,schedule,od,wall] of PIPE_ROWS){const r=pipeCatalogueRow(nps,schedule);assert.equal(r.odMm,od);assert.equal(r.thicknessMm,wall);assert.ok(wall>0&&2*wall<od);}
+assert.throws(()=>pipeCatalogueRow(2,'nonexistent'));
+const mat=materialDefinition({grade:'User specified',source:'Engineering input',elasticModulus:200000,poissonRatio:.3,density:7850},[]);
+const assignment=materialAssignment({thickness:10},[{kind:'sphere-shell'},mat]);assert.equal(assignment.properties.elasticModulus,200000);assert.equal(resolvedMaterialSettings({hostE:210000,hostNu:.29},[{part:'host',properties:mat}]).settings.hostE,200000);assert.equal(resolvedMaterialSettings({hostE:210000},[{part:'host',properties:mat},{part:'host',properties:mat}]).settings.hostE,210000);assert.throws(()=>materialDefinition({...mat,density:0},[]));
+assert.throws(()=>resultsCsv(model,{source:history.current(),entries:new Map()}));assert.ok(resultsCsv(model,{source:model,entries:new Map()}).includes('stress intensity (MPa)'));
