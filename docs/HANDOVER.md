@@ -1013,6 +1013,11 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   work); `lafea-physical-shell-mechanics-check.mjs`; and two bridge checks moved out of the WRC checks when the
   work landed: `lafea-modeller-wrc-bridge-check.mjs` (the γ = 5 oracle built in the modeller, 8 points to 1e-9)
   and `lafea-modeller-legacy-fe-bridge-check.mjs`. Browser: `e2e/lafea-modeller*.spec.js` in the e2e job.
+- **Samples (2026-12-11):** two icons at the left of the modeller toolbar load a sample model (replacing the
+  current one, as Open model does): a solid trunnion on a pipe, and a nozzle through a pipe wall built by the
+  cylinder-nozzle recipe. Both end in a WRC 537 screen. `src/app/modeller/samples.js`;
+  `scripts/lafea-modeller-samples-check.mjs` (clean evaluation, round trip, governing WRC stress frozen);
+  `e2e/lafea-modeller-samples.spec.js`.
 - **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
   their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
   lint warnings fixed; these records added.
