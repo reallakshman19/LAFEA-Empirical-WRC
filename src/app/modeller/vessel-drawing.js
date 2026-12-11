@@ -86,7 +86,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
     }
     message.textContent=l.unresolved?l.warnings.join(' ')+' Use attachment ownership to resolve.':l.placement.params.inclination!==0||l.rectangle&&!alignedFootprint(l.rectangle,l.placement.params)?'Nominal local footprint only; actual inclined/rotated intersection is in 3D. Spacing and map excluded.':'Parametric nominal footprint; consult the exact 3D geometry for physical intersection.';
   }
-  host.onchange=()=>{hostId=host.value;active=null;const l=assemblyLinks(getDoc().features).find(l=>l.host.id===hostId);if(l)select(l.trim.id);else refresh();};
+  host.onchange=()=>{hostId=host.value;active=null;const l=assemblyLinks(getDoc().features).find(l=>l.host.id===hostId);if(l)select(l.world?.id??l.trim.id);else refresh();};
   units.onchange=refresh;
   return {refresh,refreshResults:unrolled.refreshResults};
 }
