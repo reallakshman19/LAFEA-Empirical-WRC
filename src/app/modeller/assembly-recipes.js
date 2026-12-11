@@ -1,3 +1,4 @@
+import {hostCutTip} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
@@ -56,6 +57,16 @@ export function buildAssembly(spec,features,values){
     const positioned=add('pad-position','place-on-surface',placement,[ring,spec.host]);
     pad=add('reinforcement','curved-pad',{bandThickness:p.bandThickness},[positioned,spec.host]);
   }else if(spec.pad&&spec.pad!=='no')throw Error('Choose reinforcement intent');
-  if(bore){const tool=add('bore-position','place-on-surface',placement,[bore,spec.host]);opened=add('opened-host','subtract',{},[spec.host,tool]);}
+  let borePlacement=null;
+  if(bore){
+    borePlacement=add('bore-position','place-on-surface',placement,[bore,spec.host]);
+    const previous=hostCutTip(features,spec.host);
+    opened=add('opened-host','subtract',{},[previous,borePlacement]);
+    if(previous!==spec.host)for(const f of features){
+      if(f.op==='weld-interface'&&f.params.intent==='penetrating'&&f.inputs[1]===previous)created.push({...f,inputs:[f.inputs[0],opened]});
+      if(f.op==='bore-inspection'&&f.inputs[0]===previous)created.push({...f,inputs:[opened,f.inputs[1]]});
+    }
+  }
+  created.find(f=>f.id===attachment).params={assemblyLinks:{bore:borePlacement,pad}};
   return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
 }

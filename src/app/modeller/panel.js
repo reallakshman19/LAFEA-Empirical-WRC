@@ -1,3 +1,5 @@
+import {linkedFeatureChanges} from './assembly-links.js';
+import {mountVesselDrawing} from './vessel-drawing.js';
 import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
@@ -46,6 +48,7 @@ function checkpoint(){
   catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
 }
 let selection = null, selectedFace=null;
+let vesselDrawing;
 const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
 const edgeBox=q('#native-edge'),edgeInfo=q('#native-edge-info'),edgeMode=q('#pick-native-edges'),edgeTolerance=q('#edge-pick-tolerance');
 let edgePick=null;
@@ -227,7 +230,7 @@ function select(id,pick=null) {
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
   viewport?.select(selection,selectedFace);
-  showEdges(true);renderRelations();
+  showEdges(true);renderRelations();vesselDrawing?.refresh();
 }
 let screenEpoch=0;
 /** A WRC screen whose geometry failed to build says so: its numbers come from the entered sizes only. */
@@ -348,6 +351,7 @@ function update(message = '') {
   select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
+vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');}});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
@@ -371,7 +375,7 @@ form.addEventListener('submit',event=>{
     if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
     const params = Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
     const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
-    history.apply([{type:'put',feature:{id,op:opBox.value,params,inputs}}]);
+    history.apply(linkedFeatureChanges(history.current(),{id,op:opBox.value,params,inputs}));
     selection = id;
     checkpoint();update('Feature saved');
   });
