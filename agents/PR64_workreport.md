@@ -7,9 +7,9 @@
 | PR | 64 (draft, stacked on PR63, no merge) |
 | Branch | work/m01-m03-parametric-modeller |
 | Base | df1bd90abe09d80dc899b436c718824f0969ecb9 |
-| Prior implementation HEAD | 385da87e6ce1caf9b960b62000b4da59d927c5fd |
+| Prior implementation HEAD | 477f1bc110ad54e1f4695ab1a72ba76e55ca3adf |
 | Stage | 2 — draft implementation |
-| Engineering status | R2 implementation; prior lint/isolation/build/bundle passed; Node/browser pending |
+| Engineering status | R2 implemented; prior 131/132 browser and 412/413 Node checks; final candidate pending |
 | Exact next action | Inspect CI, run native OCCT five-nozzle benchmark and browser drawing journeys; correct any failures |
 Handover in 60 seconds: common feature writer, explicit recipe links and chained cuts are implemented. Drawing reuses existing WRC scene and sketch editor. Highest remaining risk: legacy ambiguous links and exact OCCT cut behavior at the native wall seam. No claim of geometry or browser acceptance.
 ## 1. Mission and engineering intent
@@ -17,9 +17,9 @@ One authoritative feature document. Preserve native OCCT and WRC numerics. No in
 ## 2. Mission status
 | Work | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
-| M01 linked dimensions | P0 | IMPLEMENTED | 2 | common transaction writer, tests authored |
-| M02 chained host | P0 | IN_PROGRESS | 2 | chain and middle deletion implemented; native geometry validation pending |
-| M03 integrated drawing | P0 | IN_PROGRESS | 2 | two SVG projections and common edit service; browser validation, preview and resizable workspace pending |
+| M01 linked dimensions | P0 | IMPLEMENTED | 2 | prior baseline check passed; R2 ownership/copy pending |
+| M02 chained host | P0 | IMPLEMENTED | 2 | prior 3/3 native volume matrices passed; R2 seam and bore inspection pending |
+| M03 integrated drawing | P0 | IMPLEMENTED | 2 | prior 3/3 browser configurations passed; R2 draft/copy/layout tests pending |
 ## 3. Engineering item register
 ISS-001 stable recipe links; legacy fallback uses existing weld/inspection and names. ISS-002 atomic updates. ISS-003 middle-cut deletion and shared operands. ISS-004 chained physical host. RISK-001 exact kernel seam. RISK-002 mixed host ownership. RISK-003 CI and browser unavailable locally. DEC-001 stack on exact PR63 rather than modifying its branch. DEC-002 use existing sketch controls. 
 ## Concept note
@@ -36,3 +36,7 @@ M01-R2 explicit ownership correction, conflict isolation, reverse bore dimension
 
 ## R2 CI reconciliation and regression correction
 Prior head 385da87e: actual Chromium 131 passed / 1 failed; all six newly introduced linked drawing/native cumulative geometry tests passed, including three independent five-nozzle volume matrices. Existing native connection witnesses failed at duplicate nozzle0-check. Root cause: recipe included rewrites of existing inspections in its creation-only features array. Restore append-only contract via separate updates; production controller applies both atomically. Explicit known legacy cut consolidation and new live draft/copy/mode browser journeys added. R2 exact native and mutation execution remains pending. No expected test values changed.
+
+ISS-010: append-only recipe contract regression corrected; prior browser 131/132 and Node 412/413 (12 known exclusions). ISS-011: previous mutation suite failed; added assertions on returned cut operands before applying the graph, so missing dependencies or invalid branches are reported as assertion failures rather than incidental runtime crashes. No frozen expected value changed. Latest candidate must be measured independently.
+## Next three packages (reconciled)
+M04-R: reuse unrolled layout and snapping; atomic combined station/angle edits, 12 drag/keyboard/cancel cases. M05-R: reuse spacing and WRC stress-map functions with real revision-bound result batches, six spacing cases and six stale-result cases. M06-R: rectangular attachment local axes and exact footprints plus inclined representation, 12 geometries and six UI journeys. Continue correcting actual R2 CI failures within the same PR before or alongside these changes. No merge.

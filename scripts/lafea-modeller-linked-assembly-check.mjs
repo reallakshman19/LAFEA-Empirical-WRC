@@ -8,6 +8,7 @@ const engine=createEvaluator(operations);
 const history=createHistory(createDocument(host,0),20);
 for(let i=0;i<5;i++){
   const r=buildAssembly({kind:'cylinder-nozzle',host:'h',prefix:'N'+i,station:i/5,azimuth:i*90,offset:-15,inclination:0,roll:0,radius:30,length:70,thickness:5,pad:'yes',padOuterRadius:45,padThickness:8},history.current().features,engine.evaluate(history.current()).values);
+  assert.deepEqual(r.features.find(f=>f.id==='N'+i+'-opened-host').inputs,[i===0?'h':'N'+(i-1)+'-opened-host','N'+i+'-bore-position']);
   history.apply(r.features.map(feature=>({type:'put',feature})));
 }
 const get=id=>history.current().features.find(f=>f.id===id);
@@ -30,7 +31,9 @@ assert.equal(assemblyLinks(JSON.parse(JSON.stringify(history.current())).feature
 console.log('Linked assembly checks: five-nozzle chain, radius and wall, independent peers, composite placement, undo/redo, length and JSON identity.');
 
 const before=history.current().features;
-history.apply(removeAssemblyChanges(history.current(),'N2-attachment'));
+const removal=removeAssemblyChanges(history.current(),'N2-attachment');
+assert.deepEqual(removal.find(c=>c.type==='put'&&c.feature.id==='N3-opened-host')?.feature.inputs,['N1-opened-host','N3-bore-position']);
+history.apply(removal);
 assert.equal(get('N2-attachment'),undefined);
 assert.equal(get('N2-bore-tool'),undefined);
 assert.equal(get('N2-opened-host'),undefined);
