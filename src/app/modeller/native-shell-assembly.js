@@ -8,6 +8,7 @@ import {bodyNodeId,nativeLoopPairs} from './native-shell-joints.js';
 import {nativeJointStationAuthority} from './native-shell-initial-joint.js';
 import {explicitPressureZones,endThrust} from './native-shell-pressure.js';
 import {pressureSourceEvidence} from './native-shell-intent-transfer.js';
+import {pressureRegionCoverage} from './pressure-region-coverage.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS} from '../../core/local-shell/constants.js';
 import {qualificationProfile} from '../lafea/nozzle-shell.js';
@@ -85,6 +86,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     records.loadCases[0].pressureLoads=transferred.remaining;
     records.loadCases[0].nodalLoads.push(...transferred.nodalLoads);
     records.evidence.wallPressureEvidence=transferred.evidence;
+    const coverage=pressureRegionCoverage(zones,current.regions,transferred.evidence,tolerances.areaRelativeTolerance,body);
+    records.evidence.pressureRegionCoverage=coverage.rows;records.evidence.warnings.push(...coverage.warnings);
    }
    const thrusts=[];
    for(const [k,t] of (override.endThrusts??[]).entries()){

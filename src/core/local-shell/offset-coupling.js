@@ -8,7 +8,7 @@ const axes=[[1,0,0],[0,1,0],[0,0,1]];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 export function buildOffsetTransform(nodes,pairs,fixedIds,tolerance,constraints=[]){
   const byId=new Map(nodes.map((n,i)=>[n.nodeId,{n,i}]));
-  if(byId.size!==nodes.length||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Invalid coupling source');
+  if(byId.size!==nodes.length||(pairs.length>0&&(!Number.isFinite(tolerance)||tolerance<=0)))throw Error('Invalid coupling source');
   const fixed=new Set(fixedIds),used=new Set(),rows=Array.from({length:5*nodes.length},()=>[]);
   if([...fixed].some(id=>!byId.has(id)))throw Error('Unknown support node');
   const prescribed=new Map();

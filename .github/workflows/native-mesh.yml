@@ -85,6 +85,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_midwall_mesh.py reports/native-midwall-input.json --output reports/native-midwall --sizes 16 12 8 --area-relative-tolerance 0.03
+      - name: Source-linked native shell engineering solve (three densities)
+        if: always()
+        continue-on-error: true
+        run: |
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_midwall_mesh.py reports/native-linked-shell-input.json --output reports/native-linked-shell --sizes 8 6 4 --area-relative-tolerance 0.03
+          node scripts/lafea-native-linked-shell-check.mjs reports/native-linked-shell-input.json reports/native-linked-shell
       - name: Native shell return workflow (90 actual external shell mesh files)
         if: always()
         continue-on-error: true
@@ -117,6 +123,8 @@ jobs:
             reports/native-intent-mesh/
             reports/native-conformal/
             reports/native-midwall-input.json
+            reports/native-linked-shell-input.json
+            reports/native-linked-shell/
             reports/native-paired-input/
             reports/native-midwall/
             reports/native-handoff-receipts/
