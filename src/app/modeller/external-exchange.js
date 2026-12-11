@@ -68,8 +68,8 @@ export function patchImportedFrameLinks(doc,prior,feature,patch){
   }
 }
 export function exchangeReport(doc){
-  const sourceRecords=doc.features.filter(f=>f.params.dxFSource).map(f=>({...f.params.dxFSource,feature:f.id}));
-  const warnings=[...new Set(doc.features.flatMap(f=>Array.isArray(f.params.dxFExportWarnings)?f.params.dxFExportWarnings.map(String):[]))];
+  const sourceRecords=doc.features.filter(f=>f.params?.dxFSource).map(f=>({...f.params.dxFSource,feature:f.id}));
+  const warnings=[...new Set(doc.features.flatMap(f=>Array.isArray(f.params?.dxFExportWarnings)?f.params.dxFExportWarnings.map(String):[]))];
   const links=importedNozzleLinks(doc.features);
   for(const l of links){if(!l.consistent)warnings.push(l.source.componentId+': imported neck and bore dimensions or frames disagree.');if(!l.worldConsistent)warnings.push(l.source.componentId+': imported host and nozzle world frames disagree or host frame is unresolved.');}
   const linked=new Set(links.flatMap(l=>[l.section.id,l.world.id]));

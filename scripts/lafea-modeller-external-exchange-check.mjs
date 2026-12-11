@@ -1,3 +1,4 @@
+import {assemblyDrafts} from '../src/app/modeller/assembly-preview.js';
 import {buildAssembly} from '../src/app/modeller/assembly-recipes.js';
 import {worldJunctionFrame} from '../src/app/modeller/external-exchange.js';
 import {surfaceFrame} from '../src/app/modeller/surface-frame.js';
@@ -54,7 +55,11 @@ for(const [i,axesValue] of axes.entries()){
  const radial=transform(local.normal).map(x=>x*100),mapped=mapLocalLoad({frame:'global',force:radial,moment:[0,0,0],offset:[0,0,0]},worldFrame,'pipe',0);
  assert.ok(Math.abs(mapped.hostLocal.Fz-100)<1e-9);
  assert.equal(assemblyLinks(afterAdd.features).find(x=>x.trim.id==='Added-attachment').world.id,recipe.world);
- const evaluated=engine.evaluate(history.current());assert.deepEqual([...evaluated.diagnostics],[]);
+ const evaluated=engine.evaluate(history.current());
+ const previews=assemblyDrafts(afterAdd,evaluated.values,['Added-section']);
+ assert.equal(previews.length,1);assert.deepEqual(previews[0].frame.origin,worldFrame.origin);
+ const hostDraft=assemblyDrafts(afterAdd,evaluated.values,['shell:S:world']);
+ assert.deepEqual(hostDraft.find(x=>x.id===host).frame.origin,[125,200,300]);assert.deepEqual([...evaluated.diagnostics],[]);
  const envelope=engineeringSnapshot(history.current(),evaluated.values);
  assert.equal(envelope.externalSource.nozzles.length,4);
  const reopened=openExchange(JSON.stringify(envelope));assert.deepEqual(reopened,history.current());assert.deepEqual(openExchange(JSON.stringify(reopened)),reopened);
