@@ -22,3 +22,12 @@ This pass qualifies the tested radial nozzle on a straight cylindrical host only
 Use `npm run check:wrc` and `npx playwright test e2e/lafea-modeller-wrc-authoring.spec.js`. Set `PLAYWRIGHT_BROWSER_CHANNEL=chrome` for installed desktop Chrome. Local evidence includes separate before/after WRC, browser, and build logs.
 
 Final Windows Chrome candidate: 31/31 core and authoring checks, 11/11 drawing and layout checks. Focused ESLint and production build passed. Direct WRC before/after text logs have identical SHA-256: F5A64F7C705892E279608F27BC620AC2A464FCB2FB6D9F5AE73BD28E64ADEB81.
+
+
+## Second fresh model: 37° azimuth and 0.08 MPa
+
+- Prior candidate `2e03d70618555fa4f6e5f682de3933b755a65758`: numerical pressure case passed; the receiving calculator did not retain the source screen/revision or excluded-thrust warning. New candidate keeps the import receipt with the original attachment and preserves it on reload or vessel-file reopen. The note identifies the assumption **at import**; later WRC edits are not cross-checked against the source. A new copied attachment does not inherit the receipt.
+- Model entered from blank: 1844 mm OD × 19 mm wall × 6000 mm long; 323.85 mm OD × 12 mm nozzle at station 3300 mm, azimuth 37°. THIN pressure stress at 0.08 MPa. No automatic thrust added. A separately calculated Cartesian load rotation reproduced all six WRC loads; switching the pressurized penetrating nozzle to 'not applicable' removed its result and transfer until the choice was corrected.
+- Governing: 5.446986008672334 MPa at Du. Direct WRC, the modeller case and the receiver agree at all eight points. Hand superposition of the dry stresses plus pressure increments (3.8421052631578947 MPa hoop and 1.9210526315789473 MPa longitudinal), followed by independent Tresca arithmetic, gave zero observed numerical discrepancy. The existing **dry** CAESAR II interpolated case differs by at most 2.0356%; it is not an external oracle for the pressurized case.
+- Run: `npx playwright test lafea-modeller-wrc-pressure`. Evidence: `rotated-pressure/before.txt` and `rotated-pressure/after.txt` under the local D: evidence folder. No change to WRC equations or validity limits.
+Final pressure candidate: 20/20 targeted Windows Chrome checks and 4/4 project checks. Focused lint and production build passed; direct WRC output remains byte-for-byte identical to the original baseline.

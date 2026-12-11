@@ -28,10 +28,22 @@ const SHELL = new Set(SHELL_KEYS);
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
+/** Provenance from a modeller case file, not a solver input or a current geometry claim. */
+function cleanModellerSource(raw) {
+  if (!raw || !Number.isSafeInteger(raw.sourceRevision) || raw.sourceRevision < 0
+      || !['included', 'excluded', 'not-applicable'].includes(raw.thrustBasis)) return null;
+  const screenId = typeof raw.screenId === 'string' ? raw.screenId.trim().slice(0, 120) : '';
+  const loadId = typeof raw.loadId === 'string' ? raw.loadId.trim().slice(0, 120) : '';
+  return screenId && loadId ? { screenId, loadId, sourceRevision: raw.sourceRevision, thrustBasis: raw.thrustBasis } : null;
+}
+
 /** Fill defaults and turn an old single-load case (`loads`) into the load-case list. */
 export function normalizeCase(c) {
   const src = clone(c ?? {});
   const merged = { ...clone(DEFAULT_CASE), ...src };
+  const modellerSource = cleanModellerSource(src.modellerSource);
+  if (modellerSource) merged.modellerSource = modellerSource;
+  else delete merged.modellerSource;
   let cases = Array.isArray(src.loadCases) ? src.loadCases.filter((x) => x && typeof x === 'object') : [];
   if (!cases.length) cases = [{ name: 'Case 1', loads: { ...DEFAULT_CASE.loads, ...(src.loads ?? {}) } }];
   merged.loadCases = cases.slice(0, MAX_CASES).map((x, i) => ({
@@ -95,6 +107,7 @@ export function nextName(vessel) {
 export function addAttachment(vessel, i = vessel.active) {
   if (vessel.attachments.length >= MAX_ATTACHMENTS) return vessel;
   const copy = { ...clone(vessel.attachments[i]), attachmentName: nextName(vessel), attachmentAngle: cleanAngle(Number(vessel.attachments[i].attachmentAngle ?? 0) + 90) };
+  delete copy.modellerSource; // a new attachment was not part of the original transfer
   return { ...vessel, attachments: [...vessel.attachments, copy], active: vessel.attachments.length };
 }
 
@@ -128,7 +141,9 @@ function pick(shell) { return Object.fromEntries(Object.entries(shell).filter(([
 /** A saved file: a vessel, or a case saved before A2 (it opens as a vessel with one attachment). */
 export function vesselFromFile(parsed) {
   if (parsed?.schema === VESSEL_SCHEMA) return normalizeVessel(parsed.vessel);
-  if (parsed?.schema === CASE_SCHEMA && parsed.case && typeof parsed.case === 'object') return vesselFromCase(parsed.case);
+  if (parsed?.schema === CASE_SCHEMA && parsed.case && typeof parsed.case === 'object') {
+    return vesselFromCase({ ...parsed.case, modellerSource: cleanModellerSource(parsed.modellerSource) });
+  }
   throw new Error('Not a vessel or WRC case file.');
 }
 export function vesselFile(vessel) { return { schema: VESSEL_SCHEMA, vessel: clone(vessel) }; }

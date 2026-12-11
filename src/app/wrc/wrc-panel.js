@@ -293,6 +293,7 @@ export function mountWrcCalculator(host) {
         <h2 class="ui-sr-only wrc__results-h" id="wrc-results-heading" tabindex="-1">Results</h2>
         <div class="wrc__derived" data-slot="derived"></div>
         <div data-slot="envelope"></div>
+        <div data-slot="modeller-source"></div>
         <div data-slot="status"></div>
         <div data-slot="table"></div>
         <div data-slot="check"></div>
@@ -504,6 +505,24 @@ export function mountWrcCalculator(host) {
     check = checkVessel(sync()); // every attachment, each on its own
     batch = check.rows[vessel.active].batch;
     result = batch.cases[state.activeCase].result; // calculateWrcAttachment: one location, or two with a pad
+    const sourceSlot = $('[data-slot="modeller-source"]');
+    sourceSlot.replaceChildren();
+    const modellerSource = state.modellerSource;
+    if (modellerSource) {
+      const note = document.createElement('aside');
+      note.setAttribute('role', 'note');
+      note.setAttribute('aria-label', '3D modeller source');
+      note.className = 'wrc__notes';
+      const thrust = {
+        included: 'entered loads include pressure thrust',
+        excluded: 'entered loads exclude pressure thrust',
+        'not-applicable': 'pressure thrust was marked not applicable',
+      }[modellerSource.thrustBasis];
+      note.textContent = '3D modeller transfer: ' + modellerSource.screenId + ' (load ' + modellerSource.loadId
+        + ', revision ' + modellerSource.sourceRevision + '). At import: ' + thrust
+        + '. The handoff adds no pressure thrust. Edits here are not checked against the 3D model.';
+      sourceSlot.append(note);
+    }
     let type = 'ROUND';
     if (isRectangular(state)) type = 'RECTANGULAR';
     else if (isTrunnion(state)) type = 'TRUNNION';
