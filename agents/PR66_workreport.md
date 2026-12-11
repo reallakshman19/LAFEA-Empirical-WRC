@@ -7,14 +7,14 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 1ba74bba9bbe3c3988c8431e12032f0114597635 (subsequent report-only commit) |
+| Latest production HEAD | 5fff861b78b510eab6e039fe83e7d8e87430b566 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
-| Engineering status | IN_PROGRESS; R16 native diagnosis pending; R17 export custody and metadata copy implemented |
-| Exact next action | Reconcile R16 native48786875403, R16 CI48786821325 and R17 CI48787958132 |
+| Engineering status | IN_PROGRESS; R17 browser163/164 and Node428/430, R18 cut witness and regression repairs pending |
+| Exact next action | Inspect R18 native48790034087 and CI48789866375, physical cut and pressure coverage |
 
 ## Handover in 60 seconds
-R15 full app CI passed; new native linked pair0/3 before solve, R16 diagnostic pending. R17 WRC CSV distinguishes pending/unavailable/calculated and exact plan identity, model comparison canonicalizes once, remesh copies metadata not unchanged meshes. Exact local modules22/22 cases and10/10 mutants killed; isolated 5/25/100 analytical plate-array metadata-copy timing measured. R16/R17 actual browser, remesh and native linked-pair evidence pending. Highest risk remains physical trimmed-pair correspondence. No merge or independent return.
+R17 actual 2/5/10 attachments, 43/83 feature wait/save timings, CSV/compare passed; 163/164 Chromium,428 Node pass with two failures. R16 native linked pair rejects identical inner offset at local cut .510782mm across3 densities, source and native station cycles correct. R18 finite CAD cut witness and regression repairs committed;18 local cases and8 mutations passed. Actual R18 native and CI underway. Highest risk: trimmed pressure coverage and false cut correspondence, not general solid FE. No merge or independent review return.
 
 # 1. Mission and engineering intent
 Single authoritative feature graph, linked geometry edits, explicit physical region and load intent, separate WRC and FE consumers, no global piping solver. Preserve existing kernel and empirical values. No mocks, hidden engineering defaults, or artificial application gates. Native meshing groups provide mappings, not solver acceptance.
@@ -31,7 +31,7 @@ Single authoritative feature graph, linked geometry edits, explicit physical reg
 | M04 professional tools | P1 | IN_PROGRESS | 2 | R14 12 graphical measurements; R16 copy/probes and R17 CSV/compare authored, browser pending |
 | M05 performance/recovery | P1 | IN_PROGRESS | 2 | 60 analytic edits, 15 warm OCCT edits measured; complex workload and recovery matrix outstanding |
 | R10 source identity falsifiers | P0 | VALIDATED | 2 | 6 critical + 2 general killed; exact committed blob |
-| Full CI | P0 | IN_PROGRESS | 2 | R14/R15 complete, R16/R17 CI active |
+| Full CI | P0 | IN_PROGRESS | 2 | R17 428 PASS and163/164 Chromium, R18 repairs pending |
 | Independent review | P0 | NOT_STARTED | 2 | Stage1/2 and concept prepared; no reviewer return |
 
 # 3. Engineering item register
@@ -305,11 +305,26 @@ Production 1ba74bba9bbe3c3988c8431e12032f0114597635. R16 CI48786821325 and nativ
 
 Actual Node v22.16.0 exact results-csv.js blob da439791d4d61fa43d3b10a1dc4c91c90aa7c556 and workspace-metadata-copy.js blob a9ed569d66b7a5f02a723ed213c3c3b316cda1fe verified with git hash-object. 22/22 local contract cases (16 CSV,6 copy), seven critical mutations killed: foreign document, foreign plan, unavailable plan, hidden failure, foreign entry, invalid result, aliased metadata; three general: lost pending status, unnecessary full mesh clone, lost spreadsheet neutralization. Explicit analytical test vectors, no mock calculator/solver/browser. Evidence https://drive.google.com/file/d/1-73qZpczg-V7F8TXrJLpvpLBfZFdBsZf/view ; checker https://drive.google.com/file/d/1zrhTvHUo_sfYCK0ebnFGhNL3dgUKV9DD/view ; exact CSV https://drive.google.com/file/d/1gBHhfdk-HVqhsMEf426hi59t372a-aDr/view ; exact copy https://drive.google.com/file/d/1IuScHKuYZw50F53ikDBph8tL56uvXyV0/view . R17 six production/test files changed, panel528 lines. Added eighth CSV column reason (previous seven headers/order retained); downstream consumers expecting fixed seven columns may need adjustment. Actual new browser journey and remesh integration pending, no separate per-workstream full falsifier closure. R17 CI48787958132 running, native skipped deliberately, R16 native remains active. No merge, no independent review return.
 
-# 21. Next five tasks — rolling roadmap
-1. M01-R18: reconcile R16 and R17 CI, 2/5/10 attachment save/open/undo/redo and 14 semantic regions/20 integrated actions, 4 templates and47 pinned legacy rows already evidenced. Finish existing workflows rather than new importers.
-2. M02-R18: verify actual native remesh observation custody and metadata-only proposal integration; remaining7 remap receipts of10, 7 families/12 restraints/12 signed transformations. Preserve current physical ownership.
-3. M03-R18: inspect all3 R16 linked pair source-audit rows; fix demonstrated correspondence cause then execute12 coupled cases/2 frozen WRC values, no relaxed tolerance or duplicate solver. Do not count existing historical FE variants as new linked proof.
-4. M04-R18: verify12 actual probe targets, 2/5/10 graphical copy, three CSV downloads and comparisons through edit/undo/reopen; close remaining comparisons against10 target. Twelve graphical measurements already verified.
-5. M05-R18: reconcile 5/10 attachment timing, 25/100/500-feature native workloads, 24 journeys/5 recovery cases and full viewport latency/total memory. Metadata-only copy measured in isolation; test real worker and view before claiming application speedup.
+# 21. R18 — finite cut witness and regression reconciliation
 
-Status IN_PROGRESS. Draft PR66 unmerged; PR65 unchanged. IR Stage1 and concept source-first; Stage2 owner-held. No independent return.
+Production 5fff861b78b510eab6e039fe83e7d8e87430b566, preceding d3c893152285b5b6c1d6137495a21aeea4638667. Actual R16/R17 CI jobs149989224871/149993119435 both 428 PASS/12 KNOWN/2 FAIL/1 EXTERNAL: stage55 remesh observation fixture lacked source fields required by R16, and unrolled-layout falsifier still targeted removed wrapAngle expression. R17 Chromium job149993119914 163/164 (12-point stress probe failed three attempts, angle discrepancy ~90 degrees); R16/R17 graphical copy 2/5/10 attachments with save/reopen/undo/redo passed, R17 CSV/compare edit/undo/reopen passed in 1.4s. R17 actual 5/10 attachment waits+save 1319.142/1816.279ms, 43/83 features; R16 corresponding 2331.362/2822.469ms, single observations, no controlled speedup claim. Existing 12 actual graphical measurements remain verified.
+
+R16 native48786875403 job149989415233 completed success overall, but linked pair all 3 densities still unresolved before solve. Actual sourceAudit shows host sourceBound true, bound false, inner max .5107817140029649mm at [46.40821635675742,12.258770516831996,36] node1 in all densities; outer maxima .02316471946/.02304631638/.02316319927mm; attachment inner .20168916435mm, outer <=.005372mm. Both 24-node native boundary station traces meshed. Geometric explanation: host outer radius52, inner48, box half24, center on 45deg outer shell, cut y=52/sqrt(2)-24=12.7695526217mm; reconstructed inner point y=12.2587705168, difference .5107821049mm, matching observed distance to within ~.000000391mm. This independently explains local cut overrun, not proof of exact physical pressure coverage.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| M01-R18 | Integrated workflows | VALIDATED (scoped) | actual 2/5/10 native attachment layouts, save/open/undo/redo; 3 CSV exports and comparison journey passed R17 |
+| ISS-022 | M02 remesh fixture source contract | IMPLEMENTED | preserve stricter source guard, update analytical fixture to actual review field contract and add wrong-source negative control plus unchanged bundle identity assertion. Revalidation pending |
+| ISS-019 | M03 cut-boundary wall reconstruction | IMPLEMENTED | exact same failed point in three native densities, independent cut-plane arithmetic. New finite cut witness only for topology boundary node, exactly one offset-side mismatch, intersection within thickness segment and existing tolerance of midsurface and inside actual CAD triangle. Retains raw distances and warnings; interior and unresolved mismatches still fail. No tolerance increase, no exact trim or pressure coverage claim. Rerun needed |
+| ISS-023 | M04 stress probe / falsifier | IMPLEMENTED | old mutation locator updated to new location.angle; focus shell slot on probe, reserve readout height, wait for exact selected angle in browser. UI root cause not independently reproduced; no pass claim |
+| M05-R18 | Complex native timing | VALIDATED (scoped) | actual 43/83-feature native geometries, geometry-ready and save time logged. Not viewport latency or total memory |
+
+Actual Node22.16.0 exact trimmed-wall-witness.js blob 4d28e84ea4a35ecce9e7d2b6452d8afae43976c3 hash verified, 18/18 analytical cases and 6 critical+2 general mutations killed. Critical: interior allowance, both misses, infinite-plane vs finite triangle, remote cut, negative distance, segment endpoint. General: wrong missing side and discard valid second face. First endpoint mutant survived because initial test had redundant distance rejection; corrected distinct test vector, reran and killed. This is finite triangle decision evidence, not actual native or pressure solution. Evidence https://drive.google.com/file/d/12lcnh7OZQWOxh91dPTSYvG_ysR7uNoRY/view ; checker https://drive.google.com/file/d/1_Ypb8CdX_Nn4pD7CYZL33pXFjihOXoT7/view ; source https://drive.google.com/file/d/1KLP5pf1ahL7Rf1ne4FR-kxGoGQEsGG1f/view . Cut witness changes interpretation, does not validate exact wall coverage; pressure facet membership remains unchanged; inspect coverage and solver case evidence, and challenge false acceptance of unrelated intersecting surfaces. R18 CI48789866375 and native48790034087 in progress at observation; native-mesh label removed after launch. No new FE pass claim; no independent reviewer return. No merge.
+
+# 22. Next five tasks — rolling roadmap
+1. M01-R19: reconcile R18 CI, remaining semantic region inventory target14 and 20 integrated actions; 2/5/10 native copy and CSV/compare verified, not repeat.
+2. M02-R19: verify strict source remesh regression corrected, remaining7 actual remap receipts/7 families/12 restraints/12 transforms. Challenge cut proof on unrelated face and preserve exact identity.
+3. M03-R19: inspect 3 native cut witness records and 12 linked coupled-case targets, actual pressure coverage/force/moment/energy and 2 frozen WRC values. No relaxation of .5/.03mm tolerances; do not treat cut witness as exact coverage.
+4. M04-R19: close 12-point probe browser regression, remaining comparisons toward10, verify current-state export on unavailable and pending. 12 graphical measurements, 2/5/10 layouts and 3 calculated CSV downloads already proven.
+5. M05-R19: extend actual 43/83 feature results to 25/100/500 complex feature workloads, full viewport timing/memory, 24 integrated journeys and 5 recovery cases. Prioritize real browser and solver use over repeated isolated timings.
+Status IN_PROGRESS. Draft PR66 unmerged; PR65 unchanged. Stage1 and concept cold original; Stage2 owner-held. No independent return.
