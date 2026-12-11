@@ -235,7 +235,7 @@ function select(id,pick=null) {
   viewport?.select(selection,selectedFace);
   showEdges(true);renderRelations();vesselDrawing?.refresh();
 }
-let screenEpoch=0;
+let screenEpoch=0,screenStore={source:null,entries:new Map()};
 /** A WRC screen whose geometry failed to build says so: its numbers come from the entered sizes only. */
 function markWrcGeometry(){
   const features=history.current().features;
@@ -247,7 +247,7 @@ function markWrcGeometry(){
   }
 }
 function renderWrcScreens(screens){
-  const epoch=++screenEpoch;
+  const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map()};
   for(const plan of screens){
     const row=document.createElement('p');row.dataset.wrcScreen=plan.id;
     row.dataset.state=plan.state;
@@ -264,11 +264,12 @@ function renderWrcScreens(screens){
     import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       const result=calculateWrcAttachment(plan.input),reference=wrcFeReference(plan.input);
+      if(screenStore.source===source&&history.current()===source)screenStore.entries.set(plan.id,{plan,result});
       row.dataset.state=result.ok?'calculated':'unavailable';
       row.dataset.feMode=reference.feMode;
       if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
       row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
-      markWrcGeometry();
+      markWrcGeometry();vesselDrawing?.refreshResults();
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;
@@ -354,7 +355,7 @@ function update(message = '') {
   select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
-vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
+vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},

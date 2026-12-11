@@ -71,10 +71,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
   function showDraft(drafts,segments){
     clearDraft();
-    for(const {source,frame} of drafts){
+    for(const {source,frame,rectangle} of drafts){
       let geometry;
       if(source.kind==='annular-sweep')geometry=sweepMesh(source,segments);
       else if(source.op==='solid-cylinder'){const {radius,length}=source.params;geometry=new THREE.CylinderGeometry(radius,radius,length,segments);geometry.rotateX(Math.PI/2);geometry.translate(0,0,length/2);}
+      else if(rectangle){geometry=new THREE.BoxGeometry(rectangle.length,rectangle.width,rectangle.height);geometry.translate(0,0,rectangle.height/2);}
       else continue;
       const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x65cdb5,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
       if(frame){const matrix=new THREE.Matrix4().makeBasis(new THREE.Vector3(...frame.x),new THREE.Vector3(...frame.y),new THREE.Vector3(...frame.z));matrix.setPosition(...frame.origin);mesh.applyMatrix4(matrix);}

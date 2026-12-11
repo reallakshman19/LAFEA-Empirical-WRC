@@ -1,13 +1,14 @@
+import {rectanglePoints} from './rectangular-attachment.js';
 import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
   if(spec.kind==='custom-external')return customExternalAssembly(spec,features,values);
-  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug'];
+  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug','rectangular-attachment'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
-  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
+  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe','rectangular-attachment':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
   const prefix=String(spec.prefix??'').trim();if(!prefix)throw Error('Enter an assembly feature prefix');
   const existing=new Set(features.map(f=>f.id)),created=[],updates=new Map();
   const add=(suffix,op,params={},inputs=[])=>{const id=prefix+'-'+suffix;if(existing.has(id))throw Error('Assembly feature already exists: '+id);existing.add(id);created.push({id,op,params,inputs});return id;};
@@ -20,7 +21,9 @@ export function buildAssembly(spec,features,values){
   const placement={station,azimuth,offset,inclination,roll};
   let source,bore=null,opened=spec.host,pad=null;
   const nozzle=spec.kind.endsWith('nozzle');
-  if(spec.kind==='shell-lug'){
+  if(spec.kind==='rectangular-attachment'){
+    source=add('rectangle','polygon-extrude',{points:JSON.stringify(rectanglePoints(positive('along'),positive('around'))),depth:positive('height')});
+  }else if(spec.kind==='shell-lug'){
     const depth=positive('plateThickness');
     if(typeof spec.points!=='string'||!spec.points.trim())throw Error('Enter the lug profile');
     source=add('plate','polygon-extrude',{points:spec.points,depth});
@@ -49,7 +52,7 @@ export function buildAssembly(spec,features,values){
   const placed=add('placed','place-on-surface',placement,[source,spec.host]);
   const attachment=add('attachment','trim-exterior',{},[placed,spec.host]);
   if(spec.pad==='yes'){
-    if(spec.kind==='shell-lug')throw Error('Circular reinforcement recipe is not appropriate for a lug');
+    if(['shell-lug','rectangular-attachment'].includes(spec.kind))throw Error('Circular reinforcement is not appropriate for this attachment.');
     const p=padSpec(positive('radius'),positive('padOuterRadius'),positive('padThickness'));
     const section=add('pad-section','annulus',{outerRadius:p.outerRadius,thickness:p.thickness});
     const path=add('pad-path','line-path',{length:positive('length')});

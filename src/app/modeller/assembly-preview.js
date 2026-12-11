@@ -9,7 +9,7 @@ export function assemblyDrafts(doc,values,changedIds){
     if(!host||!source)continue;
     try{
       const frame=surfaceFrame(host,l.placement.params);
-      if((source.kind==='annular-sweep'&&source.path.kind==='line-path')||source.op==='solid-cylinder')drafts.push({id:l.trim.id,source,frame});
+      if((source.kind==='annular-sweep'&&source.path.kind==='line-path')||source.op==='solid-cylinder'||l.rectangle)drafts.push({id:l.trim.id,source,frame,rectangle:l.rectangle});
       if((ids.has(l.hostSection?.id)||ids.has(l.hostPath?.id))&&host.kind==='annular-sweep'&&!drafts.some(x=>x.id===l.host.id))drafts.push({id:l.host.id,source:host,frame:null});
     }catch{/* Analytic diagnostics identify invalid drafts. */}
   }

@@ -1,3 +1,4 @@
+import {rectangularDimensions} from './rectangular-attachment.js';
 import {resolveOwnership,isolateConflicts} from './assembly-ownership.js';
 /** Feature graph is authoritative. Explicit recipe IDs survive movement and JSON round trips. */
 export function nativeRoot(byId,id){
@@ -20,16 +21,17 @@ export function assemblyLinks(features){
     const placement=byId.get(trim.inputs[0]),host=byId.get(trim.inputs[1]);
     if(placement?.op!=='place-on-surface'||placement.inputs[1]!==host?.id)continue;
     const source=byId.get(placement.inputs[0]),section=source?.op==='sweep-annulus'?byId.get(source.inputs[0]):null;
-    if(source?.op!=='solid-cylinder'&&section?.op!=='annulus')continue;
+    const rectangle=rectangularDimensions(source);
+    if(source?.op!=='solid-cylinder'&&section?.op!=='annulus'&&!rectangle)continue;
     const welds=features.filter(f=>f.op==='weld-interface'&&f.inputs[0]===trim.id);
     const loads=features.filter(f=>f.op==='local-load'&&welds.some(w=>w.id===f.inputs[0]));
     const screens=features.filter(f=>f.op==='wrc-screen'&&loads.some(l=>l.id===f.inputs[0]));
-    const ownership=resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot);
+    const ownership=rectangle?{bore:null,pad:null,boreCandidates:[],padCandidates:[],warnings:[]}:resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot);
     const {bore,pad,warnings}=ownership,boreTool=byId.get(bore?.inputs[0]);
     const padPlacement=byId.get(pad?.inputs[0]),padRing=byId.get(padPlacement?.inputs[0]),padSection=byId.get(padRing?.inputs[0]);
     const sourcePath=byId.get(source.inputs[1]),padPath=byId.get(padRing?.inputs[1]);
     const hostSection=byId.get(host.inputs[0]),hostPath=byId.get(host.inputs[1]);
-    links.push({trim,placement,host,source,section,sourcePath,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
+    links.push({trim,placement,host,source,section,sourcePath,rectangle,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
   }
   return isolateConflicts(links);
 }
@@ -70,7 +72,7 @@ export function linkedFeatureChanges(doc,feature){
     if(prior.id===placement.id||prior.id===bore?.id||prior.id===padPlacement?.id){
       for(const f of [placement,bore,padPlacement])patch(f,Object.fromEntries(['station','azimuth','offset','inclination','roll'].filter(changed).map(k=>[k,feature.params[k]])));
     }
-    if(prior.id===(section??source).id){
+    if(!l.rectangle&&prior.id===(section??source).id){
       const p=get(section??source).params,r=section?p.outerRadius:p.radius;
       if(!Number.isFinite(r)||r<=0||(section&&!(p.thickness>0&&p.thickness<r)))throw Error('Attachment dimensions must describe a positive section.');
       if(boreTool&&section)patch(boreTool,{radius:r-p.thickness});
@@ -101,7 +103,7 @@ export function linkedFeatureChanges(doc,feature){
 /** Delete one assembly; bypass its host cut and preserve all shared source operands. */
 export function removeAssemblyChanges(doc,id){
   const links=assemblyLinks(doc.features),l=links.find(a=>a.trim.id===id);
-  if(!l)throw Error('Select a round attachment assembly.');
+  if(!l)throw Error('Select a supported attachment assembly.');
   const byId=new Map(doc.features.map(f=>[f.id,f]));
   const drop=new Set([id]),updates=new Map();
   const cut=l.bore&&doc.features.find(f=>f.op==='subtract'&&f.inputs[1]===l.bore.id&&nativeRoot(byId,f.id)===l.host.id);
