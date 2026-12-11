@@ -354,10 +354,10 @@ function update(message = '') {
   select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
-vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
+vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
-  apply:recipe=>{history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
+  apply:recipe=>{history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
   onError:error=>{status.textContent=error.message;}
 });
 function action(fn) {

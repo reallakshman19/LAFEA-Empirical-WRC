@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createDocument,createHistory,createEvaluator,transact} from '../src/app/modeller/document.js';
 import {operations} from '../src/app/modeller/analytic-operations.js';
 import {buildAssembly} from '../src/app/modeller/assembly-recipes.js';
-import {assemblyLinks,linkedFeatureChanges,assignAssemblyLinks,removeAssemblyChanges} from '../src/app/modeller/assembly-links.js';
+import {assemblyLinks,linkedFeatureChanges,assignAssemblyLinks,removeAssemblyChanges,hostCutPlan} from '../src/app/modeller/assembly-links.js';
 import {copyRoundAssembly} from '../src/app/modeller/assembly-copy.js';
 import {clearanceSeam,hostSeamPlan} from '../src/app/modeller/host-seam.js';
 import {assemblyDrafts} from '../src/app/modeller/assembly-preview.js';
@@ -31,12 +31,17 @@ for(const [id,role] of [['N-section','outerRadius'],['H-section','outerRadius'],
   const preview=assemblyDrafts(next,engine.evaluate(next).values,[id]);
   assert.equal(preview.length,1);assert.equal(preview[0].id,id[0]+'-attachment');assert.equal(get(id).params[role],25);
 }
+history.apply([{type:'put',feature:{id:'N-inspection',op:'bore-inspection',params:{tolerance:.001,volumeTolerance:.01,probeLength:2},inputs:['N-opened-host','N-attachment']}}]);
 const doc=history.current(),copied=copyRoundAssembly(doc,engine.evaluate(doc).values,'N-attachment',{prefix:'N2',station:.8,azimuth:270});
-history.apply(copied.features.map(feature=>({type:'put',feature})));
+assert.ok(!copied.features.some(f=>f.id==='N-inspection'));
+assert.deepEqual(copied.updates.find(f=>f.id==='N-inspection').inputs,['N2-opened-host','N-attachment']);
+history.apply([...copied.features,...copied.updates].map(feature=>({type:'put',feature})));
 assert.deepEqual(get('N2-opened-host').inputs,['N-opened-host','N2-bore-position']);assert.equal(get('N2-bore-tool').params.radius,22);assert.equal(get('N2-placed').params.azimuth,270);
 assert.ok(hostSeamPlan(history.current(),engine.evaluate(history.current()).values).get('h').clearance>0);
 const seam=clearanceSeam([{azimuth:0,radius:25},{azimuth:90,radius:25},{azimuth:180,radius:25},{azimuth:270,radius:25}],90);
 assert.ok(Math.abs(seam.clearance-(45-Math.asin(25/90)*180/Math.PI))<1e-9);
+const branched=transact(history.current(),[{type:'put',feature:{...get('N2-opened-host'),inputs:['h','N2-bore-position']}}]);
+const reconciled=hostCutPlan(branched.features,'h');assert.equal(reconciled.tip,'N2-opened-host');assert.deepEqual(reconciled.updates.find(f=>f.id==='N2-opened-host').inputs,['N-opened-host','N2-bore-position']);
 const removed=transact(history.current(),removeAssemblyChanges(history.current(),'N-attachment'));
 assert.deepEqual(removed.features.find(f=>f.id==='N2-opened-host').inputs,['h','N2-bore-position']);
 assert.deepEqual([...engine.evaluate(removed).diagnostics],[]);

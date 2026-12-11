@@ -1,4 +1,4 @@
-import {assemblyLinks,assemblyMembers,linkedFeatureChanges,removeAssemblyChanges,assignAssemblyLinks} from './assembly-links.js';
+import {assemblyLinks,assemblyMembers,linkedFeatureChanges,removeAssemblyChanges,assignAssemblyLinks,hostCutPlan} from './assembly-links.js';
 import {mountSketch,bindUndoKeys} from '../sketch/interact.js';
 import {vesselSketchScenes,WRC_SKETCH_FIELDS} from '../wrc/vessel-sketch.js';
 import {renderScene} from '../sketch/render-svg.js';
@@ -44,6 +44,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
   bindUndoKeys(root.ownerDocument,root,{undo,redo});
   root.querySelector('#drawing-remove').onclick=()=>{if(!current)return;try{const changes=removeAssemblyChanges(getDoc(),current.trim.id);const removed=changes.filter(c=>c.type==='remove');if(globalThis.confirm('Delete '+current.trim.id+' and '+(removed.length-1)+' dependent or unshared features?'))remove(changes);}catch(e){message.textContent=e.message;}};
   const boreSelect=root.querySelector('#drawing-bore-owner'),padSelect=root.querySelector('#drawing-pad-owner');
+  root.querySelector('#drawing-consolidate').onclick=()=>{if(!current)return;try{const changes=hostCutPlan(getDoc().features,current.host.id).updates.map(feature=>({type:'put',feature}));if(changes.length)apply(changes);else message.textContent='Host already has one cumulative cut chain.';}catch(e){message.textContent=e.message;}};
   root.querySelector('#drawing-link-apply').onclick=()=>{if(!current)return;try{apply(assignAssemblyLinks(getDoc(),current.trim.id,{bore:boreSelect.value,pad:padSelect.value}));}catch(e){message.textContent=e.message;}};
   root.querySelector('#drawing-copy').onclick=()=>{if(!current)return;try{const prefix=root.querySelector('#drawing-copy-name').value,station=root.querySelector('#drawing-copy-station').value,azimuth=root.querySelector('#drawing-copy-angle').value;if(!prefix.trim()||station===''||azimuth==='')throw Error('Enter new name, normalized station and azimuth.');copy(current.trim.id,{prefix,station:Number(station),azimuth:Number(azimuth)});}catch(e){message.textContent=e.message;}};
   function refresh(){

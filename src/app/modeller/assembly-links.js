@@ -143,3 +143,22 @@ export function assignAssemblyLinks(doc,id,{bore,pad}){
   if(links.some(x=>x!==l&&((bore&&x.bore?.id===bore)||(pad&&x.pad?.id===pad))))throw Error('Clear the other attachment link before assigning this feature.');
   return [{type:'put',feature:{...l.trim,params:{...l.trim.params,assemblyLinks:{bore:bore||null,pad:pad||null}}}}];
 }
+
+/** Reconcile known legacy parallel nozzle cuts without consuming unrelated Boolean branches. */
+export function hostCutPlan(features,host){
+  const byId=new Map(features.map(f=>[f.id,f])),cuts=features.filter(f=>f.op==='subtract'&&nativeRoot(byId,f.id)===host);
+  const parents=new Set(cuts.map(f=>f.inputs[0])),tips=cuts.filter(f=>!parents.has(f.id));
+  if(tips.length<=1)return {tip:tips[0]?.id??host,updates:[]};
+  const owned=new Set(assemblyLinks(features).filter(l=>l.host.id===host&&l.bore&&!l.unresolved).map(l=>l.bore.id));
+  if(cuts.some(f=>!owned.has(f.inputs[1])))throw Error('Independent host Boolean branches include unassigned cuts; choose their attachment ownership before consolidating.');
+  const depth=f=>{let n=0,id=f.inputs[0];while(byId.get(id)?.op==='subtract'){n++;id=byId.get(id).inputs[0];}return n;};
+  cuts.sort((a,b)=>depth(a)-depth(b));
+  let previous=host;const updates=[];
+  for(const f of cuts){if(f.inputs[0]!==previous)updates.push({...f,inputs:[previous,f.inputs[1]]});previous=f.id;}
+  const ids=new Set(cuts.map(f=>f.id));
+  for(const f of features){
+    if(f.op==='weld-interface'&&f.params.intent==='penetrating'&&ids.has(f.inputs[1])&&f.inputs[1]!==previous)updates.push({...f,inputs:[f.inputs[0],previous]});
+    if(f.op==='bore-inspection'&&ids.has(f.inputs[0])&&f.inputs[0]!==previous)updates.push({...f,inputs:[previous,f.inputs[1]]});
+  }
+  return {tip:previous,updates};
+}

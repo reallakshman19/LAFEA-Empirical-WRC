@@ -118,3 +118,26 @@ for(const radius of [20,25,30]){
     expect(Math.abs(result.removed.volumes['N4-opened-host']-(shellVolume-4*one))/(shellVolume-4*one)).toBeLessThan(1e-4);
   });
 }
+
+for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
+  test('live draft isolation, geometry copy and workspace modes '+width+'x'+height,async({page})=>{
+    await page.setViewportSize({width,height});await page.goto('/modeller.html');await open(page,await model(page));
+    await page.locator('#features button[data-feature="N0-section"]').click();
+    await page.locator('#live-draft').check();
+    const radius=page.locator('#model-field-outerRadius');await radius.fill('25');
+    await expect(page.locator('#canvas')).toHaveAttribute('data-draft-bodies','1');
+    await expect(page.locator('#draft-note')).toContainText('untrimmed analytic draft');
+    let doc=await save(page);expect(params(doc,'N0-section').outerRadius).toBe(20);
+    await radius.press('Escape');await expect(radius).toHaveValue('20');await expect(page.locator('#canvas')).toHaveAttribute('data-draft-bodies','0');
+    await radius.fill('25');await page.locator('button[type="submit"]').click();
+    doc=await save(page);expect(params(doc,'N0-section').outerRadius).toBe(25);expect(params(doc,'N0-bore-tool').radius).toBe(20);
+    await page.locator('#workspace-layout').selectOption('three');await expect(page.locator('#vessel-drawing')).toBeHidden();
+    await page.locator('#workspace-layout').selectOption('drawing');await expect(page.locator('#canvas')).toBeHidden();
+    await page.locator('#workspace-layout').selectOption('split');await expect(page.locator('#canvas')).toBeVisible();
+    await page.getByText('Copy attachment geometry',{exact:true}).click();
+    await page.locator('#drawing-copy-name').fill('COPY');await page.locator('#drawing-copy-station').fill('.8');await page.locator('#drawing-copy-angle').fill('270');
+    await page.locator('#drawing-copy').click();await expect(page.locator('#drawing-chips button')).toHaveCount(3);
+    doc=await save(page);expect(params(doc,'COPY-bore-tool').radius).toBe(20);expect(params(doc,'COPY-placed').azimuth).toBe(270);
+    expect(doc.features.find(f=>f.id==='COPY-opened-host').inputs).toEqual(['N1-opened-host','COPY-bore-position']);
+  });
+}

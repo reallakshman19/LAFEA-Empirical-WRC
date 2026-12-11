@@ -1,4 +1,4 @@
-import {hostCutTip} from './assembly-links.js';
+import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
@@ -9,7 +9,7 @@ export function buildAssembly(spec,features,values){
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
   if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
   const prefix=String(spec.prefix??'').trim();if(!prefix)throw Error('Enter an assembly feature prefix');
-  const existing=new Set(features.map(f=>f.id)),created=[];
+  const existing=new Set(features.map(f=>f.id)),created=[],updates=new Map();
   const add=(suffix,op,params={},inputs=[])=>{const id=prefix+'-'+suffix;if(existing.has(id))throw Error('Assembly feature already exists: '+id);existing.add(id);created.push({id,op,params,inputs});return id;};
   const finite=(name)=>{const v=spec[name];if(!Number.isFinite(v))throw Error('Enter '+name);return v;};
   const positive=name=>{const v=finite(name);if(v<=0)throw Error(name+' must be positive');return v;};
@@ -60,13 +60,15 @@ export function buildAssembly(spec,features,values){
   let borePlacement=null;
   if(bore){
     borePlacement=add('bore-position','place-on-surface',placement,[bore,spec.host]);
-    const previous=hostCutTip(features,spec.host);
+    const hostPlan=hostCutPlan(features,spec.host),previous=hostPlan.tip;
+    for(const f of hostPlan.updates)updates.set(f.id,f);
     opened=add('opened-host','subtract',{},[previous,borePlacement]);
-    if(previous!==spec.host)for(const f of features){
-      if(f.op==='weld-interface'&&f.params.intent==='penetrating'&&f.inputs[1]===previous)created.push({...f,inputs:[f.inputs[0],opened]});
-      if(f.op==='bore-inspection'&&f.inputs[0]===previous)created.push({...f,inputs:[opened,f.inputs[1]]});
+    if(previous!==spec.host)for(const original of features){
+      const f=updates.get(original.id)??original;
+      if(f.op==='weld-interface'&&f.params.intent==='penetrating'&&f.inputs[1]===previous)updates.set(f.id,{...f,inputs:[f.inputs[0],opened]});
+      if(f.op==='bore-inspection'&&f.inputs[0]===previous)updates.set(f.id,{...f,inputs:[opened,f.inputs[1]]});
     }
   }
   created.find(f=>f.id===attachment).params={assemblyLinks:{bore:borePlacement,pad}};
-  return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
+  return {features:created,updates:[...updates.values()],attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
 }

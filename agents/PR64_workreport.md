@@ -33,3 +33,6 @@ Stage 2 targeted evidence authored: 3 browser viewport tests with five user jour
 
 ## R2 continuation
 M01-R2 explicit ownership correction, conflict isolation, reverse bore dimensions, geometry-only copy (no silent load duplication). M02-R2 physical host seam placement and cumulative bore inspection using own-cut incremental volume and final-host residual. M03-R2 optional untrimmed green analytic draft in real 3D viewport, workspace layout and height controls. Five additional mutations authored, not yet executed. Legacy independent branches are not silently unified. Prior lint, isolation, build, bundle and single-view build passed; Node/browser pending. No merge.
+
+## R2 CI reconciliation and regression correction
+Prior head 385da87e: actual Chromium 131 passed / 1 failed; all six newly introduced linked drawing/native cumulative geometry tests passed, including three independent five-nozzle volume matrices. Existing native connection witnesses failed at duplicate nozzle0-check. Root cause: recipe included rewrites of existing inspections in its creation-only features array. Restore append-only contract via separate updates; production controller applies both atomically. Explicit known legacy cut consolidation and new live draft/copy/mode browser journeys added. R2 exact native and mutation execution remains pending. No expected test values changed.
