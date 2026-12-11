@@ -5,6 +5,11 @@ import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
 import {modellerWrcCase} from './wrc-case-export.js';
+import {CASE_SCHEMA} from '../wrc/vessel-model.js';
+import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.js';
+import {mountParameters} from './parameter-manager.js';
+import {mountEngineeringTemplate} from './engineering-template.js';
+import {mountModelComparison} from './model-comparison.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, transact } from './document.js';
@@ -264,6 +269,8 @@ function renderWrcScreens(screens){
         const a=document.createElement('a');a.href=url;a.download=plan.id+'-wrc-case.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }catch(error){row.textContent=plan.id+': case export: '+error.message;}
     };
+    const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Open in WRC calculator: '+plan.id;summary.append(openCase);
+    openCase.onclick=()=>{let id;try{if(epoch!==screenEpoch)return;id=globalThis.crypto.randomUUID();const url=leaveModellerCase(localStorage,id,modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA));const tab=window.open(url,'_blank');if(!tab){cancelModellerCase(localStorage,id);throw Error('Allow pop-ups or use Export WRC case');}tab.opener=null;}catch(error){if(id)try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}};
     row.dataset.state='pending';row.textContent=plan.id+': calculating existing WRC screening method…';
     import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
@@ -358,9 +365,13 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  clashInspector?.refresh();select(selection);renderConnections();
+  clashInspector?.refresh();select(selection);renderConnections();parameterManager.refresh();
   if(changedGeometry)requestKernel();
 }
+const designerTools=q('#feature-relations').parentElement;
+const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
+mountEngineeringTemplate(designerTools,{create:model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering template created');viewport?.fit();fitPending=true;}});
+mountModelComparison(designerTools,()=>history.current());
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{

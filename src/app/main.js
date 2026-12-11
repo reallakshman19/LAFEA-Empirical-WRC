@@ -26,6 +26,7 @@ import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
 import { createProjectActions } from './project/project-actions.js';
+import { takeModellerCase } from './project/modeller-handoff.js';
 
 const APP_TITLE = 'LAFEA + Empirical/WRC';
 
@@ -297,6 +298,10 @@ export function mountApp(root) {
     if (id && entries.find((entry) => entry.view.id === id)?.host.hidden) activate(id);
   };
   globalThis.addEventListener?.('hashchange', onHashChange);
+  if(new URLSearchParams(globalThis.location?.search??'').has('modellerCase')){
+    try{const packet=takeModellerCase(globalThis.localStorage,globalThis.location.search);const url=new URL(globalThis.location.href);url.searchParams.delete('modellerCase');globalThis.history?.replaceState(null,'',url);if(packet)project.apply(packet).catch(error=>globalThis.alert?.(error.message));}
+    catch(error){globalThis.alert?.(error.message);}
+  }
 
   return Object.freeze({
     activate,
