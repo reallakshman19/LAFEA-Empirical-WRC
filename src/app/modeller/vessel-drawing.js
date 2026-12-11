@@ -53,7 +53,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
       const changes=drawingChanges(getDoc(),current,field,v);if(!changes.length)return false;apply(changes);return true;
     }catch(e){message.textContent=e.message;return false;}
   }
-  const sketch=mountSketch(slot,adapter,()=>current,{frame:root,selectAttribute:'data-attachment',select:k=>{const l=currentLinks[Number(k)];if(l)select(l.trim.id);},unitOf:field=>angular(field)?'°':unitSystem({units:units.value}).length});
+  const sketch=mountSketch(slot,adapter,()=>current,{frame:root,selectAttribute:'data-attachment',select:k=>{const l=currentLinks[Number(k)];if(l)select(l.world?.id??l.trim.id);},unitOf:field=>angular(field)?'°':unitSystem({units:units.value}).length});
   bindUndoKeys(root.ownerDocument,root,{undo,redo});
   root.querySelector('#drawing-remove').onclick=()=>{if(!current)return;try{const changes=removeAssemblyChanges(getDoc(),current.trim.id);const removed=changes.filter(c=>c.type==='remove');if(globalThis.confirm('Delete '+current.trim.id+' and '+(removed.length-1)+' dependent or unshared features?'))remove(changes);}catch(e){message.textContent=e.message;}};
   const boreSelect=root.querySelector('#drawing-bore-owner'),padSelect=root.querySelector('#drawing-pad-owner');
@@ -75,7 +75,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
     const cases=links.map(link=>caseFor(link,units.value)),i=links.indexOf(l),otherIndexes=links.map((_,k)=>k).filter(k=>k!==i);
     unrolled.refresh({doc,links,cases,active:i});
     const scenes=vesselSketchScenes(cases[i],{others:otherIndexes.map(k=>cases[k]),otherIndexes});
-    for(const link of links){const button=document.createElement('button');button.type='button';button.textContent=link.trim.id;button.setAttribute('aria-pressed',String(link===l));button.onclick=()=>select(link.trim.id);chips.append(button);}
+    for(const link of links){const button=document.createElement('button');button.type='button';button.textContent=link.trim.id;button.setAttribute('aria-pressed',String(link===l));button.onclick=()=>select(link.world?.id??link.trim.id);chips.append(button);}
     sketch.draw(scenes?renderScene(scenes.side,{interactive:true})+renderScene(scenes.end,{interactive:true}):'');
     const u=unitSystem(cases[i]);
     for(const field of Object.keys(bindings)){

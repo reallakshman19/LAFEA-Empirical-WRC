@@ -1,13 +1,6 @@
 import {measureDistanceBetween,measureShapeVolumeProperties} from 'replicad';
 /** Native intersection and separation, on the same BRep session as display/export. */
-export function classifyClash(overlapMm3,distanceMm,{volumeToleranceMm3,clearanceMm,contactToleranceMm}){
-  if(![overlapMm3,distanceMm,volumeToleranceMm3,clearanceMm,contactToleranceMm].every(v=>Number.isFinite(v)&&v>=0))throw Error('Invalid native clash measurements or advisory limits.');
-  if(overlapMm3>volumeToleranceMm3)return 'interference';
-  if(overlapMm3>0)return 'below-volume-tolerance';
-  if(distanceMm<=contactToleranceMm)return 'contact';
-  if(distanceMm<clearanceMm)return 'clearance-warning';
-  return 'separated';
-}
+import {classifyClash} from './clash-classification.js';
 export function inspectClashes(request,current){
   if(!request)return undefined;
   const {pairs,volumeToleranceMm3,clearanceMm,contactToleranceMm}=request;

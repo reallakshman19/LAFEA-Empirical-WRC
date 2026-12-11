@@ -27,7 +27,7 @@ export function assemblyLinks(features){
     const welds=features.filter(f=>f.op==='weld-interface'&&f.inputs[0]===trim.id);
     const loads=features.filter(f=>f.op==='local-load'&&welds.some(w=>w.id===f.inputs[0]));
     const screens=features.filter(f=>f.op==='wrc-screen'&&loads.some(l=>l.id===f.inputs[0]));
-    const ownership=rectangle?{bore:null,pad:null,boreCandidates:[],padCandidates:[],warnings:[]}:resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot);
+    const ownership=rectangle?{bore:null,pad:null,boreCandidates:[],padCandidates:[],warnings:[]}:resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot,imported.get(trim.id));
     const {bore,pad,warnings}=ownership,boreTool=byId.get(bore?.inputs[0]);
     const padPlacement=byId.get(pad?.inputs[0]),padRing=byId.get(padPlacement?.inputs[0]),padSection=byId.get(padRing?.inputs[0]);
     const sourcePath=byId.get(source.inputs[1]),padPath=byId.get(padRing?.inputs[1]);

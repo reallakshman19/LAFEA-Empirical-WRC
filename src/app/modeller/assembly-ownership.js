@@ -1,8 +1,7 @@
-import {importedNozzleLinks} from './external-exchange.js';
 /** Explicit links, or legacy graph evidence. Position is never the sole ownership proof. */
 const unique=items=>[...new Map(items.filter(Boolean).map(f=>[f.id,f])).values()];
 const same=(a,b)=>['station','azimuth','offset','inclination','roll'].every(k=>a?.params[k]===b?.params[k]);
-export function resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot){
+export function resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot,imported){
   const meta=trim.params.assemblyLinks,prefix=trim.id.endsWith('-attachment')?trim.id.slice(0,-11):trim.id;
   const cuts=features.filter(f=>f.op==='subtract'&&nativeRoot(byId,f.id)===host.id);
   const boreOf=f=>{const p=byId.get(f?.inputs[1]);return p?.op==='place-on-surface'&&p.inputs[1]===host.id&&byId.get(p.inputs[0])?.op==='solid-cylinder'?p:null;};
@@ -13,7 +12,6 @@ export function resolveOwnership(features,byId,trim,placement,host,welds,nativeR
   const weldRefs=welds.filter(w=>w.params.intent==='penetrating').map(w=>w.inputs[1]);
   const observed=unique([...refs,...weldRefs].flatMap(trace).map(boreOf)).filter(f=>boreCandidates.some(b=>b.id===f.id));
   const direct=observed.length===1?observed[0]:null,matching=observed.filter(p=>same(p,placement)),named=boreCandidates.find(f=>f.id===prefix+'-bore-position')??boreOf(cuts.find(f=>f.id===prefix+'-opened-host'));
-  const imported=importedNozzleLinks(features).find(l=>l.trim.id===trim.id);
   const external=imported?boreCandidates.find(f=>f.id===imported.cutter.id):null;
   const padRefs=unique(features.filter(f=>f.op==='pad-inspection'&&f.inputs[1]===trim.id).map(f=>padOf(byId.get(f.inputs[0]))));
   const namedPad=padOf(byId.get(prefix+'-reinforcement')),warnings=[];
