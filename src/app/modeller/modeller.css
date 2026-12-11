@@ -13,6 +13,8 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #modeller input, #modeller select, #modeller button { font:inherit; color:var(--ui-text); background:var(--ui-control); border:1px solid var(--ui-control-line); border-radius:4px; padding:6px; max-width:100%; box-sizing:border-box; }
 #modeller button { cursor:pointer; }
 #modeller .geometry-note { color:#ffb36b; }
+#modeller .sample-models { display:inline-flex; gap:4px; margin-right:8px; vertical-align:middle; }
+#modeller .sample-models button { display:inline-flex; align-items:center; justify-content:center; padding:4px; }
 #features { max-height:38vh; overflow:auto; padding:2px; }
 #feature-page-nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin:4px 0; }
 #feature-relations { display:grid; gap:4px; margin:8px 0; }
