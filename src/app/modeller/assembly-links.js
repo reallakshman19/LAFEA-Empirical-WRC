@@ -1,3 +1,4 @@
+import {resolveOwnership,isolateConflicts} from './assembly-ownership.js';
 /** Feature graph is authoritative. Explicit recipe IDs survive movement and JSON round trips. */
 export function nativeRoot(byId,id){
   const seen=new Set();
@@ -23,27 +24,17 @@ export function assemblyLinks(features){
     const welds=features.filter(f=>f.op==='weld-interface'&&f.inputs[0]===trim.id);
     const loads=features.filter(f=>f.op==='local-load'&&welds.some(w=>w.id===f.inputs[0]));
     const screens=features.filter(f=>f.op==='wrc-screen'&&loads.some(l=>l.id===f.inputs[0]));
-    const meta=trim.params.assemblyLinks;
-    const prefix=trim.id.endsWith('-attachment')?trim.id.slice(0,-11):trim.id;
-    const candidates=features.filter(f=>f.op==='subtract'&&nativeRoot(byId,f.id)===host.id);
-    const isBore=f=>{const p=byId.get(f?.inputs[1]);return p?.op==='place-on-surface'&&p.inputs[1]===host.id&&byId.get(p.inputs[0])?.op==='solid-cylinder';};
-    const named=candidates.find(f=>f.id===prefix+'-opened-host'&&isBore(f));
-    const inspected=features.filter(f=>f.op==='bore-inspection'&&f.inputs[1]===trim.id).map(f=>byId.get(f.inputs[0])).filter(isBore);
-    const direct=welds.filter(w=>w.params.intent==='penetrating').map(w=>byId.get(w.inputs[1])).filter(isBore);
-    const legacyCut=named??(candidates.length===1?[...inspected,...direct][0]:null);
-    const bore=byId.get(meta?meta.bore:legacyCut?.inputs[1]);
-    const boreTool=byId.get(bore?.inputs[0]);
-    const padInspect=features.filter(f=>f.op==='pad-inspection'&&f.inputs[1]===trim.id);
-    const pad=byId.get(meta?meta.pad:(byId.get(prefix+'-reinforcement')?.id??(padInspect.length===1?padInspect[0].inputs[0]:null)));
+    const ownership=resolveOwnership(features,byId,trim,placement,host,welds,nativeRoot);
+    const {bore,pad,warnings}=ownership,boreTool=byId.get(bore?.inputs[0]);
     const padPlacement=byId.get(pad?.inputs[0]),padRing=byId.get(padPlacement?.inputs[0]),padSection=byId.get(padRing?.inputs[0]);
+    const sourcePath=byId.get(source.inputs[1]),padPath=byId.get(padRing?.inputs[1]);
     const hostSection=byId.get(host.inputs[0]),hostPath=byId.get(host.inputs[1]);
-    links.push({trim,placement,host,source,section,bore,boreTool,pad,padPlacement,padSection,hostSection,hostPath,screens,welds,loads,
-      unresolved:(!!meta?.bore&&!bore)|| (!!meta?.pad&&!pad)|| (welds.some(w=>w.params.intent==='penetrating')&&!bore)});
+    links.push({trim,placement,host,source,section,sourcePath,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
   }
-  return links;
+  return isolateConflicts(links);
 }
 export function assemblyMembers(link){
-  return [link.trim,link.placement,link.source,link.section,link.bore,link.boreTool,link.pad,link.padPlacement,link.padSection,...link.welds,...link.loads,...link.screens].filter(Boolean).map(f=>f.id);
+  return [link.trim,link.placement,link.source,link.section,link.sourcePath,link.bore,link.boreTool,link.pad,link.padPlacement,link.padSection,link.padRing,link.padPath,...link.welds,...link.loads,...link.screens].filter(Boolean).map(f=>f.id);
 }
 /** Compose complete features once; no lost station/angle or radius/thickness edits. */
 export function linkedFeatureChanges(doc,feature){
@@ -55,7 +46,17 @@ export function linkedFeatureChanges(doc,feature){
   const changed=k=>feature.params[k]!==prior.params[k];
   for(const l of assemblyLinks(doc.features)){
     const {placement,bore,boreTool,padPlacement,padSection,section,source,hostSection,hostPath}=l;
-    const sourcePath=doc.features.find(f=>f.id===source.inputs[1]);
+    const sourcePath=l.sourcePath;
+    if(assemblyMembers(l).includes(prior.id)&&!l.unresolved&&!l.trim.params.assemblyLinks)patch(l.trim,{assemblyLinks:{bore:bore?.id??null,pad:l.pad?.id??null}});
+    if(prior.id===boreTool?.id&&section&&changed('radius')){
+      const r=section.params.outerRadius,inner=feature.params.radius;
+      if(!(inner>0&&inner<r))throw Error('Bore radius must be positive and smaller than nozzle outer radius.');
+      patch(section,{thickness:r-inner});
+    }
+    if(prior.id===boreTool?.id&&sourcePath&&changed('length')){
+      if(!(feature.params.length>0))throw Error('Bore length must be positive.');
+      patch(sourcePath,{length:feature.params.length});if(l.padPath)patch(l.padPath,{length:feature.params.length});
+    }
     if(prior.id===sourcePath?.id&&sourcePath.op==='line-path'&&changed('length')){
       if(!(feature.params.length>0))throw Error('Attachment length must be positive.');
       if(boreTool)patch(boreTool,{length:feature.params.length});
@@ -132,4 +133,13 @@ export function removeAssemblyChanges(doc,id){
     }
   }
   return [...updates.values()].filter(f=>!drop.has(f.id)).map(feature=>({type:'put',feature})).concat([...drop].map(id=>({type:'remove',id})));
+}
+
+export function assignAssemblyLinks(doc,id,{bore,pad}){
+  const links=assemblyLinks(doc.features),l=links.find(x=>x.trim.id===id);
+  if(!l)throw Error('Select a round assembly.');
+  if(bore&&!l.boreCandidates.some(f=>f.id===bore))throw Error('Bore must cut this host.');
+  if(pad&&!l.padCandidates.some(f=>f.id===pad))throw Error('Pad must reference this host.');
+  if(links.some(x=>x!==l&&((bore&&x.bore?.id===bore)||(pad&&x.pad?.id===pad))))throw Error('Clear the other attachment link before assigning this feature.');
+  return [{type:'put',feature:{...l.trim,params:{...l.trim.params,assemblyLinks:{bore:bore||null,pad:pad||null}}}}];
 }

@@ -7,9 +7,9 @@
 | PR | 64 (draft, stacked on PR63, no merge) |
 | Branch | work/m01-m03-parametric-modeller |
 | Base | df1bd90abe09d80dc899b436c718824f0969ecb9 |
-| Prior implementation HEAD | a83270569d86519435d6456bfc1f9dba8a376478 |
+| Prior implementation HEAD | 385da87e6ce1caf9b960b62000b4da59d927c5fd |
 | Stage | 2 — draft implementation |
-| Engineering status | Partial implementation; validation not executed locally |
+| Engineering status | R2 implementation; prior lint/isolation/build/bundle passed; Node/browser pending |
 | Exact next action | Inspect CI, run native OCCT five-nozzle benchmark and browser drawing journeys; correct any failures |
 Handover in 60 seconds: common feature writer, explicit recipe links and chained cuts are implemented. Drawing reuses existing WRC scene and sketch editor. Highest remaining risk: legacy ambiguous links and exact OCCT cut behavior at the native wall seam. No claim of geometry or browser acceptance.
 ## 1. Mission and engineering intent
@@ -30,3 +30,6 @@ Feature graph owns geometry; the drawing projects it. A single analytical host a
 3. Ownership: 24 edit scenarios, mixed legacy/new links, copy, deletion, shared operands, three critical and two general falsifiers per task.
 
 Stage 2 targeted evidence authored: 3 browser viewport tests with five user journeys each, plus three independent native-volume matrices of five cumulative bores and middle deletion. CI execution remains pending; no passing claims.
+
+## R2 continuation
+M01-R2 explicit ownership correction, conflict isolation, reverse bore dimensions, geometry-only copy (no silent load duplication). M02-R2 physical host seam placement and cumulative bore inspection using own-cut incremental volume and final-host residual. M03-R2 optional untrimmed green analytic draft in real 3D viewport, workspace layout and height controls. Five additional mutations authored, not yet executed. Legacy independent branches are not silently unified. Prior lint, isolation, build, bundle and single-view build passed; Node/browser pending. No merge.

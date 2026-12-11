@@ -1,9 +1,11 @@
 import {linkedFeatureChanges} from './assembly-links.js';
+import {assemblyDrafts} from './assembly-preview.js';
+import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
 import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
-import { createDocument, createEvaluator, createHistory, restoreDocument } from './document.js';
+import { createDocument, createEvaluator, createHistory, restoreDocument, transact } from './document.js';
 import { failedUpstream, geometryFailedNote } from './geometry-status.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
@@ -215,6 +217,7 @@ function rebuildFields(feature) {
   if(opBox.value==='curved-profile-extrude')mountCurvedProfileEditor(fieldsBox,form.elements.namedItem('segments'));
 }
 function select(id,pick=null) {
+  viewport?.showDraft([],displaySegments);q('#draft-note').textContent='';
   const feature = history.current().features.find(f=>f.id===id);
   selection = feature?.id ?? null;
   idBox.value = feature?.id ?? '';
@@ -351,7 +354,7 @@ function update(message = '') {
   select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
-vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
+vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
@@ -366,16 +369,35 @@ edgeBox.addEventListener('change',()=>{
 });
 faceMode.addEventListener('change',()=>{if(faceMode.checked)edgeMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
 edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
-opBox.addEventListener('change',()=>rebuildFields(null));
+opBox.addEventListener('change',()=>{rebuildFields(null);viewport?.showDraft([],displaySegments);});
+const draftEngine=createEvaluator(operations);
+function formFeature(){
+  const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
+  const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
+  return {id:idBox.value.trim(),op:opBox.value,params,inputs};
+}
+function previewPropertyEdit(){
+  const note=q('#draft-note');viewport?.showDraft([],displaySegments);note.textContent='';
+  if(!q('#live-draft').checked||!selection||!form.checkValidity()||!Object.hasOwn(fields,opBox.value))return;
+  try{
+    const changes=linkedFeatureChanges(history.current(),formFeature());if(!changes.length)return;
+    const draft=transact(history.current(),changes),evaluated=draftEngine.evaluate(draft);
+    const drafts=assemblyDrafts(draft,evaluated.values,changes.map(c=>c.feature.id));viewport?.showDraft(drafts,displaySegments);
+    note.textContent=drafts.length?'Green: untrimmed analytic draft. Apply feature to rebuild exact OCCT geometry.':'No round assembly preview for this feature.';
+  }catch(error){note.textContent='Draft: '+error.message;}
+}
+form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
+form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
+const viewLayout=q('#workspace-layout'),viewHeight=q('#canvas-height');
+function resizeWorkspace(){q('.model-views').dataset.layout=viewLayout.value;q('#canvas').style.height=viewHeight.value+'vh';}
+viewLayout.addEventListener('change',resizeWorkspace);viewHeight.addEventListener('input',resizeWorkspace);resizeWorkspace();
 form.addEventListener('submit',event=>{
   event.preventDefault();
   action(()=>{
     const id = idBox.value.trim();
     if (!selection && history.current().features.some(f=>f.id===id)) throw new Error('Feature name already exists');
     if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
-    const params = Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
-    const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
-    history.apply(linkedFeatureChanges(history.current(),{id,op:opBox.value,params,inputs}));
+    history.apply(linkedFeatureChanges(history.current(),formFeature()));
     selection = id;
     checkpoint();update('Feature saved');
   });

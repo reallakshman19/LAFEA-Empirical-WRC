@@ -67,6 +67,21 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
+  const draftGroup=new THREE.Group();scene.add(draftGroup);
+  function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
+  function showDraft(drafts,segments){
+    clearDraft();
+    for(const {source,frame} of drafts){
+      let geometry;
+      if(source.kind==='annular-sweep')geometry=sweepMesh(source,segments);
+      else if(source.op==='solid-cylinder'){const {radius,length}=source.params;geometry=new THREE.CylinderGeometry(radius,radius,length,segments);geometry.rotateX(Math.PI/2);geometry.translate(0,0,length/2);}
+      else continue;
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x65cdb5,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+      if(frame){const matrix=new THREE.Matrix4().makeBasis(new THREE.Vector3(...frame.x),new THREE.Vector3(...frame.y),new THREE.Vector3(...frame.z));matrix.setPosition(...frame.origin);mesh.applyMatrix4(matrix);}
+      draftGroup.add(mesh);
+    }
+    host.dataset.draftBodies=String(draftGroup.children.length);render();
+  }
   let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
   const visibleHit=hit=>!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0;
   const render = () => renderer.render(scene,camera);
@@ -216,7 +231,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
       select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,
+    select, fit, highlightEdge,showReturnedMesh,showDraft,
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
       sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
@@ -238,7 +253,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();
+      controls.dispose();clearEdge();clearReturned();clearDraft();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();
