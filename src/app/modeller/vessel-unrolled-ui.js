@@ -35,11 +35,11 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(showMap.checked&&!mapped?.map)append('No current estimated stress map; assign and calculate compatible WRC screens.');
     if(mapped?.map)append('Revision '+doc.revision+': estimated field from current nominal WRC inputs, not a native geometry or combined stress analysis. Check exact geometry status separately.');
   }
-  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();if(state?.doc!==next.doc||state?.links[0]?.host.id!==next.links[0]?.host.id)probePosition=null;state=next;if(!drag)render();}
+  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();if(state?.doc!==next.doc||state?.links[0]?.host.id!==next.links[0]?.host.id){probePosition=null;copyMode.checked=false;}state=next;if(!drag)render();}
   function point(event,matrix,L){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);return toModel(L,p.x,p.y);}
   function cancel(){if(!drag)return;const id=drag.pointer;drag=null;if(slot.hasPointerCapture(id))slot.releasePointerCapture(id);render();}
   slot.addEventListener('pointerdown',event=>{
-    if(copyMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok&&L.span>0){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){const model=toModel(L,p.x,p.y);root.querySelector('#drawing-copy-station').value=String(Math.min(1,Math.max(0,model.x/L.span)));root.querySelector('#drawing-copy-angle').value=String(((model.y%360)+360)%360);copyMode.checked=false;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');event.preventDefault();}}return;}
+    if(copyMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok&&L.lengthOk&&state.links[state.active]?.hostPath?.params.length>0){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){const model=toModel(L,p.x,p.y);root.querySelector('#drawing-copy-station').value=String(Math.min(1,Math.max(0,model.x/state.links[state.active].hostPath.params.length)));root.querySelector('#drawing-copy-angle').value=String(((model.y%360)+360)%360);copyMode.checked=false;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');event.preventDefault();}}return;}
     if(probeMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){probePosition=toModel(L,p.x,p.y);renderProbe();event.preventDefault();}}return;}
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
@@ -67,6 +67,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
   slot.addEventListener('pointercancel',cancel);slot.addEventListener('lostpointercapture',cancel);
   root.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&drag){event.preventDefault();cancel();return;}
+    if(event.key==='Escape'&&copyMode.checked){copyMode.checked=false;notice('Copy location selection cancelled.');return;}
     if(probeMode.checked||copyMode.checked)return;
     const target=event.target.closest('[data-move]');if(!target||!slot.contains(target)||!state||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();const index=Number(target.dataset.move),l=state.links[index],L=unrolledLayout(state.cases),p=positionOf(L,state.cases[index]),axis=['ArrowLeft','ArrowRight'].includes(event.key)?'x':'y',dir=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;

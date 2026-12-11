@@ -1,5 +1,6 @@
 import {shellReferencePosition,transferWallPressure} from './native-shell-physical-reference.js';
 import {resolveBoundaryIntent} from './boundary-intent.js';
+import {supportSourceEvidence} from './support-source.js';
 import {distributeBoundaryWrench} from './boundary-wrench.js';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),scale=(a,s)=>a.map(x=>x*s);
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
@@ -17,6 +18,7 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
  if(!['none','ALONG_ELEMENT_NORMAL','OPPOSITE_ELEMENT_NORMAL'].includes(intent.pressureSense))throw Error('Explicit pressure direction or none required');
  if(intent.pressureSense!=='none'&&(!Number.isFinite(intent.pressure)||intent.pressure<0))throw Error('Enter nonnegative pressure in MPa');
  const loops=resolveBoundaryIntent(result.audit.termination.loops,intent.boundaries);
+ const linkedSupport=supportSourceEvidence(loops,bundle,review);
  if(loops.some(l=>l.condition==='unassigned'))throw Error('Declare each boundary condition, including free');
  if(loops.some(l=>l.role==='weld'))throw Error('Weld boundary retained in draft; no coupling to a second shell is established');
  const props=new Map(bundle.nodeProperties.map(p=>[p.nodeId,p])),points=new Map(bundle.nodes.map(([id,...p])=>[id,p]));
@@ -56,5 +58,5 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
   const transferred=transferWallPressure(bundle,{nodes,elements},pressureLoads,()=>intent.pressureWallSide);
   pressureLoads=transferred.remaining;nodalLoads.push(...transferred.nodalLoads);wallPressureEvidence=transferred.evidence;
  }
- return {nodes,elements,materials:[{materialId:'native-shell',elasticModulus:intent.elasticModulus,poissonRatio:intent.poissonRatio,sourceReference:intent.materialLabel.trim()}],constraints,loadCases:[{loadCaseId:'designer-case',nodalLoads,pressureLoads,sourceReference:'explicit-native-shell-intent'}],evidence:{loops,wrenches,wallPressureEvidence,referenceMode:intent.referenceMode??'native-reference',thicknessReconciliation,maxReferenceEccentricityMm,thicknessMethod:'three-node average of measured native signed wall thickness',pressureScope:intent.pressureSense==='none'?'none':'all shell facets',warnings:[...(nominal!=null&&thicknessReconciliation.maxAbsoluteDifferenceMm>Number.EPSILON*Math.max(1,nominal)*32?['Nominal thickness differs from native wall; native thickness retained.']:[]),'Single thin shell; no inferred weld or pressure end thrust.',intent.referenceMode==='wall-centre'?'Symmetric facet section on reconstructed wall-centre coordinates; not exact eccentric shell formulation.':'Constant thickness per facet, symmetric section assumed; native signed offsets retained in source, eccentric stiffness is not represented.',...(result.correspondence?.state!=='corroborated'?['Physical CAD correspondence not corroborated; inspect source warnings.']:[])]}};
+ return {nodes,elements,materials:[{materialId:'native-shell',elasticModulus:intent.elasticModulus,poissonRatio:intent.poissonRatio,sourceReference:intent.materialLabel.trim()}],constraints,loadCases:[{loadCaseId:'designer-case',nodalLoads,pressureLoads,sourceReference:'explicit-native-shell-intent'}],evidence:{loops,linkedSupportSources:linkedSupport.sources,wrenches,wallPressureEvidence,referenceMode:intent.referenceMode??'native-reference',thicknessReconciliation,maxReferenceEccentricityMm,thicknessMethod:'three-node average of measured native signed wall thickness',pressureScope:intent.pressureSense==='none'?'none':'all shell facets',warnings:[...linkedSupport.warnings,...(nominal!=null&&thicknessReconciliation.maxAbsoluteDifferenceMm>Number.EPSILON*Math.max(1,nominal)*32?['Nominal thickness differs from native wall; native thickness retained.']:[]),'Single thin shell; no inferred weld or pressure end thrust.',intent.referenceMode==='wall-centre'?'Symmetric facet section on reconstructed wall-centre coordinates; not exact eccentric shell formulation.':'Constant thickness per facet, symmetric section assumed; native signed offsets retained in source, eccentric stiffness is not represented.',...(result.correspondence?.state!=='corroborated'?['Physical CAD correspondence not corroborated; inspect source warnings.']:[])]}};
 }

@@ -1,6 +1,7 @@
 import {selectQualityFacets} from './native-shell-result-map.js';
 import {linkedShellMaterial,linkedShellSupport} from './native-shell-intent-transfer.js';
 import {mountTranslationControls} from './translation-restraint-ui.js';
+import {copiedSupport} from './support-source.js';
 import {boundaryRoles,boundaryConditions,resolveBoundaryIntent} from './boundary-intent.js';
 const num=e=>e.value.trim()===''?null:Number(e.value);
 const list=(el,items,placeholder)=>{const old=el.value;el.replaceChildren(new Option(placeholder,''),...items.map(([id,label])=>new Option(label,id)));if(items.some(([id])=>id===old))el.value=old;};
@@ -13,13 +14,13 @@ export function shellMeshSettings(workspace){
 }
 export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSnapshot,getDocument,onOverlay,show,download}){
  const q=id=>root.querySelector('#assembly-'+id),body=q('edit-body'),loop=q('edit-loop'),role=q('edit-role'),condition=q('edit-condition');
- const translation=mountTranslationControls(condition);
+ const translation=mountTranslationControls(condition);let supportSource=null;
  const entry=()=>workspace().bodies.find(e=>e.bundle.bodyId===body.value),obs=()=>observation(body.value);
  const keys=['rx','ry','rz','fx','fy','fz','mx','my','mz'],fields=keys.map(k=>q('edit-'+k));
  for(const r of boundaryRoles)role.add(new Option(r,r));for(const c of boundaryConditions)condition.add(new Option(c,c));
  const chooseLoop=()=>{
   const a=entry()?.intent.boundaries.find(a=>a.loopId===loop.value);
-  role.value=a?.role??'unassigned';condition.value=a?.condition??'unassigned';translation.set(a?.fixedTranslations);
+  role.value=a?.role??'unassigned';condition.value=a?.condition??'unassigned';translation.set(a?.fixedTranslations);supportSource=a?.modellerSupport??null;
   const vals=[...(a?.reference??[null,null,null]),...(a?.force??[null,null,null]),...(a?.moment??[null,null,null])];fields.forEach((el,i)=>el.value=vals[i]??'');
  };
  function refreshBody(){
@@ -42,10 +43,10 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
   Object.assign(e.intent,{materialLabel:q('edit-material').value.trim(),elasticModulus:num(q('edit-e')),poissonRatio:num(q('edit-nu')),nominalThicknessMm,referenceMode:q('edit-reference-mode').value,pressureWallSide:q('edit-wall-side').value,pressureSense:q('edit-pressure-sense').value,pressure:num(q('edit-pressure'))});e.targetMeshSizeMm=targetMeshSizeMm;
   show('Body intent saved; native wall thickness remains authoritative. Draft can be incomplete.');
  });
- const supportButton=document.createElement('button');supportButton.type='button';supportButton.textContent='Copy mapped modeller support';q('edit-save-boundary').before(supportButton);supportButton.onclick=()=>{try{const s=linkedShellSupport(getSnapshot(getDocument()),body.value,loop.value,obs()?.review);condition.value=s.condition;translation.set(s.fixedTranslations);show('Copied '+s.intentId+' from '+s.regionId+'; select explicit boundary role and save. Shell rotations remain free.');}catch(e){show(e.message);}};
+ const supportButton=document.createElement('button');supportButton.type='button';supportButton.textContent='Copy mapped modeller support';q('edit-save-boundary').before(supportButton);supportButton.onclick=()=>{try{const s=linkedShellSupport(getSnapshot(getDocument()),body.value,loop.value,obs()?.review);condition.value=s.condition;translation.set(s.fixedTranslations);supportSource=copiedSupport(s,entry().bundle,loop.value);show('Copied '+s.intentId+' from '+s.regionId+'; select explicit boundary role and save. Shell rotations remain free.');}catch(e){show(e.message);}};
  q('edit-save-boundary').onclick=()=>mutate(()=>{
   const e=entry(),o=obs(),id=loop.value;if(!e||!o?.loops.some(l=>l.id===id))throw Error('Inspect and select current boundary');
-  const [rx,ry,rz,fx,fy,fz,mx,my,mz]=fields.map(num),a={loopId:id,role:role.value,condition:condition.value,...translation.value(),reference:[rx,ry,rz],force:[fx,fy,fz],moment:[mx,my,mz]};
+  const [rx,ry,rz,fx,fy,fz,mx,my,mz]=fields.map(num),a={loopId:id,role:role.value,condition:condition.value,...translation.value(),...(supportSource?{modellerSupport:supportSource}:{}),reference:[rx,ry,rz],force:[fx,fy,fz],moment:[mx,my,mz]};
   if(a.condition==='wrench'&&![rx,ry,rz,fx,fy,fz,mx,my,mz].every(Number.isFinite))throw Error('Enter all nine signed load/reference values');
   resolveBoundaryIntent(o.loops,[a]);e.intent.boundaries=[...e.intent.boundaries.filter(x=>x.loopId!==id),a];show('Boundary intent updated.');
  });

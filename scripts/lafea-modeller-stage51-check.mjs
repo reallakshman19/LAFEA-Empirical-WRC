@@ -92,3 +92,9 @@ for(const [i,r] of translatedSolved.entries()){
 }
 assert.equal(translatedSolved[0].pressureApplied,true);
 console.log('R6: coupled translation-only supports retained '+2*n+' free rotations; two signed equilibrium cases');
+
+// Homogeneous stiffness scaling: same geometry and loads, twice E on both bodies.
+const stiff=JSON.parse(JSON.stringify(translationWorkspace));for(const b of stiff.bodies)b.intent.elasticModulus*=2;
+const stiffPrepared=buildNativeShellAssembly(stiff,current,tol,obs),stiffSolved=solveOffsetShellCases(stiffPrepared.model,stiffPrepared.pairs,stiffPrepared.fixedIds,stiffPrepared.tolerance);
+for(const [i,r] of stiffSolved.entries()){close(r.strainEnergy,translatedSolved[i].strainEnergy/2,1e-5);close(r.maximum.vonMises,translatedSolved[i].maximum.vonMises,1e-5);same(r.appliedForce,translatedSolved[i].appliedForce);assert.ok(Math.hypot(...r.forceResidual)<.5);}
+console.log('R7: homogeneous doubled E halves strain energy under same loads; peak stress unchanged, 2 cases');
