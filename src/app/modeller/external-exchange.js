@@ -108,12 +108,18 @@ export function frameNewAssembly(recipe,features,hostId){
 }
 /** Convert the existing analytic host-local junction into the actual displayed world frame.
  * No translation is applied to a direction, and no rotation to a scalar station. */
-export function worldJunctionFrame(features,trim,local){
+export function importedWorldTransform(features,trim){
+  if(!trim)return null;
   const hostWorld=importedHostWorld(features,trim.inputs[1]);
-  if(!hostWorld)return local;
+  if(!hostWorld)return null;
   const known=importedNozzleLinks(features).find(l=>l.trim.id===trim.id),world=importedAttachmentWorld(features,trim,known);
   if(!world||!members.every(k=>world.params[k]===hostWorld.params[k]))throw Error('Imported attachment and shell world frames disagree; local loads retained, world mapping unavailable.');
-  const w=workplane(hostWorld.params),rotate=v=>[0,1,2].map(i=>v[0]*w.x[i]+v[1]*w.y[i]+v[2]*w.z[i]);
+  return workplane(hostWorld.params);
+}
+export function worldJunctionFrame(features,trim,local){
+  const w=importedWorldTransform(features,trim);
+  if(!w)return local;
+  const rotate=v=>[0,1,2].map(i=>v[0]*w.x[i]+v[1]*w.y[i]+v[2]*w.z[i]);
   const result={};
   for(const key of ['point','origin','normal','tangent','transverse','x','y','z']){
     const v=rotate(local[key]);result[key]=['point','origin'].includes(key)?v.map((x,i)=>x+w.origin[i]):v;

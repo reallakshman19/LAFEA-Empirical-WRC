@@ -7,8 +7,9 @@ export const cancelPhysicalShell=()=>runner.cancel();
 
 /** Generate on explicit request; do not regenerate a mesh on every load-only edit. */
 export function buildPhysicalShell(plan){
+  if(plan.frameWarning)throw Error(plan.frameWarning);
   if(!plan.placement||!plan.load)throw Error('Local shell source unavailable');
-  return {...preparePhysicalShell(plan.host,plan.placement,plan.tube,plan.intent,plan.load,plan.settings),sourceIds:plan.sourceIds,sourceRevision:plan.sourceRevision,engineering:plan.engineering};
+  return {...preparePhysicalShell(plan.host,plan.placement,plan.tube,plan.intent,plan.load,plan.settings,plan.worldFrame),sourceIds:plan.sourceIds,sourceRevision:plan.sourceRevision,engineering:plan.engineering};
 }
 export function renderPhysicalShells(summary,model,values){
   runner.cancel();

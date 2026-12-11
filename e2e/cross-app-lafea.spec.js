@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,join,relative,isAbsolute,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 const producer=resolve(process.env.LAFEA_PRODUCER_DIR||'.producer-upstream');
 const three=resolve(process.env.LAFEA_PRODUCER_THREE||'node_modules/three');
 function reference(r){let sum=0;const n=20000,h=Math.PI/n;for(let i=0;i<=n;i++){const t=-Math.PI/2+i*h,c=Math.cos(t),y=r*Math.sin(t),f=2*r*r*c*c*(700-Math.sqrt(500*500-y*y));sum+=f*(i===0||i===n?1:i%2?4:2);}return sum*h/3;}
@@ -39,11 +40,13 @@ test('actual producer UI download and native LAFEA edit/reopen across three sour
    await page.locator('[data-feature='+JSON.stringify(id)+']').click();await page.locator('#fields input[name="length"]').fill(String(length+10));await page.getByRole('button',{name:'Apply feature',exact:true}).click();
    const expected=old+Math.PI*(50**2-45**2)*10;
    await expect.poll(async()=>Math.abs(await volume(body)-expected)/expected,{timeout:120000}).toBeLessThan(1e-5);
+   await page.locator('#undo').click();await expect.poll(async()=>Math.abs(await volume(body)-old)/old,{timeout:120000}).toBeLessThan(1e-5);
+   await page.locator('#redo').click();await expect.poll(async()=>Math.abs(await volume(body)-expected)/expected,{timeout:120000}).toBeLessThan(1e-5);
    const modified=JSON.parse((await save('#save')).toString());expect(modified.features.find(f=>f.id==='shell:S:nozzle:N1:bore').params.length).toBe(length+10);
    expect(modified.features.find(f=>f.id===body).params.dxFSource.componentId).toBe('N1');
    await open(Buffer.from(JSON.stringify(modified)));expect(Math.abs(await volume(body)-expected)/expected).toBeLessThan(1e-5);
    const envelope=await save('#export-engineering');await open(envelope);expect(Math.abs(await volume(body)-expected)/expected).toBeLessThan(1e-5);
-   console.log('REAL_PRODUCER_CONSUMER '+JSON.stringify({axis:i,attachments:ids.length,bytes:bytes.length,volume:await volume(body),expected}));
+   console.log('REAL_PRODUCER_CONSUMER '+JSON.stringify({axis:i,attachments:ids.length,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),volume:await volume(body),expected}));
   }
  }finally{await context.close();await new Promise(r=>server.close(r));}
 });
