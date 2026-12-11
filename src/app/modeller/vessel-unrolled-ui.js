@@ -12,7 +12,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(!currentMap||!state||state.doc!==getDoc()){probeOutput.textContent='No current compatible estimated stress map.';return;}
     if(!probePosition){probeOutput.textContent='Click a point on the unrolled shell; estimated WRC envelope only.';return;}
     const {x,y}=probePosition,p=probeAt(currentMap,x,y),name=i=>state.links[i]?.trim.id??'Attachment';
-    probeOutput.textContent=probeText(p,{at:x.toFixed(2)+' mm / '+y.toFixed(2)+'°',name,stress:v=>v.toFixed(3)+' MPa',length:v=>v.toFixed(2)+' mm',governing:i=>Math.max(currentMap.fields[i].ab,currentMap.fields[i].cd,currentMap.fields[i].far).toFixed(3)+' MPa (map edge envelope)'});
+    probeOutput.textContent=probeText(p,{at:x.toFixed(2)+' mm / '+y.toFixed(2)+'°',name,stress:v=>v.toFixed(3)+' MPa',length:v=>v.toFixed(2)+' mm',governing:i=>{const store=getScreens();const values=state.links[i].screens.map(f=>store.entries.get(f.id)?.result?.governing?.stressIntensity).filter(Number.isFinite);return store.source===state.doc&&values.length?Math.max(...values).toFixed(3)+' MPa':'unavailable';}});
   }
   probeMode.onchange=()=>{probePosition=null;renderProbe();};
   function render(){
@@ -64,6 +64,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
   slot.addEventListener('pointercancel',cancel);slot.addEventListener('lostpointercapture',cancel);
   root.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&drag){event.preventDefault();cancel();return;}
+    if(probeMode.checked)return;
     const target=event.target.closest('[data-move]');if(!target||!slot.contains(target)||!state||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();const index=Number(target.dataset.move),l=state.links[index],L=unrolledLayout(state.cases),p=positionOf(L,state.cases[index]),axis=['ArrowLeft','ArrowRight'].includes(event.key)?'x':'y',dir=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
     p[axis]=event.shiftKey?p[axis]+dir*L.grid[axis]/10:nextGridLine(p[axis],L.grid[axis],dir);

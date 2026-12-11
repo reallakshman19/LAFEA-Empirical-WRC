@@ -7,7 +7,7 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 4b158eaf7008f29ec1039dcd3f88962a78fdcaf0 plus current follow-up commit |
+| Latest production HEAD | 0a3fc070e8d445abbef167080ec13fac9d44ba7c plus current probe/report follow-up |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
 | Engineering status | IN_PROGRESS; partial implementation, isolated validation |
@@ -69,11 +69,25 @@ M05: explicit native geometry cancel and stale worker event rejection; actual pe
 
 Independent exact source boundary load blob 6310d3ec32b5746433aa9060755918b751e90a3d matched with git hash-object. Analytical triangle area 3 mm2 at 2 MPa: resultant (0,0,6) N, moment (6,-4,0) N mm about origin. Reversed triangle winding invariant, shared interior face/outer region/duplicate face rejected, free support has no constraints, selected translation axes preserved. 3 critical mutations (reversed traction, shared face admission, doubled force) and 2 general (lost moment, false end-cap claim) all killed. No Gmsh/FE integration execution in local environment. New commit integration pending. No merge.
 
-# 6. Next five tasks — rolling roadmap
-1. M01-R2: resolve actual new CI, 4 template journeys, all 47 pinned rows and one additional independently sourced record if available, 20 browser interactions including 3 prior regressions. Prefer reuse of source catalogue, no invented data.
-2. M02-R2: verify common material links and edits on 7 families, 12 restraint cases, 12 transforms, 10 remaps. Prefer shared material ownership to repeated manual values.
-3. M03-R2: 12 actual native meshes, 8 applied mapping cases, 4 independent equilibrium checks; integrate physical coupling and applicable solver loads including explicit thrust accounting. Preserve two frozen WRC benchmarks. Do not equate nodal export with solved FE.
-4. M04-R2: 2/5/10 attachment layouts, 12 measurements, 12 stress probes, 10 comparisons and CSV persistence; reuse existing drawing and calculation map.
-5. M05-R2: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/recovery cases. Measure actual native latency and memory before optimizing.
+# 6. R3 implementation and actual evidence — 11 December 2026
+
+| ID | Task | Status | Production evidence |
+|---|---|---|---|
+| IMP-009 | M01 optional semantic region references | IMPLEMENTED | All four templates use the existing region operation; 4 native browser tests authored, not yet completed |
+| IMP-010 | M02 referenced material projection | IMPLEMENTED | Material ID and properties only on explicit source-bound groups; no implicit solver override |
+| IMP-011 | M03 conformal pressure and restraints | IMPLEMENTED | Existing Gmsh conformal mesh adapter maps intent on actual returned boundary facets; exclude shared interface, invalid DOFs and degenerate adjacent tetrahedra |
+| IMP-012 | M04 empirical probe | IMPLEMENTED | Reuse actual WRC probeAt/probeText, current document map, actual governing result and no drag/keyboard move in probe mode |
+| IMP-013 | M05 coalesced rendering | IMPLEMENTED | One animation-frame redraw per screen epoch, set-based feature membership, redundant draw avoided; no measured speedup claim |
+
+Production head 0a3fc070e8d445abbef167080ec13fac9d44ba7c. 9 production/test files in first R3 commit; follow-up clarifies actual governing value in probe and prevents keyboard move in probe mode. Prior R2 CI48755567807 was still in progress at last observation; lint, isolation, build and bundle size passed, full suites pending. R3 CI48756490212 in progress. Added existing native-mesh label explicitly to launch existing advisory native suite, run 48756599679 (production head), in progress; native run previously skipped 48756490206. Native label removed after launch to avoid redundant expensive matrices. No new gate.
+
+Exact local Python source blob f82013982546465c8f5b13f07f9661fb6eb79992 verified by git hash-object. Analytical 2 MPa x 3 mm2 = 6 N, moment (6,-4,0) N mm. Eight mutations killed: C1 traction sign, C2 shared same-domain face, C3 nodal integration, C4 shared conformal face, C5 invalid fixed translations, C6 degenerate adjacent tetrahedron; G1 moment arm, G2 false end-cap application. This independently executed analytical check is not Gmsh execution or a full solid FE solution. Existing native diagnostic may not exercise all new intent assignments; verify targeted real template export and native return coverage before claiming solver interoperability. Source test reproducible at tools/lafea-mesh/check_solid_boundary_loads.py.
+
+# 7. Next five tasks — rolling roadmap
+1. M01-R3: 4 actual template builds, 14 semantic region references (4+4+4+2), 47 existing catalogue rows, 20 UI journeys and 3 prior regressions; prefer actual workflow closure over adding speculative catalogue rows.
+2. M02-R3: 7 geometry families, 12 restraint cases, 12 signed load transformations, 10 remaps; validate explicit material assignments and source-bound projections, no manual duplicate material fields.
+3. M03-R3: inspect native run 48756599679; 12 real meshes across 4 families and 3 densities, 8 physical load/constraint transfers, 4 equilibrium checks and 2 frozen WRC benchmarks. Reuse existing coupled shell FE route where applicable; no invented solid solver or end-cap assumptions. Establish actual physical coupling/solver application rather than merely export.
+4. M04-R3: 2/5/10 attachment layouts, 12 measurements, 12 actual probe points, 10 comparisons and revision-bound CSV; prefer existing drawing/map engine.
+5. M05-R3: 25/100/500 feature nodes, 60 edits, 24 browser journeys, 5 cancellation/recovery cases; measure native latency and memory, optimize measured bottlenecks.
 
 Status IN_PROGRESS; PR66 draft unmerged; PR65 unchanged. All five workstreams advanced, not complete.
