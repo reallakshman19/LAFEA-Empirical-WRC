@@ -7,7 +7,7 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 0a3fc070e8d445abbef167080ec13fac9d44ba7c plus current probe/report follow-up |
+| Latest production HEAD | a8eed3a866f0a4191c0b1d570512e3025ca230b9 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
 | Engineering status | IN_PROGRESS; partial implementation, isolated validation |
@@ -83,11 +83,32 @@ Production head 0a3fc070e8d445abbef167080ec13fac9d44ba7c. 9 production/test file
 
 Exact local Python source blob f82013982546465c8f5b13f07f9661fb6eb79992 verified by git hash-object. Analytical 2 MPa x 3 mm2 = 6 N, moment (6,-4,0) N mm. Eight mutations killed: C1 traction sign, C2 shared same-domain face, C3 nodal integration, C4 shared conformal face, C5 invalid fixed translations, C6 degenerate adjacent tetrahedron; G1 moment arm, G2 false end-cap application. This independently executed analytical check is not Gmsh execution or a full solid FE solution. Existing native diagnostic may not exercise all new intent assignments; verify targeted real template export and native return coverage before claiming solver interoperability. Source test reproducible at tools/lafea-mesh/check_solid_boundary_loads.py.
 
-# 7. Next five tasks — rolling roadmap
-1. M01-R3: 4 actual template builds, 14 semantic region references (4+4+4+2), 47 existing catalogue rows, 20 UI journeys and 3 prior regressions; prefer actual workflow closure over adding speculative catalogue rows.
-2. M02-R3: 7 geometry families, 12 restraint cases, 12 signed load transformations, 10 remaps; validate explicit material assignments and source-bound projections, no manual duplicate material fields.
-3. M03-R3: inspect native run 48756599679; 12 real meshes across 4 families and 3 densities, 8 physical load/constraint transfers, 4 equilibrium checks and 2 frozen WRC benchmarks. Reuse existing coupled shell FE route where applicable; no invented solid solver or end-cap assumptions. Establish actual physical coupling/solver application rather than merely export.
-4. M04-R3: 2/5/10 attachment layouts, 12 measurements, 12 actual probe points, 10 comparisons and revision-bound CSV; prefer existing drawing/map engine.
-5. M05-R3: 25/100/500 feature nodes, 60 edits, 24 browser journeys, 5 cancellation/recovery cases; measure native latency and memory, optimize measured bottlenecks.
+# 7. R4 production and independent-review packet — 11 December 2026
 
-Status IN_PROGRESS; PR66 draft unmerged; PR65 unchanged. All five workstreams advanced, not complete.
+Production HEAD a8eed3a866f0a4191c0b1d570512e3025ca230b9. Relative to R3, 10 files +65/-16. Latest CI48758411436 in progress. Prior R2 run48755567807 checks success, Chromium 150/152: viewport strip height 70.296875 versus <50; catalogue selectOption timeout. Existing tree count failures no longer reported. R4 fixes actual view strip (not outer header) with one desktop scrollable row, and explicit accessible catalogue label; tests not weakened, fresh browser result pending.
+Native run48756599679 at 0a3fc070: setup, actual Chromium source inputs, native per-body generation/return, conformal generation/return, native shell reference/return and paired local-stress production route steps succeeded; sensitivity in progress. These are advisory workflow steps, some continue-on-error; inspect actual emitted files/logs/counts before assigning engineering PASS. R4 did not rerun native matrices. No solid FE solver claimed.
+
+| ID | Scope | Status | Evidence |
+|---|---|---|---|
+| ISS-005 | M01 centre toolbar and catalogue selector | IMPLEMENTED | accessible name and compact single scrollable row; runtime recheck pending |
+| IMP-014 | M02 explicit linked material adoption | IMPLEMENTED | current audited native shell editor consumes grade, source, E and nu on user action; native thickness remains authoritative |
+| IMP-015 | M03 physical inner pressure adoption | IMPLEMENTED | current audited source and mapped inner facets, explicit case draft uses existing native shell pressure-zone pathway; no end thrust inferred; solve pending |
+| IMP-016 | M04 three-point angle measurement | IMPLEMENTED | actual display coordinates; distinct vertex checks; not exact BRep |
+| IMP-017 | M05 worker timing and cancellation | IMPLEMENTED | request round-trip telemetry, reset canceled mechanical shell controls; actual native latency not measured here |
+
+Exact new source blob native-shell-intent-transfer.js 1c918185db913fdedc6661e61d780061296ed13a checked by git hash-object. Node 22 actual isolated source-level test with independently selected explicit analytical data: 195000 MPa E, nu=.28, 3.25 MPa pressure, included thrust basis. Baseline PASS; 8/8 mutations killed: stale revision, ambiguous material, foreign physical region, outer wall, duplicate pressure, negative pressure (six critical), dropped material provenance, reversed sign (two general). Scope transfer function only, not native solver or UI. This is producer self-review, not independent reviewer execution.
+
+Onboard-IR protocol read from Common skills/agent-work/onboard-ir. Three separate verified Drive docs, status PREPARED (no reviewer assigned/received/returned):
+Stage 1 https://docs.google.com/document/d/1JMLsUHEdqWPNKgPJM19WRwOqwtEFywxYfPbVzfxW6Ks/edit
+Concept https://docs.google.com/document/d/1s5MGSakCV_Tg6P1Yfduukqy8h6AdNHLhgGs4fgbAc2E/edit
+Stage 2 OWNER-HELD https://docs.google.com/document/d/1xWFEmXSNrGtmkILD9XuqTjbjY10XmEjQjDFVxGOxEvE/edit
+Original plan archived https://drive.google.com/file/d/1pXaSmV9tEpGM2hadqteaTU57u8AGdEMC/view local SHA256 9f280c62a3982bb425082f1d1f69abe20dff1ecbd54fed3d2bf5951a2c21a7af; recipient byte verification pending. Stage 1 only original intent and baseline fa258783; Stage 2 release only after owner records actual Stage-1 return. No merge or product gate.
+
+# 8. Next five tasks — rolling roadmap
+1. M01-R4: 4 real template builds, 14 semantic regions, 47 catalogue rows, 20 interactions; close 2 observed UI failures before optional polish. Reuse existing catalogue; no fabricated data.
+2. M02-R4: 7 geometry families, 12 restraints, 12 transforms, 10 remaps; test source-linked material adoption on actual returned shell. Reuse canonical source identities rather than duplicate manual material entries.
+3. M03-R4: inspect actual native diagnostic 48756599679 artifacts; 12 native mesh cases, 8 explicit load transfers, 4 equilibrium checks, 2 frozen WRC values. Execute linked inner-pressure case via existing shell core, reconcile thrust once, restraints and physical coupling; no general solid solver claim.
+4. M04-R4: 2/5/10 attachments, 12 distance/angle measurements, 12 empirical probes, 10 comparisons, revision-safe CSV; reuse actual geometry and WRC map.
+5. M05-R4: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellations; collect actual latency/worker resource measurements, then optimize.
+
+Status IN_PROGRESS. PR66 draft unmerged, PR65 untouched. Owner requests next five always. Update Stage 2 and concept/Stage 1 only when original requirements change; do not seed reviewer conclusions.
