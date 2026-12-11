@@ -5,7 +5,7 @@ import {moveAssembly,spacingRows,mapFromScreens} from './vessel-layout-model.js'
 /** One pointer gesture creates one feature transaction. Drag redraw is display only. */
 export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notice}){
   const slot=root.querySelector('#drawing-unrolled'),info=root.querySelector('#drawing-spacing'),snap=root.querySelector('#drawing-snap'),capture=root.querySelector('#drawing-snap-radius'),ca=root.querySelector('#drawing-spacing-ca'),showMap=root.querySelector('#drawing-map');
-  let state=null,drag=null;
+  let state=null,drag=null;slot.tabIndex=-1;
   function render(){
     if(!state||!state.links.length){slot.replaceChildren();info.textContent='';return;}
     const {doc,links,cases,active}=state,L=unrolledLayout(cases);
@@ -14,6 +14,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     slot.innerHTML=buildUnrolledHtml(cases,active,{layout:L,flags,map:mapped?.map,mapNote:mapped?.map?stressMapNote(mapped.map,L.u):'',id:'modeller-unrolled'});
     info.replaceChildren();
     const append=(str)=>{const p=document.createElement('p');p.textContent=str;info.append(p);};
+    if(!spacing.rule)append('Spacing unavailable: check entered corrosion deduction and shell wall dimensions.');
     if(spacing.rule)append('App spacing advisory (not a WRC rule); '+(ca.value===''?'nominal wall, no corrosion deducted':'entered corrosion allowance '+ca.value+' mm')+'; limit '+spacing.rule.limit.toFixed(2)+' mm.');
     for(const p of spacing.pairs)if(p.close)append(links[p.a].trim.id+' / '+links[p.b].trim.id+': '+(p.overlap?'footprints touch or overlap':p.gap.toFixed(2)+' mm edge gap')+'.');
     if(spacing.rule&&spacing.pairs.length&&!spacing.pairs.some(p=>p.close))append('All '+spacing.pairs.length+' supported nominal footprint pairs meet this advisory.');
@@ -21,16 +22,16 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(mapped?.reason)append(mapped.reason);
     if(mapped?.excluded.length)append('No current compatible WRC result map for: '+mapped.excluded.join(', '));
     if(showMap.checked&&!mapped?.map)append('No current estimated stress map; assign and calculate compatible WRC screens.');
-    if(mapped?.map)append('Revision '+doc.revision+': estimated field, not native geometry or combined stress analysis.');
+    if(mapped?.map)append('Revision '+doc.revision+': estimated field from current nominal WRC inputs, not a native geometry or combined stress analysis. Check exact geometry status separately.');
   }
-  function refresh(next){if(drag&&drag.doc!==next.doc){drag=null;}state=next;if(!drag)render();}
+  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();state=next;if(!drag)render();}
   function point(event,matrix,L){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);return toModel(L,p.x,p.y);}
   function cancel(){if(!drag)return;const id=drag.pointer;drag=null;if(slot.hasPointerCapture(id))slot.releasePointerCapture(id);render();}
   slot.addEventListener('pointerdown',event=>{
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
     const L=unrolledLayout(state.cases),matrix=target.closest('svg').getScreenCTM()?.inverse();if(!matrix||!L.ok)return;
-    event.preventDefault();select(l.trim.id);
+    event.preventDefault();select(l.trim.id);slot.focus({preventScroll:true});
     const anchor=positionOf(L,state.cases[index]),start=point(event,matrix,L);
     drag={doc:state.doc,link:l,index,L,matrix,anchor,start,pointer:event.pointerId,last:null,cases:state.cases};
     slot.setPointerCapture(event.pointerId);

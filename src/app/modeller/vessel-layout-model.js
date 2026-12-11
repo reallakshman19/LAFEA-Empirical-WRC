@@ -17,7 +17,7 @@ export function supportedFootprint(l){
   return l.placement.params.inclination===0&&(!l.rectangle||!!alignedFootprint(l.rectangle,l.placement.params))&&!l.unresolved;
 }
 export function spacingRows(cases,links,corrosion){
-  if(!cases.length||!Number.isFinite(corrosion)||corrosion<0)return {rule:null,pairs:[],excluded:links.map(l=>l.trim.id)};
+  if(!cases.length||!Number.isFinite(corrosion)||corrosion<0||corrosion>=cases[0].shellThickness)return {rule:null,pairs:[],excluded:links.map(l=>l.trim.id)};
   const rule=spacingLimit({...cases[0],corrosionAllowance:corrosion}),pairs=[],excluded=[];
   const feet=cases.map((c,i)=>{if(!supportedFootprint(links[i])){excluded.push(links[i].trim.id);return null;}return footprint(c);});
   if(rule)for(let a=0;a<feet.length;a++)for(let b=a+1;b<feet.length;b++){

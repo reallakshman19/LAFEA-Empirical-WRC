@@ -5,6 +5,6 @@ export const FALSIFIERS=[
 {name:'Critical reverse bore dimension',covers:[],mutations:[{file:'src/app/modeller/assembly-links.js',find:'thickness:r-inner',replace:'thickness:inner'}]},
 {name:'Critical wrong seam clearance',covers:[],mutations:[{file:'src/app/modeller/host-seam.js',find:'-b.w));',replace:'+b.w));'}]},
 {name:'General draft omits selected body',covers:[],mutations:[{file:'src/app/modeller/assembly-preview.js',find:'some(id=>ids.has(id))',replace:'some(()=>false)'}]},
-{name:'General copy retains old azimuth',covers:[],mutations:[{file:'src/app/modeller/assembly-copy.js',find:'prefix,station,azimuth,offset:p.offset',replace:'prefix,station,azimuth:p.azimuth,offset:p.offset'}]}
+{name:'General copy retains old azimuth',covers:[],mutations:[{file:'src/app/modeller/assembly-copy.js',find:'prefix,station,azimuth,along:',replace:'prefix,station,azimuth:p.azimuth,along:'}]}
 ];
 if(isMain(import.meta.url))runFalsifiers(CHECK,FALSIFIERS);

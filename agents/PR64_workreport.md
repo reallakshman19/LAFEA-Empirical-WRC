@@ -9,7 +9,7 @@
 | Base | df1bd90abe09d80dc899b436c718824f0969ecb9 |
 | Prior implementation HEAD | 477f1bc110ad54e1f4695ab1a72ba76e55ca3adf |
 | Stage | 2 — draft implementation |
-| Engineering status | R2 implemented; prior 131/132 browser and 412/413 Node checks; final candidate pending |
+| Engineering status | M04–M06 initial implementation; prior 415 Node PASS, 132/135 Chromium; new native/UI/falsifiers pending |
 | Exact next action | Inspect CI, run native OCCT five-nozzle benchmark and browser drawing journeys; correct any failures |
 Handover in 60 seconds: common feature writer, explicit recipe links and chained cuts are implemented. Drawing reuses existing WRC scene and sketch editor. Highest remaining risk: legacy ambiguous links and exact OCCT cut behavior at the native wall seam. No claim of geometry or browser acceptance.
 ## 1. Mission and engineering intent
@@ -43,3 +43,6 @@ M04-R: reuse unrolled layout and snapping; atomic combined station/angle edits, 
 
 ## M04-R / M05-R / M06-R implementation and IR onboarding
 Stage 1 cold prompt prepared in project Drive; coordinator-only Stage 2 prepared separately. No reviewer receipt or verdict. Owner-authorized production continues. Prior exact head 04c412ee browser 132/135: nine new linked/draft/native tests passed; two duplicate Azimuth labels and one profile drag regression. Unique copy label and restore non-clipped property sidebar; rerun existing tests unchanged. M04: shared unrolled layout and snap, single atomic position commit and cancel/keyboard. M05: shared spacing math, explicit configurable corrosion basis, actual document-bound WRC screen batches, estimated map only when compatible current results; no combined stress claim. M06: centered rectangular extrusion through existing native polygon kernel, local axes and editable dims, actual inclination and roll, rectangular WRC adapter only for aligned radial external geometry. Tilted/arbitrary roll excluded from spacing/map rather than falsely using radial footprint; full physical model remains editable. Pad screening now carries linked pad geometry. Exact current verification pending. No merge.
+
+Exact prior 04c412ee CI: 415 PASS, 12 known exclusions, both five-mutation suites PASS (10/10 killed); 132/135 Chromium, all nine new linked geometry/workspace tests passed. M04–M06 validation authored: six independent spacing pairs, six current/stale/mixed result checks with actual solver, 12 native rectangular/inclined cases against independent ray integration, three viewport tests with atomic drag/undo/cancel/keyboard and rectangle edits, five additional mutation challenges. Maintained previous copy-azimuth mutation anchor because recipe now has rectangular dimensions. Do not claim new results until observed. IR Stage1 and Stage2 prepared; review not executed. Native review return remains PR64 / Owner.
+Next three: M04–06 corrective closure of actual CI and native footprint review; M07-R native JSON interoperability; M08-R clash/clearance last.
