@@ -28,3 +28,5 @@ Feature graph owns geometry; the drawing projects it. A single analytical host a
 1. Real kernel: 1–5 nozzles, 4 azimuths, 3 diameter ranges; native BRep and independent volume comparison.
 2. Live UI: 15 browser journeys, 2 projections, 3 screen configurations; direct editing, undo and synchronized selection.
 3. Ownership: 24 edit scenarios, mixed legacy/new links, copy, deletion, shared operands, three critical and two general falsifiers per task.
+
+Stage 2 targeted evidence authored: 3 browser viewport tests with five user journeys each, plus three independent native-volume matrices of five cumulative bores and middle deletion. CI execution remains pending; no passing claims.
