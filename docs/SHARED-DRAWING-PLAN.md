@@ -91,8 +91,7 @@ with proper tests and falsifiers, spec like."
   - to modules the check imports, through the hook `scripts/lib/mutate-hooks.mjs`;
   - to files the check reads as text (`fs.readFileSync`, `fs.promises.readFile`), so a source guard can be
     falsified too.
-- Line endings are compared as `
-`, so a falsifier works on a CRLF working copy and on CI's LF checkout.
+- Line endings are compared as `\n`, so a falsifier works on a CRLF working copy and on CI's LF checkout.
 - A `find` that does not occur **exactly once** is stale. This is caught on disk before the run, and again while
   the check loads or reads the file; the run then exits with code 3. So a falsifier can never pass by not
   applying.

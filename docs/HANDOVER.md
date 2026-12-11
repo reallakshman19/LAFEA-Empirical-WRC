@@ -1016,18 +1016,20 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
   their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
   lint warnings fixed; these records added.
-- **Still open:** the CI steps for the native meshes are diagnostics. They install Gmsh, report, and cannot fail
-  the build (`continue-on-error`, `|| echo`), and they add about 13 minutes to the e2e job. Make them gates, or
-  move them to a separate manual workflow, once the native route is to be relied on.
+- **Still open:** the native mesh steps are diagnostics: they install Gmsh, report, and cannot fail
+  (`continue-on-error`, `|| echo`). Since 2026-12-11 they run in their own workflow, `native-mesh.yml` (§3.4), not
+  on every PR. Make them gates once the native route is to be relied on.
 
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
   - **checks job:** lint → `check:boundary` → `build` → `build:lafea` → `env -u GITHUB_ACTIONS npm run check:all`;
   - **e2e job:** the app specs on Chromium: wrc-calculator, lafea-example, lafea-plate, app-status, app-ui.
-    Since decision 23 it also runs the modeller specs, then the native mesh diagnostics (Gmsh in a venv, the
-    native mesh, shell and paired-route returns) as steps that report but cannot fail the job, and uploads their
-    evidence as the `native-solid-mesh-evidence` artifact. Time limit 60 minutes.
+    Since decision 23 it also runs the modeller specs. Time limit 30 minutes.
+- **`native-mesh.yml`** (decision 23): the native mesh diagnostics (Gmsh in a venv; the native mesh, shell and
+  paired-route returns), after the two modeller specs that write their inputs under `reports/`. Run by hand
+  (Actions → Native mesh diagnostics → Run workflow), on a PR labelled `native-mesh`, and weekly (Monday 03:00
+  UTC). Its steps report but cannot fail the job; the evidence is the `native-solid-mesh-evidence` artifact.
 - **`pages.yml`:** builds `dist/` and deploys on every push to `main`.
 - **Three non-obvious fixes. Do not undo them:**
   1. **`.gitattributes` `docs/emp1/*.md text eol=crlf`.** The EMP1 oracle checks hash these files, and the
