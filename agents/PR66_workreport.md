@@ -7,14 +7,14 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 98aabc9bd82f5e6d2ee3328c66115bb6dc9a9672 (subsequent report-only commit) |
+| Latest production HEAD | edf891b53f23bc12dcd01d08573e2dbcb2229a57 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
-| Engineering status | IN_PROGRESS; partial implementation, isolated validation |
-| Exact next action | Reconcile new CI, execute actual Gmsh and Chromium, finish solver integration |
+| Engineering status | IN_PROGRESS; R9 complete CI, R10 native/CI outstanding |
+| Exact next action | Reconcile R10 CI and native run48769834255, inspect 12 mesh/24 intent records, complete integrated workflows |
 
 ## Handover in 60 seconds
-Production changes cover four templates, parameter editing, visibility/status/zoom, region pressure/restraint intent, independent WRC handoff IDs, mesh sizing, native Gmsh boundary groups, saved-model comparison and analytic evaluation benchmarks. Complete material ownership, catalogue, native coupling and load application, measurement/probe/CSV, worker cancellation and browser coverage. Highest risk: a Gmsh physical group is not structural load application. PR65 remains untouched; PR66 is stacked, not merged. Review latest CI and correct any regression; continue coding rather than add qualification gates.
+R9 complete Node 430 PASS/12 KNOWN, Chromium 158/158, three-axis external exchange; six new analytical coupled-shell cases pass. R10 exact native packet custody correction committed, eight isolated falsifiers killed; 12 arithmetic measurements verified; actual OCCT 10/50/200-body timing reconciled. Native run48769834255 now targets eight physical intents over 12 real STEP/Gmsh meshes; inspect actual artifacts and force/moment evidence. Highest remaining risk: a discretized solid traction is not solid FE solution, and native linked shell support/pressure/material application still needs real Gmsh return evidence. R10 full CI pending; owner-held IR updated separately. PR65 untouched and PR66 unmerged. Exact next action: reconcile current CI and native run, fix demonstrated defects and complete existing user journeys.
 
 # 1. Mission and engineering intent
 Single authoritative feature graph, linked geometry edits, explicit physical region and load intent, separate WRC and FE consumers, no global piping solver. Preserve existing kernel and empirical values. No mocks, hidden engineering defaults, or artificial application gates. Native meshing groups provide mappings, not solver acceptance.
@@ -23,15 +23,16 @@ Single authoritative feature graph, linked geometry edits, explicit physical reg
 
 | Work item | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
-| M01 templates/parameters/view controls | P0 | IMPLEMENTED (partial) | 2 | Production commits; browser verification pending |
-| M01 catalogue and remaining viewport tools | P0 | NOT_STARTED | 2 | 48 catalogue records and X-ray outstanding |
-| M02 region pressure/restraint intent | P0 | IMPLEMENTED (partial) | 2 | Blob-verified isolated tests |
-| M02 common material and weld coupling | P0 | NOT_STARTED | 2 | Physical verification outstanding |
-| M03 WRC handoff/mesh suggestions/groups | P0 | IMPLEMENTED (partial) | 2 | Blob-verified isolated tests; actual Gmsh run outstanding |
-| M04 saved-model comparison | P1 | IMPLEMENTED (partial) | 2 | Browser validation pending; probe, CSV, measurement outstanding |
-| M05 analytic scale checks | P1 | IMPLEMENTED (partial) | 2 | 25/100/500 node benchmark code; timing not independently measured |
-| Isolated mutation tests | P0 | VALIDATED | 2 | 3 critical + 2 general killed, 3 exact blob hashes matched |
-| Full CI | P0 | IN_PROGRESS | 2 | run 48752413878 at production HEAD; native mesh run 48752413856 skipped |
+| M01 four templates, parameters, viewport | P0 | VALIDATED | 2 | R9 actual browser; remaining integrated actions not fully counted |
+| M01 catalogue | P0 | IMPLEMENTED | 2 | 47 pinned legacy records; independent ASME certification not claimed |
+| M02 engineering source ownership | P0 | IMPLEMENTED | 2 | pressure, material, restraint provenance; R10 packet digest 8/8 mutations; native remaps outstanding |
+| M03 WRC handoff and coupled shell | P0 | VALIDATED | 2 | R9 actual three-axis exchange, analytical coupled Stage51 PASS; native linked shell solve outstanding |
+| M03 native solid pressure/support | P0 | IN_PROGRESS | 2 | real 12-mesh/24-record audit run48769834255 underway; no solid solver |
+| M04 professional tools | P1 | IMPLEMENTED | 2 | R9 real CSV/compare, 12/12 analytic distance/angle; browser picks/probes/copy coverage outstanding |
+| M05 performance/recovery | P1 | IN_PROGRESS | 2 | 60 analytic edits, 15 warm OCCT edits measured; complex workload and recovery matrix outstanding |
+| R10 source identity falsifiers | P0 | VALIDATED | 2 | 6 critical + 2 general killed; exact committed blob |
+| Full CI | P0 | IN_PROGRESS | 2 | R9 complete; R10 run48769553191 underway |
+| Independent review | P0 | NOT_STARTED | 2 | Stage1/2 and concept prepared; no reviewer return |
 
 # 3. Engineering item register
 
@@ -181,11 +182,28 @@ Exact R9 region-intent-selection.js Git blob 787f5e9dcaf5e4f252da3ef3a445e25e12f
 Actual local analytic profile: document.js blob 940c7f1d42da11a260389df7b0dabbaeb8c6e91c exact verified; actual production annulus/line/sweep function subset manually extracted, not entire analytic module. One process, forced GC before/after each size, 20 edits and history per size, no native OCCT or Chromium. All 60 analytic volume calculations match independent formula, two recomputed per edit. End-to-end median/p95 ms: 25 nodes .146/1.065; 100 nodes .665/4.420; 500 nodes 2.426/4.079. Heap deltas 150072/378576/1776976 bytes (includes retained history, not peak memory). Single run, no speedup claim. Evidence https://drive.google.com/file/d/1wMZBFn17P7WLK8ul_6DVwVgk0JX_Ly7i/view ; profile script https://drive.google.com/file/d/1dEDfBOcrpCWZzr13c1lPzqSZs9lzrdXk/view ; exact evaluator https://drive.google.com/file/d/17BCiRBIoAXT90bginu2_KpY1QCAB2rtG/view ; extracted functions https://drive.google.com/file/d/13Ji-SqXQXqtsaXwM1duwsRCRPBRKpA9u/view .
 No independent reviewer return. Source-level producer evidence is not native FE or actual native remesh. No merge.
 
-# 13. Next five tasks — rolling roadmap
-1. M01-R10: reconcile R7/R8/R9 full CI, close 1 CSV regression, confirm 3 external axes, 4 templates/14 regions and 47 source rows, 20 integrated actions; reuse native importer.
-2. M02-R10: 7 geometry families, 12 restraints, 12 signed transforms, 10 actual native remaps with material/support/pressure provenance; verify physical region rather than add metadata.
-3. M03-R10: R6 two translation-only solves passed; verify R7 two doubled-E and R9 two mapped-pressure/material/support coupled cases (four pending), 8 source transfers, 12 actual native meshes, 4 equilibria, 2 frozen WRC benchmarks; existing solver and Gmsh, no new solid solver.
-4. M04-R10: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons, 3 CSV downloads and actual graphical copy undo; exercise existing tools.
-5. M05-R10: analytic 25/100/500 nodes and 60 edits completed as scoped; now measure native OCCT and viewport latency/memory, 24 journeys, 5 cancellation/recoveries; compare actual timing, not speculation.
+# 13. R10 — native source custody and actual integrated evidence
 
-Status IN_PROGRESS; PR66 draft unmerged, PR65 unchanged. Five workstreams advanced or reconciled; not complete.
+Production edf891b53f23bc12dcd01d08573e2dbcb2229a57. R9 run48766809169 COMPLETE: 430 PASS/12 KNOWN, 158/158 Chromium, 3/3 producer axes (including 96-node signed FE packet); stage51 PASS includes R6 translation-only, R7 doubled-E and R9 linked pressure/material/support cases (six new analytical coupled-shell solves across those batches). R7 and R8 Node checks completed PASS; R7/R8 browser failure was over-escaped CSV test, closed by R9 actual download and comparison. These stage51 cases use analytical shell tessellations, not fresh Gmsh meshes. No claim general solid FEA.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| ISS-008 | M01 CSV and saved-model journey | VALIDATED | R9 actual Chromium pass; external 3-axis exchange and four templates also passed |
+| ISS-009 | M02 native solid source identity | IMPLEMENTED | producer manifest stores exact generating packet SHA256, binding, revision and units. Packager only binds exact packet; foreign/legacy packets remain inspectable with warning and null binding, retains original manifest units/revision |
+| IMP-039 | M03 actual native intent return | IMPLEMENTED | extend existing browser source fixture, four host families, eight intents; 12 actual mesh targets, 24 density-specific boundary records. Independent facet force/moment checker and existing native workflow step. Native run48769834255 IN_PROGRESS, no pass claim |
+| IMP-040 | M04 analytical measurement | VALIDATED | exact production distance/angle functions, 6 distances +6 angles and 2 invalid inputs; actual picking workflow still outstanding |
+| IMP-041 | M05 native worker measurements | VALIDATED | R9 actual OCCT Chromium 10/50/200 box workloads, 5 warm edits each; 1 constructed per edit, 9/49/199 reused. Complex models/full viewport and 5 recoveries remain |
+
+Source identity actual local Python: exact blob 6b1342b28b9c19cdd622ad481bc9603e2937dbbd verified git hash-object; baseline and 8/8 mutants killed (six critical: omitted digest/revision/model identity/unit checks, false binding on mismatch, substitute supplied units; two general: missing binding warning, lose original digest). Legacy manifests without digest do not get relabelled, geometry remains inspectable. Exact packet byte identity intentionally stricter than semantic equality; reserialized packet is unbound; no cryptographic authentication/tamper-proof claim. Evidence https://drive.google.com/file/d/1HF3oHcSnSC7JgSpzTh-YkjfNSR0Ijc5M/view ; checker https://drive.google.com/file/d/1FhBpWOh7-SB91Rsuk_Su41xOlvRFtyYI/view ; exact source https://drive.google.com/file/d/1XLIAQraw8Uibz4leBiUUhCGJpExunpyK/view .
+Measurement actual Node22 exact blob ef5e98b9cdd9524b6225c5e78c2f1143afad6122; 12/12 analytic arithmetic cases, 2 invalid cases rejected, source hash verified; not browser picking, not BRep clearance. Evidence https://drive.google.com/file/d/107KZRsAjOZL8rR8MHOYzApeebOakxiF1/view ; checker https://drive.google.com/file/d/1rLGKJgQJqlhnj396d8xkC2Rs-VGFkJdX/view ; tested source https://drive.google.com/file/d/1y2hUuUydQkcVmHKtRxguBPkTNnvUMoIa/view .
+Native timing actual R9 job149920500042 log: 10/50/200 independent solid boxes cold 300.9/389.3/718 ms, warm medians 4.6/7.2/7.9 ms, maxima over five samples 5.8/10.4/19.4 ms; observed WASM heap capacity 16777216/16777216/24248320 bytes, tessellation arrays 10080/50400/201600 bytes. Heap capacity not process memory; runner's five-sample p95 is sample max, no statistical percentile or speedup claim. Evidence https://drive.google.com/file/d/1Id8LRXwccBpYcRCi90qWvkP2KNql082w/view .
+R10 CI48769553191 IN_PROGRESS. Existing native diagnostics explicitly launched via native-mesh label and observed run48769834255 IN_PROGRESS; label removed after launch to avoid repeated expensive runs. Native input/intent audit uses existing real CAD and Gmsh adapters, four analytical host definitions with native STEP exports, not mocked elements. Existing matrix retained 26-region denominator by excluding added eight intent regions in historical fixture packet. New audit target 12 meshes and 24 boundary records (12 pressures, 9 translation restraints, 3 free); no solverApplied claim and no additional end thrust. Tests authored, not yet completed. No new release gate. No independent reviewer return.
+
+# 14. Next five tasks — rolling roadmap
+1. M01-R11: exact R10 CI, original four template journeys/14 regions/47 catalogue rows and 20 integrated UI actions; close native fixture regressions, no second importer or invented ASME row.
+2. M02-R11: 7 families, 12 restraints, 12 signed transforms, 10 actual native remaps; target source identity and native body/region custody through actual import and edit, not extra metadata. 
+3. M03-R11: reconcile run48769834255 actual outputs, 12 real meshes/24 boundary records/4 equilibria, 8 native engineering transfers and 2 frozen WRC values; six new stage51 analytical coupled-shell solves passed historically, extend actual Gmsh shell material/support/pressure consumption rather than repeat analytic matrix. No solid solver claim.
+4. M04-R11: 2/5/10 attachments, 12 browser-picked measurements (arithmetic cases already 12/12), 12 probes, 10 comparisons, 3 CSV cases and copy/undo; exercise existing engines rather than add tools.
+5. M05-R11: 24 integrated journeys, 5 recovery cases, complex 25/100/500-feature native loads; actual analytic 60 edits and 15 warm OCCT edits already observed. Measure viewport/rendering and full memory rather than inflate repeated independent-box timing.
+
+Status IN_PROGRESS. Draft PR66 unmerged; PR65 untouched. All five advanced or reconciled; not fully complete.
