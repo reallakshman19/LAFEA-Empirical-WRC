@@ -7,14 +7,14 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 8c84ec26619a99b5be61496724294c88c0da0df9 (subsequent report-only commit) |
+| Latest production HEAD | 21d915ccf69219399fa89cec13d5c9d3efba78d1 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
-| Engineering status | IN_PROGRESS; R11 app/native intent and receipts passed; R12 linked shell route pending |
-| Exact next action | Inspect R12 CI48777374295 and native48777685200, three linked shell solves and coverage evidence |
+| Engineering status | IN_PROGRESS; R11 baseline verified; R12 linked solver logs pending; R13 measurement implementation |
+| Exact next action | Read R12 native48777685200 actual solve logs and R13 CI48778807260; complete graphical workflow |
 
 ## Handover in 60 seconds
-R11 actual CI430 PASS/12 KNOWN, Chromium159/159, three producer axes, 12/12 native intent meshes, 24/24 boundary records, 9/9 annular fallback and 48/48 mesh receipts. 45 native coupled FE variants and 396 signed checks. R12 fixes no-joint tolerance, adds pressure area coverage advisory, real native linked shell input/3 density solve diagnostic; source-level 13 cases and 8 mutations, closed-form 12 actual logged resultants. Native linked shell solve and graphical workflow coverage pending. R12 runs48777374295 and48777685200 underway. PR66 remains draft, PR65 unchanged. Highest risk: finite partial pressure coverage or unproven native shell solve; no solid FE claim.
+R11 430 PASS/12 KNOWN, 159 Chromium, three producer axes, 12 native meshes/24 boundary records/48 receipts/45 FE variants; inventory four template UI builds, 25 topology witnesses, three paired remesh paths. R12 linked shell native advisory step finished but detailed logs unavailable while run active, no solve pass claim. R13 source-generation-safe measurement overlay, stale GPU reuse correction and actual browser test committed. Exact pure module14 cases and eight mutants passed; actual browser integration pending. R13 CI48778807260 and R12 native48777685200. Highest risk: actual linked shell solve and remaining designer workflows. No merge, original PR65 untouched.
 
 # 1. Mission and engineering intent
 Single authoritative feature graph, linked geometry edits, explicit physical region and load intent, separate WRC and FE consumers, no global piping solver. Preserve existing kernel and empirical values. No mocks, hidden engineering defaults, or artificial application gates. Native meshing groups provide mappings, not solver acceptance.
@@ -232,10 +232,28 @@ Actual independent closed-form comparison of 12 logged native pressure results (
 Actual local Node v22.16.0 exact blob pressure-region-coverage.js edca5ae41f312fd3b143649f90b6509e04bbefe8, offset-coupling.js d39718b0f5bfcc68d4480a6b001b76518120d300; git hash-object matched. 13 coverage cases and unchanged inputs; six critical mutants killed (foreign body, wrong wall side, unresolved source, duplicate facet, foreign region, false area match) and two general (missing advisory, whole-body misrepresented as named region). Independent no-joint transformation: 10 full DOFs, 2 explicit restraints, 8 reduced, exact displacement expansion; actual joints still require positive tolerance, duplicate nodes rejected. Isolated executed evidence, not full native shell solve. Evidence https://drive.google.com/file/d/1ZW5rEFjWIfQDfIcE5UPMp4DGEjsnJfko/view ; checker https://drive.google.com/file/d/1oUxZWRJET1LBTs1mZtZoPCIsduFLsaqV/view ; exact coverage source https://drive.google.com/file/d/1XNn5H1QLXAx-Jv1m-lUTTlQbkKNO7r0q/view ; exact transform https://drive.google.com/file/d/1qoRynfSetO6_sMcZJdzYt7hTS8m_1kBL/view . Pressure area evidence is advisory, finite reconstructed triangulated coverage, not proof of exact trim or stress acceptance.
 R12 CI48777374295 and native48777685200 launched and observed IN_PROGRESS; native label removed to avoid duplicate repeated runs. Native linked shell cases not yet executed/confirmed at observation. PR66 draft unmerged. No independent review return.
 
-# 16. Next five tasks — rolling roadmap
-1. M01-R13: close 4 actual template/14 region/47 catalogue record/20 integrated action inventory; R11 48/48 receipts and 3 producer axes now verified, avoid repeating unchanged matrix.
-2. M02-R13: 7 geometry families, 12 physical restraint/12 signed transform/10 actual remap cases; R11 9 native end mapping successes and 24 solid boundary records completed; focus on changed shell source and remap paths, not extra metadata.
-3. M03-R13: inspect 3 real source-linked native shell solves, exact coverage/equilibrium, 8 actual transfers and 2 frozen WRC values; R11 12 solids/24 boundary records and 45 FE variants completed; do not repeat solid benchmarks as substitute for shell consumption.
-4. M04-R13: 2/5/10 attachment layouts, 12 graphical measurements, 12 probes, 10 comparisons, 3 actual CSV cases and copy/undo; use existing tools, not feature expansion.
-5. M05-R13: complex 25/100/500-feature native workloads, 24 integrated journeys, 5 recovery cases; measure native viewport latency/total memory, not repeat independent-box timing.
-Status IN_PROGRESS. No merge.
+# 16. R13 — current-native graphical measurement and workflow inventory
+
+Production 21d915ccf69219399fa89cec13d5c9d3efba78d1. R12 CI48777374295 lint, isolation, build and bundle passed; full Node and Chromium jobs still running at observation. R12 native48777685200 completed new source-linked shell step with reported success, but it is continue-on-error; actual detailed logs unavailable while job running (GitHub returned BlobNotFound). No claim that three linked shell cases solved yet. Native browser input export and solid diagnostic steps reported success. R13 CI48778807260 running, native skipped deliberately; no redundant native matrix launched.
+
+R11 verified log inventory: four actual template builds (nozzle pipe, trunnion pipe, trunnion elbow, nozzle sphere); actual 25 native topology witnesses (15 split/merged resolved and 10 unrelated/removed unresolved), persistent split-to-merged region rebind browser test passed; three actual native paired browser journeys for cylinder/elbow/sphere with remesh and cancellation passed. R11 Node production, frozen sample and WRC bridge checks passed. 47 pinned legacy catalogue rows remain not independently ASME-certified. The existing 48 mesh receipts and 12 solid mesh intent audits remain historical evidence, not R13 test results.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| M01-R13 | Existing workflow inventory | VALIDATED (scoped) | 4/4 template native UI journeys, production/sample/WRC bridge checks and actual CSV/compare pass at R11; added native-schema check to model comparison |
+| M02-R13 | Native region identity | VALIDATED (scoped) | 25 actual topology witnesses, 3 actual native paired remesh browser paths at R11; not 10 independent remesh receipts |
+| M03-R13 | Linked native shell analysis | IN_PROGRESS | R12 advisory step finished, actual detailed solve logs unavailable; no further solver changes while prior run unverified |
+| ISS-013 | M04 measurement source identity | IMPLEMENTED | view-only session requires current model object, native geometry key and generation; finite coordinates, defensive copies, cleared on close/edit/cancel; visible point and segment overlays; browser orthographic distance/angle/cancel journey authored |
+| ISS-014 | M05 stale native GPU display | IMPLEMENTED | identical key alone no longer reuses current/stale or different-generation GPU geometry, preserving unchanged current geometry reuse; pointer release clears state, cancel and nonprimary release ignored; overlays respect visibility/section and release GPU resources |
+
+Actual Node v22.16.0 exact measurement-session.js blob af2ec416f0e78d9900c4e84224d27b334c8e68c8 matched git hash-object. 14/14 local explicit data cases and 8/8 mutants killed. Six critical: ignore equal-revision document replacement, generation change, stale currentness, foreign key, stale GPU reuse, changed-generation GPU reuse. Two general: caller coordinate aliasing and failure to restart completed measurement. Source-level producer test, not a native/browser/render test. Evidence https://drive.google.com/file/d/1VNbwLdL2S3RFYDj7-9g_1v9UffUE0XUs/view ; checker https://drive.google.com/file/d/1Hs053Tr8BoTjnxXfQywdg_ds7dmWzN6k/view ; exact source https://drive.google.com/file/d/1_7qNU9phC3Qzu8YSpQ8RxdWkFf6rcYce/view .
+New measurement overlay is a display annotation only, approximate picks on native tessellation, not exact BRep metrology or persistent engineering dimensions. No measured viewport performance improvement yet. One real browser test authored (orthographic cube two-point distance, three-point angle, cancel clears); not executed locally. R13 changes six production/test files. M01 and M02 reconciled existing actual proof; M03 result pending; M04/M05 implemented and locally tested pure logic. No claim all five closed. No independent review return. No merge.
+
+# 17. Next five tasks — rolling roadmap
+1. M01-R14: verify current R13 CI, reconcile 14 region inventory and 20 integrated actions; four template native builds and 47 legacy catalogue parity already evidenced, verify source-grade authority separately rather than invent new entries.
+2. M02-R14: 12 physical restraints/12 signed transformations/10 native remap receipts, 7 geometry families. R11 25 topology witnesses and 3 actual paired remesh workflows already pass; target remaining distinct cases, not repeat them.
+3. M03-R14: inspect actual R12 three linked native shell solves at 8/6/4 mm and coverage/energy/equilibrium, correct demonstrated failures; 8 native engineering transfers and 2 frozen WRC sample values; use existing solver and actual mesh evidence, not advisory status.
+4. M04-R14: verify new actual graphical measurement test, expand to 12 distinct picks and 12 probes, 2/5/10 attachment layouts, 10 comparisons, 3 CSV exports and copy/undo; focus on designer workflow.
+5. M05-R14: complex 25/100/500-feature native workloads and full viewport latency/memory, 24 journeys and 5 recovery cases; use existing native worker and current-generation GPU reuse, no speedup claims before measured.
+
+Status IN_PROGRESS. Draft PR66 unmerged, PR65 untouched.
