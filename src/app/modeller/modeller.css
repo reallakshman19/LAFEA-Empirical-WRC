@@ -129,3 +129,9 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
   #canvas { height:50vh; min-height:300px; }
   .model-settings__panel { right:auto; left:0; }
 }
+
+.feature-row { display:flex; gap:4px; min-width:0; }
+.feature-row > button[data-feature] { flex:1; min-width:0; }
+.feature-eye { flex:none; width:30px; padding:0; }
+.feature-row[data-state=failed] > button[data-feature] { border-color:var(--ui-warn); }
+.feature-view-actions { display:flex; gap:4px; flex-wrap:wrap; margin:4px 0; }

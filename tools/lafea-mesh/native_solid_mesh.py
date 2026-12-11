@@ -10,6 +10,7 @@ import tempfile
 import gmsh
 from native_trim_witness import native_region_witness
 from region_mesh_sizing import apply_region_sizing
+from solver_intent_groups import map_solver_intents
 
 
 def load_step(text, path):
@@ -110,7 +111,7 @@ def connectivity(dim, tag, expected_type, width):
     return rows
 
 
-def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, local_sizing=()):
+def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, local_sizing=(), solver_intents=()):
     gmsh.clear()
     gmsh.model.add("body")
     volumes = load_body(body, temp/"body.step")
@@ -149,6 +150,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, loca
                              **({"warning":"Native trim Boolean unavailable: "+trim_witness["reason"]} if trim_witness["state"]=="unavailable" else {})})
         except Exception as exc:
             mappings.append({**record, "state": "unresolved", "reason": str(exc)})
+    intent_groups = map_solver_intents(solver_intents, mappings)
     gmsh.option.setNumber("Mesh.ElementOrder", 1)
     sizing_records = apply_region_sizing(local_sizing, mappings, size, size)
     gmsh.option.setNumber("Mesh.SaveAll", 1)
@@ -164,7 +166,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, loca
     return {"bodyId": body["id"], "meshSizeMm": size, "referenceVolumeMm3": reference,
             "importedVolumeMm3": volume, "nodes": nodes, "tetrahedra": tets,
             "boundaryTriangles": [row for rows in boundary.values() for row in rows],
-            "regions": mappings, "localSizing": sizing_records}
+            "regions": mappings, "localSizing": sizing_records, "solverIntentGroups": intent_groups}
 
 
 def main():
@@ -172,6 +174,7 @@ def main():
     p.add_argument("packet", type=Path)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--sizes", nargs="+", type=float, required=True)
+    p.add_argument("--local-size-ratio", type=float, help="Optional explicit local/base ratio, reused per density; requires existing region sizing requests")
     p.add_argument("--body-size-overrides", type=Path, help="JSON object of body IDs to one explicit mesh size per density index")
     p.add_argument("--distance-tolerance-mm", type=float, required=True)
     p.add_argument("--measure-relative-tolerance", type=float, required=True)
@@ -183,6 +186,8 @@ def main():
     packet = json.loads(args.packet.read_text())
     if packet.get("schema") != "local-stress-mesh-preparation/1" or packet.get("idealization") != "solid" or packet.get("units", {}).get("length") != "mm":
         p.error("Expected a millimetre native solid preparation packet; shell idealization is separate")
+    if args.local_size_ratio is not None and (not math.isfinite(args.local_size_ratio) or not 0 < args.local_size_ratio < 1):
+        p.error("Local/base mesh size ratio must be between zero and one")
     bodies = packet["bodies"]
     ids = packet["bodyIds"]
     if len(set(ids)) != len(ids) or len(bodies) != len(ids) or {b["id"] for b in bodies} != set(ids):
@@ -193,10 +198,12 @@ def main():
     assemblies = packet.get("assemblies", [{"id": "selection", "bodyIds": ids}])
     if len({a["id"] for a in assemblies}) != len(assemblies) or any(not a["bodyIds"] or len(set(a["bodyIds"])) != len(a["bodyIds"]) or not set(a["bodyIds"]).issubset(ids) for a in assemblies):
         p.error("Invalid assembly body references")
+    intents = packet.get("engineering", {}).get("solverIntents", [])
+    region_targets = {r["id"]: r["target"] for r in packet["regions"]}
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = {"schema": "local-stress-solid-mesh/1", "sourceRevision": packet["revision"],
                 "units": packet["units"], "engine": "Gmsh "+gmsh.__version__, "records": [],
-                "sourcePacket": str(args.packet), "assemblies": assemblies, "densityCount": len(args.sizes), "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
+                "sourcePacket": str(args.packet), "assemblies": assemblies, "densityCount": len(args.sizes), "localSizeRatio": args.local_size_ratio, "unmappedSolverIntents": [i["id"] for i in intents if region_targets.get(i.get("regionId")) not in ids], "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal", 0)
@@ -210,8 +217,10 @@ def main():
                     try:
                         if body["state"] != "exported":
                             raise ValueError(body.get("reason", "Native body unresolved"))
+                        local_sizing = [{**r, "sizeMm": size*args.local_size_ratio} if args.local_size_ratio is not None else r for r in packet.get("localSizing", [])]
+                        body_intents = [i for i in intents if region_targets.get(i.get("regionId")) == body["id"]]
                         mesh = mesh_body(body, regions, size, args.distance_tolerance_mm,
-                                         args.measure_relative_tolerance, temp, stem, packet.get("localSizing", []))
+                                         args.measure_relative_tolerance, temp, stem, local_sizing, body_intents)
                         stem.with_suffix(".json").write_text(json.dumps(mesh, allow_nan=False))
                         record.update(state="meshed", mesh=stem.with_suffix(".json").name,
                                       msh=stem.with_suffix(".msh").name)

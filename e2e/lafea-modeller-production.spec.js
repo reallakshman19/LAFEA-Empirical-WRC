@@ -1,0 +1,26 @@
+import {expect,test} from '@playwright/test';
+async function sample(page){
+  await page.goto('/modeller.html');
+  await page.getByRole('button',{name:'Sample: nozzle through a pipe wall'}).click();
+  await expect(page.locator('[data-wrc-screen="nozzle-wrc"]')).toHaveAttribute('data-state','calculated',{timeout:60000});
+}
+test('linked parameters update live results and undo restores them',async({page})=>{
+  test.setTimeout(120000);await sample(page);
+  const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=await wrc.getAttribute('data-stress');
+  await page.getByText('Engineering parameters',{exact:true}).click();
+  const input=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});await input.fill('40');await input.press('Tab');
+  await expect(wrc).toHaveAttribute('data-state','calculated',{timeout:60000});await expect(wrc).not.toHaveAttribute('data-stress',before);
+  await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',before,{timeout:60000});
+});
+test('visibility is view-only and calculator transfer opens the existing case',async({page,context})=>{
+  test.setTimeout(120000);await sample(page);
+  const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=await wrc.getAttribute('data-stress');
+  await expect(page.getByLabel('Show nozzle-opened-host in 3-D',{exact:true})).toBeVisible({timeout:60000});
+  await page.locator('[data-feature="nozzle-attachment"]').click();await page.getByRole('button',{name:'Isolate selected'}).click();
+  await expect(page.locator('#canvas')).toHaveAttribute('data-hidden','nozzle-opened-host');
+  await expect(wrc).toHaveAttribute('data-stress',before);
+  await page.getByRole('button',{name:'Show all',exact:true}).click();
+  const opened=context.waitForEvent('page');await page.getByRole('button',{name:'Open in WRC calculator: nozzle-wrc'}).click();const calculator=await opened;
+  await expect(calculator.locator('.wrc__gov strong')).toHaveText(Number(before).toFixed(2)+' MPa',{timeout:60000});
+  await calculator.close();
+});

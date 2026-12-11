@@ -67,6 +67,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
+  let hidden=new Set();
   const draftGroup=new THREE.Group();scene.add(draftGroup);
   function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
   function showDraft(drafts,segments){
@@ -84,7 +85,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     host.dataset.draftBodies=String(draftGroup.children.length);render();
   }
   let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
-  const visibleHit=hit=>!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0;
+  const visibleHit=hit=>!hidden.has(hit.object.userData.featureId)&&(!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0);
   const render = () => renderer.render(scene,camera);
   controls.addEventListener('change',render);
   const resize = () => {
@@ -112,7 +113,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
     const edgeTolerance=edgeOptions();
-    if(edgeTolerance!==null){const edge=pickScreenEdge(entries,camera,ray,group.children,rect,event,edgeTolerance,sectionPlane);if(edge)onSelect(edge.id,null,edge.pick);return;}
+    if(edgeTolerance!==null){const edge=pickScreenEdge(new Map([...entries].filter(([id])=>!hidden.has(id))),camera,ray,group.children.filter(g=>g.visible),rect,event,edgeTolerance,sectionPlane);if(edge)onSelect(edge.id,null,edge.pick);return;}
     const hit = ray.intersectObjects(group.children,true).find(visibleHit);
     if (hit) {
       const {featureId,meshKey,faceGroups}=hit.object.userData;
@@ -150,7 +151,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   }
   function highlightEdge(id,pick){
     clearEdge();
-    const value=entries.get(id)?.value;
+    const value=hidden.has(id)?null:entries.get(id)?.value;
     const edge=currentEdge(pick,value?.key,value?.mesh?.edgeGroups);
     if(edge){
       const geometry=new THREE.BufferGeometry();
@@ -172,8 +173,9 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     });
     render();
   }
-  function fit() {
-    const box = new THREE.Box3().setFromObject(group);
+  function fit(ids=null) {
+    const box = new THREE.Box3();
+    for(const [id,entry] of entries)if(!hidden.has(id)&&(!ids||ids.includes(id)))box.expandByObject(entry.mesh);
     if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     const radius = Math.max(size.length()/2,0.01);
@@ -190,6 +192,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     controls.update();
     render();
   }
+  function applyVisibility(){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();render();}
   resize();
   return {
     sync(values, segments) {
@@ -229,10 +232,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
         group.add(mesh);
         entries.set(id,{mesh,value,segments});
       }
-      select(selected,selectedFace);
+      applyVisibility();select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,showReturnedMesh,showDraft,
+    drawnIds:()=>[...entries.keys()],setHidden(ids){hidden=new Set(ids);applyVisibility();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
       sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
