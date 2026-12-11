@@ -7,14 +7,14 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | 0594f414a6b5afce4f78d0ffbdef4ab705aded51 (subsequent report-only commit) |
+| Latest production HEAD | 8c84ec26619a99b5be61496724294c88c0da0df9 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
-| Engineering status | IN_PROGRESS; R10 full app CI passed, native intent assertion failed; R11 repair pending |
-| Exact next action | Inspect R11 CI48773752588 and native48773888051, all 12 audit rows and historical receipts |
+| Engineering status | IN_PROGRESS; R11 app/native intent and receipts passed; R12 linked shell route pending |
+| Exact next action | Inspect R12 CI48777374295 and native48777685200, three linked shell solves and coverage evidence |
 
 ## Handover in 60 seconds
-R10 full app CI 430 PASS/12 KNOWN, Chromium158/158 and three axes. Native 12/12 meshes generated but new intent audit failed; missing annular end witnesses and historical source/region mismatch. R11 restores separate fixtures and uses existing native common-area Boolean fallback, logs complete audit outcomes, clears canceled measurement. Exact pure decision cases14/14 and 8/8 mutants killed; actual Gmsh proof pending. Highest risk: actual physical region mapping, not CI status. Native run48773888051 and CI48773752588 underway. PR66 remains draft and unmerged; original PR65 untouched.
+R11 actual CI430 PASS/12 KNOWN, Chromium159/159, three producer axes, 12/12 native intent meshes, 24/24 boundary records, 9/9 annular fallback and 48/48 mesh receipts. 45 native coupled FE variants and 396 signed checks. R12 fixes no-joint tolerance, adds pressure area coverage advisory, real native linked shell input/3 density solve diagnostic; source-level 13 cases and 8 mutations, closed-form 12 actual logged resultants. Native linked shell solve and graphical workflow coverage pending. R12 runs48777374295 and48777685200 underway. PR66 remains draft, PR65 unchanged. Highest risk: finite partial pressure coverage or unproven native shell solve; no solid FE claim.
 
 # 1. Mission and engineering intent
 Single authoritative feature graph, linked geometry edits, explicit physical region and load intent, separate WRC and FE consumers, no global piping solver. Preserve existing kernel and empirical values. No mocks, hidden engineering defaults, or artificial application gates. Native meshing groups provide mappings, not solver acceptance.
@@ -26,12 +26,12 @@ Single authoritative feature graph, linked geometry edits, explicit physical reg
 | M01 four templates, parameters, viewport | P0 | VALIDATED | 2 | R9 actual browser; remaining integrated actions not fully counted |
 | M01 catalogue | P0 | IMPLEMENTED | 2 | 47 pinned legacy records; independent ASME certification not claimed |
 | M02 engineering source ownership | P0 | IMPLEMENTED | 2 | pressure, material, restraint provenance; R10 packet digest 8/8 mutations; native remaps outstanding |
-| M03 WRC handoff and coupled shell | P0 | VALIDATED | 2 | R9 actual three-axis exchange, analytical coupled Stage51 PASS; native linked shell solve outstanding |
-| M03 native solid pressure/support | P0 | IN_PROGRESS | 2 | R10 12 meshes but intent audit failed; R11 native run48773888051 underway; no solid solver |
+| M03 WRC handoff and coupled shell | P0 | IN_PROGRESS | 2 | R11 45 native variants passed; actual new source-linked independent shell route pending |
+| M03 native solid pressure/support | P0 | VALIDATED | 2 | R11 12/12 actual meshes, 24/24 boundary records, no solid solver |
 | M04 professional tools | P1 | IMPLEMENTED | 2 | R9 real CSV/compare, 12/12 analytic distance/angle; browser picks/probes/copy coverage outstanding |
 | M05 performance/recovery | P1 | IN_PROGRESS | 2 | 60 analytic edits, 15 warm OCCT edits measured; complex workload and recovery matrix outstanding |
 | R10 source identity falsifiers | P0 | VALIDATED | 2 | 6 critical + 2 general killed; exact committed blob |
-| Full CI | P0 | IN_PROGRESS | 2 | R10 app passed; R11 run48773752588 underway |
+| Full CI | P0 | IN_PROGRESS | 2 | R11 app/native passed; R12 run48777374295 underway |
 | Independent review | P0 | NOT_STARTED | 2 | Stage1/2 and concept prepared; no reviewer return |
 
 # 3. Engineering item register
@@ -214,10 +214,28 @@ Production 0594f414a6b5afce4f78d0ffbdef4ab705aded51. R10 CI48769553191 both jobs
 Actual local Python3.13.5 exact region_match_choice.py blob caf51c8299d6365bc9cf90693726f1d33afeffee verified git hash-object. 14/14 pure decision cases, six critical mutants killed (missing proof, ambiguous sampled match, double corroboration, unknown alternative, reversed proof, witness outside candidate set), two general (lost sampled fast path, lost valid unsampled proof). One initial redundant duplicate-candidate mutant survived because later uniqueness logic still rejects it; replaced with distinct witness-outside-candidate mutation, not counted as killed. Independent planar ring calculation on 100 mm outer radius with 90/92/98 mm inner radii: 0/9 interior points on existing UV lattice for each in square planar parametrization. This is analytical evidence of the plausible cause, not actual Gmsh parameterization or Boolean execution. Evidence https://drive.google.com/file/d/1WetE2089aXn_20s_7Vh8su6JDu-6NiQM/view ; checker https://drive.google.com/file/d/1VMrmcp84vOrCJy1b22BEGZWUmy96P43k/view ; exact source https://drive.google.com/file/d/1f8XCADrR7QJXzj1RaFHsP-7l8pZG6C5N/view .
 R11 CI48773752588 and native48773888051 launched and observed IN_PROGRESS; removed label after launch. No native fallback success claim until logs and results return. No independent reviewer return; PR66 draft unmerged.
 
-# 15. Next five tasks — rolling roadmap
-1. M01-R12 reconcile exact CI and restore actual 24+24 independent/conformal receipts, 4 templates/14 regions/47 rows/20 actions; preserve original historical source identity rather than masking warnings.
-2. M02-R12 verify native ring matching for 3 end regions x3 densities, 7 geometry families/12 restraints/12 transforms/10 remaps; use common-area evidence, no tolerance loosening or guessing.
-3. M03-R12 inspect all 12 intent mesh audit rows and 24 boundary records, 4 equilibria/8 native engineering transfers/2 WRC frozen values; actual native shell linked solve remains, reuse existing FE not new solid solver.
-4. M04-R12 2/5/10 attachments/12 graphical measurements/12 probes/10 comparisons/3 CSV cases; verify cancel clears stale measurement, actual copy/undo.
-5. M05-R12 complex25/100/500 feature workloads/24 journeys/5 recovery cases; measure native Boolean fallback cost and viewport latency/memory, avoid wholesale rewrite.
+# 15. R12 — verified native mapping closure and independent shell route
+
+Production 8c84ec26619a99b5be61496724294c88c0da0df9. R11 CI48773752588 completed 430 PASS/12 KNOWN, Chromium159/159 and external 3 axes. Actual native run48773888051 logs (job149944662506) show all 12 intent meshes passed, 24 boundary records (12 pressure, 9 translation support, 3 free); nine common-area fallbacks with zero missing/extra native area; 48/48 independent/conformal return receipts valid. Prior R10 regressions closed on R11. Native coupled FE logs 72/72 +324/324 signed checks, 18+27 density variants solved. Artifact16518626159 reported SHA256 7140cd07902eb70393d75ee75b89218417aa116578084730e5a87a84129d74fb; artifact not independently downloaded. Native receipts are advisory geometry audit, not solid structural solution.
+Actual independent closed-form comparison of 12 logged native pressure results (2 MPa, thrust excluded). Elbow ideal Fx=Fy=2*pi*90^2=50893.800988 N, native 12mm 50748.583535 N, vector error .285334%; cone ideal Fz=-2*pi*(r1^2-r0^2)=-91918.351965 N with r0=100-8*sqrt(1+.15^2), r1=160-8*sqrt(1+.15^2); native -91914.664820 N, error .0040113%. Pipe and sphere resultant essentially zero, norm relative to pressure-area <1e-12. All twelve area comparisons max relative error .3172%; no code tolerance or stress convergence claim. Evidence https://drive.google.com/file/d/17Ps744mBRRggkn5v14HXRu_UIp9plYWN/view ; reproducible calculator https://drive.google.com/file/d/1oGrZZD2RbOW0bGvxUUlqlEgB_kwTaa0J/view . Values transcribed from actual logs, not rerun mesh.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| ISS-010 | M01 historical source/packet mismatch | VALIDATED | R11 48/48 actual independent/conformal receipts; 159 browser checks |
+| ISS-011 | M02 annular end mapping | VALIDATED | 9/9 actual common-area fallbacks, 24/24 boundary records |
+| ISS-012 | M03 independent native shell solve | IMPLEMENTED | no-joint assembly legitimately supplies null coupling tolerance; offset reduction now requires tolerance only with actual pairs, solver result describes independent-shell; existing coupled formulation unchanged |
+| IMP-045 | M03 pressure region coverage | IMPLEMENTED | finite loaded physical area vs exact native reference area, body/region/side/unique facet custody, existing area tolerance, advisory only; explicit loads unchanged |
+| IMP-046 | M03 actual native linked shell benchmark | IN_PROGRESS | one true OCCT pipe 52mm outer radius, 4mm thickness, 120mm length, linked 200000 MPa/nu .3, 2MPa inner pressure, three translations restrained at start/free opposite end, 3 actual mesh densities 8/6/4mm, no automatic thrust; solve/coverage/energy/equilibrium checks authored and launched |
+| IMP-043 | M04 native measurement | IMPLEMENTED | R11 current/finite pick and cancellation fix compiled and suite passed; dedicated 12 graphical measurements remain |
+| IMP-044 | M05 scalability | IN_PROGRESS | R11 actual 10/50/200 independent-box native warm medians 4.5/6.4/8.7 ms; no complex viewport timing or speedup claim |
+
+Actual local Node v22.16.0 exact blob pressure-region-coverage.js edca5ae41f312fd3b143649f90b6509e04bbefe8, offset-coupling.js d39718b0f5bfcc68d4480a6b001b76518120d300; git hash-object matched. 13 coverage cases and unchanged inputs; six critical mutants killed (foreign body, wrong wall side, unresolved source, duplicate facet, foreign region, false area match) and two general (missing advisory, whole-body misrepresented as named region). Independent no-joint transformation: 10 full DOFs, 2 explicit restraints, 8 reduced, exact displacement expansion; actual joints still require positive tolerance, duplicate nodes rejected. Isolated executed evidence, not full native shell solve. Evidence https://drive.google.com/file/d/1ZW5rEFjWIfQDfIcE5UPMp4DGEjsnJfko/view ; checker https://drive.google.com/file/d/1oUxZWRJET1LBTs1mZtZoPCIsduFLsaqV/view ; exact coverage source https://drive.google.com/file/d/1XNn5H1QLXAx-Jv1m-lUTTlQbkKNO7r0q/view ; exact transform https://drive.google.com/file/d/1qoRynfSetO6_sMcZJdzYt7hTS8m_1kBL/view . Pressure area evidence is advisory, finite reconstructed triangulated coverage, not proof of exact trim or stress acceptance.
+R12 CI48777374295 and native48777685200 launched and observed IN_PROGRESS; native label removed to avoid duplicate repeated runs. Native linked shell cases not yet executed/confirmed at observation. PR66 draft unmerged. No independent review return.
+
+# 16. Next five tasks — rolling roadmap
+1. M01-R13: close 4 actual template/14 region/47 catalogue record/20 integrated action inventory; R11 48/48 receipts and 3 producer axes now verified, avoid repeating unchanged matrix.
+2. M02-R13: 7 geometry families, 12 physical restraint/12 signed transform/10 actual remap cases; R11 9 native end mapping successes and 24 solid boundary records completed; focus on changed shell source and remap paths, not extra metadata.
+3. M03-R13: inspect 3 real source-linked native shell solves, exact coverage/equilibrium, 8 actual transfers and 2 frozen WRC values; R11 12 solids/24 boundary records and 45 FE variants completed; do not repeat solid benchmarks as substitute for shell consumption.
+4. M04-R13: 2/5/10 attachment layouts, 12 graphical measurements, 12 probes, 10 comparisons, 3 actual CSV cases and copy/undo; use existing tools, not feature expansion.
+5. M05-R13: complex 25/100/500-feature native workloads, 24 integrated journeys, 5 recovery cases; measure native viewport latency/total memory, not repeat independent-box timing.
 Status IN_PROGRESS. No merge.
