@@ -156,3 +156,22 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
  #modeller .model-viewbar .model-inline, #modeller .model-viewbar .model-check { gap:3px; }
  #modeller #canvas-height { width:46px; }
 }
+
+/* Guided modelling is the primary path; the expert feature editor remains in place. */
+.guided-start{font-weight:700;border-color:var(--ui-accent,#4c8dff);color:var(--ui-text,#e7efff)}
+.guided-model{box-sizing:border-box;width:min(760px,94vw);max-height:90vh;padding:1.25rem;color:var(--ui-text,#e7efff);background:var(--ui-panel,#162235);border:1px solid var(--ui-line,#476084);border-radius:12px;overflow:auto}
+.guided-model::backdrop{background:#061325bb}
+.guided-model h2,.guided-model h3{margin:.35rem 0}
+.guided-steps{display:flex;gap:1rem;flex-wrap:wrap;padding-left:1.5rem}
+.guided-steps [aria-current=step]{font-weight:700;text-decoration:underline}
+.guided-body fieldset,.guided-body details{margin:.75rem 0;padding:.6rem;border:1px solid var(--ui-line,#476084)}
+.guided-body label{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(7rem,1fr);align-items:center;gap:.65rem;margin:.45rem 0}
+.guided-body label input,.guided-body label select{min-width:0;max-width:100%}
+.guided-body dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem}
+.guided-body dd{margin:0}
+.guided-actions{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:.5rem;padding:.6rem 0;background:var(--ui-panel,#162235)}
+.guided-result{padding:.6rem;margin:.4rem 0;border:1px solid var(--ui-line,#476084);border-radius:8px}
+.guided-result h4{margin:.25rem 0}
+.guided-result details{margin:.4rem 0}
+@media(max-width:530px){.guided-body label{grid-template-columns:1fr}}
+.guided-axis{margin:.5rem 0}.guided-axis svg{width:min(100%,330px);display:block;color:var(--ui-text,#e7efff)}.guided-axis path,.guided-axis circle{fill:none;stroke:currentColor;stroke-width:1.5}.guided-axis text{fill:currentColor;font-size:11px}.guided-axis figcaption{font-size:.85em}

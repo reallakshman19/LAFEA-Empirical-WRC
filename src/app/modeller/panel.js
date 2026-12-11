@@ -4,11 +4,12 @@ import {linkedFeatureChanges} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
-import {modellerWrcCase} from './wrc-case-export.js';
+import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {CASE_SCHEMA} from '../wrc/vessel-model.js';
 import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.js';
 import {mountParameters} from './parameter-manager.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
+import {mountGuidedModel} from './guided-model.js';
 import {mountModelComparison} from './model-comparison.js';
 import {downloadResultsCsv} from './results-csv.js';
 import {mountPointMeasurement} from './measure-points.js';
@@ -265,8 +266,22 @@ function markWrcGeometry(){
 }
 function renderWrcScreens(screens){
   const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
+  const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
+  if(group.length>1&&group.length===screens.length){
+    const openVessel=document.createElement('button');openVessel.type='button';openVessel.textContent='Open vessel in WRC calculator';
+    summary.append(openVessel);
+    openVessel.onclick=()=>{let id;try{
+      if(epoch!==screenEpoch||history.current()!==source)return;
+      if(group.some(p=>!screenStore.entries.get(p.id)?.result.ok||failedUpstream(source.features,p.id,failedGeometry).length))
+        throw Error('Review the individual calculation or geometry issue before opening the vessel.');
+      const packet=modellerWrcVessel(group,source.revision);
+      id=globalThis.crypto.randomUUID();const url=leaveModellerCase(localStorage,id,packet),tab=window.open(url,'_blank');
+      if(!tab)throw Error('Allow pop-ups to open the vessel.');
+      tab.opener=null;
+    }catch(error){if(id)try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}};
+  }
   for(const plan of screens){
-    const row=document.createElement('p');row.dataset.wrcScreen=plan.id;
+    const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
     row.dataset.state=plan.state;
     summary.append(row);
     if(plan.state!=='ready'){row.textContent=plan.id+': '+plan.reason;continue;}
@@ -287,9 +302,24 @@ function renderWrcScreens(screens){
       row.dataset.state=result.ok?'calculated':'unavailable';
       row.dataset.feMode=reference.feMode;
       if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
-      row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
+      const headline=document.createElement('h4');
+      const lead=document.createElement('p');
+      headline.textContent=result.ok?'WRC screening result':'WRC result unavailable';
+      lead.textContent=result.ok?'Governing stress: '+result.governing.stressIntensity.toFixed(3)+' MPa at '+result.governing.location+'.':result.reasons.map(r=>r.text).join('; ');
+      row.replaceChildren(headline,lead);
+      if(result.ok&&plan.input.designPressure>0&&plan.thrustBasis==='excluded'){
+        const warning=document.createElement('p');warning.textContent='Entered loads exclude pressure thrust. No thrust was added.';row.append(warning);
+      }
       const checks=result.locations?.map(location=>location.result.codeCheck).filter(Boolean)??[];
-      if(result.ok&&checks.length)row.append(' Allowables screen '+(checks.every(check=>check.pass)?'PASS':'FAIL')+' (not a full code assessment).');
+      if(result.ok&&checks.length){
+        const check=document.createElement('p');check.textContent='Allowables screen '+(checks.every(item=>item.pass)?'PASS':'FAIL')+' (not a full code assessment).';row.append(check);
+      }
+      if(result.ok){
+        const trace=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p');
+        title.textContent='Calculation basis and limitations';
+        body.textContent=plan.id+' · '+result.tier+' · FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
+        trace.append(title,body);row.append(trace);
+      }
       markWrcGeometry();refreshScreenDrawing(epoch);
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
@@ -298,6 +328,7 @@ function renderWrcScreens(screens){
     });
   }
 }
+let guidedModel;
 let assemblyEditor,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
@@ -337,7 +368,7 @@ function update(message = '') {
   meshPreparation.cancel();meshHandoff.cancel();
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
-  currentAnalytic=result.values;analyticDiagnostics=result.diagnostics;
+  currentAnalytic=result.values;analyticDiagnostics=result.diagnostics;guidedModel?.refresh();
   assemblyEditor?.refreshHosts();
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
@@ -372,8 +403,11 @@ function update(message = '') {
     }else row.textContent=load.id+': '+load.reason;
     summary.append(row);
   }
+  const details=document.createElement('details'),detailTitle=document.createElement('summary');detailTitle.textContent='Calculation details, model volumes and load transfers';details.append(detailTitle,...summary.childNodes);
   const screens=wrcScreenPlan(documentModel,currentAnalytic);
+  if(!screens.length){const hint=document.createElement('p');hint.textContent=documentModel.features.length?'No WRC case in this model. Add a supported geometry and its loads to calculate.':'Start a guided model to enter geometry first.';summary.append(hint);}
   renderWrcScreens(screens);
+  if(details.childNodes.length>1)summary.append(details);
   legacyFeView.render(documentModel,currentAnalytic,screens);
   renderPhysicalShells(summary,documentModel,currentAnalytic);
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
@@ -387,7 +421,17 @@ measurement=mountPointMeasurement(designerTools,{getDocument:()=>history.current
 const xrayLabel=document.createElement('label'),xrayInput=document.createElement('input'),xrayButton=document.createElement('button');xrayLabel.textContent='X-ray opacity (0–1; blank = off)';xrayInput.type='number';xrayInput.step='any';xrayLabel.append(xrayInput);xrayButton.type='button';xrayButton.textContent='Apply X-ray display';xrayButton.onclick=()=>action(()=>viewport?.setXray(xrayInput.value.trim()?Number(xrayInput.value):null));designerTools.append(xrayLabel,xrayButton);
 const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];if(!ids.includes(selection)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==selection));viewport.setHidden(hiddenBodies);renderFeatureTree();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();}],['Zoom to selected',()=>{if(!selection||hiddenBodies.has(selection)||!viewport?.drawnIds().includes(selection)){status.textContent='Select a visible body';return;}viewport.fit([selection]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}featureCount.after(viewActions);
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
-mountEngineeringTemplate(designerTools,{create:model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering template created');viewport?.fit();fitPending=true;}});
+const createEngineeringModel=model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering model created');viewport?.fit();fitPending=true;};
+mountEngineeringTemplate(designerTools,{create:createEngineeringModel});
+guidedModel=mountGuidedModel(root.querySelector('h1').parentElement,{create:createEngineeringModel,
+  hasModel:()=>history.current().features.length>0,
+  getPipe:()=>{const h=currentAnalytic.get('pipe');return h?.kind==='annular-sweep'&&h.path?.kind==='line-path'?
+    {document:history.current(),od:2*h.section.outer,wall:h.section.outer-h.section.inner,length:h.path.length}:null;},
+  append:model=>{
+    const before=new Map(history.current().features.map(f=>[f.id,f]));
+    history.apply(model.features.filter(f=>JSON.stringify(f)!==JSON.stringify(before.get(f.id))).map(feature=>({type:'put',feature})));
+    selection=null;checkpoint();update('Attachment added to the existing main pipe');
+  }});
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.parentElement.insertBefore(resultsExport,summary);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
