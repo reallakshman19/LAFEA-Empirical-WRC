@@ -1,4 +1,5 @@
 import {selectQualityFacets} from './native-shell-result-map.js';
+import {linkedShellMaterial} from './native-shell-intent-transfer.js';
 import {boundaryRoles,boundaryConditions,resolveBoundaryIntent} from './boundary-intent.js';
 const num=e=>e.value.trim()===''?null:Number(e.value);
 const list=(el,items,placeholder)=>{const old=el.value;el.replaceChildren(new Option(placeholder,''),...items.map(([id,label])=>new Option(label,id)));if(items.some(([id])=>id===old))el.value=old;};
@@ -30,7 +31,7 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
   chooseLoop();
  }
  body.onchange=refreshBody;loop.onchange=chooseLoop;
- q('edit-copy-cad').onclick=()=>{const a=getSnapshot(getDocument()).assignments.filter(x=>x.target===body.value);if(a.length!==1){show('Unique CAD material assignment unavailable');return;}q('edit-material').value=a[0].material;q('edit-thickness').value=a[0].thicknessMm;show('CAD label and nominal thickness copied; enter explicit E and Poisson ratio.');};
+ q('edit-copy-cad').onclick=()=>{const a=getSnapshot(getDocument()).assignments.filter(x=>x.target===body.value);if(a.length!==1){show('Unique CAD material assignment unavailable');return;}q('edit-material').value=a[0].material;q('edit-thickness').value=a[0].thicknessMm;try{const m=linkedShellMaterial(getSnapshot(getDocument()),body.value,obs()?.review);q('edit-material').value=m.materialLabel;q('edit-e').value=m.elasticModulus;q('edit-nu').value=m.poissonRatio;show('Linked material properties copied; save explicit body intent. Native wall thickness remains authoritative.');}catch(error){show('CAD label and nominal thickness copied; linked properties not adopted: '+error.message+'. Review explicit E and Poisson ratio.');}};
  q('edit-copy-load').onclick=()=>{const t=getSnapshot(getDocument()).geometryTransfers.find(x=>x.id===q('edit-load').value&&x.state==='mapped'&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(body.value));if(!t?.global||!t.reference){show('Select current mapped body load');return;}const g=t.global;[...t.reference,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);condition.value='wrench';show('Signed junction load copied at source reference. Select explicit boundary role and save.');};
  q('edit-save-body').onclick=()=>mutate(()=>{
   const e=entry();if(!e)throw Error('Select body');

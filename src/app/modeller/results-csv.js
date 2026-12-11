@@ -1,4 +1,4 @@
-const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+const quote=v=>{const raw=String(v??'');const text=typeof v==='string'&&/^[\s]*[=+\-@\t\r\n]/u.test(raw)?"'"+raw:raw;return '"'+text.replaceAll('"','""')+'"';};
 export function resultsCsv(model,store){
   if(store.source!==model)throw Error('Results belong to a different model revision');
   const rows=[['revision','screen','load','state','governing location','stress intensity (MPa)','tier']];

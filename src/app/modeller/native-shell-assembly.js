@@ -7,6 +7,7 @@ import {shellPressureRegionFacets} from './mesh-spatial-correspondence.js';
 import {bodyNodeId,nativeLoopPairs} from './native-shell-joints.js';
 import {nativeJointStationAuthority} from './native-shell-initial-joint.js';
 import {explicitPressureZones,endThrust} from './native-shell-pressure.js';
+import {pressureSourceEvidence} from './native-shell-intent-transfer.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS} from '../../core/local-shell/constants.js';
 import {qualificationProfile} from '../lafea/nozzle-shell.js';
@@ -100,7 +101,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     materials.push(...records.materials.map(n=>({...n,materialId:scope(body,n.materialId)})));
     constraints.push(...records.constraints.map(n=>({...n,constraintId:scope(body,n.constraintId),nodeId:bodyNodeId(body,n.nodeId)})));
    }
-   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
+   const sourcePressure=pressureSourceEvidence(override,current.revision);records.evidence.warnings.push(...sourcePressure.warnings);
+   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,linkedPressureSources:sourcePressure.sources,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
   }
  }
  const model=createCanonicalLocalShellModel({schema:MODEL_SCHEMA,modelIdentity:'native-shell-assembly',modelVersion:'1',sourceAncestry:['native-shell-assembly-workspace/1','revision:'+current.revision],units:{...CANONICAL_UNITS},formulation:FORMULATION,nodes,elements,materials,constraints,loadCases:loads,resultRequests:{...RESULT_REQUEST,stressSurfaces:[...RESULT_REQUEST.stressSurfaces]},qualificationProfile:qualificationProfile(),limitations:[...BASE_LIMITATIONS]});

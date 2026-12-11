@@ -19,3 +19,23 @@ export function linkedShellPressure(snapshot,bodyId,regionId,observation){
   if(!Number.isFinite(p.pressureMPa)||p.pressureMPa<0||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Invalid pressure or thrust basis');
   return {zone:{regionId,pressure:p.pressureMPa,sense:'ALONG_ELEMENT_NORMAL',wallSide:'inner'},intentId:p.id,thrustBasis:p.thrustBasis};
 }
+
+/** Preserve the source basis in the editable case, not just a transient toast. */
+export function adoptLinkedPressure(bodyCase,transfer,revision){
+  const zone={...transfer.zone,modellerSource:{intentId:transfer.intentId,revision,thrustBasis:transfer.thrustBasis,pressure:transfer.zone.pressure,regionId:transfer.zone.regionId}};
+  return [...(bodyCase.pressureZones??[]).filter(z=>z.regionId!==zone.regionId||(z.wallSide??'reference')!==zone.wallSide),zone];
+}
+/** Advisory only: manual edits remain legitimate, and no thrust is inferred or removed. */
+export function pressureSourceEvidence(bodyCase,revision){
+  const warnings=[],sources=[];
+  const thrusts=bodyCase.endThrusts??[];
+  for(const z of bodyCase.pressureZones??[]){
+    const s=z.modellerSource;if(!s)continue;
+    const current=s.revision===revision&&s.pressure===z.pressure&&s.regionId===z.regionId&&z.wallSide==='inner'&&z.sense==='ALONG_ELEMENT_NORMAL';
+    const state=current?'copied-current-revision':'edited-or-stale';
+    sources.push({intentId:s.intentId,regionId:z.regionId,sourceRevision:s.revision,thrustBasis:s.thrustBasis,state});
+    if(!current)warnings.push(z.regionId+': copied pressure provenance differs from current case; reconcile the source and thrust basis.');
+    if(thrusts.length&&s.thrustBasis!=='excluded')warnings.push(z.regionId+': explicit end thrust coexists with a copied '+s.thrustBasis+' thrust basis; verify no duplicate pressure thrust. No loads removed.');
+  }
+  return {sources,warnings};
+}

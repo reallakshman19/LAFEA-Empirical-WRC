@@ -23,7 +23,7 @@ export function mountParameters(host,{getDocument,apply}){
   function refresh(force=false){
     if(!details.open)return;
     const model=getDocument();if(!force&&shown===model)return;shown=model;
-    const query=filter.value.toLowerCase();list.replaceChildren();
+    const query=filter.value.toLowerCase(),scroll=list.scrollTop;list.replaceChildren();
     for(const row of parameterRows(model).filter(r=>[r.id,r.key,r.label,r.operation].some(t=>t.toLowerCase().includes(query)))){
       const label=document.createElement('label'),input=document.createElement('input');
       label.textContent=row.id+' · '+row.label;input.type='number';input.step='any';input.value=String(row.value);
@@ -35,6 +35,7 @@ export function mountParameters(host,{getDocument,apply}){
       });
       label.append(input);list.append(label);
     }
+    list.scrollTop=scroll;
   }
   filter.addEventListener('input',()=>refresh(true));details.addEventListener('toggle',()=>refresh(true));
   return {refresh};

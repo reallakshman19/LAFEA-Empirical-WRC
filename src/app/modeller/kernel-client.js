@@ -16,7 +16,7 @@ export function createKernelClient(onResult,onError) {
             if(data.error) onError(data.error);
             else onResult(data.result,timing?{roundTripMs:performance.now()-timing.started}:null);
           }
-          send(next);
+          if(worker===activeWorker)send(next);
         };
         worker.onerror=event=>{
           if(worker!==activeWorker)return;
