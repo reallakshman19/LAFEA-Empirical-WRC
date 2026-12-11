@@ -1013,6 +1013,10 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   work); `lafea-physical-shell-mechanics-check.mjs`; and two bridge checks moved out of the WRC checks when the
   work landed: `lafea-modeller-wrc-bridge-check.mjs` (the γ = 5 oracle built in the modeller, 8 points to 1e-9)
   and `lafea-modeller-legacy-fe-bridge-check.mjs`. Browser: `e2e/lafea-modeller*.spec.js` in the e2e job.
+- **UI audit fixes (2026-12-11):** the straight-pipe envelope seam turned away from the attachment (trims of
+  35 mm radius and up at 0° used to fail and vanish); failed bodies stay on the canvas faded orange with a plain
+  OpenCascade message; a WRC screen built on failed geometry says so; a section axis with no offset cuts at 0.
+  Findings and the open items for the layout rework: [modelling-tool/MODELLER-UI-AUDIT.md](modelling-tool/MODELLER-UI-AUDIT.md).
 - **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
   their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
   lint warnings fixed; these records added.

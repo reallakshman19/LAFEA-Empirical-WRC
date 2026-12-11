@@ -1,3 +1,4 @@
+import {kernelErrorText} from './geometry-status.js';
 import { measureShapeVolumeProperties, setOC } from 'replicad';
 import {makeWall} from './host-geometry.js';
 import {nativeLineage} from './engineering-regions.js';
@@ -90,7 +91,7 @@ export function createKernelSession() {
         } catch(error) {
           const failed=cache.get(id);
           if(failed){failed.shape.delete();cache.delete(id);}
-          diagnostics.push([id,String(error?.message??error)]);
+          diagnostics.push([id,kernelErrorText(error)]);
         }finally{sampleCapacity();}
       }
       const regionPlan=planRegionReuse(regions,current,regionCache);

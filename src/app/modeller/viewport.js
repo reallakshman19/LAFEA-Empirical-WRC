@@ -5,6 +5,8 @@ import {currentEdge} from './edge-picking.js';
 import {pickScreenEdge} from './screen-edge-pick.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
+/** A body that failed to rebuild is drawn faded in this colour, from its last good build. */
+const STALE_COLOR=0xd9822b;
 export function sweepMesh(value, segments) {
   const { section, path } = value;
   const steps = path.kind === 'line-path' ? 1 : Math.max(2, Math.ceil(segments * path.angle / 360));
@@ -150,7 +152,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
       if(Array.isArray(object.material)){
         const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
         for(const g of object.geometry.groups)g.materialIndex=key===selected&&(!face||g.start===face.start)?1:0;
-      }else object.material.color.set(key===selected?0xe9a842:0x7baac9);
+      }else object.material.color.set(entry.value.stale?STALE_COLOR:key===selected?0xe9a842:0x7baac9);
     });
     render();
   }
@@ -196,9 +198,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
         }else geoms=value.kind === 'annular-sweep' ? [sweepMesh(value,segments)] :
           [new THREE.SphereGeometry(value.outer,segments,Math.max(4,segments/2)),new THREE.SphereGeometry(value.inner,segments,Math.max(4,segments/2))];
         for (const geometry of geoms) {
-          const item = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
+          const item = new THREE.Mesh(geometry,value.stale
+            ?new THREE.MeshStandardMaterial({color:STALE_COLOR,side:THREE.DoubleSide,transparent:true,opacity:0.35,depthWrite:false})
+            :new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
           item.userData.featureId = id;
-          if(value.kind==='brep'&&value.mesh.faceGroups?.length){
+          if(value.kind==='brep'&&value.mesh.faceGroups?.length&&!value.stale){
             item.userData.meshKey=value.key;
             item.userData.faceGroups=value.mesh.faceGroups;
             for(const g of value.mesh.faceGroups)geometry.addGroup(g.start,g.count,0);
