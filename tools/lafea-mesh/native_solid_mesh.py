@@ -12,6 +12,7 @@ from native_trim_witness import native_region_witness
 from region_mesh_sizing import apply_region_sizing
 from solver_intent_groups import map_solver_intents
 from solid_boundary_loads import boundary_conditions
+from source_packet_custody import packet_identity
 
 
 def load_step(text, path):
@@ -185,7 +186,8 @@ def main():
         p.error("All sizes and tolerances must be finite and positive")
     if len(set(args.sizes)) != len(args.sizes):
         p.error("Mesh sizes must be distinct")
-    packet = json.loads(args.packet.read_text())
+    raw_packet = args.packet.read_bytes()
+    packet = json.loads(raw_packet)
     if packet.get("schema") != "local-stress-mesh-preparation/1" or packet.get("idealization") != "solid" or packet.get("units", {}).get("length") != "mm":
         p.error("Expected a millimetre native solid preparation packet; shell idealization is separate")
     if args.local_size_ratio is not None and (not math.isfinite(args.local_size_ratio) or not 0 < args.local_size_ratio < 1):
@@ -203,8 +205,7 @@ def main():
     intents = packet.get("engineering", {}).get("solverIntents", [])
     region_targets = {r["id"]: r["target"] for r in packet["regions"]}
     args.output.mkdir(parents=True, exist_ok=True)
-    manifest = {"schema": "local-stress-solid-mesh/1", "sourceRevision": packet["revision"],
-                "units": packet["units"], "engine": "Gmsh "+gmsh.__version__, "records": [],
+    manifest = {"schema": "local-stress-solid-mesh/1", **packet_identity(raw_packet), "engine": "Gmsh "+gmsh.__version__, "records": [],
                 "sourcePacket": str(args.packet), "assemblies": assemblies, "densityCount": len(args.sizes), "localSizeRatio": args.local_size_ratio, "unmappedSolverIntents": [i["id"] for i in intents if region_targets.get(i.get("regionId")) not in ids], "limitations": ["Independent per-body TET4 domains; no interbody welding or solver readiness inferred."]}
     gmsh.initialize()
     try:
