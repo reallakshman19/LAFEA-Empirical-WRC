@@ -397,7 +397,14 @@ function previewPropertyEdit(){
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
 const viewLayout=q('#workspace-layout'),viewHeight=q('#canvas-height');
-function resizeWorkspace(){q('.model-views').dataset.layout=viewLayout.value;q('#canvas').style.height=viewHeight.value+'vh';}
+// Workspace: 3-D and drawing side by side (or one of them); the slider is the 3-D view's share of the width.
+function resizeWorkspace(){const views=q('.model-views');views.dataset.layout=viewLayout.value;views.style.setProperty('--split',viewHeight.value+'%');}
+// Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
+q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
+// Settings is a drop-down: a click outside it or Esc closes it.
+const settingsMenu=q('#model-settings');
+document.addEventListener('pointerdown',event=>{if(settingsMenu.open&&!settingsMenu.contains(event.target))settingsMenu.open=false;});
+settingsMenu.addEventListener('keydown',event=>{if(event.key==='Escape'&&settingsMenu.open){settingsMenu.open=false;settingsMenu.querySelector('summary').focus();}});
 viewLayout.addEventListener('change',resizeWorkspace);viewHeight.addEventListener('input',resizeWorkspace);resizeWorkspace();
 form.addEventListener('submit',event=>{
   event.preventDefault();

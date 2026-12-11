@@ -1022,6 +1022,15 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   cylinder-nozzle recipe. Both end in a WRC 537 screen. `src/app/modeller/samples.js`;
   `scripts/lafea-modeller-samples-check.mjs` (clean evaluation, round trip, governing WRC stress frozen);
   `e2e/lafea-modeller-samples.spec.js`.
+- **Layout (2026-12-11):** the modeller page follows the WRC calculator's layout: one bar (samples, file, edit,
+  Help, Recover edits, a Settings drop-down for display, history and kernel tolerances), then three columns that
+  each scroll on their own. Left: Features, plus the analysis tools, all closed. Centre: a view strip, then the 3-D
+  view and the drawing side by side ("3D share" sets the split), then a Results card with the WRC rows first.
+  Right: properties, assembly, picking. From 851 px wide the page is one screen; 851–1199 px stacks the 3-D view
+  over the drawing; at 850 px or less it is one scrolling column. The intro and long hints show only with Help.
+  Every id, label and button name is kept: three buttons show shorter text and keep the full name as
+  `aria-label`. The drawing scrolls in `.model-drawing-pane`, not in `#vessel-drawing`, so the number box still
+  lands on its dimension. `e2e/lafea-modeller-layout.spec.js`.
 - **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
   their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
   lint warnings fixed; these records added.

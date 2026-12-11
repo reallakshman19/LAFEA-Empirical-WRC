@@ -1,46 +1,131 @@
+/*
+ * Local stress modeller page. One screen from 851 px wide: a bar, then three columns that each scroll on their
+ * own (features and tools | view, drawing and results | properties). The look follows the WRC calculator
+ * (src/app/wrc/wrc.css): its controls, its bordered cards and its small capital headings. Colours and sizes come
+ * from the app theme (src/app/theme.css). Below 851 px the page is one scrolling column.
+ */
+html, body { height:100%; }
 body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 var(--ui-font); }
-#modeller { padding:12px; max-width:1700px; margin:auto; }
-#modeller header { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
-#modeller h1 { margin:0; font-size:20px; }
+#modeller { box-sizing:border-box; height:100vh; display:flex; flex-direction:column; gap:8px; padding:8px 10px; }
+#modeller *, #modeller *::before, #modeller *::after { box-sizing:border-box; }
 #modeller a { color:var(--ui-accent); }
-.model-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; }
-.model-layout { display:grid; grid-template-columns:minmax(190px,260px) minmax(0,1fr) minmax(220px,290px); gap:10px; }
-.model-layout aside { min-width:0; border:1px solid var(--ui-line); padding:10px; background:var(--ui-panel); }
-#canvas { min-height:480px; height:65vh; background:#182636; position:relative; overflow:hidden; }
-#canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+#modeller :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline:2px solid var(--ui-accent); outline-offset:1px; }
+
+/* Controls, as in the WRC calculator. */
+#modeller button, #modeller select { font:inherit; color:var(--ui-text); background:var(--ui-control); border:1px solid var(--ui-control-line); border-radius:var(--ui-radius); padding:4px 9px; cursor:pointer; max-width:100%; }
+#modeller button:hover, #modeller select:hover { background:var(--ui-control-hover); }
+#modeller button:disabled { opacity:.5; cursor:default; }
+#modeller input, #modeller textarea { font:inherit; color:var(--ui-text); background:var(--ui-input); border:1px solid var(--ui-input-line); border-radius:var(--ui-radius); padding:4px 7px; max-width:100%; font-variant-numeric:tabular-nums; }
+#modeller input[type=checkbox], #modeller input[type=radio], #modeller input[type=range] { padding:0; accent-color:var(--ui-accent); }
+#modeller label { display:grid; gap:3px; min-width:0; color:var(--ui-text-soft); }
+#modeller summary { cursor:pointer; color:var(--ui-text-soft); }
+/* A checkbox sits after its label text on the same line. */
+#modeller label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:6px; }
+
+/* The bar: title, samples, file, edit; then help, recovery and settings. */
+.model-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 10px; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
+.model-bar h1 { margin:0; font-size:16px; font-weight:600; white-space:nowrap; }
+.model-back { white-space:nowrap; font-size:13px; }
+.model-group { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; padding-left:8px; border-left:1px solid var(--ui-line); }
+.model-spacer { flex:1; }
+#modeller .model-inline, #modeller .model-check { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; color:var(--ui-muted); }
+#modeller .model-check input { margin:0; }
+#modeller .sample-models { display:inline-flex; gap:4px; }
+#modeller .sample-models button { display:inline-flex; align-items:center; justify-content:center; padding:3px 5px; }
+/* "Open model" looks like a button; the file box itself is invisible on top of it. */
+#modeller .model-open { position:relative; display:inline-flex; align-items:center; white-space:nowrap; color:var(--ui-text); background:var(--ui-control); border:1px solid var(--ui-control-line); border-radius:var(--ui-radius); padding:4px 9px; cursor:pointer; }
+#modeller .model-open:hover { background:var(--ui-control-hover); }
+#modeller .model-open:focus-within { outline:2px solid var(--ui-accent); outline-offset:1px; }
+#modeller .model-open input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; padding:0; border:0; }
+/* Settings: a drop-down that covers the page instead of moving it. */
+.model-settings { position:relative; }
+.model-settings > summary { list-style:none; padding:4px 9px; border:1px solid var(--ui-control-line); border-radius:var(--ui-radius); background:var(--ui-control); color:var(--ui-text); white-space:nowrap; }
+.model-settings > summary::-webkit-details-marker { display:none; }
+.model-settings > summary::after { content:' \25BE'; color:var(--ui-muted); }
+.model-settings__panel { position:absolute; right:0; top:calc(100% + 4px); z-index:30; width:290px; display:grid; gap:8px; padding:10px 12px; background:var(--ui-panel); border:1px solid var(--ui-control-line); border-radius:var(--ui-radius-lg); box-shadow:0 8px 22px #000b; }
+.model-settings__h { margin:0; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--ui-muted); }
+#recovery-status:empty { display:none; }
+#recovery-status { color:var(--ui-muted); font-size:12px; }
+
+/* Help text: hidden until "Help" is ticked, as in the WRC calculator. */
+#modeller:not(.show-help) .model-help { display:none; }
+.model-help { margin:0; color:var(--ui-muted); font-size:12.5px; line-height:1.4; }
+.model-intro { padding:0 4px; }
+
+/* Three columns; each scrolls on its own. */
+.model-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(200px,230px) minmax(0,1fr) minmax(250px,290px); gap:8px; }
+.model-col { min-width:0; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; }
+.model-card { min-width:0; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); padding:8px 10px; }
+.model-card__h, #vessel-drawing > summary { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ui-muted); text-transform:uppercase; letter-spacing:.04em; }
+.model-card details + details { margin-top:8px; }
+.model-card details[open] { padding-bottom:4px; }
+
+/* Features */
 #features, #fields, #modeller form { display:grid; gap:8px; }
-#modeller label { display:grid; gap:3px; min-width:0; }
-#modeller input, #modeller select, #modeller button { font:inherit; color:var(--ui-text); background:var(--ui-control); border:1px solid var(--ui-control-line); border-radius:4px; padding:6px; max-width:100%; box-sizing:border-box; }
-#modeller button { cursor:pointer; }
-#modeller .geometry-note { color:#ffb36b; }
-#modeller .sample-models { display:inline-flex; gap:4px; margin-right:8px; vertical-align:middle; }
-#modeller .sample-models button { display:inline-flex; align-items:center; justify-content:center; padding:4px; }
-#features { max-height:38vh; overflow:auto; padding:2px; }
+#features { max-height:45vh; overflow:auto; padding:2px; }
+#features button, #feature-relations button { text-align:left; overflow-wrap:anywhere; }
+#features button[aria-pressed=true] { border-color:var(--ui-accent); background:var(--ui-control-active); }
 #feature-page-nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin:4px 0; }
 #feature-relations { display:grid; gap:4px; margin:8px 0; }
-#feature-relations button { text-align:left; overflow-wrap:anywhere; }
-#connection-status p { overflow-wrap:anywhere; }
-#features button { text-align:left; overflow-wrap:anywhere; }
-#features button[aria-pressed=true] { border-color:var(--ui-accent); }
-#model-status { white-space:pre-wrap; overflow-wrap:anywhere; }
-#model-summary p { overflow-wrap:anywhere; }
-.model-toolbar input[type=number] { width:95px; }
-@media(max-width:850px) { .model-layout { grid-template-columns:1fr; } #canvas { min-height:320px; height:50vh; } }
 
-.model-views{min-width:0;display:grid;gap:8px;align-content:start}
-#vessel-drawing{background:var(--ui-panel);border:1px solid var(--ui-line);padding:8px;min-width:0}
-.drawing-toolbar,#drawing-chips{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
-#drawing-chips button[aria-pressed=true]{border-color:var(--ui-accent)}
-#drawing-slot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#drawing-slot svg{width:100%;height:auto}
-#drawing-dimensions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
-@media(min-width:851px){.model-layout{align-items:start}.model-layout>aside{max-height:none;overflow:visible}.model-views #canvas{height:46vh;min-height:300px}}
-@media(max-width:850px){#drawing-slot{grid-template-columns:1fr}}
+/* Centre: the view bar, then the 3-D view and the drawing side by side, then the results. */
+.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) minmax(110px,28%); gap:8px; }
+#modeller .model-viewbar { margin:0; padding:5px 8px; gap:6px 6px; align-items:center; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
+.model-viewbar input[type=number] { width:74px; }
+#modeller .model-viewbar select { padding:4px 4px 4px 7px; }
+#canvas-height { width:60px; }
+.model-views { --split:50%; min-height:0; display:grid; grid-template-columns:minmax(0,var(--split)) minmax(0,1fr); gap:8px; }
+#canvas { min-height:0; height:auto; background:#182636; position:relative; overflow:hidden; border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
+#canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+/* The pane scrolls; the drawing inside it does not, so the number box opened on a dimension lands on it. */
+.model-drawing-pane { min-width:0; min-height:0; overflow:auto; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
+#vessel-drawing { min-width:0; padding:8px 10px; }
+.model-views[data-layout="three"], .model-views[data-layout="drawing"] { grid-template-columns:minmax(0,1fr); }
+.model-views[data-layout="three"] .model-drawing-pane, .model-views[data-layout="drawing"] #canvas { display:none; }
+.model-results { min-height:0; overflow:auto; }
+.model-results__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px 16px; }
+.model-results__item:first-child { grid-column:span 2; }
+@media (max-width:1199px) { .model-results__item:first-child { grid-column:auto; } }
+.model-results__item h3 { margin:0 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
+#model-summary p, #connection-status p { overflow-wrap:anywhere; margin:0 0 4px; }
+/* WRC screen rows (and their export buttons) first, then the local loads, then the volumes: CSS order only. */
+#model-summary { display:flex; flex-direction:column; align-items:flex-start; }
+#model-summary > [data-wrc-screen], #model-summary > [data-wrc-screen] + button { order:-2; }
+#model-summary > [data-local-load] { order:-1; }
+#model-summary > [data-wrc-screen] { font-weight:600; color:var(--ui-text); }
+#kernel-status { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; font:12px/1.4 var(--ui-font); color:var(--ui-text-soft); }
+#modeller .geometry-note { color:#ffb36b; }
 
+/* Properties */
+#model-status { white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.4 var(--ui-font); color:var(--ui-text-soft); }
+#draft-note { color:var(--ui-accent); margin:4px 0; }
+#modeller .model-card > label + label { margin-top:6px; }
+
+/* The drawing (PR #64): toolbar, attachment chips, the two views and the dimension boxes. */
+.drawing-toolbar, #drawing-chips { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0; }
+#drawing-chips button[aria-pressed=true] { border-color:var(--ui-accent); background:var(--ui-control-active); }
+#drawing-slot { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
+.model-views[data-layout="drawing"] #drawing-slot { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#drawing-slot svg { width:100%; height:auto; }
+#drawing-dimensions { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; }
+#drawing-dimensions input { width:100%; min-width:0; }
 #vessel-drawing{position:relative} #vessel-drawing .vsketch__edit{cursor:text} #vessel-drawing .vsketch__att{cursor:pointer} #vessel-drawing .vsketch__editbox{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:4px;background:var(--ui-panel);border:1px solid var(--ui-accent);transform:translate(-50%,-50%);box-shadow:0 2px 8px #0005} #vessel-drawing .vsketch__editbox input{width:110px}
 
-.model-views[data-layout="three"] #vessel-drawing,.model-views[data-layout="drawing"] #canvas{display:none}
-#workspace-controls{margin:0} #canvas-height{width:125px} #draft-note{color:var(--ui-accent);margin:4px 0}
-@media(min-width:851px){.model-views{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.model-layout>aside{position:static;max-height:none;overflow:visible}}
-
 #drawing-unrolled svg{width:100%;height:auto;touch-action:none;user-select:none} #drawing-unrolled .vunroll__surface{fill:var(--ui-control)} #drawing-unrolled .vunroll__grid{stroke:var(--ui-line);stroke-width:.6} #drawing-unrolled .vunroll__end,#drawing-unrolled .vunroll__guide{stroke:var(--ui-text);stroke-width:.8;stroke-dasharray:3 3} #drawing-unrolled .vunroll__tick,#drawing-unrolled .vunroll__name{fill:var(--ui-text);font-size:10px} #drawing-unrolled .vunroll__foot{fill:#629cc5;stroke:#315c7d} #drawing-unrolled .vunroll__pad{fill:#90b9c666;stroke:#63899b} #drawing-unrolled .is-active .vunroll__foot{fill:#e9a842;stroke:#95641c} #drawing-unrolled .is-close .vunroll__foot{stroke:#d45c42;stroke-width:2} #drawing-unrolled .vunroll__hit{fill:transparent;cursor:grab} #drawing-unrolled .vunroll__ring{fill:none;stroke:transparent} #drawing-unrolled [data-move]:focus .vunroll__ring{stroke:var(--ui-accent)} #drawing-unrolled .vmap__b0{fill:#b9d9eb;background:#b9d9eb} #drawing-unrolled .vmap__b1{fill:#92c7df;background:#92c7df} #drawing-unrolled .vmap__b2{fill:#5eb9b4;background:#5eb9b4} #drawing-unrolled .vmap__b3{fill:#a9cb6b;background:#a9cb6b} #drawing-unrolled .vmap__b4{fill:#ebd06c;background:#ebd06c} #drawing-unrolled .vmap__b5{fill:#f0a456;background:#f0a456} #drawing-unrolled .vmap__b6{fill:#df7048;background:#df7048} #drawing-unrolled .vmap__b7{fill:#bb3e48;background:#bb3e48} #drawing-unrolled .vmap__hatch{stroke:var(--ui-text);stroke-width:.7} #drawing-unrolled .vmap__key{display:inline-flex;align-items:center;gap:3px;margin:2px} #drawing-unrolled .vmap__sw{width:12px;height:12px} #drawing-spacing p{margin:4px 0;overflow-wrap:anywhere}
+
+/* 851–1199 px: narrower sides; the 3-D view above the drawing, both still on the one screen. */
+@media (min-width:851px) and (max-width:1199px) {
+  .model-layout { grid-template-columns:minmax(180px,210px) minmax(0,1fr) minmax(230px,260px); }
+  .model-views { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,var(--split)) minmax(0,1fr); }
+  .model-views[data-layout="three"], .model-views[data-layout="drawing"] { grid-template-rows:minmax(0,1fr); }
+}
+/* Up to 850 px: one column; the page scrolls, with the view first. */
+@media (max-width:850px) {
+  #modeller { height:auto; }
+  .model-layout { display:flex; flex-direction:column; }
+  .model-centre { order:-1; display:flex; flex-direction:column; }
+  .model-col, .model-drawing-pane, .model-results { overflow:visible; }
+  .model-views { display:flex; flex-direction:column; }
+  #canvas { height:50vh; min-height:300px; }
+  .model-settings__panel { right:auto; left:0; }
+}
