@@ -102,6 +102,7 @@ jobs:
           npx playwright test e2e/native-paired-input.spec.js || echo 'Some actual CAD paired inputs unresolved'
           /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_paired_returns.py reports/native-paired-input reports/native-midwall/paired || echo 'Native paired return matrix incomplete; inspect actual rows'
           node scripts/lafea-native-paired-fe-matrix.mjs reports/native-midwall/paired || echo 'Native coupled FE matrix incomplete; inspect actual rows'
+          node scripts/lafea-native-linked-pair-diagnostic.mjs reports/native-midwall/paired || echo 'Linked native pair diagnostic incomplete; inspect actual rows'
           npx playwright test e2e/native-paired-workspace.spec.js
       - name: Native joint and local cut sensitivity (27 actual shell variants)
         if: always()

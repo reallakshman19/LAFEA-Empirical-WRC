@@ -1,7 +1,9 @@
 import {selectInnerPressureRegion} from './region-intent-selection.js';
+import {assertLinkedSnapshot} from './linked-source-binding.js';
 /** Transfer only explicit engineering definitions to the existing native shell analysis editor.
  * A physical-region pressure is not a uniform pressure or automatic end thrust. */
 export function linkedShellMaterial(snapshot,bodyId,review){
+  assertLinkedSnapshot(snapshot,review);
   if(!review?.currentSource||review.currentRevision!==snapshot.revision||!review.results.some(r=>r.id===bodyId&&r.bound&&r.state==='audited'))throw Error('Current audited shell source required');
   const matches=(snapshot.assignments??[]).filter(a=>a.target===bodyId);
   if(matches.length!==1||!matches[0].materialId||!matches[0].properties)throw Error('Assign one explicit linked material to this body');
@@ -10,7 +12,7 @@ export function linkedShellMaterial(snapshot,bodyId,review){
   return {materialLabel:p.grade+' | '+p.source+' | '+a.materialId,elasticModulus:p.elasticModulus,poissonRatio:p.poissonRatio,nominalThicknessMm:a.thicknessMm,materialId:a.materialId};
 }
 export function linkedShellPressure(snapshot,bodyId,regionId,observation){
-  const review=observation?.review;
+  const review=observation?.review;assertLinkedSnapshot(snapshot,review);
   if(!review?.currentSource||review.currentRevision!==snapshot.revision||!review.results.some(r=>r.id===bodyId&&r.bound&&r.state==='audited'))throw Error('Current audited shell source required');
   selectInnerPressureRegion(snapshot,bodyId,regionId,observation);
   const found=(snapshot.solverIntents??[]).filter(i=>i.regionId===regionId&&i.kind==='pressure-intent');
@@ -42,6 +44,7 @@ export function pressureSourceEvidence(bodyCase,revision,sourceBinding){
 
 /** A unique native end loop and mapped explicit global support are required; a wall face is not an end loop. */
 export function linkedShellSupport(snapshot,bodyId,loopId,review){
+ assertLinkedSnapshot(snapshot,review);
  if(!review?.currentSource||review.currentRevision!==snapshot.revision)throw Error('Inspect current shell source');
  const result=review.results.find(r=>r.id===bodyId&&r.bound&&r.state==='audited');
  if(!result)throw Error('Inspect current native shell body');

@@ -50,5 +50,5 @@ export function reviewNativeShellHandoff(bundle,current,tolerances){
   result={id:bundle.bodyId,state:'audited',sourceBound,bound:sourceBound&&correspondence.state!=='mismatch',audit,correspondence};
  }catch(error){warnings.push(error.message);result={id:bundle.bodyId,state:'invalid',sourceBound,bound:false,reason:error.message};}
  warnings.push('Shell reference area is supplied by the export; exact current trimmed midsurface and cut-edge treatment are not independently established. No weld/contact formulation inferred.');
- return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,bodyIds:[bundle.bodyId],results:[result],warnings,idealization:'shell',solverReady:false,interfaceStatus:'not-verified',interfaceEvidence:null};
+ return {sourceRevision:bundle.sourceRevision,currentRevision:current.revision,currentSource,sourceBinding:currentSource?current.sourceBinding:null,bodyIds:[bundle.bodyId],results:[result],warnings,idealization:'shell',solverReady:false,interfaceStatus:'not-verified',interfaceEvidence:null};
 }
