@@ -1,3 +1,5 @@
+import {openExchange,exchangeReport} from './external-exchange.js';
+import {mountClashInspector} from './clash-ui.js';
 import {linkedFeatureChanges} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
@@ -5,7 +7,7 @@ import {mountVesselDrawing} from './vessel-drawing.js';
 import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
-import { createDocument, createEvaluator, createHistory, restoreDocument, transact } from './document.js';
+import { createDocument, createEvaluator, createHistory, transact } from './document.js';
 import { failedUpstream, geometryFailedNote } from './geometry-status.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
@@ -75,7 +77,7 @@ function showFace(pick){
 }
 const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
-let regionRequests=[],regionEvidence=null;
+let regionRequests=[],regionEvidence=null,clashInspector;
 function renderConnections(){
   const host=q('#connection-status');host.replaceChildren();
   for(const c of interfaceEvidence(history.current(),currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature))){
@@ -124,7 +126,7 @@ const kernel=createKernelClient(result=>{
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
   markWrcGeometry();
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
-  meshPreparation.accept(result.preparation);
+  meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
@@ -137,8 +139,9 @@ const kernel=createKernelClient(result=>{
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),...(staleBodies.size?['Faded orange: the last good shape of '+[...staleBodies.keys()].join(', ')+'; it was not rebuilt.']:[]),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
-},message=>{meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
-function requestKernel(preparation){
+},message=>{clashInspector?.error(message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
+function requestKernel(preparation,clashes){
+  if(!clashes)clashInspector?.invalidate();
   if(!preparation){meshPreparation.cancel();meshHandoff.cancel();}
   kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   kernelVolumes.replaceChildren();failedGeometry=new Set();
@@ -148,7 +151,7 @@ function requestKernel(preparation){
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();meshPreparation.cancel('Correct kernel settings before native export.');kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';return;}
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
-  kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{})});
+  kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{})});
 }
 let viewport;
 let graphicsError = '';
@@ -324,6 +327,8 @@ function update(message = '') {
   for(const [id,value] of currentAnalytic)if(value.kind==='profile-check'){
     const row=document.createElement('p');row.dataset.profileCheck=id;row.dataset.state=value.satisfied?'satisfied':'warning';row.textContent=id+': '+value.results.map(r=>r.kind+' residual '+r.residual.toPrecision(6)+' mm').join(' · ')+' (advisory; no constraint solve)';summary.append(row);
   }
+  const exchange=exchangeReport(documentModel);
+  if(exchange.sourceRecords.length||exchange.warnings.length){const row=document.createElement('p');row.textContent='External source: '+exchange.sourceRecords.length+' provenance records; '+exchange.nozzles.length+' linked imported nozzles. Identity preserved, not proof of unchanged source dimensions.';summary.append(row);for(const warning of exchange.warnings){const note=document.createElement('p');note.textContent=warning;summary.append(note);}}
   const ownership=engineeringSnapshot(documentModel,currentAnalytic);
   for(const a of ownership.assignments){const row=document.createElement('p');row.dataset.engineeringAssignment=a.id;row.textContent=a.target+': '+a.material+' · '+a.thicknessMm+' mm (assigned intent; analysis inputs unchanged)';summary.append(row);}
   for(const warning of ownership.warnings){const row=document.createElement('p');row.textContent=warning;summary.append(row);}
@@ -352,10 +357,11 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  select(selection);renderConnections();
+  clashInspector?.refresh();select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
+clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},
@@ -458,7 +464,7 @@ q('#open').addEventListener('change',async event=>{
   const file=event.target.files[0];
   if (!file) return;
   try {
-    const candidate=restoreDocument(await file.text());
+    const candidate=openExchange(await file.text());
     history=createHistory(candidate,historyCapacity); selection=null;
     engine.clear(); kernel.restart();kernelSignature=null; checkpoint();update('Model opened'); viewport?.fit(); fitPending=true;
   } catch(error) { status.textContent='Open failed: '+error.message; }

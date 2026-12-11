@@ -1,3 +1,4 @@
+import {importedNozzleLinks} from './external-exchange.js';
 /** Explicit links, or legacy graph evidence. Position is never the sole ownership proof. */
 const unique=items=>[...new Map(items.filter(Boolean).map(f=>[f.id,f])).values()];
 const same=(a,b)=>['station','azimuth','offset','inclination','roll'].every(k=>a?.params[k]===b?.params[k]);
@@ -12,6 +13,8 @@ export function resolveOwnership(features,byId,trim,placement,host,welds,nativeR
   const weldRefs=welds.filter(w=>w.params.intent==='penetrating').map(w=>w.inputs[1]);
   const observed=unique([...refs,...weldRefs].flatMap(trace).map(boreOf)).filter(f=>boreCandidates.some(b=>b.id===f.id));
   const direct=observed.length===1?observed[0]:null,matching=observed.filter(p=>same(p,placement)),named=boreCandidates.find(f=>f.id===prefix+'-bore-position')??boreOf(cuts.find(f=>f.id===prefix+'-opened-host'));
+  const imported=importedNozzleLinks(features).find(l=>l.trim.id===trim.id);
+  const external=imported?boreCandidates.find(f=>f.id===imported.cutter.id):null;
   const padRefs=unique(features.filter(f=>f.op==='pad-inspection'&&f.inputs[1]===trim.id).map(f=>padOf(byId.get(f.inputs[0]))));
   const namedPad=padOf(byId.get(prefix+'-reinforcement')),warnings=[];
   let bore=null,pad=null;
@@ -21,12 +24,13 @@ export function resolveOwnership(features,byId,trim,placement,host,welds,nativeR
     if(meta.pad&&!pad)warnings.push('Stored pad is not a valid reinforcement on this host.');
   }else{
     if(direct&&named&&direct.id!==named.id)warnings.push('Legacy bore references disagree.');
-    else bore=named??direct??(matching.length===1?matching[0]:null);
+    else bore=named??external??direct??(matching.length===1?matching[0]:null);
     if(padRefs.length>1||(namedPad&&padRefs.length===1&&namedPad.id!==padRefs[0].id))warnings.push('Legacy pad references disagree.');
     else pad=namedPad??padRefs[0]??null;
     if(!bore&&boreCandidates.some(f=>same(f,placement)))warnings.push('Unassigned possible bore; choose its owner.');
     if(!pad&&padCandidates.some(f=>same(byId.get(f.inputs[0]),placement)))warnings.push('Unassigned possible pad; choose its owner.');
   }
+  if(imported&&!imported.consistent)warnings.push('Imported neck and bore geometry disagree; inspect dimensions and frames.');
   if(!bore&&weldRefs.length)warnings.push('Penetrating weld has no resolved bore.');
   return {bore,pad,boreCandidates,padCandidates,warnings};
 }

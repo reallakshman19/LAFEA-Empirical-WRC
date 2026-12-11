@@ -1,0 +1,65 @@
+import {restoreDocument} from './document.js';
+/** Native interchange. The producer's actual contract is local-stress/1;
+ * do not reproject world-space operands into a guessed shell coordinate frame. */
+export function openExchange(text){
+  const packet=JSON.parse(text);
+  if(packet.schema==='local-stress-engineering/1'){
+    const u=packet.units;
+    if(!u||u.length!=='mm'||u.force!=='N'||u.stress!=='MPa'||u.moment!=='N mm')throw Error('Engineering packet units differ from the native mm/N/MPa contract.');
+    if(packet.source?.revision!==packet.revision)throw Error('Engineering packet and editable source revisions differ.');
+    return restoreDocument(JSON.stringify(packet.source));
+  }
+  return restoreDocument(text);
+}
+const members=['ox','oy','oz','ux','uy','uz','nx','ny','nz'];
+const surfaceKeys=['station','azimuth','offset','inclination','roll'];
+const originKeys=op=>op==='place-in-frame'?members:surfaceKeys;
+/** Recognize the DXF export's source-backed named chain, not a nearby cutter. */
+export function importedNozzleLinks(features){
+  const by=new Map(features.map(f=>[f.id,f])),out=[];
+  const root=id=>{const seen=new Set();while(by.get(id)?.op==='subtract'&&!seen.has(id)){seen.add(id);id=by.get(id).inputs[0];}return id;};
+  for(const trim of features){
+    if(trim.op!=='trim-exterior'||!trim.id.endsWith(':saddle'))continue;
+    const p=trim.id.slice(0,-7),placed=by.get(trim.inputs[0]),host=by.get(trim.inputs[1]),tube=by.get(placed?.inputs[0]);
+    const section=by.get(tube?.inputs[0]),path=by.get(tube?.inputs[1]),cut=by.get(p+':opening'),cutter=by.get(cut?.inputs[1]),bore=by.get(cutter?.inputs[0]),world=by.get(p+':world');
+    const src=section?.params.dxFSource,wsrc=world?.params.dxFSource;
+    if(!src||src.type!=='NOZZLE'||!src.componentId||src.componentId!==wsrc?.componentId||wsrc.type!=='NOZZLE')continue;
+    if(!host||tube?.op!=='sweep-annulus'||section?.op!=='annulus'||path?.op!=='line-path'||cut?.op!=='subtract'||root(cut.id)!==host.id||bore?.op!=='solid-cylinder'||world?.op!=='place-in-frame'||world.inputs[0]!==trim.id||placed.id!==p+':placed'||cutter.id!==p+':cutter'||!['place-in-frame','place-on-surface'].includes(placed.op)||placed.op!==cutter.op)continue;
+    if(placed.op==='place-on-surface'&&(placed.inputs[1]!==host.id||cutter.inputs[1]!==host.id))continue;
+    if(placed.op==='place-in-frame'&&(placed.inputs.length!==1||cutter.inputs.length!==1))continue;
+    const sameFrame=originKeys(placed.op).every(k=>Number.isFinite(placed.params[k])&&placed.params[k]===cutter.params[k]);
+    const sameDimensions=path.params.length===bore.params.length&&Math.abs(section.params.outerRadius-section.params.thickness-bore.params.radius)<1e-9;
+    out.push({trim,placed,host,tube,section,path,cut,cutter,bore,world,source:src,consistent:sameFrame&&sameDimensions});
+  }
+  return out;
+}
+export function patchImportedFrameLinks(doc,prior,feature,patch){
+  for(const l of importedNozzleLinks(doc.features)){
+    // Surface-placed imports use the ordinary linked-assembly writer below.
+    if(l.placed.op!=='place-in-frame')continue;
+    if(prior.id===l.section.id){
+      const p={...prior.params,...feature.params},r=p.outerRadius-p.thickness;
+      if(!(r>0&&p.thickness>0))throw Error('Imported nozzle section requires positive bore and wall.');
+      patch(l.bore,{radius:r});
+    }
+    if(prior.id===l.path.id){if(!(feature.params.length>0))throw Error('Positive nozzle length required.');patch(l.bore,{length:feature.params.length});}
+    if(prior.id===l.bore.id){
+      const p={...prior.params,...feature.params};
+      if(!(p.radius>0&&p.radius<l.section.params.outerRadius&&p.length>0))throw Error('Imported bore dimensions are outside nozzle limits.');
+      patch(l.section,{thickness:l.section.params.outerRadius-p.radius});patch(l.path,{length:p.length});
+    }
+    if(prior.id===l.placed.id||prior.id===l.cutter.id){
+      const changed=Object.fromEntries(members.filter(k=>Object.hasOwn(feature.params,k)).map(k=>[k,feature.params[k]]));
+      patch(l.placed,changed);patch(l.cutter,changed);
+    }
+  }
+}
+export function exchangeReport(doc){
+  const sourceRecords=doc.features.filter(f=>f.params.dxFSource).map(f=>({feature:f.id,...f.params.dxFSource}));
+  const warnings=[...new Set(doc.features.flatMap(f=>Array.isArray(f.params.dxFExportWarnings)?f.params.dxFExportWarnings.map(String):[]))];
+  const links=importedNozzleLinks(doc.features);
+  for(const l of links)if(!l.consistent)warnings.push(l.source.componentId+': imported neck and bore dimensions or frames disagree.');
+  const linked=new Set(links.map(l=>l.source.componentId));
+  for(const r of sourceRecords)if(r.type==='NOZZLE'&&!linked.has(r.componentId))warnings.push(r.componentId+': nozzle provenance present but linked native cut unresolved; inspect before modifying.');
+  return {sourceRecords,warnings:[...new Set(warnings)],nozzles:links.map(l=>({source:l.source.componentId,attachment:l.trim.id,world:l.world.id,placement:l.placed.op,consistent:l.consistent})),units:{length:'mm',force:'N',stress:'MPa',moment:'N mm'}};
+}

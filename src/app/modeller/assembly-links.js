@@ -1,3 +1,4 @@
+import {patchImportedFrameLinks,importedNozzleLinks} from './external-exchange.js';
 import {rectangularDimensions} from './rectangular-attachment.js';
 import {resolveOwnership,isolateConflicts} from './assembly-ownership.js';
 /** Feature graph is authoritative. Explicit recipe IDs survive movement and JSON round trips. */
@@ -16,7 +17,7 @@ export function hostCutTip(features,host){
 }
 export function assemblyLinks(features){
   const byId=new Map(features.map(f=>[f.id,f]));
-  const links=[];
+  const links=[],imported=new Map(importedNozzleLinks(features).map(l=>[l.trim.id,l]));
   for(const trim of features.filter(f=>f.op==='trim-exterior')){
     const placement=byId.get(trim.inputs[0]),host=byId.get(trim.inputs[1]);
     if(placement?.op!=='place-on-surface'||placement.inputs[1]!==host?.id)continue;
@@ -31,12 +32,12 @@ export function assemblyLinks(features){
     const padPlacement=byId.get(pad?.inputs[0]),padRing=byId.get(padPlacement?.inputs[0]),padSection=byId.get(padRing?.inputs[0]);
     const sourcePath=byId.get(source.inputs[1]),padPath=byId.get(padRing?.inputs[1]);
     const hostSection=byId.get(host.inputs[0]),hostPath=byId.get(host.inputs[1]);
-    links.push({trim,placement,host,source,section,sourcePath,rectangle,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
+    links.push({trim,placement,host,source,section,sourcePath,rectangle,world:imported.get(trim.id)?.world,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
   }
   return isolateConflicts(links);
 }
 export function assemblyMembers(link){
-  return [link.trim,link.placement,link.source,link.section,link.sourcePath,link.bore,link.boreTool,link.pad,link.padPlacement,link.padSection,link.padRing,link.padPath,...link.welds,...link.loads,...link.screens].filter(Boolean).map(f=>f.id);
+  return [link.trim,link.world,link.placement,link.source,link.section,link.sourcePath,link.bore,link.boreTool,link.pad,link.padPlacement,link.padSection,link.padRing,link.padPath,...link.welds,...link.loads,...link.screens].filter(Boolean).map(f=>f.id);
 }
 /** Compose complete features once; no lost station/angle or radius/thickness edits. */
 export function linkedFeatureChanges(doc,feature){
@@ -45,6 +46,7 @@ export function linkedFeatureChanges(doc,feature){
   const draft=new Map(),get=f=>draft.get(f.id)??f;
   const patch=(f,params)=>{if(f)draft.set(f.id,{...get(f),params:{...get(f).params,...params}});};
   patch(prior,feature.params);
+  patchImportedFrameLinks(doc,prior,feature,patch);
   const changed=k=>feature.params[k]!==prior.params[k];
   for(const l of assemblyLinks(doc.features)){
     const {placement,bore,boreTool,padPlacement,padSection,section,source,hostSection,hostPath}=l;
