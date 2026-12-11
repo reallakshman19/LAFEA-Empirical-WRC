@@ -165,11 +165,27 @@ Production first commit 6fe7368f98e1566b3006865399a7ebc18c27e3ea; follow-up ensu
 
 Actual local Node22.16.0 baseline and 8/8 mutation checks against exact committed material-source.js blob be932a9e4e29eefaa26a5351842143eeead0ef71 matched via git hash-object. Six critical (same revision foreign binding, changed revision, changed E, changed nu, wrong body, unbound review), two general (lost material ID, changed label). Evidence scope: explicit material-copy custody, JSON round trip, unchanged manual fields; not actual solver or native remesh. Material source evidence is copy consistency, not independent verification of grade or temperature-dependent constants. Actual R6/R7/R8 FE/browser suites outstanding. No merge.
 
-# 12. Next five tasks — rolling roadmap
-1. M01-R9: reconcile exact latest CI, 3 axes/4 templates/14 physical regions/47 source records/20 UI actions; complete actual saved-model exchange rather than new importer.
-2. M02-R9: 7 families, 12 restraint cases, 12 load transforms, 10 actual remaps including unique loop/material custody; use canonical identity rather than duplicate settings.
-3. M03-R9: four coupled benchmark cases, 8 actual source-linked engineering transfers, 12 meshes, 4 equilibria, 2 frozen WRC benchmarks; execute existing solver, not another solver.
-4. M04-R9: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons, 3 CSV cases; actual graphical copy/undo and boundary locations before further feature work.
-5. M05-R9: 25/100/500 nodes, 60 edits, 24 journeys, 5 recoveries and measured latency/memory; measure before claiming speedup.
+# 12. R9 — actual verification and physical transfer closure
 
-Status IN_PROGRESS. No merge; PR65 unchanged. IR original cold baseline retained; Stage 2 updated with new candidate. No independent reviewer return.
+Production HEAD 8f0f0e1e51c6b58b7ccffaa03569b0ff199026b6. R6 run48763594956 completed both jobs: 430 PASS/12 KNOWN, Chromium 157/157, external three-axis exchange passed, stage51 PASS includes two coupled translation-only cases. R7 browser run48764434388 failed 1/158 (157 passed) because the new CSV filename regex was double escaped; actual filename local-stress-results-r0.csv was correct. R9 corrected test regex, kept CSV content and saved-model assertions. R7 Node and R8 full CI still pending at last observation. R9 CI48766809169 running, native diagnostic skipped.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| ISS-008 | M01 CSV/saved model journey | IMPLEMENTED | correct filename regex, stale comparison notice on document edit; new CI pending |
+| IMP-035 | M02 physical region uniqueness | IMPLEMENTED | reject duplicate ownership/map/facet identities for linked pressure; unique support end-region mapping |
+| IMP-036 | M03 linked inputs coupled solve | IMPLEMENTED | two new coupled-shell cases exercise actual inspection, material/support adoption and physical pressure mapping on analytical annulus/tube wall surfaces; authored not yet executed; previous R6 translation-only cases passed |
+| IMP-037 | M04 pressure editing and copy mode | IMPLEMENTED | manual same-region same-side edit retains original copied pressure provenance; opposite wall and other regions retained; changing active attachment cancels copy location |
+| IMP-038 | M05 measured graph scalability | VALIDATED (analytic graph only) | exact evaluator source; 25/100/500 nodes, 20 edits each, 2 recomputed per edit; native viewport/worker profiling outstanding |
+
+Exact R9 region-intent-selection.js Git blob 787f5e9dcaf5e4f252da3ef3a445e25e12fb90f0 matched by git hash-object; actual Node22.16.0 baseline PASS and six critical plus two general mutants killed: duplicate owner, duplicate map, foreign body, outer role, unresolved region, duplicate facet, lost opposing wall pressure, lost source record. Evidence https://drive.google.com/file/d/1nd6BzHuzss7WY2Hb2gUBWT-hP7JgnQA7/view ; checker https://drive.google.com/file/d/1zyumovDQpoFhT2F0Pw1r6k85SweE9ZRU/view ; source https://drive.google.com/file/d/1Qd3OGrLL3rloQBdDsf_DvgSUZa_DemrD/view .
+Actual local analytic profile: document.js blob 940c7f1d42da11a260389df7b0dabbaeb8c6e91c exact verified; actual production annulus/line/sweep function subset manually extracted, not entire analytic module. One process, forced GC before/after each size, 20 edits and history per size, no native OCCT or Chromium. All 60 analytic volume calculations match independent formula, two recomputed per edit. End-to-end median/p95 ms: 25 nodes .146/1.065; 100 nodes .665/4.420; 500 nodes 2.426/4.079. Heap deltas 150072/378576/1776976 bytes (includes retained history, not peak memory). Single run, no speedup claim. Evidence https://drive.google.com/file/d/1wMZBFn17P7WLK8ul_6DVwVgk0JX_Ly7i/view ; profile script https://drive.google.com/file/d/1dEDfBOcrpCWZzr13c1lPzqSZs9lzrdXk/view ; exact evaluator https://drive.google.com/file/d/17BCiRBIoAXT90bginu2_KpY1QCAB2rtG/view ; extracted functions https://drive.google.com/file/d/13Ji-SqXQXqtsaXwM1duwsRCRPBRKpA9u/view .
+No independent reviewer return. Source-level producer evidence is not native FE or actual native remesh. No merge.
+
+# 13. Next five tasks — rolling roadmap
+1. M01-R10: reconcile R7/R8/R9 full CI, close 1 CSV regression, confirm 3 external axes, 4 templates/14 regions and 47 source rows, 20 integrated actions; reuse native importer.
+2. M02-R10: 7 geometry families, 12 restraints, 12 signed transforms, 10 actual native remaps with material/support/pressure provenance; verify physical region rather than add metadata.
+3. M03-R10: R6 two translation-only solves passed; verify R7 two doubled-E and R9 two mapped-pressure/material/support coupled cases (four pending), 8 source transfers, 12 actual native meshes, 4 equilibria, 2 frozen WRC benchmarks; existing solver and Gmsh, no new solid solver.
+4. M04-R10: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons, 3 CSV downloads and actual graphical copy undo; exercise existing tools.
+5. M05-R10: analytic 25/100/500 nodes and 60 edits completed as scoped; now measure native OCCT and viewport latency/memory, 24 journeys, 5 cancellation/recoveries; compare actual timing, not speculation.
+
+Status IN_PROGRESS; PR66 draft unmerged, PR65 unchanged. Five workstreams advanced or reconciled; not complete.
