@@ -351,7 +351,7 @@ function update(message = '') {
   select(selection);renderConnections();
   if(changedGeometry)requestKernel();
 }
-vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');}});
+vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getSelection:()=>selection,select:id=>select(id),apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply(recipe.features.map(feature=>({type:'put',feature})));selection=recipe.attachment;checkpoint();update('Assembly created');},

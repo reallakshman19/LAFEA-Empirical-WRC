@@ -1,5 +1,6 @@
-import {assemblyLinks,assemblyMembers,linkedFeatureChanges} from './assembly-links.js';
-import {vesselSketchScenes} from '../wrc/vessel-sketch.js';
+import {assemblyLinks,assemblyMembers,linkedFeatureChanges,removeAssemblyChanges} from './assembly-links.js';
+import {mountSketch,bindUndoKeys} from '../sketch/interact.js';
+import {vesselSketchScenes,WRC_SKETCH_FIELDS} from '../wrc/vessel-sketch.js';
 import {renderScene} from '../sketch/render-svg.js';
 import {unitSystem,toDisplay,fromDisplay} from '../wrc/wrc-units.js';
 
@@ -24,14 +25,24 @@ export function drawingChanges(doc,l,field,value){
   if(role==='section'&&!f){f=l.source;key='radius';}
   if(role==='screens')f=f[0];
   if(!f)throw Error('Dimension is not assigned in this model.');
-  if(!Number.isFinite(value)||value<0)throw Error('Enter a finite non-negative dimension.');
+  if(!Number.isFinite(value)||(field!=='attachmentAngle'&&value<0))throw Error('Enter a finite non-negative dimension.');
   if(field==='attachmentStation'){value/=l.hostPath.params.length;if(value>1)throw Error('Station is past the end of the pipe.');}
   if(field==='attachmentAngle')value=((value%360)+360)%360;
   return linkedFeatureChanges(doc,{...f,params:{...f.params,[key]:value/scale}});
 }
-export function mountVesselDrawing(root,{getDoc,getSelection,select,apply}){
+export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,redo,remove}){
   const host=root.querySelector('#drawing-host'),units=root.querySelector('#drawing-units'),chips=root.querySelector('#drawing-chips'),slot=root.querySelector('#drawing-slot'),message=root.querySelector('#drawing-message'),inputs=root.querySelector('#drawing-dimensions');
-  let active=null,hostId=null;
+  let active=null,hostId=null,current=null,currentLinks=[];
+  const adapter={fields:Object.fromEntries(Object.keys(bindings).filter(k=>WRC_SKETCH_FIELDS[k]).map(k=>[k,{...WRC_SKETCH_FIELDS[k],optional:false,...(k==='attachmentAngle'?{min:undefined}:{})}])),value:(_,field)=>inputs.querySelector('[data-dimension="'+field+'"]')?.value??'',commit:(field,text)=>commit(field,text)};
+  function commit(field,text){
+    if(!current)return false;
+    try{if(text==='')throw Error('Enter a dimension.');const v=field==='attachmentAngle'?Number(text):fromDisplay('length',Number(text),unitSystem({units:units.value}));
+      const changes=drawingChanges(getDoc(),current,field,v);if(!changes.length)return false;apply(changes);return true;
+    }catch(e){message.textContent=e.message;return false;}
+  }
+  const sketch=mountSketch(slot,adapter,()=>current,{frame:root,selectAttribute:'data-attachment',select:k=>{const l=currentLinks[Number(k)];if(l)select(l.trim.id);},unitOf:field=>field==='attachmentAngle'?'°':unitSystem({units:units.value}).length});
+  bindUndoKeys(root.ownerDocument,root,{undo,redo});
+  root.querySelector('#drawing-remove').onclick=()=>{if(!current)return;try{const changes=removeAssemblyChanges(getDoc(),current.trim.id);const removed=changes.filter(c=>c.type==='remove');if(globalThis.confirm('Delete '+current.trim.id+' and '+(removed.length-1)+' dependent or unshared features?'))remove(changes);}catch(e){message.textContent=e.message;}};
   function refresh(){
     const doc=getDoc(),all=assemblyLinks(doc.features).filter(l=>l.hostPath?.op==='line-path'&&l.hostSection?.op==='annulus');
     const selected=all.find(l=>assemblyMembers(l).includes(getSelection()));
@@ -39,22 +50,21 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply}){
     const hosts=[...new Set(all.map(l=>l.host.id))];if(!hosts.includes(hostId))hostId=hosts[0]??null;
     host.replaceChildren(...hosts.map(id=>new Option(id,id)));host.value=hostId??'';
     const links=all.filter(l=>l.host.id===hostId);const l=links.find(l=>l.trim.id===active)??links[0];
-    chips.replaceChildren();inputs.replaceChildren();slot.replaceChildren();
-    if(!l){message.textContent='Drawing requires a straight pipe and a round attachment.';return;}
+    chips.replaceChildren();inputs.replaceChildren();current=l??null;currentLinks=links;root.querySelector('#drawing-remove').disabled=!l;
+    if(!l){sketch.draw('');message.textContent='Drawing requires a straight pipe and a round attachment.';return;}
     active=l.trim.id;
     const cases=links.map(link=>caseFor(link,units.value)),i=links.indexOf(l),otherIndexes=links.map((_,k)=>k).filter(k=>k!==i);
     const scenes=vesselSketchScenes(cases[i],{others:otherIndexes.map(k=>cases[k]),otherIndexes});
     for(const link of links){const button=document.createElement('button');button.type='button';button.textContent=link.trim.id;button.setAttribute('aria-pressed',String(link===l));button.onclick=()=>select(link.trim.id);chips.append(button);}
-    if(scenes)slot.innerHTML=renderScene(scenes.side,{interactive:true})+renderScene(scenes.end,{interactive:true});
+    sketch.draw(scenes?renderScene(scenes.side,{interactive:true})+renderScene(scenes.end,{interactive:true}):'');
     const u=unitSystem(cases[i]);
     for(const field of Object.keys(bindings)){
       const raw=cases[i][field];if(raw==='')continue;
       const label=document.createElement('label'),input=document.createElement('input');label.textContent=field.replace(/([A-Z])/g,' $1');input.type='number';input.step='any';input.dataset.dimension=field;
       input.value=String(field==='attachmentAngle'?raw:toDisplay('length',raw,u));label.append(input);inputs.append(label);
-      input.addEventListener('change',()=>{try{if(input.value==='')throw Error('Enter a dimension.');const value=field==='attachmentAngle'?Number(input.value):fromDisplay('length',input.value,u);apply(drawingChanges(getDoc(),l,field,value));}catch(e){message.textContent=e.message;}});
+      input.addEventListener('change',()=>commit(field,input.value));
     }
     message.textContent=l.unresolved?'Attachment ownership is incomplete; inspect bore and pad links.':l.placement.params.inclination!==0?'Radial schematic only; actual attachment is inclined.':'Parametric schematic; consult the 3D geometry status for current build.';
-    slot.onclick=event=>{const node=event.target.closest('[data-attachment],[data-select]');if(node){const k=Number(node.dataset.attachment??node.dataset.select);if(links[k])select(links[k].trim.id);}};
   }
   host.onchange=()=>{hostId=host.value;active=null;const l=assemblyLinks(getDoc().features).find(l=>l.host.id===hostId);if(l)select(l.trim.id);else refresh();};
   units.onchange=refresh;

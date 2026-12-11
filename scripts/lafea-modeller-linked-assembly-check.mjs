@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import {createDocument,createHistory} from '../src/app/modeller/document.js';
+import {createDocument,createHistory,createEvaluator} from '../src/app/modeller/document.js';
+import {operations} from '../src/app/modeller/analytic-operations.js';
 import {buildAssembly} from '../src/app/modeller/assembly-recipes.js';
-import {assemblyLinks,linkedFeatureChanges,hostCutTip} from '../src/app/modeller/assembly-links.js';
+import {assemblyLinks,linkedFeatureChanges,hostCutTip,removeAssemblyChanges} from '../src/app/modeller/assembly-links.js';
 const host=[{id:'s',op:'annulus',params:{outerRadius:100,thickness:10},inputs:[]},{id:'p',op:'line-path',params:{length:300},inputs:[]},{id:'h',op:'sweep-annulus',params:{},inputs:['s','p']}];
-const values=new Map([['h',{kind:'annular-sweep',path:{kind:'line-path'}}]]);
+const engine=createEvaluator(operations);
 const history=createHistory(createDocument(host,0),20);
 for(let i=0;i<5;i++){
-  const r=buildAssembly({kind:'cylinder-nozzle',host:'h',prefix:'N'+i,station:i/5,azimuth:i*90,offset:-15,inclination:0,roll:0,radius:30,length:70,thickness:5,pad:'yes',padOuterRadius:45,padThickness:8},history.current().features,values);
+  const r=buildAssembly({kind:'cylinder-nozzle',host:'h',prefix:'N'+i,station:i/5,azimuth:i*90,offset:-15,inclination:0,roll:0,radius:30,length:70,thickness:5,pad:'yes',padOuterRadius:45,padThickness:8},history.current().features,engine.evaluate(history.current()).values);
   history.apply(r.features.map(feature=>({type:'put',feature})));
 }
 const get=id=>history.current().features.find(f=>f.id===id);
@@ -27,3 +28,15 @@ const path=get('p');history.apply(linkedFeatureChanges(history.current(),{...pat
 assert.equal(get('N2-bore-position').params.station,.4);
 assert.equal(assemblyLinks(JSON.parse(JSON.stringify(history.current())).features)[2].bore.id,'N2-bore-position');
 console.log('Linked assembly checks: five-nozzle chain, radius and wall, independent peers, composite placement, undo/redo, length and JSON identity.');
+
+const before=history.current().features;
+history.apply(removeAssemblyChanges(history.current(),'N2-attachment'));
+assert.equal(get('N2-attachment'),undefined);
+assert.equal(get('N2-bore-tool'),undefined);
+assert.equal(get('N2-opened-host'),undefined);
+assert.deepEqual(get('N3-opened-host').inputs,['N1-opened-host','N3-bore-position']);
+assert.equal(get('N4-opened-host').inputs[0],'N3-opened-host');
+assert.equal(get('N1-bore-tool').params.radius,25);
+assert.deepEqual([...engine.evaluate(history.current()).diagnostics],[]);
+history.undo();assert.deepEqual(history.current().features,before);
+console.log('Middle nozzle removal, surviving cut chain and exact history restoration checked.');

@@ -1,0 +1,30 @@
+# M01–M03 — PR64 work report
+## 0. PR Mission Control
+| Field | State |
+|---|---|
+| Mission | Linked assembly edit, chained nozzle openings, coordinated 2D/3D |
+| Source | Owner approval following PR63 engineering review |
+| PR | 64 (draft, stacked on PR63, no merge) |
+| Branch | work/m01-m03-parametric-modeller |
+| Base | df1bd90abe09d80dc899b436c718824f0969ecb9 |
+| Prior implementation HEAD | a83270569d86519435d6456bfc1f9dba8a376478 |
+| Stage | 2 — draft implementation |
+| Engineering status | Partial implementation; validation not executed locally |
+| Exact next action | Inspect CI, run native OCCT five-nozzle benchmark and browser drawing journeys; correct any failures |
+Handover in 60 seconds: common feature writer, explicit recipe links and chained cuts are implemented. Drawing reuses existing WRC scene and sketch editor. Highest remaining risk: legacy ambiguous links and exact OCCT cut behavior at the native wall seam. No claim of geometry or browser acceptance.
+## 1. Mission and engineering intent
+One authoritative feature document. Preserve native OCCT and WRC numerics. No independent drawing store. Existing WRC code untouched. Non-goal: new WRC solver or general CAD.
+## 2. Mission status
+| Work | Priority | Status | Stage | Evidence |
+|---|---|---|---|---|
+| M01 linked dimensions | P0 | IMPLEMENTED | 2 | common transaction writer, tests authored |
+| M02 chained host | P0 | IN_PROGRESS | 2 | chain and middle deletion implemented; native geometry validation pending |
+| M03 integrated drawing | P0 | IN_PROGRESS | 2 | two SVG projections and common edit service; browser validation, preview and resizable workspace pending |
+## 3. Engineering item register
+ISS-001 stable recipe links; legacy fallback uses existing weld/inspection and names. ISS-002 atomic updates. ISS-003 middle-cut deletion and shared operands. ISS-004 chained physical host. RISK-001 exact kernel seam. RISK-002 mixed host ownership. RISK-003 CI and browser unavailable locally. DEC-001 stack on exact PR63 rather than modifying its branch. DEC-002 use existing sketch controls. 
+## Concept note
+Feature graph owns geometry; the drawing projects it. A single analytical host and one cumulative physical cut chain; editing or deleting one nozzle must not affect surviving geometry. Reuse WRC and OCCT, keep existing data and warnings. Do not merge without Owner approval.
+## Next three tasks
+1. Real kernel: 1–5 nozzles, 4 azimuths, 3 diameter ranges; native BRep and independent volume comparison.
+2. Live UI: 15 browser journeys, 2 projections, 3 screen configurations; direct editing, undo and synchronized selection.
+3. Ownership: 24 edit scenarios, mixed legacy/new links, copy, deletion, shared operands, three critical and two general falsifiers per task.

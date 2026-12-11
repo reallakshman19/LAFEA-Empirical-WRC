@@ -55,6 +55,17 @@ export function linkedFeatureChanges(doc,feature){
   const changed=k=>feature.params[k]!==prior.params[k];
   for(const l of assemblyLinks(doc.features)){
     const {placement,bore,boreTool,padPlacement,padSection,section,source,hostSection,hostPath}=l;
+    const sourcePath=doc.features.find(f=>f.id===source.inputs[1]);
+    if(prior.id===sourcePath?.id&&sourcePath.op==='line-path'&&changed('length')){
+      if(!(feature.params.length>0))throw Error('Attachment length must be positive.');
+      if(boreTool)patch(boreTool,{length:feature.params.length});
+      const padRing=doc.features.find(f=>f.id===padPlacement?.inputs[0]),padPath=doc.features.find(f=>f.id===padRing?.inputs[1]);
+      if(padPath)patch(padPath,{length:feature.params.length});
+    }
+    if(prior.id===source.id&&source.op==='solid-cylinder'&&changed('length')){
+      const padRing=doc.features.find(f=>f.id===padPlacement?.inputs[0]),padPath=doc.features.find(f=>f.id===padRing?.inputs[1]);
+      if(padPath)patch(padPath,{length:feature.params.length});
+    }
     if(prior.id===placement.id||prior.id===bore?.id||prior.id===padPlacement?.id){
       for(const f of [placement,bore,padPlacement])patch(f,Object.fromEntries(['station','azimuth','offset','inclination','roll'].filter(changed).map(k=>[k,feature.params[k]])));
     }
@@ -84,4 +95,41 @@ export function linkedFeatureChanges(doc,feature){
     }
   }
   return [...draft.values()].filter(f=>JSON.stringify(f)!==JSON.stringify(doc.features.find(p=>p.id===f.id))).map(feature=>({type:'put',feature}));
+}
+
+/** Delete one assembly; bypass its host cut and preserve all shared source operands. */
+export function removeAssemblyChanges(doc,id){
+  const links=assemblyLinks(doc.features),l=links.find(a=>a.trim.id===id);
+  if(!l)throw Error('Select a round attachment assembly.');
+  const byId=new Map(doc.features.map(f=>[f.id,f]));
+  const drop=new Set([id]),updates=new Map();
+  const cut=l.bore&&doc.features.find(f=>f.op==='subtract'&&f.inputs[1]===l.bore.id&&nativeRoot(byId,f.id)===l.host.id);
+  if(cut){drop.add(cut.id);for(const f of doc.features){
+    if(f.id===id||!f.inputs.includes(cut.id))continue;
+    updates.set(f.id,{...f,inputs:f.inputs.map(input=>input===cut.id?cut.inputs[0]:input)});
+  }}
+  // Only attachment-owned engineering dependents are removed, not the common host.
+  for(let changed=true;changed;){
+    changed=false;
+    for(const f of doc.features){
+      if(drop.has(f.id))continue;
+      const current=updates.get(f.id)??f;
+      if(current.inputs.some(input=>drop.has(input))){
+        drop.add(f.id);updates.delete(f.id);changed=true;
+      }
+    }
+  }
+  const candidates=new Set();
+  const roots=[l.placement,l.source,l.section,l.bore,l.boreTool,l.pad,l.padPlacement,l.padSection].filter(Boolean);
+  const stop=new Set([l.host.id,l.hostPath?.id,l.hostSection?.id]);
+  const walk=f=>{if(!f||stop.has(f.id)||candidates.has(f.id))return;candidates.add(f.id);for(const input of f.inputs)walk(byId.get(input));};
+  roots.forEach(walk);
+  for(let changed=true;changed;){
+    changed=false;
+    for(const id of candidates){
+      if(drop.has(id))continue;
+      if(!doc.features.some(f=>!drop.has(f.id)&&(updates.get(f.id)??f).inputs.includes(id))){drop.add(id);changed=true;}
+    }
+  }
+  return [...updates.values()].filter(f=>!drop.has(f.id)).map(feature=>({type:'put',feature})).concat([...drop].map(id=>({type:'remove',id})));
 }

@@ -34,3 +34,5 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #drawing-dimensions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
 @media(min-width:851px){.model-layout{align-items:start}.model-layout>aside{max-height:76vh;overflow:auto}.model-views #canvas{height:46vh;min-height:300px}}
 @media(max-width:850px){#drawing-slot{grid-template-columns:1fr}}
+
+#vessel-drawing{position:relative} #vessel-drawing .vsketch__edit{cursor:text} #vessel-drawing .vsketch__att{cursor:pointer} #vessel-drawing .vsketch__editbox{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:4px;background:var(--ui-panel);border:1px solid var(--ui-accent);transform:translate(-50%,-50%);box-shadow:0 2px 8px #0005} #vessel-drawing .vsketch__editbox input{width:110px}
