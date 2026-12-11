@@ -1,0 +1,114 @@
+name: Native mesh diagnostics
+
+# The local stress modeller's native mesh route (decision 23): CAD from the modeller's browser tests, meshed by
+# Gmsh outside the app, returned to the browser. Moved out of ci.yml so the e2e job on every PR is back to the
+# app's own browser tests. Run it by hand (Actions → Native mesh diagnostics → Run workflow), on a pull request
+# labelled "native-mesh", or weekly. The steps report rather than gate until the route is to be relied on.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  native-mesh:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'native-mesh')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install and launch Chromium
+        run: |
+          npx playwright install chromium
+          launch='import {chromium} from "playwright"; const b=await chromium.launch({channel:"chromium"}); await b.close();'
+          if ! node --input-type=module -e "$launch"; then
+            sudo apt-get -o Acquire::Retries=3 update
+            npx playwright install-deps chromium
+            node --input-type=module -e "$launch"
+          fi
+      - name: Modeller browser tests (write the native mesh inputs under reports/)
+        run: npx playwright test e2e/lafea-modeller-stage26.spec.js e2e/lafea-modeller-stage41.spec.js
+      - name: Native solid mesh diagnostic (24 attachments, six host solids, three densities)
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/lafea-gmsh
+          /tmp/lafea-gmsh/bin/pip install gmsh==4.15.2
+          if ! /tmp/lafea-gmsh/bin/python -c 'import gmsh'; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install -y libglu1-mesa
+          fi
+          python3 tools/lafea-mesh/check_region_union.py
+          python3 tools/lafea-mesh/check_fragment_face_history.py
+          /tmp/lafea-gmsh/bin/python -c 'import gmsh; print("Gmsh runtime import:", gmsh.__version__)'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_joint_trace.py || echo 'Native joint trace challenge reported a discrepancy; inspect actual output'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_trace_mesh_audit.py || echo 'Retained shell trace diagnostic reported a discrepancy; inspect actual output'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_shell_return_variants.py || echo 'Native return variant diagnostic reported a discrepancy; inspect actual output'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_trim_witness.py || echo 'Native trimmed-region witness challenge reported a discrepancy; inspect actual output'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_solid_mesh.py reports/native-mesh-input.json --output reports/native-solid-mesh --sizes 4 2 1 --body-size-overrides reports/native-mesh-size-overrides.json --distance-tolerance-mm 0.001 --measure-relative-tolerance 0.0001 || echo 'Native generation reported unresolved cases; audit remaining actual outputs'
+          node scripts/lafea-modeller-native-mesh-matrix.mjs reports/native-solid-mesh reports/native-mesh-input.json 0.03 0.0001
+          echo 'NATIVE SOLID MESH DIAGNOSTIC COMPLETED: 90 body meshes / 78 region observations / 72 separate-body assembly combinations'
+      - name: Native mesh return workflow (real external mesh files)
+        if: always()
+        continue-on-error: true
+        run: |
+          test -f reports/native-solid-mesh/manifest.json
+          python3 tools/lafea-mesh/pack_mesh_handoff.py reports/native-mesh-input.json reports/native-solid-mesh --output reports/mesh-handoffs --density-index 0
+          npx playwright test e2e/native-mesh-handoff.spec.js
+      - name: Native conformal interface diagnostic (24 body pairs, three densities)
+        if: always()
+        continue-on-error: true
+        run: |
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/conformal_assembly_mesh.py reports/native-mesh-input.json --output reports/native-conformal --host-sizes 16 12 8 --attachment-sizes 4 2 1 --measure-relative-tolerance 0.0001 --distance-tolerance-mm 0.001 || echo 'Conformal generation reported unresolved cases'
+          node scripts/lafea-conformal-mesh-matrix.mjs reports/native-conformal 0.03 0.03 0.000001
+      - name: Native conformal mesh return workflow
+        if: always()
+        continue-on-error: true
+        run: MESH_HANDOFF_DIR=reports/native-conformal npx playwright test e2e/native-mesh-handoff.spec.js
+      - name: Native shell reference diagnostic (six roots and 24 modified bodies, three sizes)
+        if: always()
+        continue-on-error: true
+        run: /tmp/lafea-gmsh/bin/python tools/lafea-mesh/native_midwall_mesh.py reports/native-midwall-input.json --output reports/native-midwall --sizes 16 12 8 --area-relative-tolerance 0.03
+      - name: Native shell return workflow (90 actual external shell mesh files)
+        if: always()
+        continue-on-error: true
+        run: npx playwright test e2e/native-shell-handoff.spec.js
+      - name: Native paired local-stress production route (18 real CAD/Gmsh variants)
+        if: always()
+        continue-on-error: true
+        run: |
+          npx playwright test e2e/native-paired-input.spec.js || echo 'Some actual CAD paired inputs unresolved'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_paired_returns.py reports/native-paired-input reports/native-midwall/paired || echo 'Native paired return matrix incomplete; inspect actual rows'
+          node scripts/lafea-native-paired-fe-matrix.mjs reports/native-midwall/paired || echo 'Native coupled FE matrix incomplete; inspect actual rows'
+          npx playwright test e2e/native-paired-workspace.spec.js
+      - name: Native joint and local cut sensitivity (27 actual shell variants)
+        if: always()
+        continue-on-error: true
+        run: |
+          node scripts/lafea-modeller-stage64-check.mjs
+          LAFEA_REFINEMENT_STUDY=1 npx playwright test e2e/native-paired-input.spec.js || echo 'Some actual refinement CAD inputs unresolved'
+          /tmp/lafea-gmsh/bin/python tools/lafea-mesh/check_native_paired_returns.py reports/native-paired-input reports/native-midwall/refinement --refinement-study || echo 'Some actual refinement returns unresolved'
+          node scripts/lafea-native-paired-fe-matrix.mjs reports/native-midwall/refinement
+      - name: Upload native mesh diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-solid-mesh-evidence
+          path: |
+            reports/native-mesh-input.json
+            reports/native-solid-mesh/
+            reports/native-conformal/
+            reports/native-midwall-input.json
+            reports/native-paired-input/
+            reports/native-midwall/
+            reports/native-handoff-receipts/

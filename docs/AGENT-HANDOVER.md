@@ -214,7 +214,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 
 ## 5. How to verify a change
 
-| What | Command | Expect (2026-12-04) |
+| What | Command | Expect (2026-12-08) |
 |---|---|---|
 | All node checks | `npm run check:all` | **353 pass** (2026-12-08, PR #57's commit), 0 fail, **12 KNOWN** (9 real gaps, 2 slow, 1 helper). About 13 min in CI, about 25 min locally. |
 | One check | `node scripts/<name>.mjs`, or `node scripts/run-all-checks.mjs <substring>` | — |
