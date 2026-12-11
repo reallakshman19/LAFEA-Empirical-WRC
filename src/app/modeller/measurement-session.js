@@ -19,5 +19,5 @@ export function createMeasurementSession(getDocument,getCurrentBody){
 }
 /** Reuse GPU data only when currentness and native generation agree as well as geometry identity. */
 export function reusableDisplayBody(a,b){
- return a===b||!!(a&&b&&a.kind==='brep'&&b.kind==='brep'&&a.key===b.key&&!!a.stale===!!b.stale&&a.generation===b.generation);
+ return a===b||!!(a&&b&&a.kind==='brep'&&b.kind==='brep'&&a.key===b.key&&!!a.stale===!!b.stale&&a.generation===b.generation&&a.mesh===b.mesh);
 }

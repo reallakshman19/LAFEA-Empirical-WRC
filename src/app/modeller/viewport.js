@@ -70,9 +70,10 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   const entries = new Map();
   let hidden=new Set(),xray=null;
   const draftGroup=new THREE.Group(),measurementGroup=new THREE.Group();scene.add(draftGroup,measurementGroup);
-  let measurementPoints=[];
+  let measurementPoints=[],measurementSignature=null;
   function clearMeasurement(){for(const m of [...measurementGroup.children]){measurementGroup.remove(m);m.geometry.dispose();m.material.dispose();}}
-  function drawMeasurement(){clearMeasurement();const points=measurementPoints.filter(p=>!hidden.has(p.id)&&(!sectionPlane||sectionPlane.distanceToPoint(new THREE.Vector3(...p.position))>=0)&&entries.get(p.id)?.value?.key===p.key&&!entries.get(p.id)?.value?.stale&&entries.get(p.id)?.value?.generation===p.generation);
+  function drawMeasurement(){const points=measurementPoints.filter(p=>!hidden.has(p.id)&&(!sectionPlane||sectionPlane.distanceToPoint(new THREE.Vector3(...p.position))>=0)&&entries.get(p.id)?.value?.key===p.key&&!entries.get(p.id)?.value?.stale&&entries.get(p.id)?.value?.generation===p.generation);
+    const signature=JSON.stringify([points,measurementPoints.length]);if(signature===measurementSignature)return;measurementSignature=signature;clearMeasurement();
     if(points.length){const g=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p.position))),dots=new THREE.Points(g,new THREE.PointsMaterial({color:0xffa000,size:9,sizeAttenuation:false,depthTest:false}));dots.renderOrder=6;measurementGroup.add(dots);if(points.length===measurementPoints.length&&points.length>1){const line=new THREE.Line(g.clone(),new THREE.LineBasicMaterial({color:0xffa000,depthTest:false}));line.renderOrder=5;measurementGroup.add(line);}}host.dataset.measurementPoints=String(points.length);
   }
   function showMeasurement(points){measurementPoints=points;drawMeasurement();render();}

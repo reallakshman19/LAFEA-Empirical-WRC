@@ -60,7 +60,12 @@ test('actual orthographic surface picks, measurement overlay and cancellation',a
  const output=page.locator('[data-role="point-measurement"]');
  await pick(-.10,0);await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','1');await pick(.10,0);await expect(output).toContainText('Distance');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','2');
  // Orthographic fit: visible model half-height = (sqrt(3)*50)*1.15*max(1,1/aspect).
- const expected=.4*50*Math.sqrt(3)*1.15,actual=Number((await output.textContent()).match(/Distance ([\\d.]+) mm/)[1]);expect(Math.abs(actual-expected)).toBeLessThan(.1);
- await page.getByLabel('Measurement type',{exact:true}).selectOption('angle');await pick(-.10,0);await pick(0,0);await pick(0,-.10);await expect(output).toContainText('Angle 90.000°');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','3');
+ const expected=.4*50*Math.sqrt(3)*1.15;await expect(output).toHaveAttribute('data-measurement','distance');const actual=Number(await output.getAttribute('data-value'));expect(Math.abs(actual-expected)).toBeLessThan(.1);
+ await page.getByLabel('Measurement type',{exact:true}).selectOption('angle');await pick(-.10,0);await pick(0,0);await pick(0,-.10);await expect(output).toHaveAttribute('data-measurement','angle');expect(Math.abs(Number(await output.getAttribute('data-value'))-90)).toBeLessThan(.1);await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','3');
+ const k=2*50*Math.sqrt(3)*1.15;await page.getByLabel('Measurement type',{exact:true}).selectOption('distance');
+ for(const d of [.04,.06,.08,.12,.16]){await pick(-d,0);await pick(d,0);await expect(output).toHaveAttribute('data-measurement','distance');expect(Math.abs(Number(await output.getAttribute('data-value'))-2*d*k)).toBeLessThan(.15);}
+ await page.getByLabel('Measurement type',{exact:true}).selectOption('angle');
+ for(const degrees of [30,45,60,120,135]){const a=degrees*Math.PI/180;await pick(.10,0);await pick(0,0);await pick(.10*Math.cos(a),-.10*Math.sin(a));await expect(output).toHaveAttribute('data-measurement','angle');expect(Math.abs(Number(await output.getAttribute('data-value'))-degrees)).toBeLessThan(.5);}
+ await page.keyboard.press('Escape');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','0');await page.getByLabel('Pick surface points',{exact:true}).check();await pick(-.10,0);await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','1');
  await page.locator('#model-settings > summary').click();await page.getByRole('button',{name:'Cancel geometry computation'}).click();await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','0');await expect(output).not.toContainText('Angle 90.000°');
 });
