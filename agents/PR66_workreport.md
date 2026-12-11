@@ -7,7 +7,7 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | a8eed3a866f0a4191c0b1d570512e3025ca230b9 (subsequent report-only commit) |
+| Latest production HEAD | 98aabc9bd82f5e6d2ee3328c66115bb6dc9a9672 (subsequent report-only commit) |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
 | Engineering status | IN_PROGRESS; partial implementation, isolated validation |
@@ -104,11 +104,28 @@ Concept https://docs.google.com/document/d/1s5MGSakCV_Tg6P1Yfduukqy8h6AdNHLhgGs4
 Stage 2 OWNER-HELD https://docs.google.com/document/d/1xWFEmXSNrGtmkILD9XuqTjbjY10XmEjQjDFVxGOxEvE/edit
 Original plan archived https://drive.google.com/file/d/1pXaSmV9tEpGM2hadqteaTU57u8AGdEMC/view local SHA256 9f280c62a3982bb425082f1d1f69abe20dff1ecbd54fed3d2bf5951a2c21a7af; recipient byte verification pending. Stage 1 only original intent and baseline fa258783; Stage 2 release only after owner records actual Stage-1 return. No merge or product gate.
 
-# 8. Next five tasks — rolling roadmap
-1. M01-R4: 4 real template builds, 14 semantic regions, 47 catalogue rows, 20 interactions; close 2 observed UI failures before optional polish. Reuse existing catalogue; no fabricated data.
-2. M02-R4: 7 geometry families, 12 restraints, 12 transforms, 10 remaps; test source-linked material adoption on actual returned shell. Reuse canonical source identities rather than duplicate manual material entries.
-3. M03-R4: inspect actual native diagnostic 48756599679 artifacts; 12 native mesh cases, 8 explicit load transfers, 4 equilibrium checks, 2 frozen WRC values. Execute linked inner-pressure case via existing shell core, reconcile thrust once, restraints and physical coupling; no general solid solver claim.
-4. M04-R4: 2/5/10 attachments, 12 distance/angle measurements, 12 empirical probes, 10 comparisons, revision-safe CSV; reuse actual geometry and WRC map.
-5. M05-R4: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellations; collect actual latency/worker resource measurements, then optimize.
+# 8. R5 — source custody and native evidence reconciliation
 
-Status IN_PROGRESS. PR66 draft unmerged, PR65 untouched. Owner requests next five always. Update Stage 2 and concept/Stage 1 only when original requirements change; do not seed reviewer conclusions.
+Production candidate 98aabc9bd82f5e6d2ee3328c66115bb6dc9a9672. R4 production a8eed3a8 completed checks and 156/156 application Chromium tests (run 48758411436). Previous two application failures resolved. Advisory cross-app test failed 3 attempts: strict selector #mesh-preparation summary matched two summaries, preventing downstream checks; corrected to direct child selector, unchanged geometry/load assertions. Do not call cross-app integration passed until new CI returns.
+R3 native run 48756599679 at 0a3fc070 completed. Actual logs report 72/72 signed FE checks, 18/18 solved density variants; refinement study 324/324 checks, 27/27 solved density variants. Artifact 16509705343 zip SHA256 87b0da39fd57737ad2951ccea3d1b8e26f3af26a86c6e3171a1a7ab97a3de11e; artifact not downloaded/replayed here. Existing supported shell configurations only, not R5 linked-pressure execution or general solid FEA certification. No new native matrix claimed.
+
+| ID | Workstream | Status | Implementation and limits |
+|---|---|---|---|
+| ISS-006 | M01 cross-app selector | IMPLEMENTED | exact direct-child selector; cross-app rerun pending |
+| IMP-018 | M02 assembly linked material adoption | IMPLEMENTED | existing body editor copies E, nu and source label on explicit action; manual values editable, native wall thickness retained |
+| IMP-019 | M03 pressure provenance and thrust | IMPLEMENTED | persisted intent, region, magnitude, thrust basis and sourceBinding+revision; source mismatch/changed pressure and possible duplicate thrust advisory in existing assembly evidence; no inferred/removed loads |
+| IMP-020 | M04 CSV | IMPLEMENTED | user-defined text that resembles spreadsheet formulas escaped; numeric values preserved; integrated browser/download verification pending |
+| IMP-021 | M05 parameter and worker interaction | IMPLEMENTED | preserve parameter list scroll; do not send queued work after worker replacement during result callback; performance not measured |
+
+Exact source-level Node v22.16.0 producer self-review: native-shell-intent-transfer.js blob 40f15afda7d87ca0dc503071016f48494bffe96a matched by git hash-object. Baseline JSON round trip retained copied pressure 3.25 MPa, included thrust basis, source identity binding-A at revision 19; explicit end thrust retained and advisory issued. Eight actual mutants killed (six critical: foreign equal-revision source, changed revision, changed pressure, changed region, reversed sense, omitted duplicate thrust warning; two general: loss of outer wall, lost source intent). Evidence https://drive.google.com/file/d/1bb3wcgvTkjitKnstwnzaaA2jM-qzkAzw/view ; checker https://drive.google.com/file/d/1hAfrm1Jkm_MnHAc7Nh7xza8KyYejExrH/view ; exact source https://drive.google.com/file/d/1J3yA6B7p7SBl8qqlPqlzu01gTO1dnAFG/view. This is isolated producer evidence, not independent reviewer or native FE evidence. Latest production CI 48761167331 in progress; diagnostic skipped at new SHA.
+
+IR source-first original baseline and archived plan unchanged. Maintain same three documents, do not disclose Stage 2 to cold reviewer before recorded Stage 1 return. Owner minimum 5 critical +2 general. No review recipient/return evidenced. No merge.
+
+# 9. Next five tasks — rolling roadmap
+1. M01-R5: re-run actual 3-axis producer import/edit/reopen and signed FE packet exchange; 4 templates, 14 physical regions, 47 legacy rows, 20 UI journeys; reuse existing importer rather than create another.
+2. M02-R5: complete explicit linked material and restraint workflows over 7 families, 12 restraint cases, 12 transforms, 10 remaps. Distinguish partial translation restraints from full shell fixity; no silent rotational constraints.
+3. M03-R5: execute 8 actual source-bound material/pressure transfers across 4 host families, 12 meshes, 4 independent equilibria and 2 frozen WRC benchmarks; preserve thrust source basis and apply existing shell core, not invent solid solver. R3 actual 45 solved variants are historical evidence; target new R5 inputs rather than replay unchanged matrices.
+4. M04-R5: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons and 3 CSV export cases including literal spreadsheet text; reuse existing display/map and drawing.
+5. M05-R5: 25/100/500 nodes, 60 edits, 24 integrated journeys, 5 cancellation/recovery cases; use measured worker round trips and actual memory/timing, not speculative rewrite.
+
+Status IN_PROGRESS. Five workstreams advanced, not closed. PR66 draft unmerged, PR65 unchanged.
