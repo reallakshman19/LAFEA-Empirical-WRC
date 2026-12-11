@@ -45,6 +45,7 @@ export function reviewNativeShellHandoff(bundle,current,tolerances){
  try{
   const audit=auditNativeShell(bundle,tolerances),correspondence=compareShellWallWitness(bundle,body,tolerances.spatialToleranceMm);
   if(correspondence.state==='mismatch')warnings.push('Reconstructed shell wall differs from native CAD tessellation.');
+  if(correspondence.trimmedBoundaryWitnesses?.length)warnings.push('Normal wall reconstruction crosses a finite CAD cut at '+correspondence.trimmedBoundaryWitnesses.length+' boundary nodes; cut intersection corroborated, exact wall coverage and pressure termination remain unverified.');
   if(correspondence.state==='unavailable')warnings.push('Shell physical correspondence not established: '+correspondence.reason);
   audit.termination.regionCandidates=sourceBound?suggestShellBoundaryRegions(bundle,body,current.regions??[],audit.termination.loops,tolerances.spatialToleranceMm):[];
   result={id:bundle.bodyId,state:'audited',sourceBound,bound:sourceBound&&correspondence.state!=='mismatch',audit,correspondence};

@@ -53,7 +53,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
           copyMode.checked=false;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');
         }else{probePosition=location;renderProbe();}
       }catch(error){if(probeMode.checked){probePosition=null;renderProbe();probeOutput.textContent=error.message;}else notice(error.message);}
-      event.preventDefault();return;
+      event.preventDefault();slot.focus({preventScroll:true});return;
     }
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
