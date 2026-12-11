@@ -150,11 +150,26 @@ Production head 56ff4f19a5ea4a01a91bfdaa6e57e11a81daedfa. R5 run48761167331 comp
 
 Producer executed exact committed support-source.js blob 38abd5e3758abe90812f264b0976db1b75c5ef4a with Node v22.16.0, local git hash-object match. Baseline persisted support x/z and remapped loop-old to loop-new with unique same region, no warning; stale/foreign/ambiguous cases retained explicit data and emitted advisory. Six critical mutants killed (foreign source, stale revision, changed axes, full-fixity substitution, foreign region, ambiguous loop); two general mutants killed (lost intent, lost remap history). Evidence https://drive.google.com/file/d/1honCss9CEpcBmD3cBGeywkMSn1MtrHOj/view ; checker https://drive.google.com/file/d/1hxaLqsYTN7iZDydT6cEhSrS0Nr1xAXkG/view ; exact source https://drive.google.com/file/d/1QFgFfDYY90SHkYEzTWpVYTj_p8_wsE82/view . Analytical source-level cases, not actual native remesh or full FE solve. Source binding retains original native source; remap current status requires current reviewed body and unique end-region corroboration. UI and solver integration not independently verified. No merge.
 
-# 11. Next five tasks — rolling roadmap
-1. M01-R8: reconcile latest CI and actual 3-axis exchange, 4 templates, 14 region references, 47 catalogue rows and 20 integrated UI actions; avoid another importer.
-2. M02-R8: execute 12 physical restraint cases over 7 supported families, 12 signed load transforms and 10 native remaps including copied support persistence, preserve partial translation and source identity.
-3. M03-R8: execute 4 new analytical coupled FE cases (2 translation-only, 2 doubled-E), 8 actual material/pressure/support transfers, 12 native meshes, 4 equilibria and 2 frozen WRC benchmarks. Target changed routes, no general solid solver claim.
-4. M04-R8: exercise 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons and 3 CSV cases; verify actual copy location and undo, reuse drawing/map.
-5. M05-R8: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/retry cases, actual latency and memory; measure before further optimization.
+# 11. R8 — linked material custody and remesh identity
 
-Status IN_PROGRESS. All five advanced or reconciled; no complete task closure or independent reviewer claim. PR66 draft unmerged, PR65 unchanged.
+Production first commit 6fe7368f98e1566b3006865399a7ebc18c27e3ea; follow-up ensures only documents canonicalized by this module use evaluator signature fast path. R5 full CI passed, 156/156 Chromium and all three producer axes. R6 and R7 checks still in progress at observation; lint/isolation/build/bundle succeeded. No new native solve claimed.
+
+| ID | Workstream | Status | Evidence |
+|---|---|---|---|
+| IMP-030 | M01 saved-model interoperability | IMPLEMENTED | report shared feature reordering separately from changed feature content |
+| IMP-031 | M02 material and restraint custody | IMPLEMENTED | persist exact copied material identity, body, revision, binding, E and nu; advisory on changed input; reject ambiguous same-region support match as current |
+| IMP-032 | M03 physical FE preparation | IMPLEMENTED | propagate material provenance into native shell analysis evidence and existing doubled-E coupled benchmark; actual solver execution pending |
+| IMP-033 | M04 attachment placement | IMPLEMENTED | outside actual host length warns and leaves copy location unchanged, no clamping |
+| IMP-034 | M05 evaluator reuse | IMPLEMENTED | reuse canonical params only on internally created immutable documents; external inputs retain canonicalization; no measured speedup yet |
+| ISS-007 | Remesh ownership | IMPLEMENTED | distinct referenced old loops cannot collapse onto same new loop; existing remap proposal remains reviewable |
+
+Actual local Node22.16.0 baseline and 8/8 mutation checks against exact committed material-source.js blob be932a9e4e29eefaa26a5351842143eeead0ef71 matched via git hash-object. Six critical (same revision foreign binding, changed revision, changed E, changed nu, wrong body, unbound review), two general (lost material ID, changed label). Evidence scope: explicit material-copy custody, JSON round trip, unchanged manual fields; not actual solver or native remesh. Material source evidence is copy consistency, not independent verification of grade or temperature-dependent constants. Actual R6/R7/R8 FE/browser suites outstanding. No merge.
+
+# 12. Next five tasks — rolling roadmap
+1. M01-R9: reconcile exact latest CI, 3 axes/4 templates/14 physical regions/47 source records/20 UI actions; complete actual saved-model exchange rather than new importer.
+2. M02-R9: 7 families, 12 restraint cases, 12 load transforms, 10 actual remaps including unique loop/material custody; use canonical identity rather than duplicate settings.
+3. M03-R9: four coupled benchmark cases, 8 actual source-linked engineering transfers, 12 meshes, 4 equilibria, 2 frozen WRC benchmarks; execute existing solver, not another solver.
+4. M04-R9: 2/5/10 attachments, 12 measurements, 12 probes, 10 comparisons, 3 CSV cases; actual graphical copy/undo and boundary locations before further feature work.
+5. M05-R9: 25/100/500 nodes, 60 edits, 24 journeys, 5 recoveries and measured latency/memory; measure before claiming speedup.
+
+Status IN_PROGRESS. No merge; PR65 unchanged. IR original cold baseline retained; Stage 2 updated with new candidate. No independent reviewer return.
