@@ -2,6 +2,7 @@ import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, restoreDocument } from './document.js';
+import { MODELLER_SAMPLES, sampleFeatures } from './samples.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
 import {currentNativeFace} from './face-picking.js';
@@ -416,6 +417,20 @@ q('#open').addEventListener('change',async event=>{
   } catch(error) { status.textContent='Open failed: '+error.message; }
   event.target.value='';
 });
+// Sample models: one icon button each; loading one replaces the current model, as Open model does.
+for (const sample of MODELLER_SAMPLES) {
+  const button=document.createElement('button');
+  button.type='button';button.dataset.sample=sample.id;button.title=sample.title+' (replaces the current model). '+sample.description;
+  button.setAttribute('aria-label',sample.title);
+  button.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">'+sample.icon+'</svg>';
+  button.addEventListener('click',()=>{
+    try {
+      history=createHistory(createDocument(sampleFeatures(sample.id),0),historyCapacity); selection=null;
+      engine.clear(); kernel.restart();kernelSignature=null; checkpoint();update(sample.title+' loaded'); viewport?.fit(); fitPending=true;
+    } catch(error) { status.textContent='Sample failed: '+error.message; }
+  });
+  q('#sample-models').append(button);
+}
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
