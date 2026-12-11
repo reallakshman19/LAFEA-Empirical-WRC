@@ -27,7 +27,13 @@ function bendEnvelope(path,radius,attachmentAzimuth){
 export function hostEnvelope(value,radius,attachmentAzimuth){
   if(value.kind==='sphere-shell')return makeSphere(radius);
   const path=value.path;
-  if(path.kind==='line-path')return makeCylinder(radius,path.length,[0,0,0],[0,0,1]);
+  if(path.kind==='line-path'){
+    // The cylinder's parametric seam starts on +X. An attachment across the seam makes OCCT's cut fail
+    // (seen from 35 mm radius at 0°), so turn the seam to the far side, as bendEnvelope does for elbows.
+    const cylinder=makeCylinder(radius,path.length,[0,0,0],[0,0,1]);
+    const turn=Number.isFinite(attachmentAzimuth)?(((attachmentAzimuth+180)%360)+360)%360:0;
+    return turn===0?cylinder:cylinder.rotate(turn,[0,0,0],[0,0,1]);
+  }
   return bendEnvelope(path,radius,attachmentAzimuth);
 }
 export function outerRadius(value){return value.kind==='sphere-shell'?value.outer:value.section.outer;}

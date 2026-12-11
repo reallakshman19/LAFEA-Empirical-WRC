@@ -2,6 +2,7 @@ import {modellerWrcCase} from './wrc-case-export.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, restoreDocument } from './document.js';
+import { failedUpstream, geometryFailedNote } from './geometry-status.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
 import {currentNativeFace} from './face-picking.js';
@@ -94,6 +95,8 @@ function renderRegions(resolved=[]){
 }
 const kernelSettings=['kernel-tolerance','kernel-angle','kernel-volume-tolerance'].map(id=>q('#'+id));
 let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false,kernelSignature=null;
+// Bodies that failed to rebuild are shown faded from their last good build of this same model (history).
+let lastGood={history:null,bodies:new Map()},staleBodies=new Map(),failedGeometry=new Set();
 const showInputs=q('#show-inputs');
 const meshPreparation=mountMeshPreparation(document,{getDocument:()=>history.current(),getBodyIds:scope=>scope==='selected'?(plan.some(([id])=>id===selection)?[selection]:[]):[...visibleBodies(plan,false)],submit:request=>requestKernel(request),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact)});
 const meshHandoff=mountMeshHandoff(document,{prepareShellJob:(job,bodyIds)=>meshPreparation.prepareShellJob(job,bodyIds),getDocument:()=>history.current(),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact),onOverlay:(bundle,region)=>viewport?.showReturnedMesh(bundle,region),getEvidence:(source,spatial)=>({revision:source.revision,sourceBinding:JSON.stringify(source),bodies:regionEvidence?.signature===kernelSignature?[...currentExact].map(([id,b])=>({id,volumeMm3:b.volume,centroidMm:b.centroid,...(spatial?{surface:{vertices:b.mesh.vertices,triangles:b.mesh.triangles}}:{})})):[],regions:engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact).regionOwnership})});
@@ -102,6 +105,7 @@ function renderBodies(){
   if(selectedFace&&(!ids.has(selection)||!currentNativeFace(selectedFace,currentExact.get(selection)?.key,currentExact.get(selection)?.mesh.faceGroups)))showFace(null);
   const preview=new Map(currentAnalytic);
   for(const [id,value] of currentExact)preview.set(id,value);
+  for(const [id,value] of staleBodies)if(!currentExact.has(id))preview.set(id,value);
   viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);
   showEdges(!ids.has(selection));
 }
@@ -109,6 +113,11 @@ const kernel=createKernelClient(result=>{
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
   currentExact=exact;
+  if(lastGood.history!==history)lastGood={history,bodies:new Map()};
+  for(const [id,value] of exact)lastGood.bodies.set(id,value);
+  failedGeometry=new Set(result.diagnostics.map(([id])=>id).filter(id=>!exact.has(id)));
+  staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
+  markWrcGeometry();
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
   meshPreparation.accept(result.preparation);
   for (const [id,value] of exact) {
@@ -121,13 +130,13 @@ const kernel=createKernelClient(result=>{
   }
   try {renderBodies();if(fitPending)viewport?.fit();fitPending=false;}
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
-  kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
+  kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused',...result.diagnostics.map(([id,message])=>id+': '+message),...(staleBodies.size?['Faded orange: the last good shape of '+[...staleBodies.keys()].join(', ')+'; it was not rebuilt.']:[]),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
 },message=>{meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
 function requestKernel(preparation){
   if(!preparation){meshPreparation.cancel();meshHandoff.cancel();}
   kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
-  kernelVolumes.replaceChildren();
+  kernelVolumes.replaceChildren();failedGeometry=new Set();
   regionEvidence=null;renderRegions();renderConnections();
   const solids=plan;
   if(!solids.length){kernel.restart();meshPreparation.cancel('No native geometry available.');kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';return;}
@@ -221,6 +230,16 @@ function select(id,pick=null) {
   showEdges(true);renderRelations();
 }
 let screenEpoch=0;
+/** A WRC screen whose geometry failed to build says so: its numbers come from the entered sizes only. */
+function markWrcGeometry(){
+  const features=history.current().features;
+  for(const row of summary.querySelectorAll('[data-wrc-screen]')){
+    row.querySelector('.geometry-note')?.remove();
+    const bad=failedUpstream(features,row.dataset.wrcScreen,failedGeometry);
+    row.dataset.geometry=bad.length?'failed':'built';
+    if(bad.length){const note=document.createElement('strong');note.className='geometry-note';note.textContent=geometryFailedNote(bad);row.prepend(note);}
+  }
+}
 function renderWrcScreens(screens){
   const epoch=++screenEpoch;
   for(const plan of screens){
@@ -243,6 +262,7 @@ function renderWrcScreens(screens){
       row.dataset.feMode=reference.feMode;
       if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
       row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
+      markWrcGeometry();
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;
@@ -367,7 +387,8 @@ q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.
 q('#aligned-view').addEventListener('change',event=>viewport?.alignedView(event.target.value));
 q('#projection-mode').addEventListener('change',event=>viewport?.projection(event.target.value));
 const sectionAxis=q('#section-axis'),sectionOffset=q('#section-offset');
-const updateSection=()=>viewport?.section(sectionAxis.value,sectionOffset.value===''?NaN:Number(sectionOffset.value));
+// An axis with no offset used to do nothing; cut at 0 so the choice always shows.
+const updateSection=()=>{if(sectionAxis.value&&sectionOffset.value==='')sectionOffset.value='0';viewport?.section(sectionAxis.value,sectionOffset.value===''?NaN:Number(sectionOffset.value));};
 sectionAxis.addEventListener('change',updateSection);sectionOffset.addEventListener('input',updateSection);
 q('#face-workplane').addEventListener('click',()=>action(()=>{
   const exact=currentExact.get(selection),pick=currentNativeFace(selectedFace,exact?.key,exact?.mesh.faceGroups);
