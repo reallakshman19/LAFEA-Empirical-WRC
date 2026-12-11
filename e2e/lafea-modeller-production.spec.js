@@ -38,3 +38,8 @@ for(const family of ['nozzle-on-pipe','trunnion-on-pipe','trunnion-on-elbow','no
   for(const [key,value] of Object.entries({construction:'hollow',weldType:'groove',createRegions:'yes',pressureMethod:'THIN',coordinate:'LINEAR_GAMMA',thrustBasis:'excluded'})){const input=form.locator('select[name="'+key+'"]');if(await input.count())await input.selectOption(value);}
   page.once('dialog',d=>d.accept());await form.getByRole('button',{name:'Create template model',exact:true}).click();await expect(page.locator('[data-feature="test-attachment-host-inner"]')).toBeVisible();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
 });
+
+test('native retry preserves the model and measures worker time',async({page})=>{
+  test.setTimeout(120000);await sample(page);await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});const count=await page.locator('#feature-count').textContent();
+  await page.locator('#model-settings > summary').click();await page.getByRole('button',{name:'Cancel geometry computation'}).click();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','idle');await page.getByRole('button',{name:'Retry exact geometry'}).click();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});await expect(page.locator('#kernel-status')).toContainText('worker round trip');await expect(page.locator('#feature-count')).toHaveText(count);
+});

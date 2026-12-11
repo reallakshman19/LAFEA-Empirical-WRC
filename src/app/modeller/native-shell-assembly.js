@@ -114,8 +114,9 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
  }
  const pairByHost=new Map(pairs.map(p=>[p.hostNode,p]));
  for(const j of jointEvidence){j.maxAnalysisOffsetMm=Math.max(...j.hostNodes.map(id=>Math.hypot(...pairByHost.get(id).offset)));delete j.hostNodes;}
- const fixedIds=[...new Set(constraints.map(c=>c.nodeId))];
- if(fixedIds.some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
+ const constrained=new Map();for(const c of constraints){const ds=constrained.get(c.nodeId)??new Set();ds.add(c.dof);constrained.set(c.nodeId,ds);}
+ const fixedIds=[...constrained].filter(([,ds])=>ds.size===5).map(([id])=>id);
+ if([...constrained.keys()].some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
  const tolerance=pairs.length?Math.min(...workspace.joints.map(j=>j.directorSinTolerance)):null;
  return {model,pairs,fixedIds,tolerance,jointEvidence,evidence,limitations:['Explicit ideal rigid-offset matching shell traces; interior host trace preserves host facets, not weld bead stress, contact or nonmatching interpolation.','Native pressure zone membership is finite tessellation corroboration, not exact trimmed CAD proof.','Closed-end thrust only when explicitly requested; symmetric facet thickness idealization.']};
 }

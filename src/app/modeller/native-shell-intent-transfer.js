@@ -39,3 +39,16 @@ export function pressureSourceEvidence(bodyCase,revision,sourceBinding){
   }
   return {sources,warnings};
 }
+
+/** A unique native end loop and mapped explicit global support are required; a wall face is not an end loop. */
+export function linkedShellSupport(snapshot,bodyId,loopId,review){
+ if(!review?.currentSource||review.currentRevision!==snapshot.revision)throw Error('Inspect current shell source');
+ const result=review.results.find(r=>r.id===bodyId&&r.bound&&r.state==='audited');
+ if(!result)throw Error('Inspect current native shell body');
+ const regions=(result.audit?.termination?.regionCandidates??[]).filter(r=>r.loopId===loopId&&r.state==='corroborated'&&['start','end'].includes(r.role));
+ const candidates=regions.filter(r=>(snapshot.regionOwnership??[]).some(o=>o.id===r.id&&o.target===bodyId&&o.role===r.role&&o.state==='mapped'));
+ const intents=(snapshot.solverIntents??[]).filter(i=>i.kind==='support-intent'&&i.frame==='global'&&i.mapping==='mapped'&&candidates.some(r=>r.id===i.regionId));
+ if(candidates.length!==1||intents.length!==1)throw Error('Select a uniquely corroborated end loop with one mapped global support');
+ const i=intents[0];if(!Array.isArray(i.fixed)||new Set(i.fixed).size!==i.fixed.length||i.fixed.some(a=>!['x','y','z'].includes(a)))throw Error('Invalid support translation axes');
+ return {condition:i.fixed.length?'translations':'free',fixedTranslations:[...i.fixed],intentId:i.id,regionId:i.regionId};
+}

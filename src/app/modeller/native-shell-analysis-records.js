@@ -36,12 +36,14 @@ export function nativeShellAnalysisRecords(bundle,review,intent){
  if(nominal!=null&&!positive(nominal))throw Error('Nominal thickness must be positive or unset');
  const thicknessReconciliation={nominalThicknessMm:nominal??null,minNativeMm:measuredThickness.reduce((a,b)=>Math.min(a,b),Infinity),maxNativeMm:measuredThickness.reduce((a,b)=>Math.max(a,b),0),maxAbsoluteDifferenceMm:nominal==null?null:measuredThickness.reduce((m,v)=>Math.max(m,Math.abs(v-nominal)),0),authority:'native signed wall thickness; nominal is comparison only'};
  const elements=bundle.triangles.map((ids,i)=>({elementId:'facet-'+i,nodeIds:ids.map(String),materialId:'native-shell',thickness:ids.reduce((s,id)=>s+props.get(id).thicknessMm,0)/3,sourceReference:bundle.bodyId+':native-facet:'+i}));
- const constraints=[],nodalLoads=[],wrenches=[],fixed=new Set();
+ const constraints=[],nodalLoads=[],wrenches=[],fixed=new Set(),prescribed=new Map();
+ const restrain=(id,dof,source)=>{const ds=prescribed.get(id)??new Map();if(!ds.has(dof))ds.set(dof,source);prescribed.set(id,ds);};
  for(const loop of loops){
   if(loop.nodeIds.some(id=>!used.has(id)))throw Error('Boundary references a foreign element node');
-  if(loop.condition==='fixed')for(const id of loop.nodeIds)fixed.add(id);
+  if(loop.condition==='fixed')for(const id of loop.nodeIds){fixed.add(id);for(const dof of dofs)restrain(id,dof,'designer-fixed-boundary');}
+  if(loop.condition==='translations')for(const id of loop.nodeIds)for(const a of loop.fixedTranslations)restrain(id,'U'+a.toUpperCase(),'designer-translation-boundary:'+loop.loopId);
  }
- for(const id of fixed)for(const dof of dofs)constraints.push({constraintId:String(id)+':'+dof,nodeId:String(id),dof,value:0,sourceReference:'designer-fixed-boundary'});
+ for(const [id,ds] of prescribed)for(const [dof,sourceReference] of ds)constraints.push({constraintId:String(id)+':'+dof,nodeId:String(id),dof,value:0,sourceReference});
  for(const loop of loops)if(loop.condition==='wrench'){
   if(loop.nodeIds.some(id=>fixed.has(id)))throw Error('Wrench boundary overlaps restrained nodes');
   const w=distributeBoundaryWrench(loop.nodeIds.map(id=>({id,position:analysisPoints.get(id)})),loop.reference,loop.force,loop.moment);

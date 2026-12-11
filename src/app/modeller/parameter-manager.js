@@ -6,12 +6,12 @@ export function parameterRows(model){
   return model.features.flatMap(f=>(fields[f.op]??[]).filter(([key,,kind])=>kind===undefined&&Number.isFinite(f.params[key])).map(([key,label])=>({id:f.id,key,label,operation:labels[f.op]??f.op,value:f.params[key]})));
 }
 export function parameterChanges(model,id,key,raw){
-  const row=parameterRows(model).find(r=>r.id===id&&r.key===key);
+  const f=model.features.find(f=>f.id===id),field=f&&(fields[f.op]??[]).find(([k,,kind])=>k===key&&kind===undefined);
+  const row=field&&Number.isFinite(f.params[key])?{label:field[1],value:f.params[key]}:null;
   if(!row)throw Error('Unknown editable numeric parameter');
   if(typeof raw!=='string'||!raw.trim()||!Number.isFinite(Number(raw)))throw Error('Enter a finite number for '+row.label);
   const value=Number(raw);
   if(value===row.value)return [];
-  const f=model.features.find(f=>f.id===id);
   return linkedFeatureChanges(model,{...f,params:{...f.params,[key]:value}});
 }
 export function mountParameters(host,{getDocument,apply}){

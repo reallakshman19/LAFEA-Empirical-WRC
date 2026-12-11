@@ -2,19 +2,23 @@
  * Shared translation and spatial rotation are interface variables, not drilling stiffness.
  * q_full = T q_reduced. Supports are eliminated exactly; no penalty springs.
  */
+import {DOFS} from './constants.js';
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const axes=[[1,0,0],[0,1,0],[0,0,1]];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-export function buildOffsetTransform(nodes,pairs,fixedIds,tolerance){
+export function buildOffsetTransform(nodes,pairs,fixedIds,tolerance,constraints=[]){
   const byId=new Map(nodes.map((n,i)=>[n.nodeId,{n,i}]));
   if(byId.size!==nodes.length||!Number.isFinite(tolerance)||tolerance<=0)throw Error('Invalid coupling source');
   const fixed=new Set(fixedIds),used=new Set(),rows=Array.from({length:5*nodes.length},()=>[]);
   if([...fixed].some(id=>!byId.has(id)))throw Error('Unknown support node');
+  const prescribed=new Map();
+  for(const c of constraints){if(!byId.has(c.nodeId)||!DOFS.includes(c.dof)||c.value!==0)throw Error('Unsupported prescribed offset-shell DOF');const set=prescribed.get(c.nodeId)??new Set();set.add(c.dof);prescribed.set(c.nodeId,set);}
+  const restrained=id=>fixed.has(id)||prescribed.has(id);
   let size=0;
   const set=(i,j,coeffs)=>{rows[5*i+j]=coeffs.filter(([,v])=>v!==0);};
   for(const pair of pairs){
     const h=byId.get(pair.hostNode),t=byId.get(pair.attachmentNode);
-    if(!h||!t||h===t||used.has(pair.hostNode)||used.has(pair.attachmentNode)||fixed.has(pair.hostNode)||fixed.has(pair.attachmentNode))throw Error('Invalid or repeated interface node');
+    if(!h||!t||h===t||used.has(pair.hostNode)||used.has(pair.attachmentNode)||restrained(pair.hostNode)||restrained(pair.attachmentNode))throw Error('Invalid or repeated interface node');
     const d=pair.offset;
     if(!Array.isArray(d)||d.length!==3||!d.every(Number.isFinite)||Math.hypot(...sub(d,sub(t.n.position,h.n.position)))>tolerance)throw Error('Interface offset does not match source coordinates');
     if(Math.hypot(...cross(h.n.director,t.n.director))<=tolerance)throw Error('Parallel shell directors require a different joint formulation');
@@ -27,7 +31,7 @@ export function buildOffsetTransform(nodes,pairs,fixedIds,tolerance){
   }
   for(const [i,n] of nodes.entries()){
     if(fixed.has(n.nodeId)||used.has(n.nodeId))continue;
-    for(let j=0;j<5;j++)set(i,j,[[size++,1]]);
+    for(let j=0;j<5;j++)if(!prescribed.get(n.nodeId)?.has(DOFS[j]))set(i,j,[[size++,1]]);
   }
   return {size,rows};
 }

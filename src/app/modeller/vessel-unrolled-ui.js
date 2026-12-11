@@ -14,7 +14,9 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     const {x,y}=probePosition,p=probeAt(currentMap,x,y),name=i=>state.links[i]?.trim.id??'Attachment';
     probeOutput.textContent=probeText(p,{at:x.toFixed(2)+' mm / '+y.toFixed(2)+'°',name,stress:v=>v.toFixed(3)+' MPa',length:v=>v.toFixed(2)+' mm',governing:i=>{const store=getScreens();const values=state.links[i].screens.map(f=>store.entries.get(f.id)?.result?.governing?.stressIntensity).filter(Number.isFinite);return store.source===state.doc&&values.length?Math.max(...values).toFixed(3)+' MPa':'unavailable';}});
   }
-  probeMode.onchange=()=>{probePosition=null;renderProbe();};
+  const copyLabel=document.createElement('label'),copyMode=document.createElement('input');copyMode.type='checkbox';copyLabel.textContent='Pick location for attachment copy';copyLabel.append(copyMode);slot.before(copyLabel);
+  copyMode.onchange=()=>{if(copyMode.checked){probeMode.checked=false;renderProbe();notice('Click a location on the unrolled shell, enter a new attachment name, then use Copy geometry.');}};
+  probeMode.onchange=()=>{if(probeMode.checked)copyMode.checked=false;probePosition=null;renderProbe();};
   function render(){
     if(!state||!state.links.length){currentMap=null;slot.replaceChildren();info.textContent='';renderProbe();return;}
     const {doc,links,cases,active}=state,L=unrolledLayout(cases);
@@ -37,6 +39,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
   function point(event,matrix,L){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);return toModel(L,p.x,p.y);}
   function cancel(){if(!drag)return;const id=drag.pointer;drag=null;if(slot.hasPointerCapture(id))slot.releasePointerCapture(id);render();}
   slot.addEventListener('pointerdown',event=>{
+    if(copyMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok&&L.span>0){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){const model=toModel(L,p.x,p.y);root.querySelector('#drawing-copy-station').value=String(Math.min(1,Math.max(0,model.x/L.span)));root.querySelector('#drawing-copy-angle').value=String(((model.y%360)+360)%360);copyMode.checked=false;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');event.preventDefault();}}return;}
     if(probeMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){probePosition=toModel(L,p.x,p.y);renderProbe();event.preventDefault();}}return;}
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
@@ -64,7 +67,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
   slot.addEventListener('pointercancel',cancel);slot.addEventListener('lostpointercapture',cancel);
   root.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&drag){event.preventDefault();cancel();return;}
-    if(probeMode.checked)return;
+    if(probeMode.checked||copyMode.checked)return;
     const target=event.target.closest('[data-move]');if(!target||!slot.contains(target)||!state||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();const index=Number(target.dataset.move),l=state.links[index],L=unrolledLayout(state.cases),p=positionOf(L,state.cases[index]),axis=['ArrowLeft','ArrowRight'].includes(event.key)?'x':'y',dir=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
     p[axis]=event.shiftKey?p[axis]+dir*L.grid[axis]/10:nextGridLine(p[axis],L.grid[axis],dir);
