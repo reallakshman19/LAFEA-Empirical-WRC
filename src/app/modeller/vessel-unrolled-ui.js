@@ -1,16 +1,25 @@
 import {unrolledLayout,buildUnrolledHtml,toModel,positionOf} from '../wrc/vessel-unrolled.js';
 import {snapMove,nextGridLine} from '../sketch/canvas-snap.js';
-import {stressMapNote} from '../wrc/vessel-stressmap.js';
+import {stressMapNote,probeAt,probeText} from '../wrc/vessel-stressmap.js';
 import {moveAssembly,spacingRows,mapFromScreens} from './vessel-layout-model.js';
 /** One pointer gesture creates one feature transaction. Drag redraw is display only. */
 export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notice}){
   const slot=root.querySelector('#drawing-unrolled'),info=root.querySelector('#drawing-spacing'),snap=root.querySelector('#drawing-snap'),capture=root.querySelector('#drawing-snap-radius'),ca=root.querySelector('#drawing-spacing-ca'),showMap=root.querySelector('#drawing-map');
-  let state=null,drag=null;slot.tabIndex=-1;
+  let state=null,drag=null,currentMap=null,probePosition=null;slot.tabIndex=-1;
+  const probeLabel=document.createElement('label'),probeMode=document.createElement('input'),probeOutput=document.createElement('p');probeMode.type='checkbox';probeLabel.textContent='Probe estimated stress map';probeLabel.append(probeMode);probeOutput.setAttribute('role','status');probeOutput.dataset.role='modeller-stress-probe';slot.before(probeLabel);slot.after(probeOutput);
+  function renderProbe(){
+    if(!probeMode.checked){probeOutput.textContent='';return;}
+    if(!currentMap||!state||state.doc!==getDoc()){probeOutput.textContent='No current compatible estimated stress map.';return;}
+    if(!probePosition){probeOutput.textContent='Click a point on the unrolled shell; estimated WRC envelope only.';return;}
+    const {x,y}=probePosition,p=probeAt(currentMap,x,y),name=i=>state.links[i]?.trim.id??'Attachment';
+    probeOutput.textContent=probeText(p,{at:x.toFixed(2)+' mm / '+y.toFixed(2)+'°',name,stress:v=>v.toFixed(3)+' MPa',length:v=>v.toFixed(2)+' mm',governing:i=>Math.max(currentMap.fields[i].ab,currentMap.fields[i].cd,currentMap.fields[i].far).toFixed(3)+' MPa (map edge envelope)'});
+  }
+  probeMode.onchange=()=>{probePosition=null;renderProbe();};
   function render(){
-    if(!state||!state.links.length){slot.replaceChildren();info.textContent='';return;}
+    if(!state||!state.links.length){currentMap=null;slot.replaceChildren();info.textContent='';renderProbe();return;}
     const {doc,links,cases,active}=state,L=unrolledLayout(cases);
     const spacing=spacingRows(cases,links,ca.value===''?0:Number(ca.value)),flags=links.map((_,i)=>spacing.pairs.some(p=>p.close&&(p.a===i||p.b===i))?'close':null);
-    const mapped=showMap.checked?mapFromScreens(doc,links,cases,getScreens(),L):null;
+    const mapped=showMap.checked?mapFromScreens(doc,links,cases,getScreens(),L):null;currentMap=mapped?.map??null;renderProbe();
     slot.innerHTML=buildUnrolledHtml(cases,active,{layout:L,flags,map:mapped?.map,mapNote:mapped?.map?stressMapNote(mapped.map,L.u):'',id:'modeller-unrolled'});
     info.replaceChildren();
     const append=(str)=>{const p=document.createElement('p');p.textContent=str;info.append(p);};
@@ -24,10 +33,11 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(showMap.checked&&!mapped?.map)append('No current estimated stress map; assign and calculate compatible WRC screens.');
     if(mapped?.map)append('Revision '+doc.revision+': estimated field from current nominal WRC inputs, not a native geometry or combined stress analysis. Check exact geometry status separately.');
   }
-  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();state=next;if(!drag)render();}
+  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();if(state?.doc!==next.doc||state?.links[0]?.host.id!==next.links[0]?.host.id)probePosition=null;state=next;if(!drag)render();}
   function point(event,matrix,L){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);return toModel(L,p.x,p.y);}
   function cancel(){if(!drag)return;const id=drag.pointer;drag=null;if(slot.hasPointerCapture(id))slot.releasePointerCapture(id);render();}
   slot.addEventListener('pointerdown',event=>{
+    if(probeMode.checked&&state&&event.button===0){const svg=event.target.closest('svg[data-view="unrolled"]'),L=unrolledLayout(state.cases),matrix=svg?.getScreenCTM()?.inverse();if(matrix&&L.ok){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);if(p.x>=L.x0&&p.x<=L.x0+L.plotW&&p.y>=L.y0&&p.y<=L.y0+L.plotH){probePosition=toModel(L,p.x,p.y);renderProbe();event.preventDefault();}}return;}
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
     const L=unrolledLayout(state.cases),matrix=target.closest('svg').getScreenCTM()?.inverse();if(!matrix||!L.ok)return;

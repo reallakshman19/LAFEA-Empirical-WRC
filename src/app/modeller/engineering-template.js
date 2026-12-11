@@ -40,6 +40,9 @@ export function engineeringTemplate(family,p){
     if(!['included','excluded','not-applicable'].includes(p.thrustBasis)||!['THIN','LAME'].includes(p.pressureMethod)||!['LINEAR_GAMMA','LOG_GAMMA'].includes(p.coordinate))throw Error('Choose WRC assumptions');
     result.push(feature(prefix+'-wrc','wrc-screen',{designPressure:pressure,corrosionAllowance:ca,pressureStressMethod:p.pressureMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:positive('Kn'),Kb:positive('Kb')},[load]));
   }
+  if(p.createRegions===true){
+    for(const role of ['inner','outer',...(host==='sphere'?[]:['start','end'])])result.push(feature(prefix+'-host-'+role,'engineering-region',{family:host,role,tolerance:positive('tolerance')},[recipe.host,host]));
+  }
   return createDocument(result,0);
 }
 const labels={hostOD:'Host outside diameter (mm)',hostWall:'Host wall (mm)',hostLength:'Host length (mm)',bendRadius:'Bend centreline radius (mm)',bendAngle:'Bend angle (deg)',attachmentOD:'Attachment OD (mm)',attachmentWall:'Attachment wall (mm)',projection:'Projection (mm)',overlap:'Overlap into host (mm)',station:'Host station (0–1)',azimuth:'Azimuth (deg)',weldSize:'Weld size (mm)',tolerance:'Geometry tolerance (mm)',Fx:'Fx (N)',Fy:'Fy (N)',Fz:'Fz (N)',Mx:'Mx (N mm)',My:'My (N mm)',Mz:'Mz (N mm)',pressure:'Pressure (MPa)',corrosionAllowance:'Corrosion allowance (mm)',Kn:'Membrane SCF Kn',Kb:'Bending SCF Kb'};
@@ -61,8 +64,9 @@ export function mountEngineeringTemplate(host,{create}){
     if(spec.host!=='sphere')hostCatalogue=mountPipeCatalogue(inputs,inputs.querySelector('[name=hostOD]'),inputs.querySelector('[name=hostWall]'),'Host NPS / schedule');
     attachmentCatalogue=mountPipeCatalogue(inputs,inputs.querySelector('[name=attachmentOD]'),inputs.querySelector('[name=attachmentWall]'),'Hollow attachment NPS / schedule');
     add('weldType','Weld type',['fillet','groove']);
+    add('createRegions','Create physical host region references',['yes','no']);
     if(spec.host==='pipe'){for(const key of ['pressure','corrosionAllowance','Kn','Kb'])add(key,labels[key]);add('pressureMethod','Pressure stress method',['THIN','LAME']);add('coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']);add('thrustBasis','Pressure thrust',['included','excluded','not-applicable']);}
   }
   family.addEventListener('change',rebuild);
-  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):NaN):el.value]));p.hostCatalogue=hostCatalogue();p.attachmentCatalogue=attachmentCatalogue();const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
+  button.onclick=()=>{try{const p=Object.fromEntries([...inputs.querySelectorAll('input,select')].map(el=>[el.name,el.type==='number'?(el.value.trim()?Number(el.value):NaN):el.value]));p.hostCatalogue=hostCatalogue();p.attachmentCatalogue=attachmentCatalogue();p.createRegions=p.createRegions==='yes';const model=engineeringTemplate(family.value,p);if(globalThis.confirm&&!globalThis.confirm('Replace current model? Save first if needed.'))return;create(model);status.textContent='Template created';details.open=false;}catch(error){status.textContent=error.message;}};
 }

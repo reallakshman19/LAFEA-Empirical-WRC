@@ -248,7 +248,11 @@ function select(id,pick=null) {
   viewport?.select(selection,selectedFace);
   showEdges(true);renderRelations();vesselDrawing?.refresh();
 }
-let screenEpoch=0,screenStore={source:null,entries:new Map()};
+let screenEpoch=0,screenStore={source:null,entries:new Map()},scheduledDrawingEpoch=null;
+function refreshScreenDrawing(epoch){
+  if(scheduledDrawingEpoch===epoch)return;scheduledDrawingEpoch=epoch;
+  requestAnimationFrame(()=>{if(scheduledDrawingEpoch===epoch)scheduledDrawingEpoch=null;if(epoch===screenEpoch)vesselDrawing?.refreshResults();});
+}
 /** A WRC screen whose geometry failed to build says so: its numbers come from the entered sizes only. */
 function markWrcGeometry(){
   const features=history.current().features;
@@ -284,7 +288,7 @@ function renderWrcScreens(screens){
       row.dataset.feMode=reference.feMode;
       if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
       row.textContent=plan.id+': '+(result.ok?'WRC '+result.tier+' · governing '+result.governing.location+' '+result.governing.stressIntensity.toFixed(3)+' MPa':result.reasons.map(r=>r.text).join('; '))+' · legacy FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
-      markWrcGeometry();vesselDrawing?.refreshResults();
+      markWrcGeometry();refreshScreenDrawing(epoch);
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;
@@ -297,7 +301,7 @@ const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatu
 function renderFeatureTree(){
   const all=history.current().features,matched=filterFeatures(all,featureSearch.value,labels);
   const page=featurePage(matched,featurePageIndex,Number(acceptedPageSize));featurePageIndex=page.page;
-  const scroll=tree.scrollTop,drawn=new Set(viewport?.drawnIds()??[]);tree.replaceChildren();featureCount.textContent=matched.length+' / '+all.length+' features';
+  const scroll=tree.scrollTop,drawn=new Set(viewport?.drawnIds()??[]),planned=new Set(plan.map(([id])=>id));tree.replaceChildren();featureCount.textContent=matched.length+' / '+all.length+' features';
   q('#feature-page-status').textContent=(page.page+1)+' / '+page.pages;prevFeatures.disabled=page.page===0;nextFeatures.disabled=page.page+1===page.pages;
   for(const feature of page.items){
     const button=document.createElement('button');button.type='button';button.dataset.feature=feature.id;
@@ -305,7 +309,7 @@ function renderFeatureTree(){
     button.setAttribute('aria-pressed',String(feature.id===selection));
     button.addEventListener('click',()=>select(feature.id));
     button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});
-    const row=document.createElement('div'),mark=document.createElement('span'),failure=kernelFailures.get(feature.id)??analyticDiagnostics.get(feature.id);row.className='feature-row';row.dataset.featureRow=feature.id;row.dataset.state=failure?'failed':currentAnalytic.has(feature.id)?(plan.some(([id])=>id===feature.id)&&!currentExact.has(feature.id)?'waiting':'built'):'waiting';mark.textContent={failed:'✗ ',built:'✓ ',waiting:'… '}[row.dataset.state];mark.setAttribute('aria-hidden','true');button.prepend(mark);if(failure)button.title=failure+(staleBodies.has(feature.id)?' · last good body shown':'');row.append(button);
+    const row=document.createElement('div'),mark=document.createElement('span'),failure=kernelFailures.get(feature.id)??analyticDiagnostics.get(feature.id);row.className='feature-row';row.dataset.featureRow=feature.id;row.dataset.state=failure?'failed':currentAnalytic.has(feature.id)?(planned.has(feature.id)&&!currentExact.has(feature.id)?'waiting':'built'):'waiting';mark.textContent={failed:'✗ ',built:'✓ ',waiting:'… '}[row.dataset.state];mark.setAttribute('aria-hidden','true');button.prepend(mark);if(failure)button.title=failure+(staleBodies.has(feature.id)?' · last good body shown':'');row.append(button);
     if(drawn.has(feature.id)){const eye=document.createElement('input');eye.type='checkbox';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.checked=!hiddenBodies.has(feature.id);eye.onchange=()=>{if(eye.checked)hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);};row.append(eye);}tree.append(row);
   }
   tree.scrollTop=scroll;

@@ -7,6 +7,8 @@ from pathlib import Path
 import tempfile
 import gmsh
 from native_solid_mesh import load_body, connectivity
+from solver_intent_groups import map_solver_intents
+from solid_boundary_loads import boundary_conditions
 from fragment_region_mapping import map_regions, bind_source_regions
 from fragment_face_history import native_face_history
 
@@ -61,7 +63,7 @@ def fragment_pair(bodies, regions, temp, tol, distance_tol, include_history):
     return parts, boundaries, shared, group, area, bindings, history
 
 
-def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, local_sizing=()):
+def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, local_sizing=(), solver_intents=()):
     history_warning = None
     try:
         parts, boundaries, shared, group, area, bindings, history = fragment_pair(bodies, regions, temp, measure_tol, distance_tol, True)
@@ -70,6 +72,8 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, l
         print(history_warning+"; retain volume-only geometry with explicit sampled-region audit",flush=True)
         parts, boundaries, shared, group, area, bindings, history = fragment_pair(bodies, regions, temp, measure_tol, distance_tol, False)
     mappings=[map_regions([r for r in regions if r["target"]==body["id"]],boundary,temp/"reference.step",distance_tol,measure_tol,binding,history,history_warning) for body,boundary,binding in zip(bodies,boundaries,bindings)]
+    region_ids = {r['id']: r['target'] for r in regions}
+    mapped_intents = [map_solver_intents([i for i in solver_intents if region_ids.get(i.get('regionId')) == body['id']], mapped) for body, mapped in zip(bodies, mappings)]
     # Explicit per-domain target sizes. Common boundary points receive the smaller size.
     points = {}
     for volumes, size in zip(parts, sizes):
@@ -85,7 +89,8 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, l
     tags, flat, _ = gmsh.model.mesh.getNodes()
     nodes = {int(t): [int(t), *[float(x) for x in flat[3*i:3*i+3]]] for i,t in enumerate(tags)}
     meshes = []
-    for body, volumes, boundary, size, regions in zip(bodies, parts, boundaries, sizes, mappings):
+    common = [row for t in shared for row in connectivity(2,t,2,3)]
+    for body, volumes, boundary, size, regions, intents in zip(bodies, parts, boundaries, sizes, mappings, mapped_intents):
         tets = [row for _, t in volumes for row in connectivity(3,t,4,4)]
         tris = [row for t in boundary for row in connectivity(2,t,2,3)]
         for r in regions:
@@ -93,8 +98,8 @@ def mesh_pair(bodies, regions, temp, sizes, measure_tol, distance_tol, output, l
                 r["triangles"]=[row for tag in r["surfaceTags"] for row in connectivity(2,tag,2,3)]
         ids = sorted({n for row in tets for n in row})
         meshes.append({"bodyId":body["id"], "meshSizeMm":size, "referenceVolumeMm3":body["volumeMm3"],
-                       "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":regions})
-    common = [row for t in shared for row in connectivity(2,t,2,3)]
+                       "nodes":[nodes[n] for n in ids], "tetrahedra":tets, "boundaryTriangles":tris, "regions":regions,
+                       "solverIntentGroups":intents,"boundaryConditions":boundary_conditions([nodes[n] for n in ids],tets,regions,intents,common)})
     gmsh.write(str(output.with_suffix(".msh")))
     return {"meshes":meshes,"localSizing":sizing_records,"nodeIdentity":"assembly-global", "regionAssociation":"native-fragment-history" if history is not None else "sampled-union", **({"associationWarning":history_warning} if history_warning else {}),"interfaces":[{"bodyIds":[b["id"] for b in bodies],
              "physicalGroup":group,"surfaceTags":shared,"referenceAreaMm2":area,"triangles":common}]}
@@ -129,7 +134,7 @@ def main():
                         pair=[bodies[x] for x in assembly["bodyIds"]]
                         if len(pair)!=2 or any(b["state"]!="exported" for b in pair):
                             raise ValueError("Two explicit native solid domains required")
-                        result=mesh_pair(pair,packet["regions"],Path(td),sizes,args.measure_relative_tolerance,args.distance_tolerance_mm,out,packet.get("localSizing", []))
+                        result=mesh_pair(pair,packet["regions"],Path(td),sizes,args.measure_relative_tolerance,args.distance_tolerance_mm,out,packet.get("localSizing", []),packet.get("engineering", {}).get("solverIntents", []))
                         bundle={"schema":"local-stress-mesh-handoff/1","sourceRevision":packet["revision"],"sourceBinding":packet.get("sourceBinding"),"units":packet["units"],"bodyIds":assembly["bodyIds"],"assemblyId":assembly["id"],"densityIndex":j,"solverReady":False,**result}
                         out.with_suffix(".json").write_text(json.dumps(bundle,allow_nan=False))
                         row.update(state="meshed",file=out.with_suffix(".json").name)

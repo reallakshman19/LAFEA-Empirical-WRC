@@ -194,7 +194,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     render();
   }
   function applyXray(){for(const entry of entries.values())entry.mesh.traverse(o=>{if(!o.material)return;for(const material of Array.isArray(o.material)?o.material:[o.material]){const opacity=entry.value.stale?0.35:(xray??1);const transparent=opacity<1;if(material.transparent!==transparent)material.needsUpdate=true;material.opacity=opacity;material.transparent=transparent;material.depthWrite=!transparent;}});host.dataset.xray=xray===null?'off':'on';}
-  function applyVisibility(){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();render();}
+  function applyVisibility(draw=true){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();if(draw)render();}
   resize();
   return {
     sync(values, segments) {
@@ -234,11 +234,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
         group.add(mesh);
         entries.set(id,{mesh,value,segments});
       }
-      applyXray();applyVisibility();select(selected,selectedFace);
+      applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,showReturnedMesh,showDraft,
-    drawnIds:()=>[...entries.keys()],setHidden(ids){hidden=new Set(ids);applyVisibility();},
+    drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility();},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};

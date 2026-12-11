@@ -15,10 +15,11 @@ def dot(a, b):
     return sum(x*y for x, y in zip(a, b))
 
 
-def boundary_conditions(nodes, tets, regions, intents):
+def boundary_conditions(nodes, tets, regions, intents, internal_facets=()):
     xyz = {row[0]: row[1:] for row in nodes}
     by_region = {r["id"]: r for r in regions}
     wanted = {tuple(sorted(tri)) for r in regions if r.get("state") == "mapped" for tri in r.get("triangles", [])}
+    forbidden = {tuple(sorted(tri)) for tri in internal_facets}
     opposite = {}
     for tet in tets:
         for i in range(4):
@@ -37,10 +38,12 @@ def boundary_conditions(nodes, tets, regions, intents):
                 raise ValueError("No current physical facet mapping")
             triangles = region["triangles"]
             keys = [tuple(sorted(t)) for t in triangles]
-            if not keys or len(set(keys)) != len(keys) or any(len(k) != 3 or opposite.get(k) is None for k in keys):
+            if not keys or len(set(keys)) != len(keys) or any(len(k) != 3 or k in forbidden or opposite.get(k) is None for k in keys):
                 raise ValueError("Facet ownership is ambiguous or not exterior")
             if intent["kind"] == "support-intent":
                 fixed = intent["fixed"]
+                if not isinstance(fixed, list) or not fixed or len(set(fixed)) != len(fixed) or any(a not in ('x', 'y', 'z') for a in fixed):
+                    raise ValueError('Invalid mapped translational restraint')
                 record.update(state="discretized", constraints=[{"nodeId": n, "fixedTranslations": fixed} for n in sorted({n for tri in triangles for n in tri})])
             elif intent["kind"] == "pressure-intent":
                 pressure = intent["pressureMPa"]
@@ -51,7 +54,10 @@ def boundary_conditions(nodes, tets, regions, intents):
                 for tri, key in zip(triangles, keys):
                     a,b,c = (xyz[n] for n in tri)
                     normal = cross(sub(b,a),sub(c,a))
-                    if dot(normal,sub(xyz[opposite[key]],a)) > 0:
+                    side = dot(normal,sub(xyz[opposite[key]],a))
+                    if not math.isfinite(side) or side == 0:
+                        raise ValueError('Degenerate adjacent tetrahedron')
+                    if side > 0:
                         normal = [-x for x in normal]
                     facet_area = math.sqrt(dot(normal,normal))/2
                     if not math.isfinite(facet_area) or facet_area <= 0:
