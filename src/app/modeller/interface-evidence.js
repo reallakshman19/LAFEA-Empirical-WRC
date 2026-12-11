@@ -3,6 +3,7 @@
 export function currentRegionEvidence(record,signature){
   return record&&record.signature===signature?record.regions:[];
 }
+import {nativeRoot} from './assembly-links.js';
 export function interfaceEvidence(document,values,nativeRegions=[]){
   const features=new Map(document.features.map(f=>[f.id,f])),native=new Map(nativeRegions);
   const byAttachment=new Map();
@@ -22,7 +23,7 @@ export function interfaceEvidence(document,values,nativeRegions=[]){
       if(host===root)wall='uncut-native-source';else warnings.push('External attachment does not reference the uncut native host');
       if(bore.length)warnings.push('External attachment has bore inspection on the same interface; review intent');
     }else if(weld.intent==='penetrating'){
-      if(physicalHost?.op!=='subtract'||physicalHost.inputs[0]!==root)warnings.push('Penetration must reference a direct cut of the same native host');
+      if(physicalHost?.op!=='subtract'||nativeRoot(features,host)!==root)warnings.push('Penetration must reference a cut of the same native host');
       else if(!bore.length)warnings.push('No matching native bore inspection for this opened host and attachment');
       else if(bore.every(x=>x.state==='measured'))wall='bore-measured';
       else warnings.push('Matching bore inspection not fully measured');

@@ -24,3 +24,21 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #model-summary p { overflow-wrap:anywhere; }
 .model-toolbar input[type=number] { width:95px; }
 @media(max-width:850px) { .model-layout { grid-template-columns:1fr; } #canvas { min-height:320px; height:50vh; } }
+
+.model-views{min-width:0;display:grid;gap:8px;align-content:start}
+#vessel-drawing{background:var(--ui-panel);border:1px solid var(--ui-line);padding:8px;min-width:0}
+.drawing-toolbar,#drawing-chips{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
+#drawing-chips button[aria-pressed=true]{border-color:var(--ui-accent)}
+#drawing-slot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#drawing-slot svg{width:100%;height:auto}
+#drawing-dimensions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
+@media(min-width:851px){.model-layout{align-items:start}.model-layout>aside{max-height:none;overflow:visible}.model-views #canvas{height:46vh;min-height:300px}}
+@media(max-width:850px){#drawing-slot{grid-template-columns:1fr}}
+
+#vessel-drawing{position:relative} #vessel-drawing .vsketch__edit{cursor:text} #vessel-drawing .vsketch__att{cursor:pointer} #vessel-drawing .vsketch__editbox{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:4px;background:var(--ui-panel);border:1px solid var(--ui-accent);transform:translate(-50%,-50%);box-shadow:0 2px 8px #0005} #vessel-drawing .vsketch__editbox input{width:110px}
+
+.model-views[data-layout="three"] #vessel-drawing,.model-views[data-layout="drawing"] #canvas{display:none}
+#workspace-controls{margin:0} #canvas-height{width:125px} #draft-note{color:var(--ui-accent);margin:4px 0}
+@media(min-width:851px){.model-views{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.model-layout>aside{position:static;max-height:none;overflow:visible}}
+
+#drawing-unrolled svg{width:100%;height:auto;touch-action:none;user-select:none} #drawing-unrolled .vunroll__surface{fill:var(--ui-control)} #drawing-unrolled .vunroll__grid{stroke:var(--ui-line);stroke-width:.6} #drawing-unrolled .vunroll__end,#drawing-unrolled .vunroll__guide{stroke:var(--ui-text);stroke-width:.8;stroke-dasharray:3 3} #drawing-unrolled .vunroll__tick,#drawing-unrolled .vunroll__name{fill:var(--ui-text);font-size:10px} #drawing-unrolled .vunroll__foot{fill:#629cc5;stroke:#315c7d} #drawing-unrolled .vunroll__pad{fill:#90b9c666;stroke:#63899b} #drawing-unrolled .is-active .vunroll__foot{fill:#e9a842;stroke:#95641c} #drawing-unrolled .is-close .vunroll__foot{stroke:#d45c42;stroke-width:2} #drawing-unrolled .vunroll__hit{fill:transparent;cursor:grab} #drawing-unrolled .vunroll__ring{fill:none;stroke:transparent} #drawing-unrolled [data-move]:focus .vunroll__ring{stroke:var(--ui-accent)} #drawing-unrolled .vmap__b0{fill:#b9d9eb;background:#b9d9eb} #drawing-unrolled .vmap__b1{fill:#92c7df;background:#92c7df} #drawing-unrolled .vmap__b2{fill:#5eb9b4;background:#5eb9b4} #drawing-unrolled .vmap__b3{fill:#a9cb6b;background:#a9cb6b} #drawing-unrolled .vmap__b4{fill:#ebd06c;background:#ebd06c} #drawing-unrolled .vmap__b5{fill:#f0a456;background:#f0a456} #drawing-unrolled .vmap__b6{fill:#df7048;background:#df7048} #drawing-unrolled .vmap__b7{fill:#bb3e48;background:#bb3e48} #drawing-unrolled .vmap__hatch{stroke:var(--ui-text);stroke-width:.7} #drawing-unrolled .vmap__key{display:inline-flex;align-items:center;gap:3px;margin:2px} #drawing-unrolled .vmap__sw{width:12px;height:12px} #drawing-spacing p{margin:4px 0;overflow-wrap:anywhere}
