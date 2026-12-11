@@ -18,6 +18,7 @@ export function mountPointMeasurement(host,{getDocument,getCurrentBody}){
   return {enabled:()=>details.open&&mode.checked,refresh,pick(id,key,position){
     if(!mode.checked)return false;
     refresh();
+    if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)){output.textContent='Pick a finite model-space point.';return true;}
     const body=getCurrentBody(id);if(!key||body?.key!==key){output.textContent='Pick a current native surface, not an analytic or stale preview.';return true;}
     const count=type.value==='angle'?3:2;if(points.length===count)points=[];
     points.push({id,key,position});

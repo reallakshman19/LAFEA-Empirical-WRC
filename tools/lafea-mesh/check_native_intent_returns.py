@@ -38,7 +38,7 @@ def audit(mesh, intents):
         result = results[intent["id"]]
         region = regions[intent["regionId"]]
         assert result["solverApplied"] is False
-        assert region["state"] == "mapped"
+        assert region["state"] == "mapped", (intent["id"],region.get("reason"))
         if intent["kind"] == "support-intent":
             if not intent["fixed"]:
                 assert result["state"] == "free" and result["constraints"] == []
@@ -82,13 +82,23 @@ def main():
     targets={r["id"]:r["target"] for r in packet["regions"]}
     rows=[]
     assert len(manifest["records"])==12
+    expected={(body,density) for body in packet["bodyIds"] for density in range(3)}
+    assert {(r["bodyId"],r["densityIndex"]) for r in manifest["records"]}==expected
     for row in manifest["records"]:
-        assert row["state"]=="meshed",row
-        mesh=json.loads((a.folder/row["mesh"]).read_text())
-        intents=[i for i in packet["engineering"]["solverIntents"] if targets[i["regionId"]]==mesh["bodyId"]]
-        rows.append({"body":mesh["bodyId"],"density":row["densityIndex"],"conditions":audit(mesh,intents)})
+        result={"body":row["bodyId"],"density":row["densityIndex"]}
+        try:
+            assert row["state"]=="meshed",row
+            mesh=json.loads((a.folder/row["mesh"]).read_text())
+            intents=[i for i in packet["engineering"]["solverIntents"] if targets[i["regionId"]]==mesh["bodyId"]]
+            result.update(state="pass",conditions=audit(mesh,intents))
+        except (AssertionError,KeyError,ValueError) as exc:
+            result.update(state="fail",reason=str(exc) or "Boundary check failed")
+        rows.append(result)
+        print("native intent result",json.dumps(result),flush=True)
     (a.folder/"intent-audit.json").write_text(json.dumps(rows,indent=2))
-    print("NATIVE INTENT AUDIT: 12 actual meshes, 24 boundary records (12 pressures, 9 restraints, 3 free supports)")
+    passed=sum(r["state"]=="pass" for r in rows)
+    print("NATIVE INTENT AUDIT: %d/12 mesh cases passed" % passed,flush=True)
+    assert passed==12, "Inspect all failed mesh cases in intent-audit.json"
 
 
 if __name__=="__main__":

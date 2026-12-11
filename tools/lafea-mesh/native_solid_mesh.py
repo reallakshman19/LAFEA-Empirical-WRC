@@ -13,6 +13,7 @@ from region_mesh_sizing import apply_region_sizing
 from solver_intent_groups import map_solver_intents
 from solid_boundary_loads import boundary_conditions
 from source_packet_custody import packet_identity
+from region_match_choice import choose_region_match
 
 
 def load_step(text, path):
@@ -77,8 +78,10 @@ def projected_inside(tag, points, tol):
 
 
 def match_reference(face, boundaries, path, distance_tol, measure_tol, target_model):
-    # Native region face is imported into a separate model, never into the volume mesh.
+    # The native reference is imported separately. A thin trimmed annulus can contain
+    # none of the 3x3 interior UV samples. Never replace that failure by nearest-face guessing.
     gmsh.model.add("reference")
+    signatures, sampled, source_area = [], [], None
     try:
         load_step(face["step"], path)
         refs = gmsh.model.getEntities(2)
@@ -86,21 +89,30 @@ def match_reference(face, boundaries, path, distance_tol, measure_tol, target_mo
             return None
         ref = refs[0][1]
         sig, points = signature(ref), samples(ref)
+        source_area = sig[0]
         gmsh.model.setCurrent(target_model)
-        candidates = [tag for tag in boundaries if same_signature(sig, signature(tag), distance_tol, measure_tol)
-                      and projected_inside(tag, points, distance_tol)]
-        matches = []
-        for tag in candidates:
+        signatures = [tag for tag in boundaries if same_signature(sig, signature(tag), distance_tol, measure_tol)]
+        for tag in signatures:
+            if not projected_inside(tag, points, distance_tol):
+                continue
             reverse = samples(tag)
             gmsh.model.setCurrent("reference")
             if projected_inside(ref, reverse, distance_tol):
-                matches.append(tag)
+                sampled.append(tag)
             gmsh.model.setCurrent(target_model)
-        return matches[0] if len(matches) == 1 else None
     finally:
         gmsh.model.setCurrent("reference")
         gmsh.model.remove()
         gmsh.model.setCurrent(target_model)
+    chosen = choose_region_match(signatures, sampled, {})
+    if chosen is not None:
+        return chosen
+    witnesses = {}
+    for tag in signatures:
+        witness = native_region_witness([face], [tag], source_area, distance_tol, measure_tol, target_model)
+        witnesses[tag] = witness["state"]
+        print("native face fallback", tag, str(witness), flush=True)
+    return choose_region_match(signatures, sampled, witnesses)
 
 
 def connectivity(dim, tag, expected_type, width):
@@ -151,6 +163,7 @@ def mesh_body(body, regions, size, distance_tol, measure_tol, temp, output, loca
                              "physicalGroup": group, "referenceAreaMm2": ref_area, "trimWitness":trim_witness,
                              **({"warning":"Native trim Boolean unavailable: "+trim_witness["reason"]} if trim_witness["state"]=="unavailable" else {})})
         except Exception as exc:
+            print("native region unresolved", r["id"], str(exc), flush=True)
             mappings.append({**record, "state": "unresolved", "reason": str(exc)})
     intent_groups = map_solver_intents(solver_intents, mappings)
     gmsh.option.setNumber("Mesh.ElementOrder", 1)
