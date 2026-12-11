@@ -101,7 +101,7 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     materials.push(...records.materials.map(n=>({...n,materialId:scope(body,n.materialId)})));
     constraints.push(...records.constraints.map(n=>({...n,constraintId:scope(body,n.constraintId),nodeId:bodyNodeId(body,n.nodeId)})));
    }
-   const sourcePressure=pressureSourceEvidence(override,current.revision);records.evidence.warnings.push(...sourcePressure.warnings);
+   const sourcePressure=pressureSourceEvidence(override,current.revision,current.sourceBinding);records.evidence.warnings.push(...sourcePressure.warnings);
    scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,linkedPressureSources:sourcePressure.sources,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
   }
  }
