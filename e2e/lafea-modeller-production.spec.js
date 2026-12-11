@@ -69,3 +69,15 @@ test('actual orthographic surface picks, measurement overlay and cancellation',a
  await page.keyboard.press('Escape');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','0');await page.getByLabel('Pick surface points',{exact:true}).check();await pick(-.10,0);await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','1');
  await page.locator('#model-settings > summary').click();await page.getByRole('button',{name:'Cancel geometry computation'}).click();await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','0');await expect(output).not.toContainText('Angle 90.000°');
 });
+
+test('actual current estimated map probe at twelve physical locations',async({page})=>{
+ test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#drawing-map').check();
+ const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),out=page.locator('[data-role="modeller-stress-probe"]');
+ await expect(page.locator('[data-role="stress-map-legend"]')).toBeVisible();await page.getByText('Probe estimated stress map',{exact:true}).locator('input').check();
+ for(const fraction of [.1,.3,.7,.9])for(const angle of [45,135,225]){
+  const p=await svg.evaluate((s,{fraction,angle})=>{const v=s.viewBox.baseVal,q=new DOMPoint(40+(v.width-56)*fraction,24+(v.height-46)*angle/360).matrixTransform(s.getScreenCTM());return{x:q.x,y:q.y};},{fraction,angle});
+  await page.mouse.click(p.x,p.y);await expect(out).toHaveAttribute('data-state',/inside|estimated/);expect(Number(await out.getAttribute('data-angle'))).toBeCloseTo(angle,1);
+  if(await out.getAttribute('data-state')==='estimated'){const value=Number(await out.getAttribute('data-value'));expect(Number.isFinite(value)&&value>=0).toBe(true);await expect(out).toContainText("App's estimate");}
+ }
+ await page.keyboard.press('Escape');await expect(out).not.toHaveAttribute('data-state',/inside|estimated/);
+});

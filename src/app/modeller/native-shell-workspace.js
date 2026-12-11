@@ -38,12 +38,17 @@ export function matchesWorkspaceStamp(workspace,stamp){
  if(!stamp||stamp.bundles.length!==workspace.bodies.length||workspace.bodies.some((b,i)=>b.bundle!==stamp.bundles[i]))return false;
  return workspaceStamp(workspace).metadata===stamp.metadata;
 }
+function currentRemeshObservation(observation,bundle){
+ const r=observation?.review;
+ return observation?.bodyId===bundle.bodyId&&r?.currentSource===true&&r.sourceBinding===bundle.sourceBinding&&r.currentRevision===bundle.sourceRevision&&r.results?.some(x=>x.id===bundle.bodyId&&x.state==='audited'&&x.bound);
+}
 export function proposeBatchRemesh(workspace,replacements,oldObserved,newObserved,tolerance){
  if(new Set(replacements.map(b=>b.bodyId)).size!==replacements.length)throw Error('Select unique replacement bodies');
  let next=workspace;const reviews=[];
  for(const replacement of replacements){
   const old=oldObserved.find(b=>b.bodyId===replacement.bodyId),fresh=newObserved.find(b=>b.bodyId===replacement.bodyId);
-  if(!old||!fresh)throw Error('Current replacement body not found');
+  const original=next.bodies.find(b=>b.bundle.bodyId===replacement.bodyId)?.bundle;
+  if(!original||!currentRemeshObservation(old,original)||!currentRemeshObservation(fresh,replacement))return {state:'unresolved',reviews:[...reviews,{bodyId:replacement.bodyId,state:'unresolved',reason:'Replacement observation belongs to a different or stale source body; existing workspace retained.'}]};
   const p=remeshAssemblyBody(next,replacement,old,fresh,tolerance);
   reviews.push({bodyId:replacement.bodyId,state:p.state,proposals:p.proposals,unresolved:p.unresolved});
   if(p.state!=='proposed')return {state:'unresolved',reviews};

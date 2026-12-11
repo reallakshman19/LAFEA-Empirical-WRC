@@ -141,3 +141,20 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     expect(doc.features.find(f=>f.id==='COPY-opened-host').inputs).toEqual(['N1-opened-host','COPY-bore-position']);
   });
 }
+
+test('graphical copy expands 2 to 5 to 10 attachments and preserves undo',async({page})=>{
+ test.setTimeout(240000);await page.setViewportSize({width:1440,height:900});await page.goto('/modeller.html');await open(page,await model(page));await page.locator('#workspace-layout').selectOption('drawing');
+ const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),chips=page.locator('#drawing-chips button');
+ for(let i=2;i<10;i++){
+  await chips.filter({hasText:'N0-attachment'}).click();await page.getByText('Pick location for attachment copy',{exact:true}).locator('input').check();
+  const station=.1+.18*(i%5),azimuth=i<5?180:270;
+  const p=await svg.evaluate((s,{station,azimuth})=>{const v=s.viewBox.baseVal,m=s.getScreenCTM(),q=new DOMPoint(40+(v.width-56)*station,24+(v.height-46)*azimuth/360).matrixTransform(m);return {x:q.x,y:q.y};},{station,azimuth});
+  await page.mouse.click(p.x,p.y);await expect(page.locator('#drawing-copy-station')).not.toHaveValue('');
+  expect(Number(await page.locator('#drawing-copy-station').inputValue())).toBeCloseTo(station,3);
+  expect(Number(await page.locator('#drawing-copy-angle').inputValue())).toBeCloseTo(azimuth,1);
+  await page.locator('#drawing-copy-name').fill('P'+i);await page.locator('#drawing-copy').click();await expect(chips).toHaveCount(i+1);
+  if(i===4||i===9){const d=await save(page);expect(d.features.filter(f=>f.op==='trim-exterior')).toHaveLength(i+1);expect(params(d,'P'+i+'-placed').station).toBeCloseTo(station,3);expect(params(d,'P'+i+'-bore-position').station).toBeCloseTo(station,3);}
+ }
+ await page.locator('#undo').click();await expect(chips).toHaveCount(9);await page.locator('#redo').click();await expect(chips).toHaveCount(10);
+ const d=await save(page);expect(d.features.filter(f=>f.op==='trim-exterior')).toHaveLength(10);await open(page,d);await expect(chips).toHaveCount(10);
+});
