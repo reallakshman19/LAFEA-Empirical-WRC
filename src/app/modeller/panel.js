@@ -11,6 +11,7 @@ import {mountParameters} from './parameter-manager.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
 import {mountModelComparison} from './model-comparison.js';
 import {downloadResultsCsv} from './results-csv.js';
+import {mountPointMeasurement} from './measure-points.js';
 import '../theme.css';
 import './modeller.css';
 import { createDocument, createEvaluator, createHistory, transact } from './document.js';
@@ -122,7 +123,7 @@ function renderBodies(){
   for(const [id,value] of currentExact)preview.set(id,value);
   for(const [id,value] of staleBodies)if(!currentExact.has(id))preview.set(id,value);
   if(visibilityHistory!==history){visibilityHistory=history;hiddenBodies.clear();}
-  viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);
+  viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);measurement?.refresh();
   showEdges(!ids.has(selection));
 }
 const kernel=createKernelClient(result=>{
@@ -162,10 +163,10 @@ function requestKernel(preparation,clashes){
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
   kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{})});
 }
-let viewport;
+let viewport,measurement;
 let graphicsError = '';
 try {
-  viewport = mountViewport(q('#canvas'),(id,pick,edge) => {select(id,faceMode.checked?pick:null);if(edge){edgePick=edge;showEdges();}},()=>edgeMode.checked&&edgeTolerance.checkValidity()&&edgeTolerance.value!==''?Number(edgeTolerance.value):null);
+  viewport = mountViewport(q('#canvas'),(id,pick,edge) => {select(id,faceMode.checked?pick:null);if(edge){edgePick=edge;showEdges();}},()=>edgeMode.checked&&edgeTolerance.checkValidity()&&edgeTolerance.value!==''?Number(edgeTolerance.value):null,()=>measurement?.enabled()??false,(id,key,position)=>measurement?.pick(id,key,position));
 } catch (error) {
   graphicsError = 'WebGL unavailable: '+error.message+'. Geometry editing and saving remain available.';
 }
@@ -375,6 +376,8 @@ function update(message = '') {
   if(changedGeometry)requestKernel();
 }
 const designerTools=q('#feature-relations').parentElement;
+measurement=mountPointMeasurement(designerTools,{getDocument:()=>history.current(),getCurrentBody:id=>currentExact.get(id)});
+const xrayLabel=document.createElement('label'),xrayInput=document.createElement('input'),xrayButton=document.createElement('button');xrayLabel.textContent='X-ray opacity (0–1; blank = off)';xrayInput.type='number';xrayInput.step='any';xrayLabel.append(xrayInput);xrayButton.type='button';xrayButton.textContent='Apply X-ray display';xrayButton.onclick=()=>action(()=>viewport?.setXray(xrayInput.value.trim()?Number(xrayInput.value):null));designerTools.append(xrayLabel,xrayButton);
 const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];if(!ids.includes(selection)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==selection));viewport.setHidden(hiddenBodies);renderFeatureTree();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();}],['Zoom to selected',()=>{if(!selection||hiddenBodies.has(selection)||!viewport?.drawnIds().includes(selection)){status.textContent='Select a visible body';return;}viewport.fit([selection]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}featureCount.after(viewActions);
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
 mountEngineeringTemplate(designerTools,{create:model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering template created');viewport?.fit();fitPending=true;}});
@@ -401,7 +404,7 @@ const draftEngine=createEvaluator(operations);
 function formFeature(){
   const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
-  const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);return {id:idBox.value.trim(),op:opBox.value,params:{...prior?.params,...params},inputs};
+  const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);return {id:idBox.value.trim(),op:opBox.value,params:{...(prior&&JSON.stringify(prior.inputs)===JSON.stringify(inputs)?prior.params:{}),...params},inputs};
 }
 function previewPropertyEdit(){
   const note=q('#draft-note');viewport?.showDraft([],displaySegments);note.textContent='';

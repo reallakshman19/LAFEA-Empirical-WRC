@@ -7,11 +7,11 @@
 | PR | #66, draft, unmerged |
 | Branch | work/m01-m05-local-stress |
 | Base | PR65 feat/modeller-layout @ fa2587839b1c6a64027c679581de6a2a0a575633 |
-| Latest production HEAD | aee3a5fa95865905fac32bb2f90cb11984913035 (subsequent report-only commit) |
+| Latest production HEAD | 4b158eaf7008f29ec1039dcd3f88962a78fdcaf0 plus current follow-up commit |
 | Current stage | 2 — PR metadata reconciled; production implementation in progress |
 | Last completed stage | 1 — initialized pending work report and branch |
 | Engineering status | IN_PROGRESS; partial implementation, isolated validation |
-| Exact next action | Verify CI, finish M01/M02 and execute native integration cases |
+| Exact next action | Reconcile new CI, execute actual Gmsh and Chromium, finish solver integration |
 
 ## Handover in 60 seconds
 Production changes cover four templates, parameter editing, visibility/status/zoom, region pressure/restraint intent, independent WRC handoff IDs, mesh sizing, native Gmsh boundary groups, saved-model comparison and analytic evaluation benchmarks. Complete material ownership, catalogue, native coupling and load application, measurement/probe/CSV, worker cancellation and browser coverage. Highest risk: a Gmsh physical group is not structural load application. PR65 remains untouched; PR66 is stacked, not merged. Review latest CI and correct any regression; continue coding rather than add qualification gates.
@@ -47,11 +47,33 @@ Single authoritative feature graph, linked geometry edits, explicit physical reg
 | IMP-003 | Improvement | P1 | IN_PROGRESS | Native performance and cancellation; no measured improvement claim yet | Yes |
 
 # 4. Evidence and falsifiers
-Exact production blobs copied and checked with git hash-object: modeller-handoff.js da3a465214ac68dbd086f00a0257ead7ee6eb9d1; solver-intent.js 2abf2c3de302165c55aded4bfdf040f12d2f541c; mesh-size-advisory.js 8284f1e13e683f691c7c9105f5e3d9fa35cd1ceb. Node Web Storage used, no mocked storage. Baseline passed. CF1 consumed case replay, CF2 free support counted restrained, CF3 outer region pressure accepted, GF1 wrong local sizing formula, GF2 stale region accepted: 5/5 mutations killed in isolated tests. This does not certify browser/native workflows. CI still in progress when checked; native diagnostic skipped.
+Exact production blobs copied and checked with git hash-object: modeller-handoff.js da3a465214ac68dbd086f00a0257ead7ee6eb9d1; solver-intent.js 2abf2c3de302165c55aded4bfdf040f12d2f541c; mesh-size-advisory.js 8284f1e13e683f691c7c9105f5e3d9fa35cd1ceb. Node Web Storage used, no mocked storage. Baseline passed. CF1 consumed case replay, CF2 free support counted restrained, CF3 outer region pressure accepted, GF1 wrong local sizing formula, GF2 stale region accepted: 5/5 mutations killed in isolated tests. This does not certify browser/native workflows. CI 48752413878 completed: checks success, 430 PASS and 12 KNOWN, including production check and falsifier suite. Chromium 148/151 (both new journeys passed), 3 failures: toolbar 80.59375 px vs <60 and two feature-tree counts due to added button. Native diagnostic skipped. R2 corrected checkbox semantics and desktop bar compactness; new CI pending.
 
-# 5. Next three consolidated tasks
-1. Finish M01/M02: 4 templates, 48 source-verified catalogue entries, 7 geometry families, 12 restraint cases and 10 edit/remap cases. Reuse linked graph instead of rebuilding it.
-2. Finish M03: 12 native meshes, 8 transfer cases, 4 independent equilibrium checks; preserve 2 empirical values. Actual coupling/load application is preferable to metadata-only groups.
-3. Finish M04/M05: 3 multi-attachment configurations, 12 measurements, 12 probes, 10 comparisons, 60 edits at 25/100/500 nodes, 24 browser journeys and 5 cancellation cases. Profile before optimization.
+# 5. R2 engineering continuation (owner: next five always)
 
-No merge without explicit owner approval. No completion claim for the five tasks.
+M01: 47 exact legacy workbook catalogue rows from PipeComponentData d396b5d5cc124c5913fd5639fd8584ea7d5da853, blob b56d5b9b43b93097496a5c19ee03c93e82f2a7db. Source repository parity, not independently verified ASME values; 48 target not yet achieved. New compact toolbar, checkbox controls, X-ray explicit opacity, editable catalogue with provenance invalidation. Native browser verification pending.
+M02: common material definition and linked assignment; uniquely assigned material E and nu applied to existing physical-shell preparation. Ambiguous assignments retain explicit legacy fields and warning. No general structural weld verification.
+M03: Gmsh physical facet pressure and translation restraint discretization, independent tetrahedron force/moment proof, no end-cap thrust, no FE solve or structural coupling claim.
+M04: current revision WRC CSV, pending/unavailable rows, two-point current native display measurement (tessellation approximation). Stress probe and multiple attachment workflows pending.
+M05: explicit native geometry cancel and stale worker event rejection; actual performance and recovery verification pending.
+
+| ID | Type | Priority | Status | Finding |
+|---|---|---|---|---|
+| ISS-003 | Defect | P0 | IMPLEMENTED | Three Chromium failures: compact desktop toolbar and one navigation button per feature |
+| ISS-004 | Defect | P0 | IMPLEMENTED | Catalogue metadata must clear when actual dimensions diverge |
+| IMP-004 | Improvement | P0 | IMPLEMENTED | 47 pinned source rows; no fabricated missing entry |
+| IMP-005 | Improvement | P0 | IMPLEMENTED | Linked material reference for uniquely assigned physical-shell parts |
+| IMP-006 | Improvement | P0 | IMPLEMENTED | Pressure traction on exterior TET4 facets, translation constraints; solver not applied |
+| IMP-007 | Improvement | P1 | IMPLEMENTED | Current-revision CSV and display point distance |
+| IMP-008 | Improvement | P1 | IMPLEMENTED | User cancel and obsolete worker identity rejection |
+
+Independent exact source boundary load blob 6310d3ec32b5746433aa9060755918b751e90a3d matched with git hash-object. Analytical triangle area 3 mm2 at 2 MPa: resultant (0,0,6) N, moment (6,-4,0) N mm about origin. Reversed triangle winding invariant, shared interior face/outer region/duplicate face rejected, free support has no constraints, selected translation axes preserved. 3 critical mutations (reversed traction, shared face admission, doubled force) and 2 general (lost moment, false end-cap claim) all killed. No Gmsh/FE integration execution in local environment. New commit integration pending. No merge.
+
+# 6. Next five tasks — rolling roadmap
+1. M01-R2: resolve actual new CI, 4 template journeys, all 47 pinned rows and one additional independently sourced record if available, 20 browser interactions including 3 prior regressions. Prefer reuse of source catalogue, no invented data.
+2. M02-R2: verify common material links and edits on 7 families, 12 restraint cases, 12 transforms, 10 remaps. Prefer shared material ownership to repeated manual values.
+3. M03-R2: 12 actual native meshes, 8 applied mapping cases, 4 independent equilibrium checks; integrate physical coupling and applicable solver loads including explicit thrust accounting. Preserve two frozen WRC benchmarks. Do not equate nodal export with solved FE.
+4. M04-R2: 2/5/10 attachment layouts, 12 measurements, 12 stress probes, 10 comparisons and CSV persistence; reuse existing drawing and calculation map.
+5. M05-R2: 25/100/500 nodes, 60 edits, 24 journeys, 5 cancellation/recovery cases. Measure actual native latency and memory before optimizing.
+
+Status IN_PROGRESS; PR66 draft unmerged; PR65 unchanged. All five workstreams advanced, not complete.

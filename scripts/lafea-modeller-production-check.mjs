@@ -10,6 +10,7 @@ import {meshSizeSuggestion} from '../src/app/modeller/mesh-size-advisory.js';
 import {PIPE_ROWS,pipeCatalogueRow} from '../src/app/modeller/pipe-catalogue.js';
 import {materialDefinition,materialAssignment,resolvedMaterialSettings} from '../src/app/modeller/material-reference.js';
 import {resultsCsv} from '../src/app/modeller/results-csv.js';
+import {pointDistance} from '../src/app/modeller/measure-points.js';
 
 const base={hostOD:220,hostWall:20,hostLength:300,bendRadius:330,bendAngle:90,attachmentOD:60,attachmentWall:5,projection:75,overlap:25,station:.5,azimuth:0,prefix:'n',construction:'hollow',weldType:'groove',weldSize:5,tolerance:.001,Fx:500,Fy:-400,Fz:3000,Mx:-150000,My:-250000,Mz:-80000,pressure:1,corrosionAllowance:0,pressureMethod:'THIN',coordinate:'LINEAR_GAMMA',thrustBasis:'excluded',Kn:1,Kb:1};
 for(const family of ['nozzle-on-pipe','trunnion-on-pipe','trunnion-on-elbow','nozzle-on-sphere']){
@@ -52,3 +53,6 @@ assert.throws(()=>pipeCatalogueRow(2,'nonexistent'));
 const mat=materialDefinition({grade:'User specified',source:'Engineering input',elasticModulus:200000,poissonRatio:.3,density:7850},[]);
 const assignment=materialAssignment({thickness:10},[{kind:'sphere-shell'},mat]);assert.equal(assignment.properties.elasticModulus,200000);assert.equal(resolvedMaterialSettings({hostE:210000,hostNu:.29},[{part:'host',properties:mat}]).settings.hostE,200000);assert.equal(resolvedMaterialSettings({hostE:210000},[{part:'host',properties:mat},{part:'host',properties:mat}]).settings.hostE,210000);assert.throws(()=>materialDefinition({...mat,density:0},[]));
 assert.throws(()=>resultsCsv(model,{source:history.current(),entries:new Map()}));assert.ok(resultsCsv(model,{source:model,entries:new Map()}).includes('stress intensity (MPa)'));
+
+assert.equal(pointDistance([1,2,3],[4,6,3]),5);assert.throws(()=>pointDistance([1,2,NaN],[4,6,3]));
+const cat=pipeCatalogueRow(8,'Sch 40');const catModel=engineeringTemplate('nozzle-on-pipe',{...base,hostOD:cat.odMm,hostWall:cat.thicknessMm,hostCatalogue:cat});const catHistory=createHistory(catModel,20);assert.equal(catModel.features.find(f=>f.id==='pipe-section').params.catalogueSource.schedule,'Sch 40');catHistory.apply(parameterChanges(catModel,'pipe-section','thickness','9'));assert.equal(catHistory.current().features.find(f=>f.id==='pipe-section').params.catalogueSource,undefined);catHistory.undo();assert.equal(catHistory.current().features.find(f=>f.id==='pipe-section').params.catalogueSource.schedule,'Sch 40');

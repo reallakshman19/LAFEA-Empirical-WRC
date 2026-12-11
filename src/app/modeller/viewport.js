@@ -52,7 +52,7 @@ export function sweepMesh(value, segments) {
   return geometry;
 }
 
-export function mountViewport(host, onSelect,edgeOptions=()=>null) {
+export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=()=>false,onPoint=()=>{}) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
@@ -67,7 +67,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   light.position.set(3,-4,5);
   scene.add(light);
   const entries = new Map();
-  let hidden=new Set();
+  let hidden=new Set(),xray=null;
   const draftGroup=new THREE.Group();scene.add(draftGroup);
   function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
   function showDraft(drafts,segments){
@@ -112,6 +112,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     if (!start || Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 4) return;
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
+    if(pointOptions()){const point=ray.intersectObjects(group.children,true).find(visibleHit);if(point)onPoint(point.object.userData.featureId,point.object.userData.meshKey,point.point.toArray());return;}
     const edgeTolerance=edgeOptions();
     if(edgeTolerance!==null){const edge=pickScreenEdge(new Map([...entries].filter(([id])=>!hidden.has(id))),camera,ray,group.children.filter(g=>g.visible),rect,event,edgeTolerance,sectionPlane);if(edge)onSelect(edge.id,null,edge.pick);return;}
     const hit = ray.intersectObjects(group.children,true).find(visibleHit);
@@ -192,6 +193,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     controls.update();
     render();
   }
+  function applyXray(){for(const entry of entries.values())entry.mesh.traverse(o=>{if(!o.material)return;for(const material of Array.isArray(o.material)?o.material:[o.material]){const opacity=entry.value.stale?0.35:(xray??1);const transparent=opacity<1;if(material.transparent!==transparent)material.needsUpdate=true;material.opacity=opacity;material.transparent=transparent;material.depthWrite=!transparent;}});host.dataset.xray=xray===null?'off':'on';}
   function applyVisibility(){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();render();}
   resize();
   return {
@@ -232,11 +234,12 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
         group.add(mesh);
         entries.set(id,{mesh,value,segments});
       }
-      applyVisibility();select(selected,selectedFace);
+      applyXray();applyVisibility();select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,showReturnedMesh,showDraft,
     drawnIds:()=>[...entries.keys()],setHidden(ids){hidden=new Set(ids);applyVisibility();},
+    setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
       sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
