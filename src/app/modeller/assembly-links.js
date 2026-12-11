@@ -1,4 +1,4 @@
-import {patchImportedFrameLinks,importedNozzleLinks} from './external-exchange.js';
+import {patchImportedFrameLinks,importedNozzleLinks,importedAttachmentWorld} from './external-exchange.js';
 import {rectangularDimensions} from './rectangular-attachment.js';
 import {resolveOwnership,isolateConflicts} from './assembly-ownership.js';
 /** Feature graph is authoritative. Explicit recipe IDs survive movement and JSON round trips. */
@@ -32,7 +32,7 @@ export function assemblyLinks(features){
     const padPlacement=byId.get(pad?.inputs[0]),padRing=byId.get(padPlacement?.inputs[0]),padSection=byId.get(padRing?.inputs[0]);
     const sourcePath=byId.get(source.inputs[1]),padPath=byId.get(padRing?.inputs[1]);
     const hostSection=byId.get(host.inputs[0]),hostPath=byId.get(host.inputs[1]);
-    links.push({trim,placement,host,source,section,sourcePath,rectangle,world:imported.get(trim.id)?.world,bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
+    links.push({trim,placement,host,source,section,sourcePath,rectangle,world:importedAttachmentWorld(features,trim,imported.get(trim.id)),bore,boreTool,pad,padPlacement,padSection,padRing,padPath,hostSection,hostPath,screens,welds,loads,boreCandidates:ownership.boreCandidates,padCandidates:ownership.padCandidates,warnings,unresolved:warnings.length>0});
   }
   return isolateConflicts(links);
 }
@@ -107,7 +107,7 @@ export function removeAssemblyChanges(doc,id){
   const links=assemblyLinks(doc.features),l=links.find(a=>a.trim.id===id);
   if(!l)throw Error('Select a supported attachment assembly.');
   const byId=new Map(doc.features.map(f=>[f.id,f]));
-  const drop=new Set([id]),updates=new Map();
+  const drop=new Set([id,...doc.features.filter(f=>f.params.assemblyOwner===id&&f.op==='place-in-frame').map(f=>f.id)]),updates=new Map();
   const cut=l.bore&&doc.features.find(f=>f.op==='subtract'&&f.inputs[1]===l.bore.id&&nativeRoot(byId,f.id)===l.host.id);
   if(cut){drop.add(cut.id);for(const f of doc.features){
     if(f.id===id||!f.inputs.includes(cut.id))continue;

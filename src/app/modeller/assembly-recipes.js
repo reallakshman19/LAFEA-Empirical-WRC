@@ -1,10 +1,11 @@
+import {frameNewAssembly} from './external-exchange.js';
 import {rectanglePoints} from './rectangular-attachment.js';
 import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
-  if(spec.kind==='custom-external')return customExternalAssembly(spec,features,values);
+  if(spec.kind==='custom-external')return frameNewAssembly(customExternalAssembly(spec,features,values),features,spec.host);
   const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug','rectangular-attachment'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
@@ -73,5 +74,5 @@ export function buildAssembly(spec,features,values){
     }
   }
   created.find(f=>f.id===attachment).params={assemblyLinks:{bore:borePlacement,pad}};
-  return {features:created,updates:[...updates.values()],attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
+  return frameNewAssembly({features:created,updates:[...updates.values()],attachment,host:opened,intent:nozzle?'penetrating':'external',pad},features,spec.host);
 }

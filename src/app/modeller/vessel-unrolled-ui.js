@@ -31,7 +31,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     const target=event.target.closest('[data-move]');if(!target||!state||event.button!==0)return;
     const index=Number(target.dataset.move),l=state.links[index];if(!l)return;
     const L=unrolledLayout(state.cases),matrix=target.closest('svg').getScreenCTM()?.inverse();if(!matrix||!L.ok)return;
-    event.preventDefault();select(l.trim.id);slot.focus({preventScroll:true});
+    event.preventDefault();select(l.world?.id??l.trim.id);slot.focus({preventScroll:true});
     const anchor=positionOf(L,state.cases[index]),start=point(event,matrix,L);
     drag={doc:state.doc,link:l,index,L,matrix,anchor,start,pointer:event.pointerId,last:null,cases:state.cases};
     slot.setPointerCapture(event.pointerId);
@@ -57,7 +57,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     const target=event.target.closest('[data-move]');if(!target||!slot.contains(target)||!state||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();const index=Number(target.dataset.move),l=state.links[index],L=unrolledLayout(state.cases),p=positionOf(L,state.cases[index]),axis=['ArrowLeft','ArrowRight'].includes(event.key)?'x':'y',dir=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
     p[axis]=event.shiftKey?p[axis]+dir*L.grid[axis]/10:nextGridLine(p[axis],L.grid[axis],dir);
-    try{select(l.trim.id);apply(moveAssembly(getDoc(),l,p.x,p.y));slot.querySelector('[data-move="'+index+'"]')?.focus();}catch(e){notice(e.message);}
+    try{select(l.world?.id??l.trim.id);apply(moveAssembly(getDoc(),l,p.x,p.y));slot.querySelector('[data-move="'+index+'"]')?.focus();}catch(e){notice(e.message);}
   });
   for(const input of [snap,capture,ca,showMap])input.addEventListener('change',render);
   return {refresh,refreshResults:()=>{if(!drag)render();}};

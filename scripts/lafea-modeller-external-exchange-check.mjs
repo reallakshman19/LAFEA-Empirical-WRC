@@ -1,3 +1,7 @@
+import {buildAssembly} from '../src/app/modeller/assembly-recipes.js';
+import {worldJunctionFrame} from '../src/app/modeller/external-exchange.js';
+import {surfaceFrame} from '../src/app/modeller/surface-frame.js';
+import {mapLocalLoad} from '../src/app/modeller/local-loads.js';
 import assert from 'node:assert/strict';
 import {createDocument,createEvaluator,createHistory,transact} from '../src/app/modeller/document.js';
 import {operations} from '../src/app/modeller/analytic-operations.js';
@@ -39,6 +43,17 @@ for(const [i,axesValue] of axes.entries()){
  assert.equal(get('shell:S:nozzle:N3:cutter').params.ox,4);assert.equal(get('shell:S:nozzle:N3:cutter').params.oz,700);
  const world=get('shell:S:world');history.apply(linkedFeatureChanges(history.current(),{...world,params:{...world.params,ox:125}}));
  for(let j=0;j<4;j++)assert.equal(get('shell:S:nozzle:N'+j+':world').params.ox,125);
+ const beforeAdd=history.current(),recipe=buildAssembly({kind:'cylinder-nozzle',host,prefix:'Added',station:.5,azimuth:45,offset:-35,inclination:0,roll:0,radius:20,thickness:5,length:90,pad:'no'},beforeAdd.features,engine.evaluate(beforeAdd).values);
+ assert.equal(recipe.world,'Added-attachment:world');assert.deepEqual(recipe.updates.find(x=>x.id==='shell:S:world').inputs,['Added-opened-host']);
+ history.apply([...recipe.features,...recipe.updates].map(feature=>({type:'put',feature})));
+ assert.equal(get(recipe.world).params.ox,125);assert.equal(get(recipe.world).params.dxFSource,undefined);
+ const afterAdd=history.current(),native=engine.evaluate(afterAdd).values.get(host),trim=get('Added-attachment'),local=surfaceFrame(native,get('Added-placed').params),worldFrame=worldJunctionFrame(afterAdd.features,trim,local);
+ const transform=v=>i===0?v:i===1?[v[2],v[0],v[1]]:[v[1],v[2],v[0]];
+ const expected=transform(local.point).map((x,k)=>x+[125,200,300][k]);
+ for(let k=0;k<3;k++)assert.ok(Math.abs(worldFrame.point[k]-expected[k])<1e-9);
+ const radial=transform(local.normal).map(x=>x*100),mapped=mapLocalLoad({frame:'global',force:radial,moment:[0,0,0],offset:[0,0,0]},worldFrame,'pipe',0);
+ assert.ok(Math.abs(mapped.hostLocal.Fz-100)<1e-9);
+ assert.equal(assemblyLinks(afterAdd.features).find(x=>x.trim.id==='Added-attachment').world.id,recipe.world);
  const evaluated=engine.evaluate(history.current());assert.deepEqual([...evaluated.diagnostics],[]);
  const envelope=engineeringSnapshot(history.current(),evaluated.values);
  assert.equal(envelope.externalSource.nozzles.length,4);
