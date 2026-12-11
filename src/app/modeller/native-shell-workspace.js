@@ -18,7 +18,8 @@ export function remeshAssemblyBody(workspace,replacement,oldObservation,newObser
  const references=new Set(old.intent.boundaries.map(a=>a.loopId));
  for(const j of workspace.joints){if(j.aBody===replacement.bodyId)references.add(j.aLoop);if(j.bBody===replacement.bodyId)references.add(j.bLoop);}
  for(const c of workspace.cases)for(const b of c.bodies??[])if(b.bodyId===replacement.bodyId)for(const a of [...(b.wrenches??[]),...(b.endThrusts??[])])references.add(a.loopId);
- const unresolved=[...references].filter(id=>!map.get(id));
+ const mapped=[...references].map(id=>map.get(id)).filter(Boolean),counts=new Map();for(const id of mapped)counts.set(id,(counts.get(id)??0)+1);
+ const unresolved=[...references].filter(id=>!map.get(id)||counts.get(map.get(id))!==1);
  if(unresolved.length)return {state:'unresolved',proposals,unresolved};
  const next=JSON.parse(JSON.stringify(workspace)),entry=next.bodies.find(e=>e.bundle.bodyId===replacement.bodyId);
  entry.bundle=replacement;entry.intent.boundaries=entry.intent.boundaries.map(a=>({...a,loopId:map.get(a.loopId)}));

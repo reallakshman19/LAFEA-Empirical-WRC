@@ -113,7 +113,7 @@ export function createEvaluator(operations) {
           diagnostics.set(f.id, 'Dependency unavailable');
           continue;
         }
-        const signature = JSON.stringify([f.op, canonical(f.params), f.inputs, deps.map(d => d.version)]);
+        const signature = JSON.stringify([f.op, Object.isFrozen(f.params)?f.params:canonical(f.params), f.inputs, deps.map(d => d.version)]);
         const previous = cache.get(f.id);
         if (previous?.signature === signature) {
           current.set(f.id, previous);

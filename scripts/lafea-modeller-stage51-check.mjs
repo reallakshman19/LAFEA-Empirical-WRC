@@ -5,6 +5,7 @@ import {loadAssemblyWorkspace,remeshAssemblyBody} from '../src/app/modeller/nati
 import {shellPressureRegionFacets} from '../src/app/modeller/mesh-spatial-correspondence.js';
 import {inspectShellAssembly,buildNativeShellAssembly} from '../src/app/modeller/native-shell-assembly.js';
 import {solveOffsetShellCases} from '../src/app/modeller/physical-shell-solve.js';
+import {copiedMaterial} from '../src/app/modeller/material-source.js';
 const close=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(b)),a+' vs '+b);
 const same=(a,b,t)=>a.forEach((x,i)=>close(x,b[i],t));
 const pts=[[0,0,0],[5,0,0],[5,5,0],[0,5,0]],mk=(bodyId,positions,dir)=>({bodyId,nodes:positions.map((position,i)=>({id:i+1,position,director:dir}))});
@@ -94,7 +95,8 @@ assert.equal(translatedSolved[0].pressureApplied,true);
 console.log('R6: coupled translation-only supports retained '+2*n+' free rotations; two signed equilibrium cases');
 
 // Homogeneous stiffness scaling: same geometry and loads, twice E on both bodies.
-const stiff=JSON.parse(JSON.stringify(translationWorkspace));for(const b of stiff.bodies)b.intent.elasticModulus*=2;
+const stiff=JSON.parse(JSON.stringify(translationWorkspace));for(const b of stiff.bodies){b.intent.elasticModulus*=2;b.intent.modellerMaterial=copiedMaterial({...b.intent,materialId:'explicit-benchmark-material'},b.bundle);}
 const stiffPrepared=buildNativeShellAssembly(stiff,current,tol,obs),stiffSolved=solveOffsetShellCases(stiffPrepared.model,stiffPrepared.pairs,stiffPrepared.fixedIds,stiffPrepared.tolerance);
+assert.ok(stiffPrepared.evidence.every(e=>e.linkedMaterialSource?.state==='copied-current-source'));
 for(const [i,r] of stiffSolved.entries()){close(r.strainEnergy,translatedSolved[i].strainEnergy/2,1e-5);close(r.maximum.vonMises,translatedSolved[i].maximum.vonMises,1e-5);same(r.appliedForce,translatedSolved[i].appliedForce);assert.ok(Math.hypot(...r.forceResidual)<.5);}
 console.log('R7: homogeneous doubled E halves strain energy under same loads; peak stress unchanged, 2 cases');
