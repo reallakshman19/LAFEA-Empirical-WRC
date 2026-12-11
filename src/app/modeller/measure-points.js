@@ -1,3 +1,4 @@
+import {createMeasurementSession} from './measurement-session.js';
 /** Model-space distance between current display surface picks, not exact BRep clearance. */
 export function pointDistance(a,b){
   if(![a,b].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))throw Error('Two finite model-space points required');
@@ -7,23 +8,22 @@ export function pointAngle(a,b,c){
   const u=pointDistance(a,b),v=pointDistance(c,b);if(!u||!v)throw Error('Angle requires distinct points from the vertex');
   const dot=a.reduce((s,x,i)=>s+((x-b[i])/u)*((c[i]-b[i])/v),0);return Math.acos(Math.min(1,Math.max(-1,dot)))*180/Math.PI;
 }
-export function mountPointMeasurement(host,{getDocument,getCurrentBody}){
+export function mountPointMeasurement(host,{getDocument,getCurrentBody,onPoints=()=>{}}){
   const details=document.createElement('details'),summary=document.createElement('summary'),label=document.createElement('label'),mode=document.createElement('input'),clear=document.createElement('button'),output=document.createElement('p');
   summary.textContent='Measure between surface points';mode.type='checkbox';label.textContent='Pick surface points';label.append(mode);const type=document.createElement('select');type.setAttribute('aria-label','Measurement type');type.add(new Option('Distance: two points','distance'));type.add(new Option('Angle: three points, middle is vertex','angle'));clear.type='button';clear.textContent='Clear measurement';output.setAttribute('role','status');
   details.append(summary,label,type,clear,output);host.append(details);
-  let source=null,points=[];
-  function reset(){source=getDocument();points=[];output.textContent='Choose '+(type.value==='angle'?'three points (middle is vertex)':'two points')+' on current native display surfaces; result is tessellation-based.';}
-  function refresh(){if(source!==getDocument()||points.some(p=>getCurrentBody(p.id)?.key!==p.key))reset();}
-  clear.onclick=reset;mode.onchange=reset;type.onchange=reset;reset();
+  details.id='native-point-measurement';output.dataset.role='point-measurement';const session=createMeasurementSession(getDocument,getCurrentBody);
+  function instruction(){output.textContent='Choose '+(type.value==='angle'?'three points (middle is vertex)':'two points')+' on current native display surfaces; result is tessellation-based.';onPoints([]);}
+  function reset(){session.reset();instruction();}
+  function refresh(){if(session.refresh())instruction();}
+  clear.onclick=reset;mode.onchange=reset;type.onchange=reset;details.addEventListener('toggle',()=>{if(!details.open)reset();});reset();
   return {enabled:()=>details.open&&mode.checked,refresh,pick(id,key,position){
-    if(!mode.checked)return false;
-    refresh();
-    if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)){output.textContent='Pick a finite model-space point.';return true;}
-    const body=getCurrentBody(id);if(!key||body?.key!==key){output.textContent='Pick a current native surface, not an analytic or stale preview.';return true;}
-    const count=type.value==='angle'?3:2;if(points.length===count)points=[];
-    points.push({id,key,position});
+    if(!details.open||!mode.checked)return false;
+    const count=type.value==='angle'?3:2,result=session.pick(id,key,position,count);
+    if(!result.accepted){output.textContent=result.reason;onPoints(session.points());return true;}
+    const points=result.points;onPoints(points);
     const format=p=>p.id+' ('+p.position.map(v=>v.toFixed(3)).join(', ')+') mm';
-    let result=' · Pick next point';if(points.length===count){try{const p=points.map(x=>x.position);result=type.value==='angle'?' · Angle '+pointAngle(...p).toFixed(3)+'°':' · Distance '+pointDistance(...p).toFixed(3)+' mm';result+=' (display approximation)';}catch(e){result=' · '+e.message;}}output.textContent=points.map(format).join(' → ')+result;
+    let message=' · Pick next point';if(points.length===count){try{const p=points.map(x=>x.position);message=type.value==='angle'?' · Angle '+pointAngle(...p).toFixed(3)+'°':' · Distance '+pointDistance(...p).toFixed(3)+' mm';message+=' (display approximation)';}catch(e){message=' · '+e.message;}}output.textContent=points.map(format).join(' → ')+message;
     return true;
   }};
 }

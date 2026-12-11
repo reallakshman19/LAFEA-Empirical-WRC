@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {pickScreenEdge} from './screen-edge-pick.js';
+import {reusableDisplayBody} from './measurement-session.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 /** A body that failed to rebuild is drawn faded in this colour, from its last good build. */
@@ -68,7 +69,13 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   scene.add(light);
   const entries = new Map();
   let hidden=new Set(),xray=null;
-  const draftGroup=new THREE.Group();scene.add(draftGroup);
+  const draftGroup=new THREE.Group(),measurementGroup=new THREE.Group();scene.add(draftGroup,measurementGroup);
+  let measurementPoints=[];
+  function clearMeasurement(){for(const m of [...measurementGroup.children]){measurementGroup.remove(m);m.geometry.dispose();m.material.dispose();}}
+  function drawMeasurement(){clearMeasurement();const points=measurementPoints.filter(p=>!hidden.has(p.id)&&(!sectionPlane||sectionPlane.distanceToPoint(new THREE.Vector3(...p.position))>=0)&&entries.get(p.id)?.value?.key===p.key&&!entries.get(p.id)?.value?.stale&&entries.get(p.id)?.value?.generation===p.generation);
+    if(points.length){const g=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p.position))),dots=new THREE.Points(g,new THREE.PointsMaterial({color:0xffa000,size:9,sizeAttenuation:false,depthTest:false}));dots.renderOrder=6;measurementGroup.add(dots);if(points.length===measurementPoints.length&&points.length>1){const line=new THREE.Line(g.clone(),new THREE.LineBasicMaterial({color:0xffa000,depthTest:false}));line.renderOrder=5;measurementGroup.add(line);}}host.dataset.measurementPoints=String(points.length);
+  }
+  function showMeasurement(points){measurementPoints=points;drawMeasurement();render();}
   function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
   function showDraft(drafts,segments){
     clearDraft();
@@ -109,7 +116,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   let start = null;
   renderer.domElement.addEventListener('pointerdown',event => { start = [event.clientX,event.clientY]; });
   renderer.domElement.addEventListener('pointerup',event => {
-    if (!start || Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 4) return;
+    const down=start;start=null;if(event.button!==0||!down||Math.hypot(event.clientX-down[0],event.clientY-down[1])>4)return;
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),camera);
     if(pointOptions()){const point=ray.intersectObjects(group.children,true).find(visibleHit);if(point)onPoint(point.object.userData.featureId,point.object.userData.meshKey,point.point.toArray());return;}
@@ -121,6 +128,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       onSelect(featureId,nativeFaceAt(faceGroups,meshKey,hit.faceIndex));
     }
   });
+  renderer.domElement.addEventListener('pointercancel',()=>{start=null;});
   function clearReturned(){
     if(!returnedOverlay)return;
     scene.remove(returnedOverlay);returnedOverlay.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});returnedOverlay=null;
@@ -194,7 +202,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     render();
   }
   function applyXray(){for(const entry of entries.values())entry.mesh.traverse(o=>{if(!o.material)return;for(const material of Array.isArray(o.material)?o.material:[o.material]){const opacity=entry.value.stale?0.35:(xray??1);const transparent=opacity<1;if(material.transparent!==transparent)material.needsUpdate=true;material.opacity=opacity;material.transparent=transparent;material.depthWrite=!transparent;}});host.dataset.xray=xray===null?'off':'on';}
-  function applyVisibility(draw=true){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();if(draw)render();}
+  function applyVisibility(draw=true){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();drawMeasurement();if(draw)render();}
   resize();
   return {
     sync(values, segments) {
@@ -202,7 +210,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       const empty = entries.size === 0;
       for (const [id,entry] of entries) {
         const value=solids.get(id);
-        if ((value === entry.value || (value?.kind==='brep' && entry.value.kind==='brep' && value.key===entry.value.key)) && segments === entry.segments) continue;
+        if (reusableDisplayBody(value,entry.value) && segments === entry.segments) continue;
         dispose(entry); entries.delete(id);
       }
       for (const [id,value] of solids) {
@@ -237,13 +245,13 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,showDraft,
+    select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,
     drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility();},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
       sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
-      renderer.clippingPlanes=sectionPlane?[sectionPlane]:[];clearEdge();render();
+      renderer.clippingPlanes=sectionPlane?[sectionPlane]:[];clearEdge();drawMeasurement();render();
     },
     projection(kind){
       if((kind==='orthographic')===camera.isOrthographicCamera)return;
@@ -261,7 +269,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();clearDraft();
+      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();

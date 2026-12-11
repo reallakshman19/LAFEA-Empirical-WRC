@@ -49,3 +49,18 @@ test('current WRC CSV and saved model comparison use real downloads',async({page
   const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\d+\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
   const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });
+
+test('actual orthographic surface picks, measurement overlay and cancellation',async({page})=>{
+ test.setTimeout(120000);await page.goto('/modeller.html');await page.getByLabel('Open model').setInputFiles({name:'measurement-box.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'local-stress/1',revision:1,features:[{id:'box',op:'solid-box',params:{x:100,y:100,z:100},inputs:[]}]}))});
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+ await page.locator('#workspace-layout').selectOption('three');await page.locator('#projection-mode').selectOption('orthographic');await page.locator('#aligned-view').selectOption('front');await page.locator('#fit').click();
+ await page.getByText('Measure between surface points',{exact:true}).click();await page.getByLabel('Pick surface points',{exact:true}).check();
+ const canvas=page.locator('#canvas canvas'),rect=await canvas.boundingBox(),span=Math.min(rect.width,rect.height);
+ const pick=(x,y)=>page.mouse.click(rect.x+rect.width/2+x*span,rect.y+rect.height/2+y*span);
+ const output=page.locator('[data-role="point-measurement"]');
+ await pick(-.10,0);await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','1');await pick(.10,0);await expect(output).toContainText('Distance');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','2');
+ // Orthographic fit: visible model half-height = (sqrt(3)*50)*1.15*max(1,1/aspect).
+ const expected=.4*50*Math.sqrt(3)*1.15,actual=Number((await output.textContent()).match(/Distance ([\\d.]+) mm/)[1]);expect(Math.abs(actual-expected)).toBeLessThan(.1);
+ await page.getByLabel('Measurement type',{exact:true}).selectOption('angle');await pick(-.10,0);await pick(0,0);await pick(0,-.10);await expect(output).toContainText('Angle 90.000°');await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','3');
+ await page.locator('#model-settings > summary').click();await page.getByRole('button',{name:'Cancel geometry computation'}).click();await expect(page.locator('#canvas')).toHaveAttribute('data-measurement-points','0');await expect(output).not.toContainText('Angle 90.000°');
+});

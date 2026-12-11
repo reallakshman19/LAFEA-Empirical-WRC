@@ -1,6 +1,7 @@
 import {createDocument} from './document.js';
 /** Compare canonical feature content, not revision numbers or object identity. */
 export function compareModels(current,saved){
+  if(current?.schema!=='local-stress/1'||saved?.schema!=='local-stress/1')throw Error('Compare native local stress models only');
   const a=createDocument(current.features,current.revision),b=createDocument(saved.features,saved.revision);
   const prior=new Map(b.features.map(f=>[f.id,f])),now=new Map(a.features.map(f=>[f.id,f]));
   return {added:[...now.keys()].filter(id=>!prior.has(id)),removed:[...prior.keys()].filter(id=>!now.has(id)),changed:[...now].filter(([id,f])=>prior.has(id)&&JSON.stringify(f)!==JSON.stringify(prior.get(id))).map(([id])=>id)};
