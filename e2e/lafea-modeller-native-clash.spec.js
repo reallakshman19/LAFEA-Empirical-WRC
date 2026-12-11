@@ -30,3 +30,19 @@ test('clash advisory clears after edit without blocking native save or undo',asy
  await page.locator('#clash-run').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveAttribute('data-clash-state','interference',{timeout:60000});
  await page.locator('#undo').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveCount(0);
 });
+
+test('dense native observations page through all results without recalculating or losing identities',async({page})=>{
+ test.setTimeout(120000);await page.goto('/modeller.html');
+ const features=[{id:'base',op:'solid-box',params:{x:10,y:10,z:10},inputs:[]}];
+ for(let i=0;i<8;i++)features.push({id:'D'+i,op:'translate',params:{dx:i/8,dy:0,dz:0},inputs:['base']});
+ const doc={schema:'local-stress/1',revision:0,features};
+ await page.locator('#open').setInputFiles({name:'dense.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
+ await page.getByText('Native clash and clearance advisory',{exact:true}).click();await page.locator('#clash-mode').selectOption('all');
+ await page.locator('#clash-volume').fill('.001');await page.locator('#clash-clearance').fill('3');await page.locator('#clash-contact').fill('.001');await page.locator('#clash-page-size').selectOption('20');
+ await page.locator('#clash-run').click();const rows=page.locator('#clash-results [data-clash-state]');await expect(rows).toHaveCount(20,{timeout:90000});
+ await expect(page.locator('#clash-page-label')).toHaveText('Page 1 / 2 · 28 observations');const first=await rows.allTextContents();
+ await page.locator('#clash-next').click();await expect(rows).toHaveCount(8);const second=await rows.allTextContents();
+ expect(new Set([...first,...second]).size).toBe(28);await expect(page.locator('#clash-next')).toBeDisabled();
+ await page.locator('#clash-page-size').selectOption('50');await expect(rows).toHaveCount(28);expect(new Set(await rows.allTextContents())).toEqual(new Set([...first,...second]));
+ await page.locator('#clash-clearance').fill('4');await page.locator('#clash-clearance').press('Tab');await expect(rows).toHaveCount(0);await expect(page.locator('#clash-next')).toBeDisabled();
+});

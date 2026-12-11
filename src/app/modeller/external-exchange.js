@@ -78,10 +78,13 @@ export function exchangeReport(doc){
 }
 
 /** The actual external shell's world wrapper is its sole placement authority. */
-export function importedHostWorld(features,hostId){
+export function importedHostWorldCandidates(features,hostId){
   const by=new Map(features.map(f=>[f.id,f]));
   const root=id=>{const seen=new Set();while(by.get(id)?.op==='subtract'&&!seen.has(id)){seen.add(id);id=by.get(id).inputs[0];}return id;};
-  const hits=features.filter(f=>f.op==='place-in-frame'&&f.params.dxFSource?.type==='EQUIPMENT-SHELL'&&root(f.inputs[0])===hostId);
+  return features.filter(f=>f.op==='place-in-frame'&&f.params?.dxFSource?.type==='EQUIPMENT-SHELL'&&root(f.inputs[0])===hostId);
+}
+export function importedHostWorld(features,hostId){
+  const hits=importedHostWorldCandidates(features,hostId);
   return hits.length===1?hits[0]:null;
 }
 export function importedAttachmentWorld(features,trim,known){
@@ -110,7 +113,9 @@ export function frameNewAssembly(recipe,features,hostId){
  * No translation is applied to a direction, and no rotation to a scalar station. */
 export function importedWorldTransform(features,trim){
   if(!trim)return null;
-  const hostWorld=importedHostWorld(features,trim.inputs[1]);
+  const hosts=importedHostWorldCandidates(features,trim.inputs[1]);
+  if(hosts.length>1)throw Error('Multiple imported world host frames; choose an unambiguous assembly for analysis.');
+  const hostWorld=hosts[0];
   if(!hostWorld)return null;
   const known=importedNozzleLinks(features).find(l=>l.trim.id===trim.id),world=importedAttachmentWorld(features,trim,known);
   if(!world||!members.every(k=>world.params[k]===hostWorld.params[k]))throw Error('Imported attachment and shell world frames disagree; local loads retained, world mapping unavailable.');

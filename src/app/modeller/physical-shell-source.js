@@ -13,6 +13,14 @@ export function analysisOwnership(model,values,hostIds,tubeIds,host,tube){
   return {assignments,warnings,materialBasis:'Explicit analysis elastic constants remain authoritative; source material labels are not database-qualified.'};
 }
 
+/** Canonical IDs identify analytical operands; exported IDs identify actual positioned solids. */
+export function physicalShellBodyIds(weld,trim,hostWorld,attachmentWorld,worldFrame,frameWarning){
+  if(!weld||!trim||frameWarning)return null;
+  if(!worldFrame)return {host:weld.inputs[1],attachment:trim.id};
+  // A stale opened host, or a different wrapper, is not the physical body of this plan.
+  if(!hostWorld||!attachmentWorld||hostWorld.inputs[0]!==weld.inputs[1]||attachmentWorld.inputs[0]!==trim.id)return null;
+  return {host:hostWorld.id,attachment:attachmentWorld.id};
+}
 export function physicalShellPlans(model,values){
   const byId=new Map(model.features.map(f=>[f.id,f]));
   const loads=new Map(localLoadPlan(model,values).map(l=>[l.id,l]));
@@ -22,6 +30,6 @@ export function physicalShellPlans(model,values){
     try{worldFrame=importedWorldTransform(model.features,trim);}catch(error){frameWarning=error.message;}
     const hostWorld=trim&&importedHostWorld(model.features,trim.inputs[1]);
     const attachmentWorld=trim&&importedAttachmentWorld(model.features,trim,importedNozzleLinks(model.features).find(l=>l.trim.id===trim.id));
-    return {id:f.id,sourceRevision:model.revision,worldFrame,frameWarning,load:loads.get(f.inputs[0]),settings:values.get(f.id),host:values.get(trim?.inputs[1]),tube:values.get(placed?.inputs[0]),placement:placed?.params,intent:w?.params.intent,sourceIds:{host:w?.inputs[1],nativeHost:trim?.inputs[1],attachment:trim?.id,tube:placed?.inputs[0],weld:w?.id,load:lc?.id},engineering:analysisOwnership(model,values,[w?.inputs[1],trim?.inputs[1],hostWorld?.id],[trim?.id,placed?.inputs[0],attachmentWorld?.id],values.get(trim?.inputs[1]),values.get(placed?.inputs[0]))};
+    return {id:f.id,sourceRevision:model.revision,worldFrame,frameWarning,physicalBodyIds:physicalShellBodyIds(w,trim,hostWorld,attachmentWorld,worldFrame,frameWarning),load:loads.get(f.inputs[0]),settings:values.get(f.id),host:values.get(trim?.inputs[1]),tube:values.get(placed?.inputs[0]),placement:placed?.params,intent:w?.params.intent,sourceIds:{host:w?.inputs[1],nativeHost:trim?.inputs[1],attachment:trim?.id,tube:placed?.inputs[0],weld:w?.id,load:lc?.id},engineering:analysisOwnership(model,values,[w?.inputs[1],trim?.inputs[1],hostWorld?.id],[trim?.id,placed?.inputs[0],attachmentWorld?.id],values.get(trim?.inputs[1]),values.get(placed?.inputs[0]))};
   });
 }

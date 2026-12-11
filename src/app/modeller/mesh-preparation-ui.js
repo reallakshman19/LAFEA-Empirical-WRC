@@ -1,5 +1,5 @@
 import {shellMesherJobPacket} from './native-shell-mesher-job.js';
-import {preparationRequest,preparationMatches,preparationPacket} from './mesh-preparation.js';
+import {preparationRequest,preparationMatches,preparationPacket,shellMatchesSelectedBodies} from './mesh-preparation.js';
 import {buildPhysicalShell} from './physical-shell-plan.js';
 /** Capture immutable source document; edits never silently export stale geometry. */
 export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot}){
@@ -50,8 +50,9 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       }
       const snapshot=getSnapshot(source),shellMeshes=[],warnings=[];
       if(request.includeShell){
+        const selected=new Set(request.bodyIds);
         for(const plan of snapshot.physicalShellInputs){
-          if(!request.bodyIds.includes(plan.sourceIds.host)||!request.bodyIds.includes(plan.sourceIds.attachment))continue;
+          if(!shellMatchesSelectedBodies(plan,selected,request.revision)){if(plan.physicalBodyIds===null)warnings.push(plan.id+': selected native physical body identity is unresolved; standalone preparation remains available where supported.');continue;}
           try{shellMeshes.push(buildPhysicalShell(plan));}catch(error){warnings.push(plan.id+': '+error.message);}
         }
         if(!shellMeshes.length)warnings.push('No supported configured shell preparation for the selected bodies.');
