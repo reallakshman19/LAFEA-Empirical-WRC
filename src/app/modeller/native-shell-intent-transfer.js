@@ -1,3 +1,4 @@
+import {selectInnerPressureRegion} from './region-intent-selection.js';
 /** Transfer only explicit engineering definitions to the existing native shell analysis editor.
  * A physical-region pressure is not a uniform pressure or automatic end thrust. */
 export function linkedShellMaterial(snapshot,bodyId,review){
@@ -11,10 +12,9 @@ export function linkedShellMaterial(snapshot,bodyId,review){
 export function linkedShellPressure(snapshot,bodyId,regionId,observation){
   const review=observation?.review;
   if(!review?.currentSource||review.currentRevision!==snapshot.revision||!review.results.some(r=>r.id===bodyId&&r.bound&&r.state==='audited'))throw Error('Current audited shell source required');
-  const ownership=(snapshot.regionOwnership??[]).find(r=>r.id===regionId&&r.target===bodyId&&r.role==='inner'&&r.state==='mapped');
-  const region=observation.regions?.find(r=>r.id===regionId&&r.role==='inner'&&r.facetIds?.length);
+  selectInnerPressureRegion(snapshot,bodyId,regionId,observation);
   const found=(snapshot.solverIntents??[]).filter(i=>i.regionId===regionId&&i.kind==='pressure-intent');
-  if(!ownership||!region||found.length!==1||found[0].mapping!=='mapped')throw Error('Choose one current inner pressure intent and corroborated shell region');
+  if(found.length!==1||found[0].mapping!=='mapped')throw Error('Choose one current inner pressure intent and corroborated shell region');
   const p=found[0];
   if(!Number.isFinite(p.pressureMPa)||p.pressureMPa<0||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Invalid pressure or thrust basis');
   return {zone:{regionId,pressure:p.pressureMPa,sense:'ALONG_ELEMENT_NORMAL',wallSide:'inner'},intentId:p.id,thrustBasis:p.thrustBasis};
@@ -48,7 +48,7 @@ export function linkedShellSupport(snapshot,bodyId,loopId,review){
  const regions=(result.audit?.termination?.regionCandidates??[]).filter(r=>r.loopId===loopId&&r.state==='corroborated'&&['start','end'].includes(r.role));
  const candidates=regions.filter(r=>(snapshot.regionOwnership??[]).some(o=>o.id===r.id&&o.target===bodyId&&o.role===r.role&&o.state==='mapped'));
  const intents=(snapshot.solverIntents??[]).filter(i=>i.kind==='support-intent'&&i.frame==='global'&&i.mapping==='mapped'&&candidates.some(r=>r.id===i.regionId));
- if(candidates.length!==1||intents.length!==1)throw Error('Select a uniquely corroborated end loop with one mapped global support');
+ if(candidates.length!==1||intents.length!==1||(result.audit?.termination?.regionCandidates??[]).filter(r=>r.id===candidates[0].id&&r.state==='corroborated'&&['start','end'].includes(r.role)).length!==1)throw Error('Select a uniquely corroborated end loop with one mapped global support');
  const i=intents[0];if(!Array.isArray(i.fixed)||new Set(i.fixed).size!==i.fixed.length||i.fixed.some(a=>!['x','y','z'].includes(a)))throw Error('Invalid support translation axes');
  return {condition:i.fixed.length?'translations':'free',fixedTranslations:[...i.fixed],intentId:i.id,regionId:i.regionId};
 }

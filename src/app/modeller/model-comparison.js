@@ -8,9 +8,10 @@ export function compareModels(current,saved){
 export function mountModelComparison(host,getDocument){
   const details=document.createElement('details'),heading=document.createElement('summary'),file=document.createElement('input'),output=document.createElement('pre');
   heading.textContent='Compare saved model';file.type='file';file.accept='.json,application/json';file.setAttribute('aria-label','Compare with saved model');output.setAttribute('role','status');details.append(heading,file,output);host.append(details);
-  let generation=0;
+  let generation=0,lastCompared=null;
   file.onchange=async()=>{const selected=file.files[0];if(!selected)return;
-    const source=getDocument(),token=++generation;
-    try{const saved=JSON.parse(await selected.text());if(token!==generation)return;if(saved.schema!=='local-stress/1')throw Error('Select a saved local stress model');const diff=compareModels(source,saved),prior=new Set(saved.features.map(f=>f.id)),now=new Set(source.features.map(f=>f.id)),a=source.features.filter(f=>prior.has(f.id)).map(f=>f.id),b=saved.features.filter(f=>now.has(f.id)).map(f=>f.id);diff.reordered=a.filter((id,i)=>id!==b[i]);output.textContent='Current revision '+source.revision+' vs saved revision '+saved.revision+'\n'+Object.entries(diff).map(([k,ids])=>k+' ('+ids.length+'): '+ids.join(', ')).join('\n')+(source!==getDocument()?'\nCurrent model changed during comparison; reopen to refresh.':'');}catch(error){if(token===generation)output.textContent=error.message;}finally{if(token===generation)file.value='';}
+    const source=getDocument(),token=++generation;lastCompared=null;
+    try{const saved=JSON.parse(await selected.text());if(token!==generation)return;if(saved.schema!=='local-stress/1')throw Error('Select a saved local stress model');const diff=compareModels(source,saved),prior=new Set(saved.features.map(f=>f.id)),now=new Set(source.features.map(f=>f.id)),a=source.features.filter(f=>prior.has(f.id)).map(f=>f.id),b=saved.features.filter(f=>now.has(f.id)).map(f=>f.id);diff.reordered=a.filter((id,i)=>id!==b[i]);lastCompared=source;output.textContent='Current revision '+source.revision+' vs saved revision '+saved.revision+'\n'+Object.entries(diff).map(([k,ids])=>k+' ('+ids.length+'): '+ids.join(', ')).join('\n')+(source!==getDocument()?'\nCurrent model changed during comparison; reopen to refresh.':'');}catch(error){if(token===generation)output.textContent=error.message;}finally{if(token===generation)file.value='';}
   };
+  return {refresh(){if(lastCompared&&lastCompared!==getDocument()&&!output.textContent.includes('Current model changed'))output.textContent+='\nCurrent model changed; select saved model again to refresh.';}};
 }

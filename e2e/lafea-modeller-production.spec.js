@@ -46,6 +46,6 @@ test('native retry preserves the model and measures worker time',async({page})=>
 
 test('current WRC CSV and saved model comparison use real downloads',async({page})=>{
   test.setTimeout(120000);await sample(page);
-  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\\d+\\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
+  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\d+\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
   const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });

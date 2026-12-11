@@ -376,7 +376,7 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  renderFeatureTree();clashInspector?.refresh();select(selection);renderConnections();parameterManager.refresh();
+  renderFeatureTree();clashInspector?.refresh();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
   if(changedGeometry)requestKernel();
 }
 const designerTools=q('#feature-relations').parentElement;
@@ -385,7 +385,7 @@ const xrayLabel=document.createElement('label'),xrayInput=document.createElement
 const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];if(!ids.includes(selection)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==selection));viewport.setHidden(hiddenBodies);renderFeatureTree();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();}],['Zoom to selected',()=>{if(!selection||hiddenBodies.has(selection)||!viewport?.drawnIds().includes(selection)){status.textContent='Select a visible body';return;}viewport.fit([selection]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}featureCount.after(viewActions);
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
 mountEngineeringTemplate(designerTools,{create:model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering template created');viewport?.fit();fitPending=true;}});
-mountModelComparison(designerTools,()=>history.current());
+const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.parentElement.insertBefore(resultsExport,summary);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});

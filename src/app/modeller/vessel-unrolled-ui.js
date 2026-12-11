@@ -35,7 +35,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(showMap.checked&&!mapped?.map)append('No current estimated stress map; assign and calculate compatible WRC screens.');
     if(mapped?.map)append('Revision '+doc.revision+': estimated field from current nominal WRC inputs, not a native geometry or combined stress analysis. Check exact geometry status separately.');
   }
-  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();if(state?.doc!==next.doc||state?.links[0]?.host.id!==next.links[0]?.host.id){probePosition=null;copyMode.checked=false;}state=next;if(!drag)render();}
+  function refresh(next){if(drag&&drag.doc!==next.doc)cancel();if(state?.doc!==next.doc||state?.links[0]?.host.id!==next.links[0]?.host.id||state?.active!==next.active){probePosition=null;copyMode.checked=false;}state=next;if(!drag)render();}
   function point(event,matrix,L){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);return toModel(L,p.x,p.y);}
   function cancel(){if(!drag)return;const id=drag.pointer;drag=null;if(slot.hasPointerCapture(id))slot.releasePointerCapture(id);render();}
   slot.addEventListener('pointerdown',event=>{

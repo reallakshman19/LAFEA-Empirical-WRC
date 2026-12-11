@@ -6,6 +6,8 @@ import {shellPressureRegionFacets} from '../src/app/modeller/mesh-spatial-corres
 import {inspectShellAssembly,buildNativeShellAssembly} from '../src/app/modeller/native-shell-assembly.js';
 import {solveOffsetShellCases} from '../src/app/modeller/physical-shell-solve.js';
 import {copiedMaterial} from '../src/app/modeller/material-source.js';
+import {linkedShellPressure,adoptLinkedPressure,linkedShellSupport,linkedShellMaterial} from '../src/app/modeller/native-shell-intent-transfer.js';
+import {copiedSupport} from '../src/app/modeller/support-source.js';
 const close=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(b)),a+' vs '+b);
 const same=(a,b,t)=>a.forEach((x,i)=>close(x,b[i],t));
 const pts=[[0,0,0],[5,0,0],[5,5,0],[0,5,0]],mk=(bodyId,positions,dir)=>({bodyId,nodes:positions.map((position,i)=>({id:i+1,position,director:dir}))});
@@ -100,3 +102,36 @@ const stiffPrepared=buildNativeShellAssembly(stiff,current,tol,obs),stiffSolved=
 assert.ok(stiffPrepared.evidence.every(e=>e.linkedMaterialSource?.state==='copied-current-source'));
 for(const [i,r] of stiffSolved.entries()){close(r.strainEnergy,translatedSolved[i].strainEnergy/2,1e-5);close(r.maximum.vonMises,translatedSolved[i].maximum.vonMises,1e-5);same(r.appliedForce,translatedSolved[i].appliedForce);assert.ok(Math.hypot(...r.forceResidual)<.5);}
 console.log('R7: homogeneous doubled E halves strain energy under same loads; peak stress unchanged, 2 cases');
+
+ // Actual production association and coupled solve on idealized annular plate and tube.
+ // Analytic tessellation, not a Gmsh or exact CAD benchmark.
+ const wallSurface=b=>{
+  const vertices=[],triangles=[];
+  for(const side of ['inner','outer']){
+   const start=vertices.length/3;
+   for(const [id,...p] of b.nodes){const q=b.nodeProperties.find(q=>q.nodeId===id);vertices.push(...p.map((x,i)=>x+q[side+'OffsetMm']*q.director[i]));}
+   triangles.push(...b.triangles.flatMap(t=>t.map(id=>start+id-1)));
+  }
+  return {vertices,triangles};
+ };
+ const hostSurface=wallSurface(host),outerStart=hostSurface.triangles.length/3;
+ for(let i=0;i<n;i++){const a=n+i,b=n+(i+1)%n,c=b+2*n,d=a+2*n;hostSurface.triangles.push(a,b,c,a,c,d);}
+ const regionOwnership=[{id:'plate-inner',target:'host',role:'inner',state:'mapped',displayFaces:[{triangleStart:0,triangleCount:host.triangles.length}]},{id:'plate-end',target:'host',role:'end',state:'mapped',displayFaces:[{triangleStart:outerStart,triangleCount:2*n}]}];
+ const physicalCurrent={...current,bodies:current.bodies.map(b=>({...b,surface:b.id==='host'?hostSurface:wallSurface(tube)})),regions:regionOwnership};
+ const physicalTol={...tol,spatialToleranceMm:1e-6};
+ const linkedWorkspace=JSON.parse(JSON.stringify(translationWorkspace)),physicalObs=inspectShellAssembly(linkedWorkspace,physicalCurrent,physicalTol),hostObs=physicalObs.find(b=>b.bodyId==='host');
+ assert.ok(physicalObs.every(o=>o.review.results[0].bound));
+ assert.equal(hostObs.regions.find(r=>r.id==='plate-inner').facetIds.length,host.triangles.length);
+ const snapshot={revision:current.revision,regionOwnership,solverIntents:[{id:'plate-pressure',regionId:'plate-inner',kind:'pressure-intent',pressureMPa:.2,thrustBasis:'excluded',mapping:'mapped'},{id:'plate-support',regionId:'plate-end',kind:'support-intent',frame:'global',fixed:['x','y','z'],mapping:'mapped'}],assignments:[{target:'host',materialId:'linked-steel',thicknessMm:1,properties:{grade:'Analytic steel',source:'Explicit benchmark',elasticModulus:200000,poissonRatio:.3}}]};
+ const h=linkedWorkspace.bodies.find(b=>b.bundle.bodyId==='host'),support=linkedShellSupport(snapshot,'host',ho,hostObs.review),material=linkedShellMaterial(snapshot,'host',hostObs.review),transfer=linkedShellPressure(snapshot,'host','plate-inner',hostObs);
+ const boundary=h.intent.boundaries.find(a=>a.loopId===ho);
+ Object.assign(boundary,{condition:support.condition,fixedTranslations:support.fixedTranslations,modellerSupport:copiedSupport(support,h.bundle,ho)});
+ Object.assign(h.intent,material,{modellerMaterial:copiedMaterial(material,h.bundle)});
+ const load=linkedWorkspace.cases[0].bodies.find(b=>b.bodyId==='host');load.pressureZones=adoptLinkedPressure({},transfer,current.revision,current.sourceBinding);
+ const linkedPrepared=buildNativeShellAssembly(linkedWorkspace,physicalCurrent,physicalTol,physicalObs),linkedSolved=solveOffsetShellCases(linkedPrepared.model,linkedPrepared.pairs,linkedPrepared.fixedIds,linkedPrepared.tolerance);
+ const evidence=linkedPrepared.evidence.find(e=>e.bodyId==='host'&&e.caseId==='LC1');
+ assert.equal(evidence.linkedPressureSources[0].state,'copied-current-source');assert.equal(evidence.linkedMaterialSource.state,'copied-current-source');assert.equal(evidence.linkedSupportSources[0].state,'copied-current-source');
+ assert.equal(evidence.wallPressureEvidence.length,host.triangles.length);assert.equal(evidence.thrusts.length,0);
+ for(const [i,r] of linkedSolved.entries()){same(r.appliedForce,translatedSolved[i].appliedForce);assert.ok(Math.hypot(...r.forceResidual)<.5);assert.ok(Math.hypot(...r.momentResidual)<1);close(r.strainEnergy,r.externalWork,1e-5);}
+ assert.equal(linkedSolved[0].pressureApplied,true);
+ console.log('R9: 2 actual coupled solves with mapped physical pressure, source material and support; signed equilibrium verified');
