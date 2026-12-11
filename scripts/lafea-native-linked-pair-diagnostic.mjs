@@ -21,7 +21,8 @@ for(const row of rows){
   const tolerances={areaRelativeTolerance:.03,referenceRelativeTolerance:.0001,spatialToleranceMm:.5};
   const workspace={schema:'native-shell-assembly-workspace/1',bodies:batch.bundles.map(bundle=>({bundle,intent:{boundaries:[]}})),joints:[],cases:[],tolerances};
   const observed=inspectShellAssembly(workspace,current,tolerances),candidates=nativeReturnedJointCandidates(workspace,observed,.03);
-  assert.equal(candidates.length,1);const c=candidates[0];assert.equal(c.hostTraceKind,'boundary');
+   report.sourceAudit=observed.map(o=>({bodyId:o.bodyId,sourceBound:o.review.results[0].sourceBound,bound:o.review.results[0].bound,correspondence:o.review.results[0].correspondence,warnings:o.review.warnings,loops:o.loops.map(l=>({id:l.id,nodes:l.nodeIds.length})),regions:o.regions.map(r=>({id:r.id,facets:r.facetIds.length})),nativeTraces:workspace.bodies.find(e=>e.bundle.bodyId===o.bodyId).bundle.nativeJointTraces?.map(t=>({jointId:t.jointId,state:t.state,traceTopology:t.traceTopology,nodes:t.nodeIds?.length}))}));
+  assert.equal(candidates.length,1,'Inspect sourceAudit: physical wall witness and native station cycle must both agree');const c=candidates[0];assert.equal(c.hostTraceKind,'boundary');
   const host=observed.find(b=>b.bodyId===c.aBody),attachment=observed.find(b=>b.bodyId===c.bBody);
   assert.ok(observed.every(b=>b.review.results[0].correspondence.state==='corroborated'));
   const remote=attachment.loops.find(l=>l.id!==c.bLoop);assert.ok(remote);assert.equal(attachment.loops.length,2);

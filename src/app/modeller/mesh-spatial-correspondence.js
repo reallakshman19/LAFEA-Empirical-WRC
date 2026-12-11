@@ -88,16 +88,17 @@ export function compareShellWallWitness(bundle,body,tol){
  const cad=cadTriangles(body?.surface);
  if(!cad.length)return {state:'unavailable',reason:'Current native wall tessellation unavailable'};
  const tree=index(cad),nodes=new Map(bundle.nodes.map(([id,...p])=>[id,p]));
- let outer=0,inner=0;
+ let outer=0,inner=0,outerWitness=null,innerWitness=null;
  for(const r of bundle.nodeProperties){
   const p=nodes.get(r.nodeId);
   for(const [side,offset] of [['outer',r.outerOffsetMm],['inner',r.innerOffsetMm]]){
    const q=p.map((x,i)=>x+offset*r.director[i]),d=nearest(q,tree);
-   if(side==='outer')outer=Math.max(outer,d);else inner=Math.max(inner,d);
+   if(side==='outer'&&(!outerWitness||d>outer)){outer=d;outerWitness={nodeId:r.nodeId,point:q,distanceMm:Math.sqrt(d)};}
+   if(side==='inner'&&(!innerWitness||d>inner)){inner=d;innerWitness={nodeId:r.nodeId,point:q,distanceMm:Math.sqrt(d)};}
   }
  }
  const outerDistanceMm=Math.sqrt(outer),innerDistanceMm=Math.sqrt(inner);
- return {state:Math.max(outerDistanceMm,innerDistanceMm)<=tol?'corroborated':'mismatch',outerDistanceMm,innerDistanceMm,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
+ return {state:Math.max(outerDistanceMm,innerDistanceMm)<=tol?'corroborated':'mismatch',outerDistanceMm,innerDistanceMm,outerWitness,innerWitness,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
  limitation:'One-way reconstructed wall witness; does not verify exact trim coverage, shell coupling or cut-edge termination'};
 }
 

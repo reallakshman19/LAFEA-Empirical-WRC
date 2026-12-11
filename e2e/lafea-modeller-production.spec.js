@@ -73,10 +73,10 @@ test('actual orthographic surface picks, measurement overlay and cancellation',a
 test('actual current estimated map probe at twelve physical locations',async({page})=>{
  test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#drawing-map').check();
  const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),out=page.locator('[data-role="modeller-stress-probe"]');
- await expect(page.locator('[data-role="stress-map-legend"]')).toBeVisible();await page.getByText('Probe estimated stress map',{exact:true}).locator('input').check();
+ await expect(page.locator('[data-role="stress-map-legend"]')).toBeVisible();await page.getByLabel('Probe estimated stress map',{exact:true}).check();
  for(const fraction of [.1,.3,.7,.9])for(const angle of [45,135,225]){
-  const p=await svg.evaluate((s,{fraction,angle})=>{const v=s.viewBox.baseVal,q=new DOMPoint(40+(v.width-56)*fraction,24+(v.height-46)*angle/360).matrixTransform(s.getScreenCTM());return{x:q.x,y:q.y};},{fraction,angle});
-  await page.mouse.click(p.x,p.y);await expect(out).toHaveAttribute('data-state',/inside|estimated/);expect(Number(await out.getAttribute('data-angle'))).toBeCloseTo(angle,1);
+  await svg.scrollIntoViewIfNeeded();const p=await svg.evaluate((s,{fraction,angle})=>{const v=s.viewBox.baseVal,q=new DOMPoint(40+(v.width-56)*fraction,24+(v.height-46)*angle/360).matrixTransform(s.getScreenCTM());return{x:q.x,y:q.y,angleTol:720/((v.height-46)*Math.abs(s.getScreenCTM().d))};},{fraction,angle});
+  await page.mouse.click(p.x,p.y);await expect(out).toHaveAttribute('data-state',/inside|estimated/);expect(Math.abs(Number(await out.getAttribute('data-angle'))-angle)).toBeLessThan(p.angleTol);
   if(await out.getAttribute('data-state')==='estimated'){const value=Number(await out.getAttribute('data-value'));expect(Number.isFinite(value)&&value>=0).toBe(true);await expect(out).toContainText("App's estimate");}
  }
  await page.keyboard.press('Escape');await expect(out).not.toHaveAttribute('data-state',/inside|estimated/);

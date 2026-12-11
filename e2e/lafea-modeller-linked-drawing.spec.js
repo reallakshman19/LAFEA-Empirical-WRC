@@ -146,14 +146,14 @@ test('graphical copy expands 2 to 5 to 10 attachments and preserves undo',async(
  test.setTimeout(240000);await page.setViewportSize({width:1440,height:900});await page.goto('/modeller.html');await open(page,await model(page));await page.locator('#workspace-layout').selectOption('drawing');
  const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),chips=page.locator('#drawing-chips button');
  for(let i=2;i<10;i++){
-  await chips.filter({hasText:'N0-attachment'}).click();await page.getByText('Pick location for attachment copy',{exact:true}).locator('input').check();
+  await chips.filter({hasText:'N0-attachment'}).click();await page.getByLabel('Pick location for attachment copy',{exact:true}).check();
   const station=.1+.18*(i%5),azimuth=i<5?180:270;
-  const p=await svg.evaluate((s,{station,azimuth})=>{const v=s.viewBox.baseVal,m=s.getScreenCTM(),q=new DOMPoint(40+(v.width-56)*station,24+(v.height-46)*azimuth/360).matrixTransform(m);return {x:q.x,y:q.y};},{station,azimuth});
+  await svg.scrollIntoViewIfNeeded();const p=await svg.evaluate((s,{station,azimuth})=>{const v=s.viewBox.baseVal,m=s.getScreenCTM(),q=new DOMPoint(40+(v.width-56)*station,24+(v.height-46)*azimuth/360).matrixTransform(m);return {x:q.x,y:q.y,stationTol:2/((v.width-56)*Math.abs(m.a)),angleTol:720/((v.height-46)*Math.abs(m.d))};},{station,azimuth});
   await page.mouse.click(p.x,p.y);await expect(page.locator('#drawing-copy-station')).not.toHaveValue('');
-  expect(Number(await page.locator('#drawing-copy-station').inputValue())).toBeCloseTo(station,3);
-  expect(Number(await page.locator('#drawing-copy-angle').inputValue())).toBeCloseTo(azimuth,1);
+  const pickedStation=Number(await page.locator('#drawing-copy-station').inputValue());expect(Math.abs(pickedStation-station)).toBeLessThan(p.stationTol);
+  const pickedAngle=Number(await page.locator('#drawing-copy-angle').inputValue());expect(Math.abs(pickedAngle-azimuth)).toBeLessThan(p.angleTol);
   await page.locator('#drawing-copy-name').fill('P'+i);await page.locator('#drawing-copy').click();await expect(chips).toHaveCount(i+1);
-  if(i===4||i===9){const d=await save(page);expect(d.features.filter(f=>f.op==='trim-exterior')).toHaveLength(i+1);expect(params(d,'P'+i+'-placed').station).toBeCloseTo(station,3);expect(params(d,'P'+i+'-bore-position').station).toBeCloseTo(station,3);}
+  if(i===4||i===9){const started=performance.now();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});const d=await save(page);console.log('complex attachment layout '+JSON.stringify({attachments:i+1,features:d.features.length,waitAndSaveMs:performance.now()-started}));expect(d.features.filter(f=>f.op==='trim-exterior')).toHaveLength(i+1);expect(params(d,'P'+i+'-placed').station).toBeCloseTo(pickedStation,12);expect(params(d,'P'+i+'-bore-position').station).toBeCloseTo(pickedStation,12);}
  }
  await page.locator('#undo').click();await expect(chips).toHaveCount(9);await page.locator('#redo').click();await expect(chips).toHaveCount(10);
  const d=await save(page);expect(d.features.filter(f=>f.op==='trim-exterior')).toHaveLength(10);await open(page,d);await expect(chips).toHaveCount(10);

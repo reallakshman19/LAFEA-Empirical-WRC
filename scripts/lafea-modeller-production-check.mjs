@@ -70,3 +70,12 @@ const included=adoptLinkedPressure({}, {...linkedShellPressure(snapshot4,'b','r'
 
 assert.throws(()=>linkedShellMaterial({...snapshot4,sourceBinding:'foreign'},'b',review4),/different source/);
 assert.throws(()=>linkedShellPressure({...snapshot4,sourceBinding:'foreign'},'b','r',observation4),/different source/);
+
+// Shared physical coordinate contract: no silent projection of drawing padding onto a physical end.
+const {shellLocation,physicalPlotLocation}=await import('../src/app/modeller/physical-shell-location.js');
+const physicalLayout={ok:true,lengthOk:true,x0:40,y0:24,plotW:400,plotH:180,s:.5,sy:.5};
+assert.deepEqual(shellLocation(800,360,800),{x:800,angle:0,station:1});
+assert.deepEqual(physicalPlotLocation(physicalLayout,240,114,800),{x:400,angle:180,station:.5});
+assert.throws(()=>physicalPlotLocation(physicalLayout,440,114,700),/actual host length/);
+assert.throws(()=>shellLocation(-1,0,800),/actual host length/);
+assert.throws(()=>physicalPlotLocation({...physicalLayout,lengthOk:false},240,114,800),/unavailable/);
