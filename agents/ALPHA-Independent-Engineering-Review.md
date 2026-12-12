@@ -2,7 +2,7 @@
 
 ## Assignment and authority
 
-Act as an independent reviewer of the draft headed by `wp/alpha-guided-workflow`. Identify release-blocking engineering defects, reproduce them, and propose corrections. This is an audit, not authorization to modify the reviewed branch, approve, merge, deploy, or edit GitHub checks. Use a scratch worktree or local test files. Put findings before summaries. A green build or a screenshot alone is not evidence of numerical or data fidelity.
+Act as an independent reviewer of [draft PR #69](https://github.com/reallakshman19/LAFEA-Empirical-WRC/pull/69), headed by `wp/alpha-guided-workflow`. Identify release-blocking engineering defects, reproduce them, and propose corrections. This is an audit, not authorization to modify the reviewed branch, approve, merge, deploy, or edit GitHub checks. Use a scratch worktree or local test files. Put findings before summaries. A green build or a screenshot alone is not evidence of numerical or data fidelity.
 
 ## Pin the review before running tests
 
