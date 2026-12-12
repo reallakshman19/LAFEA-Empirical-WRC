@@ -381,7 +381,12 @@ test('sample solid trunnion puts the calculator FE field on the 3D shell',async(
  await expect(canvas.locator('[data-stress-point="Cl"]')).toBeVisible();
  await expect(page.getByText('Peak shell element: 38.29 MPa.',{exact:false})).toBeVisible();
  if(out)await page.screenshot({path:join(out,'screenshot-case-FE-inside.png')});
- console.log(JSON.stringify({sample:'solid trunnion',triangles:Number(await canvas.getAttribute('data-stress-triangles')),feAtCu:29.82}));
+ const triangleCount=await canvas.getAttribute('data-stress-triangles');
+ await page.reload();
+ await expect(page.getByRole('combobox',{name:'Plot',exact:true})).toHaveValue('fe');
+ await expect(canvas).toHaveAttribute('data-stress-triangles',triangleCount);
+ await expect(page.getByText('Peak shell element: 42.00 MPa.',{exact:false})).toBeVisible();
+ console.log(JSON.stringify({sample:'solid trunnion',triangles:Number(triangleCount),feAtCu:29.82}));
 });
 
 test('calculator edits cannot be returned as though they matched the 3D model',async({page,context})=>{
@@ -432,5 +437,20 @@ test('View Result shows how to calculate after reopening an editable model',asyn
  await expect(viewer.getByRole('combobox',{name:'Result case',exact:true})).toHaveValue(id);
  await expect(launcher).toBeHidden();
  await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+ await expect(calc.getByText(/Result received:/)).toContainText(model?'62.70 MPa':'32.08 MPa');
+ await expect(page).toHaveTitle(/3D Model\/Mesh\/View Result • [0-9a-f]{8}/);
+ const closed=calc.waitForEvent('close');
+ await calc.getByRole('button',{name:'Return to modeller',exact:true}).click();
+ await closed;
+ await page.reload();
+ await expect(viewer.getByRole('combobox',{name:'Result case',exact:true})).toHaveValue(id);
+ await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
  if(output)await page.screenshot({path:join(output,'view-result-after-calculation.png')});
+ if(model){
+   await page.locator('#open').setInputFiles(model);
+   await expect(viewer.getByText('No calculated results yet')).toBeVisible();
+   await page.reload();
+   await page.getByRole('tab',{name:'View Result',exact:true}).click();
+   await expect(viewer.getByText('No calculated results yet')).toBeVisible();
+ }
 });

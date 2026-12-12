@@ -596,9 +596,17 @@ export function mountWrcCalculator(host) {
           if(link!==linkedModeller||link.basis!==transferBasis())return;
           const channel=new BroadcastChannel('lafea-wrc-return:'+link.id);
           button.disabled=true;
-          const finish=message=>{clearTimeout(timeout);channel.close();notice.textContent=' '+message;button.disabled=false;};
+          notice.textContent=' Waiting for the modeller to confirm receipt…';
+          const finish=(message,receipt)=>{
+            clearTimeout(timeout);channel.close();notice.textContent=' '+message;button.disabled=false;
+            if(!receipt?.accepted)return;
+            const back=document.createElement('button');
+            back.type='button';back.textContent='Return to modeller';back.title='Close this calculator tab and return to the model';
+            back.onclick=()=>{notice.textContent=' Switch to the browser tab titled “'+receipt.tabLabel+'”.';window.close();};
+            notice.append(' ',back);
+          };
           const timeout=setTimeout(()=>finish('Original model tab did not respond. Keep it open and retry.'),3500);
-          channel.onmessage=({data})=>{if(data?.kind==='receipt')finish(data.message);};
+          channel.onmessage=({data})=>{if(data?.kind==='receipt')finish(data.message,data);};
           const current=fe?.status==='done'&&fe.key===feKey()&&fe.result?.field&&fe.reference?.feLocation
             ?{locationId:fe.reference.feLocation.id,result:fe.result,referenceRows:fe.reference.rows??[]}:null;
           channel.postMessage({kind:'wrc-result',source:modellerSource,result,fe:current});

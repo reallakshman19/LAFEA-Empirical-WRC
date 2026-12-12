@@ -60,7 +60,11 @@ try {recoveryEnabled.checked=recoveryPreference(sessionStorage,recoveryEnabled.c
 let history = createHistory(initial,historyCapacity);
 function checkpoint(){
   if(!recoveryEnabled.checked||!recoveryReadable)return;
-  try {saveRecovery(sessionStorage,history.current());recoveryStatus.textContent='Tab recovery saved: revision '+history.current().revision;}
+  try {
+    const source=history.current();
+    if(recoveredResultSource!==source){sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;}
+    saveRecovery(sessionStorage,source);recoveryStatus.textContent='Tab recovery saved: revision '+source.revision;
+  }
   catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
 }
 let selection = null, selectedFace=null;
@@ -324,7 +328,32 @@ function markWrcGeometry(){
     if(bad.length){const note=document.createElement('strong');note.className='geometry-note';note.textContent=geometryFailedNote(bad);row.prepend(note);}
   }
 }
-let returnedWrc=new Map(), activeReturnChannel=null;
+const wrcRecoveryKey='lafea.local-stress.returned-wrc.v1';
+const modelTitle=document.title;
+const returnedWrc=new Map();
+let activeReturnChannel=null,restoredWrcCase=null,recoveredResultSource=null;
+const validWrcResult=result=>result?.ok&&Number.isFinite(result.governing?.stressIntensity)&&
+  Array.isArray(result.locations)&&result.locations.length>0&&result.locations.every(loc=>Array.isArray(loc.result?.rows));
+if(recoveryEnabled.checked&&recoveryReadable){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(wrcRecoveryKey));
+    if(saved?.model===JSON.stringify(initial)&&Array.isArray(saved.entries)){
+      for(const [id,result,fe] of saved.entries)if(validWrcResult(result))returnedWrc.set(id,{source:initial,result,fe});
+      restoredWrcCase=returnedWrc.has(saved.selected)?saved.selected:null;
+      if(restoredWrcCase)recoveredResultSource=initial;
+    }
+  }catch{/* Keep model recovery independent of result recovery. */}
+}
+function checkpointWrc(source,selected){
+  if(!recoveryEnabled.checked||!recoveryReadable)return false;
+  try{
+    if(JSON.stringify(loadRecovery(sessionStorage))!==JSON.stringify(source))return false;
+    const entries=[...returnedWrc].filter(([,entry])=>entry.source===source).map(([id,entry])=>[id,entry.result,entry.fe]);
+    sessionStorage.setItem(wrcRecoveryKey,JSON.stringify({model:JSON.stringify(source),entries,selected}));
+    recoveredResultSource=source;
+    return true;
+  }catch{return false;}
+}
 const sendCases=q('#wrc-send-cases');
 function openWrc(packet,source,plans){
   const id=globalThis.crypto.randomUUID();
@@ -334,11 +363,13 @@ function openWrc(packet,source,plans){
     if(!tab)throw Error('Allow pop-ups or use Export case JSON.');
     tab.opener=null;
     activeReturnChannel?.close();activeReturnChannel=channel;
+    const tabLabel=modelTitle+' • '+id.slice(0,8);
+    document.title=tabLabel;
     channel.onmessage=({data})=>{
       if(data?.kind!=='wrc-result')return;
       const plan=plans.find(p=>p.id===data.source?.screenId&&p.load===data.source?.loadId);
       const reply=message=>channel.postMessage({kind:'receipt',message});
-      if(!plan||data.source.sourceRevision!==source.revision||!data.result?.ok||!Number.isFinite(data.result.governing?.stressIntensity))return reply('Could not match the returned result to its model case.');
+      if(!plan||data.source.sourceRevision!==source.revision||!validWrcResult(data.result))return reply('Could not match the returned result to its model case.');
       if(history.current()!==source||failedUpstream(source.features,plan.id,failedGeometry).length)return reply('Model changed or geometry is unavailable. Resend from the model before using this result.');
       returnedWrc.set(plan.id,{source,result:data.result,fe:data.fe??null});
       const link=assemblyLinks(source.features).find(item=>item.trim.id===plan.attachment);
@@ -347,8 +378,12 @@ function openWrc(packet,source,plans){
       renderWrcScreens([...screenStore.plans.values()]);
       workspace.selectWorkflow('results');
       ensure3D();stressViewer.refresh(plan.id,true);
-      window.focus();
-      reply('Result sent. Switch to the 3D Model tab to view it.');
+      const displayed=screenStore.entries.get(plan.id);
+      if(!displayed)return reply('The modeller could not display this result. Resend from the current model.');
+      const recoverable=checkpointWrc(source,plan.id);
+      channel.postMessage({kind:'receipt',accepted:true,tabLabel,message:
+        'Result received: '+plan.id+' · '+data.result.governing.stressIntensity.toFixed(2)+' MPa.'+
+        (recoverable?'':' Keep the modeller open; this result is not recoverable after refresh.')});
     };
     return '';
   }catch(error){channel.close();try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;return error.message;}
@@ -683,8 +718,12 @@ for (const sample of MODELLER_SAMPLES) {
   });
   q('#sample-models').append(button);
 }
-q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
-recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
+q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
+recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
+if(restoredWrcCase&&screenStore.entries.has(restoredWrcCase)){
+  workspace.selectWorkflow('results');
+  ensure3D();stressViewer.refresh(restoredWrcCase,true);
+}
