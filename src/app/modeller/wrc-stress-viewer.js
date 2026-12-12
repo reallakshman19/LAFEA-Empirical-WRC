@@ -8,7 +8,7 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
  const status=make('p'),legend=make('div'),details=make('div'),fitButton=make('button','Zoom to stress plot');
  group.className='model-stress-controls';status.setAttribute('role','status');legend.className='model-stress-scale';
  fitButton.type='button';fitButton.onclick=fit;
- const label=(name,child)=>{const l=make('label',name+' ');l.append(child);return l;};
+ const label=(name,child)=>{const l=make('label',name+' ');child.setAttribute('aria-label',name);l.append(child);return l;};
  const fill=(select,values,wanted)=>{
    select.replaceChildren(...values.map(([value,text])=>new Option(text,value)));
    if(values.some(([value])=>value===wanted))select.value=wanted;
@@ -28,8 +28,8 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
  stale.append(staleTitle,staleCases);root.append(stale,empty,group);
  function refreshStale(cases){
    stale.hidden=!cases.length;
-   staleCases.replaceChildren(...cases.map(({id,name,revision,currentRevision,reason})=>{
-     const item=make('div'),message=make('p',name+': calculated for revision '+revision+'; model is now revision '+currentRevision+'. Old values are not plotted or exported.');
+   staleCases.replaceChildren(...cases.map(({id,name,revision,currentRevision,reason,note})=>{
+     const item=make('div'),message=make('p',name+': calculated for revision '+revision+'; model is now revision '+currentRevision+'. '+(note?note+' ':'')+'Old values are not plotted or exported.');
      const action=make('button','Recalculate in WRC'),feedback=make('p',reason);
      action.type='button';action.disabled=Boolean(reason);
      action.setAttribute('aria-label','Recalculate in WRC: '+id);feedback.setAttribute('role','status');
@@ -98,5 +98,5 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    locations(caseBox.value===current?site.value||undefined:undefined);
  }
  caseBox.onchange=()=>{mode.replaceChildren();locations();};site.onchange=()=>{mode.replaceChildren();draw();};surface.onchange=mode.onchange=draw;
- return {refresh};
+ return {refresh,selectedCase:()=>caseBox.value};
 }
