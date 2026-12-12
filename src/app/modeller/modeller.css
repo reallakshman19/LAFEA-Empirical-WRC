@@ -300,3 +300,9 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .attachment-editor-body label{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .attachment-editor-body input:not([type=checkbox]),.attachment-editor-body select{width:min(46%,220px)}
 .attachment-editor-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wrc-case-group{border-block-start:1px solid color-mix(in srgb,currentColor 22%,transparent);margin:.55rem 0;padding:.55rem 0}
+.wrc-case-group>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem;overflow-wrap:anywhere}
+.wrc-case-group .wrc-case-actions{border-radius:.35rem;padding:.35rem .4rem;gap:.35rem;align-items:center}
+.wrc-case-actions>strong{flex:1;max-width:100%;overflow-wrap:anywhere}
+.wrc-case-actions>span{font-size:.78rem}.wrc-case-actions details{width:100%;padding:0}
+.wrc-case-actions details button{margin:.3rem .3rem 0 0}

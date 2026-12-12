@@ -4,6 +4,7 @@ import { buildStressOverlay } from './wrc-result-overlay.js';
 export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCase,getHost,isVisible,show,fit}){
  const doc=root.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text??''});
  const group=make('div'),caseBox=make('select'),site=make('select'),surface=make('select'),mode=make('select');
+ const governing=make('p');
  const status=make('p'),legend=make('div'),details=make('div'),fitButton=make('button','Zoom to stress plot');
  group.className='model-stress-controls';status.setAttribute('role','status');legend.className='model-stress-scale';
  fitButton.type='button';fitButton.onclick=fit;
@@ -13,7 +14,7 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    if(values.some(([value])=>value===wanted))select.value=wanted;
  };
  fill(surface,[['u','Outside (u)'],['l','Inside (l)']], 'u');
- group.append(label('Result case',caseBox),label('Location',site),label('Shell surface',surface),label('Plot',mode),fitButton,status,legend,details);
+ group.append(governing,label('Result case',caseBox),label('Location',site),label('Shell surface',surface),label('Plot',mode),fitButton,status,legend,details);
  const empty=make('div'),emptyTitle=make('strong','No calculated results yet'),emptyStatus=make('p'),available=make('select'),start=make('button','Open WRC 537 calculator');
  const picker=label('Case to calculate',available);
  empty.className='model-stress-controls';emptyStatus.setAttribute('role','status');start.type='button';
@@ -27,8 +28,8 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
  stale.append(staleTitle,staleCases);root.append(stale,empty,group);
  function refreshStale(cases){
    stale.hidden=!cases.length;
-   staleCases.replaceChildren(...cases.map(({id,revision,currentRevision,reason})=>{
-     const item=make('div'),message=make('p',id+': calculated for revision '+revision+'; model is now revision '+currentRevision+'. Old values are not plotted or exported.');
+   staleCases.replaceChildren(...cases.map(({id,name,revision,currentRevision,reason})=>{
+     const item=make('div'),message=make('p',name+': calculated for revision '+revision+'; model is now revision '+currentRevision+'. Old values are not plotted or exported.');
      const action=make('button','Recalculate in WRC'),feedback=make('p',reason);
      action.type='button';action.disabled=Boolean(reason);
      action.setAttribute('aria-label','Recalculate in WRC: '+id);feedback.setAttribute('role','status');
@@ -39,6 +40,10 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
  function draw(){
    if(!isVisible()){show(null);return;}
    const entry=getEntries().find(e=>e.plan.id===caseBox.value);
+   const same=getEntries().filter(e=>e.plan.attachment===entry?.plan.attachment);
+   const highest=same.reduce((best,e)=>!best||e.result.governing.stressIntensity>best.result.governing.stressIntensity?e:best,null);
+   const incomplete=getCases().filter(p=>p.attachment===entry?.plan.attachment).length>same.length;
+   governing.textContent=highest&&same.length>1?'Highest of '+same.length+' current cases: '+(highest.plan.caseName||highest.plan.id)+' · '+highest.result.governing.stressIntensity.toFixed(3)+' MPa'+(incomplete?' (other cases not current).':'.'):'';
    const loc=entry?.result.locations.find(l=>l.id===site.value);
    const solved=loc?.id===entry?.fe?.locationId?entry?.fe:null;
    const wanted=mode.value;
@@ -73,21 +78,21 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    const entries=getEntries(),staleEntries=getStaleCases();
    refreshStale(staleEntries);
    const staleIds=new Set(staleEntries.map(e=>e.id));
-   const availableCases=getCases().filter(id=>!staleIds.has(id));
-   group.hidden=entries.length===0;empty.hidden=entries.length>0||(staleEntries.length>0&&!availableCases.length);
-   emptyTitle.textContent=staleEntries.length?'Other cases to calculate':'No calculated results yet';
-   if(!entries.length){
-     fill(available,availableCases.map(id=>[id,id]),available.value);
+   const currentIds=new Set(entries.map(e=>e.plan.id));
+   const availableCases=getCases().filter(({id})=>!staleIds.has(id)&&!currentIds.has(id));
+   group.hidden=entries.length===0;empty.hidden=(entries.length>0||staleEntries.length>0)&&!availableCases.length;
+   emptyTitle.textContent=entries.length||staleEntries.length?'Other cases to calculate':'No calculated results yet';
+   {
+     fill(available,availableCases.map(({id,name})=>[id,name]),available.value);
      picker.hidden=availableCases.length<2;
      start.hidden=availableCases.length===0;
      emptyStatus.textContent=availableCases.length
        ? 'Open the calculator for this model, then click Send result to model in the calculator.'
        : 'No WRC case is ready. In Model, check the attachment and its load inputs.';
-     show(null);
-     return;
    }
+   if(!entries.length){show(null);return;}
    const current=caseBox.value,selected=id??current;
-   fill(caseBox,entries.map(e=>[e.plan.id,e.plan.id]),selected);
+   fill(caseBox,entries.map(e=>[e.plan.id,e.plan.caseName||e.plan.id]),selected);
    const entry=entries.find(e=>e.plan.id===caseBox.value);
    if(preferFe&&entry?.fe){mode.replaceChildren();locations(entry.fe.locationId);return;}
    locations(caseBox.value===current?site.value||undefined:undefined);

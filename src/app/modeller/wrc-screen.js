@@ -99,6 +99,6 @@ export function wrcScreenPlan(document,values){
       buildWrcScreen(mapped.get(f.inputs[0]),host,placement?.params,source,weld?.params.intent,settings);
     const l=links.get(trim?.id);
     if(result.state==='ready'&&l?.padSection&&l.pad){result.input={...result.input,padOutsideDiameter:2*l.padSection.params.outerRadius,padThickness:l.pad.params.bandThickness};}
-    return {id:f.id,load:f.inputs[0],attachment:trim?.id,hostId,...result};
+    return {id:f.id,caseName:typeof f.params.caseName==='string'?f.params.caseName.trim():'',load:f.inputs[0],attachment:trim?.id,padId:l?.pad?.id,hostId,...result};
   });
 }

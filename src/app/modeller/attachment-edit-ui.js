@@ -10,19 +10,29 @@ export function mountAttachmentEditor(root,{getDocument,apply}){
  body.className='attachment-editor-body';actions.className='attachment-editor-actions';actions.append(save,close);
  form.append(title,description,body,status,actions);dialog.append(form);
  dialog.addEventListener('close',()=>{if(!dialog.open)dialog.remove();});
- let source=null,id=null,controls=null,caseCheck=null,busy=false;
+ let source=null,id=null,controls=null,caseCheck=null,caseName=null,options=null,busy=false;
  const dismiss=()=>{if(!busy)dialog.close();};
  close.onclick=dismiss;dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
- function open(target){
-  source=getDocument();id=target;const d=attachmentEditDescriptor(source,target);
+ function open(target,settings={}){
+  source=getDocument();id=target;options=settings;const d=attachmentEditDescriptor(source,target,settings);
   title.textContent='Edit attachment';description.textContent=target+' · '+d.intent+'. Apply updates the existing linked features as one edit.';
-  body.replaceChildren();status.textContent='';controls=new Map();caseCheck=doc.createElement('input');caseCheck.type='checkbox';
+  body.replaceChildren();status.textContent='';controls=new Map();caseCheck=doc.createElement('input');caseCheck.type='checkbox';caseName=null;
+  save.textContent=settings.mode?'Save load case':'Apply attachment changes';
+  if(settings.mode){
+   title.textContent={edit:'Edit load case',new:'New load case',duplicate:'Duplicate load case'}[settings.mode];
+   description.textContent='Attachment: '+target+'. Geometry and weld are unchanged.';
+   const label=make('label','Case name');caseName=doc.createElement('input');caseName.required=true;caseName.maxLength=60;
+   caseName.value=settings.mode==='edit'?(d.sourceScreen.params.caseName??d.sourceScreen.id):'';
+   label.append(caseName);body.append(label);
+  }else if(d.geometryOnly)description.textContent+=' Edit individual load cases in the WRC 537 handoff.';
   caseCheck.checked=d.hasCase;caseCheck.disabled=d.hasCase;
   const caseLabel=make('label',d.hasCase?'WRC case is linked':'Set up first WRC case');caseLabel.prepend(caseCheck);
   for(const {section,fields} of d.groups){
+   const caseSection=section==='load'||section==='screen';
+   if(settings.mode&&!caseSection||d.geometryOnly&&caseSection)continue;
    const group=make('fieldset'),legend=make('legend',{geometry:'Geometry',weld:'Weld intent',load:'Signed loads',screen:'Pressure and WRC assumptions'}[section]);
    group.append(legend);
-   if(section==='load')body.append(caseLabel);
+   if(section==='load'&&!settings.mode)body.append(caseLabel);
    if(section==='load')group.append(make('p','Use explicit signed values. Enter 0 for unused components or for offsets at the junction.'));
    if(section==='screen')group.append(make('p','Pressure thrust is not added automatically.'));
    const inputs=[];
@@ -34,7 +44,7 @@ export function mountAttachmentEditor(root,{getDocument,apply}){
     input.value=d[section][key]??'';input.required=!optional;
     labelNode.append(input);group.append(labelNode);inputs.push({key,input,options});
    }
-   const optionalGroup=section==='screen'||section==='load'&&!d.hasLoad;
+   const optionalGroup=!settings.mode&&(section==='screen'||section==='load'&&!d.hasLoad);
    if(optionalGroup){
     const toggle=()=>{group.hidden=!caseCheck.checked;group.disabled=!caseCheck.checked;};
     caseCheck.addEventListener('change',toggle);toggle();
@@ -48,7 +58,7 @@ export function mountAttachmentEditor(root,{getDocument,apply}){
   try{
    if(getDocument()!==source)throw Error('The model changed. Close and reopen the attachment editor.');
    const input=Object.fromEntries([...controls].map(([section,entries])=>[section,Object.fromEntries(entries.map(({key,input,options})=>[key,Array.isArray(options)||input.value===''?input.value:Number(input.value)]))]));
-   const planned=planAttachmentEdit(source,id,{...input,withCase:caseCheck.checked});
+   const planned=planAttachmentEdit(source,id,{...input,options,caseName:caseName?.value,withCase:caseCheck.checked});
    busy=true;save.disabled=close.disabled=true;body.inert=true;status.textContent='Checking the edited attachment…';
    await apply(source,id,planned);
    dialog.close();
