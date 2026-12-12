@@ -9,9 +9,11 @@ import {mountVesselDrawing} from './vessel-drawing.js';
 import {mountStressViewer} from './wrc-stress-viewer.js';
 import {mountWorkspace} from './workspace-view.js';
 import {mountAttachmentEditor} from './attachment-edit-ui.js';
-import {checkAttachmentNative} from './attachment-native-check.js';
+import {createAttachmentNativeCheck} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
+import {mountWrcComparison} from './wrc-case-comparison.js';
+import {mountWrcGuide} from './wrc-guide.js';
 import {wrcCaseBases,reconcileCaseVersions} from './wrc-case-identity.js';
 import {wrcApplicability,checkWrcLimits} from './wrc-applicability.js';
 import {renderWrcRoute,appendWrcLimitCheck} from './wrc-applicability-ui.js';
@@ -23,6 +25,7 @@ import {reportWrcRows} from './model-report.js';
 import {mountModelReport} from './model-report-ui.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
 import {mountGuidedModel} from './guided-model.js';
+import {makeGeometryTemplate,openGeometryTemplate} from './geometry-template.js';
 import {mountModelComparison} from './model-comparison.js';
 import {downloadResultsCsv} from './results-csv.js';
 import {mountPointMeasurement} from './measure-points.js';
@@ -40,6 +43,8 @@ import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
 import {mountCurvedProfileEditor} from './curved-profile-editor.js';
 import {featureIndex,filterFeatures,featureConnections,featurePage,branchRemoval} from './feature-navigation.js';
+import {renderRadialConnectionChecks} from './radial-connection-ui.js';
+import {currentSessionRegions} from './region-face-ownership.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {mountMaterialCopies,mountMaterialsTool} from './material-copy-ui.js';
@@ -156,6 +161,7 @@ const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
 let regionRequests=[],regionEvidence=null,clashInspector,geometryHealth;
 function renderConnections(){
+  renderRadialConnectionChecks(q('#radial-connection-checks'),history.current(),currentAnalytic,regionEvidence?.signature===kernelSignature?currentExact:null);
   const host=q('#connection-status');host.replaceChildren();
   for(const c of interfaceEvidence(history.current(),currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature))){
     const row=document.createElement('p');row.dataset.connection=c.id;row.dataset.wall=c.hostWall;
@@ -198,7 +204,8 @@ function renderBodies(){
   viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments,colours);measurement?.refresh();
   reflectSelection();showEdges();
 }
-const kernel=createKernelClient((result,timing)=>{
+function acceptKernelResult(result,timing,source='fresh-request'){
+  kernelStatus.dataset.source=source;
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
   currentExact=exact;
@@ -206,9 +213,10 @@ const kernel=createKernelClient((result,timing)=>{
   for(const [id,value] of exact)lastGood.bodies.set(id,value);
   kernelFailures=new Map(result.diagnostics.filter(([id])=>!exact.has(id)));failedGeometry=new Set(kernelFailures.keys());
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
-  markWrcGeometry();stressViewer.refresh();
+  markWrcGeometry();stressViewer.refresh();refreshWrcGuide();
   if(screenStore.failures.size&&recoveredResultSource===history.current())checkpointWrc(history.current(),stressViewer.selectedCase());
-  regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
+  const regions=currentSessionRegions(result.regions,exact);
+  regionEvidence={signature:kernelSignature,regions};renderRegions(regions);renderConnections();
   meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
   for (const [id,value] of exact) {
     const p=document.createElement('p');
@@ -223,17 +231,28 @@ const kernel=createKernelClient((result,timing)=>{
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused'+(Number.isFinite(timing?.roundTripMs)?' · worker round trip '+timing.roundTripMs.toFixed(1)+' ms':''),...result.diagnostics.map(([id,message])=>id+': '+message),...(staleBodies.size?['Faded orange: the last good shape of '+[...staleBodies.keys()].join(', ')+'; it was not rebuilt.']:[]),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
   finishProjectWrc(true);
-},message=>{clashInspector?.error(message);geometryHealth?.invalidate('Geometry check unavailable: '+message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';finishProjectWrc(false);});
-function requestKernel(preparation,clashes,health){
+}
+function rejectKernelResult(message){clashInspector?.error(message);geometryHealth?.invalidate('Geometry check unavailable: '+message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';finishProjectWrc(false);}
+let kernel=createKernelClient(acceptKernelResult,rejectKernelResult);
+const nativeWorkSignature=(solids,regions,settings)=>JSON.stringify([solids,regions,settings]);
+function requestKernel(preparation,clashes,health,promoted){
   if(!health)geometryHealth?.interrupted();
   if(!clashes)clashInspector?.invalidate();
   if(!preparation&&!health){meshPreparation.cancel();meshHandoff.cancel();}
-  kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
+  kernelSignature=nativeWorkSignature(plan,regionRequests,kernelSettings.map(input=>input.value));
+  delete kernelStatus.dataset.source;
   kernelVolumes.replaceChildren();failedGeometry=new Set();kernelFailures.clear();
   regionEvidence=null;renderRegions();renderConnections();
   const solids=plan;
   if(!solids.length){kernel.restart();meshPreparation.cancel('No native geometry available.');kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';finishProjectWrc(false);return;}
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();meshPreparation.cancel('Correct kernel settings before native export.');kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';finishProjectWrc(false);return;}
+  if(promoted?.signature===kernelSignature&&!promoted.receipt.data.diagnostics.length){
+    const next=attachmentNativeCheck.take(promoted.receipt,kernel);
+    if(next){
+      next.setHandlers(acceptKernelResult,rejectKernelResult);kernel=next;
+      acceptKernelResult(promoted.receipt.data,promoted.receipt.timing,'validated-edit');return;
+    }
+  }
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
   kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{}),...(health?{health}:{})});
@@ -362,9 +381,13 @@ const wrcRecoveryKey='lafea.local-stress.returned-wrc.v1';
 const modelTitle=document.title;
 const returnedWrc=new Map(),latestLaunch=new Map(),returnChannels=new Map();
 let caseVersions=new Map(),modelEpoch=0,openingProject=null,openRequest=0;
+let wrcGuide=null,wrcComparison=null,guidedCase=null,guidedTransfer=null;
 function releaseReturn(id){const item=returnChannels.get(id);if(item){clearTimeout(item.timer);item.channel.close();returnChannels.delete(id);}}
+const attachmentNativeCheck=createAttachmentNativeCheck();
 function replaceModelHistory(model){
+  attachmentNativeCheck.reset();
   returnedWrc.clear();latestLaunch.clear();caseVersions=new Map();modelEpoch++;
+  guidedCase=null;guidedTransfer=null;
   openingProject=null;
   history=createHistory(model,historyCapacity);
 }
@@ -413,6 +436,7 @@ function openWrc(packet,source,plans){
     if(returnChannels.size>=20)releaseReturn(returnChannels.keys().next().value);
     returnChannels.set(id,{channel,timer:setTimeout(()=>releaseReturn(id),30*60*1000)});
     for(const p of plans)latestLaunch.set(p.id,id);
+    if(plans.length===1){guidedCase=plans[0].id;guidedTransfer={id:guidedCase,version:versions.get(guidedCase)};refreshWrcGuide();}
     const tabLabel=modelTitle+' • '+id.slice(0,8);
     document.title=tabLabel;
     channel.onmessage=({data})=>{
@@ -427,12 +451,13 @@ function openWrc(packet,source,plans){
         return reply('Model changed or geometry is unavailable. Resend from the model before using this result.');
       if(latestLaunch.get(plan.id)!==id)return reply('A newer calculator tab was opened for this case. Return the result from that tab.');
       returnedWrc.set(plan.id,{revision:source.revision,version,result:data.result,fe:data.fe??null});
+      guidedCase=plan.id;guidedTransfer=null;
       const link=assemblyLinks(current.features).find(item=>item.trim.id===plan.attachment);
       const padEdge=data.result.governing.locationId==='PAD_EDGE';
       select((padEdge?link?.pad?.id:null)??plan.attachment,null,false);
       renderWrcScreens([...screenStore.plans.values()]);
       workspace.selectWorkflow('results');
-      ensure3D();stressViewer.refresh(plan.id,true);
+      ensure3D();stressViewer.refresh(plan.id,true,true);refreshWrcGuide();
       const displayed=screenStore.entries.get(plan.id);
       if(!displayed)return reply('The modeller could not display this result. Resend from the current model.');
       const recoverable=checkpointWrc(current,plan.id);
@@ -465,7 +490,7 @@ function renderWrcScreens(screens){
   sendCases.replaceChildren();
   for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
   const applicability=wrcApplicability(source,currentAnalytic,screens,analyticDiagnostics);
-  if(!applicability.size){sendCases.textContent='Create or open an attachment to see its WRC path.';stressViewer.refresh();return;}
+  if(!applicability.size){sendCases.textContent='Create or open an attachment to see its WRC path.';stressViewer.refresh();refreshWrcGuide();return;}
   const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
   if(group.length>1&&group.length===screens.length&&new Set(group.map(p=>p.attachment)).size===group.length){
     const button=document.createElement('button');button.type='button';button.textContent='Send vessel to WRC 537';
@@ -566,7 +591,7 @@ function renderWrcScreens(screens){
     const limits=document.createElement('p');limits.textContent=[plan.warning,...(result.warnings??[])].join(' ');row.append(limits);
   }
   if(!count){const hint=document.createElement('p');hint.className='wrc-return-hint';hint.textContent='No current WRC result. In Model, send the case to WRC 537, then use Send result to model in the calculator.';summary.prepend(hint);}
-  markWrcGeometry();refreshScreenDrawing(epoch);stressViewer.refresh();
+  markWrcGeometry();refreshScreenDrawing(epoch);stressViewer.refresh();refreshWrcGuide();
 }
 function removeWrcCase(source,plan){
  if(history.current()!==source)throw Error('The model changed. Select the case again.');
@@ -615,7 +640,7 @@ function renderRelations(){
 featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree();});
 pageSize.addEventListener('change',()=>{if(!pageSize.checkValidity()||!pageSize.value){pageSize.value=acceptedPageSize;return;}acceptedPageSize=pageSize.value;featurePageIndex=0;renderFeatureTree();});
 prevFeatures.addEventListener('click',()=>{featurePageIndex--;renderFeatureTree();});nextFeatures.addEventListener('click',()=>{featurePageIndex++;renderFeatureTree();});
-function update(message = '') {
+function update(message = '',promoted=null) {
   meshPreparation.cancel();meshHandoff.cancel();
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
@@ -623,7 +648,7 @@ function update(message = '') {
   assemblyEditor?.refreshHosts();
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
-  const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
+  const changedGeometry=kernelSignature!==nativeWorkSignature(plan,regionRequests,kernelSettings.map(input=>input.value));
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
   navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(acceptedPageSize));}
   summary.replaceChildren();
@@ -669,7 +694,7 @@ function update(message = '') {
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
   renderFeatureTree();clashInspector?.refresh();geometryHealth?.refresh();meshPreparation.refreshHandoff();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
-  if(changedGeometry)requestKernel();
+  if(changedGeometry)requestKernel(undefined,undefined,undefined,promoted);
 }
 const designerTools=q('#feature-utilities');
 const materialsTool=mountMaterialsTool(q('#wrc-send-cases').parentElement.parentElement,{define:()=>{select(null,null,true);opBox.value='material-definition';rebuildFields(null);idBox.focus();},open:id=>select(id,null,true)});
@@ -694,18 +719,54 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
     history.apply(model.features.filter(f=>JSON.stringify(f)!==JSON.stringify(before.get(f.id))).map(feature=>({type:'put',feature})));
     selection=null;checkpoint();update('Attachment added to the existing main pipe');
   }});
+const templates=document.createElement('details');templates.className='geometry-templates';
+const templatesTitle=document.createElement('summary');templatesTitle.textContent='Reusable geometry templates';
+const templatesNote=document.createElement('p');templatesNote.textContent='Keep editable shapes, dimensions, welds and region references. Loads, pressure, restraints, material assignments, meshes and results are not copied.';
+const saveTemplate=document.createElement('button');saveTemplate.type='button';saveTemplate.textContent='Save geometry template';
+const openTemplateLabel=document.createElement('label');openTemplateLabel.textContent='Open geometry template';
+const openTemplateFile=document.createElement('input');openTemplateFile.type='file';openTemplateFile.accept='.json,application/json';openTemplateLabel.append(openTemplateFile);
+const templateStatus=document.createElement('p');templateStatus.setAttribute('role','status');
+templates.append(templatesTitle,templatesNote,saveTemplate,openTemplateLabel,templateStatus);q('#guided-model-actions').append(templates);
+saveTemplate.onclick=()=>{
+ try{
+  const {model,omitted}=makeGeometryTemplate(history.current());
+  const blob=new Blob([JSON.stringify(model,null,2)],{type:'application/json'});
+  if(blob.size>PROJECT_MAX_BYTES)throw Error('Template exceeds 32 MiB.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='local-stress-geometry-template.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  templateStatus.textContent='Saved '+model.features.length+' geometry features; omitted '+omitted.length+' analysis setup features. Current model unchanged.';
+ }catch(error){templateStatus.textContent=error.message;}
+};
+openTemplateFile.onchange=async()=>{
+ const file=openTemplateFile.files[0];if(!file)return;
+ openTemplateFile.value='';
+ const source=history.current(),epoch=modelEpoch,request=++openRequest;
+ try{
+  if(file.size>PROJECT_MAX_BYTES)throw Error('Template exceeds 32 MiB.');
+  const model=openGeometryTemplate(await file.text());
+  if(request!==openRequest||source!==history.current()||epoch!==modelEpoch)return;
+  if(source.features.length&&!window.confirm('Replace the current model with this geometry template? Save your current model first if needed.')){
+   templateStatus.textContent='Template not opened. Current model unchanged.';return;
+  }
+  failedGeometry=new Set();createEngineeringModel(model);
+  templateStatus.textContent='Template opened as a new model. Add fresh loads and pressure before running WRC.';
+ }catch(error){if(request===openRequest)templateStatus.textContent='Template not opened: '+error.message;}
+};
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.current(),apply:async(source,id,edit)=>{
   if(!edit.changes.length)return;
-  const settings=kernelSettings.map(input=>Number(input.value));
+  const encodedSettings=kernelSettings.map(input=>input.value),settings=encodedSettings.map(Number);
+  let promoted=null;
   if(edit.geometryChanged){
-    const solids=kernelPlan(edit.doc,edit.evaluation.values);
-    await checkAttachmentNative(solids,settings,edit.affected);
+    const solids=kernelPlan(edit.doc,edit.evaluation.values),regions=regionPlan(edit.doc,edit.evaluation.values);
+    const signature=nativeWorkSignature(solids,regions,encodedSettings);
+    const receipt=await attachmentNativeCheck.check(solids,settings,edit.affected,regions);
+    promoted={signature,receipt};
   }
-  if(history.current()!==source||settings.some((value,i)=>value!==Number(kernelSettings[i].value)))
+  if(history.current()!==source||encodedSettings.some((value,i)=>value!==kernelSettings[i].value))
     throw Error('The model or geometry tolerances changed. Reopen the attachment editor.');
   history.apply(edit.changes);
-  selection=id;checkpoint();update('Attachment changes saved.');
+  selection=id;checkpoint();update('Attachment changes saved.',promoted);
 }});
 mountModelReport(root,{
   getModel:()=>history.current(),
@@ -800,8 +861,55 @@ const stressViewer=mountStressViewer(q('#results-tools'),{getCases:()=>[...(scre
   const reason=plan.state!=='ready'?plan.reason
     :(failedUpstream(source.features,id,failedGeometry).length||failedUpstream(source.features,plan.padId,failedGeometry).length)?'Resolve failed geometry before sending this case.':'';
   return {id,name:plan.caseName||id,revision,currentRevision:source.revision,reason,note:returnedWrc.get(id)?.reopenNote};
-}),sendCase:sendWrcScreen,getEntries:()=>[...screenStore.entries].filter(([id])=>!screenStore.failures?.has(id)).map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
-const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+}),sendCase:sendWrcScreen,onCaseChange:id=>{guidedCase=id;refreshWrcGuide();},getEntries:()=>[...screenStore.entries].filter(([id])=>!screenStore.failures?.has(id)).map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
+const workspace=mountWorkspace(root,{onWorkflow:value=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh(value==='results'?guidedCase:undefined);refreshWrcGuide();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+function refreshWrcGuide(){
+ if(!wrcGuide)return;
+ const plans=[...(screenStore.plans?.values()??[])],doc=history.current();
+ const plan=plans.find(p=>p.id===guidedCase)??plans[0];
+ guidedCase=plan?.id??null;
+ wrcComparison?.({attachment:plan?.attachment,active:guidedCase,rows:plans.filter(p=>p.attachment===plan?.attachment).map(p=>{
+  const missing=p.state!=='ready'||screenStore.failures?.has(p.id);
+  const result=missing?null:screenStore.entries.get(p.id)?.result;
+  return {id:p.id,name:p.caseName||p.id,state:missing?'Unavailable':result?'Current':screenStore.stale.has(p.id)?'Out of date':'Not run',
+   stress:result?.governing.stressIntensity,location:result?result.governing.location+' · '+result.governing.label:undefined};
+ })});
+ const state=(phase,message,button,disabled)=>wrcGuide({options:plans.map(p=>[p.id,
+   (p.caseName||p.id)+(p.attachment?' · '+p.attachment:'')]),plan,phase,message,button,disabled});
+ if(!plan)return doc.features.length?state('no-case','No WRC case is linked. Review the attachment and add its loads.','Review Model'):
+   state('blank','Build the geometry and enter signed loads and pressure.','Build model');
+ if(plan.state!=='ready')return state('unavailable',plan.reason||'Review the linked geometry and load inputs.','Review case inputs');
+ if(failedUpstream(doc.features,plan.id,failedGeometry).length||failedUpstream(doc.features,plan.padId,failedGeometry).length)
+  return state('geometry','Linked geometry could not be built. Review the model before transferring this case.','Review Model');
+ if(guidedTransfer?.id===plan.id&&guidedTransfer.version===caseVersions.get(plan.id))
+  return state('sent','In the WRC tab, use Send result to model.','Reopen in WRC 537');
+ const result=screenStore.entries.get(plan.id)?.result;
+ if(result){const g=result.governing;
+   return state('current',g.stressIntensity.toFixed(3)+' MPa at '+g.location+' · '+g.label,'Show governing result');
+ }
+ if(screenStore.stale.has(plan.id))return state('stale','Inputs changed. The old result is out of date.','Recalculate in WRC 537');
+ return state('ready','Transfer the current geometry and load inputs without typing them again.','Open selected case in WRC 537');
+}
+function showGuidedResult(id){
+ const entry=screenStore.entries.get(id);
+ if(!entry||screenStore.failures?.has(id))return 'The case changed. Review the current inputs.';
+ guidedCase=id;
+ const focus=entry.result.governing.locationId==='PAD_EDGE'?entry.plan.padId:entry.plan.attachment;
+ select(focus,null,false);workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(id,false,true);viewport?.fitStress();
+}
+wrcComparison=mountWrcComparison(q('#wrc-case-comparison'),{show:id=>showGuidedResult(id)});
+wrcGuide=mountWrcGuide(q('#wrc-guide'),{
+ pick:id=>{guidedCase=id;refreshWrcGuide();if(root.dataset.activeWorkflow==='results'&&screenStore.entries.has(id))stressViewer.refresh(id,false,true);},
+ run:({phase,plan})=>{
+  if(phase==='blank'){workspace.selectWorkflow('input');q('#guided-model-actions .guided-start').click();return;}
+  if(phase==='unavailable'){editCaseFeature(plan.id);return;}
+  if(phase==='no-case'||phase==='geometry'){
+   workspace.selectWorkflow('input');sendCases.scrollIntoView({block:'nearest'});return;
+  }
+  if(phase==='current')return showGuidedResult(plan.id);
+  return sendWrcScreen(plan.id);
+ }
+});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
 // Settings is a drop-down: a click outside it or Esc closes it.
@@ -851,7 +959,7 @@ q('#box-face-attach').addEventListener('click',()=>action(()=>{
 }));
 const cancelKernel=document.createElement('button');cancelKernel.type='button';cancelKernel.textContent='Cancel geometry computation';q('#retry-kernel').before(cancelKernel);cancelKernel.onclick=()=>{geometryHealth?.invalidate();kernel.restart();meshPreparation.cancel('Canceled by user');meshHandoff.cancel();clashInspector?.invalidate();regionEvidence=null;kernelSignature=null;currentExact=new Map();staleBodies=new Map();measurement?.refresh();renderRegions();renderConnections();renderBodies();renderFeatureTree();kernelStatus.dataset.state='idle';kernelStatus.textContent='Geometry canceled; model remains editable. Retry exact geometry to rebuild.';finishProjectWrc(false);};
 q('#retry-kernel').addEventListener('click',()=>{geometryHealth?.invalidate();kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
-for(const input of kernelSettings) input.addEventListener('change',()=>{geometryHealth?.invalidate();kernelSignature=null;update('Geometry settings changed');});
+for(const input of kernelSettings) input.addEventListener('change',()=>{attachmentNativeCheck.reset();geometryHealth?.invalidate();kernelSignature=null;update('Geometry settings changed');});
 showInputs.addEventListener('change',()=>{renderBodies();renderFeatureTree();});
 segments.addEventListener('change',()=>action(()=>{
   if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }
@@ -895,7 +1003,7 @@ function finishProjectWrc(kernelChecked){
  renderWrcScreens([...screenStore.plans.values()]);
  if(checked){
   const selected=screenStore.entries.has(receipt.selected)?receipt.selected:screenStore.entries.keys().next().value;
-  workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(selected);checkpointWrc(source,selected);
+  guidedCase=selected;workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(selected);checkpointWrc(source,selected);
  }
  status.textContent='Project opened; '+checked+' WRC '+(checked===1?'result':'results')+' restored'+
    (abandoned?'; '+abandoned+' not restored (see Model or View Result)':'')+'. '+pending.project.warning;
@@ -954,9 +1062,10 @@ for (const sample of MODELLER_SAMPLES) {
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{replaceModelHistory(createDocument([],0));selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
-window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
+window.addEventListener('pagehide',event=>{ attachmentNativeCheck.reset();if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
 if(restoredWrcCase&&screenStore.entries.has(restoredWrcCase)){
+  guidedCase=restoredWrcCase;
   workspace.selectWorkflow('results');
   ensure3D();stressViewer.refresh(restoredWrcCase,true);
 }

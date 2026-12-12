@@ -40,7 +40,11 @@ test('actual report contains the current nozzle, engineering drawings and return
   const popup=context.waitForEvent('page',{timeout:15000});await button(page,'Open report').click();
   const report=await popup;
   await expect(report.getByRole('heading',{name:'Local stress model',exact:true})).toBeVisible();
-  await expect(report.getByRole('heading',{level:2})).toHaveText(['3D view','Engineering drawing','Model parameters','WRC 537 results','Materials, supports and pressure','Mesh readiness','Limitations']);
+  await expect(report.getByRole('heading',{level:2})).toHaveText(['WRC review summary','3D view','Engineering drawing','Model parameters','WRC 537 results','WRC case input basis','Materials, supports and pressure','Mesh readiness','Limitations']);
+  await expect(report.locator('#review')).toContainText('1 of 1 cases have current results');
+  await expect(report.locator('#review')).toContainText(value.toFixed(3));
+  await expect(report.locator('#wrc-basis')).toContainText('Signed forces (N)');
+  await expect(report.locator('#wrc-basis')).toContainText('Calculated at revision '+source.revision);
   await expect(report.locator('#wrc tbody tr')).toHaveCount(9);
   await expect(report.locator('#wrc tbody tr').first()).toContainText('nozzle-wrc');
   await expect(report.locator('#wrc tbody tr').first()).toContainText(value.toFixed(3));
@@ -81,6 +85,9 @@ test('after an edit the report shows stale status without previous stresses; new
   const stale=await download(page,'Download HTML');
   const reader=await context.newPage();
   await reader.setContent(stale.text);
+  await expect(reader.locator('#review')).toContainText('0 of 1 cases have current results');
+  await expect(reader.locator('#review')).not.toContainText('17.702');
+  await expect(reader.locator('#wrc-basis')).toContainText('Prior result from revision');
   await expect(reader.locator('#wrc')).toContainText('Out of date');
   await expect(reader.locator('#wrc')).not.toContainText('17.702');
   await expect(reader.locator('#wrc tbody tr')).toHaveCount(1);
