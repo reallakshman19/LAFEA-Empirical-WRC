@@ -1,7 +1,7 @@
 import { FE_STRESS_RAMP } from '../wrc/fe-contour.js';
 import { buildStressOverlay } from './wrc-result-overlay.js';
 
-export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCase,getHost,isVisible,show,fit}){
+export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCase,onCaseChange=()=>{},getHost,isVisible,show,fit}){
  const doc=root.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text??''});
  const group=make('div'),caseBox=make('select'),site=make('select'),surface=make('select'),mode=make('select');
  const governing=make('p');
@@ -49,6 +49,7 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    const wanted=mode.value;
    fill(mode,[['wrc','WRC points'],...(solved?[['fe','Shell FE contour + points']]:[])],wanted|| (solved?'fe':'wrc'));
    const overlay=entry&&loc?buildStressOverlay(entry.plan,getHost(entry.plan.hostId),loc,surface.value,mode.value==='fe'?solved:null):null;
+   if(overlay&&loc.id===entry.result.governing.locationId)overlay.governingPoint=entry.result.governing.location;
    show(overlay);fitButton.disabled=!overlay?.markers.length;legend.replaceChildren();details.replaceChildren();
    if(!overlay){
      status.textContent=entry?'3D stress plotting is not registered for this geometry. The returned table is still available.':'Send a result back from WRC 537 to view its stress plot.';
@@ -73,7 +74,7 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    fill(site,entry?.result.locations.map(l=>[l.id,l.label])??[],wanted??entry?.result.governing.locationId);
    draw();
  }
- function refresh(id,preferFe=false){
+ function refresh(id,preferFe=false,governingOnly=false){
    if(!isVisible()){show(null);return;}
    const entries=getEntries(),staleEntries=getStaleCases();
    refreshStale(staleEntries);
@@ -95,8 +96,12 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    fill(caseBox,entries.map(e=>[e.plan.id,e.plan.caseName||e.plan.id]),selected);
    const entry=entries.find(e=>e.plan.id===caseBox.value);
    if(preferFe&&entry?.fe){mode.replaceChildren();locations(entry.fe.locationId);return;}
+   if(governingOnly&&entry){
+     const edge=entry.result.governing.location;
+     surface.value=edge?.endsWith('l')?'l':'u';mode.value='wrc';locations(entry.result.governing.locationId);return;
+   }
    locations(caseBox.value===current?site.value||undefined:undefined);
  }
- caseBox.onchange=()=>{mode.replaceChildren();locations();};site.onchange=()=>{mode.replaceChildren();draw();};surface.onchange=mode.onchange=draw;
+ caseBox.onchange=()=>{mode.replaceChildren();locations();onCaseChange(caseBox.value);};site.onchange=()=>{mode.replaceChildren();draw();};surface.onchange=mode.onchange=draw;
  return {refresh,selectedCase:()=>caseBox.value};
 }

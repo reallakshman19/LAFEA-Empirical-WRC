@@ -65,6 +65,50 @@ test('A1 edits reinforced geometry, weld, and case atomically; invalid BRep leav
  await expect(result).toHaveAttribute('data-stress',before);
 });
 
+
+test('native candidate checks reuse one worker, retain exact geometry, and stop on model replacement',async({page})=>{
+ test.setTimeout(150000);
+ const workerEvents=[];
+ page.on('worker',worker=>{
+  if(!new URL(worker.url()).pathname.includes('kernel-worker'))return;
+  const event={closed:false};workerEvents.push(event);
+  worker.on('close',()=>{event.closed=true;});
+ });
+ const model=benchmarkModel(false);
+ await load(page,model);
+ const masses=()=>page.locator('#kernel-volumes > *').allTextContents();
+ const baseline=await masses();expect(baseline.length).toBeGreaterThan(0);
+ const originalOD=sourceCase.attachmentOutsideDiameter;
+ for(const [i,od] of [originalOD+4,originalOD,originalOD+4,originalOD].entries()){
+  const d=await open(page);
+  await field(d,'Attachment outside diameter (mm)').fill(String(od));
+  await button(d,'Apply attachment changes').click();
+  await expect(d).toBeHidden({timeout:45000});await ready(page);
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-source','validated-edit');
+  if(i%2===0)expect(await masses()).not.toEqual(baseline);
+  else expect(await masses()).toEqual(baseline);
+ }
+ // Normal drawing geometry and independent candidate validation each own one worker.
+ expect(workerEvents).toHaveLength(2);
+ expect(workerEvents.every(e=>!e.closed)).toBe(true);
+ expect((await download(page,'Save model')).features).toEqual(model.features);
+ const result=await returnWrcCase(page,oldCase);
+ expect(Number(await result.result.getAttribute('data-stress'))).toBeCloseTo(108.77955686824245,9);
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+ await page.getByText('Prepare mesh geometry',{exact:true}).click();
+ const packet=await download(page,'Prepare and export native geometry');
+ expect(packet.bodies.length).toBeGreaterThan(0);
+ expect(packet.bodies.every(item=>item.state==='exported')).toBe(true);
+ expect(packet.regions.filter(item=>item.state==='exported').map(item=>item.id)).toContain('a1-nozzle-host-inner');
+ await expect(page.locator('#kernel-status')).toContainText('OCCT: 0 constructed');
+ expect(workerEvents).toHaveLength(2);
+ await page.getByLabel('Open model').setInputFiles({name:'reopened.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(model))});
+ await expect(page.locator('#model-status')).toContainText('Model opened');
+ await expect.poll(()=>workerEvents.slice(0,2).every(e=>e.closed)).toBe(true);
+ await ready(page);expect(await masses()).toEqual(baseline);
+ await expect(page.locator('[data-wrc-screen]')).toHaveCount(0);
+});
+
 test('A1 adds the first WRC case to existing geometry, without adding a body',async({page})=>{
  test.setTimeout(120000);
  const model=benchmarkModel(true),existing=benchmarkModel(false);
