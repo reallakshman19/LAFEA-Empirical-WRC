@@ -252,8 +252,16 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 
 
 
-.workflow-tabs{display:flex;gap:4px;position:sticky;top:0;z-index:3;background:var(--ui-panel);padding:3px}
+.model-workflow-nav{display:flex;gap:4px;position:sticky;top:0;z-index:3;background:var(--ui-panel);padding:3px}
+.workflow-tabs{display:flex;flex:1 1 auto;min-width:0;gap:4px}
 .workflow-tabs button{flex:1 1 0;min-width:0}
+.model-workflow-nav .workflow-tool-icon{flex:0 0 32px;display:grid;place-items:center;padding:3px}
+#solver-tools{box-sizing:border-box;width:min(390px,calc(100% - 32px));padding:16px;color:inherit;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:8px}
+#solver-tools::backdrop{background:#14223394}
+#model-analysis-close{margin-top:12px}
+.model-analysis-links{display:grid;gap:8px}
+.model-analysis-links section+section{border-top:1px solid var(--ui-line);padding-top:8px}
+.model-analysis-links :is(h3,p){margin:3px 0 7px}
 .workflow-tabs button[aria-selected=true]{border-color:var(--ui-accent);background:var(--ui-control-active)}
 #modeller:not([data-active-workflow=input]) #properties-column{display:none}
 @media(min-width:851px){#modeller:not([data-active-workflow=input]) .model-layout{grid-template-columns:minmax(180px,230px) minmax(0,1fr)}}

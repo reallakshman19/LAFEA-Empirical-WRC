@@ -422,6 +422,19 @@ function openMeshPreparation(){
  workspace.selectWorkflow('analysis');
  const panel=q('#mesh-preparation');panel.open=true;panel.querySelector('summary').focus();
 }
+const analysisLauncher=q('#solver-tools');
+q('#model-analysis-launcher').addEventListener('click',()=>analysisLauncher.showModal());
+q('#model-analysis-close').addEventListener('click',()=>analysisLauncher.close());
+q('#model-open-wrc-cases').addEventListener('click',()=>{
+ analysisLauncher.close();
+ workspace.selectWorkflow('input');
+ q('#model-wrc-cases-heading').focus();
+});
+q('#model-open-shell-fe').addEventListener('click',()=>{
+ analysisLauncher.close();
+ workspace.selectWorkflow('analysis');
+ const panel=q('#model-shell-fe-tools');panel.open=true;panel.querySelector('summary').focus();
+});
 function editCaseFeature(id){
  workspace.selectWorkflow('input');select(id,null,true);idBox.focus();
 }
