@@ -599,7 +599,9 @@ export function mountWrcCalculator(host) {
           const finish=message=>{clearTimeout(timeout);channel.close();notice.textContent=' '+message;button.disabled=false;};
           const timeout=setTimeout(()=>finish('Original model tab did not respond. Keep it open and retry.'),3500);
           channel.onmessage=({data})=>{if(data?.kind==='receipt')finish(data.message);};
-          channel.postMessage({kind:'wrc-result',source:modellerSource,result});
+          const current=fe?.status==='done'&&fe.key===feKey()&&fe.result?.field&&fe.reference?.feLocation
+            ?{locationId:fe.reference.feLocation.id,result:fe.result,referenceRows:fe.reference.rows??[]}:null;
+          channel.postMessage({kind:'wrc-result',source:modellerSource,result,fe:current});
         };
         $('[data-slot="status"]').append(button,notice);
       }

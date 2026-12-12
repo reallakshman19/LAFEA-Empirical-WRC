@@ -121,7 +121,50 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   }
   let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null, advisoryIds=[];
   const visibleHit=hit=>!hidden.has(hit.object.userData.featureId)&&(!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0);
-  const render = () => renderer.render(scene,camera);
+  const stress=new THREE.Group();scene.add(stress);
+  const stressLabels=document.createElement('div');stressLabels.className='model-stress-labels';host.append(stressLabels);
+  const labels=[];
+  function clearStress(){
+    for(const object of [...stress.children]){stress.remove(object);object.geometry.dispose();object.material.dispose();}
+    labels.length=0;stressLabels.replaceChildren();
+  }
+  function showStress(overlay){
+    clearStress();
+    host.dataset.stressPoints=String(overlay?.markers.length??0);
+    host.dataset.stressTriangles=String(overlay?.colors.length??0);
+    host.dataset.stressSurface=overlay?.surface??'';
+    if(overlay?.positions.length){
+      const geometry=new THREE.BufferGeometry(),rgb=[];
+      for(const css of overlay.colors){const {r,g,b}=new THREE.Color(css);for(let i=0;i<3;i++)rgb.push(r,g,b);}
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(overlay.positions,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.88,depthTest:overlay.surface!=='l',depthWrite:false}));
+      mesh.renderOrder=4;stress.add(mesh);
+    }
+    for(const point of overlay?.markers??[]){
+      const node=document.createElement('span');node.textContent=point.label;node.dataset.stressPoint=point.id;
+      node.title='WRC '+point.wrc.toFixed(3)+' MPa'+(Number.isFinite(point.fe)?' | Shell FE '+point.fe.toFixed(3)+' MPa':'');
+      stressLabels.append(node);labels.push({node,position:new THREE.Vector3(...point.position)});
+    }
+    render();
+  }
+  function fitStress(){
+    if(!labels.length)return;
+    const box=new THREE.Box3().setFromPoints(labels.map(x=>x.position));
+    const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+    const distance=Math.max(size.length()*2.8,1);
+    const dir=new THREE.Vector3(center.x,center.y,0).normalize();
+    controls.target.copy(center);camera.position.copy(center).addScaledVector(dir,distance);
+    if(camera.isOrthographicCamera){orthoHalf=distance*.36;resize();}controls.update();render();
+  }
+  const render = () => {
+    renderer.render(scene,camera);
+    for(const {node,position} of labels){
+      const ndc=position.clone().project(camera);
+      node.hidden=Math.abs(ndc.x)>1||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1||(sectionPlane&&sectionPlane.distanceToPoint(position)<0);
+      node.style.left=(ndc.x*.5+.5)*100+'%';node.style.top=(.5-ndc.y*.5)*100+'%';
+    }
+  };
   controls.addEventListener('change',render);
   const resize = () => {
     const width = Math.max(1,host.clientWidth), height = Math.max(1,host.clientHeight);
@@ -276,7 +319,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
+    select, fit, showStress, fitStress, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
     setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
     drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
@@ -301,7 +344,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();
+      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();clearStress();stressLabels.remove();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();

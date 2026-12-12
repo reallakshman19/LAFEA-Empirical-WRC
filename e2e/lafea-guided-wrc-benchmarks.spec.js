@@ -167,6 +167,38 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
  const target=await next;await expect(target.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
  await expect(target.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  await expect(target.locator('.wrc__points tbody tr')).toHaveCount(expected.length);
+ if(name==='trunnion-10in'&&process.env.WRC_STRESS_PLOT==='1'){
+   const frozen=JSON.parse(await readFile(join(process.env.WRC_BASELINE,name+'.json'),'utf8'));
+   expect(frozen.input).toEqual(source);
+   const baseRows=frozen.result.locations.flatMap(x=>x.result.rows);
+   expect(got.map(r=>r.location)).toEqual(baseRows.map(r=>r.location));
+   expect(Math.max(...got.flatMap((r,i)=>['circumferential','longitudinal','shear','stressIntensity'].map(k=>Math.abs(r[k]-baseRows[i][k]))))).toBeLessThan(1e-10);
+   const send=target.getByRole('button',{name:/Send result to model/});
+   await send.click();
+   const canvas=page.locator('#canvas');
+   await expect(canvas).toHaveAttribute('data-stress-points','4');
+   await expect(canvas).toHaveAttribute('data-stress-triangles','0');
+   await target.getByRole('button',{name:'Run shell FE cross-check'}).click();
+   await expect(target.locator('.wrc__fetable tbody tr')).toHaveCount(8,{timeout:95000});
+   await send.click();
+   await expect(page.getByRole('combobox',{name:'Plot',exact:true})).toHaveValue('fe');
+   await expect(canvas).toHaveAttribute('data-stress-triangles',/^[1-9][0-9]+$/);
+   await expect(canvas).toHaveAttribute('data-stress-surface','u');
+   await expect(canvas.locator('[data-stress-point="Au"]')).toContainText('FE');
+   const outer=await canvas.getAttribute('data-stress-triangles');
+   await page.getByRole('button',{name:'Zoom to stress plot'}).click();
+   await page.screenshot({path:join(process.env.GUIDED_WRC_MODELS,name+'-FE-outside.png')});
+   await page.getByRole('combobox',{name:'Shell surface',exact:true}).selectOption('l');
+   await expect(canvas).toHaveAttribute('data-stress-surface','l');
+   await expect(canvas).toHaveAttribute('data-stress-triangles',outer);
+   await expect(canvas.locator('[data-stress-point="Al"]')).toContainText('FE');
+   await page.screenshot({path:join(process.env.GUIDED_WRC_MODELS,name+'-FE-inside.png')});
+   await page.getByRole('tab',{name:'Model',exact:true}).click();
+   await expect(canvas).toHaveAttribute('data-stress-triangles','0');
+   await page.getByRole('tab',{name:'View Result',exact:true}).click();
+   await expect(canvas).toHaveAttribute('data-stress-triangles',outer);
+   console.log(JSON.stringify({name,projectedTriangles:Number(outer),surfaces:2,points:8}));
+ }
  if(name==='reinforced-36in'){
    const dir=process.env.WRC_BASELINE;
    const frozen=dir?JSON.parse(await readFile(join(dir,name+'.json'),'utf8')):{input:source,result:direct};
@@ -307,4 +339,35 @@ test('guided fresh modeller benchmark: vessel with two nozzles and a lug on the 
    report.push({name:a.name,location:a.governing.location,stress:a.governing.stressIntensity,points:got.length,maxDelta});
  }
  console.log(JSON.stringify({name:'two-nozzles-and-lug',governingIndex:actual.governingIndex,report}));
+});
+
+test('sample solid trunnion puts the calculator FE field on the 3D shell',async({page,context})=>{
+ test.skip(process.env.WRC_STRESS_PLOT!=='1','Compiled WRC stress plot replay');
+ test.setTimeout(120000);
+ await page.goto('/modeller.html');
+ await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:45000});
+ const opened=context.waitForEvent('page');
+ await page.getByRole('button',{name:'Send to WRC 537: trunnion-wrc'}).click();
+ const calc=await opened;
+ await expect(calc.locator('.wrc__gov strong')).toHaveText('32.08 MPa');
+ await calc.getByRole('button',{name:'Run shell FE cross-check'}).click();
+ const fe=calc.locator('.wrc__fetable tbody tr');
+ await expect(fe).toHaveCount(8,{timeout:95000});
+ await expect(calc.locator('.wrc__fetable tr.is-gov')).toContainText('29.82');
+ await calc.getByRole('button',{name:/Send result to model/}).click();
+ await expect(page.getByRole('combobox',{name:'Plot',exact:true})).toHaveValue('fe');
+ const canvas=page.locator('#canvas');
+ await expect(canvas).toHaveAttribute('data-stress-triangles',/^[1-9][0-9]+$/);
+ await page.getByRole('button',{name:'Zoom to stress plot'}).click();
+ await expect(canvas.locator('[data-stress-point="Cu"]')).toBeVisible();
+ await expect(canvas.locator('[data-stress-point="Cu"]')).toHaveText('Cu · FE 29.82 MPa');
+ await expect(page.getByText('Peak shell element: 42.00 MPa.',{exact:false})).toBeVisible();
+ const out=process.env.GUIDED_WRC_MODELS;
+ if(out)await page.screenshot({path:join(out,'screenshot-case-FE-outside.png')});
+ await page.getByRole('combobox',{name:'Shell surface',exact:true}).selectOption('l');
+ await expect(canvas.locator('[data-stress-point="Cl"]')).toBeVisible();
+ await expect(page.getByText('Peak shell element: 38.29 MPa.',{exact:false})).toBeVisible();
+ if(out)await page.screenshot({path:join(out,'screenshot-case-FE-inside.png')});
+ console.log(JSON.stringify({sample:'solid trunnion',triangles:Number(await canvas.getAttribute('data-stress-triangles')),feAtCu:29.82}));
 });

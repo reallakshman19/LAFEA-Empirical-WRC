@@ -1,0 +1,61 @@
+import { FE_STRESS_RAMP } from '../wrc/fe-contour.js';
+import { buildStressOverlay } from './wrc-result-overlay.js';
+
+export function mountStressViewer(root,{getEntries,getHost,isVisible,show,fit}){
+ const doc=root.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text??''});
+ const group=make('div'),caseBox=make('select'),site=make('select'),surface=make('select'),mode=make('select');
+ const status=make('p'),legend=make('div'),details=make('div'),fitButton=make('button','Zoom to stress plot');
+ group.className='model-stress-controls';status.setAttribute('role','status');legend.className='model-stress-scale';
+ fitButton.type='button';fitButton.onclick=fit;
+ const label=(name,child)=>{const l=make('label',name+' ');l.append(child);return l;};
+ const fill=(select,values,wanted)=>{
+   select.replaceChildren(...values.map(([value,text])=>new Option(text,value)));
+   if(values.some(([value])=>value===wanted))select.value=wanted;
+ };
+ fill(surface,[['u','Outside (u)'],['l','Inside (l)']], 'u');
+ group.append(label('Result case',caseBox),label('Location',site),label('Shell surface',surface),label('Plot',mode),fitButton,status,legend,details);
+ root.append(group);
+ function draw(){
+   if(!isVisible()){show(null);return;}
+   const entry=getEntries().find(e=>e.plan.id===caseBox.value);
+   const loc=entry?.result.locations.find(l=>l.id===site.value);
+   const solved=loc?.id===entry?.fe?.locationId?entry?.fe:null;
+   const wanted=mode.value;
+   fill(mode,[['wrc','WRC points'],...(solved?[['fe','Shell FE contour + points']]:[])],wanted|| (solved?'fe':'wrc'));
+   const overlay=entry&&loc?buildStressOverlay(entry.plan,getHost(entry.plan.hostId),loc,surface.value,mode.value==='fe'?solved:null):null;
+   show(overlay);fitButton.disabled=!overlay?.markers.length;legend.replaceChildren();details.replaceChildren();
+   if(!overlay){
+     status.textContent=entry?'3D stress plotting is not registered for this geometry. The returned table is still available.':'Send a result back from WRC 537 to view its stress plot.';
+     return;
+   }
+   status.textContent=overlay.scale
+     ? 'Shell FE cross-check: applied loads only, without pressure or Kn/Kb. Local shell patch, not weld or contact stress.'+(surface.value==='l'?' Inside field shown through the wall.':'')
+     : 'WRC 537 points only. No interpolated contour.'+(surface.value==='l'?' Inside locations shown through the wall.':'');
+   if(overlay.scale){
+     FE_STRESS_RAMP.forEach((color,i)=>{const swatch=make('span',overlay.scale.edges[i].toPrecision(3));swatch.style.background=color;legend.append(swatch);});
+     legend.append(make('span',overlay.scale.top.toPrecision(3)+' MPa'));
+     details.append(make('p','Peak shell element: '+overlay.peak.toFixed(2)+' MPa. Point values are extrapolated at the interface.'));
+   }
+   for(const p of overlay.markers){
+     const text=make('p',p.id+' · WRC '+p.wrc.toFixed(2)+' MPa'+(Number.isFinite(p.fe)?' · Shell FE '+p.fe.toFixed(2)+' MPa':'')+
+       (Number.isFinite(p.fe)&&p.reference>0?' · FE/WRC '+(p.fe/p.reference).toFixed(2)+' (WRC on same load basis: '+p.reference.toFixed(2)+' MPa)':''));
+     details.append(text);
+   }
+ }
+ function locations(wanted){
+   const entry=getEntries().find(e=>e.plan.id===caseBox.value);
+   fill(site,entry?.result.locations.map(l=>[l.id,l.label])??[],wanted??entry?.result.governing.locationId);
+   draw();
+ }
+ function refresh(id,preferFe=false){
+   if(!isVisible()){show(null);return;}
+   const entries=getEntries();
+   const current=caseBox.value,selected=id??current;
+   fill(caseBox,entries.map(e=>[e.plan.id,e.plan.id]),selected);
+   const entry=entries.find(e=>e.plan.id===caseBox.value);
+   if(preferFe&&entry?.fe){mode.replaceChildren();locations(entry.fe.locationId);return;}
+   locations(caseBox.value===current?site.value||undefined:undefined);
+ }
+ caseBox.onchange=()=>{mode.replaceChildren();locations();};site.onchange=()=>{mode.replaceChildren();draw();};surface.onchange=mode.onchange=draw;
+ return {refresh};
+}

@@ -266,3 +266,13 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #unrolled-control-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;margin:0}
 #modeller #unrolled-control-fields input[type=number]{width:8ch;min-width:0;flex:none;font-size:13px;padding:3px 5px}
 [data-role=modeller-stress-probe]:empty{display:none}
+
+.model-stress-labels{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+.model-stress-labels span{position:absolute;transform:translate(5px,-50%);padding:2px 5px;border:1px solid #efca64;border-radius:5px;color:#fff4ca;background:#182636e8;font:11px system-ui;white-space:nowrap}
+.model-stress-labels span::before{position:absolute;content:'';width:5px;height:5px;left:-8px;top:calc(50% - 2px);border-radius:50%;background:#efca64}
+.model-stress-controls{display:grid;gap:8px}
+.model-stress-controls label{display:grid;gap:3px}
+.model-stress-controls select{max-width:100%;min-width:0}
+.model-stress-controls p{margin:3px 0}
+.model-stress-scale{display:flex;flex-wrap:wrap;gap:2px;font-size:10px}
+.model-stress-scale span{padding:2px;color:#fff;background:#162d4a;text-shadow:0 1px 3px #000,0 0 3px #000}

@@ -4,6 +4,7 @@ import {assemblyLinks,assemblyMembers,hostCutTip,linkedFeatureChanges,nativeRoot
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
+import {mountStressViewer} from './wrc-stress-viewer.js';
 import {mountWorkspace} from './workspace-view.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
@@ -339,12 +340,13 @@ function openWrc(packet,source,plans){
       const reply=message=>channel.postMessage({kind:'receipt',message});
       if(!plan||data.source.sourceRevision!==source.revision||!data.result?.ok||!Number.isFinite(data.result.governing?.stressIntensity))return reply('Could not match the returned result to its model case.');
       if(history.current()!==source||failedUpstream(source.features,plan.id,failedGeometry).length)return reply('Model changed or geometry is unavailable. Resend from the model before using this result.');
-      returnedWrc.set(plan.id,{source,result:data.result});
+      returnedWrc.set(plan.id,{source,result:data.result,fe:data.fe??null});
       const link=assemblyLinks(source.features).find(item=>item.trim.id===plan.attachment);
       const padEdge=data.result.governing.locationId==='PAD_EDGE';
       select((padEdge?link?.pad?.id:null)??plan.attachment,null,false);
       renderWrcScreens([...screenStore.plans.values()]);
       workspace.selectWorkflow('results');
+      ensure3D();stressViewer.refresh(plan.id,true);
       window.focus();
       reply('Result sent. Switch to the 3D Model tab to view it.');
     };
@@ -354,7 +356,7 @@ function renderWrcScreens(screens){
   const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
   sendCases.replaceChildren();
   for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
-  if(!screens.length){sendCases.textContent='Create a supported attachment and enter its loads to send a case.';return;}
+  if(!screens.length){sendCases.textContent='Create a supported attachment and enter its loads to send a case.';stressViewer.refresh();return;}
   const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
   if(group.length>1&&group.length===screens.length){
     const button=document.createElement('button');button.type='button';button.textContent='Send vessel to WRC 537';
@@ -416,7 +418,7 @@ function renderWrcScreens(screens){
     const limits=document.createElement('p');limits.textContent=[plan.warning,...(result.warnings??[])].join(' ');row.append(limits);
   }
   if(!count){const hint=document.createElement('p');hint.className='wrc-return-hint';hint.textContent='No current WRC result. In Model, send the case to WRC 537, then use Send result to model in the calculator.';summary.prepend(hint);}
-  markWrcGeometry();refreshScreenDrawing(epoch);
+  markWrcGeometry();refreshScreenDrawing(epoch);stressViewer.refresh();
 }
 let guidedModel;
 let assemblyEditor,navigationIndex=featureIndex([]);
@@ -580,7 +582,8 @@ function previewPropertyEdit(){
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
-const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+const stressViewer=mountStressViewer(q('#results-tools'),{getEntries:()=>[...screenStore.entries].map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
+const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
 // Settings is a drop-down: a click outside it or Esc closes it.
