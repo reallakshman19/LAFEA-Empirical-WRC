@@ -28,6 +28,8 @@ function measure(shape) {
 /** One worker owns BRep wrappers. Physical geometry is cached separately from tessellation. */
 export function createKernelSession() {
   const cache=new Map();
+  // Generated at the BRep owner, not stamped later by the transport.
+  const nativeSession=Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
   let generation=0,regionCache=new Map();
   return {
     async evaluate({solids,regions=[],tolerance,angularTolerance,volumeTolerance,preparation,clashes,health}) {
@@ -53,7 +55,7 @@ export function createKernelSession() {
               if (shape.isNull) throw new Error('Kernel returned null geometry');
               const {volume,centroid}=measure(shape);
               if (!Number.isFinite(volume)||volume<=0||!centroid.every(Number.isFinite)) throw new Error('No positive solid material or invalid mass properties');
-              entry={key,shape,volume,centroid,value,inputIds:inputIds??[],lineage:nativeLineage(id,value,dependencies),generation:++generation,mesh:null,meshKey:null};
+              entry={key,shape,volume,centroid,value,inputIds:inputIds??[],lineage:nativeLineage(id,value,dependencies),nativeSession,generation:++generation,mesh:null,meshKey:null};
               cache.set(id,entry);constructed++;
             } catch(error) {shape.delete();throw error;}
           } else reused++;
@@ -89,7 +91,7 @@ export function createKernelSession() {
           }
           if(value.op==='trim-exterior'&&entry.volume>dependencies[0].volume*(1+volumeTolerance))diagnostics.push([id,'Exterior trim increased attachment volume']);
           current.set(id,entry);
-          results.push([id,{kind:'brep',generation:entry.generation,key:entry.generation+':'+entry.meshKey,volume:entry.volume,centroid:entry.centroid,reference,...comparison,mesh:entry.mesh}]);
+          results.push([id,{kind:'brep',nativeSession,generation:entry.generation,key:entry.generation+':'+entry.meshKey,volume:entry.volume,centroid:entry.centroid,reference,...comparison,mesh:entry.mesh}]);
         } catch(error) {
           const failed=cache.get(id);
           if(failed){failed.shape.delete();cache.delete(id);}

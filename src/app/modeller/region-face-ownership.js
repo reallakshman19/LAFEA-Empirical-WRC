@@ -6,9 +6,24 @@ export function resolvedFaceSet(matches){
   const result={state:'resolved',faceCount:matches.length,area:matches.reduce((sum,f)=>sum+f.area,0)};
   return ids.every(Number.isSafeInteger)&&new Set(ids).size===ids.length?{...result,nativeFaceIds:ids}:result;
 }
+export function sameNativeSession(body,observation){
+  return typeof body?.nativeSession==='string'&&body.nativeSession.length>0&&body.nativeSession===observation?.nativeSession;
+}
+
+export function currentSessionRegions(regions,bodies){
+  return regions.map(([id,observation])=>{
+    if(observation.state!=='resolved')return [id,observation];
+    const body=bodies.get(observation.target);
+    if(!sameNativeSession(body,observation))return [id,{state:'unresolved',reason:'Native region belongs to a different or unknown worker session'}];
+    if(!Number.isSafeInteger(body.generation)||body.generation!==observation.nativeGeneration)
+      return [id,{state:'unresolved',reason:'Native region belongs to an older or unknown geometry generation'}];
+    return [id,observation];
+  });
+}
+
 export function tagNativeRegion(request,entry,observation){
   if(observation.state!=='resolved')return observation;
-  return {...observation,target:request.target,root:request.root,role:request.role,nativeGeneration:entry.generation};
+  return {...observation,target:request.target,root:request.root,role:request.role,nativeSession:entry.nativeSession,nativeGeneration:entry.generation};
 }
 export function regionFaceOwnership(document,requests,nativeRegions,currentBodies){
   const observations=new Map(nativeRegions);
@@ -19,6 +34,7 @@ export function regionFaceOwnership(document,requests,nativeRegions,currentBodie
     if(!observation)return fail('pending','Current native observation unavailable');
     if(observation.state!=='resolved')return fail(observation.state,observation.reason??'Native region unresolved');
     if(observation.target!==request.target||observation.root!==request.root||observation.role!==request.role)return fail('unresolved','Observation does not belong to requested native region');
+    if(!sameNativeSession(body,observation))return fail('unresolved','Native region belongs to a different or unknown worker session');
     if(!body||!Number.isSafeInteger(body.generation)||body.generation!==observation.nativeGeneration)return fail('unresolved','Current native body generation unavailable or changed');
     const ids=observation.nativeFaceIds;
     if(!Array.isArray(ids)||!ids.length||ids.length!==observation.faceCount||new Set(ids).size!==ids.length)return fail('unresolved','Native face membership missing or ambiguous');

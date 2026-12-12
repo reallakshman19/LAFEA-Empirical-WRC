@@ -44,6 +44,7 @@ import {mountProfileEditor} from './profile-editor.js';
 import {mountCurvedProfileEditor} from './curved-profile-editor.js';
 import {featureIndex,filterFeatures,featureConnections,featurePage,branchRemoval} from './feature-navigation.js';
 import {renderRadialConnectionChecks} from './radial-connection-ui.js';
+import {currentSessionRegions} from './region-face-ownership.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {mountMaterialCopies,mountMaterialsTool} from './material-copy-ui.js';
@@ -214,7 +215,8 @@ function acceptKernelResult(result,timing,source='fresh-request'){
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
   markWrcGeometry();stressViewer.refresh();refreshWrcGuide();
   if(screenStore.failures.size&&recoveredResultSource===history.current())checkpointWrc(history.current(),stressViewer.selectedCase());
-  regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
+  const regions=currentSessionRegions(result.regions,exact);
+  regionEvidence={signature:kernelSignature,regions};renderRegions(regions);renderConnections();
   meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
   for (const [id,value] of exact) {
     const p=document.createElement('p');

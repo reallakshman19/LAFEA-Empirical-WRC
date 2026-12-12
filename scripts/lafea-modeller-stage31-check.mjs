@@ -11,10 +11,17 @@ for(const op of ['place-in-frame','place-on-surface','place-on-box-face']){
  assert.equal(boxFaceRegion({root:'other',role:'z+',tolerance:.001},{lineage:trimmed},[]).state,'unresolved');
 }
 const request=preparationRequest({revision:7,bodyIds:['box','trim'],idealization:'shell',meshSizeMm:2,format:'packet',includeShell:true,token:1});
-const r={target:'trim',root:'box',role:'z+'},obs={...r,state:'resolved',nativeGeneration:3,nativeFaceIds:[8],faceCount:1},faces=[{hashCode:8},{hashCode:9}];
-assert.deepEqual(selectedRegionFaces(r,{generation:3},obs,faces),[faces[0]]);
-assert.equal(selectedRegionFaces(r,{generation:4},obs,faces),null);assert.equal(selectedRegionFaces(r,{generation:3},{...obs,target:'box'},faces),null);assert.equal(selectedRegionFaces(r,{generation:3},{...obs,root:'other'},faces),null);assert.equal(selectedRegionFaces(r,{generation:3},{...obs,role:'z-'},faces),null);
-assert.equal(selectedRegionFaces(r,{generation:3},{...obs,nativeFaceIds:[99]},faces),null);assert.equal(selectedRegionFaces(r,{generation:3},obs,[faces[0],faces[0]]),null);
+const r={target:'trim',root:'box',role:'z+'},obs={...r,state:'resolved',nativeGeneration:3,nativeSession:'owner',nativeFaceIds:[8],faceCount:1},faces=[{hashCode:8},{hashCode:9}];
+assert.deepEqual(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},obs,faces),[faces[0]]);
+assert.equal(selectedRegionFaces(r,{generation:4,nativeSession:'owner'},obs,faces),null);assert.equal(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},{...obs,target:'box'},faces),null);assert.equal(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},{...obs,root:'other'},faces),null);assert.equal(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},{...obs,role:'z-'},faces),null);
+assert.equal(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},{...obs,nativeFaceIds:[99]},faces),null);assert.equal(selectedRegionFaces(r,{generation:3,nativeSession:'owner'},obs,[faces[0],faces[0]]),null);
+for(let i=0;i<20;i++){
+ const owner={generation:3,nativeSession:'owner-'+i};
+ assert.deepEqual(selectedRegionFaces(r,owner,{...obs,nativeSession:owner.nativeSession},faces),[faces[0]]);
+ assert.equal(selectedRegionFaces(r,owner,{...obs,nativeSession:'foreign-'+i},faces),null);
+ assert.equal(selectedRegionFaces(r,owner,{...obs,nativeSession:null},faces),null);
+}
+console.log('20 matching and 20 foreign native STEP face selections checked.');
 const reply={token:1,revision:7,bodyIds:['box','trim'],bodies:[{id:'box',state:'exported'},{id:'trim',state:'unresolved',reason:'Unavailable'}],regions:[{id:'region',state:'unresolved',reason:'Unresolved'}]};
 const snapshot={revision:7,units:{length:'mm'},warnings:[]},shell={sourceRevision:7,sourceIds:{host:'box',attachment:'trim'}};
 const packet=preparationPacket(request,reply,snapshot,[shell,{...shell,sourceRevision:6}]);assert.equal(packet.solverReady,false);assert.equal(packet.meshSizeMm,2);assert.deepEqual(packet.shellPreparations,[shell]);assert.ok(packet.warnings.length>=4);
