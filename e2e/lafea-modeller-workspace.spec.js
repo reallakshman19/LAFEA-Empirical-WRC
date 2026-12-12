@@ -129,3 +129,24 @@ test('construction cues remain visible with clash colours and workspace reclaims
  await page.reload();await expect(tabs.getByRole('tab',{name:'Input',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(results).not.toHaveAttribute('open','');
 });
+
+
+test('drawing input and unrolled output disclosures stay independent and values stay linked',async({page})=>{
+ await page.setViewportSize({width:1580,height:960});await page.goto('/modeller.html');
+ await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+ const toggle=page.getByRole('button',{name:'Inputs',exact:true}),inputPanel=page.locator('#drawing-inputs'),unrolled=page.locator('#unrolled-panel'),field=page.locator('[data-dimension="cylinderLength"]');
+ await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(inputPanel).toBeHidden();
+ await expect(unrolled).not.toHaveAttribute('open','');await expect(page.locator('#drawing-slot svg').first()).toBeVisible();
+ await toggle.click();await expect(field).toBeVisible();await expect(field).toHaveAccessibleName('Cylinder length (mm)');
+ expect((await field.boundingBox()).width).toBeLessThan(90);
+ await field.fill('350');await field.press('Tab');await expect(field).toHaveValue('350');
+ await field.press('Escape');await expect(toggle).toBeFocused();await expect(inputPanel).toBeHidden();
+ await unrolled.locator(':scope > summary').click();
+ await expect(page.locator('#drawing-unrolled svg')).toBeVisible();await expect(inputPanel).toBeHidden();
+ await expect(page.locator('#drawing-snap-radius')).toBeHidden();
+ await page.locator('#unrolled-options > summary').click();await expect(page.locator('#drawing-snap-radius')).toBeVisible();
+ await unrolled.locator(':scope > summary').click();await expect(page.locator('#drawing-unrolled svg')).toBeHidden();
+ await page.getByRole('button',{name:'Unrolled Layout',exact:true}).click();await expect(page.locator('#drawing-unrolled svg')).toBeVisible();
+ await page.getByRole('button',{name:'Engineering Drawing',exact:true}).click();await toggle.click();await expect(field).toHaveValue('350');
+});

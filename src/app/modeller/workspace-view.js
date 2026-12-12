@@ -45,6 +45,7 @@ export function mountWorkspace(root,{fit3d,onWorkflow=()=>{}}){
  function setLayout(value){
   if(!views.includes(value))return;
   if(view.dataset.layout)positions[state.layout]=[pane.scrollTop,pane.scrollLeft];
+  if(state.layout!==value||!view.dataset.layout)q('#unrolled-panel').open=value==='unrolled'||value==='drawing';
   state.layout=value;layout.value=value;view.dataset.layout=value;
   const three=value==='three'||value==='split';
   for(const el of root.querySelectorAll('[data-only-3d]'))el.hidden=!three;

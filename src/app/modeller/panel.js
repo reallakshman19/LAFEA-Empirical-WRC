@@ -300,7 +300,7 @@ function select(id,pick=null,expert=null) {
   if(!feature&&expert===null)raw.open=false;
   renderInspector(q('#selection-inspector'),inspectSelection(history.current().features,selection,currentAnalytic),feature,labels[feature?.op]??feature?.op,item=>{
     if(item.selectId)select(item.selectId,null,false);
-    workspace.setLayout('engineering');q('#drawing-dimensions input')?.focus();
+    workspace.setLayout('engineering');vesselDrawing?.focusInputs();
   });
   for (const button of tree.querySelectorAll('button[data-feature]')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   const exact=currentExact.get(selection);

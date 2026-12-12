@@ -6,8 +6,9 @@ import {physicalPlotLocation} from './physical-shell-location.js';
 /** One pointer gesture creates one feature transaction. Drag redraw is display only. */
 export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notice}){
   const slot=root.querySelector('#drawing-unrolled'),info=root.querySelector('#drawing-spacing'),snap=root.querySelector('#drawing-snap'),capture=root.querySelector('#drawing-snap-radius'),ca=root.querySelector('#drawing-spacing-ca'),showMap=root.querySelector('#drawing-map');
+  const controls=root.querySelector('#unrolled-control-fields');
   let state=null,drag=null,currentMap=null,probePosition=null;slot.tabIndex=-1;
-  const probeLabel=document.createElement('label'),probeMode=document.createElement('input'),probeOutput=document.createElement('p');probeMode.type='checkbox';probeLabel.textContent='Probe estimated stress map';probeLabel.append(probeMode);probeOutput.setAttribute('role','status');probeOutput.dataset.role='modeller-stress-probe';probeOutput.style.minHeight='3em';slot.before(probeLabel);slot.after(probeOutput);
+  const probeLabel=document.createElement('label'),probeMode=document.createElement('input'),probeOutput=document.createElement('p');probeMode.type='checkbox';probeLabel.textContent='Probe estimated stress map';probeLabel.append(probeMode);probeOutput.setAttribute('role','status');probeOutput.dataset.role='modeller-stress-probe';probeOutput.style.minHeight='3em';controls.append(probeLabel);slot.after(probeOutput);
   function renderProbe(){
     for(const key of ['station','angle','value','state'])delete probeOutput.dataset[key];
     if(!probeMode.checked){probeOutput.textContent='';return;}
@@ -17,7 +18,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
     if(!p)return;Object.assign(probeOutput.dataset,{station:String(x),angle:String(y),state:p.inside!==null?'inside':'estimated',...(Number.isFinite(p.value)?{value:String(p.value)}:{})});
     probeOutput.textContent=probeText(p,{at:x.toFixed(2)+' mm / '+y.toFixed(2)+'°',name,stress:v=>v.toFixed(3)+' MPa',length:v=>v.toFixed(2)+' mm',governing:i=>{const store=getScreens();const values=state.links[i].screens.map(f=>store.entries.get(f.id)?.result?.governing?.stressIntensity).filter(Number.isFinite);return store.source===state.doc&&values.length?Math.max(...values).toFixed(3)+' MPa':'unavailable';}});
   }
-  const copyLabel=document.createElement('label'),copyMode=document.createElement('input');copyMode.type='checkbox';copyLabel.textContent='Pick location for attachment copy';copyLabel.append(copyMode);slot.before(copyLabel);
+  const copyLabel=document.createElement('label'),copyMode=document.createElement('input');copyMode.type='checkbox';copyLabel.textContent='Pick location for attachment copy';copyLabel.append(copyMode);controls.append(copyLabel);
   copyMode.onchange=()=>{if(copyMode.checked){probeMode.checked=false;renderProbe();notice('Click a location on the unrolled shell, enter a new attachment name, then use Copy geometry.');}};
   probeMode.onchange=()=>{if(probeMode.checked)copyMode.checked=false;probePosition=null;renderProbe();};
   function render(){

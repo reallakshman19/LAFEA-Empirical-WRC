@@ -19,6 +19,7 @@ const p=(doc,id)=>doc.features.find(f=>f.id===id).params;
 for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
   test('unrolled atomic move, cancellation and linked rectangular edit '+width+'x'+height,async({page})=>{
     await page.setViewportSize({width,height});await page.goto('/modeller.html');await open(page,await model(page,true));
+    await page.locator('#unrolled-panel > summary').click();await page.locator('#unrolled-options > summary').click();
     const h=page.locator('#drawing-unrolled [data-move="1"] .vunroll__hit');await h.scrollIntoViewIfNeeded();const box=await h.boundingBox();
     const x=box.x+box.width/2,y=box.y+box.height/2;
     await page.locator('#drawing-snap').uncheck();await h.scrollIntoViewIfNeeded();
@@ -29,7 +30,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     await h.scrollIntoViewIfNeeded();const b=await h.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+12,b.y+b.height/2+10,{steps:4});await page.keyboard.press('Escape');await page.mouse.up();
     doc=await save(page);expect(p(doc,'N1-placed').station).toBe(.55);expect(p(doc,'N1-placed').azimuth).toBe(135);
     const handle=page.locator('#drawing-unrolled [data-move="1"]');await handle.focus();await page.keyboard.press('ArrowRight');doc=await save(page);expect(p(doc,'N1-placed').station).toBeGreaterThan(.55);
-    await page.locator('#drawing-chips button').filter({hasText:'N0-attachment'}).click();const length=page.locator('[data-dimension="attachmentLength"]');await expect(length).toHaveValue('40');await length.fill('50');await length.press('Tab');
+    await page.locator('#drawing-chips button').filter({hasText:'N0-attachment'}).click();await page.locator('#drawing-inputs-toggle').click();const length=page.locator('[data-dimension="attachmentLength"]');await expect(length).toHaveValue('40');await length.fill('50');await length.press('Tab');
     const inclination=page.locator('[data-dimension="attachmentInclination"]');await inclination.fill('20');await inclination.press('Tab');doc=await save(page);
     expect(p(doc,'N0-placed').inclination).toBe(20);expect(JSON.parse(p(doc,'N0-rectangle').points)[0]).toEqual([-25,-10]);await expect(page.locator('#drawing-spacing')).toContainText('N0-attachment');await expect(page.locator('#drawing-message')).toContainText('Nominal local footprint');
     // The screen cannot fabricate a field from geometry alone.

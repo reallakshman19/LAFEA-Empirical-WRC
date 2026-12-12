@@ -73,7 +73,7 @@ test('actual orthographic surface picks, measurement overlay and cancellation',a
 });
 
 test('actual current estimated map probe at twelve physical locations',async({page})=>{
- test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#drawing-map').check();
+ test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#unrolled-options > summary').click();await page.locator('#drawing-map').check();
  const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),out=page.locator('[data-role="modeller-stress-probe"]');
  await expect(page.locator('[data-role="stress-map-legend"]')).toBeVisible();await page.getByLabel('Probe estimated stress map',{exact:true}).check();
  for(const fraction of [.1,.3,.7,.9])for(const angle of [45,135,225]){
