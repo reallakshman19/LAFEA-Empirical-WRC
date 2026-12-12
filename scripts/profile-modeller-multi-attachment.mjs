@@ -38,7 +38,7 @@ try{
    try{new PerformanceObserver(list=>long.push(...list.getEntries().map(e=>({start:e.startTime,duration:e.duration})))).observe({type:'longtask',buffered:true});}catch{/* Observe when supported. */}
    document.addEventListener('DOMContentLoaded',()=>{
     const node=document.querySelector('#kernel-status');if(!node)return;
-    new MutationObserver(()=>kernelRecords.push({at:performance.now(),state:node.dataset.state,text:node.textContent}))
+    new MutationObserver(()=>kernelRecords.push({at:performance.now(),state:node.dataset.state,source:node.dataset.source??null,text:node.textContent}))
      .observe(node,{subtree:true,childList:true,attributes:true,characterData:true});
    });
   });
@@ -66,6 +66,8 @@ try{
    list.push({elapsedMs,mainTaskMs:(after.TaskDuration-before.TaskDuration)*1000,
     mainScriptMs:(after.ScriptDuration-before.ScriptDuration)*1000,mainLayoutMs:(after.LayoutDuration-before.LayoutDuration)*1000,
     newWorkers:workers.slice(workerIndex).map(w=>({name:w.name,lifetimeMs:w.closed==null?null:w.closed-w.start})),
+    adoptedResults:trace.kernel.filter(e=>e.state==='ready'&&e.source==='validated-edit').length,
+    buildPendingEvents:trace.kernel.filter(e=>e.state==='pending').length,
     longTasksMs:trace.long,kernelReadyEvents:nativeStats(trace.kernel.filter(e=>e.state==='ready').map(e=>e.text))});
   };
   try{

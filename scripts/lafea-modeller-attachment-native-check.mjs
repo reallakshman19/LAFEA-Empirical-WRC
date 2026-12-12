@@ -5,7 +5,7 @@ import {createAttachmentNativeCheck} from '../src/app/modeller/attachment-native
 // Deterministic lifecycle witnesses; the Windows browser tests use the actual native worker.
 const clients=[];
 const createClient=(onResult,onError)=>{
- const c={onResult,onError,requests:[],destroyed:false,submit(req){this.requests.push(req);},destroy(){this.destroyed=true;}};
+ const c={onResult,onError,requests:[],destroyed:false,submit(req){this.requests.push(req);},destroy(){this.destroyed=true;},idle:()=>true,setHandlers(result,error){this.onResult=result;this.onError=error;}};
  clients.push(c);return c;
 };
 const solids=[['host',{}],['nozzle',{}]],settings=[.1,.1,.01],affected=new Set(['nozzle','weld']);
@@ -34,4 +34,12 @@ job=request();const e=clients.at(-1);
 await assert.rejects(job,/timed out/);assert.equal(e.destroyed,true);
 await assert.rejects(check.check(solids,[0,.1,.01],affected),/valid geometry tolerances/);
 check.reset();
+job=request();const candidate=clients.at(-1);candidate.onResult(receipt);const ticket=await job;
+assert.equal(check.take({...ticket},null),null);
+const standby=createClient(()=>{},()=>{});
+assert.equal(check.take(ticket,standby),candidate);
+assert.equal(check.take(ticket,null),null);
+job=request();assert.equal(standby.requests.length,1);standby.onResult(receipt);await job;
+check.reset();assert.equal(standby.destroyed,true);assert.equal(candidate.destroyed,false);
+candidate.destroy();
 console.log('Native preflight: reused valid worker; rejection, stale reply, reset, idle expiry, worker error and timeout passed.');

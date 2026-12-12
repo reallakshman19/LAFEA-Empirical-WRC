@@ -201,7 +201,8 @@ function renderBodies(){
   viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments,colours);measurement?.refresh();
   reflectSelection();showEdges();
 }
-const kernel=createKernelClient((result,timing)=>{
+function acceptKernelResult(result,timing,source='fresh-request'){
+  kernelStatus.dataset.source=source;
   kernelVolumes.replaceChildren();
   const exact=new Map(result.results);
   currentExact=exact;
@@ -226,17 +227,28 @@ const kernel=createKernelClient((result,timing)=>{
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused'+(Number.isFinite(timing?.roundTripMs)?' · worker round trip '+timing.roundTripMs.toFixed(1)+' ms':''),...result.diagnostics.map(([id,message])=>id+': '+message),...(staleBodies.size?['Faded orange: the last good shape of '+[...staleBodies.keys()].join(', ')+'; it was not rebuilt.']:[]),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
   finishProjectWrc(true);
-},message=>{clashInspector?.error(message);geometryHealth?.invalidate('Geometry check unavailable: '+message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';finishProjectWrc(false);});
-function requestKernel(preparation,clashes,health){
+}
+function rejectKernelResult(message){clashInspector?.error(message);geometryHealth?.invalidate('Geometry check unavailable: '+message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';finishProjectWrc(false);}
+let kernel=createKernelClient(acceptKernelResult,rejectKernelResult);
+const nativeWorkSignature=(solids,regions,settings)=>JSON.stringify([solids,regions,settings]);
+function requestKernel(preparation,clashes,health,promoted){
   if(!health)geometryHealth?.interrupted();
   if(!clashes)clashInspector?.invalidate();
   if(!preparation&&!health){meshPreparation.cancel();meshHandoff.cancel();}
-  kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
+  kernelSignature=nativeWorkSignature(plan,regionRequests,kernelSettings.map(input=>input.value));
+  delete kernelStatus.dataset.source;
   kernelVolumes.replaceChildren();failedGeometry=new Set();kernelFailures.clear();
   regionEvidence=null;renderRegions();renderConnections();
   const solids=plan;
   if(!solids.length){kernel.restart();meshPreparation.cancel('No native geometry available.');kernelStatus.dataset.state='idle';kernelStatus.textContent='No solids to construct.';finishProjectWrc(false);return;}
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();meshPreparation.cancel('Correct kernel settings before native export.');kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';finishProjectWrc(false);return;}
+  if(promoted?.signature===kernelSignature&&!promoted.receipt.data.diagnostics.length){
+    const next=attachmentNativeCheck.take(promoted.receipt,kernel);
+    if(next){
+      next.setHandlers(acceptKernelResult,rejectKernelResult);kernel=next;
+      acceptKernelResult(promoted.receipt.data,promoted.receipt.timing,'validated-edit');return;
+    }
+  }
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
   kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{}),...(health?{health}:{})});
@@ -624,7 +636,7 @@ function renderRelations(){
 featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree();});
 pageSize.addEventListener('change',()=>{if(!pageSize.checkValidity()||!pageSize.value){pageSize.value=acceptedPageSize;return;}acceptedPageSize=pageSize.value;featurePageIndex=0;renderFeatureTree();});
 prevFeatures.addEventListener('click',()=>{featurePageIndex--;renderFeatureTree();});nextFeatures.addEventListener('click',()=>{featurePageIndex++;renderFeatureTree();});
-function update(message = '') {
+function update(message = '',promoted=null) {
   meshPreparation.cancel();meshHandoff.cancel();
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
@@ -632,7 +644,7 @@ function update(message = '') {
   assemblyEditor?.refreshHosts();
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
-  const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
+  const changedGeometry=kernelSignature!==nativeWorkSignature(plan,regionRequests,kernelSettings.map(input=>input.value));
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
   navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(acceptedPageSize));}
   summary.replaceChildren();
@@ -678,7 +690,7 @@ function update(message = '') {
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
   renderFeatureTree();clashInspector?.refresh();geometryHealth?.refresh();meshPreparation.refreshHandoff();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
-  if(changedGeometry)requestKernel();
+  if(changedGeometry)requestKernel(undefined,undefined,undefined,promoted);
 }
 const designerTools=q('#feature-utilities');
 const materialsTool=mountMaterialsTool(q('#wrc-send-cases').parentElement.parentElement,{define:()=>{select(null,null,true);opBox.value='material-definition';rebuildFields(null);idBox.focus();},open:id=>select(id,null,true)});
@@ -739,15 +751,18 @@ openTemplateFile.onchange=async()=>{
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.current(),apply:async(source,id,edit)=>{
   if(!edit.changes.length)return;
-  const settings=kernelSettings.map(input=>Number(input.value));
+  const encodedSettings=kernelSettings.map(input=>input.value),settings=encodedSettings.map(Number);
+  let promoted=null;
   if(edit.geometryChanged){
-    const solids=kernelPlan(edit.doc,edit.evaluation.values);
-    await attachmentNativeCheck.check(solids,settings,edit.affected);
+    const solids=kernelPlan(edit.doc,edit.evaluation.values),regions=regionPlan(edit.doc,edit.evaluation.values);
+    const signature=nativeWorkSignature(solids,regions,encodedSettings);
+    const receipt=await attachmentNativeCheck.check(solids,settings,edit.affected,regions);
+    promoted={signature,receipt};
   }
-  if(history.current()!==source||settings.some((value,i)=>value!==Number(kernelSettings[i].value)))
+  if(history.current()!==source||encodedSettings.some((value,i)=>value!==kernelSettings[i].value))
     throw Error('The model or geometry tolerances changed. Reopen the attachment editor.');
   history.apply(edit.changes);
-  selection=id;checkpoint();update('Attachment changes saved.');
+  selection=id;checkpoint();update('Attachment changes saved.',promoted);
 }});
 mountModelReport(root,{
   getModel:()=>history.current(),

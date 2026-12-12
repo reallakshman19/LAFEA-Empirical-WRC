@@ -84,6 +84,7 @@ test('native candidate checks reuse one worker, retain exact geometry, and stop 
   await field(d,'Attachment outside diameter (mm)').fill(String(od));
   await button(d,'Apply attachment changes').click();
   await expect(d).toBeHidden({timeout:45000});await ready(page);
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-source','validated-edit');
   if(i%2===0)expect(await masses()).not.toEqual(baseline);
   else expect(await masses()).toEqual(baseline);
  }
@@ -93,6 +94,14 @@ test('native candidate checks reuse one worker, retain exact geometry, and stop 
  expect((await download(page,'Save model')).features).toEqual(model.features);
  const result=await returnWrcCase(page,oldCase);
  expect(Number(await result.result.getAttribute('data-stress'))).toBeCloseTo(108.77955686824245,9);
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+ await page.getByText('Prepare mesh geometry',{exact:true}).click();
+ const packet=await download(page,'Prepare and export native geometry');
+ expect(packet.bodies.length).toBeGreaterThan(0);
+ expect(packet.bodies.every(item=>item.state==='exported')).toBe(true);
+ expect(packet.regions.filter(item=>item.state==='exported').map(item=>item.id)).toContain('a1-nozzle-host-inner');
+ await expect(page.locator('#kernel-status')).toContainText('OCCT: 0 constructed');
+ expect(workerEvents).toHaveLength(2);
  await page.getByLabel('Open model').setInputFiles({name:'reopened.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(model))});
  await expect(page.locator('#model-status')).toContainText('Model opened');
  await expect.poll(()=>workerEvents.slice(0,2).every(e=>e.closed)).toBe(true);
