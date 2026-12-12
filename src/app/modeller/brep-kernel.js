@@ -13,6 +13,7 @@ import wasmUrl from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import { compareVolume } from './kernel-protocol.js';
 import {constructRecipe} from './solid-kernel.js';
 import {exportNativePreparation} from './native-step-preparation.js';
+import {ellipsoidCrownTrimExchange} from './native-exchange-partition.js';
 import {shapeCacheKey,booleanVolumeBounds} from './solid-operations.js';
 
 let ready;
@@ -55,7 +56,9 @@ export function createKernelSession() {
               if (shape.isNull) throw new Error('Kernel returned null geometry');
               const {volume,centroid}=measure(shape);
               if (!Number.isFinite(volume)||volume<=0||!centroid.every(Number.isFinite)) throw new Error('No positive solid material or invalid mass properties');
-              entry={key,shape,volume,centroid,value,inputIds:inputIds??[],lineage:nativeLineage(id,value,dependencies),nativeSession,generation:++generation,mesh:null,meshKey:null};
+              const exchangePartition=value.op==='trim-exterior'
+                ?ellipsoidCrownTrimExchange(dependencies[0]?.value,current.get(dependencies[0]?.inputIds[0])?.value,dependencies[1]?.value):null;
+              entry={key,shape,volume,centroid,value,exchangePartition,inputIds:inputIds??[],lineage:nativeLineage(id,value,dependencies),nativeSession,generation:++generation,mesh:null,meshKey:null};
               cache.set(id,entry);constructed++;
             } catch(error) {shape.delete();throw error;}
           } else reused++;

@@ -1,6 +1,23 @@
 import {makeBox,makeCompound,cast,getOC,Face,measureShapeVolumeProperties,measureShapeSurfaceProperties} from 'replicad';
 /** Exchange representation only: preserve exact original material and separate complementary native pieces. */
 export function isEllipticalLineage(entry){return entry?.lineage?.host?.kind==='extended-shell'&&entry.lineage.host.family==='ellipsoid';}
+/** Separate exchange witness: the crown-trimmed cylinder is not an ellipsoid
+ * for drawing or analysis lineage. At the crown only, its circular footprint
+ * and symmetric halves can be checked from the original analytic operands. */
+export function ellipsoidCrownTrimExchange(placement,tube,host){
+ if(placement?.op!=='place-on-surface'||tube?.op!=='solid-cylinder'||host?.kind!=='extended-shell'||host.family!=='ellipsoid')return null;
+ const p=placement.params,{radius:a,length}=tube.params,{R,H}=host;
+ if(!p?.origin||!p.axis||![...p.origin,...p.axis,p.angle,a,length,R,H].every(Number.isFinite))return null;
+ const epsilon=Math.max(R,H)*Number.EPSILON*64,[x,y,start]=p.origin,end=start+length;
+ if(Math.hypot(x,y)>epsilon||!(a>0&&a<R&&start>=0&&end>H&&end<=2*H))return null;
+ if(Math.abs(p.angle)>64*Number.EPSILON&&Math.hypot(p.axis[0],p.axis[1])>64*Number.EPSILON)return null;
+ const t=(a/R)**2;
+ if(start>H*Math.sqrt(1-t))return null; // no shortened/partial final contact footprint
+ const average=H*(2/3)*(-Math.expm1(1.5*Math.log1p(-t)))/t;
+ const analyticVolume=Math.PI*a*a*(end-average);
+ return Number.isFinite(analyticVolume)&&analyticVolume>0?{host,analyticVolume}:null;
+}
+
 export function forwardShape(shape,transform){
  const chain=[];for(let t=transform;t;t=t.previous)chain.push(t);
  let result=shape.clone();
@@ -45,7 +62,7 @@ export function checkPartition(reference,parts,relativeTolerance){
 }
 export function partitionNative(shape,entry,relativeTolerance,face=false){
  if(!isEllipticalLineage(entry))return [shape.clone()];
- const analyticReference=!face&&entry.lineage.intactEllipsoid===true?entry.lineage.host.volume:null;
+ const analyticReference=face?null:entry.lineage.analyticVolume??(entry.lineage.intactEllipsoid===true?entry.lineage.host.volume:null);
  const boxes=halfBoxes(entry),pieces=[],measures=[];
  const add=piece=>{
   let accepted=false;
@@ -74,8 +91,9 @@ export function partitionNative(shape,entry,relativeTolerance,face=false){
  finally{for(const b of boxes)b.delete();}
 }
 export async function writePartitionedBody(shape,entry,tolerance,write){
- if(!isEllipticalLineage(entry))return {step:await write(shape),exchangeRepresentation:'native-solid'};
- const pieces=partitionNative(shape,entry,tolerance);let compound;
+ const exchangeEntry=entry.exchangePartition?{...entry,lineage:entry.exchangePartition}:entry;
+ if(!isEllipticalLineage(exchangeEntry))return {step:await write(shape),exchangeRepresentation:'native-solid'};
+ const pieces=partitionNative(shape,exchangeEntry,tolerance);let compound;
  try{
   // Replicad makeCompound consumes its operands; keep owned originals for cleanup.
   compound=makeCompound(pieces.map(piece=>piece.clone()));
