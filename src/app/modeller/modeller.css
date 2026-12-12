@@ -77,6 +77,14 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-views { --split:50%; min-height:0; display:grid; grid-template-columns:minmax(0,var(--split)) minmax(0,1fr); gap:8px; }
 #canvas { min-height:0; height:auto; background:#182636; position:relative; overflow:hidden; border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+#canvas .model-view-axes { position:absolute; right:8px; bottom:8px; z-index:2; width:80px; height:80px; pointer-events:none; }
+#canvas .model-view-axes[hidden] { display:none; }
+.model-canvas-tools { position:absolute; z-index:3; right:6px; top:6px; display:flex; gap:4px; align-items:center; }
+#modeller .model-canvas-tools button { padding:3px 6px; font-size:12px; }
+#modeller .model-canvas-tools button[aria-pressed="true"] { border-color:var(--ui-accent); }
+.model-canvas-tools output { position:absolute; right:0; top:100%; width:max-content; max-width:165px; padding:3px 6px; background:var(--ui-panel); border-radius:4px; }
+.model-canvas-tools output:empty { display:none; }
+#canvas:has(.model-canvas-tools) #canvas-feature-context { max-width:calc(100% - 126px); }
 /* The pane scrolls; the drawing inside it does not, so the number box opened on a dimension lands on it. */
 .model-drawing-pane { min-width:0; min-height:0; overflow:auto; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #vessel-drawing { min-width:0; padding:8px 10px; }

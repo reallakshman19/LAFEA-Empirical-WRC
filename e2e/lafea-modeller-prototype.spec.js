@@ -65,6 +65,8 @@ test('MP9: six modeller journeys on one freshly built nozzle',async({page},testI
    await ready();
    expect(Number(await host.getAttribute('data-volume'))).toBeGreaterThan(volume);
    await button('Undo').click();await ready();
+   const inputs=page.locator('#drawing-inputs-toggle');
+   if(await inputs.getAttribute('aria-expanded')==='false')await inputs.click();
    await expect(length).toHaveValue(originalLength);
    await expect(host).toHaveAttribute('data-volume',String(volume));
    await page.locator('#feature-utilities > summary').click();
@@ -92,7 +94,10 @@ test('MP9: six modeller journeys on one freshly built nozzle',async({page},testI
    await button('Isolate selected').click();
    await expect(canvas).toHaveAttribute('data-hidden','mp9-opened-host');
    await button('Zoom to selected').click();
-   if(evidence)await page.screenshot({path:join(evidence,'mp9-isolated.png')});
+   const [image]=await Promise.all([page.waitForEvent('download'),button('Save PNG').click()]);
+   expect(image.suggestedFilename()).toMatch(/^local-stress-model-r\d+\.png$/u);
+   expect((await readFile(await image.path())).subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+   if(evidence)await image.saveAs(join(evidence,'mp9-isolated.png'));
    await button('Show all').click();
    await expect(canvas).toHaveAttribute('data-hidden','');
  });

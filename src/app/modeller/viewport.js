@@ -4,6 +4,8 @@ import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {pickScreenEdge} from './screen-edge-pick.js';
 import {reusableDisplayBody} from './measurement-session.js';
+import {DEFAULT_BODY_COLOR} from './view-style.js';
+import {captureViewport,mountViewAxes} from './view-image.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 /** A body that failed to rebuild is drawn faded in this colour, from its last good build. */
@@ -58,6 +60,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
   host.append(renderer.domElement);
+  const axes=mountViewAxes(host);
+  let colours=new Map();
   let camera = new THREE.PerspectiveCamera(45,1,0.1,10000),orthoHalf=1;
   camera.up.set(0,0,1);
   camera.position.set(400,-400,300);
@@ -159,6 +163,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   }
   const render = () => {
     renderer.render(scene,camera);
+    axes.draw(camera);
     for(const {node,position} of labels){
       const ndc=position.clone().project(camera);
       node.hidden=Math.abs(ndc.x)>1||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1||(sectionPlane&&sectionPlane.distanceToPoint(position)<0);
@@ -247,13 +252,22 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     host.dataset.advisoryBodies=JSON.stringify(advisoryIds.filter(id=>entries.has(id)&&!hidden.has(id)));
     for(const [key,entry] of entries)entry.mesh.traverse(object=>{
       if(!object.material)return;
-      const slot=advisoryIds.indexOf(key),color=slot===0?0x61d1e4:slot===1?0xd998ff:0x7baac9;
+      const slot=advisoryIds.indexOf(key),base=colours.get(key)??DEFAULT_BODY_COLOR;
+      const color=entry.value.stale?STALE_COLOR:slot===0?0x61d1e4:slot===1?0xd998ff:base;
       if(Array.isArray(object.material)){
         object.material[0].color.set(color);
+        object.material[1].color.set(color);
         const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
         for(const g of object.geometry.groups)g.materialIndex=slot<0&&key===selected&&(!face||g.start===face.start)?1:0;
-      }else object.material.color.set(entry.value.stale?STALE_COLOR:slot<0&&key===selected?0xe9a842:color);
+      }else{
+        object.material.color.set(color);
+        object.material.emissive.set(slot<0&&key===selected&&!entry.value.stale?0x502500:0);
+      }
     });
+    host.dataset.bodyColours=JSON.stringify([...entries].map(([key,entry])=>{
+      const material=entry.mesh.children[0].material;
+      return [key,(Array.isArray(material)?material[0]:material).color.getHexString()];
+    }));
     render();
   }
   function fit(ids=null) {
@@ -279,7 +293,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   function applyVisibility(draw=true){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();drawMeasurement();if(draw)render();}
   resize();
   return {
-    sync(values, segments) {
+    sync(values, segments, bodyPalette=new Map()) {
+      colours=bodyPalette;
       const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell','brep'].includes(v.kind)));
       const empty = entries.size === 0;
       for (const [id,entry] of entries) {
@@ -303,13 +318,13 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
         for (const geometry of geoms) {
           const item = new THREE.Mesh(geometry,value.stale
             ?new THREE.MeshStandardMaterial({color:STALE_COLOR,side:THREE.DoubleSide,transparent:true,opacity:0.35,depthWrite:false})
-            :new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
+            :new THREE.MeshStandardMaterial({color:DEFAULT_BODY_COLOR,side:THREE.DoubleSide}));
           item.userData.featureId = id;
           if(value.kind==='brep'&&value.mesh.faceGroups?.length&&!value.stale){
             item.userData.meshKey=value.key;
             item.userData.faceGroups=value.mesh.faceGroups;
             for(const g of value.mesh.faceGroups)geometry.addGroup(g.start,g.count,0);
-            item.material=[item.material,new THREE.MeshStandardMaterial({color:0xe9a842,side:THREE.DoubleSide})];
+            item.material=[item.material,new THREE.MeshStandardMaterial({color:DEFAULT_BODY_COLOR,emissive:0x502500,side:THREE.DoubleSide})];
           }
           mesh.add(item);
         }
@@ -319,6 +334,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
+    setAxes(visible){axes.set(visible);render();},
+    capture:()=>captureViewport(resize,renderer.domElement,host,axes,camera,labels),
     select, fit, showStress, fitStress, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
     setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
     drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
@@ -344,7 +361,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();clearStress();stressLabels.remove();
+      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();clearStress();stressLabels.remove();axes.destroy();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();

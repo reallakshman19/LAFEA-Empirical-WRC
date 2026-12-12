@@ -24,6 +24,8 @@ import { failedUpstream, geometryFailedNote } from './geometry-status.js';
 import { MODELLER_SAMPLES, sampleFeatures } from './samples.js';
 import { operations } from './analytic-operations.js';
 import { mountViewport } from './viewport.js';
+import {bodyColours} from './view-style.js';
+import {mountViewControls} from './view-controls.js';
 import {currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
@@ -37,7 +39,7 @@ import {mountMeshHandoff} from './mesh-handoff-ui.js';
 import {planarFrame} from './planar-face-frame.js';
 import {boxRoleFromPlane} from './box-face-frame.js';
 import { createKernelClient } from './kernel-client.js';
-import {kernelPlan,visibleBodies} from './solid-operations.js';
+import {kernelPlan,solidOperationNames,visibleBodies} from './solid-operations.js';
 import {fields,labels,referenceFields} from './operation-fields.js';
 import {regionPlan} from './engineering-regions.js';
 import {localLoadPlan} from './local-loads.js';
@@ -181,7 +183,8 @@ function renderBodies(){
   for(const [id,value] of currentExact)preview.set(id,value);
   for(const [id,value] of staleBodies)if(!currentExact.has(id))preview.set(id,value);
   if(visibilityHistory!==history){visibilityHistory=history;hiddenBodies.clear();}
-  viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);measurement?.refresh();
+  const colours=bodyColours(history.current().features.filter(f=>solidOperationNames.includes(f.op)).map(f=>f.id));
+  viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments,colours);measurement?.refresh();
   reflectSelection();showEdges();
 }
 const kernel=createKernelClient((result,timing)=>{
@@ -229,6 +232,7 @@ try {
 } catch (error) {
   graphicsError = 'WebGL unavailable: '+error.message+'. Geometry editing and saving remain available.';
 }
+if(viewport)mountViewControls(canvas,viewport,()=>history.current().revision);
 for (const [value,label] of Object.entries(labels)) opBox.add(new Option(label,value));
 function field(label,input) {
   const node = document.createElement('label');
