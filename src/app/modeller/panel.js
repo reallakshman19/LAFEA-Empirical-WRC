@@ -1,6 +1,6 @@
 import {openExchange,exchangeReport} from './external-exchange.js';
 import {mountClashInspector} from './clash-ui.js';
-import {linkedFeatureChanges} from './assembly-links.js';
+import {assemblyLinks,assemblyMembers,hostCutTip,linkedFeatureChanges} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
@@ -63,12 +63,41 @@ function checkpoint(){
   catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
 }
 let selection = null, selectedFace=null;
-let vesselDrawing;
+let vesselDrawing,advisoryOwner=null;
+const canvas=q('#canvas'),canvasContext=q('#canvas-context');
+function ensure3D(){if(!['three','split'].includes(q('.model-views').dataset.layout))workspace.setLayout('split');}
+function showContext(owner,ids,text,reveal=false){
+  if(!text&&advisoryOwner!==owner||text&&!reveal&&advisoryOwner&&advisoryOwner!==owner)return;
+  if(reveal)ensure3D();
+  if(owner!=='assembly'&&advisoryOwner==='assembly')viewport?.showDraft([],displaySegments);
+  advisoryOwner=text?owner:null;canvasContext.hidden=!text;canvasContext.textContent=text;
+  viewport?.setAdvisory([...new Set(ids.filter(Boolean).map(id=>displayBody(id)).filter(Boolean))]);
+  showEdges();
+}
+function displayBody(id){
+  if(!id)return null;
+  const drawn=viewport?.drawnIds()??[],visible=id=>drawn.includes(id)&&!hiddenBodies.has(id);
+  if(visible(id))return id;
+  const features=history.current().features;
+  for(const link of assemblyLinks(features)){
+    if(assemblyMembers(link).includes(id))return [link.world?.id,link.trim.id].find(visible)??null;
+    if([link.host.id,link.hostSection?.id,link.hostPath?.id].includes(id)){
+      let tip;try{tip=hostCutTip(features,link.host.id);}catch{/* An ambiguous host cut is not a selection target. */}
+      return [tip,link.host.id].find(visible)??null;
+    }
+  }
+  return null;
+}
+function pickingBody(){return displayBody(selection);}
+function reflectSelection(){const id=displayBody(selection);viewport?.select(id,id===selection?selectedFace:null);canvas.dataset.selectedFeature=selection??'';
+ q('#selection-view-note').textContent=selection&&!id?'No visible 3D body for this feature. Show construction bodies or select a visible body.':'';
+ updateViewActions();}
 const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
 const edgeBox=q('#native-edge'),edgeInfo=q('#native-edge-info'),edgeMode=q('#pick-native-edges'),edgeTolerance=q('#edge-pick-tolerance');
 let edgePick=null;
 function showEdges(reset=false){
-  const value=currentExact.get(selection),groups=value?.mesh.edgeGroups??[];
+  const body=pickingBody(),value=currentExact.get(body),groups=value?.mesh.edgeGroups??[];
+  edgeBox.disabled=!groups.length;
   edgePick=reset?null:currentEdge(edgePick,value?.key,groups);
   edgeBox.replaceChildren(new Option('Select edge',''));
   for(const g of groups)edgeBox.add(new Option(g.type+' · '+g.length.toLocaleString('en-US',{maximumFractionDigits:3})+' mm · #'+g.edgeId,String(g.edgeId)));
@@ -76,8 +105,8 @@ function showEdges(reset=false){
   edgeInfo.dataset.state=edgePick?'selected':'none';
   delete edgeInfo.dataset.length;
   if(edgePick)edgeInfo.dataset.length=String(edgePick.length);
-  edgeInfo.textContent=edgePick?selection+' · '+edgePick.type+' · '+edgePick.length+' mm (current native edge)':value?.mesh.edgeWarning||'No native edge selected.';
-  viewport?.highlightEdge(selection,edgePick);
+  edgeInfo.textContent=edgePick?body+' · '+edgePick.type+' · '+edgePick.length+' mm (current native edge)':value?.mesh.edgeWarning||'No native edge selected.';
+  viewport?.highlightEdge(body,edgePick);
 }
 function showFace(pick){
   selectedFace=pick;
@@ -127,7 +156,7 @@ function renderBodies(){
   for(const [id,value] of staleBodies)if(!currentExact.has(id))preview.set(id,value);
   if(visibilityHistory!==history){visibilityHistory=history;hiddenBodies.clear();}
   viewport?.setHidden(hiddenBodies);viewport?.sync(new Map([...preview].filter(([id])=>ids.has(id))),displaySegments);measurement?.refresh();
-  showEdges(!ids.has(selection));
+  reflectSelection();showEdges();
 }
 const kernel=createKernelClient((result,timing)=>{
   kernelVolumes.replaceChildren();
@@ -235,6 +264,8 @@ function rebuildFields(feature) {
 function select(id,pick=null,expert=null) {
   viewport?.showDraft([],displaySegments);q('#draft-note').textContent='';
   const feature = history.current().features.find(f=>f.id===id);
+  const changed=selection!==(feature?.id??null);
+  if(changed&&advisoryOwner==='assembly')showContext('assembly',[],'');
   selection = feature?.id ?? null;
   idBox.value = feature?.id ?? '';
   idBox.readOnly = Boolean(feature);
@@ -246,7 +277,8 @@ function select(id,pick=null,expert=null) {
   }
   rebuildFields(feature);
   const raw=q('#raw-feature-editor');
-  if(expert!==null)raw.open=expert;
+  if(expert!==null||changed)raw.open=expert===true;
+  if(expert&&q('#properties-toggle').getAttribute('aria-expanded')==='false')q('#properties-toggle').click();
   if(!feature&&expert===null)raw.open=false;
   renderInspector(q('#selection-inspector'),inspectSelection(history.current().features,selection,currentAnalytic),feature,labels[feature?.op]??feature?.op,item=>{
     if(item.selectId)select(item.selectId,null,false);
@@ -255,7 +287,7 @@ function select(id,pick=null,expert=null) {
   for (const button of tree.querySelectorAll('button[data-feature]')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
-  viewport?.select(selection,selectedFace);
+  reflectSelection();
   showEdges(true);renderRelations();vesselDrawing?.refresh();
 }
 let screenEpoch=0,screenStore={source:null,entries:new Map()},scheduledDrawingEpoch=null;
@@ -347,9 +379,10 @@ const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relati
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
 function renderFeatureTree(){
   const all=history.current().features,matched=filterFeatures(all,featureSearch.value,labels);
+  q('#feature-browse').hidden=!all.length;
   const page=featurePage(matched,featurePageIndex,Number(acceptedPageSize));featurePageIndex=page.page;
   const scroll=tree.scrollTop,drawn=new Set(viewport?.drawnIds()??[]),planned=new Set(plan.map(([id])=>id));tree.replaceChildren();featureCount.textContent=matched.length+' / '+all.length+' features';
-  q('#feature-page-status').textContent=(page.page+1)+' / '+page.pages;prevFeatures.disabled=page.page===0;nextFeatures.disabled=page.page+1===page.pages;
+  q('#feature-page-nav').hidden=page.pages===1;q('#feature-page-status').textContent=(page.page+1)+' / '+page.pages;prevFeatures.disabled=page.page===0;nextFeatures.disabled=page.page+1===page.pages;
   for(const feature of page.items){
     const button=document.createElement('button');button.type='button';button.dataset.feature=feature.id;
     button.textContent=feature.id+' — '+(labels[feature.op]??feature.op);
@@ -357,21 +390,22 @@ function renderFeatureTree(){
     button.addEventListener('click',()=>select(feature.id,null,true));
     button.addEventListener('dblclick',()=>{select(feature.id,null,true);fieldsBox.querySelector('input,select,textarea')?.focus();});
     const row=document.createElement('div'),mark=document.createElement('span'),failure=kernelFailures.get(feature.id)??analyticDiagnostics.get(feature.id);row.className='feature-row';row.dataset.featureRow=feature.id;row.dataset.state=failure?'failed':currentAnalytic.has(feature.id)?(planned.has(feature.id)&&!currentExact.has(feature.id)?'waiting':'built'):'waiting';mark.textContent={failed:'✗ ',built:'✓ ',waiting:'… '}[row.dataset.state];mark.setAttribute('aria-hidden','true');button.prepend(mark);if(failure)button.title=failure+(staleBodies.has(feature.id)?' · last good body shown':'');row.append(button);
-    if(drawn.has(feature.id)){const eye=document.createElement('input');eye.type='checkbox';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.checked=!hiddenBodies.has(feature.id);eye.onchange=()=>{if(eye.checked)hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);};row.append(eye);}tree.append(row);
+    if(drawn.has(feature.id)){const eye=document.createElement('input');eye.type='checkbox';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.checked=!hiddenBodies.has(feature.id);eye.onchange=()=>{if(eye.checked)hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);reflectSelection();showEdges();};row.append(eye);}tree.append(row);
   }
   tree.scrollTop=scroll;
 }
 function renderRelations(){
-  relations.replaceChildren();const c=featureConnections(navigationIndex,selection);if(!c)return;
+  relations.replaceChildren();const c=featureConnections(navigationIndex,selection);q('#feature-dependencies').hidden=!c||!c.inputs.length&&!c.usedBy.length;if(!c)return;
   for(const [label,ids] of [['Input',c.inputs],['Used by',c.usedBy]]){
+    if(!ids.length)continue;
     const title=document.createElement('strong');title.textContent=label+' ('+ids.length+')';relations.append(title);
     for(const id of ids){const button=document.createElement('button');button.type='button';button.textContent=label+': '+id;
-      button.addEventListener('click',()=>{featureSearch.value='';const index=history.current().features.findIndex(f=>f.id===id);featurePageIndex=Math.floor(index/Number(acceptedPageSize));renderFeatureTree();select(id);});relations.append(button);}
+      button.addEventListener('click',()=>{featureSearch.value='';const index=history.current().features.findIndex(f=>f.id===id);featurePageIndex=Math.floor(index/Number(acceptedPageSize));renderFeatureTree();select(id,null,q('#raw-feature-editor').open);});relations.append(button);}
   }
   if(c.usedBy.length){
     const changes=branchRemoval(navigationIndex,selection),id=selection,details=document.createElement('details'),caption=document.createElement('summary'),names=document.createElement('textarea'),remove=document.createElement('button');
     caption.textContent='Review '+changes.length+' features in deletion branch';names.readOnly=true;names.rows=5;names.setAttribute('aria-label','Features affected by branch deletion');names.value=changes.map(x=>x.id).join('\n');details.append(caption,names);
-    remove.type='button';remove.textContent='Delete branch ('+changes.length+' features)';remove.addEventListener('click',()=>action(()=>{history.apply(branchRemoval(featureIndex(history.current().features),id));selection=null;checkpoint();update('Branch deleted; Undo restores all '+changes.length+' features');}));relations.append(details,remove);
+    remove.type='button';remove.textContent='Delete branch ('+changes.length+' features)';remove.addEventListener('click',()=>action(()=>{history.apply(branchRemoval(featureIndex(history.current().features),id));selection=null;checkpoint();update('Branch deleted; Undo restores all '+changes.length+' features');}));details.append(remove);relations.append(details);
   }
 }
 featureSearch.addEventListener('input',()=>{featurePageIndex=0;renderFeatureTree();});
@@ -429,13 +463,19 @@ function update(message = '') {
   renderFeatureTree();clashInspector?.refresh();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
   if(changedGeometry)requestKernel();
 }
-const designerTools=q('#feature-relations').parentElement;
+const designerTools=q('#feature-utilities');
+const selectionViewNote=document.createElement('p');selectionViewNote.id='selection-view-note';q('#selection-inspector').after(selectionViewNote);
+const propToggle=q('#properties-toggle'),propBody=q('#properties-body');
+propToggle.onclick=()=>{propBody.hidden=!propBody.hidden;propToggle.setAttribute('aria-expanded',String(!propBody.hidden));propToggle.textContent=propBody.hidden?'Show properties':'Collapse properties';q('.model-layout').classList.toggle('properties-collapsed',propBody.hidden);};
 measurement=mountPointMeasurement(designerTools,{getDocument:()=>history.current(),getCurrentBody:id=>currentExact.get(id),onPoints:points=>viewport?.showMeasurement(points)});
-const xrayLabel=document.createElement('label'),xrayInput=document.createElement('input'),xrayButton=document.createElement('button');xrayLabel.textContent='X-ray opacity (0–1; blank = off)';xrayInput.type='number';xrayInput.step='any';xrayLabel.append(xrayInput);xrayButton.type='button';xrayButton.textContent='Apply X-ray display';xrayButton.onclick=()=>action(()=>viewport?.setXray(xrayInput.value.trim()?Number(xrayInput.value):null));designerTools.append(xrayLabel,xrayButton);
-const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];if(!ids.includes(selection)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==selection));viewport.setHidden(hiddenBodies);renderFeatureTree();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();}],['Zoom to selected',()=>{if(!selection||hiddenBodies.has(selection)||!viewport?.drawnIds().includes(selection)){status.textContent='Select a visible body';return;}viewport.fit([selection]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}featureCount.after(viewActions);
+const xrayLabel=document.createElement('label'),xrayInput=document.createElement('input'),xrayButton=document.createElement('button');xrayLabel.textContent='X-ray opacity (0–1; blank = off)';xrayInput.type='number';xrayInput.step='any';xrayLabel.append(xrayInput);xrayButton.type='button';xrayButton.textContent='Apply X-ray display';xrayButton.onclick=()=>action(()=>viewport?.setXray(xrayInput.value.trim()?Number(xrayInput.value):null));const xrayTools=document.createElement('details'),xrayTitle=document.createElement('summary');xrayTitle.textContent='X-ray display';xrayTools.append(xrayTitle,xrayLabel,xrayButton);designerTools.append(xrayTools);
+function updateViewActions(){
+ const id=displayBody(selection);viewActions.children[0].hidden=!id;viewActions.children[1].hidden=!hiddenBodies.size;viewActions.children[2].hidden=!id;
+}
+const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];const target=displayBody(selection);if(!ids.includes(target)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==target));viewport.setHidden(hiddenBodies);renderFeatureTree();reflectSelection();showEdges();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();reflectSelection();showEdges();}],['Zoom to selected',()=>{const target=displayBody(selection);if(!target){status.textContent='Select a visible body';return;}ensure3D();viewport.fit([target]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}tree.after(viewActions);
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
 const createEngineeringModel=model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering model created');viewport?.fit();fitPending=true;};
-mountEngineeringTemplate(designerTools,{create:createEngineeringModel});
+mountEngineeringTemplate(q('#feature-relations').closest('section'),{create:createEngineeringModel});
 guidedModel=mountGuidedModel(root.querySelector('h1').parentElement,{create:createEngineeringModel,
   hasModel:()=>history.current().features.length>0,
   getPipe:()=>{const h=currentAnalytic.get('pipe');return h?.kind==='annular-sweep'&&h.path?.kind==='line-path'?
@@ -448,22 +488,34 @@ guidedModel=mountGuidedModel(root.querySelector('h1').parentElement,{create:crea
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.after(resultsExport);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
-clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});
+clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id),onPreview:(ids,description,reveal)=>showContext('clash',ids,description,reveal)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
   apply:recipe=>{history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Assembly created');},
-  onError:error=>{status.textContent=error.message;}
+  onError:error=>{status.textContent=error.message;},
+  onPreview:(ids,recipe,description,reveal)=>{
+    if(!description&&advisoryOwner!=='assembly')return;
+    let drafts=[];
+    if(recipe){
+      const changes=[...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature}));
+      const draft=transact(history.current(),changes),evaluated=draftEngine.evaluate(draft);
+      drafts=assemblyDrafts(draft,evaluated.values,recipe.features.map(f=>f.id));
+      description+=drafts.length?' · Green: untrimmed draft, not saved.':' · Exact shape appears after Create editable assembly.';
+    }
+    showContext('assembly',ids,description,reveal);viewport?.showDraft(drafts,displaySegments);
+  }
 });
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
 edgeBox.addEventListener('change',()=>{
-  const value=currentExact.get(selection),g=value?.mesh.edgeGroups?.find(e=>String(e.edgeId)===edgeBox.value);
+  if(advisoryOwner)showContext(advisoryOwner,[],'');ensure3D();const value=currentExact.get(pickingBody()),g=value?.mesh.edgeGroups?.find(e=>String(e.edgeId)===edgeBox.value);
   edgePick=g?{...g,key:value.key}:null;showEdges();
 });
-faceMode.addEventListener('change',()=>{if(faceMode.checked)edgeMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
-edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=false;showFace(null);viewport?.select(selection);showEdges(true);});
+faceMode.addEventListener('change',()=>{if(faceMode.checked){edgeMode.checked=false;ensure3D();}q('#edge-pick-setting').hidden=!edgeMode.checked;showFace(null);reflectSelection();showEdges(true);});
+edgeMode.addEventListener('change',()=>{if(edgeMode.checked){faceMode.checked=false;ensure3D();}q('#edge-pick-setting').hidden=!edgeMode.checked;showFace(null);reflectSelection();showEdges(true);});
 opBox.addEventListener('change',()=>{rebuildFields(null);viewport?.showDraft([],displaySegments);});
+q('#edge-pick-setting').hidden=true;
 const draftEngine=createEvaluator(operations);
 function formFeature(){
   const params=Object.fromEntries(fields[opBox.value].map(([key,,choices,optional])=>{const value=form.elements.namedItem(key).value;return [key,choices||optional&&value===''?value:Number(value)];}));
@@ -476,8 +528,8 @@ function previewPropertyEdit(){
   try{
     const changes=linkedFeatureChanges(history.current(),formFeature());if(!changes.length)return;
     const draft=transact(history.current(),changes),evaluated=draftEngine.evaluate(draft);
-    const drafts=assemblyDrafts(draft,evaluated.values,changes.map(c=>c.feature.id));viewport?.showDraft(drafts,displaySegments);
-    note.textContent=drafts.length?'Green: untrimmed analytic draft. Apply feature to rebuild exact OCCT geometry.':'No round assembly preview for this feature.';
+    const drafts=assemblyDrafts(draft,evaluated.values,changes.map(c=>c.feature.id));if(drafts.length)ensure3D();viewport?.showDraft(drafts,displaySegments);
+    note.textContent=drafts.length?'Green: untrimmed analytic draft. Apply feature to rebuild exact OCCT geometry.':'Apply feature to rebuild and display the exact geometry.';
   }catch(error){note.textContent='Draft: '+error.message;}
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);

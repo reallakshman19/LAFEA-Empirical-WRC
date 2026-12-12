@@ -67,7 +67,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
     const hosts=[...new Set(all.map(l=>l.host.id))];if(!hosts.includes(hostId))hostId=hosts[0]??null;
     host.replaceChildren(...hosts.map(id=>new Option(id,id)));host.value=hostId??'';
     const links=all.filter(l=>l.host.id===hostId);const l=links.find(l=>l.trim.id===active)??links[0];
-    chips.replaceChildren();inputs.replaceChildren();current=l??null;currentLinks=links;root.querySelector('#drawing-remove').disabled=!l;
+    chips.replaceChildren();inputs.replaceChildren();current=l??null;currentLinks=links;root.querySelector('#drawing-attachment-actions').hidden=!l;root.querySelector('#drawing-remove').disabled=!l;
     boreSelect.replaceChildren(new Option('No bore',''),...(l?.boreCandidates??[]).map(f=>new Option(f.id,f.id)));boreSelect.value=l?.bore?.id??'';
     padSelect.replaceChildren(new Option('No pad',''),...(l?.padCandidates??[]).map(f=>new Option(f.id,f.id)));padSelect.value=l?.pad?.id??'';
     if(!l){sketch.draw('');unrolled.refresh({doc,links:[],cases:[],active:0});message.textContent='Drawing requires a straight pipe and supported attachment.';return;}

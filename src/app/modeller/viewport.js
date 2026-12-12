@@ -92,7 +92,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     }
     host.dataset.draftBodies=String(draftGroup.children.length);render();
   }
-  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
+  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null, advisoryIds=[];
   const visibleHit=hit=>!hidden.has(hit.object.userData.featureId)&&(!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0);
   const render = () => renderer.render(scene,camera);
   controls.addEventListener('change',render);
@@ -157,7 +157,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     host.dataset.returnedMesh=returnedOverlay?'visible':'hidden';render();
   }
   function clearEdge(){
-    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}
+    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}delete host.dataset.highlightedEdge;
   }
   function highlightEdge(id,pick){
     clearEdge();
@@ -167,19 +167,22 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.edgeLines.slice(edge.start*3,(edge.start+edge.count)*3),3));
       edgeOverlay=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xff6d00,depthTest:false}));
-      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);
+      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);host.dataset.highlightedEdge=id;
     }
     render();
   }
   function select(id,pick=null) {
     clearEdge();
-    selected=id;selectedFace=pick;
+    selected=id;selectedFace=pick;host.dataset.highlightedBody=entries.has(id)&&!hidden.has(id)?id:'';
+    host.dataset.advisoryBodies=JSON.stringify(advisoryIds.filter(id=>entries.has(id)&&!hidden.has(id)));
     for(const [key,entry] of entries)entry.mesh.traverse(object=>{
       if(!object.material)return;
+      const slot=advisoryIds.indexOf(key),color=slot===0?0x61d1e4:slot===1?0xd998ff:0x7baac9;
       if(Array.isArray(object.material)){
+        object.material[0].color.set(color);
         const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
-        for(const g of object.geometry.groups)g.materialIndex=key===selected&&(!face||g.start===face.start)?1:0;
-      }else object.material.color.set(entry.value.stale?STALE_COLOR:key===selected?0xe9a842:0x7baac9);
+        for(const g of object.geometry.groups)g.materialIndex=slot<0&&key===selected&&(!face||g.start===face.start)?1:0;
+      }else object.material.color.set(entry.value.stale?STALE_COLOR:slot<0&&key===selected?0xe9a842:color);
     });
     render();
   }
@@ -247,7 +250,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       if (empty && entries.size) fit();
     },
     select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,
-    drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility();},
+    setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
+    drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};

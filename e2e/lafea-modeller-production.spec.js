@@ -7,7 +7,7 @@ async function sample(page){
 test('linked parameters update live results and undo restores them',async({page})=>{
   test.setTimeout(120000);await sample(page);
   const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=await wrc.getAttribute('data-stress');
-  await page.getByText('Engineering parameters',{exact:true}).click();
+  if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();await page.getByText('Engineering parameters',{exact:true}).click();
   const input=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});await input.fill('40');await input.press('Tab');
   await expect(wrc).toHaveAttribute('data-state','calculated',{timeout:60000});await expect(wrc).not.toHaveAttribute('data-stress',before);
   await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',before,{timeout:60000});
@@ -47,14 +47,14 @@ test('native retry preserves the model and measures worker time',async({page})=>
 test('current WRC CSV and saved model comparison use real downloads',async({page})=>{
   test.setTimeout(120000);await sample(page);
   const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\d+\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
-  const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+  const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.locator('#feature-utilities > summary').click();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });
 
 test('actual orthographic surface picks, measurement overlay and cancellation',async({page})=>{
  test.setTimeout(120000);await page.goto('/modeller.html');await page.getByLabel('Open model').setInputFiles({name:'measurement-box.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'local-stress/1',revision:1,features:[{id:'box',op:'solid-box',params:{x:100,y:100,z:100},inputs:[]}]}))});
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
  await page.locator('#workspace-layout').selectOption('three');await page.locator('#projection-mode').selectOption('orthographic');await page.locator('#aligned-view').selectOption('front');await page.locator('#fit').click();
- await page.getByText('Measure between surface points',{exact:true}).click();await page.getByLabel('Pick surface points',{exact:true}).check();
+ await page.locator('#feature-utilities > summary').click();await page.getByText('Measure between surface points',{exact:true}).click();await page.getByLabel('Pick surface points',{exact:true}).check();
  const canvas=page.locator('#canvas canvas'),rect=await canvas.boundingBox(),span=Math.min(rect.width,rect.height);
  const pick=(x,y)=>page.mouse.click(rect.x+rect.width/2+x*span,rect.y+rect.height/2+y*span);
  const output=page.locator('[data-role="point-measurement"]');
@@ -87,11 +87,11 @@ test('CSV and compare retain current status through model edit, undo and reopen'
  const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=Number(await wrc.getAttribute('data-stress'));
  const save=async()=>{const p=page.waitForEvent('download');await page.locator('#save').click();return (await p).path();};
  const exportCsv=async()=>{const p=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const d=await p;let s='';for await(const c of await d.createReadStream())s+=c.toString();return s;};
- const original=await save();await page.getByText('Compare saved model',{exact:true}).click();
+ const original=await save();await page.locator('#feature-utilities > summary').click();await page.getByText('Compare saved model',{exact:true}).click();
  const compare=page.getByLabel('Compare with saved model');
  await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
  expect(await exportCsv()).toContain('"calculated"');
- await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
+ if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
  await radius.fill('40');await radius.press('Tab');await expect(wrc).toHaveAttribute('data-state','calculated');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
  await compare.setInputFiles(original);await expect(page.getByText(/changed \([1-9][0-9]*\):/)).toBeVisible();
  const changed=await exportCsv();expect(changed).toContain('"calculated"');expect(changed).not.toBe(await (async()=>{await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',String(before));return exportCsv();})());

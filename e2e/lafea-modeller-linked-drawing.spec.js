@@ -50,6 +50,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     await page.locator('#undo').click();await expect(diameter).toHaveValue('40');
     await page.locator('#redo').click();await expect(diameter).toHaveValue('50');
     // C. US units are presentation only.
+    await page.locator('#drawing-setup > summary').click();
     await page.locator('#drawing-units').selectOption('US');
     await diameter.fill('2');await diameter.press('Tab');
     doc=await save(page);
@@ -134,6 +135,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     await page.locator('#workspace-layout').selectOption('three');await expect(page.locator('#vessel-drawing')).toBeHidden();
     await page.locator('#workspace-layout').selectOption('drawing');await expect(page.locator('#canvas')).toBeHidden();
     await page.locator('#workspace-layout').selectOption('split');await expect(page.locator('#canvas')).toBeVisible();
+    await page.locator('#drawing-setup > summary').click();
     await page.getByText('Copy attachment geometry',{exact:true}).click();
     await page.locator('#drawing-copy-name').fill('COPY');await page.locator('#drawing-copy-station').fill('.8');await page.locator('#drawing-copy-angle').fill('270');
     await page.locator('#drawing-copy').click();await expect(page.locator('#drawing-chips button')).toHaveCount(3);

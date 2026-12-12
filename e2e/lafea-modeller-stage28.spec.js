@@ -54,6 +54,7 @@ test('01 rebind persistent region from split half to merged host',async({page})=
 });
 test('02 branch deletion retains independent operands and undo restores graph',async({page})=>{
  await open(page,boxes);await ready(page);await select(page,'box');
+ await page.locator('#feature-dependencies > summary').click();
  await page.getByText('Review 3 features in deletion branch',{exact:true}).click();
  await expect(field(page,'Features affected by branch deletion')).toHaveValue('box\nmove\nmove2');
  await click(page,'Delete branch (3 features)');await ready(page);
@@ -62,7 +63,7 @@ test('02 branch deletion retains independent operands and undo restores graph',a
 });
 test('03 region branch deletion removes dependent material assignment only',async({page})=>{
  await open(page,[...base,region('pressure','host'),F('material','engineering-assignment',{material:'SA-106 B',thickness:10},['pressure'])]);await ready(page);
- await select(page,'pressure');await click(page,'Delete branch (2 features)');await ready(page);
+ await select(page,'pressure');await page.locator('#feature-dependencies > summary').click();await page.getByText('Review 2 features in deletion branch',{exact:true}).click();await click(page,'Delete branch (2 features)');await ready(page);
  await expect(page.locator('[data-region="pressure"]')).toHaveCount(0);await expect(page.locator('[data-feature="material"]')).toHaveCount(0);expect(await volume(page,'host')).toBeGreaterThan(0);
 });
 test('04 direct leaf delete and redo',async({page})=>{
@@ -71,20 +72,21 @@ test('04 direct leaf delete and redo',async({page})=>{
 });
 test('05 search preserves source revision and geometry worker status',async({page})=>{
  await open(page,boxes,7);await ready(page);const before=await page.locator('#kernel-status').textContent();
+ await page.locator('#feature-browse > summary').click();
  await field(page,'Find feature').fill('move2');await expect(page.locator('#features button')).toHaveCount(1);
  await select(page,'move2');expect(await page.locator('#kernel-status').textContent()).toBe(before);expect((await save(page)).revision).toBe(7);
 });
 test('06 pagination next previous and end boundaries',async({page})=>{
- await open(page,boxes);await ready(page);await field(page,'Features per page').fill('2');await field(page,'Features per page').press('Tab');
+ await open(page,boxes);await ready(page);await page.locator('#feature-browse > summary').click();await field(page,'Features per page').fill('2');await field(page,'Features per page').press('Tab');
  await expect(page.locator('#feature-page-status')).toHaveText('1 / 2');await click(page,'Next features');await expect(page.locator('#feature-page-status')).toHaveText('2 / 2');await expect(page.getByRole('button',{name:'Next features',exact:true})).toBeDisabled();await click(page,'Previous features');await expect(page.locator('#feature-page-status')).toHaveText('1 / 2');
 });
 test('07 dependency navigation across feature pages and back',async({page})=>{
- await open(page,boxes);await ready(page);await field(page,'Features per page').fill('1');await field(page,'Features per page').press('Tab');
- await select(page,'box');await click(page,'Used by: move');await expect(field(page,'Feature name')).toHaveValue('move');await expect(page.locator('#feature-page-status')).toHaveText('2 / 4');
+ await open(page,boxes);await ready(page);await page.locator('#feature-browse > summary').click();await field(page,'Features per page').fill('1');await field(page,'Features per page').press('Tab');
+ await select(page,'box');await page.locator('#feature-dependencies > summary').click();await click(page,'Used by: move');await expect(field(page,'Feature name')).toHaveValue('move');await expect(page.locator('#feature-page-status')).toHaveText('2 / 4');
  await click(page,'Input: box');await expect(field(page,'Feature name')).toHaveValue('box');await expect(page.locator('#feature-page-status')).toHaveText('1 / 4');
 });
 test('08 invalid page size preserves previous configuration',async({page})=>{
- await open(page,boxes);await ready(page);await field(page,'Features per page').fill('2');await field(page,'Features per page').press('Tab');
+ await open(page,boxes);await ready(page);await page.locator('#feature-browse > summary').click();await field(page,'Features per page').fill('2');await field(page,'Features per page').press('Tab');
  await field(page,'Features per page').fill('0');await field(page,'Features per page').press('Tab');await expect(field(page,'Features per page')).toHaveValue('2');await expect(page.locator('#features button')).toHaveCount(2);
 });
 test('09 edit existing circular arc and regenerate native volume',async({page})=>{

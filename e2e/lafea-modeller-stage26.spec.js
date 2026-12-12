@@ -138,9 +138,10 @@ for(const family of families)test('designer lifecycle: '+family,async({page})=>{
  for(const [label,value] of [['Assembly feature prefix','custom-joint'],['Assembly host station (0–1)','.5'],['Assembly azimuth (degrees; extrados = 0)','0'],['Assembly overlap offset (mm)','-10'],['Assembly inclination (degrees)','0'],['Assembly roll (degrees)','0']])await page.getByLabel(label,{exact:true}).fill(value);
  await page.getByRole('button',{name:'Create editable assembly'}).click();await ready(page);
  const attachment=page.locator('[data-kernel-feature="custom-joint-attachment"]');const before=Number(await attachment.getAttribute('data-volume'));expect(before).toBeGreaterThan(0);
+ await page.locator('#feature-browse > summary').click();
  await page.getByLabel('Features per page').fill('3');await page.getByLabel('Features per page').press('Tab');
  expect(await page.locator('#features button').count()).toBeLessThanOrEqual(3);
- await page.getByLabel('Find feature').fill('custom-joint attachment');await page.locator('[data-feature="custom-joint-attachment"]').click();await page.getByRole('button',{name:'Input: custom-joint-placed',exact:true}).click();await page.getByRole('button',{name:'Input: custom',exact:true}).click();
+ await page.getByLabel('Find feature').fill('custom-joint attachment');await page.locator('[data-feature="custom-joint-attachment"]').click();await page.locator('#feature-dependencies > summary').click();await page.getByRole('button',{name:'Input: custom-joint-placed',exact:true}).click();await page.getByRole('button',{name:'Input: custom',exact:true}).click();
  await page.getByLabel('Z length (mm)',{exact:true}).fill('45');await page.getByRole('button',{name:'Apply feature'}).click();await ready(page);expect(Number(await attachment.getAttribute('data-volume'))).toBeGreaterThan(before);
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save model'}).click()]);
  const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.features.find(f=>f.id==='custom').params.z).toBe(45);

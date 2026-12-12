@@ -214,3 +214,12 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-drawing-pane{container-type:inline-size}@container(max-width:570px){.model-views[data-layout=engineering] #drawing-slot{grid-template-columns:minmax(0,1fr)}}
 
 #model-summary > [data-wrc-screen]{width:100%}.wrc-case-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:.45rem}#modeller .wrc-case-actions>button:first-child{border-color:var(--ui-accent)}
+
+@media(min-width:851px){.model-layout.properties-collapsed{grid-template-columns:minmax(180px,230px) minmax(0,1fr) 92px}}
+#properties-body{display:grid;gap:8px}
+#properties-toggle{white-space:normal;position:sticky;top:0;z-index:2}
+#selection-view-note:empty,.feature-view-actions:not(:has(button:not([hidden]))){display:none}
+#drawing-setup{margin:4px 0 7px}
+#drawing-attachment-actions{padding:4px 0}
+#canvas-context{position:absolute;z-index:1;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:4px;background:var(--ui-panel);border:1px solid var(--ui-line);font-size:13px;pointer-events:none}
+#feature-utilities,#feature-dependencies,#feature-browse{margin:7px 0}

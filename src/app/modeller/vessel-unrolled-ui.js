@@ -50,7 +50,7 @@ export function mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notic
         const location=physicalPlotLocation(L,p.x,p.y,state.links[state.active]?.hostPath?.params.length);
         if(copyMode.checked){
           root.querySelector('#drawing-copy-station').value=String(location.station);root.querySelector('#drawing-copy-angle').value=String(location.angle);
-          copyMode.checked=false;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');
+          copyMode.checked=false;root.querySelector('#drawing-setup').open=true;root.querySelector('#drawing-copy').closest('details').open=true;notice('Copy location selected. Enter a new name and confirm Copy geometry.');
         }else{probePosition=location;renderProbe();}
       }catch(error){if(probeMode.checked){probePosition=null;renderProbe();probeOutput.textContent=error.message;}else notice(error.message);}
       event.preventDefault();slot.focus({preventScroll:true});return;

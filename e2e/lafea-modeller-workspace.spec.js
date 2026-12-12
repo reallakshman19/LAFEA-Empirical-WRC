@@ -50,3 +50,37 @@ for(const viewport of [{width:1440,height:900},{width:1024,height:768}]){
   await page.getByRole('button',{name:'New feature'}).click();await expect(page.getByRole('combobox',{name:'Operation'})).toBeVisible();
  });
 }
+test('canvas tracks contextual selection, native edge, assembly draft and unsolved clash limits',async({page})=>{
+ test.setTimeout(85000);await page.goto('/modeller.html');
+ await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+ const canvas=page.locator('#canvas');
+ await expect(page.locator('#drawing-setup')).not.toHaveAttribute('open','');
+ await page.getByRole('button',{name:'Collapse properties'}).click();
+ await expect(page.locator('#properties-body')).toBeHidden();
+ await page.getByRole('button',{name:'Show properties'}).click();
+ await page.locator('[data-feature="trunnion-placed"]').click();
+ await expect(canvas).toHaveAttribute('data-selected-feature','trunnion-placed');
+ await expect(canvas).toHaveAttribute('data-highlighted-body','trunnion');
+ const edge=page.locator('#native-edge');await expect(edge.locator('option')).not.toHaveCount(1);
+ await edge.selectOption({index:1});await expect(canvas).toHaveAttribute('data-highlighted-edge','trunnion');
+ await page.locator('#fields [name="azimuth"]').fill('15');
+ await expect(canvas).toHaveAttribute('data-draft-bodies','1');
+ await page.locator('#assembly-tools > summary').click();
+ await page.getByLabel('Assembly configuration').selectOption('pipe-trunnion');
+ await page.getByLabel('Assembly host',{exact:true}).selectOption('pipe');
+ await expect(page.locator('#canvas-context')).toContainText('Assembly host: pipe');
+ for(const [label,value] of Object.entries({'Assembly feature prefix':'preview-support','Assembly host station (0–1)':'.5','Assembly azimuth (degrees; extrados = 0)':'90','Assembly overlap offset (mm)':'-10','Assembly inclination (degrees)':'0','Assembly roll (degrees)':'0','Attachment outer radius (mm)':'15','Attachment length (mm)':'80'}))await page.getByLabel(label,{exact:true}).fill(value);
+ await page.getByLabel('Trunnion section').selectOption('solid');await page.getByLabel('Circular reinforcement pad').selectOption('no');
+ await expect(canvas).toHaveAttribute('data-draft-bodies','1');
+ await expect(page.locator('#features')).not.toContainText('preview-support');
+ await page.locator('#assembly-tools > summary').click();await expect(canvas).toHaveAttribute('data-draft-bodies','0');
+ await page.locator('#clash-inspector > summary').click();
+ await page.locator('#clash-a').selectOption('pipe');await page.locator('#clash-b').selectOption('trunnion');
+ await expect(canvas).toHaveAttribute('data-advisory-bodies',JSON.stringify(['pipe','trunnion']));
+ await page.locator('#clash-clearance').fill('3.5');
+ await expect(page.locator('#canvas-context')).toContainText('Clearance mm: 3.5');
+ await expect(page.locator('#canvas-context')).toContainText('Not checked');
+ await page.locator('#clash-mode').selectOption('all');await expect(page.locator('#clash-a')).toBeHidden();
+ await page.locator('#clash-inspector > summary').click();await expect(page.locator('#canvas-context')).toBeHidden();
+});
