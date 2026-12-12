@@ -140,3 +140,64 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
  }
  await writeFile(join(folder,'browser-receipt.json'),JSON.stringify(rows,null,2));
 });
+
+test('density comparison labels earlier imports on pending, failed and retried mesh audits',async({page})=>{
+ test.setTimeout(140000);
+ const folder=join(evidence,'pipe'),packet=await read(join(folder,'local-stress-mesh-preparation.json'));
+ const source=JSON.parse(packet.sourceBinding),p0=join(folder,'mesh-return-density-00','assembly-000.json');
+ const p1=join(folder,'mesh-return-density-01','assembly-000.json');
+ await page.addInitScript(()=>{
+  const Native=window.Worker;
+  window.__pauseDensityAudit=false;
+  window.Worker=class extends Native {
+   constructor(url,...args){
+    super(url,...args);
+    if(!String(url).includes('mesh-handoff-worker'))return;
+    this.addEventListener('message',event=>{
+     if(!window.__pauseDensityAudit)return;
+     event.stopImmediatePropagation();
+     const handler=this.onmessage;
+     window.__resumeDensityAudit=()=>handler.call(this,event);
+    });
+   }
+  };
+ });
+ await page.goto('/modeller.html');
+ const box=await open(page,source);
+ for(const [key,value] of Object.entries({'volume-tol':'0.03','area-tol':'0.03','reference-tol':'0.0001','spatial-tol':'0.6'}))
+  await box.locator('#mesh-return-'+key).fill(value);
+ const compare=box.getByRole('region',{name:'Compare imported mesh densities'});
+ const current=()=>compare.locator('[data-mesh-density][aria-current=true]');
+ const importStatus=box.locator('#mesh-return-status');
+ await review(page,box,p0);
+ await expect(current()).toHaveAttribute('data-mesh-density','0');
+ await page.evaluate(()=>{window.__pauseDensityAudit=true;});
+ await box.locator('#mesh-return-file').setInputFiles(p1);
+ await expect(importStatus).toHaveAttribute('data-state','pending');
+ await expect(compare).toHaveAttribute('data-audit-state','pending');
+ await expect(current()).toHaveCount(0);
+ await expect(compare).toContainText('All rows below are earlier audits');
+ await page.waitForFunction(()=>typeof window.__resumeDensityAudit==='function');
+ await page.evaluate(()=>{window.__pauseDensityAudit=false;window.__resumeDensityAudit();});
+ await expect(importStatus).toHaveAttribute('data-state','ready',{timeout:90000});
+ await expect(current()).toHaveAttribute('data-mesh-density','1');
+ await expect(compare.locator('[data-mesh-density="0"]')).toContainText('Earlier audit');
+ await box.locator('#mesh-return-area-tol').fill('');
+ await b(box,'Re-audit current mesh').click();
+ await expect(importStatus).toHaveAttribute('data-state','warning');
+ await expect(compare).toHaveAttribute('data-audit-state','warning');
+ await expect(current()).toHaveCount(0);
+ await expect(compare.locator('[data-mesh-density]')).toHaveCount(2);
+ await box.locator('#mesh-return-area-tol').fill('0.03');
+ await b(box,'Re-audit current mesh').click();
+ await expect(importStatus).toHaveAttribute('data-state','ready',{timeout:90000});
+ await expect(current()).toHaveAttribute('data-mesh-density','1');
+ await box.locator('#mesh-return-file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{')});
+ await expect(importStatus).toHaveAttribute('data-state','warning');
+ await expect(compare).toHaveAttribute('data-audit-state','warning');
+ await expect(current()).toHaveCount(0);
+ await expect(compare.locator('[data-mesh-density]')).toHaveCount(2);
+ await review(page,box,p0);
+ await expect(current()).toHaveAttribute('data-mesh-density','0');
+ await expect(compare.locator('[data-mesh-density]')).toHaveCount(2);
+});

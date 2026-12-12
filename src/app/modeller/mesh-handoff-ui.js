@@ -12,7 +12,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  const designer=mountNativeShellDesigner(root,{onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);},getSnapshot,getDocument});
  const densityComparison=mountMeshDensityComparison(details.parentElement);
  let worker=null,receipt=null,loaded=null,epoch=0;
- const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
+ const show=(text,state)=>{status.textContent=text;status.dataset.state=state;if(state==='pending'||state==='warning')densityComparison.showState(state);};
  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);
  overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
  function clearReceipt(){receipt=null;details.replaceChildren();region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();}
@@ -61,7 +61,9 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;
     show(n+'/'+r.bodyIds.length+' current body meshes audited. Spatial correspondence '+spatialCount+'/'+r.bodyIds.length+' (finite tessellation witness). '+r.warnings.join(' · ')+' No solver execution.','ready');
    };
-   worker.onerror=event=>{if(token!==epoch)return;worker?.terminate();worker=null;show(event.message||'Mesh audit worker unavailable','warning');};
+   const workerError=message=>{if(token!==epoch||source!==getDocument())return;worker?.terminate();worker=null;show(message,'warning');};
+   worker.onerror=event=>workerError(event.message||'Mesh audit worker unavailable');
+   worker.onmessageerror=()=>workerError('Mesh audit reply could not be decoded');
    show('Auditing actual mesh connectivity and source ownership…','pending');
    worker.postMessage({bundle,current,tolerances});
   }catch(error){if(token===epoch)show(error.message,'warning');}
@@ -69,6 +71,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  input.addEventListener('change',async()=>{
   const file=input.files[0];if(!file)return;
   input.value='';cancel(true);
+  show('Reading the mesh handoff file.','pending');
   const token=epoch,source=getDocument();
   try{const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;loaded={bundle,source};audit();}
   catch(error){if(token===epoch)show(error.message,'warning');}

@@ -28,29 +28,46 @@ function summarize(bundle,review){
 }
 export function mountMeshDensityComparison(host){
  const make=(tag,label)=>Object.assign(host.ownerDocument.createElement(tag),{textContent:label??''});
- const pane=make('section'),scroll=make('div'),table=make('table'),scope=make('p'),head=table.createTHead().insertRow(),body=table.createTBody();
+ const pane=make('section'),scroll=make('div'),table=make('table'),scope=make('p'),status=make('p'),head=table.createTHead().insertRow(),body=table.createTBody();
  const title=make('strong','Compare imported mesh densities');
  pane.setAttribute('aria-label','Compare imported mesh densities');pane.hidden=true;
  scroll.className='wrc-comparison-scroll';scroll.append(table);pane.className='wrc-comparison';
- for(const label of ['Target size','TET4 count','Bodies matched','Support faces / nodes','Pressure faces / nodes','Largest sampled gap']){
+ for(const label of ['Target size','TET4 count','Bodies matched','Support faces / nodes','Pressure faces / nodes','Largest sampled gap','Import status']){
   const th=make('th',label);th.scope='col';head.append(th);
  }
- pane.append(title,scope,scroll,make('p','Physical correspondence checks only. No loads applied, stress convergence, or solver readiness established.'));
+ status.setAttribute('role','status');
+ pane.append(title,scope,status,scroll,make('p','Physical correspondence checks only. No loads applied, stress convergence, or solver readiness established.'));
  host.append(pane);
  let key=null;const rows=new Map();
- function clear(){rows.clear();key=null;pane.hidden=true;body.replaceChildren();}
+ function clear(){rows.clear();key=null;pane.hidden=true;status.textContent='';delete pane.dataset.auditState;body.replaceChildren();}
+ function showState(state,current=null){
+  if(!rows.size)return;
+  pane.dataset.auditState=state;
+  status.textContent={
+   current:'Current audit is marked below. Other rows are earlier imports.',
+   pending:'Current import or re-audit is pending. All rows below are earlier audits.',
+   warning:'Current import or re-audit could not be verified. All rows below are earlier audits.',
+   outside:'The current audit is not part of this density comparison. All rows below are earlier audits.',
+  }[state];
+  for(const tr of body.rows){
+   const active=state==='current'&&Number(tr.dataset.meshDensity)===current;
+   if(active)tr.setAttribute('aria-current','true');else tr.removeAttribute('aria-current');
+   tr.lastElementChild.textContent=active?'Current audit':'Earlier audit';
+  }
+ }
  function add({bundle,review,tolerances}){
   if(bundle.schema!=='local-stress-mesh-handoff/1'||!review.currentSource||
     !/^[0-9a-f]{64}$/i.test(bundle.sourcePacketSha256??'')||
-    !Number.isSafeInteger(bundle.densityIndex)||bundle.densityIndex<0){clear();return;}
+    !Number.isSafeInteger(bundle.densityIndex)||bundle.densityIndex<0){showState('outside');return;}
   const next=JSON.stringify([bundle.sourcePacketSha256,bundle.assemblyId,review.bodyIds,tolerances]);
   if(key!==next){clear();key=next;}
   rows.set(bundle.densityIndex,summarize(bundle,review));
   scope.textContent='Same recorded source packet, assembly and audit tolerances. Imported densities: '+rows.size+'.';
   body.replaceChildren(...[...rows].sort(([a],[b])=>a-b).map(([index,fields])=>{
-   const tr=make('tr');tr.dataset.meshDensity=String(index);for(const value of fields)tr.append(make('td',value));return tr;
+   const tr=make('tr');tr.dataset.meshDensity=String(index);for(const value of fields)tr.append(make('td',value));tr.append(make('td'));return tr;
   }));
   pane.hidden=false;
+  showState('current',bundle.densityIndex);
  }
- return {clear,add};
+ return {clear,add,showState};
 }
