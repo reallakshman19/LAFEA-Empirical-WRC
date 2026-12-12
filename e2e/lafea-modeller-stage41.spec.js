@@ -35,3 +35,18 @@ test('native reference shell CAD faces for six host families and 24 modified bod
    expect(Math.abs(byId.get(id+'-cut').areaMm2+byId.get(id+'-retain').areaMm2-a)/a,id+' partition').toBeLessThan(.001);
  }
 });
+
+test('source-linked native shell pressure, material and support packet',async({page})=>{
+ test.setTimeout(120000);await page.goto('/modeller.html');
+ const packet=await page.evaluate(async()=>{
+  const [{createDocument,createEvaluator},{operations},{kernelPlan},{regionPlan},{createKernelClient},{engineeringSnapshot}]=await Promise.all([import('/src/app/modeller/document.js'),import('/src/app/modeller/analytic-operations.js'),import('/src/app/modeller/solid-operations.js'),import('/src/app/modeller/engineering-regions.js'),import('/src/app/modeller/kernel-client.js'),import('/src/app/modeller/engineering-ownership.js')]);
+  const f=(id,op,params={},inputs=[])=>({id,op,params,inputs});
+  const features=[f('section','annulus',{outerRadius:52,thickness:4}),f('path','line-path',{length:120}),f('pipe','sweep-annulus',{},['section','path']),f('inner','engineering-region',{family:'pipe',role:'inner',tolerance:.001},['pipe','pipe']),f('start','engineering-region',{family:'pipe',role:'start',tolerance:.001},['pipe','pipe']),f('end','engineering-region',{family:'pipe',role:'end',tolerance:.001},['pipe','pipe']),f('pressure','pressure-intent',{pressure:2,thrustBasis:'excluded'},['inner']),f('support','support-intent',{x:'fixed',y:'fixed',z:'fixed'},['start']),f('steel','material-definition',{grade:'Analytical steel',source:'Explicit benchmark E and nu; not ASME grade certification',elasticModulus:200000,poissonRatio:.3,density:7850}),f('assignment','material-assignment',{thickness:4},['pipe','steel'])];
+  const doc=createDocument(features,0),e=createEvaluator(operations).evaluate(doc);
+  const native=await new Promise((resolve,reject)=>{const client=createKernelClient(r=>{client.destroy();resolve(r);},err=>{client.destroy();reject(Error(err));});client.submit({solids:kernelPlan(doc,e.values),regions:regionPlan(doc,e.values),tolerance:.08,angularTolerance:.08,volumeTolerance:1e-5,preparation:{revision:0,bodyIds:['pipe'],idealization:'shell',meshSizeMm:8,format:'packet',includeShell:false,token:1}});});
+  const exact=new Map(native.results),engineering=engineeringSnapshot(doc,e.values,native.regions,exact),b=exact.get('pipe');
+  return {...native.preparation,schema:'local-stress-mesh-preparation/1',idealization:'shell',units:{length:'mm'},sourceBinding:JSON.stringify(doc),engineering,current:{revision:doc.revision,sourceBinding:JSON.stringify(doc),bodies:[{id:'pipe',volumeMm3:b.volume,surface:{vertices:Array.from(b.mesh.vertices),triangles:Array.from(b.mesh.triangles)}}],regions:engineering.regionOwnership}};
+ });
+ expect(packet.bodies).toHaveLength(1);expect(packet.bodies[0].midwall.state).toBe('exported');expect(packet.engineering.regionOwnership.filter(r=>r.state==='mapped')).toHaveLength(3);expect(packet.engineering.solverIntents.every(i=>i.mapping==='mapped')).toBe(true);expect(packet.engineering.assignments[0].materialId).toBe('steel');
+ await mkdir('reports',{recursive:true});await writeFile('reports/native-linked-shell-input.json',JSON.stringify(packet));
+});

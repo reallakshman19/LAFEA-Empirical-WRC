@@ -11,7 +11,7 @@
  * Colour: one sequential blue ramp, light = low, dark = high (8 bands). The figure has its own light
  * surface so the same markup reads correctly in the dark app and in the printed report.
  */
-const RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#2a78d6', '#1c5cab', '#184f95', '#0d366b'];
+export const FE_STRESS_RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#2a78d6', '#1c5cab', '#184f95', '#0d366b'];
 const SURFACE = '#fcfcfb';
 const TEXT = '#0b0b0b';
 const TEXT_2 = '#52514e';
@@ -79,15 +79,15 @@ const num = (value) => (Math.round(value * 10) / 10).toString();
 /** Band edges from 0 to a rounded-up maximum over both surfaces. */
 export function contourScale(field) {
   const max = Math.max(...field.triangles.map((t) => Math.max(t.u, t.l)), 1e-9);
-  const raw = max / RAMP.length;
+  const raw = max / FE_STRESS_RAMP.length;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
   // Smallest "nice" step that covers the maximum, so the 8 bands are all used.
   const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * magnitude).find((s) => s >= raw);
-  return { step, max, edges: RAMP.map((_, i) => i * step), top: step * RAMP.length };
+  return { step, max, edges: FE_STRESS_RAMP.map((_, i) => i * step), top: step * FE_STRESS_RAMP.length };
 }
 
 export function bandIndex(value, scale) {
-  return Math.max(0, Math.min(RAMP.length - 1, Math.floor(value / scale.step)));
+  return Math.max(0, Math.min(FE_STRESS_RAMP.length - 1, Math.floor(value / scale.step)));
 }
 
 /** Peak element value and where it is, for one surface. */
@@ -118,14 +118,14 @@ function plotSvg(field, surface, scale, { unitsLabel, lengthLabel, stressDigits 
   const k = (2 * Math.max(hs, hx)) / PLOT_PX; // mm per px
   const pad = { left: 46 * k, right: 10 * k, top: 8 * k, bottom: 30 * k };
   const vb = [-hs - pad.left, -hx - pad.top, 2 * hs + pad.left + pad.right, 2 * hx + pad.top + pad.bottom];
-  const paths = RAMP.map(() => []);
+  const paths = FE_STRESS_RAMP.map(() => []);
   for (const t of field.triangles) {
     const [s1, x1, s2, x2, s3, x3] = t.v;
     // SVG y points down, so draw −x: B (+x) is at the top, A (−x) at the bottom.
     paths[bandIndex(t[surface.key], scale)].push(`M${num(s1)} ${num(-x1)}L${num(s2)} ${num(-x2)}L${num(s3)} ${num(-x3)}Z`);
   }
   const bands = paths.map((d, i) => (d.length
-    ? `<path d="${d.join('')}" fill="${RAMP[i]}" stroke="${RAMP[i]}" stroke-width="${num(0.6 * k)}" stroke-linejoin="round"/>`
+    ? `<path d="${d.join('')}" fill="${FE_STRESS_RAMP[i]}" stroke="${FE_STRESS_RAMP[i]}" stroke-width="${num(0.6 * k)}" stroke-linejoin="round"/>`
     : '')).join('');
   const font = `font-family="system-ui,-apple-system,'Segoe UI',sans-serif"`;
   const fs = 10 * k;
@@ -191,7 +191,7 @@ export function triangleAt(field, s, x) {
 export function buildFeContourHtml(field, { unitsLabel = 'MPa', lengthLabel = 'mm', stressDigits = 2, caption = '' } = {}) {
   if (!field?.triangles?.length) return '';
   const scale = contourScale(field);
-  const legend = RAMP.map((colour, i) => `
+  const legend = FE_STRESS_RAMP.map((colour, i) => `
     <span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px;white-space:nowrap">
       <span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:${colour};border:1px solid ${i === 0 ? '#b7b6b0' : colour}"></span>
       ${num(scale.edges[i])}–${num(scale.edges[i] + scale.step)}</span>`).join('');

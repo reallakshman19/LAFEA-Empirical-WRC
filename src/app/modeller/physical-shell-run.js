@@ -1,16 +1,16 @@
 /** On-demand worker; an edit cancels the obsolete model's execution. */
 export function createPhysicalShellRunner(){
   let active=null;
-  function cancel(){active?.worker.terminate();active=null;}
-  function attach(row,build){
+  function cancel(){if(!active)return;const job=active;active=null;job.worker.terminate();job.reset?.();}
+  function attach(row,build,controls){
     const run=document.createElement('button'),stop=document.createElement('button'),status=document.createElement('p');
     run.type=stop.type='button';run.textContent='Run mechanical shell FE';stop.textContent='Cancel physical FE';stop.disabled=true;
-    row.append(run,stop,status);
+    row.append(status);controls.append(run,stop);
     run.onclick=()=>{
       if(active)return;
       try{
         const mesh=build(),worker=new Worker(new URL('./physical-shell-worker.js',import.meta.url),{type:'module'});
-        active={worker};run.disabled=true;stop.disabled=false;row.dataset.solveState='running';
+        active={worker,reset:()=>{run.disabled=false;stop.disabled=true;if(row.dataset.solveState==='running'){row.dataset.solveState='cancelled';status.textContent='Cancelled; earlier results not retained.';}}};run.disabled=true;stop.disabled=false;row.dataset.solveState='running';
         status.textContent='Solving ideal rigid-offset shell; pressure not applied.';
         const finish=(state,message,result)=>{
           if(active?.worker!==worker)return;

@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
-import {resolvedFaceSet,tagNativeRegion,regionFaceOwnership} from '../src/app/modeller/region-face-ownership.js';
+import {resolvedFaceSet,tagNativeRegion,regionFaceOwnership,currentSessionRegions} from '../src/app/modeller/region-face-ownership.js';
 const request={id:'pressure',target:'cut',root:'host',role:'inner',kind:'engineering-region'};
 const area=2*Math.PI*90*500;
-const faces=[{faceId:21,area:area*.4},{faceId:22,area:area*.6}];
+const faces=[{faceId:21,area:area*.4,displayArea:area*.4},{faceId:22,area:area*.6,displayArea:area*.6}];
 const native=resolvedFaceSet(faces);
 assert.equal(native.faceCount,2);assert.ok(Math.abs(native.area-area)<1e-8);assert.deepEqual(native.nativeFaceIds,[21,22]);
 assert.equal(resolvedFaceSet([faces[0],faces[0]]).nativeFaceIds,undefined);
-const observation=tagNativeRegion(request,{generation:4},native);
+const observation=tagNativeRegion(request,{generation:4,nativeSession:'owner'},native);
 const groups=[{faceId:90,type:'PLANE',area:100,start:0,count:6},{faceId:21,type:'CYLINDRE',area:faces[0].area,start:6,count:9},{faceId:22,type:'CYLINDRE',area:faces[1].area,start:15,count:12}];
-const body={generation:4,key:'4:[0.2,0.15]',mesh:{faceGroups:groups,triangles:new Uint32Array(27)}};
+const body={generation:4,nativeSession:'owner',key:'4:[0.2,0.15]',mesh:{faceGroups:groups,triangles:new Uint32Array(27)}};
 const current=new Map([['cut',body],['host',body]]);
 const bind=(obs=observation,bodies=current,req=request,revision=17)=>regionFaceOwnership({revision},[req],[[req.id,obs]],bodies)[0];
+const mismatchedGroups=groups.map(g=>g.faceId===21?{...g,area:g.area*2}:g);
+const wrongArea=bind(observation,new Map([['cut',{...body,mesh:{...body.mesh,faceGroups:mismatchedGroups}}]]));
+assert.equal(wrongArea.state,'unresolved');assert.equal(wrongArea.code,'display-area-unverified');assert.deepEqual(wrongArea.displayFaces,[]);
+const swappedAreas=groups.map(g=>g.faceId===21?{...g,area:groups[2].area}:g.faceId===22?{...g,area:groups[1].area}:g);
+assert.equal(bind(observation,new Map([['cut',{...body,mesh:{...body.mesh,faceGroups:swappedAreas}}]])).state,'unresolved');
+assert.equal(bind({...observation,nativeDisplayFaceAreas:undefined}).state,'unresolved');
+assert.equal(bind({...observation,area:area*1.005}).state,'mapped'); // separately integrated physical total
 const mapped=bind();assert.equal(mapped.state,'mapped');assert.equal(mapped.sourceRevision,17);assert.equal(mapped.nativeFaceCount,2);
 assert.deepEqual(mapped.displayFaces.map(f=>f.faceIndex),[1,2]);
 assert.deepEqual(mapped.displayFaces.map(f=>[f.triangleStart,f.triangleCount]),[[2,3],[5,4]]);
@@ -21,11 +28,25 @@ assert.equal(bind({...observation,root:'foreign'}).state,'unresolved');
 assert.equal(bind({...observation,role:'outer'}).state,'unresolved');
 assert.equal(bind({...observation,nativeGeneration:3}).state,'unresolved');
 assert.equal(bind({...observation,nativeFaceIds:[21,777]}).state,'unresolved');
-assert.equal(bind({...observation,nativeFaceIds:[21,21]}).state,'unresolved');
+assert.equal(bind({...observation,nativeFaceIds:[21,21],nativeDisplayFaceAreas:[faces[0].displayArea,faces[0].displayArea]}).state,'unresolved');
 assert.equal(bind(observation,new Map()).state,'unresolved');
 assert.equal(bind(observation,new Map([['cut',{...body,mesh:{...body.mesh,faceGroups:[groups[0],groups[1],{...groups[2],faceId:21}]}}]])).state,'unresolved');
 assert.equal(bind(observation,new Map([['cut',{...body,mesh:{...body.mesh,faceGroups:groups.slice(0,2)}}]])).state,'unresolved');
 assert.equal(bind({state:'unresolved',reason:'No physical region'}).state,'unresolved');
 assert.equal(regionFaceOwnership({revision:0},[request],[],current)[0].state,'pending');
 for(let i=0;i<100;i++){const changed={...body,key:'4:'+i};assert.equal(bind(observation,new Map([['cut',changed]]),request,i).bodyKey,changed.key);assert.equal(bind(observation,new Map([['cut',changed]]),request,i).sourceRevision,i);}
+for(let i=0;i<20;i++){
+ const owner={...body,nativeSession:'owner-'+i},bodies=new Map([['cut',owner]]);
+ const currentObs=tagNativeRegion(request,owner,native);
+ const foreign={...currentObs,nativeSession:'foreign-'+i};
+ assert.equal(bind(currentObs,bodies).state,'mapped');
+ assert.equal(bind(foreign,bodies).state,'unresolved');
+ assert.equal(bind({...currentObs,nativeSession:undefined},bodies).state,'unresolved');
+ assert.equal(bind({...currentObs,nativeSession:''},bodies).state,'unresolved');
+ assert.equal(currentSessionRegions([[request.id,foreign]],bodies)[0][1].area,undefined);
+ assert.equal(currentSessionRegions([[request.id,currentObs]],bodies)[0][1],currentObs);
+ const stale={...currentObs,nativeGeneration:currentObs.nativeGeneration-1};
+ assert.equal(currentSessionRegions([[request.id,stale]],bodies)[0][1].state,'unresolved');
+}
+console.log('20 matching and 20 foreign-session observations checked on identical local generation/face IDs.');
 console.log('Native face ownership: target/root/role, generation, membership, duplicate/incomplete mapping, 100 revision/display-key changes passed');

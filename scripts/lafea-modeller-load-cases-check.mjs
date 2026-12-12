@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {benchmarkModel} from '../e2e/fixtures/attachment-edit-model.js';
+import {createDocument,createEvaluator,transact} from '../src/app/modeller/document.js';
+import {operations} from '../src/app/modeller/analytic-operations.js';
+import {attachmentEditDescriptor,planAttachmentEdit} from '../src/app/modeller/attachment-edit-plan.js';
+import {wrcScreenPlan} from '../src/app/modeller/wrc-screen.js';
+import {wrcCaseBases,reconcileCaseVersions} from '../src/app/modeller/wrc-case-identity.js';
+import {resultsCsv} from '../src/app/modeller/results-csv.js';
+import {reportWrcRows} from '../src/app/modeller/model-report.js';
+import {calculateWrcAttachment} from '../src/app/wrc/wrc-calc.js';
+
+const source=benchmarkModel(false),id='a1-nozzle-attachment',a='a1-nozzle-wrc';
+const engine=createEvaluator(operations),bases=doc=>wrcCaseBases(doc,wrcScreenPlan(doc,engine.evaluate(doc).values));
+const initial=reconcileCaseVersions(new Map(),bases(source));
+const change=(doc,key,params)=>{
+ const before=doc.features.find(f=>f.id===key);
+ return transact(doc,[{type:'put',feature:{...before,params:{...before.params,...params}}}]);
+};
+assert.equal(reconcileCaseVersions(initial,bases(change(source,a,{caseName:'Operating'}))).get(a),initial.get(a));
+const pad=source.features.find(f=>f.id==='a1-nozzle-pad-section');
+assert.ok(pad,'benchmark must contain the independent pad profile');
+assert.notEqual(reconcileCaseVersions(initial,bases(change(source,pad.id,{outerRadius:pad.params.outerRadius+10}))).get(a),initial.get(a));
+
+const screen=source.features.find(f=>f.id===a);
+const shared=transact(source,[{type:'put',feature:{...screen,id:'shutdown',params:{...screen.params,caseName:'Shutdown'}}}]);
+const d=attachmentEditDescriptor(shared,id,{caseId:'shutdown',mode:'edit'});
+const edited=planAttachmentEdit(shared,id,{...d,options:{caseId:'shutdown',mode:'edit'},caseName:'Shutdown',load:{...d.load,Fx:d.load.Fx+25}});
+const before=reconcileCaseVersions(new Map(),bases(shared)),after=reconcileCaseVersions(before,bases(edited.doc));
+assert.equal(after.get(a),before.get(a),'shared legacy load must be copied before editing');
+assert.notEqual(after.get('shutdown'),before.get('shutdown'));
+assert.deepEqual(edited.doc.features.find(f=>f.id===screen.inputs[0]),source.features.find(f=>f.id===screen.inputs[0]));
+assert.notEqual(edited.doc.features.find(f=>f.id==='shutdown').inputs[0],screen.inputs[0]);
+assert.notEqual(reconcileCaseVersions(after,bases(shared)).get('shutdown'),before.get('shutdown'),'undo must not revive stale results');
+
+const ids=new Map(source.features.map(f=>[f.id,'separate-'+f.id]));
+const rename=v=>Array.isArray(v)?v.map(rename):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,u])=>[k,rename(u)])):ids.get(v)??v;
+const independent=createDocument([...source.features,...source.features.map(rename)],source.revision);
+const old=reconcileCaseVersions(new Map(),bases(independent));
+assert.equal(old.size,2);
+const changed=reconcileCaseVersions(old,bases(change(independent,'a1-nozzle-weld',{size:9})));
+assert.notEqual(changed.get(a),old.get(a));
+assert.equal(changed.get('separate-'+a),old.get('separate-'+a),'changing one vessel must not stale an unrelated attachment');
+const plans=new Map(wrcScreenPlan(edited.doc,engine.evaluate(edited.doc).values).map(p=>[p.id,p]));
+const plan=plans.get(a),result=calculateWrcAttachment(plan.input);
+const audit={source:edited.doc,plans,entries:new Map([[a,{plan,result,calculatedRevision:source.revision}]]),stale:new Map([['shutdown',source.revision]])};
+const receipt=resultsCsv(edited.doc,audit),reported=reportWrcRows(edited.doc,audit);
+assert.match(receipt,/calculated[^\r\n]+Calculated at revision \d+; inputs and geometry unchanged/);
+assert.match(receipt,/"shutdown"[^\r\n]+"stale","","",""/);
+assert.equal(reported[0].state,'Calculated');assert.match(reported[0].note,/case inputs and geometry unchanged/);
+assert.equal(reported[1].state,'Out of date');assert.match(reported[1].id,/Shutdown/);assert.equal(reported[1].stress,undefined);
+console.log('A2: rename, pad dependency, shared-load isolation, undo invalidation, unrelated attachment and export provenance passed.');

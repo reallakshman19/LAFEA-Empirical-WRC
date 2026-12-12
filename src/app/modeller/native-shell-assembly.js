@@ -7,6 +7,8 @@ import {shellPressureRegionFacets} from './mesh-spatial-correspondence.js';
 import {bodyNodeId,nativeLoopPairs} from './native-shell-joints.js';
 import {nativeJointStationAuthority} from './native-shell-initial-joint.js';
 import {explicitPressureZones,endThrust} from './native-shell-pressure.js';
+import {pressureSourceEvidence} from './native-shell-intent-transfer.js';
+import {pressureRegionCoverage} from './pressure-region-coverage.js';
 import {createCanonicalLocalShellModel} from '../../core/local-shell/canonical-model.js';
 import {MODEL_SCHEMA,FORMULATION,CANONICAL_UNITS,RESULT_REQUEST,BASE_LIMITATIONS} from '../../core/local-shell/constants.js';
 import {qualificationProfile} from '../lafea/nozzle-shell.js';
@@ -84,6 +86,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     records.loadCases[0].pressureLoads=transferred.remaining;
     records.loadCases[0].nodalLoads.push(...transferred.nodalLoads);
     records.evidence.wallPressureEvidence=transferred.evidence;
+    const coverage=pressureRegionCoverage(zones,current.regions,transferred.evidence,tolerances.areaRelativeTolerance,body);
+    records.evidence.pressureRegionCoverage=coverage.rows;records.evidence.warnings.push(...coverage.warnings);
    }
    const thrusts=[];
    for(const [k,t] of (override.endThrusts??[]).entries()){
@@ -100,7 +104,8 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
     materials.push(...records.materials.map(n=>({...n,materialId:scope(body,n.materialId)})));
     constraints.push(...records.constraints.map(n=>({...n,constraintId:scope(body,n.constraintId),nodeId:bodyNodeId(body,n.nodeId)})));
    }
-   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
+   const sourcePressure=pressureSourceEvidence(override,current.revision,current.sourceBinding);records.evidence.warnings.push(...sourcePressure.warnings);
+   scopeRecords(body,records,i);evidence.push({bodyId:body,caseId:c.id,...records.evidence,linkedPressureSources:sourcePressure.sources,thrusts,pressureFacetCount:records.loadCases[0].pressureLoads.length+(records.evidence.wallPressureEvidence?.length??0)});
   }
  }
  const model=createCanonicalLocalShellModel({schema:MODEL_SCHEMA,modelIdentity:'native-shell-assembly',modelVersion:'1',sourceAncestry:['native-shell-assembly-workspace/1','revision:'+current.revision],units:{...CANONICAL_UNITS},formulation:FORMULATION,nodes,elements,materials,constraints,loadCases:loads,resultRequests:{...RESULT_REQUEST,stressSurfaces:[...RESULT_REQUEST.stressSurfaces]},qualificationProfile:qualificationProfile(),limitations:[...BASE_LIMITATIONS]});
@@ -112,8 +117,9 @@ export function buildNativeShellAssembly(workspace,current,tolerances,observed=i
  }
  const pairByHost=new Map(pairs.map(p=>[p.hostNode,p]));
  for(const j of jointEvidence){j.maxAnalysisOffsetMm=Math.max(...j.hostNodes.map(id=>Math.hypot(...pairByHost.get(id).offset)));delete j.hostNodes;}
- const fixedIds=[...new Set(constraints.map(c=>c.nodeId))];
- if(fixedIds.some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
+ const constrained=new Map();for(const c of constraints){const ds=constrained.get(c.nodeId)??new Set();ds.add(c.dof);constrained.set(c.nodeId,ds);}
+ const fixedIds=[...constrained].filter(([,ds])=>ds.size===5).map(([id])=>id);
+ if([...constrained.keys()].some(id=>jointNodes.has(id)))throw Error('Joint node also restrained');
  const tolerance=pairs.length?Math.min(...workspace.joints.map(j=>j.directorSinTolerance)):null;
  return {model,pairs,fixedIds,tolerance,jointEvidence,evidence,limitations:['Explicit ideal rigid-offset matching shell traces; interior host trace preserves host facets, not weld bead stress, contact or nonmatching interpolation.','Native pressure zone membership is finite tessellation corroboration, not exact trimmed CAD proof.','Closed-end thrust only when explicitly requested; symmetric facet thickness idealization.']};
 }

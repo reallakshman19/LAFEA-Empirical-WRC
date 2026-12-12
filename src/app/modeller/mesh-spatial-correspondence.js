@@ -1,4 +1,5 @@
 /** Finite tessellated CAD/mesh witness, not exact native trimmed-domain proof. */
+import {trimmedWallWitness} from './trimmed-wall-witness.js';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -88,16 +89,21 @@ export function compareShellWallWitness(bundle,body,tol){
  const cad=cadTriangles(body?.surface);
  if(!cad.length)return {state:'unavailable',reason:'Current native wall tessellation unavailable'};
  const tree=index(cad),nodes=new Map(bundle.nodes.map(([id,...p])=>[id,p]));
- let outer=0,inner=0;
+ const edges=new Map();
+ for(const tri of bundle.triangles??[])for(let i=0;i<3;i++){const k=[tri[i],tri[(i+1)%3]].sort((a,b)=>a-b).join(':');edges.set(k,(edges.get(k)??0)+1);}
+ const boundary=new Set([...edges].filter(([,n])=>n===1).flatMap(([k])=>k.split(':').map(Number)));
+ let outer=0,inner=0,outerWitness=null,innerWitness=null,unresolved=0;const trimmed=[];
  for(const r of bundle.nodeProperties){
-  const p=nodes.get(r.nodeId);
-  for(const [side,offset] of [['outer',r.outerOffsetMm],['inner',r.innerOffsetMm]]){
-   const q=p.map((x,i)=>x+offset*r.director[i]),d=nearest(q,tree);
-   if(side==='outer')outer=Math.max(outer,d);else inner=Math.max(inner,d);
+  const p=nodes.get(r.nodeId),q=Object.fromEntries(['inner','outer'].map(side=>[side,p.map((x,i)=>x+r[side+'OffsetMm']*r.director[i])]));
+  const di=Math.sqrt(nearest(q.inner,tree)),dO=Math.sqrt(nearest(q.outer,tree));
+  if(!outerWitness||dO>outer){outer=dO;outerWitness={nodeId:r.nodeId,point:q.outer,distanceMm:dO};}
+  if(!innerWitness||di>inner){inner=di;innerWitness={nodeId:r.nodeId,point:q.inner,distanceMm:di};}
+  if(Math.max(di,dO)>tol){
+   const proof=trimmedWallWitness({point:p,inner:q.inner,outer:q.outer,innerDistanceMm:di,outerDistanceMm:dO,boundary:boundary.has(r.nodeId)},cad,tol);
+   if(proof)trimmed.push({nodeId:r.nodeId,innerDistanceMm:di,outerDistanceMm:dO,...proof});else unresolved++;
   }
  }
- const outerDistanceMm=Math.sqrt(outer),innerDistanceMm=Math.sqrt(inner);
- return {state:Math.max(outerDistanceMm,innerDistanceMm)<=tol?'corroborated':'mismatch',outerDistanceMm,innerDistanceMm,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
+ return {state:unresolved?'mismatch':'corroborated',outerDistanceMm:outer,innerDistanceMm:inner,outerWitness,innerWitness,trimmedBoundaryWitnesses:trimmed,unresolvedWallNodes:unresolved,toleranceMm:tol,sampleCount:bundle.nodeProperties.length*2,
  limitation:'One-way reconstructed wall witness; does not verify exact trim coverage, shell coupling or cut-edge termination'};
 }
 

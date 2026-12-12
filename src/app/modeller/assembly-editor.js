@@ -1,12 +1,23 @@
-import {buildAssembly} from './assembly-recipes.js';
+import {assemblyHostMatches,buildAssembly} from './assembly-recipes.js';
 import {isSolid} from './solid-operations.js';
 import {isSurfaceHost} from './surface-frame.js';
-export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
+export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError,onPreview=()=>{}}){
   const kind=document.createElement('select'),body=document.createElement('select'),inputs=document.createElement('div'),run=document.createElement('button'),out=document.createElement('p');
   kind.setAttribute('aria-label','Assembly configuration');body.setAttribute('aria-label','Assembly host');
   kind.add(new Option('Select assembly',''));
   for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['rectangular-attachment','Rectangular local attachment'],['custom-external','Custom external attachment']])kind.add(new Option(label,value));
-  const controls=new Map();
+  const controls=new Map(),disclosure=host.closest('details');
+  function specFromForm(){
+    const spec={kind:kind.value,host:body.value};
+    for(const [name,{node,type}] of controls)spec[name]=type==='number'?(node.value===''?null:Number(node.value)):node.value;
+    return spec;
+  }
+  function preview(reveal=false){
+    if(!disclosure.open||!body.value){onPreview([],null,'');return;}
+    const spec=specFromForm(),ids=[spec.host,spec.source];
+    try{onPreview(ids,buildAssembly(spec,getDocument().features,getValues()),'Assembly host: '+body.value,reveal);}
+    catch{onPreview(ids,null,'Assembly host: '+body.value+' · Enter valid placement and dimensions to preview.',reveal);}
+  }
   function field(name,label,type='number',choices=[]){
     const wrapper=document.createElement('label'),node=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');
     wrapper.textContent=label;node.setAttribute('aria-label',label);
@@ -16,13 +27,14 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   }
   function refreshHosts(){
     const prior=body.value,values=getValues();body.replaceChildren(new Option('Select native host',''));
-    for(const [id,value] of values)if(kind.value==='custom-external'?isSurfaceHost(value):value.kind==='sphere-shell'||value.kind==='annular-sweep')body.add(new Option(id,id));
-    body.value=prior;
+    for(const [id,value] of values)if(kind.value==='custom-external'?isSurfaceHost(value):assemblyHostMatches(kind.value,value))body.add(new Option(id,id));
+    if([...body.options].some(option=>option.value===prior))body.value=prior;
+    body.hidden=!kind.value;inputs.hidden=run.hidden=!body.value;
     const source=controls.get('source')?.node;
     if(source){const previous=source.value;source.replaceChildren(new Option('Select existing solid',''));for(const [id,value] of values)if(isSolid(value)&&id!==body.value)source.add(new Option(id,id));source.value=previous;}
   }
   function rebuild(){
-    controls.clear();inputs.replaceChildren();if(!kind.value)return;
+    controls.clear();inputs.replaceChildren();if(!kind.value){refreshHosts();return;}
     field('prefix','Assembly feature prefix','text');
     field('station','Assembly host station (0–1)');field('azimuth','Assembly azimuth (degrees; extrados = 0)');field('offset','Assembly overlap offset (mm)');field('inclination','Assembly inclination (degrees)');field('roll','Assembly roll (degrees)');
     if(kind.value==='custom-external'){
@@ -44,11 +56,11 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
     }
     refreshHosts();
   }
-  kind.addEventListener('change',rebuild);body.addEventListener('focus',refreshHosts);body.addEventListener('change',refreshHosts);
+  kind.addEventListener('change',()=>{rebuild();preview(true);});body.addEventListener('focus',refreshHosts);body.addEventListener('change',()=>{refreshHosts();preview(true);});
+  inputs.addEventListener('input',()=>preview(true));disclosure.addEventListener('toggle',()=>preview());
   run.type='button';run.textContent='Create editable assembly';out.setAttribute('role','status');
   run.addEventListener('click',()=>{try{
-    const spec={kind:kind.value,host:body.value};for(const [name,{node,type}] of controls)spec[name]=type==='number'?(node.value===''?null:Number(node.value)):node.value;
-    const recipe=buildAssembly(spec,getDocument().features,getValues());apply(recipe);out.textContent='Created '+recipe.features.length+' editable features; '+recipe.intent+' intent. Inspect contact and assign weld separately.';
+    const recipe=buildAssembly(specFromForm(),getDocument().features,getValues());onPreview([],null,'');apply(recipe);out.textContent='Created '+recipe.features.length+' editable features; '+recipe.intent+' intent. Inspect contact and assign weld separately.';
   }catch(error){out.textContent=error.message;onError(error);}});
-  host.append(kind,body,inputs,run,out);return {refreshHosts};
+  host.append(kind,body,inputs,run,out);refreshHosts();return {refreshHosts};
 }

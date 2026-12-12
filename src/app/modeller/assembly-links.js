@@ -39,10 +39,16 @@ export function assemblyLinks(features){
 export function assemblyMembers(link){
   return [link.trim,link.world,link.placement,link.source,link.section,link.sourcePath,link.bore,link.boreTool,link.pad,link.padPlacement,link.padSection,link.padRing,link.padPath,...link.welds,...link.loads,...link.screens].filter(Boolean).map(f=>f.id);
 }
+/** Catalogue labels only describe an exact, unmodified nominal dimensional row. */
+function retainCatalogue(feature){
+  const c=feature.params.catalogueSource;if(!c)return feature;
+  if(feature.op==='annulus'&&2*feature.params.outerRadius===c.odMm&&feature.params.thickness===c.thicknessMm)return feature;
+  const params={...feature.params};delete params.catalogueSource;return {...feature,params};
+}
 /** Compose complete features once; no lost station/angle or radius/thickness edits. */
 export function linkedFeatureChanges(doc,feature){
   const prior=doc.features.find(f=>f.id===feature.id);
-  if(!prior||prior.op!==feature.op||JSON.stringify(prior.inputs)!==JSON.stringify(feature.inputs))return [{type:'put',feature}];
+  if(!prior||prior.op!==feature.op||JSON.stringify(prior.inputs)!==JSON.stringify(feature.inputs))return [{type:'put',feature:retainCatalogue(feature)}];
   const draft=new Map(),get=f=>draft.get(f.id)??f;
   const patch=(f,params)=>{if(f)draft.set(f.id,{...get(f),params:{...get(f).params,...params}});};
   patch(prior,feature.params);
@@ -99,7 +105,7 @@ export function linkedFeatureChanges(doc,feature){
       if(!(c>=0&&c<hostSection?.params.thickness))throw Error('Corrosion allowance would consume shell wall.');
     }
   }
-  return [...draft.values()].filter(f=>JSON.stringify(f)!==JSON.stringify(doc.features.find(p=>p.id===f.id))).map(feature=>({type:'put',feature}));
+  return [...draft.values()].map(retainCatalogue).filter(f=>JSON.stringify(f)!==JSON.stringify(doc.features.find(p=>p.id===f.id))).map(feature=>({type:'put',feature}));
 }
 
 /** Delete one assembly; bypass its host cut and preserve all shared source operands. */

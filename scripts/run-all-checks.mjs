@@ -9,6 +9,7 @@
  * Checks that need a tool that is not installed (python3) are reported as SKIPPED with the reason;
  * CI (ubuntu-latest) has it, so they run there.
  *
+ * EXTERNAL denotes a diagnostic owned by native-mesh.yml, not a test failure or an executed pass.
  * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known]
  * Writes reports/checks-summary.json. Exit code 1 if any non-known check fails.
  */
@@ -57,12 +58,17 @@ const hasTool = (tool) => {
   return available.get(tool);
 };
 
+const externalInputs=new Set(['lafea-native-linked-shell-check.mjs']);
 const scripts = fs.readdirSync('scripts')
   .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc/iu.test(name) && name.includes(filter))
   .sort();
 
 const results = [];
 for (const name of scripts) {
+  if(externalInputs.has(name)){
+    results.push({name,status:'EXTERNAL',reason:'Executed with real STEP/Gmsh inputs by native-mesh.yml'});
+    console.log('EXTERNAL '+name+' (native mesh diagnostic)');continue;
+  }
   if (known.has(name) && !includeKnown) {
     results.push({ name, status: 'KNOWN', kind: known.get(name).kind });
     continue;
