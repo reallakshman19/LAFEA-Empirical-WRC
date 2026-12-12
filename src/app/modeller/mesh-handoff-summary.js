@@ -18,18 +18,39 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
   const extra=add('Additional base sizes (mm)','Space-separated; optional','text');
   const distance=add('STEP distance tolerance (mm)','Required for command');
   const measure=add('STEP measure relative tolerance','Required for command');
-  const help=make('p','On a sweep, a local refinement tracks the same local/base ratio. Put the downloaded packet in the repository root under its original name; run the command there with Gmsh installed. Shell jobs use a separate command.');
+  const help=make('p','Use the downloaded packet’s original name in the repository root. Run both commands there in your Gmsh Python environment. Shell jobs use a separate workflow.');
   const message=make('p','Export the solid JSON packet to generate the command.'),pre=make('pre');
   message.setAttribute('role','status');
   pre.id='mesh-handoff-command';pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';pre.hidden=true;
-  command.append(help,message,pre);host.append(command);
-  let source=null,packet=null,optionsAtExport=null;
+  const steps=make('div'),pack=make('pre'),density=make('select'),choose=make('label','Density to return '),file=make('p'),inspect=make('button','Go to mesh inspection');
+  pack.id='mesh-handoff-pack-command';pack.style.cssText=pre.style.cssText;
+  density.id='mesh-handoff-density';choose.append(density);
+  file.id='mesh-handoff-return-files';
+  inspect.type='button';inspect.onclick=()=>{
+    const pane=host.ownerDocument.querySelector('#mesh-return');
+    if(pane){pane.open=true;const heading=pane.querySelector('summary');heading.scrollIntoView({block:'nearest'});heading.focus();}
+  };
+  steps.hidden=true;steps.append(make('strong','1. Generate the solid mesh'),pre,
+    make('strong','2. Package one density for return'),choose,pack,
+    make('strong','3. Import and inspect the returned mesh'),file,inspect);
+  command.append(help,message,steps);host.append(command);
+  let source=null,packet=null,optionsAtExport=null,recipes=[];
   const options=()=>({extraSizes:extra.value,distanceTolerance:distance.value,measureTolerance:measure.value});
   const setting=key=>host.querySelector('#prepare-'+key);
   const setup=()=>JSON.stringify([getBodyIds(setting('scope').value),...['scope','idealization','format','size','local-region','local-size','local-distance'].map(key=>setting(key).value)]);
-  function clear(text='Export the solid JSON packet to generate the command.'){
-    source=null;packet=null;optionsAtExport=null;message.textContent=text;pre.textContent='';pre.hidden=true;
+  function hideCommands(){
+    recipes=[];pre.textContent='';pack.textContent='';file.textContent='';density.replaceChildren();steps.hidden=true;
   }
+  function clear(text='Export the solid JSON packet to generate the command.'){
+    source=null;packet=null;optionsAtExport=null;message.textContent=text;hideCommands();
+  }
+  function renderReturn(){
+    const recipe=recipes[density.selectedIndex];
+    if(!recipe)return;
+    pack.textContent=recipe.text;
+    file.textContent='In mesh inspection, open the assembly JSON from '+recipe.folder+'/. Use the return from this run, not an older file.';
+  }
+  density.addEventListener('change',renderReturn);
   function refresh(){
     if(source&&(source!==getDocument()||optionsAtExport!==setup()))clear('Model or export settings changed. Export again for a current command.');
     if(host.open)list.replaceChildren(...readiness().map(line=>make('li',line)));
@@ -66,10 +87,16 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
     if(!packet)return;
     try{
       const result=solidMeshCommand(packet,options());
-      pre.textContent=result.text;pre.hidden=false;
+      const previous=density.options[density.selectedIndex]?.dataset.size;
+      recipes=result.returns;
+      density.replaceChildren(...recipes.map(({sizeMm},i)=>{
+        const option=new Option(sizeMm+' mm base mesh',String(i));option.dataset.size=String(sizeMm);return option;
+      }));
+      density.selectedIndex=Math.max(0,recipes.findIndex(r=>String(r.sizeMm)===previous));
+      pre.textContent=result.text;pre.hidden=false;steps.hidden=false;renderReturn();
       message.textContent=result.localSizes.length?'Local target sizes (mm): '+result.localSizes.map(x=>Number(x.toPrecision(6))).join(', '):
         'No local refinement field in the exported packet.';
-    }catch(error){pre.textContent='';pre.hidden=true;message.textContent=error.message;}
+    }catch(error){hideCommands();message.textContent=error.message;}
   }
   for(const event of ['input','change'])host.addEventListener(event,()=>{
     refresh();

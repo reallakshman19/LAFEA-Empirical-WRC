@@ -32,6 +32,13 @@ test('MP2: axes follow orientation and actual PNG contains the model, axes and s
  await page.getByRole('button',{name:'3D',exact:true}).click();
  const tools=page.getByRole('group',{name:'3D view tools'}),button=tools.getByRole('button',{name:'Show 3D axes'});
  const axes=page.getByRole('img',{name:/Global orientation/}),host=page.locator('#canvas');
+ const surface=page.getByLabel('Shell surface',{exact:true});
+ const point=(id)=>host.locator('[data-stress-point="'+id+'"]');
+ // Returning this sample selects its governing point (Al on the inside).
+ await expect(surface).toHaveValue('l');
+ await expect(point('Al')).toHaveAttribute('data-governing','true');
+ await expect(point('Al')).toBeVisible();
+ await expect(point('Au')).toHaveCount(0);
  await expect(axes).toBeHidden();
  await button.click();await expect(button).toHaveAttribute('aria-pressed','true');await expect(axes).toBeVisible();
  const before=await axes.evaluate(svg=>svg.innerHTML);
@@ -39,7 +46,12 @@ test('MP2: axes follow orientation and actual PNG contains the model, axes and s
  expect(await axes.evaluate(svg=>svg.innerHTML)).not.toBe(before);
  await button.click();await expect(host).toHaveAttribute('data-axes','off');await expect(axes).toBeHidden();
  await button.click();await expect(host).toHaveAttribute('data-axes','on');
- await expect(host.locator('[data-stress-point="Au"]')).toBeVisible();
+ await expect(surface).toHaveValue('l');
+ await expect(point('Al')).toBeVisible();
+ await surface.selectOption('u');
+ await expect(host).toHaveAttribute('data-stress-surface','u');
+ await expect(point('Au')).toBeVisible();
+ await expect(point('Al')).toHaveCount(0);
  const [dl]=await Promise.all([page.waitForEvent('download'),tools.getByRole('button',{name:'Save PNG',exact:true}).click()]);
  expect(dl.suggestedFilename()).toBe('local-stress-model-r0.png');
  const bytes=await readFile(await dl.path());

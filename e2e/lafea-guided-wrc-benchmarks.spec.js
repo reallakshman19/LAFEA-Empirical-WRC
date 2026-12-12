@@ -131,7 +131,10 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
  test.setTimeout(120000);
  const {name,source,kind,length,station,projection,overlap,wall}=item;
  await page.goto('/modeller.html');await expect(page.locator('[data-feature]')).toHaveCount(0);
- await page.getByRole('button',{name:'Start guided model'}).click();
+ const guide=page.getByRole('region',{name:'Guided WRC workflow'});
+ if(name==='reinforced-36in'){
+   await expect(guide).toHaveAttribute('data-wrc-guide-state','blank');await press(guide,'Build model');
+ }else await page.getByRole('button',{name:'Start guided model'}).click();
  const d=page.getByRole('dialog',{name:'Build a 3D model'});
  await d.getByLabel('Geometry type').selectOption(kind);
  const fill=async map=>{for(const [k,v] of Object.entries(map))await d.locator('input[name="'+k+'"]').fill(String(v));};
@@ -170,7 +173,14 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
  const delta=Math.max(...got.flatMap((r,i)=>['circumferential','longitudinal','shear','stressIntensity'].map(k=>Math.abs(r[k]-expected[i][k]))));
  expect(delta).toBeLessThan(1e-10);
  await page.getByRole('tab',{name:'Model',exact:true}).click();
- const next=context.waitForEvent('page');await page.getByRole('button',{name:'Send to WRC 537: '+name+'-wrc'}).click();
+ const next=context.waitForEvent('page');
+ if(name==='reinforced-36in'){
+   await expect(guide).toHaveAttribute('data-wrc-guide-state','ready');
+   await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+   await expect(guide).toContainText('reinforced-36in-attachment');
+   await press(guide,'Open selected case in WRC 537');
+   await expect(guide).toHaveAttribute('data-wrc-guide-state','sent');
+ }else await page.getByRole('button',{name:'Send to WRC 537: '+name+'-wrc'}).click();
  const target=await next;await expect(target.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
  await expect(target.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  await expect(target.locator('.wrc__points tbody tr')).toHaveCount(expected.length);
@@ -218,6 +228,12 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
    await expect(row).toHaveAttribute('data-stress',String(frozen.result.governing.stressIntensity));
    await expect(row.locator('[data-wrc-location="PAD_EDGE"]')).toBeVisible();
    await expect(row.locator('tr.is-gov td').first()).toHaveText('Cu');
+   await expect(guide).toHaveAttribute('data-wrc-guide-state','current');
+   await expect(page.getByRole('combobox',{name:'Location',exact:true})).toHaveValue('PAD_EDGE');
+   await expect(page.locator('#canvas [data-stress-point="Cu"]')).toBeVisible();
+   await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+   await press(guide,'Show governing result');
+   await expect(page.getByRole('tab',{name:'View Result'})).toHaveAttribute('aria-selected','true');
    const actualShown=await row.locator('tbody tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
    expect(actualShown).toEqual(frozen.result.locations.flatMap(x=>x.result.rows.map(r=>[r.location,...['circumferential','longitudinal','shear','stressIntensity'].map(k=>r[k].toFixed(3))])));
    await expect(page.locator('#canvas')).toHaveAttribute('data-highlighted-body','reinforced-36in-reinforcement');
@@ -233,6 +249,7 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
    await expect(hostLength).toHaveValue('12100');
    await page.getByRole('tab',{name:'View Result'}).click();
    await expect(row).toHaveAttribute('data-state','stale');
+   await expect(guide).toHaveAttribute('data-wrc-guide-state','stale');
    await returnButton.click();
    await expect(target.getByText('Model changed or geometry is unavailable.',{exact:false})).toBeVisible();
    await expect(page.locator('[data-wrc-screen][data-state="calculated"]')).toHaveCount(0);

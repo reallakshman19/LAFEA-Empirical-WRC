@@ -48,8 +48,24 @@ test('MP8: current mesh handoff combines native health, mapped intent and an exa
  await expect(command).toHaveText(expected);
  await expect(prep).toContainText('Local target sizes (mm): 4, 3, 2');
  const evidence=process.env.MP8_EVIDENCE;
- if(evidence){await mkdir(evidence,{recursive:true});await download.saveAs(join(evidence,download.suggestedFilename()));await writeFile(join(evidence,'gmsh-command.txt'),await command.textContent());}
+ const returnCommands=[];
+ for(const i of [0,1,2]){
+  await prep.getByLabel('Density to return').selectOption(String(i));
+  const pack=prep.locator('#mesh-handoff-pack-command');
+  const expected='python tools/lafea-mesh/pack_mesh_handoff.py local-stress-mesh-preparation.json mesh-output --output mesh-return-density-0'+i+' --density-index '+i;
+  await expect(pack).toHaveText(expected);returnCommands.push(await pack.textContent());
+  await expect(prep.locator('#mesh-handoff-return-files')).toContainText('mesh-return-density-0'+i);
+ }
+ await prep.getByRole('button',{name:'Go to mesh inspection',exact:true}).click();
+ await expect(page.locator('#mesh-return')).toHaveAttribute('open','');
+ await expect(page.locator('#mesh-return > summary')).toBeFocused();
+ if(evidence){
+  await mkdir(evidence,{recursive:true});await download.saveAs(join(evidence,download.suggestedFilename()));
+  await writeFile(join(evidence,'gmsh-command.txt'),await command.textContent());
+  await writeFile(join(evidence,'gmsh-return-commands.txt'),returnCommands.join('\n'));
+ }
  await prep.getByLabel('Requested mesh size (mm, optional)').fill('10');
  await expect(command).toBeHidden();
+ await expect(prep.locator('#mesh-handoff-pack-command')).toBeHidden();
  await expect(status).toContainText('check pending or out of date');
 });

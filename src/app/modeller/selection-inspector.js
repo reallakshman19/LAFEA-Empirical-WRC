@@ -27,14 +27,14 @@ export function inspectSelection(features,id,values){
  ]};
  const v=caseFor(a,'SI');
  return {title:v.attachmentType==='RECTANGULAR'?'Rectangular attachment':v.attachmentType==='ROUND'?'Nozzle':'Trunnion',
-  id:a.trim.id,drawing:true,selectId:a.world?.id??a.trim.id,rows:[
+  id:a.trim.id,drawing:true,attachmentEditor:!a.rectangle&&a.placement.params.inclination===0,selectId:a.world?.id??a.trim.id,rows:[
    ['Outside diameter',mm(v.attachmentOutsideDiameter)],['Wall thickness',mm(v.attachmentThickness)],
    ['Footprint along pipe',mm(v.attachmentLength)],['Footprint around pipe',mm(v.attachmentWidth)],
    ['Distance from pipe start',mm(v.attachmentStation)],['Angle around pipe',degrees(v.attachmentAngle)],
    ['Reinforcing pad diameter',mm(v.padOutsideDiameter)],['Reinforcing pad thickness',mm(v.padThickness)],
   ]};
 }
-export function renderInspector(host,item,feature,operation,openDrawing){
+export function renderInspector(host,item,feature,operation,openDrawing,openAttachment){
  host.replaceChildren();
  if(!feature){host.append(node('p','Select a pipe or attachment in the 3D view, drawing, or feature list to see its properties.'));return;}
  host.append(node('h3',item?.title??operation),node('p',item?.id??feature.id));
@@ -42,5 +42,6 @@ export function renderInspector(host,item,feature,operation,openDrawing){
  const list=node('dl','');
  for(const [k,v] of item.rows)if(v!=null){const row=node('div','');row.append(node('dt',k),node('dd',v));list.append(row);}
  host.append(list);
+ if(item.attachmentEditor&&openAttachment){const b=node('button','Edit attachment');b.type='button';b.onclick=()=>openAttachment(item.id);host.append(b);}
  if(item.drawing){const b=node('button','Edit linked dimensions');b.type='button';b.onclick=()=>openDrawing(item);host.append(b);}
 }

@@ -147,6 +147,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     }
     for(const point of overlay?.markers??[]){
       const node=document.createElement('span');node.textContent=point.label;node.dataset.stressPoint=point.id;
+      if(point.id===overlay.governingPoint)node.dataset.governing='true';
       node.title='WRC '+point.wrc.toFixed(3)+' MPa'+(Number.isFinite(point.fe)?' | Shell FE '+point.fe.toFixed(3)+' MPa':'');
       stressLabels.append(node);labels.push({node,position:new THREE.Vector3(...point.position)});
     }

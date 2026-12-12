@@ -1,3 +1,5 @@
+import {sameNativeSession} from './region-face-ownership.js';
+
 /** Explicit revision-scoped export, not a solver admission gate. */
 export function preparationRequest({revision,bodyIds,idealization,meshSizeMm,format,includeShell,token}){
   if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(token)||token<1)throw Error('Invalid preparation request identity');
@@ -11,6 +13,7 @@ export function preparationMatches(request,response,document){
   return response?.token===request.token&&response.revision===request.revision&&document.revision===request.revision&&JSON.stringify(response.bodyIds)===JSON.stringify(request.bodyIds);
 }
 export function selectedRegionFaces(request,entry,observation,faces){
+  if(!sameNativeSession(entry,observation))return null;
   if(!entry||observation?.state!=='resolved'||observation.target!==request.target||observation.root!==request.root||observation.role!==request.role||observation.nativeGeneration!==entry.generation)return null;
   const ids=observation.nativeFaceIds;
   if(!Array.isArray(ids)||!ids.length||ids.length!==observation.faceCount||new Set(ids).size!==ids.length)return null;
