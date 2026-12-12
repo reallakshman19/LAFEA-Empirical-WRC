@@ -6,15 +6,12 @@ import {assessWeld} from './weld-interface.js';
 import {placedTubeSection} from './weld-boundary.js';
 
 /** Adaptive integration avoids fixed-order integration of trimmed periodic face patches. */
-function faceArea(face,tolerance){
-  if(tolerance===undefined){
-    const props=measureShapeSurfaceProperties(face);
-    try{return props.area;}finally{props.delete();}
-  }
+function faceArea(face,tolerance,displayArea){
+  if(tolerance===undefined)return displayArea;
   const oc=getOC(),props=new oc.GProp_GProps_1();
   try{
     // User geometry tolerance drives relative integration accuracy; cap at adaptive regime.
-    const scale=Math.max(1,Math.sqrt(Math.abs(measureArea(face))));
+    const scale=Math.max(1,Math.sqrt(Math.abs(displayArea)));
     const relative=Math.min(1e-3,tolerance/scale);
     oc.BRepGProp.SurfaceProperties_2(face.wrapped,props,relative,false);
     return props.Mass();
@@ -48,7 +45,8 @@ function describeFaces(shape,withTrace=false,tolerance,adaptiveArea=withTrace){
       const p=face.pointOnSurface(u,v);
       try{points.push(p.toTuple());}finally{p.delete();}
     }
-    const description={id,faceId:face.hashCode,type:face.geomType,points,area:faceArea(face,adaptiveArea?tolerance:undefined)};
+    const displayArea=measureArea(face);
+    const description={id,faceId:face.hashCode,type:face.geomType,points,displayArea,area:faceArea(face,adaptiveArea?tolerance:undefined,displayArea)};
     if(withTrace){
       const edges=face.edges;
       try{description.edges=edges.map(describeEdge);}finally{for(const edge of edges)edge.delete();}

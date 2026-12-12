@@ -8,12 +8,13 @@ export function resultsCsv(model,store){
   if(plan&&(plan.id!==screen.id||plan.load!==screen.inputs[0])){rows.push(unavailable('Plan identity differs from current screen'));continue;}
   if(plan&&plan.state!=='ready'){rows.push(unavailable(plan.reason??'Screen unavailable'));continue;}
   if(failure){rows.push(unavailable(failure));continue;}
+  if(store.stale?.has(screen.id)){rows.push([model.revision,screen.id,screen.inputs[0],'stale','','','','Recalculate in WRC; previous result was for revision '+store.stale.get(screen.id)]);continue;}
   if(!entry){rows.push([model.revision,screen.id,screen.inputs[0],plan?'pending':'unavailable','','','',plan?'Calculation pending':'No current screen plan']);continue;}
   if(entry.plan?.id!==screen.id||entry.plan?.load!==screen.inputs[0]||(plan&&entry.plan!==plan)){rows.push(unavailable('Calculation identity differs from current plan'));continue;}
   const result=entry.result;
   if(!result?.ok){rows.push(unavailable(result?.reasons?.map(r=>r.text).join('; ')||'Calculation unavailable'));continue;}
   if(!Number.isFinite(result.governing?.stressIntensity)||!result.governing?.location){rows.push(unavailable('Missing finite governing result'));continue;}
-  rows.push([model.revision,screen.id,screen.inputs[0],'calculated',result.governing.location,result.governing.stressIntensity,result.tier,'']);
+  rows.push([model.revision,screen.id,screen.inputs[0],'calculated',result.governing.location,result.governing.stressIntensity,result.tier,[plan?.caseName?'Case: '+plan.caseName:'',Number.isInteger(entry.calculatedRevision)&&entry.calculatedRevision!==model.revision?'Calculated at revision '+entry.calculatedRevision+'; inputs and geometry unchanged.':''].filter(Boolean).join(' ')]);
  }
  return rows.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n';
 }

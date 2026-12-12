@@ -10,7 +10,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'line',
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: process.env.LAFEA_TEST_BASE_URL || 'http://127.0.0.1:5173',
     trace: 'off',
     screenshot: 'only-on-failure',
     video: 'off',

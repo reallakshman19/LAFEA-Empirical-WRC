@@ -2,10 +2,10 @@
 export function createPhysicalShellRunner(){
   let active=null;
   function cancel(){if(!active)return;const job=active;active=null;job.worker.terminate();job.reset?.();}
-  function attach(row,build){
+  function attach(row,build,controls){
     const run=document.createElement('button'),stop=document.createElement('button'),status=document.createElement('p');
     run.type=stop.type='button';run.textContent='Run mechanical shell FE';stop.textContent='Cancel physical FE';stop.disabled=true;
-    row.append(run,stop,status);
+    row.append(status);controls.append(run,stop);
     run.onclick=()=>{
       if(active)return;
       try{

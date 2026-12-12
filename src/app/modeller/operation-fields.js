@@ -32,12 +32,12 @@ export const fields=Object.freeze({
   'place-on-surface':[['station','Host station (0–1)'],['azimuth','Azimuth (degrees)'],['offset','Normal offset (mm)'],['inclination','Inclination (degrees)'],['roll','Roll (degrees)']],
   'physical-shell':[...physicalShellFields,['boundary','Local cut boundary intent',['fixed','free']],['thrustBasis','Pressure thrust basis',['included','excluded','not-applicable']]],
   'legacy-fe':[...feNumericFields,['preconditioner','Preconditioner',['IC0','JACOBI']]],
-  'wrc-screen':[['designPressure','Design pressure (MPa)'],['corrosionAllowance','Shell corrosion allowance (mm)'],['pressureStressMethod','Pressure stress method',['THIN','LAME']],['coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']],['thrustBasis','Entered nozzle pressure thrust',['included','excluded','not-applicable']],['Kn','Membrane SCF Kn'],['Kb','Bending SCF Kb']],
+  'wrc-screen':[['designPressure','Design pressure (MPa)'],['corrosionAllowance','Shell corrosion allowance (mm)'],['pressureStressMethod','Pressure stress method',['THIN','LAME']],['coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']],['thrustBasis','Entered nozzle pressure thrust',['included','excluded','not-applicable']],['Kn','Membrane SCF Kn'],['Kb','Bending SCF Kb'],['allowableS','Allowable S (MPa, optional)',null,true],['allowableSps','Secondary limit SPS (MPa, blank uses calculator 3S rule)',null,true],['bendingClass','WRC bending classification',['Q','PB'],true],...['P','V1','V2','M1','M2','MT'].map(key=>[key,'Section 3: '+key,null,true]),['forceUnit','Section 3 force unit',Object.keys(FORCE_UNITS),true],['momentUnit','Section 3 moment unit',Object.keys(MOMENT_UNITS),true]],
   'local-load':[['frame','Load coordinate frame',['attachment','global']],['forceUnit','Force unit',Object.keys(FORCE_UNITS)],['momentUnit','Moment unit',Object.keys(MOMENT_UNITS)],...['Fx','Fy','Fz','Mx','My','Mz'].map(k=>[k,k]),['rx','Application offset local X (mm)'],['ry','Application offset local Y (mm)'],['rz','Application offset local Z (mm)']],
   'weld-interface':[['intent','Attachment intent',['external','penetrating']],['weldType','Weld type',['fillet','groove']],['size','Weld size (mm)'],['tolerance','Geometry tolerance (mm)']],
   'support-intent':[['x','Global X translation',['free','fixed']],['y','Global Y translation',['free','fixed']],['z','Global Z translation',['free','fixed']]],
   'pressure-intent':[['pressure','Internal pressure (MPa)'],['thrustBasis','Pressure thrust basis',['included','excluded','not-applicable']]],
-  'material-definition':[['grade','Material grade','text'],['source','Property source / temperature basis','text'],['elasticModulus','Elastic modulus (MPa)'],['poissonRatio','Poisson ratio'],['density','Density (kg/m³)']],
+  'material-definition':[['grade','Material grade','text'],['source','Property source / temperature basis','text'],['elasticModulus','Elastic modulus (MPa)'],['poissonRatio','Poisson ratio'],['density','Density (kg/m³, optional)',null,true]],
   'material-assignment':[['thickness','Engineering thickness (mm)']],
   'engineering-assignment':[['material','Material identifier (explicit)','text'],['thickness','Engineering thickness (mm)']],
   'engineering-region':[['family','Native host family',['pipe','elbow','sphere','cone','ellipsoid','torisphere']],['role','Physical region',['inner','outer','start','end']],['tolerance','Region tolerance (mm)']],
@@ -50,7 +50,7 @@ export const labels=Object.freeze({
 export function referenceFields(op){
   if(op==='physical-shell')return [['Local load reference',['local-load']]];
   if(op==='legacy-fe')return [['WRC screen reference',['wrc-screen']]];
-  if(op==='wrc-screen')return [['Local load reference',['local-load']]];
+  if(op==='wrc-screen')return [['Local load reference',['local-load','weld-interface']]];
   if(op==='local-load')return [['Weld reference',['weld-interface']]];
   if(op==='weld-interface')return [['Trimmed attachment',['trim-exterior']],['Physical host',['sweep-annulus','sphere-shell','cone-shell','ellipsoid-head','torisphere-head','subtract']]];
   if(op==='profile-check')return [['Profile body',['polygon-extrude','polygon-revolve','sector-extrude']]];

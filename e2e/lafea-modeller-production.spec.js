@@ -1,26 +1,62 @@
+import {returnWrcCase,sendWrcCase} from './helpers/wrc-roundtrip.js';
 import {expect,test} from '@playwright/test';
 async function sample(page){
   await page.goto('/modeller.html');
   await page.getByRole('button',{name:'Sample: nozzle through a pipe wall'}).click();
-  await expect(page.locator('[data-wrc-screen="nozzle-wrc"]')).toHaveAttribute('data-state','calculated',{timeout:60000});
+  await expect(page.getByRole('button',{name:'Send to WRC 537: nozzle-wrc'})).toBeVisible();
 }
-test('linked parameters update live results and undo restores them',async({page})=>{
+test('geometry edit and undo require explicit WRC recalculation on View Result',async({page})=>{
   test.setTimeout(120000);await sample(page);
-  const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=await wrc.getAttribute('data-stress');
+  const {result:wrc}=await returnWrcCase(page,'nozzle-wrc'),before=await wrc.getAttribute('data-stress');
+  const results=page.getByRole('tab',{name:'View Result',exact:true}),stale=page.getByRole('region',{name:'Out-of-date WRC results'});
+  const recalc=stale.getByRole('button',{name:'Recalculate in WRC: nozzle-wrc',exact:true});
+  expect(Number(before)).toBeCloseTo(17.702330,5);
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+  const oldCalculator=await sendWrcCase(page,'nozzle-wrc');
+  await page.bringToFront();
+  if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();
   await page.getByText('Engineering parameters',{exact:true}).click();
-  const input=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});await input.fill('40');await input.press('Tab');
-  await expect(wrc).toHaveAttribute('data-state','calculated',{timeout:60000});await expect(wrc).not.toHaveAttribute('data-stress',before);
-  await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',before,{timeout:60000});
+  const input=page.getByLabel(/nozzle-section.*Outer radius \(mm\)/);await input.fill('40');await input.press('Tab');
+  await expect(wrc).toHaveAttribute('data-state','stale');
+  await oldCalculator.getByRole('button',{name:/Send result to model/}).click();
+  await expect(oldCalculator.getByText('Model changed or geometry is unavailable.',{exact:false})).toBeVisible();
+  await oldCalculator.close();await page.bringToFront();
+  await results.click();
+  await expect(stale).toContainText(/calculated for revision \d+; model is now revision \d+/);
+  await expect(stale).not.toContainText('17.702');
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','0');
+  expect(page.context().pages()).toHaveLength(1);
+  const rerun=async()=>{
+    await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+    const opened=page.waitForEvent('popup');
+    await recalc.click();
+    const calculator=await opened;
+    await expect(calculator.locator('.wrc__gov strong')).toBeVisible();
+    await calculator.getByRole('button',{name:/Send result to model/}).click();
+    await expect(wrc).toHaveAttribute('data-state','calculated');
+    await expect(stale).toBeHidden();
+    await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+    await calculator.close();await page.bringToFront();
+  };
+  await rerun();await expect(wrc).not.toHaveAttribute('data-stress',before);
+  await page.locator('#undo').click();
+  await expect(stale).toBeVisible();await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','0');
+  await rerun();await expect(wrc).toHaveAttribute('data-stress',before);
+  await page.getByRole('button',{name:'Sample: nozzle through a pipe wall'}).click();
+  await results.click();
+  await expect(stale).toBeHidden();
+  await expect(page.getByText('No calculated results yet',{exact:true})).toBeVisible();
 });
-test('visibility is view-only and calculator transfer opens the existing case',async({page,context})=>{
+test('visibility is view-only and calculator transfer opens the existing case',async({page})=>{
   test.setTimeout(120000);await sample(page);
-  const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=await wrc.getAttribute('data-stress');
+  const {result:wrc}=await returnWrcCase(page,'nozzle-wrc'),before=await wrc.getAttribute('data-stress');
+  await page.getByRole('tab',{name:'Model',exact:true}).click();
   await expect(page.getByLabel('Show nozzle-opened-host in 3-D',{exact:true})).toBeVisible({timeout:60000});
   await page.locator('[data-feature="nozzle-attachment"]').click();await page.getByRole('button',{name:'Isolate selected'}).click();
   await expect(page.locator('#canvas')).toHaveAttribute('data-hidden','nozzle-opened-host');
   await expect(wrc).toHaveAttribute('data-stress',before);
   await page.getByRole('button',{name:'Show all',exact:true}).click();
-  const opened=context.waitForEvent('page');await page.getByRole('button',{name:'Open in WRC calculator: nozzle-wrc'}).click();const calculator=await opened;
+  const calculator=await sendWrcCase(page,'nozzle-wrc');
   await expect(calculator.locator('.wrc__gov strong')).toHaveText(Number(before).toFixed(2)+' MPa',{timeout:60000});
   await calculator.close();
 });
@@ -46,15 +82,16 @@ test('native retry preserves the model and measures worker time',async({page})=>
 
 test('current WRC CSV and saved model comparison use real downloads',async({page})=>{
   test.setTimeout(120000);await sample(page);
-  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\d+\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
-  const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+  await returnWrcCase(page,'nozzle-wrc');
+ const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const csv=await d;expect(csv.suggestedFilename()).toMatch(/local-stress-results-r\d+\.csv/);const stream=await csv.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();expect(text).toContain('"nozzle-wrc"');expect(text).toContain('"calculated"');
+  const saved=page.waitForEvent('download');await page.locator('#save').click();const model=await saved;const path=await model.path();await page.getByRole('tab',{name:'Model',exact:true}).click();await page.locator('#feature-utilities > summary').click();await page.getByText('Compare saved model',{exact:true}).click();await page.getByLabel('Compare with saved model').setInputFiles(path);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });
 
 test('actual orthographic surface picks, measurement overlay and cancellation',async({page})=>{
  test.setTimeout(120000);await page.goto('/modeller.html');await page.getByLabel('Open model').setInputFiles({name:'measurement-box.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'local-stress/1',revision:1,features:[{id:'box',op:'solid-box',params:{x:100,y:100,z:100},inputs:[]}]}))});
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
  await page.locator('#workspace-layout').selectOption('three');await page.locator('#projection-mode').selectOption('orthographic');await page.locator('#aligned-view').selectOption('front');await page.locator('#fit').click();
- await page.getByText('Measure between surface points',{exact:true}).click();await page.getByLabel('Pick surface points',{exact:true}).check();
+ await page.locator('#feature-utilities > summary').click();await page.getByText('Measure between surface points',{exact:true}).click();await page.getByLabel('Pick surface points',{exact:true}).check();
  const canvas=page.locator('#canvas canvas'),rect=await canvas.boundingBox(),span=Math.min(rect.width,rect.height);
  const pick=(x,y)=>page.mouse.click(rect.x+rect.width/2+x*span,rect.y+rect.height/2+y*span);
  const output=page.locator('[data-role="point-measurement"]');
@@ -71,7 +108,7 @@ test('actual orthographic surface picks, measurement overlay and cancellation',a
 });
 
 test('actual current estimated map probe at twelve physical locations',async({page})=>{
- test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#drawing-map').check();
+ test.setTimeout(120000);await page.setViewportSize({width:1440,height:900});await sample(page);await returnWrcCase(page,'nozzle-wrc');await page.locator('#workspace-layout').selectOption('drawing');await page.locator('#unrolled-options > summary').click();await page.locator('#drawing-map').check();
  const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),out=page.locator('[data-role="modeller-stress-probe"]');
  await expect(page.locator('[data-role="stress-map-legend"]')).toBeVisible();await page.getByLabel('Probe estimated stress map',{exact:true}).check();
  for(const fraction of [.1,.3,.7,.9])for(const angle of [45,135,225]){
@@ -84,16 +121,19 @@ test('actual current estimated map probe at twelve physical locations',async({pa
 
 test('CSV and compare retain current status through model edit, undo and reopen',async({page})=>{
  test.setTimeout(120000);await sample(page);
- const wrc=page.locator('[data-wrc-screen="nozzle-wrc"]'),before=Number(await wrc.getAttribute('data-stress'));
+ const {result:wrc}=await returnWrcCase(page,'nozzle-wrc'),before=Number(await wrc.getAttribute('data-stress'));
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
  const save=async()=>{const p=page.waitForEvent('download');await page.locator('#save').click();return (await p).path();};
- const exportCsv=async()=>{const p=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const d=await p;let s='';for await(const c of await d.createReadStream())s+=c.toString();return s;};
- const original=await save();await page.getByText('Compare saved model',{exact:true}).click();
+ const exportCsv=async()=>{if(!await page.locator('#workspace-results').evaluate(e=>e.open))await page.locator('#workspace-results > summary').click();const p=page.waitForEvent('download');await page.getByRole('button',{name:'Export current WRC results CSV'}).click();const d=await p;let s='';for await(const c of await d.createReadStream())s+=c.toString();return s;};
+ const original=await save();await page.locator('#feature-utilities > summary').click();await page.getByText('Compare saved model',{exact:true}).click();
  const compare=page.getByLabel('Compare with saved model');
  await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
- expect(await exportCsv()).toContain('"calculated"');
- await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
- await radius.fill('40');await radius.press('Tab');await expect(wrc).toHaveAttribute('data-state','calculated');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
+ expect(await exportCsv()).toContain('"calculated"');await page.getByRole('tab',{name:'Model',exact:true}).click();
+ if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
+ await radius.fill('40');await radius.press('Tab');await expect(wrc).toHaveAttribute('data-state','stale');
+ const staleCsv=await exportCsv();expect(staleCsv).not.toContain('"calculated"');expect(staleCsv).toMatch(/"stale","","","","Recalculate in WRC/);await returnWrcCase(page,'nozzle-wrc');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
  await compare.setInputFiles(original);await expect(page.getByText(/changed \([1-9][0-9]*\):/)).toBeVisible();
- const changed=await exportCsv();expect(changed).toContain('"calculated"');expect(changed).not.toBe(await (async()=>{await page.locator('#undo').click();await expect(wrc).toHaveAttribute('data-stress',String(before));return exportCsv();})());
- await page.getByLabel('Open model').setInputFiles(original);await expect(wrc).toHaveAttribute('data-stress',String(before));await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+ const changed=await exportCsv();expect(changed).toContain('"calculated"');expect(changed).not.toBe(await (async()=>{await page.locator('#undo').click();await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',String(before));return exportCsv();})());
+ await page.getByLabel('Open model').setInputFiles(original);await expect(page.locator('#model-status')).toContainText('Model opened');await expect(wrc).toHaveCount(0);await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',String(before));await page.getByRole('tab',{name:'Model',exact:true}).click();await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });

@@ -26,7 +26,7 @@ function unnamedControls(page, selector) {
 test('the view tabs work from the keyboard and as links', async ({ page }) => {
   const empirical = page.locator('[data-app-nav="EMPIRICAL"]');
   await expect(empirical).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveTitle('Empirical / WRC · LAFEA + Empirical/WRC');
+  await expect(page).toHaveTitle('WRC 537 calculator · LAFEA + Empirical/WRC');
   // Only the open tab is in the Tab order. The arrows move between tabs; Enter opens one.
   await expect(page.locator('[data-app-nav][tabindex="0"]')).toHaveCount(1);
   await empirical.focus();

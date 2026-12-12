@@ -1,6 +1,6 @@
 import {importedWorldTransform,importedHostWorld,importedAttachmentWorld,importedNozzleLinks} from './external-exchange.js';
 import {localLoadPlan} from './local-loads.js';
-import {resolvedMaterialSettings} from './material-reference.js';
+import {resolvedMaterialSettings,materialCopyEvidence} from './material-reference.js';
 export function analysisOwnership(model,values,hostIds,tubeIds,host,tube){
   const warnings=[],assignments=[];
   const thickness=v=>v?.kind==='annular-sweep'?v.section.outer-v.section.inner:v?.kind==='sphere-shell'?v.outer-v.inner:undefined;
@@ -32,7 +32,15 @@ export function physicalShellPlans(model,values){
     const hostWorld=trim&&importedHostWorld(model.features,trim.inputs[1]);
     const attachmentWorld=trim&&importedAttachmentWorld(model.features,trim,importedNozzleLinks(model.features).find(l=>l.trim.id===trim.id));
     const engineering=analysisOwnership(model,values,[w?.inputs[1],trim?.inputs[1],hostWorld?.id],[trim?.id,placed?.inputs[0],attachmentWorld?.id],values.get(trim?.inputs[1]),values.get(placed?.inputs[0]));
-    const resolved=resolvedMaterialSettings(values.get(f.id),engineering.assignments);engineering.warnings.push(...resolved.warnings);if(engineering.assignments.some(a=>a.properties))engineering.materialBasis='Explicit linked material definitions apply to uniquely assigned parts; legacy elastic inputs remain for unassigned or ambiguous parts.';
+    const copies=materialCopyEvidence(f,values);
+    const resolved=resolvedMaterialSettings(values.get(f.id),engineering.assignments,copies);
+    engineering.warnings.push(...resolved.warnings);
+    if(engineering.assignments.some(a=>a.properties))engineering.materialBasis='Explicit linked material definitions apply to uniquely assigned parts; legacy elastic inputs remain for unassigned or ambiguous parts.';
+    if(copies.length){
+      engineering.materialCopies=copies;
+      engineering.materialBasis='Explicit copied or edited elastic constants take precedence on their own part only; remaining parts follow existing settings.';
+      for(const c of copies)if(c.state!=='copied')engineering.warnings.push(c.scope+': copied material was edited or the source changed; explicit elastic inputs retained.');
+    }
     return {id:f.id,sourceRevision:model.revision,worldFrame,frameWarning,physicalBodyIds:physicalShellBodyIds(w,trim,hostWorld,attachmentWorld,worldFrame,frameWarning),load:loads.get(f.inputs[0]),settings:resolved.settings,host:values.get(trim?.inputs[1]),tube:values.get(placed?.inputs[0]),placement:placed?.params,intent:w?.params.intent,sourceIds:{host:w?.inputs[1],nativeHost:trim?.inputs[1],attachment:trim?.id,tube:placed?.inputs[0],weld:w?.id,load:lc?.id},engineering};
   });
 }

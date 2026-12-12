@@ -37,7 +37,7 @@ test('actual producer UI download and native LAFEA edit/reopen across three sour
    for(const k of [0,1])expect(Math.abs(await volume('shell:S:nozzle:N'+k+':world')-want)/want).toBeLessThan(1e-4);
    const saved=JSON.parse((await save('#save')).toString());expect(saved.features).toEqual(doc.features);
    const id='shell:S:nozzle:N1:axis',body='shell:S:nozzle:N1:world',old=await volume(body),length=doc.features.find(f=>f.id===id).params.length;
-   await page.locator('[data-feature='+JSON.stringify(id)+']').click();await page.locator('#fields input[name="length"]').fill(String(length+10));await page.getByRole('button',{name:'Apply feature',exact:true}).click();
+   await page.locator('[data-feature='+JSON.stringify(id)+']').click();if(!await page.locator('#raw-feature-editor').evaluate(e=>e.open))await page.locator('#raw-feature-editor > summary').click();await page.locator('#fields input[name="length"]').fill(String(length+10));await page.getByRole('button',{name:'Apply feature',exact:true}).click();
    const expected=old+Math.PI*(50**2-45**2)*10;
    await expect.poll(async()=>Math.abs(await volume(body)-expected)/expected,{timeout:120000}).toBeLessThan(1e-5);
    await page.locator('#undo').click();await expect.poll(async()=>Math.abs(await volume(body)-old)/old,{timeout:120000}).toBeLessThan(1e-5);
@@ -54,6 +54,7 @@ test('actual producer UI download and native LAFEA edit/reopen across three sour
      f('Imported-load','local-load',{frame:'attachment',forceUnit:'N',momentUnit:'N·mm',Fx:1000,Fy:-300,Fz:500,Mx:2000,My:4000,Mz:-1000,rx:2,ry:4,rz:7},['Imported-weld']),
      f('Imported-shell','physical-shell',{patchRadius:120,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['Imported-load'])]};
    await open(Buffer.from(JSON.stringify(engineering)));
+   await page.getByRole('tab',{name:'Mesh',exact:true}).click();
    await page.locator('#mesh-preparation > summary').click();await page.locator('#prepare-idealization').selectOption('shell');await page.locator('#prepare-shell').check();
    const packet=JSON.parse((await save('#prepare-geometry')).toString());
    expect(packet.shellPreparations).toHaveLength(1);const mesh=packet.shellPreparations[0];

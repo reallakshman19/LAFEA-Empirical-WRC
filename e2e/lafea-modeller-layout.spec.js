@@ -1,3 +1,4 @@
+import {returnWrcCase} from './helpers/wrc-roundtrip.js';
 import { expect, test } from '@playwright/test';
 
 // The modeller page is laid out like the WRC calculator: one bar, then three columns that each scroll on their own.
@@ -16,7 +17,7 @@ async function loadNozzle(page) {
   await page.goto('/modeller.html');
   await page.getByRole('group', { name: 'Load a sample model' }).getByRole('button', { name: 'Sample: nozzle through a pipe wall' }).click();
   await expect(page.locator('#feature-count')).toHaveText('14 / 14 features');
-  await expect(page.locator('[data-wrc-screen="nozzle-wrc"]')).toHaveAttribute('data-state', 'calculated', { timeout: 60000 });
+  await expect(page.getByRole('button',{name:'Send to WRC 537: nozzle-wrc'})).toBeVisible();
   await expect(page.locator('#vessel-drawing svg[data-view="side"]')).toBeVisible();
 }
 
@@ -25,6 +26,10 @@ for (const size of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }])
     test.setTimeout(120000);
     await page.setViewportSize(size);
     await loadNozzle(page);
+    const guided = page.getByRole('group', { name: 'Guided modelling' });
+    await expect(guided.getByRole('button', { name: 'Add attachment to main pipe' })).toBeVisible();
+    if (size.width === 1400) expect((await box(page.locator('.model-bar'))).height).toBeLessThan(60);
+    await returnWrcCase(page,'nozzle-wrc');
     const measured = await pageSize(page);
     expect(measured.scrollHeight).toBeLessThanOrEqual(size.height + 1);
     expect(measured.scrollWidth).toBeLessThanOrEqual(measured.clientWidth + 1);
@@ -78,6 +83,9 @@ test('help text and settings are hidden until asked for, and the bar keeps every
   }
   await expect(page.getByLabel('Projection', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Aligned view', { exact: true })).toBeVisible();
+  const guided = page.getByRole('group', { name: 'Guided modelling' });
+  await expect(guided.getByRole('button', { name: 'Start guided model' })).toBeVisible();
+  await expect(guided.getByRole('button', { name: 'Add attachment to main pipe' })).toBeHidden();
   // Each bar group and the view strip sit on one line at this width.
   expect((await box(page.locator('.model-bar'))).height).toBeLessThan(60);
   expect((await box(page.locator('.model-viewbar'))).height).toBeLessThan(50);
