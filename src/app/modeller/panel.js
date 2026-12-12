@@ -25,6 +25,7 @@ import {reportWrcRows} from './model-report.js';
 import {mountModelReport} from './model-report-ui.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
 import {mountGuidedModel} from './guided-model.js';
+import {makeGeometryTemplate,openGeometryTemplate} from './geometry-template.js';
 import {mountModelComparison} from './model-comparison.js';
 import {downloadResultsCsv} from './results-csv.js';
 import {mountPointMeasurement} from './measure-points.js';
@@ -700,6 +701,39 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
     history.apply(model.features.filter(f=>JSON.stringify(f)!==JSON.stringify(before.get(f.id))).map(feature=>({type:'put',feature})));
     selection=null;checkpoint();update('Attachment added to the existing main pipe');
   }});
+const templates=document.createElement('details');templates.className='geometry-templates';
+const templatesTitle=document.createElement('summary');templatesTitle.textContent='Reusable geometry templates';
+const templatesNote=document.createElement('p');templatesNote.textContent='Keep editable shapes, dimensions, welds and region references. Loads, pressure, restraints, material assignments, meshes and results are not copied.';
+const saveTemplate=document.createElement('button');saveTemplate.type='button';saveTemplate.textContent='Save geometry template';
+const openTemplateLabel=document.createElement('label');openTemplateLabel.textContent='Open geometry template';
+const openTemplateFile=document.createElement('input');openTemplateFile.type='file';openTemplateFile.accept='.json,application/json';openTemplateLabel.append(openTemplateFile);
+const templateStatus=document.createElement('p');templateStatus.setAttribute('role','status');
+templates.append(templatesTitle,templatesNote,saveTemplate,openTemplateLabel,templateStatus);q('#guided-model-actions').append(templates);
+saveTemplate.onclick=()=>{
+ try{
+  const {model,omitted}=makeGeometryTemplate(history.current());
+  const blob=new Blob([JSON.stringify(model,null,2)],{type:'application/json'});
+  if(blob.size>PROJECT_MAX_BYTES)throw Error('Template exceeds 32 MiB.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='local-stress-geometry-template.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  templateStatus.textContent='Saved '+model.features.length+' geometry features; omitted '+omitted.length+' analysis setup features. Current model unchanged.';
+ }catch(error){templateStatus.textContent=error.message;}
+};
+openTemplateFile.onchange=async()=>{
+ const file=openTemplateFile.files[0];if(!file)return;
+ openTemplateFile.value='';
+ const source=history.current(),epoch=modelEpoch,request=++openRequest;
+ try{
+  if(file.size>PROJECT_MAX_BYTES)throw Error('Template exceeds 32 MiB.');
+  const model=openGeometryTemplate(await file.text());
+  if(request!==openRequest||source!==history.current()||epoch!==modelEpoch)return;
+  if(source.features.length&&!window.confirm('Replace the current model with this geometry template? Save your current model first if needed.')){
+   templateStatus.textContent='Template not opened. Current model unchanged.';return;
+  }
+  failedGeometry=new Set();createEngineeringModel(model);
+  templateStatus.textContent='Template opened as a new model. Add fresh loads and pressure before running WRC.';
+ }catch(error){if(request===openRequest)templateStatus.textContent='Template not opened: '+error.message;}
+};
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.current(),apply:async(source,id,edit)=>{
   if(!edit.changes.length)return;
