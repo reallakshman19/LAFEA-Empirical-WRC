@@ -19,25 +19,56 @@ function common(a,b){
   const raw=op.Shape();try{return raw.IsNull()?null:cast(raw);}finally{raw.delete();}
  }finally{op?.delete();progress.delete();}
 }
-function measure(shape,face){const props=face?measureShapeSurfaceProperties(shape):measureShapeVolumeProperties(shape);try{return face?props.area:props.volume;}finally{props.delete();}}
+// Intact ellipsoids have an exact analytic volume and two symmetric halves.
+ // The 360-degree periodic native shape and the split halves can have different
+ // OCCT integration errors; do not assume either whole-shape estimate is exact.
+function measure(shape,face,relativeTolerance,analyticReference){
+ if(!analyticReference){
+  const props=face?measureShapeSurfaceProperties(shape):measureShapeVolumeProperties(shape);
+  try{return face?props.area:props.volume;}finally{props.delete();}
+ }
+ const oc=getOC(),props=new oc.GProp_GProps_1();
+ try{
+  const accuracy=Math.min(1e-6,relativeTolerance/128);
+  const error=oc.BRepGProp.VolumeProperties_2(shape.wrapped,props,accuracy,true,false);
+  const value=props.Mass();
+  if(!Number.isFinite(error)||error<0||!Number.isFinite(value))throw Error('Adaptive exchange measure unavailable');
+  return value;
+ }finally{props.delete();}
+}
 /** Sum of non-overlapping half-domain measures must preserve original source; no guessed repairs. */
 export function checkPartition(reference,parts,relativeTolerance){
  if(!Number.isFinite(reference)||reference<=0||!parts.length||parts.some(x=>!Number.isFinite(x)||x<=0)||!Number.isFinite(relativeTolerance)||relativeTolerance<=0)throw Error('Invalid native partition measures');
  const actual=parts.reduce((n,x)=>n+x,0);
- if(Math.abs(actual-reference)>reference*relativeTolerance)throw Error('Native exchange partition does not conserve measure');
+ if(Math.abs(actual-reference)>reference*relativeTolerance)throw Error('Native exchange partition does not conserve measure: source '+reference.toPrecision(10)+', pieces '+actual.toPrecision(10));
  return actual;
 }
 export function partitionNative(shape,entry,relativeTolerance,face=false){
  if(!isEllipticalLineage(entry))return [shape.clone()];
- const boxes=halfBoxes(entry),pieces=[];
+ const analyticReference=!face&&entry.lineage.intactEllipsoid===true?entry.lineage.host.volume:null;
+ const boxes=halfBoxes(entry),pieces=[],measures=[];
+ const add=piece=>{
+  let accepted=false;
+  try{const value=measure(piece,face,relativeTolerance,analyticReference);if(value>0){pieces.push(piece);measures.push(value);accepted=true;}}
+  finally{if(!accepted)piece.delete();}
+ };
  try{
   for(const box of boxes){
    const part=common(shape,box);
    if(!part)continue;
-   if(face){try{const faces=part instanceof Face?[part.clone()]:part.faces;for(const f of faces){if(measure(f,true)>0)pieces.push(f);else f.delete();}}finally{part.delete();}}
-   else if(measure(part,false)>0)pieces.push(part);else part.delete();
+   if(face){
+    const faces=[];
+    try{
+     faces.push(...(part instanceof Face?[part.clone()]:part.faces));
+     while(faces.length)add(faces.shift());
+    }finally{for(const face of faces)face.delete();part.delete();}
+   }else add(part);
   }
-  checkPartition(measure(shape,face),pieces.map(p=>measure(p,face)),relativeTolerance);
+  if(analyticReference){
+   if(measures.length!==2)throw Error('Intact ellipsoid exchange requires two complementary solids');
+   for(const v of measures)checkPartition(analyticReference/2,[v],relativeTolerance);
+  }
+  checkPartition(analyticReference??measure(shape,face,relativeTolerance,null),measures,relativeTolerance);
   return pieces;
  }catch(error){for(const p of pieces)p.delete();throw error;}
  finally{for(const b of boxes)b.delete();}

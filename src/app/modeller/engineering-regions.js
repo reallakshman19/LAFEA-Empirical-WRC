@@ -34,8 +34,10 @@ export function regionPlan(document,values){
 }
 export function nativeLineage(id,value,dependencies){
   if(value.op==='solid-box')return {root:id,host:value};
-  if(regionHostFamily(value))return {root:id,host:value};
-  const lineage=dependencies[0]?.lineage;
+  if(regionHostFamily(value))return {root:id,host:value,...(value.family==='ellipsoid'?{intactEllipsoid:true}:{})};
+  const sourceLineage=dependencies[0]?.lineage;
+  const lineage=sourceLineage?.intactEllipsoid&&['subtract','intersect','trim','trim-exterior','union'].includes(value.op)
+    ?{...sourceLineage,intactEllipsoid:false}:sourceLineage;
   if(value.op==='subtract')return lineage??null;
   if(value.op==='intersect')return lineage??null;
   if(value.op==='trim')return lineage??null;
