@@ -1,7 +1,7 @@
 import { FE_STRESS_RAMP } from '../wrc/fe-contour.js';
 import { buildStressOverlay } from './wrc-result-overlay.js';
 
-export function mountStressViewer(root,{getEntries,getCases,sendCase,getHost,isVisible,show,fit}){
+export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCase,getHost,isVisible,show,fit}){
  const doc=root.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text??''});
  const group=make('div'),caseBox=make('select'),site=make('select'),surface=make('select'),mode=make('select');
  const status=make('p'),legend=make('div'),details=make('div'),fitButton=make('button','Zoom to stress plot');
@@ -22,7 +22,20 @@ export function mountStressViewer(root,{getEntries,getCases,sendCase,getHost,isV
    emptyStatus.textContent=error||'Calculator opened in another tab. Click Send result to model there to populate this view.';
  };
  empty.append(emptyTitle,picker,start,emptyStatus);
- root.append(empty,group);
+ const stale=make('section'),staleTitle=make('strong','WRC results out of date'),staleCases=make('div');
+ stale.className='model-stress-controls';stale.setAttribute('aria-label','Out-of-date WRC results');stale.hidden=true;
+ stale.append(staleTitle,staleCases);root.append(stale,empty,group);
+ function refreshStale(cases){
+   stale.hidden=!cases.length;
+   staleCases.replaceChildren(...cases.map(({id,revision,currentRevision,reason})=>{
+     const item=make('div'),message=make('p',id+': calculated for revision '+revision+'; model is now revision '+currentRevision+'. Old values are not plotted or exported.');
+     const action=make('button','Recalculate in WRC'),feedback=make('p',reason);
+     action.type='button';action.disabled=Boolean(reason);
+     action.setAttribute('aria-label','Recalculate in WRC: '+id);feedback.setAttribute('role','status');
+     action.onclick=()=>{feedback.textContent=sendCase(id)||'Calculator opened in another tab. Click Send result to model there to refresh this view.';};
+     item.append(message,action,feedback);return item;
+   }));
+ }
  function draw(){
    if(!isVisible()){show(null);return;}
    const entry=getEntries().find(e=>e.plan.id===caseBox.value);
@@ -57,10 +70,13 @@ export function mountStressViewer(root,{getEntries,getCases,sendCase,getHost,isV
  }
  function refresh(id,preferFe=false){
    if(!isVisible()){show(null);return;}
-   const entries=getEntries();
-   group.hidden=entries.length===0;empty.hidden=entries.length>0;
+   const entries=getEntries(),staleEntries=getStaleCases();
+   refreshStale(staleEntries);
+   const staleIds=new Set(staleEntries.map(e=>e.id));
+   const availableCases=getCases().filter(id=>!staleIds.has(id));
+   group.hidden=entries.length===0;empty.hidden=entries.length>0||(staleEntries.length>0&&!availableCases.length);
+   emptyTitle.textContent=staleEntries.length?'Other cases to calculate':'No calculated results yet';
    if(!entries.length){
-     const availableCases=getCases();
      fill(available,availableCases.map(id=>[id,id]),available.value);
      picker.hidden=availableCases.length<2;
      start.hidden=availableCases.length===0;

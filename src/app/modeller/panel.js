@@ -195,7 +195,7 @@ const kernel=createKernelClient((result,timing)=>{
   for(const [id,value] of exact)lastGood.bodies.set(id,value);
   kernelFailures=new Map(result.diagnostics.filter(([id])=>!exact.has(id)));failedGeometry=new Set(kernelFailures.keys());
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
-  markWrcGeometry();
+  markWrcGeometry();stressViewer.refresh();
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
   meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
   for (const [id,value] of exact) {
@@ -340,6 +340,10 @@ function markWrcGeometry(){
 const wrcRecoveryKey='lafea.local-stress.returned-wrc.v1';
 const modelTitle=document.title;
 const returnedWrc=new Map();
+function replaceModelHistory(model){
+  returnedWrc.clear();
+  history=createHistory(model,historyCapacity);
+}
 let activeReturnChannel=null,restoredWrcCase=null,recoveredResultSource=null;
 const validWrcResult=result=>result?.ok&&Number.isFinite(result.governing?.stressIntensity)&&
   Array.isArray(result.locations)&&result.locations.length>0&&result.locations.every(loc=>Array.isArray(loc.result?.rows));
@@ -406,7 +410,7 @@ function sendWrcScreen(id){
   catch(error){return error.message;}
 }
 function renderWrcScreens(screens){
-  const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
+  const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map(),stale:new Map()};
   sendCases.replaceChildren();
   for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
   if(!screens.length){sendCases.textContent='Create a supported attachment and enter its loads to send a case.';stressViewer.refresh();return;}
@@ -424,6 +428,13 @@ function renderWrcScreens(screens){
   for(const plan of screens){
     const actions=document.createElement('div');actions.className='wrc-case-actions';
     const label=document.createElement('strong');label.textContent=plan.id;actions.append(label);sendCases.append(actions);
+    const prior=returnedWrc.get(plan.id);
+    if(prior&&prior.source!==source){
+      screenStore.stale.set(plan.id,prior.source.revision);
+      const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;row.dataset.state='stale';
+      row.textContent=plan.id+': WRC result out of date (calculated for revision '+prior.source.revision+'; current revision '+source.revision+'). Recalculate from View Result.';
+      summary.prepend(row);
+    }
     if(plan.state!=='ready'){const note=document.createElement('p');note.textContent=plan.reason;actions.append(note);continue;}
     const packet=()=>modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA);
     const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export case JSON';
@@ -436,11 +447,9 @@ function renderWrcScreens(screens){
     const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Send to WRC 537';
     openCase.setAttribute('aria-label','Send to WRC 537: '+plan.id);actions.append(openCase,exportCase);
     openCase.onclick=()=>{const error=sendWrcScreen(plan.id);if(error)status.textContent=error;};
-    const prior=returnedWrc.get(plan.id);
-    if(!prior)continue;
+    if(!prior||prior.source!==source)continue;
     const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
     summary.prepend(row);
-    if(prior.source!==source){row.dataset.state='stale';row.textContent=plan.id+': Result out of date. Send the current model to WRC 537 again.';continue;}
     count++;
     const result=prior.result;
     screenStore.entries.set(plan.id,{plan,result});row.dataset.state='calculated';
@@ -571,7 +580,7 @@ function updateViewActions(){
 }
 const viewActions=document.createElement('div');viewActions.className='feature-view-actions';for(const [label,act] of [['Isolate selected',()=>{const ids=viewport?.drawnIds()??[];const target=displayBody(selection);if(!ids.includes(target)){status.textContent='Select a drawn body';return;}hiddenBodies=new Set(ids.filter(id=>id!==target));viewport.setHidden(hiddenBodies);renderFeatureTree();reflectSelection();showEdges();}],['Show all',()=>{hiddenBodies.clear();viewport?.setHidden(hiddenBodies);renderFeatureTree();reflectSelection();showEdges();}],['Zoom to selected',()=>{const target=displayBody(selection);if(!target){status.textContent='Select a visible body';return;}ensure3D();viewport.fit([target]);}]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=act;viewActions.append(button);}tree.after(viewActions);
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
-const createEngineeringModel=model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering model created');viewport?.fit();fitPending=true;};
+const createEngineeringModel=model=>{replaceModelHistory(model);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering model created');viewport?.fit();fitPending=true;};
 mountEngineeringTemplate(q('#feature-relations').closest('section'),{create:createEngineeringModel});
 guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineeringModel,
   hasModel:()=>history.current().features.length>0,
@@ -644,7 +653,12 @@ function previewPropertyEdit(){
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
-const stressViewer=mountStressViewer(q('#results-tools'),{getCases:()=>[...(screenStore.plans?.values()??[])].filter(p=>p.state==='ready').map(p=>p.id),sendCase:sendWrcScreen,getEntries:()=>[...screenStore.entries].map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
+const stressViewer=mountStressViewer(q('#results-tools'),{getCases:()=>[...(screenStore.plans?.values()??[])].filter(p=>p.state==='ready').map(p=>p.id),getStaleCases:()=>[...(screenStore.stale??[])].map(([id,revision])=>{
+  const plan=screenStore.plans.get(id),source=screenStore.source;
+  const reason=plan.state!=='ready'?plan.reason
+    :failedUpstream(source.features,id,failedGeometry).length?'Resolve failed geometry before sending this case.':'';
+  return {id,revision,currentRevision:source.revision,reason};
+}),sendCase:sendWrcScreen,getEntries:()=>[...screenStore.entries].map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
 const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
@@ -721,7 +735,7 @@ q('#open').addEventListener('change',async event=>{
   if (!file) return;
   try {
     const candidate=openExchange(await file.text());
-    history=createHistory(candidate,historyCapacity); selection=null;
+    replaceModelHistory(candidate); selection=null;
     engine.clear(); kernel.restart();kernelSignature=null; checkpoint();update('Model opened'); viewport?.fit(); fitPending=true;
   } catch(error) { status.textContent='Open failed: '+error.message; }
   event.target.value='';
@@ -734,7 +748,7 @@ for (const sample of MODELLER_SAMPLES) {
   button.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">'+sample.icon+'</svg>';
   button.addEventListener('click',()=>{
     try {
-      history=createHistory(createDocument(sampleFeatures(sample.id),0),historyCapacity); selection=null;
+      replaceModelHistory(createDocument(sampleFeatures(sample.id),0)); selection=null;
       engine.clear(); kernel.restart();kernelSignature=null; checkpoint();update(sample.title+' loaded'); viewport?.fit(); fitPending=true;
     } catch(error) { status.textContent='Sample failed: '+error.message; }
   });
@@ -742,7 +756,7 @@ for (const sample of MODELLER_SAMPLES) {
 }
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
-q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
+q('#new-model').addEventListener('click',()=>{replaceModelHistory(createDocument([],0));selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
 if(restoredWrcCase&&screenStore.entries.has(restoredWrcCase)){

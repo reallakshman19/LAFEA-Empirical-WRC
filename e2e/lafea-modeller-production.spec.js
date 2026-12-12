@@ -5,14 +5,47 @@ async function sample(page){
   await page.getByRole('button',{name:'Sample: nozzle through a pipe wall'}).click();
   await expect(page.getByRole('button',{name:'Send to WRC 537: nozzle-wrc'})).toBeVisible();
 }
-test('linked parameters update live results and undo restores them',async({page})=>{
+test('geometry edit and undo require explicit WRC recalculation on View Result',async({page})=>{
   test.setTimeout(120000);await sample(page);
   const {result:wrc}=await returnWrcCase(page,'nozzle-wrc'),before=await wrc.getAttribute('data-stress');
-  await page.getByRole('tab',{name:'Model',exact:true}).click();
-  if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();await page.getByText('Engineering parameters',{exact:true}).click();
-  const input=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});await input.fill('40');await input.press('Tab');
-  await expect(wrc).toHaveAttribute('data-state','stale');await returnWrcCase(page,'nozzle-wrc');await expect(wrc).not.toHaveAttribute('data-stress',before);
-  await page.locator('#undo').click();await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',before,{timeout:60000});
+  const results=page.getByRole('tab',{name:'View Result',exact:true}),stale=page.getByRole('region',{name:'Out-of-date WRC results'});
+  const recalc=stale.getByRole('button',{name:'Recalculate in WRC: nozzle-wrc',exact:true});
+  expect(Number(before)).toBeCloseTo(17.702330,5);
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+  const oldCalculator=await sendWrcCase(page,'nozzle-wrc');
+  await page.bringToFront();
+  if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();
+  await page.getByText('Engineering parameters',{exact:true}).click();
+  const input=page.getByLabel(/nozzle-section.*Outer radius \(mm\)/);await input.fill('40');await input.press('Tab');
+  await expect(wrc).toHaveAttribute('data-state','stale');
+  await oldCalculator.getByRole('button',{name:/Send result to model/}).click();
+  await expect(oldCalculator.getByText('Model changed or geometry is unavailable.',{exact:false})).toBeVisible();
+  await oldCalculator.close();await page.bringToFront();
+  await results.click();
+  await expect(stale).toContainText(/calculated for revision \d+; model is now revision \d+/);
+  await expect(stale).not.toContainText('17.702');
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','0');
+  expect(page.context().pages()).toHaveLength(1);
+  const rerun=async()=>{
+    await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+    const opened=page.waitForEvent('popup');
+    await recalc.click();
+    const calculator=await opened;
+    await expect(calculator.locator('.wrc__gov strong')).toBeVisible();
+    await calculator.getByRole('button',{name:/Send result to model/}).click();
+    await expect(wrc).toHaveAttribute('data-state','calculated');
+    await expect(stale).toBeHidden();
+    await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+    await calculator.close();await page.bringToFront();
+  };
+  await rerun();await expect(wrc).not.toHaveAttribute('data-stress',before);
+  await page.locator('#undo').click();
+  await expect(stale).toBeVisible();await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','0');
+  await rerun();await expect(wrc).toHaveAttribute('data-stress',before);
+  await page.getByRole('button',{name:'Sample: nozzle through a pipe wall'}).click();
+  await results.click();
+  await expect(stale).toBeHidden();
+  await expect(page.getByText('No calculated results yet',{exact:true})).toBeVisible();
 });
 test('visibility is view-only and calculator transfer opens the existing case',async({page})=>{
   test.setTimeout(120000);await sample(page);
@@ -98,9 +131,9 @@ test('CSV and compare retain current status through model edit, undo and reopen'
  expect(await exportCsv()).toContain('"calculated"');await page.getByRole('tab',{name:'Model',exact:true}).click();
  if(!await page.locator('#feature-utilities').evaluate(node=>node.open))await page.locator('#feature-utilities > summary').click();await page.getByText('Engineering parameters',{exact:true}).click();const radius=page.getByLabel('nozzle-section · Outer radius (mm)',{exact:true});
  await radius.fill('40');await radius.press('Tab');await expect(wrc).toHaveAttribute('data-state','stale');
- expect(await exportCsv()).not.toContain('"calculated"');await returnWrcCase(page,'nozzle-wrc');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
+ const staleCsv=await exportCsv();expect(staleCsv).not.toContain('"calculated"');expect(staleCsv).toMatch(/"stale","","","","Recalculate in WRC/);await returnWrcCase(page,'nozzle-wrc');await expect(wrc).not.toHaveAttribute('data-stress',String(before));
  await page.getByRole('tab',{name:'Model',exact:true}).click();
  await compare.setInputFiles(original);await expect(page.getByText(/changed \([1-9][0-9]*\):/)).toBeVisible();
  const changed=await exportCsv();expect(changed).toContain('"calculated"');expect(changed).not.toBe(await (async()=>{await page.locator('#undo').click();await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',String(before));return exportCsv();})());
- await page.getByLabel('Open model').setInputFiles(original);await expect(wrc).not.toHaveAttribute('data-state','calculated');await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',String(before));await page.getByRole('tab',{name:'Model',exact:true}).click();await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
+ await page.getByLabel('Open model').setInputFiles(original);await expect(page.locator('#model-status')).toContainText('Model opened');await expect(wrc).toHaveCount(0);await returnWrcCase(page,'nozzle-wrc');await expect(wrc).toHaveAttribute('data-stress',String(before));await page.getByRole('tab',{name:'Model',exact:true}).click();await compare.setInputFiles(original);await expect(page.getByText('changed (0):',{exact:false})).toBeVisible();
 });

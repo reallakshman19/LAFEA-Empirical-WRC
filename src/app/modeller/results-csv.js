@@ -8,6 +8,7 @@ export function resultsCsv(model,store){
   if(plan&&(plan.id!==screen.id||plan.load!==screen.inputs[0])){rows.push(unavailable('Plan identity differs from current screen'));continue;}
   if(plan&&plan.state!=='ready'){rows.push(unavailable(plan.reason??'Screen unavailable'));continue;}
   if(failure){rows.push(unavailable(failure));continue;}
+  if(store.stale?.has(screen.id)){rows.push([model.revision,screen.id,screen.inputs[0],'stale','','','','Recalculate in WRC; previous result was for revision '+store.stale.get(screen.id)]);continue;}
   if(!entry){rows.push([model.revision,screen.id,screen.inputs[0],plan?'pending':'unavailable','','','',plan?'Calculation pending':'No current screen plan']);continue;}
   if(entry.plan?.id!==screen.id||entry.plan?.load!==screen.inputs[0]||(plan&&entry.plan!==plan)){rows.push(unavailable('Calculation identity differs from current plan'));continue;}
   const result=entry.result;
