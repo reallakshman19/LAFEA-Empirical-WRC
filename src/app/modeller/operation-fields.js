@@ -37,7 +37,7 @@ export const fields=Object.freeze({
   'weld-interface':[['intent','Attachment intent',['external','penetrating']],['weldType','Weld type',['fillet','groove']],['size','Weld size (mm)'],['tolerance','Geometry tolerance (mm)']],
   'support-intent':[['x','Global X translation',['free','fixed']],['y','Global Y translation',['free','fixed']],['z','Global Z translation',['free','fixed']]],
   'pressure-intent':[['pressure','Internal pressure (MPa)'],['thrustBasis','Pressure thrust basis',['included','excluded','not-applicable']]],
-  'material-definition':[['grade','Material grade','text'],['source','Property source / temperature basis','text'],['elasticModulus','Elastic modulus (MPa)'],['poissonRatio','Poisson ratio'],['density','Density (kg/m³)']],
+  'material-definition':[['grade','Material grade','text'],['source','Property source / temperature basis','text'],['elasticModulus','Elastic modulus (MPa)'],['poissonRatio','Poisson ratio'],['density','Density (kg/m³, optional)',null,true]],
   'material-assignment':[['thickness','Engineering thickness (mm)']],
   'engineering-assignment':[['material','Material identifier (explicit)','text'],['thickness','Engineering thickness (mm)']],
   'engineering-region':[['family','Native host family',['pipe','elbow','sphere','cone','ellipsoid','torisphere']],['role','Physical region',['inner','outer','start','end']],['tolerance','Region tolerance (mm)']],

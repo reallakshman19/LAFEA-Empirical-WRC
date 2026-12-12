@@ -33,6 +33,8 @@ import {mountCurvedProfileEditor} from './curved-profile-editor.js';
 import {featureIndex,filterFeatures,featureConnections,featurePage,branchRemoval} from './feature-navigation.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
+import {mountMaterialCopies,mountMaterialsTool} from './material-copy-ui.js';
+import {materialDefinition} from './material-reference.js';
 import {engineeringSnapshot} from './engineering-ownership.js';
 import {mountMeshPreparation} from './mesh-preparation-ui.js';
 import {mountMeshHandoff} from './mesh-handoff-ui.js';
@@ -268,6 +270,7 @@ function bindElbowClock(){
   hostRef.addEventListener('change',sync);
   sync();
 }
+let draftMaterialCopies={};
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
   for (const [key,label,choices,optional] of fields[opBox.value] ?? []) {
@@ -283,11 +286,15 @@ function rebuildFields(feature) {
     input.name = 'ref'+index; input.required = true;
     input.add(new Option('Select feature',''));
     for (const candidate of history.current().features) {
-      if (candidate.id!==selection && allowed.includes(candidate.op)) input.add(new Option(candidate.id,candidate.id));
+      if (candidate.id!==selection && allowed.includes(candidate.op)) {
+        const m=opBox.value==='material-assignment'&&index===1?currentAnalytic.get(candidate.id):null;
+        input.add(new Option(m?.kind==='material-definition'?m.grade+' ('+candidate.id+')':candidate.id,candidate.id));
+      }
     }
     if (feature) input.value = feature.inputs[index];
     field(label,input);
   }
+  draftMaterialCopies=mountMaterialCopies(form,fieldsBox,feature,opBox.value,history.current(),currentAnalytic);
   if(opBox.value==='place-on-surface')bindElbowClock();
   if(['polygon-extrude','polygon-revolve','dimensioned-extrude'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
   if(opBox.value==='curved-profile-extrude')mountCurvedProfileEditor(fieldsBox,form.elements.namedItem('segments'));
@@ -535,6 +542,7 @@ function update(message = '') {
   const exchange=exchangeReport(documentModel);
   if(exchange.sourceRecords.length||exchange.warnings.length){const row=document.createElement('p');row.textContent='External source: '+exchange.sourceRecords.length+' provenance records; '+exchange.nozzles.length+' linked imported nozzles. Identity preserved, not proof of unchanged source dimensions.';summary.append(row);for(const warning of exchange.warnings){const note=document.createElement('p');note.textContent=warning;summary.append(note);}}
   const ownership=engineeringSnapshot(documentModel,currentAnalytic);
+  materialsTool.refresh(ownership.materials??[]);
   for(const a of ownership.assignments){const row=document.createElement('p');row.dataset.engineeringAssignment=a.id;row.textContent=a.target+': '+a.material+' · '+a.thicknessMm+' mm (assigned intent; analysis inputs unchanged)';summary.append(row);}
   for(const warning of ownership.warnings){const row=document.createElement('p');row.textContent=warning;summary.append(row);}
   for (const [id,value] of result.values) {
@@ -570,6 +578,7 @@ function update(message = '') {
   if(changedGeometry)requestKernel();
 }
 const designerTools=q('#feature-utilities');
+const materialsTool=mountMaterialsTool(q('#wrc-send-cases').parentElement.parentElement,{define:()=>{select(null,null,true);opBox.value='material-definition';rebuildFields(null);idBox.focus();},open:id=>select(id,null,true)});
 const selectionViewNote=document.createElement('p');selectionViewNote.id='selection-view-note';q('#selection-inspector').after(selectionViewNote);
 const propToggle=q('#properties-toggle'),propBody=q('#properties-body');
 propToggle.onclick=()=>{propBody.hidden=!propBody.hidden;propToggle.setAttribute('aria-expanded',String(!propBody.hidden));propToggle.textContent=propBody.hidden?'Show properties':'Collapse properties';q('.model-layout').classList.toggle('properties-collapsed',propBody.hidden);};
@@ -639,7 +648,8 @@ const draftEngine=createEvaluator(operations);
 function formFeature(){
   const params=Object.fromEntries(fields[opBox.value].map(([key,,choices,optional])=>{const value=form.elements.namedItem(key).value;return [key,choices||optional&&value===''?value:Number(value)];}));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
-  const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);return {id:idBox.value.trim(),op:opBox.value,params:{...(prior&&JSON.stringify(prior.inputs)===JSON.stringify(inputs)?prior.params:{}),...params},inputs};
+  const prior=history.current().features.find(f=>f.id===idBox.value.trim()&&f.op===opBox.value);
+  return {id:idBox.value.trim(),op:opBox.value,params:{...(prior&&JSON.stringify(prior.inputs)===JSON.stringify(inputs)?prior.params:{}),...params,...(Object.keys(draftMaterialCopies).length?{materialCopies:draftMaterialCopies}:{})},inputs};
 }
 function previewPropertyEdit(){
   const note=q('#draft-note');viewport?.showDraft([],displaySegments);note.textContent='';
@@ -673,7 +683,9 @@ form.addEventListener('submit',event=>{
     const id = idBox.value.trim();
     if (!selection && history.current().features.some(f=>f.id===id)) throw new Error('Feature name already exists');
     if (!Object.hasOwn(fields,opBox.value)) throw new Error('Select a supported operation to edit this feature');
-    history.apply(linkedFeatureChanges(history.current(),formFeature()));
+    const feature=formFeature();
+    if(feature.op==='material-definition')materialDefinition(feature.params,feature.inputs);
+    history.apply(linkedFeatureChanges(history.current(),feature));
     selection = id;
     checkpoint();update('Feature saved');
   });
