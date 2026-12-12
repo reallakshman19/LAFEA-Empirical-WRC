@@ -500,6 +500,13 @@ export function mountWrcCalculator(host) {
     return [...new Set(texts)].join(' ');
   }
 
+  let linkedModeller = null;
+  const transferBasis = () => JSON.stringify({...vessel,active:0});
+  function linkModeller(id) {
+    linkedModeller={id,basis:transferBasis()};
+    render();
+  }
+
   function render() {
     const savedFocus = caseFocus();
     check = checkVessel(sync()); // every attachment, each on its own
@@ -580,6 +587,22 @@ export function mountWrcCalculator(host) {
           <strong>${S(gov.stressIntensity, 2)} <small>${U().stress}</small></strong>
           <span>at point <b>${gov.location}</b>${result.padded ? `, ${escapeHtml(gov.label.toLowerCase())}` : ''}. This is the maximum over the 8 WRC points${result.padded ? ' at each location' : ''} only.</span></div>
         ${result.locations.filter((l) => l.result.factorSpread).map((l) => spreadHtml(l, result.padded, U())).join('')}`;
+      if(linkedModeller && modellerSource){
+        const link=linkedModeller, button=document.createElement('button'), notice=document.createElement('span');
+        button.type='button';button.textContent='↩ Send result to model';notice.setAttribute('role','status');
+        button.disabled=link.basis!==transferBasis();
+        if(button.disabled)notice.textContent=' Calculator inputs changed. Restore the transferred inputs or resend from the model.';
+        button.onclick=()=>{
+          if(link!==linkedModeller||link.basis!==transferBasis())return;
+          const channel=new BroadcastChannel('lafea-wrc-return:'+link.id);
+          button.disabled=true;
+          const finish=message=>{clearTimeout(timeout);channel.close();notice.textContent=' '+message;button.disabled=false;};
+          const timeout=setTimeout(()=>finish('Original model tab did not respond. Keep it open and retry.'),3500);
+          channel.onmessage=({data})=>{if(data?.kind==='receipt')finish(data.message);};
+          channel.postMessage({kind:'wrc-result',source:modellerSource,result});
+        };
+        $('[data-slot="status"]').append(button,notice);
+      }
       $('[data-slot="table"]').innerHTML = result.locations.map((l) => {
         const r = l.result;
         const isGovLocation = l.id === gov.locationId;
@@ -1504,6 +1527,7 @@ export function mountWrcCalculator(host) {
       : null),
     setCase,
     setVessel,
+    linkModeller,
     destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc'); },
   };
 }

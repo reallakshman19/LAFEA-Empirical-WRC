@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { calculateWrcAttachment, DEFAULT_CASE, EXAMPLE_CASES } from '../src/app/wrc/wrc-calc.js';
 import { caseFor, checkVessel, EXAMPLE_VESSELS, normalizeVessel } from '../src/app/wrc/vessel-model.js';
@@ -53,13 +53,13 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
  await fill({Kn:1,Kb:1});await choose({pressureMethod:'THIN',coordinate:'LINEAR_GAMMA'});
  await press(d,'Continue');await expect(d.getByRole('heading',{name:'Review & create'})).toBeVisible();
  await press(d,'Back');await expect(d.locator('[name=Fx]')).toHaveValue(String(loads.Vl));await press(d,'Continue');
- await press(d,'Create model and calculate');
+ await press(d,'Create model and WRC inputs');
  await expect(d).not.toBeVisible();
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
  const result=page.locator('[data-wrc-screen="'+name+'-wrc"]');
- await expect(result).toHaveAttribute('data-state','calculated');await expect(result).toHaveAttribute('data-geometry','built');
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- await expect(result.getByRole('heading',{name:'WRC screening result'})).toBeVisible();
+ await expect(result).toHaveCount(0);
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+
  await saveAuthoredModel(page,name);
  const saved=page.waitForEvent('download');await page.getByRole('button',{name:'Export WRC case: '+name+'-wrc'}).click();
  const exported=JSON.parse(await readFile(await (await saved).path(),'utf8'));
@@ -73,10 +73,11 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
  let independent=null;
  if(name==='gamma5-hand'){independent=Math.max(...after.map((r,i)=>Math.abs(r.stressIntensity-gamma5.expected.stressIntensity[i])));expect(independent).toBeLessThan(1e-9);}
  if(name==='caesar-gamma48'){independent=Math.max(...after.map((r,i)=>100*Math.abs(r.stressIntensity*1000-caux[i])/caux[i]));expect(independent).toBeLessThan(3);}
- const opened=context.waitForEvent('page');await page.getByRole('button',{name:'Open in WRC calculator: '+name+'-wrc'}).click();
+ const opened=context.waitForEvent('page');await page.getByRole('button',{name:'Send to WRC 537: '+name+'-wrc'}).click();
  const calculator=await opened;await expect(calculator.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  await expect(calculator.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
- expect(Math.abs(Number(await result.getAttribute('data-stress'))-direct.governing.stressIntensity)).toBeLessThan(1e-10);
+ await calculator.getByRole('button',{name:/Send result to model/}).click();
+ await expect(result).toHaveAttribute('data-stress',String(direct.governing.stressIntensity));
  console.log(JSON.stringify({name,points:after.length,maxDelta,independent,governing:direct.governing.stressIntensity,point:direct.governing.location,modelOnly:{wall:g.wall,projection:g.projection,overlap:g.overlap}}));
 });
 test('guided geometry-only path creates no invented loads or stress result',async({page})=>{
@@ -120,12 +121,12 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
  await choose({thrustBasis:source.designPressure>0?'excluded':'not-applicable',forceUnit:source.forceUnit,momentUnit:source.momentUnit});
  await d.getByText('WRC method settings and optional allowables',{exact:true}).click();
  await fill({Kn:source.Kn??1,Kb:source.Kb??1});await choose({pressureMethod:'THIN',coordinate:'LINEAR_GAMMA'});
- await press(d,'Continue');await press(d,'Create model and calculate');
+ await press(d,'Continue');await press(d,'Create model and WRC inputs');
  await expect(d).not.toBeVisible();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
  const row=page.locator('[data-wrc-screen="'+name+'-wrc"]');
- await expect(row).toHaveAttribute('data-state','calculated');await expect(row).toHaveAttribute('data-geometry','built');
+ await expect(row).toHaveCount(0);
  await saveAuthoredModel(page,name);
- await page.getByRole('tab',{name:'Results',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
  const w=page.waitForEvent('download');await page.getByRole('button',{name:'Export WRC case: '+name+'-wrc'}).click();
  const data=JSON.parse(await readFile(await (await w).path(),'utf8'));
  for(const key of ['attachmentType','attachmentOutsideDiameter','attachmentLength','attachmentWidth','padOutsideDiameter','padThickness']){
@@ -137,11 +138,42 @@ for(const item of secondary)test('guided fresh modeller benchmark: '+item.name,a
  const expected=direct.locations.flatMap(r=>r.result.rows), got=actual.locations.flatMap(r=>r.result.rows);
  const delta=Math.max(...got.flatMap((r,i)=>['circumferential','longitudinal','shear','stressIntensity'].map(k=>Math.abs(r[k]-expected[i][k]))));
  expect(delta).toBeLessThan(1e-10);
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- const next=context.waitForEvent('page');await page.getByRole('button',{name:'Open in WRC calculator: '+name+'-wrc'}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+ const next=context.waitForEvent('page');await page.getByRole('button',{name:'Send to WRC 537: '+name+'-wrc'}).click();
  const target=await next;await expect(target.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
  await expect(target.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  await expect(target.locator('.wrc__points tbody tr')).toHaveCount(expected.length);
+ if(name==='reinforced-36in'){
+   const dir=process.env.WRC_BASELINE;
+   const frozen=dir?JSON.parse(await readFile(join(dir,name+'.json'),'utf8')):{input:source,result:direct};
+   expect(frozen.input).toEqual(source);
+   expect(actual.locations.flatMap(x=>x.result.rows)).toEqual(frozen.result.locations.flatMap(x=>x.result.rows));
+   const returnButton=target.getByRole('button',{name:/Send result to model/});
+   await expect(returnButton).toBeEnabled();
+   await returnButton.click();
+   await expect(page.getByRole('tab',{name:'View Result'})).toHaveAttribute('aria-selected','true');
+   await expect(row).toHaveAttribute('data-stress',String(frozen.result.governing.stressIntensity));
+   await expect(row.locator('[data-wrc-location="PAD_EDGE"]')).toBeVisible();
+   await expect(row.locator('tr.is-gov td').first()).toHaveText('Cu');
+   const actualShown=await row.locator('tbody tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
+   expect(actualShown).toEqual(frozen.result.locations.flatMap(x=>x.result.rows.map(r=>[r.location,...['circumferential','longitudinal','shear','stressIntensity'].map(k=>r[k].toFixed(3))])));
+   await expect(page.locator('#canvas')).toHaveAttribute('data-highlighted-body','reinforced-36in-reinforcement');
+   if(process.env.GUIDED_WRC_MODELS){
+     await writeFile(join(process.env.GUIDED_WRC_MODELS,'reinforced-36in-roundtrip.json'),JSON.stringify({input:data.case,result:actual,returnedRows:actualShown},null,2));
+     await page.screenshot({path:join(process.env.GUIDED_WRC_MODELS,'reinforced-36in-result.png')});
+   }
+   await page.getByRole('tab',{name:'Model',exact:true}).click();
+   await page.locator('#drawing-inputs-toggle').click();
+   const hostLength=page.getByRole('spinbutton',{name:'Cylinder length (mm)',exact:true});
+   await hostLength.fill('12100');
+   await hostLength.press('Tab');
+   await expect(hostLength).toHaveValue('12100');
+   await page.getByRole('tab',{name:'View Result'}).click();
+   await expect(row).toHaveAttribute('data-state','stale');
+   await returnButton.click();
+   await expect(target.getByText('Model changed or geometry is unavailable.',{exact:false})).toBeVisible();
+   await expect(page.locator('[data-wrc-screen][data-state="calculated"]')).toHaveCount(0);
+ }
  console.log(JSON.stringify({name,points:got.length,delta,governing:actual.governing.stressIntensity,point:actual.governing.location,fixtureOnly:{hostLengthWasMissing:source.cylinderLength==='',length,station,projection,overlap,wall}}));
 });
 
@@ -170,12 +202,12 @@ for(const item of curved)test('guided fresh modeller benchmark: '+item.name,asyn
  await choose({thrustBasis:'not-applicable',forceUnit:source.forceUnit,momentUnit:source.momentUnit});
  await d.getByText('WRC method settings and optional allowables',{exact:true}).click();
  await fill({Kn:1,Kb:1});await choose({pressureMethod:'THIN',coordinate:'LINEAR_GAMMA'});
- await press(d,'Continue');await press(d,'Create model and calculate');
+ await press(d,'Continue');await press(d,'Create model and WRC inputs');
  await expect(d).not.toBeVisible();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
  const row=page.locator('[data-wrc-screen="'+name+'-wrc"]');
- await expect(row).toHaveAttribute('data-state','calculated');await expect(row).toHaveAttribute('data-geometry','built');
+ await expect(row).toHaveCount(0);
  await saveAuthoredModel(page,name);
- await page.getByRole('tab',{name:'Results',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
  const w=page.waitForEvent('download');await page.getByRole('button',{name:'Export WRC case: '+name+'-wrc'}).click();
  const data=JSON.parse(await readFile(await (await w).path(),'utf8'));
  for(const key of ['shellType','shellThickness','headInsideRadius','attachmentType','attachmentOutsideDiameter','attachmentThickness']){
@@ -189,8 +221,8 @@ for(const item of curved)test('guided fresh modeller benchmark: '+item.name,asyn
  const expected=direct.locations.flatMap(r=>r.result.rows),got=actual.locations.flatMap(r=>r.result.rows);
  const delta=Math.max(...got.flatMap((r,i)=>['radial','tangential','shear','stressIntensity'].map(k=>Math.abs(r[k]-expected[i][k]))));
  expect(delta).toBeLessThan(1e-10);
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- const next=context.waitForEvent('page');await page.getByRole('button',{name:'Open in WRC calculator: '+name+'-wrc'}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+ const next=context.waitForEvent('page');await page.getByRole('button',{name:'Send to WRC 537: '+name+'-wrc'}).click();
  const target=await next;await expect(target.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
  await expect(target.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  console.log(JSON.stringify({name,points:got.length,delta,governing:actual.governing.stressIntensity,point:actual.governing.location,geometryOnlyInputs:geometry}));
@@ -220,19 +252,18 @@ test('guided fresh modeller benchmark: vessel with two nozzles and a lug on the 
    await choose({thrustBasis:'not-applicable',forceUnit:s.forceUnit,momentUnit:s.momentUnit});
    await d.getByText('WRC method settings and optional allowables',{exact:true}).click();
    await fill({Kn:1,Kb:1});await choose({pressureMethod:'THIN',coordinate:'LINEAR_GAMMA'});
-   await press(d,'Continue');await press(d,'Create model and calculate');
+   await press(d,'Continue');await press(d,'Create model and WRC inputs');
    await expect(d).not.toBeVisible();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
-   await expect(page.locator('[data-wrc-screen]')).toHaveCount(i+1);
+   await expect(page.getByRole('button',{name:/Send to WRC 537:/})).toHaveCount(i+1);
  }
  await expect(page.locator('[data-feature="pipe"]')).toHaveCount(1);
  for(const n of ['N1','N2','L1']){
    const row=page.locator('[data-wrc-screen="'+n+'-wrc"]');
-   await expect(row).toHaveAttribute('data-state','calculated');
-   await expect(row).toHaveAttribute('data-geometry','built');
+   await expect(row).toHaveCount(0);
  }
  await saveAuthoredModel(page,'two-nozzles-and-lug');
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- const next=context.waitForEvent('page');await page.getByRole('button',{name:'Open vessel in WRC calculator',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+ const next=context.waitForEvent('page');await page.getByRole('button',{name:'Send vessel to WRC 537',exact:true}).click();
  const target=await next;
  await expect(target.locator('.wrc__vessel tbody tr')).toHaveCount(3);
  const w=target.waitForEvent('download');await target.locator('[data-act="save"]').click();

@@ -173,7 +173,7 @@ export function mountGuidedModel(host,{create,hasModel,getPipe,append}){
     [geometry,conditions,review][step]();
     if(step)actions.append(button('Back',()=>{readStep();step=step===2&&geometryOnly?0:step-1;render();}));
     actions.append(button('Cancel',()=>dialog.close()));
-    const next=button(step===2?(geometryOnly?'Create geometry':'Create model and calculate'):'Continue',()=>{
+    const next=button(step===2?(geometryOnly?'Create geometry':'Create model and WRC inputs'):'Continue',()=>{
       try{
         readStep(true);
         if(step<2){step=step===0&&geometryOnly?2:step+1;render();return;}

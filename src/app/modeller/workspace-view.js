@@ -30,7 +30,6 @@ export function mountWorkspace(root,{fit3d,onWorkflow=()=>{}}){
    const target=workflowTabs[next];selectWorkflow(target.dataset.workflow);target.focus();
   });
  }
- q('#analysis-wrc-results').onclick=()=>selectWorkflow('results');
  drawer.addEventListener('toggle',()=>{
   if(drawer.open!==(activeWorkflow==='results'))selectWorkflow(drawer.open?'results':lastWork);
  });
@@ -73,5 +72,5 @@ export function mountWorkspace(root,{fit3d,onWorkflow=()=>{}}){
   if(k==='three'||k==='split')fit3d();
   if(k!=='three'){state[k]=1;setZoom();pane.scrollTo(0,0);persist();}
  };
- return {setLayout};
+ return {setLayout,selectWorkflow};
 }

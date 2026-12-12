@@ -323,73 +323,100 @@ function markWrcGeometry(){
     if(bad.length){const note=document.createElement('strong');note.className='geometry-note';note.textContent=geometryFailedNote(bad);row.prepend(note);}
   }
 }
+let returnedWrc=new Map(), activeReturnChannel=null;
+const sendCases=q('#wrc-send-cases');
+function openWrc(packet,source,plans){
+  const id=globalThis.crypto.randomUUID();
+  const channel=new BroadcastChannel('lafea-wrc-return:'+id);
+  try{
+    const url=leaveModellerCase(localStorage,id,packet),tab=window.open(url,'_blank');
+    if(!tab)throw Error('Allow pop-ups or use Export case JSON.');
+    tab.opener=null;
+    activeReturnChannel?.close();activeReturnChannel=channel;
+    channel.onmessage=({data})=>{
+      if(data?.kind!=='wrc-result')return;
+      const plan=plans.find(p=>p.id===data.source?.screenId&&p.load===data.source?.loadId);
+      const reply=message=>channel.postMessage({kind:'receipt',message});
+      if(!plan||data.source.sourceRevision!==source.revision||!data.result?.ok||!Number.isFinite(data.result.governing?.stressIntensity))return reply('Could not match the returned result to its model case.');
+      if(history.current()!==source||failedUpstream(source.features,plan.id,failedGeometry).length)return reply('Model changed or geometry is unavailable. Resend from the model before using this result.');
+      returnedWrc.set(plan.id,{source,result:data.result});
+      const link=assemblyLinks(source.features).find(item=>item.trim.id===plan.attachment);
+      const padEdge=data.result.governing.locationId==='PAD_EDGE';
+      select((padEdge?link?.pad?.id:null)??plan.attachment,null,false);
+      renderWrcScreens([...screenStore.plans.values()]);
+      workspace.selectWorkflow('results');
+      window.focus();
+      reply('Result sent. Switch to the 3D Model tab to view it.');
+    };
+  }catch(error){channel.close();try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}
+}
 function renderWrcScreens(screens){
   const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
+  sendCases.replaceChildren();
+  for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
+  if(!screens.length){sendCases.textContent='Create a supported attachment and enter its loads to send a case.';return;}
   const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
   if(group.length>1&&group.length===screens.length){
-    const openVessel=document.createElement('button');openVessel.type='button';openVessel.textContent='Open vessel in WRC calculator';
-    summary.append(openVessel);
-    openVessel.onclick=()=>{let id;try{
-      if(epoch!==screenEpoch||history.current()!==source)return;
-      if(group.some(p=>!screenStore.entries.get(p.id)?.result.ok||failedUpstream(source.features,p.id,failedGeometry).length))
-        throw Error('Review the individual calculation or geometry issue before opening the vessel.');
-      const packet=modellerWrcVessel(group,source.revision);
-      id=globalThis.crypto.randomUUID();const url=leaveModellerCase(localStorage,id,packet),tab=window.open(url,'_blank');
-      if(!tab)throw Error('Allow pop-ups to open the vessel.');
-      tab.opener=null;
-    }catch(error){if(id)try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}};
+    const button=document.createElement('button');button.type='button';button.textContent='Send vessel to WRC 537';
+    button.onclick=()=>{try{
+      if(history.current()!==source)return;
+      if(group.some(p=>failedUpstream(source.features,p.id,failedGeometry).length))throw Error('Resolve failed geometry before sending this vessel.');
+      openWrc(modellerWrcVessel(group,source.revision),source,group);
+    }catch(error){status.textContent=error.message;}};
+    sendCases.append(button);
   }
+  let count=0;
   for(const plan of screens){
-    const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
-    row.dataset.state=plan.state;
-    summary.append(row);
-    if(plan.state!=='ready'){row.textContent=plan.id+': '+plan.reason;continue;}
-    const headlineBody=document.createElement('div'),caseActions=document.createElement('div');caseActions.className='wrc-case-actions';
-    row.append(headlineBody,caseActions);
+    const actions=document.createElement('div');actions.className='wrc-case-actions';
+    const label=document.createElement('strong');label.textContent=plan.id;actions.append(label);sendCases.append(actions);
+    if(plan.state!=='ready'){const note=document.createElement('p');note.textContent=plan.reason;actions.append(note);continue;}
+    const packet=()=>modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA);
     const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export case JSON';
     exportCase.setAttribute('aria-label','Export WRC case: '+plan.id);
-    exportCase.onclick=async()=>{
-      try{const {CASE_SCHEMA}=await import('../wrc/vessel-model.js');if(epoch!==screenEpoch||!exportCase.isConnected)return;
-        const packet=modellerWrcCase({...plan,sourceRevision:history.current().revision},CASE_SCHEMA),url=URL.createObjectURL(new Blob([JSON.stringify(packet)],{type:'application/json'}));
+    exportCase.onclick=()=>{
+      try{const url=URL.createObjectURL(new Blob([JSON.stringify(packet())],{type:'application/json'}));
         const a=document.createElement('a');a.href=url;a.download=plan.id+'-wrc-case.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }catch(error){status.textContent=plan.id+': case export: '+error.message;}
     };
-    const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Open in WRC calculator';
-    openCase.setAttribute('aria-label','Open in WRC calculator: '+plan.id);caseActions.append(openCase,exportCase);
-    openCase.onclick=()=>{let id;try{if(epoch!==screenEpoch)return;id=globalThis.crypto.randomUUID();const url=leaveModellerCase(localStorage,id,modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA));const tab=window.open(url,'_blank');if(!tab){cancelModellerCase(localStorage,id);throw Error('Allow pop-ups or use Export WRC case');}tab.opener=null;}catch(error){if(id)try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}};
-    row.dataset.state='pending';headlineBody.textContent='Calculating '+plan.id+'...';
-    import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
-      if(epoch!==screenEpoch||!row.isConnected)return;
-      const result=calculateWrcAttachment(plan.input),reference=wrcFeReference(plan.input);
-      if(screenStore.source===source&&history.current()===source)screenStore.entries.set(plan.id,{plan,result});
-      row.dataset.state=result.ok?'calculated':'unavailable';
-      row.dataset.feMode=reference.feMode;
-      if(result.ok)row.dataset.stress=String(result.governing.stressIntensity);
-      const headline=document.createElement('h4');
-      const lead=document.createElement('p');
-      headline.textContent=result.ok?'WRC screening result':'WRC result unavailable';
-      lead.textContent=result.ok?'Governing stress: '+result.governing.stressIntensity.toFixed(3)+' MPa at '+result.governing.location+'.':result.reasons.map(r=>r.text).join('; ');
-      headlineBody.replaceChildren(headline,lead);
-      if(result.ok&&plan.input.designPressure>0&&plan.thrustBasis==='excluded'){
-        const warning=document.createElement('p');warning.textContent='Entered loads exclude pressure thrust. No thrust was added.';headlineBody.append(warning);
+    const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Send to WRC 537';
+    openCase.setAttribute('aria-label','Send to WRC 537: '+plan.id);actions.append(openCase,exportCase);
+    openCase.onclick=()=>{
+      if(epoch!==screenEpoch||history.current()!==source)return;
+      if(failedUpstream(source.features,plan.id,failedGeometry).length){status.textContent='Resolve failed geometry before sending this case.';return;}
+      try{openWrc(packet(),source,[plan]);}catch(error){status.textContent=error.message;}
+    };
+    const prior=returnedWrc.get(plan.id);
+    if(!prior)continue;
+    const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
+    summary.prepend(row);
+    if(prior.source!==source){row.dataset.state='stale';row.textContent=plan.id+': Result out of date. Send the current model to WRC 537 again.';continue;}
+    count++;
+    const result=prior.result;
+    screenStore.entries.set(plan.id,{plan,result});row.dataset.state='calculated';
+    row.dataset.stress=String(result.governing.stressIntensity);
+    const headline=document.createElement('h4'),lead=document.createElement('p');
+    headline.textContent='WRC 537 result';lead.textContent='Governing stress intensity: '+result.governing.stressIntensity.toFixed(3)+' MPa at '+result.governing.location+' · '+result.governing.label;
+    row.append(headline,lead);
+    const link=assemblyLinks(source.features).find(item=>item.trim.id===plan.attachment);
+    for(const loc of result.locations){
+      const section=document.createElement('details'),title=document.createElement('summary'),table=document.createElement('table'),cols=['Point','Circ./radial','Long./tangential','Shear','Stress intensity (MPa)'];
+      title.textContent=loc.label+' · '+loc.result.rows.length+' points';title.dataset.wrcLocation=loc.id;section.append(title);section.open=result.governing.locationId===loc.id;
+      const view=document.createElement('button');view.type='button';view.textContent=loc.id==='PAD_EDGE'?'Highlight reinforcing pad':'Highlight attachment';
+      view.onclick=()=>{select((loc.id==='PAD_EDGE'?link?.pad?.id:null)??plan.attachment,null,false);};
+      section.append(view);
+      const headers=table.createTHead().insertRow();
+      for(const col of cols){const cell=document.createElement('th');cell.scope='col';cell.textContent=col;headers.append(cell);}
+      const body=table.createTBody();
+      for(const item of loc.result.rows){
+        const tr=body.insertRow();if(loc.id===result.governing.locationId&&item.location===result.governing.location)tr.className='is-gov';
+        for(const value of [item.location,item.circumferential??item.radial,item.longitudinal??item.tangential,item.shear,item.stressIntensity])tr.insertCell().textContent=typeof value==='number'?value.toFixed(3):value??'';
       }
-      const checks=result.locations?.map(location=>location.result.codeCheck).filter(Boolean)??[];
-      if(result.ok&&checks.length){
-        const check=document.createElement('p');check.textContent='Allowables screen '+(checks.every(item=>item.pass)?'PASS':'FAIL')+' (not a full code assessment).';headlineBody.append(check);
-      }
-      if(result.ok){
-        const trace=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p');
-        title.textContent='Calculation basis and limitations';
-        body.textContent=plan.id+' · '+result.tier+' · FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
-        trace.append(title,body);headlineBody.append(trace);
-      }
-      markWrcGeometry();refreshScreenDrawing(epoch);
-    }).catch(error=>{
-      if(epoch!==screenEpoch||!row.isConnected)return;
-      if(screenStore.source===source&&history.current()===source){screenStore.entries.delete(plan.id);screenStore.failures.set(plan.id,error.message);}
-      row.dataset.state='unavailable';headlineBody.textContent=plan.id+': WRC calculation unavailable: '+error.message;refreshScreenDrawing(epoch);
-    });
+      section.append(table);row.append(section);
+    }
+    const limits=document.createElement('p');limits.textContent=[plan.warning,...(result.warnings??[])].join(' ');row.append(limits);
   }
+  if(!count){const hint=document.createElement('p');hint.className='wrc-return-hint';hint.textContent='No current WRC result. In Model, send the case to WRC 537, then use Send result to model in the calculator.';summary.prepend(hint);}
+  markWrcGeometry();refreshScreenDrawing(epoch);
 }
 let guidedModel;
 let assemblyEditor,navigationIndex=featureIndex([]);
@@ -470,7 +497,7 @@ function update(message = '') {
   }
   const details=document.createElement('details'),detailTitle=document.createElement('summary');detailTitle.textContent='Calculation details, model volumes and load transfers';details.append(detailTitle,...summary.childNodes);
   const screens=wrcScreenPlan(documentModel,currentAnalytic);
-  if(!screens.length){const hint=document.createElement('p');hint.textContent=documentModel.features.length?'No WRC case in this model. Add a supported geometry and its loads to calculate.':'Start a guided model to enter geometry first.';summary.append(hint);}
+  if(!screens.length){const hint=document.createElement('p');hint.textContent=documentModel.features.length?'No WRC case in this model. Add a supported geometry and its loads to send to WRC 537.':'Start a guided model to enter geometry first.';summary.append(hint);}
   renderWrcScreens(screens);
   if(details.childNodes.length>1)summary.append(details);
   const analysisRuns=q('#analysis-run-controls');analysisRuns.replaceChildren();
