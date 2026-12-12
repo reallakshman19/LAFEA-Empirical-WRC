@@ -11,7 +11,9 @@ import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {CASE_SCHEMA} from '../wrc/vessel-model.js';
 import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.js';
-import {mountParameters} from './parameter-manager.js';
+import {mountParameters,parameterRows} from './parameter-manager.js';
+import {reportWrcRows} from './model-report.js';
+import {mountModelReport} from './model-report-ui.js';
 import {mountEngineeringTemplate} from './engineering-template.js';
 import {mountGuidedModel} from './guided-model.js';
 import {mountModelComparison} from './model-comparison.js';
@@ -601,6 +603,32 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
     selection=null;checkpoint();update('Attachment added to the existing main pipe');
   }});
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
+mountModelReport(root,{
+  getModel:()=>history.current(),
+  collect:source=>{
+    const snapshot=engineeringSnapshot(source,currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature),currentExact);
+    const intents=snapshot.solverIntents??[];
+    const numeric=parameterRows(source),byKey=new Set(numeric.map(p=>JSON.stringify([p.id,p.key])));
+    // Preserve optional units, allowables and explicit choices that are absent from the numeric editor.
+    const extra=source.features.flatMap(f=>(fields[f.op]??[]).flatMap(([key,label,kind])=>{
+      const value=f.params[key];
+      return !byKey.has(JSON.stringify([f.id,key]))&&(Number.isFinite(value)||typeof value==='string'&&value.trim()&&(kind!=='text'||f.op==='material-definition'||f.op==='engineering-assignment'))?
+        [{id:f.id,operation:labels[f.op]??f.op,label,value}]:[];
+    }));
+    return {drawingSvg:vesselDrawing.printSvg(),parameterRows:[...numeric,...extra],wrcRows:reportWrcRows(source,screenStore,failedGeometry),
+      readiness:meshPreparation.readiness(snapshot),assignments:snapshot.assignments,
+      supports:intents.filter(i=>i.kind==='support-intent').map(i=>i.id+' / '+i.regionId+' · '+i.mapping+' · Fixed global translations: '+(i.fixed.join(', ')||'none')+'.'),
+      pressures:intents.filter(i=>i.kind==='pressure-intent').map(i=>i.id+' / '+i.regionId+' · '+i.mapping+' · '+i.pressureMPa+' MPa · Entered thrust: '+i.thrustBasis+'.'),
+      limitations:['Engineering record only. Not a code compliance assessment or a certified design.',
+        'Mesh readiness is advisory. Support and pressure records are intent, not proof of solver application.',
+        'WRC values are empirical results at defined points, not a solved FE field.',...snapshot.warnings]};
+  },
+  capture:()=>{
+    if(!viewport||!viewport.drawnIds().some(id=>currentExact.has(id)&&!hiddenBodies.has(id))||kernelStatus.dataset.state!=='ready'||q('#draft-note').textContent)
+      throw Error('No current exact 3D image available. Build and display the geometry to include an image.');
+    return viewport.capture({includeLabels:false});
+  },
+});
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.after(resultsExport);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 geometryHealth=mountGeometryHealth(q('#mesh-preparation'),{

@@ -39,7 +39,7 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       pending={request,source,localSizing,setup:handoff.setup()};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');}
   });
-  return {cancel,refreshHandoff(){handoff.refresh();intent.refresh();},prepareShellJob(job,bodyIds){
+  return {cancel,readiness:snapshot=>handoff.readiness(snapshot),refreshHandoff(){handoff.refresh();intent.refresh();},prepareShellJob(job,bodyIds){
     const source=getDocument();
     try{const request=preparationRequest({revision:source.revision,bodyIds:bodyIds.length?bodyIds:getBodyIds('visible'),idealization:'shell',meshSizeMm:job.baseSizeMm,format:'packet',includeShell:false,token:++token});
       pending={request,source,job};show('Preparing combined native CAD and shell mesher job…','pending');submit(request);

@@ -48,7 +48,7 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
   function showInputs(open){inputsPanel.hidden=!open;inputsToggle.setAttribute('aria-expanded',String(open));}
   inputsToggle.onclick=()=>showInputs(inputsPanel.hidden);
   inputsPanel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();showInputs(false);inputsToggle.focus();}});
-  let active=null,hostId=null,current=null,currentLinks=[];
+  let active=null,hostId=null,current=null,currentLinks=[],drawing=null;
   const angular=field=>['attachmentAngle','attachmentInclination','attachmentRoll'].includes(field);
   const unrolled=mountModellerUnrolled(root,{getDoc,getScreens,select,apply,notice:text=>{message.textContent=text;}});
   const adapter={fields:Object.fromEntries(Object.keys(bindings).filter(k=>WRC_SKETCH_FIELDS[k]).map(k=>[k,{...WRC_SKETCH_FIELDS[k],optional:false,...(k==='attachmentAngle'?{min:undefined}:{})}])),value:(_,field)=>inputs.querySelector('[data-dimension="'+field+'"]')?.value??'',commit:(field,text)=>commit(field,text)};
@@ -75,11 +75,12 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
     chips.replaceChildren();inputs.replaceChildren();current=l??null;currentLinks=links;inputsToggle.hidden=!l;if(!l)showInputs(false);root.querySelector('#drawing-attachment-actions').hidden=!l;root.querySelector('#drawing-remove').disabled=!l;
     boreSelect.replaceChildren(new Option('No bore',''),...(l?.boreCandidates??[]).map(f=>new Option(f.id,f.id)));boreSelect.value=l?.bore?.id??'';
     padSelect.replaceChildren(new Option('No pad',''),...(l?.padCandidates??[]).map(f=>new Option(f.id,f.id)));padSelect.value=l?.pad?.id??'';
-    if(!l){sketch.draw('');unrolled.refresh({doc,links:[],cases:[],active:0});message.textContent='Drawing requires a straight pipe and supported attachment.';return;}
+    if(!l){drawing=null;sketch.draw('');unrolled.refresh({doc,links:[],cases:[],active:0});message.textContent='Drawing requires a straight pipe and supported attachment.';return;}
     active=l.trim.id;
     const cases=links.map(link=>caseFor(link,units.value)),i=links.indexOf(l),otherIndexes=links.map((_,k)=>k).filter(k=>k!==i);
     unrolled.refresh({doc,links,cases,active:i});
     const scenes=vesselSketchScenes(cases[i],{others:otherIndexes.map(k=>cases[k]),otherIndexes});
+    drawing=scenes?{scenes,source:doc,label:l.host.id+' / '+l.trim.id+' · Nominal dimensions ('+unitSystem(cases[i]).length+').'}:null;
     for(const link of links){const button=document.createElement('button');button.type='button';button.textContent=link.trim.id;button.setAttribute('aria-pressed',String(link===l));button.onclick=()=>select(link.world?.id??link.trim.id);chips.append(button);}
     sketch.draw(scenes?renderScene(scenes.side,{interactive:true})+renderScene(scenes.end,{interactive:true}):'');
     const u=unitSystem(cases[i]);
@@ -94,5 +95,8 @@ export function mountVesselDrawing(root,{getDoc,getSelection,select,apply,undo,r
   }
   host.onchange=()=>{hostId=host.value;active=null;const l=assemblyLinks(getDoc().features).find(l=>l.host.id===hostId);if(l)select(l.world?.id??l.trim.id);else refresh();};
   units.onchange=refresh;
-  return {refresh,refreshResults:unrolled.refreshResults,focusInputs(){if(current){showInputs(true);inputs.querySelector('input')?.focus();}}};
+  return {refresh,refreshResults:unrolled.refreshResults,printSvg(){
+    if(drawing?.source!==getDoc())return null;
+    return {label:drawing.label,side:renderScene(drawing.scenes.side,{theme:'print'}),end:renderScene(drawing.scenes.end,{theme:'print'})};
+  },focusInputs(){if(current){showInputs(true);inputs.querySelector('input')?.focus();}}};
 }

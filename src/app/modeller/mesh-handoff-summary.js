@@ -32,10 +32,12 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
   }
   function refresh(){
     if(source&&(source!==getDocument()||optionsAtExport!==setup()))clear('Model or export settings changed. Export again for a current command.');
-    if(!host.open)return;
+    if(host.open)list.replaceChildren(...readiness().map(line=>make('li',line)));
+  }
+  function readiness(snapshot=getSnapshot(getDocument())){
     const ids=new Set(getBodyIds(setting('scope').value)),health=getHealth();
     const rows=health?.results.filter(row=>ids.has(row.id))??[];
-    const snapshot=getSnapshot(getDocument()), regions=new Map(snapshot.regionOwnership.map(r=>[r.id,r]));
+    const regions=new Map(snapshot.regionOwnership.map(r=>[r.id,r]));
     const states=kind=>{
       const records=(snapshot.solverIntents??[]).filter(i=>i.kind===kind).filter(i=>{
         const target=regions.get(i.regionId)?.target;return !target||ids.has(target);
@@ -49,7 +51,7 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
     const size=Number(setting('size').value),regionId=setting('local-region').value,region=regions.get(regionId);
     const local=Number(setting('local-size').value), influence=Number(setting('local-distance').value);
     const eligible=region?.state==='mapped'&&ids.has(region.target)&&setting('idealization').value==='solid';
-    list.replaceChildren(...[
+    return [
       'Native bodies selected: '+ids.size,
       'Geometry health: '+(!ids.size?'no bodies selected':rows.length!==ids.size?'check pending or out of date':
         rows.filter(r=>r.state==='ok').length+'/'+ids.size+' clear · '+rows.filter(r=>r.state!=='ok').length+' to review'),
@@ -58,7 +60,7 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
       'Base size: '+(Number.isFinite(size)&&size>0?size+' mm':'not set'),
       'Local size: '+(!regionId?'no region selected':eligible&&local>0&&influence>0?local+' mm within '+influence+' mm of '+regionId+
         (size>0&&local>=size?' (must be smaller than base to refine)':''):'selected region or sizing settings need review')
-    ].map(line=>make('li',line)));
+    ];
   }
   function renderCommand(){
     if(!packet)return;
@@ -74,7 +76,7 @@ export function mountMeshHandoffSummary(host,{getDocument,getSnapshot,getHealth,
     renderCommand();
   });
   host.addEventListener('toggle',event=>{if(event.target===host&&host.open)refresh();});
-  return {refresh,clear,setup,accept(result,capturedSource,capturedSetup){
+  return {refresh,clear,setup,readiness,accept(result,capturedSource,capturedSetup){
     if(capturedSource!==getDocument()||capturedSetup!==setup()){
       clear('Export settings changed while preparing the packet. Export again for a current command.');
       return;

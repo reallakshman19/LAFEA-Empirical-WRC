@@ -335,7 +335,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       if (empty && entries.size) fit();
     },
     setAxes(visible){axes.set(visible);render();},
-    capture:()=>captureViewport(resize,renderer.domElement,host,axes,camera,labels),
+    capture:({includeLabels=true}={})=>captureViewport(resize,renderer.domElement,host,axes,camera,includeLabels?labels:[]),
     select, fit, showStress, fitStress, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
     setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
     drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
