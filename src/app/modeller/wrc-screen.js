@@ -36,20 +36,38 @@ export function wrcScreenOperation(p,inputs){
   if(![p.designPressure,p.corrosionAllowance,p.Kn,p.Kb].every(Number.isFinite)||p.designPressure<0||p.corrosionAllowance<0||p.Kn<=0||p.Kb<=0)throw Error('Enter finite pressure, corrosion and positive SCFs');
   return {kind:'wrc-screen',designPressure:p.designPressure,corrosionAllowance:p.corrosionAllowance,pressureStressMethod:p.pressureStressMethod,coordinate:p.coordinate,thrustBasis:p.thrustBasis,Kn:p.Kn,Kb:p.Kb,...wrcAllowableInputs(p),...(curved?{section3:explicitSection3(p)}:{})};
 }
-/** Only a radial round attachment on a straight cylinder has an established coordinate bridge.
- * Geometry comes from the feature graph. Existing calculator owns chart applicability.
- * Pressure thrust is NEVER inferred or added to the entered force vector.
- */
+/** The modeller's geometry-to-WRC bridge. Chart, load and end-distance limits belong to the calculator. */
+export function wrcAttachmentRoute(host,placement,source,intent){
+  const review=reason=>({kind:'review',reason}),external=reason=>({kind:'external',reason});
+  if(!host||!source||!placement)return review('The attachment source, placement or shell could not be resolved.');
+  const cylinder=host.kind==='annular-sweep'&&host.path.kind==='line-path';
+  const sphere=host.kind==='sphere-shell',head=host.kind==='extended-shell'&&host.family==='ellipsoid';
+  if(host.kind==='annular-sweep'&&host.path.kind==='arc-path')return external('A pipe bend has no WRC transfer route in this modeller.');
+  if(!cylinder&&!sphere&&!head)return external('This shell geometry has no WRC transfer route in this modeller.');
+  if(placement.inclination!==0)return external('This modeller transfers radial attachments only. This attachment is inclined.');
+  if(head&&placement.station!==1)return external('Only the crown of an ellipsoidal head has a verified radius for this route.');
+  const hollow=source.kind==='annular-sweep'&&source.path.kind==='line-path';
+  const solid=source.op==='solid-cylinder';
+  const rectangular=rectangularDimensions(source),rectangle=alignedFootprint(rectangular,placement);
+  if(!hollow&&!solid&&(!cylinder||!rectangle||intent==='penetrating'))
+    return external(rectangular&&cylinder&&!rectangle?'A rectangular footprint must be aligned with the cylinder axes to transfer.':'This attachment profile has no WRC transfer route on this shell.');
+  if(intent==='penetrating'&&!hollow)return review('A penetrating nozzle needs a hollow attachment.');
+  return {kind:cylinder?'cylinder':sphere?'sphere':'crown',hollow,rectangle,
+    reason:cylinder?(rectangle?'Axis-aligned rectangular footprint on a straight cylinder.':'Radial round attachment on a straight cylinder.'):
+      sphere?'Radial round attachment on a spherical shell.':'Radial round attachment at the ellipsoidal crown.'};
+}
+
+/** Pressure thrust is never inferred or added to the entered force vector. */
 export function buildWrcScreen(load,host,placement,source,intent,settings){
   const unresolved=reason=>({state:'unavailable',reason});
-  if(load?.state!=='mapped'||!load.wrc||host?.kind!=='annular-sweep'||host.path.kind!=='line-path'||placement?.inclination!==0)return unresolved('Existing WRC coordinate bridge is radial cylinder only; retain local loads for other methods');
-  let outer,inner;
-  const rectangle=alignedFootprint(rectangularDimensions(source),placement);
-  if(source?.kind==='annular-sweep'&&source.path.kind==='line-path')({outer,inner}=source.section);
-  else if(source?.op==='solid-cylinder'){outer=source.params.radius;inner=0;}
-  else if(rectangle&&intent==='external'){outer=inner=0;}
-  else return unresolved('Round or axis-aligned radial rectangular attachment required; retain other geometries for appropriate methods');
-  if(intent==='penetrating'&&inner<=0)return unresolved('Penetrating nozzle needs a hollow attachment');
+  const route=wrcAttachmentRoute(host,placement,source,intent);
+  if(route.kind!=='cylinder')return unresolved(route.kind==='external'||route.kind==='review'?route.reason:'Use direct Section 3 loads for this curved shell.');
+  if(load?.state!=='mapped'||!load.wrc)return unresolved(load?.reason??'Check how the signed local loads are linked to the weld.');
+  const {rectangle,hollow}=route;
+  if(rectangle&&intent!=='external')return unresolved('An axis-aligned rectangular footprint needs an external weld intent.');
+  let outer=0,inner=0;
+  if(hollow)({outer,inner}=source.section);
+  else if(!rectangle)outer=source.params.radius;
   if(settings.corrosionAllowance>=host.section.outer-host.section.inner)return unresolved('Corrosion allowance consumes host wall');
   if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')return unresolved('Specify whether entered nozzle resultants include pressure thrust');
   const input={shellType:'CYLINDER',shellOutsideDiameter:2*host.section.outer,shellThickness:host.section.outer-host.section.inner,
@@ -62,16 +80,14 @@ export function buildWrcScreen(load,host,placement,source,intent,settings){
 }
 export function curvedWrcScreen(host,placement,source,intent,settings){
   const unavailable=reason=>({state:'unavailable',reason});
-  const sphere=host?.kind==='sphere-shell',head=host?.kind==='extended-shell'&&host.family==='ellipsoid';
-  if(!settings.section3||placement?.inclination!==0||!(sphere||head))return unavailable('Section 3 requires direct signed loads and a radial attachment on a supported sphere or head.');
-  if(head&&placement.station!==1)return unavailable('Only the ellipsoidal crown has a single verified curvature radius in this modeller path.');
+  const route=wrcAttachmentRoute(host,placement,source,intent),sphere=route.kind==='sphere',head=route.kind==='crown';
+  if(!sphere&&!head)return unavailable(route.kind==='external'||route.kind==='review'?route.reason:'Use mapped local loads for this straight cylinder.');
+  if(!settings.section3)return unavailable('Section 3 requires all six signed loads entered directly.');
   let R,T,insideRadius;
   if(sphere){R=host.outer;T=host.outer-host.inner;}
   else{R=host.R;T=host.H-host.h;insideRadius=host.r**2/host.h;}
   if(!Number.isFinite(T)||T<=settings.corrosionAllowance)return unavailable('Corrosion allowance consumes host wall.');
-  const hollow=source?.kind==='annular-sweep'&&source.path.kind==='line-path';
-  const solid=source?.op==='solid-cylinder';
-  if((!hollow&&!solid)||(intent==='penetrating'&&!hollow))return unavailable('Choose a round attachment with a hollow section for a penetrating nozzle.');
+  const {hollow}=route;
   if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')return unavailable('Specify whether entered nozzle resultants include pressure thrust');
   const outer=hollow?source.section.outer:source.params.radius;
   return {state:'ready',thrustBasis:settings.thrustBasis,warning:'WRC Section 3 loads entered directly at the attachment. No pressure thrust was added; no weld or code qualification.',

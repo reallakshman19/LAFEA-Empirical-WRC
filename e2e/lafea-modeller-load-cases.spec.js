@@ -22,7 +22,8 @@ async function download(page,name){
 async function manage(page,id,name){
  await modelTab(page);
  const group=page.locator('[data-case-id="'+id+'"]');
- if(!await group.locator('details').evaluate(d=>d.open))await group.getByText('Manage case',{exact:true}).click();
+ const menu=group.getByText('Manage case',{exact:true});
+ if(!await menu.evaluate(summary=>summary.parentElement.open))await menu.click();
  await button(group,name).click();
 }
 async function save(dialog){

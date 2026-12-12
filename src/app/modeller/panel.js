@@ -12,6 +12,8 @@ import {checkAttachmentNative} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {wrcCaseBases,reconcileCaseVersions} from './wrc-case-identity.js';
+import {wrcApplicability,checkWrcLimits} from './wrc-applicability.js';
+import {renderWrcRoute,appendWrcLimitCheck} from './wrc-applicability-ui.js';
 import {attachmentEditDescriptor} from './attachment-edit-plan.js';
 import {CASE_SCHEMA} from '../wrc/vessel-model.js';
 import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.js';
@@ -385,7 +387,14 @@ function checkpointWrc(source,selected){
     return true;
   }catch{return false;}
 }
-const sendCases=q('#wrc-send-cases');
+const sendCases=q('#wrc-send-cases'),limitChecks=new WeakMap();
+function openMeshPreparation(){
+ workspace.selectWorkflow('analysis');
+ const panel=q('#mesh-preparation');panel.open=true;panel.querySelector('summary').focus();
+}
+function editCaseFeature(id){
+ workspace.selectWorkflow('input');select(id,null,true);idBox.focus();
+}
 function openWrc(packet,source,plans){
   const id=globalThis.crypto.randomUUID();
   const channel=new BroadcastChannel('lafea-wrc-return:'+id),openedEpoch=modelEpoch;
@@ -444,7 +453,8 @@ function renderWrcScreens(screens){
   }
   sendCases.replaceChildren();
   for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
-  if(!screens.length){sendCases.textContent='Create a supported attachment and enter its loads to send a case.';stressViewer.refresh();return;}
+  const applicability=wrcApplicability(source,currentAnalytic,screens,analyticDiagnostics);
+  if(!applicability.size){sendCases.textContent='Create or open an attachment to see its WRC path.';stressViewer.refresh();return;}
   const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
   if(group.length>1&&group.length===screens.length&&new Set(group.map(p=>p.attachment)).size===group.length){
     const button=document.createElement('button');button.type='button';button.textContent='Send vessel to WRC 537';
@@ -456,13 +466,21 @@ function renderWrcScreens(screens){
     sendCases.append(button);
   }
   let count=0;const caseGroups=new Map();
-  for(const plan of screens){
-    let group=caseGroups.get(plan.attachment);
+  const rows=[...applicability.values()].flatMap(info=>(info.cases.length?info.cases:[null]).map(plan=>({info,plan})));
+  for(const {info,plan} of rows){
+    let group=caseGroups.get(info.id);
     if(!group){
       const section=document.createElement('section'),head=document.createElement('header'),title=document.createElement('b');
-      section.className='wrc-case-group';section.setAttribute('aria-label','WRC cases for '+(plan.attachment||'unlinked geometry'));title.textContent=plan.attachment||'Unlinked WRC cases';head.append(title);section.append(head);
-      group={section,head,newButton:false};caseGroups.set(plan.attachment,group);sendCases.append(section);
+      section.className='wrc-case-group';section.setAttribute('aria-label','WRC cases for '+(info.id||'unlinked geometry'));title.textContent=info.id||'Unlinked WRC cases';head.append(title);section.append(head);
+      group={section,head,newButton:false};caseGroups.set(info.id,group);sendCases.append(section);
+      let addCase=null;
+      if(!info.cases.length&&info.route.kind==='cylinder'){
+        try{attachmentEditDescriptor(source,info.id,{mode:'new'});
+          addCase=()=>action(()=>attachmentEditor.open(info.id,{mode:'new'}));}catch{/* Existing expert forms remain available. */}
+      }
+      section.append(renderWrcRoute(info,{addCase,openFeature:editCaseFeature,mesh:openMeshPreparation}));
     }
+    if(!plan)continue;
     const actions=document.createElement('div');actions.className='wrc-case-actions';
     const label=document.createElement('strong');label.textContent=plan.caseName||plan.id;actions.append(label);group.section.append(actions);
     actions.dataset.caseId=plan.id;
@@ -488,7 +506,9 @@ function renderWrcScreens(screens){
       row.textContent=(plan.caseName||plan.id)+': WRC result out of date (calculated for revision '+prior.revision+'; current revision '+source.revision+'). Recalculate from View Result.';
       summary.prepend(row);
     }
-    if(plan.state!=='ready'){const note=document.createElement('p');note.textContent=plan.reason;actions.append(note);continue;}
+    if(plan.state!=='ready'){
+      const note=document.createElement('p');note.textContent=plan.reason;actions.append(note,command('Inspect case inputs',()=>editCaseFeature(plan.id)));continue;
+    }
     const packet=()=>modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA);
     const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export case JSON';
     exportCase.setAttribute('aria-label','Export WRC case: '+plan.id);
@@ -500,6 +520,12 @@ function renderWrcScreens(screens){
     const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Send to WRC 537';
     openCase.setAttribute('aria-label','Send to WRC 537: '+plan.id);actions.append(openCase,exportCase);
     openCase.onclick=()=>{const error=sendWrcScreen(plan.id);if(error)status.textContent=error;};
+    const version=caseVersions.get(plan.id);
+    appendWrcLimitCheck(actions,{prior:limitChecks.get(version),mesh:openMeshPreparation,run:()=>{
+      if(history.current()!==source||caseVersions.get(plan.id)!==version)throw Error('The case changed. Run the limit check again for the current inputs.');
+      const receipt=checkWrcLimits(plan,source.revision);
+      limitChecks.set(version,receipt);return receipt;
+    }});
     if(!current)continue;
     const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
     summary.prepend(row);

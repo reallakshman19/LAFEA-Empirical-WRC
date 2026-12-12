@@ -306,3 +306,7 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .wrc-case-actions>strong{flex:1;max-width:100%;overflow-wrap:anywhere}
 .wrc-case-actions>span{font-size:.78rem}.wrc-case-actions details{width:100%;padding:0}
 .wrc-case-actions details button{margin:.3rem .3rem 0 0}
+.wrc-route,.wrc-limit-check{margin:.4rem 0;padding:.45rem .55rem;border-inline-start:2px solid var(--ui-accent);overflow-wrap:anywhere}
+.wrc-route[data-wrc-route="external"],.wrc-route[data-wrc-route="review"]{border-inline-start-color:currentColor}
+.wrc-route p,.wrc-limit-check p{margin:.24rem 0}
+.wrc-limit-check ul{margin:.25rem 0;padding-inline-start:1.2rem}
