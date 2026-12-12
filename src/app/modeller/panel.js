@@ -207,6 +207,7 @@ const kernel=createKernelClient((result,timing)=>{
   kernelFailures=new Map(result.diagnostics.filter(([id])=>!exact.has(id)));failedGeometry=new Set(kernelFailures.keys());
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
   markWrcGeometry();stressViewer.refresh();
+  if(screenStore.failures.size&&recoveredResultSource===history.current())checkpointWrc(history.current(),stressViewer.selectedCase());
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
   meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
   for (const [id,value] of exact) {
@@ -387,6 +388,7 @@ function checkpointWrc(source,selected){
   try{
     if(JSON.stringify(loadRecovery(sessionStorage))!==JSON.stringify(source))return false;
     const entries=[...returnedWrc].filter(([id,entry])=>entry.version===caseVersions.get(id)&&screenStore.entries.has(id)&&!screenStore.failures?.has(id)).map(([id,entry])=>[id,entry.result,entry.fe,entry.revision,entry.version.basis]);
+    if(!entries.length){sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;return false;}
     sessionStorage.setItem(wrcRecoveryKey,JSON.stringify({model:JSON.stringify(source),settings:kernelSettings.map(input=>input.value),entries,selected:entries.some(([id])=>id===selected)?selected:entries[0]?.[0]}));
     recoveredResultSource=source;
     return true;
@@ -574,7 +576,6 @@ function removeWrcCase(source,plan){
  if(source.features.some(f=>f.id===plan.load&&f.op==='local-load')&&
     !source.features.some(f=>f.id!==plan.id&&f.inputs.includes(plan.load)))changes.push({type:'remove',id:plan.load});
  history.apply(changes);checkpoint();update('Load case deleted. Undo restores its inputs.');
- if(screenStore.entries.size)checkpointWrc(history.current(),null);
 }
 let guidedModel;
 let assemblyEditor,navigationIndex=featureIndex([]);
@@ -658,6 +659,8 @@ function update(message = '') {
   const screens=wrcScreenPlan(documentModel,currentAnalytic);
   if(!screens.length){const hint=document.createElement('p');hint.textContent=documentModel.features.length?'No WRC case in this model. Add a supported geometry and its loads to send to WRC 537.':'Start a guided model to enter geometry first.';summary.append(hint);}
   renderWrcScreens(screens);
+  // Commit recovery against the reconciled case versions after every model change, including Undo/Redo.
+  if(returnedWrc.size||recoveredResultSource===documentModel)checkpointWrc(documentModel,stressViewer.selectedCase());
   if(details.childNodes.length>1)summary.append(details);
   const analysisRuns=q('#analysis-run-controls');analysisRuns.replaceChildren();
   legacyFeView.render(documentModel,currentAnalytic,screens);
@@ -703,7 +706,6 @@ const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.curre
     throw Error('The model or geometry tolerances changed. Reopen the attachment editor.');
   history.apply(edit.changes);
   selection=id;checkpoint();update('Attachment changes saved.');
-  if(screenStore.entries.size)checkpointWrc(history.current(),edit.screenId);
 }});
 mountModelReport(root,{
   getModel:()=>history.current(),

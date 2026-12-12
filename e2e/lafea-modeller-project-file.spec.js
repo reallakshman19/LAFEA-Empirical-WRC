@@ -107,6 +107,39 @@ test('A4 reinforced nozzle project reopens two independent WRC results without t
  });
 });
 
+test('tab recovery preserves WRC points after Undo and Redo of a rename, but not a pressure edit',async({page})=>{
+ test.setTimeout(120000);
+ await page.goto('/modeller.html');await open(page,benchmarkModel(false));
+ await manage(page,first,'Edit / rename');
+ await saveCase(page,'Edit load case',{'Case name':'Normal renamed'});
+ await returnWrcCase(page,first);
+ const original=await pointTable(page,first),stress=await row(page,first).getAttribute('data-stress');
+ expect(original).toHaveLength(16);
+ await b(page,'Undo').click();
+ await expect(row(page,first)).toHaveAttribute('data-state','calculated');
+ await expect(page.locator('[data-case-id="'+first+'"] strong')).toHaveText(first);
+ await b(page,'Redo').click();
+ await expect(row(page,first)).toHaveAttribute('data-state','calculated');
+ await expect(page.locator('[data-case-id="'+first+'"] strong')).toHaveText('Normal renamed');
+ await page.reload();await kernel(page);
+ await expect(row(page,first)).toHaveAttribute('data-state','calculated');
+ expect(await pointTable(page,first)).toEqual(original);
+ expect(await row(page,first).getAttribute('data-stress')).toBe(stress);
+ await manage(page,first,'Edit / rename');
+ await saveCase(page,'Edit load case',{'Case name':'Temporary title'});
+ await b(page,'Undo').click();
+ await page.reload();await kernel(page);
+ await expect(row(page,first)).toHaveAttribute('data-state','calculated');
+ expect(await pointTable(page,first)).toEqual(original);
+ await manage(page,first,'Edit / rename');
+ await saveCase(page,'Edit load case',{'Design pressure (MPa)':'0.92'});
+ await expect(row(page,first)).toHaveAttribute('data-state','stale');
+ await b(page,'Undo').click();await b(page,'Redo').click();
+ await expect(row(page,first)).toHaveAttribute('data-state','stale');
+ await page.reload();await kernel(page);
+ await expect(row(page,first)).toHaveCount(0);
+});
+
 test('A4 trunnion project preserves eight WRC points and does not revive a stale calculation',async({page,browser})=>{
  test.setTimeout(150000);
  const source=EXAMPLE_CASES.TRUNNION_10IN,l=source.loads,id='trunnion-10in-wrc';

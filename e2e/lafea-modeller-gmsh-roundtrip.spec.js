@@ -66,9 +66,14 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
   const path=returnPath(i),bundle=await read(path);
   expect(bundle.sourceBinding).toBe(packet.sourceBinding);
   expect(bundle.meshes.map(m=>m.tetrahedra.length)).toEqual(counts);
+  const sizes=s.kind==='pipe'?[8,6,4][i]:24;
+  expect(bundle.meshes.map(m=>m.meshSizeMm)).toEqual(counts.map(()=>sizes));
   const witnesses=witness(bundle.meshes[0],s);
   const out=await review(page,box,path);
   expect(out.review.currentSource).toBe(true);
+  const densityRows=box.locator('[data-returned-mesh-size]');
+  await expect(densityRows).toHaveCount(counts.length);
+  for(const row of await densityRows.all())await expect(row).toHaveText('Imported mesh target size: '+sizes+' mm');
   expect(out.review.bodyIds).toEqual(packet.bodyIds);
   expect(out.review.interfaceStatus).toBe('not-verified');
   expect(out.solverReady).toBe(false);
