@@ -43,6 +43,7 @@ import {currentEdge} from './edge-picking.js';
 import {mountProfileEditor} from './profile-editor.js';
 import {mountCurvedProfileEditor} from './curved-profile-editor.js';
 import {featureIndex,filterFeatures,featureConnections,featurePage,branchRemoval} from './feature-navigation.js';
+import {renderRadialConnectionChecks} from './radial-connection-ui.js';
 import {currentRegionEvidence,interfaceEvidence} from './interface-evidence.js';
 import {mountAssemblyEditor} from './assembly-editor.js';
 import {mountMaterialCopies,mountMaterialsTool} from './material-copy-ui.js';
@@ -159,6 +160,7 @@ const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
 let regionRequests=[],regionEvidence=null,clashInspector,geometryHealth;
 function renderConnections(){
+  renderRadialConnectionChecks(q('#radial-connection-checks'),history.current(),currentAnalytic,regionEvidence?.signature===kernelSignature?currentExact:null);
   const host=q('#connection-status');host.replaceChildren();
   for(const c of interfaceEvidence(history.current(),currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature))){
     const row=document.createElement('p');row.dataset.connection=c.id;row.dataset.wall=c.hostWall;
