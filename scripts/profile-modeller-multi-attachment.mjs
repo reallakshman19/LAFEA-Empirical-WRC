@@ -5,9 +5,11 @@ import {createHash} from 'node:crypto';
 import {parseArgs} from 'node:util';
 
 const {values:opts}=parseArgs({options:{url:{type:'string'},model:{type:'string'},out:{type:'string'},revision:{type:'string'},
- channel:{type:'string',default:'chrome'},opens:{type:'string',default:'7'},edits:{type:'string',default:'10'}}});
+ pattern:{type:'string',default:'alternate'},channel:{type:'string',default:'chrome'},opens:{type:'string',default:'7'},edits:{type:'string',default:'10'}}});
 if(!opts.url||!opts.model||!opts.out||!opts.revision)throw Error('Provide --url --model --out --revision');
 const opens=Number(opts.opens),edits=Number(opts.edits);
+if(!['alternate','unique'].includes(opts.pattern))throw Error('Use --pattern alternate or unique');
+const diameterDelta=i=>opts.pattern==='unique'?(i===edits-1?0:2*(i+1)):(i%2===0?4:0);
 if(![opens,edits].every(n=>Number.isSafeInteger(n)&&n>=2&&n<=30))throw Error('Sample counts must be 2–30');
 const input=await readFile(opts.model),model=JSON.parse(input);
 const attachment=model.features.find(f=>f.id==='N1-attachment'),screen=model.features.find(f=>f.id==='N1-wrc');
@@ -77,8 +79,8 @@ try{
    });
    if(!results.open.at(-1).kernelReadyEvents.length)results.open.at(-1).kernelReadyEvents=nativeStats([await kernel(page)]);
    console.log('Open',i+1,JSON.stringify(results.open.at(-1)));
-   // Use the last, freshly opened model. Alternate back to the baseline values;
-   // this makes later samples reflect both new construction and realistic cache reuse.
+   // Use the last, freshly opened model. Alternate or vary the candidate dimensions
+   // to distinguish a repeated geometry cache hit from genuinely new construction.
    if(i!==opens-1)continue;
    for(let j=0;j<edits;j++){
     await tab(page,'Model').click();
@@ -95,7 +97,7 @@ try{
     await page.locator('[data-feature="N1-attachment"]').click();
     await b(page,'Edit attachment').click();
     const d=page.getByRole('dialog',{name:'Edit attachment'});
-    await field(d,'Attachment outside diameter (mm)').fill(String(baseOD+(j%2===0?4:0)));
+    await field(d,'Attachment outside diameter (mm)').fill(String(baseOD+diameterDelta(j)));
     await measure(results.geometry,async()=>{
      await b(d,'Apply attachment changes').click();await d.waitFor({state:'hidden',timeout:60000});await ready(page);
     });
@@ -128,7 +130,7 @@ try{
    const byId=new Map(saved.features.map(f=>[f.id,f]));
    if(model.features.some(f=>!byId.has(f.id)||byId.get(f.id).op!==f.op||JSON.stringify(byId.get(f.id).inputs)!==JSON.stringify(f.inputs)))
     throw Error('Feature graph changed unexpectedly');
-   if(byId.get(nominal.id).params.outerRadius!==(baseOD+(edits%2?4:0))/2||
+   if(byId.get(nominal.id).params.outerRadius!==(baseOD+diameterDelta(edits-1))/2||
       byId.get(screen.inputs[0]).params.Fx!==nominalFx+(edits%2?500:0))throw Error('Timed edits did not apply the intended values');
    finalChanges=model.features.flatMap(f=>{
     const actual=byId.get(f.id).params;
@@ -141,5 +143,5 @@ try{
 }finally{await browser.close();}
 const summary={revision:opts.revision,fixtureSha256:createHash('sha256').update(input).digest('hex'),
  fixtureFeatures:model.features.length,attachments:model.features.filter(f=>f.op==='trim-exterior').length,
- browser:browserVersion,viewport:'1440x900',finalChanges,results};
+ browser:browserVersion,viewport:'1440x900',pattern:opts.pattern,finalChanges,results};
 await writeFile(opts.out,JSON.stringify(summary,null,2)+'\n');
