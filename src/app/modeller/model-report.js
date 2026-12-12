@@ -13,12 +13,13 @@ const block=(id,title,body)=>'<section id="'+id+'"><h2>'+title+'</h2>'+body+'</s
 export function reportWrcRows(model,store,failedGeometry=new Set()){
   const screens=model.features.filter(f=>f.op==='wrc-screen');
   return screens.map(({id,inputs:[load]})=>{
-    const base={id,load};
+    const name=store.plans?.get(id)?.caseName;
+    const base={id:name?name+' ('+id+')':id,load};
     if(store.source!==model)return {...base,state:'Unavailable',note:'No WRC data for this model revision.'};
     const p=store.plans?.get(id),stale=store.stale?.get(id);
     if(stale!==undefined)return {...base,state:'Out of date',note:'Previous result belongs to revision '+stale+'. Recalculate in WRC.'};
     if(!p||p.state!=='ready'||p.load!==load||p.id!==id)return {...base,state:'Unavailable',note:p?.state!=='ready'&&p?.reason?p.reason:'No matching current WRC case.'};
-    const bad=failedUpstream(model.features,id,failedGeometry);
+    const bad=[...new Set([...failedUpstream(model.features,id,failedGeometry),...failedUpstream(model.features,p.padId,failedGeometry)])];
     if(bad.length)return {...base,state:'Geometry needs review',note:'No stress values included. Native geometry failed: '+bad.join(', ')+'.'};
     const entry=store.entries.get(id),result=entry?.result;
     if(!entry)return {...base,state:'Not returned',note:'Return the calculated case from WRC 537 to include results.'};
@@ -26,7 +27,7 @@ export function reportWrcRows(model,store,failedGeometry=new Set()){
       return {...base,state:'Unavailable',note:'No valid result matching the current case.'};
     const g=result.governing;
     return {...base,state:'Calculated',location:[g.location,g.label].filter(Boolean).join(' / '),stress:g.stressIntensity,tier:result.tier,
-      note:[p.warning,...(result.warnings??[])].filter(Boolean).join(' '),
+      note:[Number.isInteger(entry.calculatedRevision)&&entry.calculatedRevision!==model.revision?'Calculated at revision '+entry.calculatedRevision+'; case inputs and geometry unchanged.':'',p.warning,...(result.warnings??[])].filter(Boolean).join(' '),
       points:result.locations.flatMap(l=>Array.isArray(l.result?.rows)?l.result.rows.map(r=>[l.label??l.id,r.location,num(r.circumferential??r.radial),num(r.longitudinal??r.tangential),num(r.shear),num(r.stressIntensity)]):[])};
   });
 }

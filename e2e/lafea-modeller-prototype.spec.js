@@ -155,7 +155,13 @@ test('MP9: six modeller journeys on one freshly built nozzle',async({page},testI
    expect(packet.localSizing).toEqual([{regionId:'mp9-host-start',bodyId:'mp9-opened-host',sizeMm:10,distanceMm:40}]);
    const command=prep.locator('#mesh-handoff-command');
    await expect(command).toContainText('--sizes 24 --distance-tolerance-mm 0.001 --measure-relative-tolerance 0.0001');
-   if(evidence){await download.saveAs(join(evidence,download.suggestedFilename()));await writeFile(join(evidence,'gmsh-command.txt'),await command.textContent());}
+   if(evidence){
+     await download.saveAs(join(evidence,download.suggestedFilename()));
+     await writeFile(join(evidence,'gmsh-command.txt'),await command.textContent());
+     const pack=prep.locator('#mesh-handoff-pack-command');
+     // MP9 also runs against older checkpoints when collecting baseline evidence.
+     if(await pack.count())await writeFile(join(evidence,'gmsh-return-commands.txt'),await pack.textContent());
+   }
  });
  await step('J6 Save and reopen exactly the same document',async()=>{
    const before=await save('mp9-nozzle.local-stress.json');

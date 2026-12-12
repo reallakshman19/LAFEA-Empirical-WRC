@@ -14,7 +14,7 @@ export function resultsCsv(model,store){
   const result=entry.result;
   if(!result?.ok){rows.push(unavailable(result?.reasons?.map(r=>r.text).join('; ')||'Calculation unavailable'));continue;}
   if(!Number.isFinite(result.governing?.stressIntensity)||!result.governing?.location){rows.push(unavailable('Missing finite governing result'));continue;}
-  rows.push([model.revision,screen.id,screen.inputs[0],'calculated',result.governing.location,result.governing.stressIntensity,result.tier,'']);
+  rows.push([model.revision,screen.id,screen.inputs[0],'calculated',result.governing.location,result.governing.stressIntensity,result.tier,[plan?.caseName?'Case: '+plan.caseName:'',Number.isInteger(entry.calculatedRevision)&&entry.calculatedRevision!==model.revision?'Calculated at revision '+entry.calculatedRevision+'; inputs and geometry unchanged.':''].filter(Boolean).join(' ')]);
  }
  return rows.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n';
 }

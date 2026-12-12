@@ -15,7 +15,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
  function clearReceipt(){receipt=null;details.replaceChildren();region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();}
  function cancel(){assembly.cancel();epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
- function renderReview(r){
+ function renderReview(r,bundle){
   details.replaceChildren();
   for(const result of r.results){
    const p=document.createElement('p'),c=result.correspondence,a=result.audit;
@@ -24,6 +24,11 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     (Number.isFinite(c?.centroidDistanceMm)?' · centroid difference '+c.centroidDistanceMm.toPrecision(5)+' mm':'')+
     (a?.termination?' · '+a.termination.loops.length+' shell edge loops':'')+(result.reason?' · '+result.reason:'');
    details.append(p);
+   if(!isShellReturn(bundle)&&a){
+    const size=document.createElement('p');size.dataset.returnedMeshSize=result.id;
+    size.textContent=Number.isFinite(a.meshSizeMm)&&a.meshSizeMm>0?'Imported mesh target size: '+a.meshSizeMm+' mm':'Imported mesh target size: not recorded';
+    details.append(size);
+   }
    for(const x of c?.regions??[]){const row=document.createElement('p');row.textContent=x.id+' · '+x.state+(Number.isFinite(x.maxDistanceMm)?' · '+x.maxDistanceMm.toPrecision(5)+' mm':'');details.append(row);}
    for(const loop of a?.termination?.loops??[]){const row=document.createElement('p');row.textContent=loop.id+' · midpoint '+loop.midLengthMm.toPrecision(6)+' mm · outer '+loop.outerLengthMm.toPrecision(6)+' mm · inner '+loop.innerLengthMm.toPrecision(6)+' mm · condition unassigned';details.append(row);}
   }
@@ -50,7 +55,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     receipt={bundle,review:data.result,tolerances};
     for(const mesh of returnedMeshes(bundle))for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
     refreshOverlay();const r=data.result,n=r.results.filter(x=>x.state==='audited'&&x.bound).length;
-    renderReview(r);designer.accept(receipt,data.quality);
+    renderReview(r,bundle);designer.accept(receipt,data.quality);
     const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;
     show(n+'/'+r.bodyIds.length+' current body meshes audited. Spatial correspondence '+spatialCount+'/'+r.bodyIds.length+' (finite tessellation witness). '+r.warnings.join(' · ')+' No solver execution.','ready');
    };
@@ -60,7 +65,8 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
   }catch(error){if(token===epoch)show(error.message,'warning');}
  }
  input.addEventListener('change',async()=>{
-  cancel();const file=input.files[0];if(!file)return;
+  const file=input.files[0];if(!file)return;
+  input.value='';cancel();
   const token=epoch,source=getDocument();
   try{const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;loaded={bundle,source};audit();}
   catch(error){if(token===epoch)show(error.message,'warning');}
