@@ -9,7 +9,7 @@ import {mountVesselDrawing} from './vessel-drawing.js';
 import {mountStressViewer} from './wrc-stress-viewer.js';
 import {mountWorkspace} from './workspace-view.js';
 import {mountAttachmentEditor} from './attachment-edit-ui.js';
-import {checkAttachmentNative} from './attachment-native-check.js';
+import {createAttachmentNativeCheck} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {mountWrcComparison} from './wrc-case-comparison.js';
@@ -367,7 +367,9 @@ const returnedWrc=new Map(),latestLaunch=new Map(),returnChannels=new Map();
 let caseVersions=new Map(),modelEpoch=0,openingProject=null,openRequest=0;
 let wrcGuide=null,wrcComparison=null,guidedCase=null,guidedTransfer=null;
 function releaseReturn(id){const item=returnChannels.get(id);if(item){clearTimeout(item.timer);item.channel.close();returnChannels.delete(id);}}
+const attachmentNativeCheck=createAttachmentNativeCheck();
 function replaceModelHistory(model){
+  attachmentNativeCheck.reset();
   returnedWrc.clear();latestLaunch.clear();caseVersions=new Map();modelEpoch++;
   guidedCase=null;guidedTransfer=null;
   openingProject=null;
@@ -740,7 +742,7 @@ const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.curre
   const settings=kernelSettings.map(input=>Number(input.value));
   if(edit.geometryChanged){
     const solids=kernelPlan(edit.doc,edit.evaluation.values);
-    await checkAttachmentNative(solids,settings,edit.affected);
+    await attachmentNativeCheck.check(solids,settings,edit.affected);
   }
   if(history.current()!==source||settings.some((value,i)=>value!==Number(kernelSettings[i].value)))
     throw Error('The model or geometry tolerances changed. Reopen the attachment editor.');
@@ -938,7 +940,7 @@ q('#box-face-attach').addEventListener('click',()=>action(()=>{
 }));
 const cancelKernel=document.createElement('button');cancelKernel.type='button';cancelKernel.textContent='Cancel geometry computation';q('#retry-kernel').before(cancelKernel);cancelKernel.onclick=()=>{geometryHealth?.invalidate();kernel.restart();meshPreparation.cancel('Canceled by user');meshHandoff.cancel();clashInspector?.invalidate();regionEvidence=null;kernelSignature=null;currentExact=new Map();staleBodies=new Map();measurement?.refresh();renderRegions();renderConnections();renderBodies();renderFeatureTree();kernelStatus.dataset.state='idle';kernelStatus.textContent='Geometry canceled; model remains editable. Retry exact geometry to rebuild.';finishProjectWrc(false);};
 q('#retry-kernel').addEventListener('click',()=>{geometryHealth?.invalidate();kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
-for(const input of kernelSettings) input.addEventListener('change',()=>{geometryHealth?.invalidate();kernelSignature=null;update('Geometry settings changed');});
+for(const input of kernelSettings) input.addEventListener('change',()=>{attachmentNativeCheck.reset();geometryHealth?.invalidate();kernelSignature=null;update('Geometry settings changed');});
 showInputs.addEventListener('change',()=>{renderBodies();renderFeatureTree();});
 segments.addEventListener('change',()=>action(()=>{
   if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }
@@ -1041,7 +1043,7 @@ for (const sample of MODELLER_SAMPLES) {
 q('#clear-recovery').addEventListener('click',()=>{try{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery cleared; next committed edit will save.';}catch(error){recoveryStatus.textContent=error.message;}});
 recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(sessionStorage,recoveryEnabled.checked);if(recoveryEnabled.checked)checkpoint();else{clearRecovery(sessionStorage);sessionStorage.removeItem(wrcRecoveryKey);recoveredResultSource=null;recoveryReadable=true;recoveryStatus.textContent='Recovery disabled';}}catch(error){recoveryStatus.textContent=error.message;}});
 q('#new-model').addEventListener('click',()=>{replaceModelHistory(createDocument([],0));selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
-window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
+window.addEventListener('pagehide',event=>{ attachmentNativeCheck.reset();if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
 if(restoredWrcCase&&screenStore.entries.has(restoredWrcCase)){
   guidedCase=restoredWrcCase;
