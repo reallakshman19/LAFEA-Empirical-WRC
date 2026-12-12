@@ -77,7 +77,31 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
  const calculator=await opened;await expect(calculator.locator('.wrc__gov b')).toHaveText(direct.governing.location);
  await expect(calculator.locator('.wrc__gov strong')).toHaveText(direct.governing.stressIntensity.toFixed(2)+' MPa');
  await calculator.getByRole('button',{name:/Send result to model/}).click();
- await expect(result).toHaveAttribute('data-stress',String(direct.governing.stressIntensity));
+ await expect(result).toHaveAttribute('data-state','calculated');
+ expect(Math.abs(Number(await result.getAttribute('data-stress'))-direct.governing.stressIntensity)).toBeLessThan(1e-10);
+ if(name==='gamma5-hand'){
+   const dir=process.env.WRC_BASELINE;
+   const frozen=dir?JSON.parse(await readFile(join(dir,name+'.json'),'utf8')):{input:source,result:direct};
+   expect(frozen.input).toEqual(source);
+   const rows=frozen.result.locations[0].result.rows;
+   const frozenDelta=Math.max(...after.flatMap((r,i)=>['circumferential','longitudinal','shear','stressIntensity'].map(k=>Math.abs(r[k]-rows[i][k]))));
+   expect(frozenDelta).toBeLessThan(1e-10);
+   await expect(page.getByRole('tab',{name:'View Result'})).toHaveAttribute('aria-selected','true');
+   await expect(calculator.locator('.wrc__points tbody tr')).toHaveCount(8);
+   await expect(result.locator('tbody tr')).toHaveCount(8);
+   const texts=table=>table.evaluateAll(rs=>rs.map(r=>[...r.cells].map(c=>c.textContent.trim())));
+   const columns=['circumferential','longitudinal','shear','stressIntensity'];
+   const viewRows=await texts(result.locator('tbody tr'));
+   expect(viewRows).toEqual(rows.map(r=>[r.location,...columns.map(k=>r[k].toFixed(3))]));
+   const calcRows=await texts(calculator.locator('.wrc__points tbody tr'));
+   expect(calcRows.map(r=>[r[0],...r.slice(1).map(Number)])).toEqual(rows.map(r=>[r.location,...columns.map(k=>+r[k].toFixed(2))]));
+   await expect(page.locator('#canvas')).toHaveAttribute('data-highlighted-body',name+'-attachment');
+   if(process.env.GUIDED_WRC_MODELS){
+     const out=process.env.GUIDED_WRC_MODELS;
+     await writeFile(join(out,name+'-roundtrip.json'),JSON.stringify({input:exported.case,result:candidate,frozenDelta,independent,calculatorRows:calcRows,returnedRows:viewRows},null,2));
+     await page.screenshot({path:join(out,name+'-result.png')});
+   }
+ }
  console.log(JSON.stringify({name,points:after.length,maxDelta,independent,governing:direct.governing.stressIntensity,point:direct.governing.location,modelOnly:{wall:g.wall,projection:g.projection,overlap:g.overlap}}));
 });
 test('guided geometry-only path creates no invented loads or stress result',async({page})=>{
