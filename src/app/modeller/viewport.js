@@ -92,6 +92,33 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     }
     host.dataset.draftBodies=String(draftGroup.children.length);render();
   }
+  const constructionGuide=new THREE.Group();scene.add(constructionGuide);
+  let lastGuide=null;
+  function showConstructionGuide(kind,value){
+    if(lastGuide&&lastGuide.kind===kind&&lastGuide.value===value)return;
+    lastGuide={kind,value};
+    for(const line of [...constructionGuide.children]){constructionGuide.remove(line);line.geometry.dispose();line.material.dispose();}
+    const add=(points,dashed)=>{
+      const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
+      const settings={color:0xffdc65,depthTest:false,depthWrite:false};
+      const scale=Math.max(value.section.outer*0.12,0.01);
+      const material=dashed?new THREE.LineDashedMaterial({...settings,dashSize:scale,gapSize:scale*0.55}):new THREE.LineBasicMaterial(settings);
+      const line=new THREE.Line(geometry,material);line.computeLineDistances();line.renderOrder=7;constructionGuide.add(line);
+    };
+    if(value){
+      const {path,section}=value,curved=path.kind==='arc-path';
+      if(kind==='path'){
+        add(curved?Array.from({length:65},(_,i)=>{const t=i/64*path.angle*Math.PI/180;return [path.radius*Math.cos(t),path.radius*Math.sin(t),0];}):[[0,0,0],[0,0,path.length]],true);
+      }else if(kind==='section'){
+        for(const radius of [section.outer,section.inner])add(Array.from({length:65},(_,i)=>{
+          const t=i/64*2*Math.PI,x=radius*Math.cos(t),y=radius*Math.sin(t);
+          return curved?[path.radius+x,0,y]:[x,y,0];
+        }),false);
+      }
+    }
+    host.dataset.constructionGuide=constructionGuide.children.length?kind:'';
+    render();
+  }
   let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null, advisoryIds=[];
   const visibleHit=hit=>!hidden.has(hit.object.userData.featureId)&&(!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0);
   const render = () => renderer.render(scene,camera);
@@ -249,7 +276,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,
+    select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
     setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
     drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},

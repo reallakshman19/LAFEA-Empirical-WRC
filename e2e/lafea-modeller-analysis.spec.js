@@ -42,20 +42,22 @@ test('existing real shell FE worker from modeller; explicit run, result and revi
   await open(page,model(922,19,6000,.5,161.925,{P:10000,Vc:0,Vl:0,Mc:0,Ml:0,Mt:0},true));
   const result=page.locator('[data-legacy-fe="fe"]');
   await expect(result).toHaveAttribute('data-state','ready');
-  await result.getByRole('button',{name:'Run shell FE: fe'}).click();
+  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+ await page.getByRole('button',{name:'Run shell FE: fe'}).click();
   await expect(result).toHaveAttribute('data-state','solved',{timeout:200000});
   // Frozen legacy solver benchmark, 1% tolerance (existing wrc-nozzle-fe-check).
   const actual=Number(await result.getAttribute('data-stress'));
   expect(Math.abs(actual-21.58)/21.58).toBeLessThan(.01);
   expect(JSON.parse(await result.getAttribute('data-mesh')).dofs).toBeGreaterThan(0);
   console.log('modeller FE radial load '+actual+' MPa, mesh '+await result.getAttribute('data-mesh'));
-  await page.getByRole('button',{name:'load — Local load case'}).click();
+  await page.getByRole('tab',{name:'Input',exact:true}).click();await page.getByRole('button',{name:'load — Local load case'}).click();
   await page.getByLabel('Fz',{exact:true}).fill('20000');
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(result).toHaveAttribute('data-state','ready');
   expect(await result.getAttribute('data-stress')).toBeNull();
-  await result.getByRole('button',{name:'Run shell FE: fe'}).click();
-  await result.getByRole('button',{name:'Cancel shell FE: fe'}).click();
+  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+ await page.getByRole('button',{name:'Run shell FE: fe'}).click();
+  await page.getByRole('button',{name:'Cancel shell FE: fe'}).click();
   await expect(result).toHaveAttribute('data-state','cancelled');
 });
 
@@ -69,10 +71,11 @@ test('physical extrados shell preparation exports intact host and paired offset 
     feature('body','sweep-annulus',{},['tube-section','tube-path']),
     feature('physical','physical-shell',{patchRadius:30,sectors:24,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:1,boundary:'fixed',thrustBasis:'not-applicable'},['load']));
   await open(page,data);
+  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
   const row=page.locator('[data-physical-shell="physical"]');
   await expect(row).toHaveAttribute('data-state','not-built');
   const downloadPromise=page.waitForEvent('download');
-  await row.getByRole('button',{name:'Prepare and download shell mesh: physical'}).click();
+  await page.getByRole('button',{name:'Prepare and download shell mesh: physical'}).click();
   const download=await downloadPromise;
   const mesh=JSON.parse(await readFile(await download.path(),'utf8'));
   await expect(row).toHaveAttribute('data-state','prepared');
@@ -99,8 +102,9 @@ test('actual extrados mechanical shell worker returns equilibrium evidence',asyn
     feature('body','sweep-annulus',{},['tube-section','tube-path']),
     feature('physical','physical-shell',{patchRadius:30,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['load']));
   await open(page,data);
+  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
   const row=page.locator('[data-physical-shell="physical"]');
-  await row.getByRole('button',{name:'Run mechanical shell FE',exact:true}).click();
+  await page.getByRole('button',{name:'Run mechanical shell FE',exact:true}).click();
   await expect(row).toHaveAttribute('data-solve-state','solved',{timeout:120000});
   const r=JSON.parse(await row.getAttribute('data-solve-result'));
   expect(r.maximum.vonMises).toBeGreaterThan(0);

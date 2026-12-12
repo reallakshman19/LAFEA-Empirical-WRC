@@ -34,11 +34,13 @@ async function freshTrial(page){
 }
 async function packet(page){
  const wait=page.waitForEvent('download');
+ await page.getByRole('tab',{name:'Results',exact:true}).click();
  await page.getByRole('button',{name:'Export WRC case: '+stem+'-wrc'}).click();
  return JSON.parse(await readFile(await (await wait).path(),'utf8'));
 }
 async function open(page,context){
  const wait=context.waitForEvent('page');
+ await page.getByRole('tab',{name:'Results',exact:true}).click();
  await page.getByRole('button',{name:'Open in WRC calculator: '+stem+'-wrc'}).click();
  return await wait;
 }
@@ -77,7 +79,7 @@ test('fresh 37 degree pressure case agrees with direct WRC, hand pressure arithm
  expect(Number(await screen.getAttribute('data-stress'))-browserResult.governing.stressIntensity).toBe(0);
  const table=target.locator('.wrc__points tbody tr');await expect(table).toHaveCount(8);
  for(let i=0;i<8;i++)await expect(table.nth(i).locator('td').last()).toHaveText(baselineRows[i].stressIntensity.toFixed(2));
- await target.close();await page.bringToFront();
+ await target.close();await page.bringToFront();await page.getByRole('tab',{name:'Input',exact:true}).click();
 
  // Independent Cartesian rotation, not a round trip through the application basis.
  const c=Math.cos(37*Math.PI/180),s=Math.sin(37*Math.PI/180);
@@ -92,11 +94,12 @@ test('fresh 37 degree pressure case agrees with direct WRC, hand pressure arithm
  const global=await packet(page);
  expect(max(Object.keys(loads).map(k=>global.case.loads[k]-loads[k]))).toBeLessThan(1e-8);
  expect(Math.abs(Number(await screen.getAttribute('data-stress'))-browserResult.governing.stressIntensity)).toBeLessThan(1e-10);
- await page.locator('[data-feature="'+stem+'-wrc"]').click();
+ await page.getByRole('tab',{name:'Input',exact:true}).click();await page.locator('[data-feature="'+stem+'-wrc"]').click();
  await fields.getByLabel('Entered nozzle pressure thrust',{exact:true}).selectOption('not-applicable');
  await page.getByRole('button',{name:'Apply feature'}).click();
  await expect(screen).toHaveAttribute('data-state','unavailable');
  await expect(screen).toContainText('Specify whether entered nozzle resultants include pressure thrust');
+ await page.getByRole('tab',{name:'Results',exact:true}).click();
  await expect(page.getByRole('button',{name:'Open in WRC calculator: '+stem+'-wrc'})).toHaveCount(0);
  await page.getByRole('button',{name:'Undo',exact:true}).click();
  await expect(screen).toHaveAttribute('data-state','calculated');

@@ -11,15 +11,17 @@ export function buildPhysicalShell(plan){
   if(!plan.placement||!plan.load)throw Error('Local shell source unavailable');
   return {...preparePhysicalShell(plan.host,plan.placement,plan.tube,plan.intent,plan.load,plan.settings,plan.worldFrame),sourceIds:plan.sourceIds,physicalBodyIds:plan.physicalBodyIds,sourceRevision:plan.sourceRevision,engineering:plan.engineering};
 }
-export function renderPhysicalShells(summary,model,values){
+export function renderPhysicalShells(summary,model,values,controls){
   runner.cancel();
   for(const plan of physicalShellPlans(model,values)){
     const row=document.createElement('div'),status=document.createElement('p'),button=document.createElement('button');
     row.dataset.physicalShell=plan.id;row.dataset.state='not-built';
     status.textContent=plan.id+': Prepare native midsurfaces, separate offset interface pairs and conservative free-end forces. Not a solved or coupled FE model. '+plan.engineering.warnings.join(' · ');
     button.type='button';button.textContent='Prepare and download shell mesh: '+plan.id;
-    row.append(status,button);summary.append(row);
-    runner.attach(row,()=>buildPhysicalShell(plan));
+    row.append(status);summary.append(row);
+    const actions=document.createElement('fieldset'),heading=document.createElement('legend');
+    heading.textContent='Physical shell: '+plan.id;actions.append(heading,button);controls.append(actions);
+    runner.attach(row,()=>buildPhysicalShell(plan),actions);
     button.onclick=()=>{
       try{
         const mesh=buildPhysicalShell(plan),url=URL.createObjectURL(new Blob([JSON.stringify(mesh,null,2)],{type:'application/json'}));

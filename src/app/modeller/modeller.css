@@ -56,7 +56,7 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(200px,230px) minmax(0,1fr) minmax(250px,290px); gap:8px; }
 .model-col { min-width:0; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; }
 .model-card { min-width:0; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); padding:8px 10px; }
-.model-card__h, #vessel-drawing > summary { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ui-muted); text-transform:uppercase; letter-spacing:.04em; }
+.model-card__h, #drawing-heading { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ui-muted); text-transform:uppercase; letter-spacing:.04em; }
 .model-card details + details { margin-top:8px; }
 .model-card details[open] { padding-bottom:4px; }
 
@@ -69,7 +69,7 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #feature-relations { display:grid; gap:4px; margin:8px 0; }
 
 /* Centre: the view bar, then the 3-D view and the drawing side by side, then the results. */
-.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) minmax(110px,28%); gap:8px; }
+.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:8px; }
 #modeller .model-viewbar { margin:0; padding:5px 8px; gap:6px 6px; align-items:center; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 .model-viewbar input[type=number] { width:74px; }
 #modeller .model-viewbar select { padding:4px 4px 4px 7px; }
@@ -223,3 +223,33 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #drawing-attachment-actions{padding:4px 0}
 #canvas-context{position:absolute;z-index:1;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:4px;background:var(--ui-panel);border:1px solid var(--ui-line);font-size:13px;pointer-events:none}
 #feature-utilities,#feature-dependencies,#feature-browse{margin:7px 0}
+
+
+.model-centre:has(>#workspace-results[open]){grid-template-rows:auto minmax(0,1fr) minmax(110px,28%)}
+#workspace-results>summary{margin:0;cursor:pointer}
+#workspace-results[open]>summary{margin-bottom:8px}
+.drawing-header{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:8px;position:relative}
+#drawing-heading{margin:0}
+#drawing-heading{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#drawing-setup{margin:0;flex:none}
+#drawing-setup>summary{cursor:pointer;border:1px solid var(--ui-line);border-radius:4px;padding:4px 6px;white-space:nowrap}
+.drawing-setup-content{position:absolute;top:100%;left:0;z-index:5;min-width:210px;max-width:260px;padding:8px;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:6px;box-shadow:0 4px 12px #0007}
+#drawing-chips{min-width:0;flex:1 1 0;flex-wrap:nowrap;overflow:auto;margin:0}
+#drawing-chips button{flex:none;white-space:nowrap}
+#canvas-feature-context{position:absolute;z-index:1;left:8px;top:8px;max-width:calc(100% - 16px);padding:5px 7px;color:#ffe197;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:4px;font-size:13px;pointer-events:none}
+@container(min-width:375px){.model-views[data-layout=split] #drawing-slot{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:374px){.model-views[data-layout=drawing] #drawing-slot{grid-template-columns:minmax(0,1fr)}}
+
+
+
+.workflow-tabs{display:flex;gap:4px;position:sticky;top:0;z-index:3;background:var(--ui-panel);padding:3px}
+.workflow-tabs button{flex:1 1 0;min-width:0}
+.workflow-tabs button[aria-selected=true]{border-color:var(--ui-accent);background:var(--ui-control-active)}
+#modeller:not([data-active-workflow=input]) #properties-column{display:none}
+@media(min-width:851px){#modeller:not([data-active-workflow=input]) .model-layout{grid-template-columns:minmax(180px,230px) minmax(0,1fr)}}
+
+
+#modeller:not([data-active-workflow=input]) :is(#drawing-setup,#drawing-dimensions){display:none}
+.workflow-analysis-lead{border-bottom:1px solid var(--ui-line);padding:0 0 8px;margin:0 0 8px}
+.workflow-analysis-lead h3,.workflow-analysis-lead p{margin:4px 0 6px}
+#analysis-run-controls fieldset{margin:6px 0;padding:6px;min-width:0}

@@ -2,13 +2,39 @@ const key='lafea/modeller/view/v1';
 const views=['three','engineering','unrolled','split','drawing'];
 const scaleSteps=[0.8,1,1.25,1.5,2];
 function restore(){try{return JSON.parse(localStorage.getItem(key))??{};}catch{return {};}}
-export function mountWorkspace(root,{fit3d}){
+export function mountWorkspace(root,{fit3d,onWorkflow=()=>{}}){
  const q=s=>root.querySelector(s),layout=q('#workspace-layout'),pane=q('.model-drawing-pane'),view=q('.model-views');
  const slider=q('#canvas-height'),zoom=q('#drawing-zoom'),zoomReadout=q('#drawing-zoom-level'),fit=q('#fit');
  const tabs=[...root.querySelectorAll('[data-view-tab]')],saved=restore(),state={layout:views.includes(saved.layout)?saved.layout:'split',engineering:1,unrolled:1,drawing:1,split:1};
  for(const k of ['engineering','unrolled','drawing','split'])if(scaleSteps.includes(saved[k]))state[k]=saved[k];
  if(Number.isInteger(saved.splitShare)&&saved.splitShare>=30&&saved.splitShare<=70)slider.value=saved.splitShare;
  const positions={};
+ const workflowTabs=[...root.querySelectorAll('[data-workflow]')],drawer=q('#workspace-results');
+ let activeWorkflow='input',lastWork='input';
+ function selectWorkflow(value){
+  if(value!=='results')lastWork=value;
+  activeWorkflow=value;root.dataset.activeWorkflow=value;drawer.open=value==='results';
+  for(const tab of workflowTabs){
+   const active=tab.dataset.workflow===value;
+   tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+   q('#'+tab.getAttribute('aria-controls')).hidden=!active;
+  }
+  onWorkflow(value);
+ }
+ for(const tab of workflowTabs){
+  tab.addEventListener('click',()=>selectWorkflow(tab.dataset.workflow));
+  tab.addEventListener('keydown',event=>{
+   const index=workflowTabs.indexOf(tab),n=workflowTabs.length;
+   const next={ArrowLeft:(index+n-1)%n,ArrowRight:(index+1)%n,Home:0,End:n-1}[event.key];
+   if(next===undefined)return;event.preventDefault();
+   const target=workflowTabs[next];selectWorkflow(target.dataset.workflow);target.focus();
+  });
+ }
+ q('#analysis-wrc-results').onclick=()=>selectWorkflow('results');
+ drawer.addEventListener('toggle',()=>{
+  if(drawer.open!==(activeWorkflow==='results'))selectWorkflow(drawer.open?'results':lastWork);
+ });
+ selectWorkflow('input');
  const persist=()=>{try{localStorage.setItem(key,JSON.stringify({...state,splitShare:+slider.value}));}catch{/* optional view settings */}};
  function setZoom(){
   const k=state.layout;view.style.setProperty('--drawing-zoom',String(state[k]??1));

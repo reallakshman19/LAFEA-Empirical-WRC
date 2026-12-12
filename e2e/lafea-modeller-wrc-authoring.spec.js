@@ -27,6 +27,7 @@ async function create(page,form){
 }
 async function calc(page,context,screen){
  const opened=context.waitForEvent('page');
+ await page.locator('#workspace-results > summary').click();
  await page.getByRole('button',{name:'Open in WRC calculator: fresh-proof-wrc'}).click();
  const target=await opened;
  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export WRC case: fresh-proof-wrc'}).click();
@@ -69,7 +70,7 @@ test('fresh modeller-only WRC screening: explicit allowables transfer without re
  await expect(target.locator('[data-k="allowableS"]')).toHaveValue('40');
  await expect(target.locator('[data-k="allowableSps"]')).toHaveValue('120');
  await expect(target.locator('[data-slot="check"] h3')).toContainText('PASS');
- await target.close(); await page.bringToFront();
+ await target.close(); await page.bringToFront();await page.getByRole('tab',{name:'Input',exact:true}).click();
  await page.locator('[data-feature=fresh-proof-wrc]').click({timeout:8000});
  await page.getByLabel('WRC bending classification',{exact:true}).selectOption('PB');
  await page.getByRole('button',{name:'Apply feature'}).click();

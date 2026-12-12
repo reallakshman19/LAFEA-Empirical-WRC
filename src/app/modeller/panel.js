@@ -1,6 +1,6 @@
 import {openExchange,exchangeReport} from './external-exchange.js';
 import {mountClashInspector} from './clash-ui.js';
-import {assemblyLinks,assemblyMembers,hostCutTip,linkedFeatureChanges} from './assembly-links.js';
+import {assemblyLinks,assemblyMembers,hostCutTip,linkedFeatureChanges,nativeRoot} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
@@ -51,7 +51,7 @@ const form = q('form');
 const idBox = q('#feature-id'), opBox = q('#operation'), fieldsBox = q('#fields');
 const tree = q('#features'), status = q('#model-status'), summary = q('#model-summary');
 const segments = q('#segments'), limit = q('#history-limit');
-const legacyFeView=createLegacyFeView(summary);
+const legacyFeView=createLegacyFeView(summary,q('#analysis-run-controls'));
 let historyCapacity = Number(limit.value), displaySegments = Number(segments.value);
 const recoveryStatus=q('#recovery-status'), recoveryEnabled=q('#recover-edits');
 let initial=createDocument([],0), recoveryReadable=true;
@@ -63,16 +63,21 @@ function checkpoint(){
   catch(error){recoveryStatus.textContent='Recovery save failed: '+error.message+'; download JSON to keep changes.';}
 }
 let selection = null, selectedFace=null;
-let vesselDrawing,advisoryOwner=null;
+let vesselDrawing,advisoryOwner=null,advisoryIds=[];
+const selectedFeatureLabel=q("#canvas-feature-context");
 const canvas=q('#canvas'),canvasContext=q('#canvas-context');
 function ensure3D(){if(!['three','split'].includes(q('.model-views').dataset.layout))workspace.setLayout('split');}
 function showContext(owner,ids,text,reveal=false){
   if(!text&&advisoryOwner!==owner||text&&!reveal&&advisoryOwner&&advisoryOwner!==owner)return;
   if(reveal)ensure3D();
   if(owner!=='assembly'&&advisoryOwner==='assembly')viewport?.showDraft([],displaySegments);
-  advisoryOwner=text?owner:null;canvasContext.hidden=!text;canvasContext.textContent=text;
-  viewport?.setAdvisory([...new Set(ids.filter(Boolean).map(id=>displayBody(id)).filter(Boolean))]);
+  advisoryOwner=text?owner:null;advisoryIds=text?ids:[];canvasContext.textContent=text;
+  reflectAdvisory();
   showEdges();
+}
+function reflectAdvisory(){
+  const visible=Boolean(advisoryOwner)&&root.dataset.activeWorkflow!=='results';canvasContext.hidden=!visible;
+  viewport?.setAdvisory(visible?[...new Set(advisoryIds.filter(Boolean).map(id=>displayBody(id)).filter(Boolean))]:[]);
 }
 function displayBody(id){
   if(!id)return null;
@@ -86,10 +91,23 @@ function displayBody(id){
       return [tip,link.host.id].find(visible)??null;
     }
   }
-  return null;
+  const parents=features.filter(feature=>feature.op==='sweep-annulus'&&feature.inputs.includes(id)&&visible(feature.id));
+  return parents.length===1?parents[0].id:null;
+}
+function constructionSelection(id,body){
+  if(!body)return null;
+  const features=history.current().features,source=features.find(f=>f.id===id);
+  const kind=source?.op==='annulus'?'section':['line-path','arc-path'].includes(source?.op)?'path':null;
+  if(!kind)return null;
+  const byId=new Map(features.map(feature=>[feature.id,feature])),owner=byId.get(nativeRoot(byId,body));
+  const value=owner?.op==='sweep-annulus'&&owner.inputs.includes(id)?currentAnalytic.get(owner.id):null;
+  return value?.kind==='annular-sweep'?{kind,value}:null;
 }
 function pickingBody(){return displayBody(selection);}
 function reflectSelection(){const id=displayBody(selection);viewport?.select(id,id===selection?selectedFace:null);canvas.dataset.selectedFeature=selection??'';
+ const reviewing=root.dataset.activeWorkflow==='results';
+ const guide=reviewing?null:constructionSelection(selection,id);viewport?.showConstructionGuide(guide?.kind,guide?.value);
+ selectedFeatureLabel.hidden=reviewing||!selection;selectedFeatureLabel.textContent=selection?(guide?.kind==='section'?'Section profile: ':guide?.kind==='path'?'Sweep path: ':'Selected feature: ')+selection+(id?'':' · No visible 3D body'):'';
  q('#selection-view-note').textContent=selection&&!id?'No visible 3D body for this feature. Show construction bodies or select a visible body.':'';
  updateViewActions();}
 const faceMode=q('#pick-native-face'),faceInfo=q('#native-face-info');
@@ -455,8 +473,9 @@ function update(message = '') {
   if(!screens.length){const hint=document.createElement('p');hint.textContent=documentModel.features.length?'No WRC case in this model. Add a supported geometry and its loads to calculate.':'Start a guided model to enter geometry first.';summary.append(hint);}
   renderWrcScreens(screens);
   if(details.childNodes.length>1)summary.append(details);
+  const analysisRuns=q('#analysis-run-controls');analysisRuns.replaceChildren();
   legacyFeView.render(documentModel,currentAnalytic,screens);
-  renderPhysicalShells(summary,documentModel,currentAnalytic);
+  renderPhysicalShells(summary,documentModel,currentAnalytic,analysisRuns);
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
@@ -534,7 +553,7 @@ function previewPropertyEdit(){
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
-const workspace=mountWorkspace(root,{fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
 // Settings is a drop-down: a click outside it or Esc closes it.

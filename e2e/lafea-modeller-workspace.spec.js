@@ -37,9 +37,12 @@ for(const viewport of [{width:1440,height:900},{width:1024,height:768}]){
   await expect(page.locator('#drawing-zoom-level')).toHaveText('100%');
   await tab('Engineering Drawing').click();
   await expect(page.locator('#drawing-zoom-level')).toHaveText('125%');
+  await expect(page.locator('#workspace-results')).not.toHaveAttribute('open','');
+  await page.locator('#workspace-results > summary').click();
   await expect(page.getByRole('heading',{name:'WRC screening result'})).toBeVisible();
   await expect(page.locator('#kernel-volumes')).toBeHidden();
   await page.locator('#results-diagnostics summary').click();await expect(page.locator('#kernel-volumes')).toBeVisible();
+  await expect(page.locator('#properties-column')).toBeHidden();await page.getByRole('tab',{name:'Input',exact:true}).click();
   await expect.poll(()=>page.getByRole('complementary',{name:'Properties'}).evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThan(2);
   await page.reload();
   await expect(tab('Engineering Drawing')).toHaveAttribute('aria-pressed','true');
@@ -75,6 +78,7 @@ test('canvas tracks contextual selection, native edge, assembly draft and unsolv
  await expect(canvas).toHaveAttribute('data-draft-bodies','1');
  await expect(page.locator('#features')).not.toContainText('preview-support');
  await page.locator('#assembly-tools > summary').click();await expect(canvas).toHaveAttribute('data-draft-bodies','0');
+ await page.getByRole('tab',{name:'Analysis',exact:true}).click();
  await page.locator('#clash-inspector > summary').click();
  await page.locator('#clash-a').selectOption('pipe');await page.locator('#clash-b').selectOption('trunnion');
  await expect(canvas).toHaveAttribute('data-advisory-bodies',JSON.stringify(['pipe','trunnion']));
@@ -82,5 +86,46 @@ test('canvas tracks contextual selection, native edge, assembly draft and unsolv
  await expect(page.locator('#canvas-context')).toContainText('Clearance mm: 3.5');
  await expect(page.locator('#canvas-context')).toContainText('Not checked');
  await page.locator('#clash-mode').selectOption('all');await expect(page.locator('#clash-a')).toBeHidden();
+ await page.getByRole('tab',{name:'Analysis',exact:true}).click();
  await page.locator('#clash-inspector > summary').click();await expect(page.locator('#canvas-context')).toBeHidden();
+});
+
+
+test('construction cues remain visible with clash colours and workspace reclaims drawing space',async({page})=>{
+ test.setTimeout(65000);await page.setViewportSize({width:1580,height:960});await page.goto('/modeller.html');
+ const results=page.locator('#workspace-results'),canvas=page.locator('#canvas'),drawing=page.locator('#drawing-slot');
+ await expect(results).not.toHaveAttribute('open','');
+ await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+ await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+ await page.locator('#clash-inspector > summary').click();
+ await page.locator('#clash-a').selectOption('pipe');await page.locator('#clash-b').selectOption('trunnion');
+ await page.getByRole('tab',{name:'Input',exact:true}).click();
+ await page.locator('[data-feature="pipe-section"]').click();
+ await expect(canvas).toHaveAttribute('data-construction-guide','section');
+ await expect(page.locator('#canvas-feature-context')).toContainText('Section profile: pipe-section');
+ await page.locator('[data-feature="pipe-path"]').click();
+ await expect(canvas).toHaveAttribute('data-construction-guide','path');
+ await expect(canvas).toHaveAttribute('data-advisory-bodies',JSON.stringify(['pipe','trunnion']));
+ await expect(page.locator('#canvas-feature-context')).toContainText('Sweep path: pipe-path');
+ await page.locator('[data-feature="trunnion"]').click();
+ await expect(canvas).toHaveAttribute('data-construction-guide','');
+ const [side,end]=await drawing.locator('svg').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y];}));
+ expect(end[0]).toBeGreaterThan(side[0]);expect(end[1]).toBe(side[1]);
+ const [headline,setup,attachment]=await page.locator('.drawing-header > *').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return (b.top+b.bottom)/2;}));
+ expect(Math.abs(headline-setup)).toBeLessThan(2);expect(Math.abs(setup-attachment)).toBeLessThan(2);
+ const canvasHeight=async()=>(await canvas.boundingBox()).height;
+ const expandedHeight=await canvasHeight();await results.locator('summary').first().click();
+ await expect.poll(canvasHeight).toBeLessThan(expandedHeight);
+ await expect(page.getByRole('heading',{name:'WRC screening result'})).toBeVisible();
+ await results.locator('summary').first().click();await expect.poll(canvasHeight).toBe(expandedHeight);
+ const tabs=page.getByRole('tablist',{name:'Modeller workflow'});
+ await tabs.getByRole('tab',{name:'Analysis',exact:true}).click();
+ await expect(page.locator('#analysis-tools')).toBeVisible();await expect(page.locator('#input-tools')).toBeHidden();await expect(page.locator('#properties-column')).toBeHidden();
+ await tabs.getByRole('tab',{name:'Analysis',exact:true}).press('ArrowRight');
+ await expect(tabs.getByRole('tab',{name:'Results',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(results).toHaveAttribute('open','');await expect(page.locator('#analysis-tools')).toBeHidden();
+ await expect(page.locator('#canvas-context')).toBeHidden();
+ await page.reload();await expect(tabs.getByRole('tab',{name:'Input',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(results).not.toHaveAttribute('open','');
 });
