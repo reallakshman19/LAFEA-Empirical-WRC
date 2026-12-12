@@ -79,7 +79,7 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
  await calculator.getByRole('button',{name:/Send result to model/}).click();
  await expect(result).toHaveAttribute('data-state','calculated');
  expect(Math.abs(Number(await result.getAttribute('data-stress'))-direct.governing.stressIntensity)).toBeLessThan(1e-10);
- if(name==='gamma5-hand'){
+ if(name==='gamma5-hand'||name==='caesar-gamma48'){
    const dir=process.env.WRC_BASELINE;
    const frozen=dir?JSON.parse(await readFile(join(dir,name+'.json'),'utf8')):{input:source,result:direct};
    expect(frozen.input).toEqual(source);
