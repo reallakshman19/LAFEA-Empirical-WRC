@@ -1,7 +1,7 @@
 import { FE_STRESS_RAMP } from '../wrc/fe-contour.js';
 import { buildStressOverlay } from './wrc-result-overlay.js';
 
-export function mountStressViewer(root,{getEntries,getHost,isVisible,show,fit}){
+export function mountStressViewer(root,{getEntries,getCases,sendCase,getHost,isVisible,show,fit}){
  const doc=root.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text??''});
  const group=make('div'),caseBox=make('select'),site=make('select'),surface=make('select'),mode=make('select');
  const status=make('p'),legend=make('div'),details=make('div'),fitButton=make('button','Zoom to stress plot');
@@ -14,7 +14,15 @@ export function mountStressViewer(root,{getEntries,getHost,isVisible,show,fit}){
  };
  fill(surface,[['u','Outside (u)'],['l','Inside (l)']], 'u');
  group.append(label('Result case',caseBox),label('Location',site),label('Shell surface',surface),label('Plot',mode),fitButton,status,legend,details);
- root.append(group);
+ const empty=make('div'),emptyTitle=make('strong','No calculated results yet'),emptyStatus=make('p'),available=make('select'),start=make('button','Open WRC 537 calculator');
+ const picker=label('Case to calculate',available);
+ empty.className='model-stress-controls';emptyStatus.setAttribute('role','status');start.type='button';
+ start.onclick=()=>{
+   const error=sendCase(available.value);
+   emptyStatus.textContent=error||'Calculator opened in another tab. Click Send result to model there to populate this view.';
+ };
+ empty.append(emptyTitle,picker,start,emptyStatus);
+ root.append(empty,group);
  function draw(){
    if(!isVisible()){show(null);return;}
    const entry=getEntries().find(e=>e.plan.id===caseBox.value);
@@ -50,6 +58,18 @@ export function mountStressViewer(root,{getEntries,getHost,isVisible,show,fit}){
  function refresh(id,preferFe=false){
    if(!isVisible()){show(null);return;}
    const entries=getEntries();
+   group.hidden=entries.length===0;empty.hidden=entries.length>0;
+   if(!entries.length){
+     const availableCases=getCases();
+     fill(available,availableCases.map(id=>[id,id]),available.value);
+     picker.hidden=availableCases.length<2;
+     start.hidden=availableCases.length===0;
+     emptyStatus.textContent=availableCases.length
+       ? 'Open the calculator for this model, then click Send result to model in the calculator.'
+       : 'No WRC case is ready. In Model, check the attachment and its load inputs.';
+     show(null);
+     return;
+   }
    const current=caseBox.value,selected=id??current;
    fill(caseBox,entries.map(e=>[e.plan.id,e.plan.id]),selected);
    const entry=entries.find(e=>e.plan.id===caseBox.value);

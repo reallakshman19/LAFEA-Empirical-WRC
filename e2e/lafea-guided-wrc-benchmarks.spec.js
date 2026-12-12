@@ -405,3 +405,32 @@ test('calculator edits cannot be returned as though they matched the 3D model',a
  await send.click();
  await expect(page.locator('[data-wrc-screen="trunnion-wrc"]')).toHaveAttribute('data-state','calculated');
 });
+
+test('View Result shows how to calculate after reopening an editable model',async({page,context})=>{
+ test.setTimeout(90000);
+ await page.goto('/modeller.html');
+ await page.getByRole('tab',{name:'View Result',exact:true}).click();
+ const viewer=page.getByRole('tabpanel',{name:'View Result',exact:true});
+ const launcher=viewer.getByRole('button',{name:'Open WRC 537 calculator',exact:true});
+ await expect(viewer.getByText('No WRC case is ready.',{exact:false})).toBeVisible();
+ await expect(launcher).toBeHidden();
+ const model=process.env.WRC_REOPEN_MODEL;
+ const id=model?'blank-starter-wrc':'trunnion-wrc';
+ if(model)await page.locator('#open').setInputFiles(model);
+ else await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:45000});
+ await expect(viewer.getByRole('combobox',{name:'Result case',exact:true})).toBeHidden();
+ await expect(launcher).toBeVisible();
+ const output=process.env.GUIDED_WRC_MODELS;
+ if(output)await page.screenshot({path:join(output,'view-result-before-calculation.png')});
+ const opened=context.waitForEvent('page');
+ await launcher.click();
+ const calc=await opened;
+ await expect(viewer.getByText('Calculator opened in another tab.',{exact:false})).toBeVisible();
+ await expect(calc.locator('.wrc__gov strong')).toHaveText(model?'62.70 MPa':'32.08 MPa');
+ await calc.getByRole('button',{name:/Send result to model/}).click();
+ await expect(viewer.getByRole('combobox',{name:'Result case',exact:true})).toHaveValue(id);
+ await expect(launcher).toBeHidden();
+ await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+ if(output)await page.screenshot({path:join(output,'view-result-after-calculation.png')});
+});

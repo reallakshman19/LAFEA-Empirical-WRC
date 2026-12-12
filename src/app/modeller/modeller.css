@@ -276,3 +276,5 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-stress-controls p{margin:3px 0}
 .model-stress-scale{display:flex;flex-wrap:wrap;gap:2px;font-size:10px}
 .model-stress-scale span{padding:2px;color:#fff;background:#162d4a;text-shadow:0 1px 3px #000,0 0 3px #000}
+
+.model-stress-controls[hidden]{display:none}

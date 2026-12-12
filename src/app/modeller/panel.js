@@ -350,7 +350,16 @@ function openWrc(packet,source,plans){
       window.focus();
       reply('Result sent. Switch to the 3D Model tab to view it.');
     };
-  }catch(error){channel.close();try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}
+    return '';
+  }catch(error){channel.close();try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;return error.message;}
+}
+function sendWrcScreen(id){
+  const {source,plans}=screenStore;
+  const plan=plans?.get(id);
+  if(source!==history.current()||plan?.state!=='ready')return 'This case is no longer ready. Check the current model inputs.';
+  if(failedUpstream(source.features,id,failedGeometry).length)return 'Resolve failed geometry before sending this case.';
+  try{return openWrc(modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA),source,[plan]);}
+  catch(error){return error.message;}
 }
 function renderWrcScreens(screens){
   const epoch=++screenEpoch,source=history.current();screenStore={source,entries:new Map(),plans:new Map(screens.map(p=>[p.id,p])),failures:new Map()};
@@ -382,11 +391,7 @@ function renderWrcScreens(screens){
     };
     const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Send to WRC 537';
     openCase.setAttribute('aria-label','Send to WRC 537: '+plan.id);actions.append(openCase,exportCase);
-    openCase.onclick=()=>{
-      if(epoch!==screenEpoch||history.current()!==source)return;
-      if(failedUpstream(source.features,plan.id,failedGeometry).length){status.textContent='Resolve failed geometry before sending this case.';return;}
-      try{openWrc(packet(),source,[plan]);}catch(error){status.textContent=error.message;}
-    };
+    openCase.onclick=()=>{const error=sendWrcScreen(plan.id);if(error)status.textContent=error;};
     const prior=returnedWrc.get(plan.id);
     if(!prior)continue;
     const row=document.createElement('section');row.className='guided-result';row.dataset.wrcScreen=plan.id;
@@ -582,7 +587,7 @@ function previewPropertyEdit(){
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
-const stressViewer=mountStressViewer(q('#results-tools'),{getEntries:()=>[...screenStore.entries].map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
+const stressViewer=mountStressViewer(q('#results-tools'),{getCases:()=>[...(screenStore.plans?.values()??[])].filter(p=>p.state==='ready').map(p=>p.id),sendCase:sendWrcScreen,getEntries:()=>[...screenStore.entries].map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
 const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
