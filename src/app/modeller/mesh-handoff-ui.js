@@ -60,7 +60,8 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
   }catch(error){if(token===epoch)show(error.message,'warning');}
  }
  input.addEventListener('change',async()=>{
-  cancel();const file=input.files[0];if(!file)return;
+  const file=input.files[0];if(!file)return;
+  input.value='';cancel();
   const token=epoch,source=getDocument();
   try{const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;loaded={bundle,source};audit();}
   catch(error){if(token===epoch)show(error.message,'warning');}
