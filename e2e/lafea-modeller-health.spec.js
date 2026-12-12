@@ -8,6 +8,8 @@ async function open(page,features) {
 }
 async function check(page) {
   await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+  const prep=page.locator('#mesh-preparation');
+  if (!(await prep.evaluate(node=>node.open))) await prep.locator(':scope > summary').click();
   const panel=page.locator('#geometry-health');
   if (!(await panel.evaluate(node=>node.open))) await panel.locator('summary').click();
   await panel.getByRole('button',{name:'Check geometry',exact:true}).click();
@@ -40,7 +42,6 @@ test('MP6: thin native plate warns, highlights, and expires after a mesh-size ch
   await expect(row).toContainText('shortest edge 0.2 mm');
   await row.getByRole('button').click();
   await expect(page.locator('#canvas')).toHaveAttribute('data-advisory-bodies','["plate"]');
-  await page.locator('#mesh-preparation > summary').click();
   await page.getByLabel('Requested mesh size (mm, optional)',{exact:true}).fill('4');
   await expect(panel.getByRole('status')).toHaveAttribute('data-state','stale');
   await expect(page.locator('#canvas')).toHaveAttribute('data-advisory-bodies','[]');

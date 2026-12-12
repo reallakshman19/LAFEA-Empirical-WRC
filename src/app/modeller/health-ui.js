@@ -1,6 +1,6 @@
 import {healthThresholds} from './health-rules.js';
 
-export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMeshSize, submit, highlight}) {
+export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMeshSize, submit, highlight, onChange=()=>{}}) {
   const make = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
   const section = make('details', '');
   section.id = 'geometry-health';
@@ -12,17 +12,17 @@ export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMe
   const thresholds = make('p', '');
   const list = make('ul', '');
   section.append(make('summary', 'Geometry health'), run, status, thresholds, list);
-  host.prepend(section);
-  let sequence = 0, scan = null;
+  host.querySelector('#mesh-handoff-summary').after(section);
+  let sequence = 0, scan = null, currentReceipt = null;
   const fmt = value => value === null ? 'not available' : Number(value.toPrecision(6)).toString();
   function invalidate(message = 'Geometry health is out of date. Run Check geometry again.') {
     if (!scan) return;
-    scan = null;
+    scan = null; currentReceipt = null;
     status.dataset.state = 'stale';
     status.textContent = message;
     thresholds.textContent = '';
     list.replaceChildren();
-    highlight([], '');
+    highlight([], ''); onChange();
   }
   function refresh() {
     if (scan && (scan.source !== getDoc() || scan.meshSize !== getMeshSize())) invalidate();
@@ -31,6 +31,7 @@ export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMe
     refresh();
     if (!scan || scan.id !== receipt?.id) return;
     const rows = [...receipt.results, ...scan.unbuilt];
+    currentReceipt = receipt;
     list.replaceChildren();
     for (const row of rows) {
       const card = make('li', '');
@@ -51,12 +52,14 @@ export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMe
     status.textContent = rows.length ? ['ok','warning','invalid','unavailable']
       .map(state => rows.filter(r => r.state === state).length + ' ' + state).join(' · ') :
       'No final native bodies to inspect.';
+    onChange();
   }
   run.onclick = () => {
     refresh();
     try {
       const meshSize = getMeshSize(), limits = healthThresholds(meshSize), bodyIds = getBodyIds();
       scan = {source:getDoc(), meshSize, id:++sequence, unbuilt:getUnbuilt()};
+      currentReceipt = null; onChange();
       list.replaceChildren();
       highlight([], '');
       thresholds.textContent = 'Thresholds: edge ' + fmt(limits.edgeMm) + ' mm; face ' + fmt(limits.faceMm2) +
@@ -67,7 +70,7 @@ export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMe
       if (!bodyIds.length) accept({...request, results:[]});
       else submit(request);
     } catch (error) {
-      scan = null;
+      scan = null; currentReceipt = null; onChange();
       status.dataset.state = 'unavailable';
       status.textContent = error.message;
       thresholds.textContent = '';
@@ -75,7 +78,7 @@ export function mountGeometryHealth(host, {getDoc, getBodyIds, getUnbuilt, getMe
       highlight([], '');
     }
   };
-  return {refresh, accept, invalidate, interrupted:() => {
+  return {refresh, accept, invalidate, receipt:()=>scan?.source===getDoc()&&scan.meshSize===getMeshSize()?currentReceipt:null, interrupted:() => {
     if (status.dataset.state === 'pending') invalidate('Geometry check was interrupted. Run it again.');
   }};
 }

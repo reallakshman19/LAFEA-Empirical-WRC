@@ -1,12 +1,14 @@
 import {shellMesherJobPacket} from './native-shell-mesher-job.js';
 import {mountMeshSizeAdvisory} from './mesh-size-advisory.js';
+import {mountMeshHandoffSummary} from './mesh-handoff-summary.js';
 import {preparationRequest,preparationMatches,preparationPacket,shellMatchesSelectedBodies} from './mesh-preparation.js';
 import {buildPhysicalShell} from './physical-shell-plan.js';
 /** Capture immutable source document; edits never silently export stale geometry. */
-export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot}){
+export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot,getHealth}){
   const q=id=>root.querySelector('#'+id),state=q('prepare-status');
   let token=0,pending=null;
   mountMeshSizeAdvisory(root,getSnapshot,getDocument);
+  const handoff=mountMeshHandoffSummary(q('mesh-preparation'),{getDocument,getSnapshot,getHealth,getBodyIds});
   const show=(message,kind='idle')=>{state.textContent=message;state.dataset.state=kind;};
   function cancel(message='Geometry preparation canceled by a model or kernel settings change.'){
     if(pending){pending=null;show(message,'warning');}
@@ -19,8 +21,10 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
     const source=getDocument(),select=q('prepare-local-region'),ids=new Set(getBodyIds(q('prepare-scope').value));
     select.replaceChildren(new Option('None',''));
     for(const r of getSnapshot(source).regionOwnership)if(r.state==='mapped'&&ids.has(r.target))select.add(new Option(r.id+' · '+r.target,r.id));
+    handoff.refresh();
   };
   q('prepare-geometry').addEventListener('click',()=>{
+    handoff.clear();
     try{
       const source=getDocument(),format=q('prepare-format').value;
       const request=preparationRequest({revision:source.revision,bodyIds:getBodyIds(q('prepare-scope').value),idealization:q('prepare-idealization').value,meshSizeMm:q('prepare-size').value===''?null:Number(q('prepare-size').value),format,includeShell:q('prepare-shell').checked,token:++token});
@@ -30,17 +34,17 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
         if(request.idealization==='solid'&&r&&[sizeMm,distanceMm].every(v=>Number.isFinite(v)&&v>0))localSizing={regionId,bodyId:r.target,sizeMm,distanceMm};
         else localSizing={regionId,warning:'Local solid refinement not applied: choose current solid region and explicit positive size/distance.'};
       }
-      pending={request,source,localSizing};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
+      pending={request,source,localSizing,setup:handoff.setup()};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');}
   });
-  return {cancel,prepareShellJob(job,bodyIds){
+  return {cancel,refreshHandoff:handoff.refresh,prepareShellJob(job,bodyIds){
     const source=getDocument();
     try{const request=preparationRequest({revision:source.revision,bodyIds:bodyIds.length?bodyIds:getBodyIds('visible'),idealization:'shell',meshSizeMm:job.baseSizeMm,format:'packet',includeShell:false,token:++token});
       pending={request,source,job};show('Preparing combined native CAD and shell mesher job…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');throw error;}
   },accept(response){
     if(!pending||!response)return;
-    const {request,source,localSizing,job}=pending;
+    const {request,source,localSizing,job,setup}=pending;
     if(response.token!==request.token)return;
     pending=null;
     if(source!==getDocument()||!preparationMatches(request,response,source)){show('Model changed; request a current geometry export.','warning');return;}
@@ -63,6 +67,7 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       if(localSizing){if(localSizing.warning)packet.warnings.push(localSizing.warning);else packet.localSizing=[localSizing];}
       const exported=job?shellMesherJobPacket(packet,job):packet;
       download(JSON.stringify(exported,null,2),job?'native-shell-mesher-job.json':'local-stress-mesh-preparation.json','application/json');
+      if(!job)handoff.accept(packet,source,setup);
       show(packet.bodies.filter(b=>b.state==='exported').length+'/'+packet.bodies.length+' native bodies, '+packet.regions.filter(r=>r.state==='exported').length+' physical regions, '+packet.shellPreparations.length+' supported shell preparations exported. '+packet.warnings.length+' advisory warnings. Not a general solver-ready mesh.','ready');
     }catch(error){show(error.message,'warning');}
   }};

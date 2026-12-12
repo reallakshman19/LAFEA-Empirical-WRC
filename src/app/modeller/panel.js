@@ -170,7 +170,7 @@ let currentAnalytic=new Map(), currentExact=new Map(), plan=[], fitPending=false
 let lastGood={history:null,bodies:new Map()},staleBodies=new Map(),failedGeometry=new Set();
 let kernelFailures=new Map(),analyticDiagnostics=new Map(),hiddenBodies=new Set(),visibilityHistory=null;
 const showInputs=q('#show-inputs');
-const meshPreparation=mountMeshPreparation(document,{getDocument:()=>history.current(),getBodyIds:scope=>scope==='selected'?(plan.some(([id])=>id===selection)?[selection]:[]):[...visibleBodies(plan,false)],submit:request=>requestKernel(request),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact)});
+const meshPreparation=mountMeshPreparation(document,{getHealth:()=>geometryHealth?.receipt(),getDocument:()=>history.current(),getBodyIds:scope=>scope==='selected'?(plan.some(([id])=>id===selection)?[selection]:[]):[...visibleBodies(plan,false)],submit:request=>requestKernel(request),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact)});
 const meshHandoff=mountMeshHandoff(document,{prepareShellJob:(job,bodyIds)=>meshPreparation.prepareShellJob(job,bodyIds),getDocument:()=>history.current(),getSnapshot:source=>engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact),onOverlay:(bundle,region)=>viewport?.showReturnedMesh(bundle,region),getEvidence:(source,spatial)=>({revision:source.revision,sourceBinding:JSON.stringify(source),bodies:regionEvidence?.signature===kernelSignature?[...currentExact].map(([id,b])=>({id,volumeMm3:b.volume,centroidMm:b.centroid,...(spatial?{surface:{vertices:b.mesh.vertices,triangles:b.mesh.triangles}}:{})})):[],regions:engineeringSnapshot(source,engine.evaluate(source).values,currentRegionEvidence(regionEvidence,kernelSignature),currentExact).regionOwnership})});
 function renderBodies(){
   const ids=visibleBodies(plan,showInputs.checked);
@@ -192,7 +192,7 @@ const kernel=createKernelClient((result,timing)=>{
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
   markWrcGeometry();
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
-  meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);
+  meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
@@ -292,6 +292,7 @@ function select(id,pick=null,expert=null) {
   const changed=selection!==(feature?.id??null);
   if(changed&&advisoryOwner==='assembly')showContext('assembly',[],'');
   selection = feature?.id ?? null;
+  meshPreparation.refreshHandoff();
   idBox.value = feature?.id ?? '';
   idBox.readOnly = Boolean(feature);
   if (feature) {
@@ -550,7 +551,7 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  renderFeatureTree();clashInspector?.refresh();geometryHealth?.refresh();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
+  renderFeatureTree();clashInspector?.refresh();geometryHealth?.refresh();meshPreparation.refreshHandoff();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
   if(changedGeometry)requestKernel();
 }
 const designerTools=q('#feature-utilities');
@@ -578,7 +579,8 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.after(resultsExport);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
-geometryHealth=mountGeometryHealth(q('#analysis-tools'),{
+geometryHealth=mountGeometryHealth(q('#mesh-preparation'),{
+  onChange:meshPreparation.refreshHandoff,
   getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],getMeshSize:()=>q('#prepare-size').value,
   getUnbuilt:()=>[...analyticDiagnostics].map(([id,reason])=>({id,state:'unavailable',findings:[reason]})),
   submit:request=>{
