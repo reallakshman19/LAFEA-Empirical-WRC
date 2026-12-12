@@ -12,6 +12,7 @@ import {mountAttachmentEditor} from './attachment-edit-ui.js';
 import {checkAttachmentNative} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
+import {mountWrcGuide} from './wrc-guide.js';
 import {wrcCaseBases,reconcileCaseVersions} from './wrc-case-identity.js';
 import {wrcApplicability,checkWrcLimits} from './wrc-applicability.js';
 import {renderWrcRoute,appendWrcLimitCheck} from './wrc-applicability-ui.js';
@@ -206,7 +207,7 @@ const kernel=createKernelClient((result,timing)=>{
   for(const [id,value] of exact)lastGood.bodies.set(id,value);
   kernelFailures=new Map(result.diagnostics.filter(([id])=>!exact.has(id)));failedGeometry=new Set(kernelFailures.keys());
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
-  markWrcGeometry();stressViewer.refresh();
+  markWrcGeometry();stressViewer.refresh();refreshWrcGuide();
   if(screenStore.failures.size&&recoveredResultSource===history.current())checkpointWrc(history.current(),stressViewer.selectedCase());
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
   meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);meshPreparation.refreshHandoff();
@@ -362,9 +363,11 @@ const wrcRecoveryKey='lafea.local-stress.returned-wrc.v1';
 const modelTitle=document.title;
 const returnedWrc=new Map(),latestLaunch=new Map(),returnChannels=new Map();
 let caseVersions=new Map(),modelEpoch=0,openingProject=null,openRequest=0;
+let wrcGuide=null,guidedCase=null,guidedTransfer=null;
 function releaseReturn(id){const item=returnChannels.get(id);if(item){clearTimeout(item.timer);item.channel.close();returnChannels.delete(id);}}
 function replaceModelHistory(model){
   returnedWrc.clear();latestLaunch.clear();caseVersions=new Map();modelEpoch++;
+  guidedCase=null;guidedTransfer=null;
   openingProject=null;
   history=createHistory(model,historyCapacity);
 }
@@ -413,6 +416,7 @@ function openWrc(packet,source,plans){
     if(returnChannels.size>=20)releaseReturn(returnChannels.keys().next().value);
     returnChannels.set(id,{channel,timer:setTimeout(()=>releaseReturn(id),30*60*1000)});
     for(const p of plans)latestLaunch.set(p.id,id);
+    if(plans.length===1){guidedCase=plans[0].id;guidedTransfer={id:guidedCase,version:versions.get(guidedCase)};refreshWrcGuide();}
     const tabLabel=modelTitle+' • '+id.slice(0,8);
     document.title=tabLabel;
     channel.onmessage=({data})=>{
@@ -427,12 +431,13 @@ function openWrc(packet,source,plans){
         return reply('Model changed or geometry is unavailable. Resend from the model before using this result.');
       if(latestLaunch.get(plan.id)!==id)return reply('A newer calculator tab was opened for this case. Return the result from that tab.');
       returnedWrc.set(plan.id,{revision:source.revision,version,result:data.result,fe:data.fe??null});
+      guidedCase=plan.id;guidedTransfer=null;
       const link=assemblyLinks(current.features).find(item=>item.trim.id===plan.attachment);
       const padEdge=data.result.governing.locationId==='PAD_EDGE';
       select((padEdge?link?.pad?.id:null)??plan.attachment,null,false);
       renderWrcScreens([...screenStore.plans.values()]);
       workspace.selectWorkflow('results');
-      ensure3D();stressViewer.refresh(plan.id,true);
+      ensure3D();stressViewer.refresh(plan.id,true,true);refreshWrcGuide();
       const displayed=screenStore.entries.get(plan.id);
       if(!displayed)return reply('The modeller could not display this result. Resend from the current model.');
       const recoverable=checkpointWrc(current,plan.id);
@@ -465,7 +470,7 @@ function renderWrcScreens(screens){
   sendCases.replaceChildren();
   for(const row of summary.querySelectorAll('[data-wrc-screen],.wrc-return-hint'))row.remove();
   const applicability=wrcApplicability(source,currentAnalytic,screens,analyticDiagnostics);
-  if(!applicability.size){sendCases.textContent='Create or open an attachment to see its WRC path.';stressViewer.refresh();return;}
+  if(!applicability.size){sendCases.textContent='Create or open an attachment to see its WRC path.';stressViewer.refresh();refreshWrcGuide();return;}
   const group=screens.filter(plan=>plan.state==='ready'&&plan.input.shellType==='CYLINDER');
   if(group.length>1&&group.length===screens.length&&new Set(group.map(p=>p.attachment)).size===group.length){
     const button=document.createElement('button');button.type='button';button.textContent='Send vessel to WRC 537';
@@ -566,7 +571,7 @@ function renderWrcScreens(screens){
     const limits=document.createElement('p');limits.textContent=[plan.warning,...(result.warnings??[])].join(' ');row.append(limits);
   }
   if(!count){const hint=document.createElement('p');hint.className='wrc-return-hint';hint.textContent='No current WRC result. In Model, send the case to WRC 537, then use Send result to model in the calculator.';summary.prepend(hint);}
-  markWrcGeometry();refreshScreenDrawing(epoch);stressViewer.refresh();
+  markWrcGeometry();refreshScreenDrawing(epoch);stressViewer.refresh();refreshWrcGuide();
 }
 function removeWrcCase(source,plan){
  if(history.current()!==source)throw Error('The model changed. Select the case again.');
@@ -800,8 +805,45 @@ const stressViewer=mountStressViewer(q('#results-tools'),{getCases:()=>[...(scre
   const reason=plan.state!=='ready'?plan.reason
     :(failedUpstream(source.features,id,failedGeometry).length||failedUpstream(source.features,plan.padId,failedGeometry).length)?'Resolve failed geometry before sending this case.':'';
   return {id,name:plan.caseName||id,revision,currentRevision:source.revision,reason,note:returnedWrc.get(id)?.reopenNote};
-}),sendCase:sendWrcScreen,getEntries:()=>[...screenStore.entries].filter(([id])=>!screenStore.failures?.has(id)).map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
-const workspace=mountWorkspace(root,{onWorkflow:()=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+}),sendCase:sendWrcScreen,onCaseChange:id=>{guidedCase=id;refreshWrcGuide();},getEntries:()=>[...screenStore.entries].filter(([id])=>!screenStore.failures?.has(id)).map(([id,entry])=>({...entry,fe:returnedWrc.get(id)?.fe})),getHost:id=>currentAnalytic.get(id),isVisible:()=>root.dataset.activeWorkflow==='results',show:overlay=>viewport?.showStress(overlay),fit:()=>{ensure3D();viewport?.fitStress();}});
+const workspace=mountWorkspace(root,{onWorkflow:value=>{reflectAdvisory();reflectSelection();showEdges();stressViewer.refresh(value==='results'?guidedCase:undefined);refreshWrcGuide();},fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
+function refreshWrcGuide(){
+ if(!wrcGuide)return;
+ const plans=[...(screenStore.plans?.values()??[])],doc=history.current();
+ const plan=plans.find(p=>p.id===guidedCase)??plans[0];
+ guidedCase=plan?.id??null;
+ const state=(phase,message,button,disabled)=>wrcGuide({options:plans.map(p=>[p.id,
+   (p.caseName||p.id)+(p.attachment?' · '+p.attachment:'')]),plan,phase,message,button,disabled});
+ if(!plan)return doc.features.length?state('no-case','No WRC case is linked. Review the attachment and add its loads.','Review Model'):
+   state('blank','Build the geometry and enter signed loads and pressure.','Build model');
+ if(plan.state!=='ready')return state('unavailable',plan.reason||'Review the linked geometry and load inputs.','Review case inputs');
+ if(failedUpstream(doc.features,plan.id,failedGeometry).length||failedUpstream(doc.features,plan.padId,failedGeometry).length)
+  return state('geometry','Linked geometry could not be built. Review the model before transferring this case.','Review Model');
+ if(guidedTransfer?.id===plan.id&&guidedTransfer.version===caseVersions.get(plan.id))
+  return state('sent','In the WRC tab, use Send result to model.','Reopen in WRC 537');
+ const result=screenStore.entries.get(plan.id)?.result;
+ if(result){const g=result.governing;
+   return state('current',g.stressIntensity.toFixed(3)+' MPa at '+g.location+' · '+g.label,'Show governing result');
+ }
+ if(screenStore.stale.has(plan.id))return state('stale','Inputs changed. The old result is out of date.','Recalculate in WRC 537');
+ return state('ready','Transfer the current geometry and load inputs without typing them again.','Open selected case in WRC 537');
+}
+wrcGuide=mountWrcGuide(q('#wrc-guide'),{
+ pick:id=>{guidedCase=id;refreshWrcGuide();if(root.dataset.activeWorkflow==='results'&&screenStore.entries.has(id))stressViewer.refresh(id,false,true);},
+ run:({phase,plan})=>{
+  if(phase==='blank'){workspace.selectWorkflow('input');q('#guided-model-actions .guided-start').click();return;}
+  if(phase==='unavailable'){editCaseFeature(plan.id);return;}
+  if(phase==='no-case'||phase==='geometry'){
+   workspace.selectWorkflow('input');sendCases.scrollIntoView({block:'nearest'});return;
+  }
+  if(phase==='current'){
+   const result=screenStore.entries.get(plan.id)?.result;if(!result)return 'The case changed. Review the current inputs.';
+   const focus=result.governing.locationId==='PAD_EDGE'?plan.padId:plan.attachment;
+   select(focus,null,false);workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(plan.id,false,true);viewport?.fitStress();return;
+  }
+  return sendWrcScreen(plan.id);
+ }
+});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
 // Settings is a drop-down: a click outside it or Esc closes it.
@@ -895,7 +937,7 @@ function finishProjectWrc(kernelChecked){
  renderWrcScreens([...screenStore.plans.values()]);
  if(checked){
   const selected=screenStore.entries.has(receipt.selected)?receipt.selected:screenStore.entries.keys().next().value;
-  workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(selected);checkpointWrc(source,selected);
+  guidedCase=selected;workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(selected);checkpointWrc(source,selected);
  }
  status.textContent='Project opened; '+checked+' WRC '+(checked===1?'result':'results')+' restored'+
    (abandoned?'; '+abandoned+' not restored (see Model or View Result)':'')+'. '+pending.project.warning;
@@ -957,6 +999,7 @@ q('#new-model').addEventListener('click',()=>{replaceModelHistory(createDocument
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
 if(restoredWrcCase&&screenStore.entries.has(restoredWrcCase)){
+  guidedCase=restoredWrcCase;
   workspace.selectWorkflow('results');
   ensure3D();stressViewer.refresh(restoredWrcCase,true);
 }
