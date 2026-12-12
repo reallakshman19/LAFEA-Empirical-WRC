@@ -282,8 +282,8 @@ export const FALSIFIERS=[
   "mutations": [
     {
       "file": "src/app/modeller/wrc-screen.js",
-      "find": "designPressure:settings.designPressure",
-      "replace": "designPressure:0"
+      "find": "curveEnd:'REFUSE',designPressure:settings.designPressure,",
+      "replace": "curveEnd:'REFUSE',designPressure:0,"
     }
   ]
 },
@@ -321,8 +321,8 @@ export const FALSIFIERS=[
   "mutations": [
     {
       "file": "src/app/modeller/wrc-screen.js",
-      "find": "if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')",
-      "replace": "if(false)"
+      "find": "if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')return unresolved(",
+      "replace": "if(false)return unresolved("
     }
   ]
 },

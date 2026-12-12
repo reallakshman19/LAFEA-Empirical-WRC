@@ -26,6 +26,9 @@ for (const size of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }])
     test.setTimeout(120000);
     await page.setViewportSize(size);
     await loadNozzle(page);
+    const guided = page.getByRole('group', { name: 'Guided modelling' });
+    await expect(guided.getByRole('button', { name: 'Add attachment to main pipe' })).toBeVisible();
+    if (size.width === 1400) expect((await box(page.locator('.model-bar'))).height).toBeLessThan(60);
     await returnWrcCase(page,'nozzle-wrc');
     const measured = await pageSize(page);
     expect(measured.scrollHeight).toBeLessThanOrEqual(size.height + 1);
@@ -80,6 +83,9 @@ test('help text and settings are hidden until asked for, and the bar keeps every
   }
   await expect(page.getByLabel('Projection', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Aligned view', { exact: true })).toBeVisible();
+  const guided = page.getByRole('group', { name: 'Guided modelling' });
+  await expect(guided.getByRole('button', { name: 'Start guided model' })).toBeVisible();
+  await expect(guided.getByRole('button', { name: 'Add attachment to main pipe' })).toBeHidden();
   // Each bar group and the view strip sit on one line at this width.
   expect((await box(page.locator('.model-bar'))).height).toBeLessThan(60);
   expect((await box(page.locator('.model-viewbar'))).height).toBeLessThan(50);

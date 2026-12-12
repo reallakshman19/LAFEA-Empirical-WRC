@@ -564,7 +564,7 @@ const viewActions=document.createElement('div');viewActions.className='feature-v
 const parameterManager=mountParameters(designerTools,{getDocument:()=>history.current(),apply:changes=>{history.apply(changes);checkpoint();update('Engineering parameter saved');}});
 const createEngineeringModel=model=>{history=createHistory(model,historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('Engineering model created');viewport?.fit();fitPending=true;};
 mountEngineeringTemplate(q('#feature-relations').closest('section'),{create:createEngineeringModel});
-guidedModel=mountGuidedModel(root.querySelector('h1').parentElement,{create:createEngineeringModel,
+guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineeringModel,
   hasModel:()=>history.current().features.length>0,
   getPipe:()=>{const h=currentAnalytic.get('pipe');return h?.kind==='annular-sweep'&&h.path?.kind==='line-path'?
     {document:history.current(),od:2*h.section.outer,wall:h.section.outer-h.section.inner,length:h.path.length}:null;},
