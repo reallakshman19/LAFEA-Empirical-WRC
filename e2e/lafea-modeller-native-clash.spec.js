@@ -20,14 +20,14 @@ test('clash advisory clears after edit without blocking native save or undo',asy
  await page.goto('/modeller.html');
  const doc={schema:'local-stress/1',revision:0,features:[{id:'A',op:'solid-box',params:{x:10,y:10,z:10},inputs:[]},{id:'B0',op:'solid-box',params:{x:10,y:10,z:10},inputs:[]},{id:'B',op:'translate',params:{dx:12,dy:0,dz:0},inputs:['B0']}]};
  await page.locator('#open').setInputFiles({name:'clash.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
- await page.getByText('Native clash and clearance advisory',{exact:true}).click();
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();await page.getByText('Native clash and clearance advisory',{exact:true}).click();
  await page.locator('#clash-a').selectOption('A');await page.locator('#clash-b').selectOption('B');
  await page.locator('#clash-volume').fill('.001');await page.locator('#clash-clearance').fill('3');await page.locator('#clash-contact').fill('.001');
  await page.locator('#clash-run').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveAttribute('data-clash-state','clearance-warning',{timeout:60000});
- await page.locator('[data-feature="B"]').click();await page.locator('#fields input[name="dx"]').fill('5');await page.getByRole('button',{name:'Apply feature',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();await page.locator('[data-feature="B"]').click();await page.locator('#fields input[name="dx"]').fill('5');await page.getByRole('button',{name:'Apply feature',exact:true}).click();
  await expect(page.locator('#clash-results [data-clash-state]')).toHaveCount(0);
  const download=page.waitForEvent('download');await page.locator('#save').click();await download;
- await page.locator('#clash-run').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveAttribute('data-clash-state','interference',{timeout:60000});
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();await page.locator('#clash-run').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveAttribute('data-clash-state','interference',{timeout:60000});
  await page.locator('#undo').click();await expect(page.locator('#clash-results [data-clash-state]')).toHaveCount(0);
 });
 
@@ -37,7 +37,7 @@ test('dense native observations page through all results without recalculating o
  for(let i=0;i<8;i++)features.push({id:'D'+i,op:'translate',params:{dx:i/8,dy:0,dz:0},inputs:['base']});
  const doc={schema:'local-stress/1',revision:0,features};
  await page.locator('#open').setInputFiles({name:'dense.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
- await page.getByText('Native clash and clearance advisory',{exact:true}).click();await page.locator('#clash-mode').selectOption('all');
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();await page.getByText('Native clash and clearance advisory',{exact:true}).click();await page.locator('#clash-mode').selectOption('all');
  await page.locator('#clash-volume').fill('.001');await page.locator('#clash-clearance').fill('3');await page.locator('#clash-contact').fill('.001');await page.locator('#clash-page-size').selectOption('20');
  await page.locator('#clash-run').click();const rows=page.locator('#clash-results [data-clash-state]');await expect(rows).toHaveCount(20,{timeout:90000});
  await expect(page.locator('#clash-page-label')).toHaveText('Page 1 / 2 · 28 observations');const first=await rows.allTextContents();

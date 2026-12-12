@@ -4,6 +4,8 @@ import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {pickScreenEdge} from './screen-edge-pick.js';
 import {reusableDisplayBody} from './measurement-session.js';
+import {DEFAULT_BODY_COLOR} from './view-style.js';
+import {captureViewport,mountViewAxes} from './view-image.js';
 
 /** Display-only tessellation. The exact analytic source is owned by the document. */
 /** A body that failed to rebuild is drawn faded in this colour, from its last good build. */
@@ -58,6 +60,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio,2));
   host.append(renderer.domElement);
+  const axes=mountViewAxes(host);
+  let colours=new Map();
   let camera = new THREE.PerspectiveCamera(45,1,0.1,10000),orthoHalf=1;
   camera.up.set(0,0,1);
   camera.position.set(400,-400,300);
@@ -92,9 +96,80 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     }
     host.dataset.draftBodies=String(draftGroup.children.length);render();
   }
-  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
+  const constructionGuide=new THREE.Group();scene.add(constructionGuide);
+  let lastGuide=null;
+  function showConstructionGuide(kind,value){
+    if(lastGuide&&lastGuide.kind===kind&&lastGuide.value===value)return;
+    lastGuide={kind,value};
+    for(const line of [...constructionGuide.children]){constructionGuide.remove(line);line.geometry.dispose();line.material.dispose();}
+    const add=(points,dashed)=>{
+      const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
+      const settings={color:0xffdc65,depthTest:false,depthWrite:false};
+      const scale=Math.max(value.section.outer*0.12,0.01);
+      const material=dashed?new THREE.LineDashedMaterial({...settings,dashSize:scale,gapSize:scale*0.55}):new THREE.LineBasicMaterial(settings);
+      const line=new THREE.Line(geometry,material);line.computeLineDistances();line.renderOrder=7;constructionGuide.add(line);
+    };
+    if(value){
+      const {path,section}=value,curved=path.kind==='arc-path';
+      if(kind==='path'){
+        add(curved?Array.from({length:65},(_,i)=>{const t=i/64*path.angle*Math.PI/180;return [path.radius*Math.cos(t),path.radius*Math.sin(t),0];}):[[0,0,0],[0,0,path.length]],true);
+      }else if(kind==='section'){
+        for(const radius of [section.outer,section.inner])add(Array.from({length:65},(_,i)=>{
+          const t=i/64*2*Math.PI,x=radius*Math.cos(t),y=radius*Math.sin(t);
+          return curved?[path.radius+x,0,y]:[x,y,0];
+        }),false);
+      }
+    }
+    host.dataset.constructionGuide=constructionGuide.children.length?kind:'';
+    render();
+  }
+  let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null, advisoryIds=[];
   const visibleHit=hit=>!hidden.has(hit.object.userData.featureId)&&(!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0);
-  const render = () => renderer.render(scene,camera);
+  const stress=new THREE.Group();scene.add(stress);
+  const stressLabels=document.createElement('div');stressLabels.className='model-stress-labels';host.append(stressLabels);
+  const labels=[];
+  function clearStress(){
+    for(const object of [...stress.children]){stress.remove(object);object.geometry.dispose();object.material.dispose();}
+    labels.length=0;stressLabels.replaceChildren();
+  }
+  function showStress(overlay){
+    clearStress();
+    host.dataset.stressPoints=String(overlay?.markers.length??0);
+    host.dataset.stressTriangles=String(overlay?.colors.length??0);
+    host.dataset.stressSurface=overlay?.surface??'';
+    if(overlay?.positions.length){
+      const geometry=new THREE.BufferGeometry(),rgb=[];
+      for(const css of overlay.colors){const {r,g,b}=new THREE.Color(css);for(let i=0;i<3;i++)rgb.push(r,g,b);}
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(overlay.positions,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.88,depthTest:overlay.surface!=='l',depthWrite:false}));
+      mesh.renderOrder=4;stress.add(mesh);
+    }
+    for(const point of overlay?.markers??[]){
+      const node=document.createElement('span');node.textContent=point.label;node.dataset.stressPoint=point.id;
+      node.title='WRC '+point.wrc.toFixed(3)+' MPa'+(Number.isFinite(point.fe)?' | Shell FE '+point.fe.toFixed(3)+' MPa':'');
+      stressLabels.append(node);labels.push({node,position:new THREE.Vector3(...point.position)});
+    }
+    render();
+  }
+  function fitStress(){
+    if(!labels.length)return;
+    const box=new THREE.Box3().setFromPoints(labels.map(x=>x.position));
+    const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+    const distance=Math.max(size.length()*2.8,1);
+    const dir=new THREE.Vector3(center.x,center.y,0).normalize();
+    controls.target.copy(center);camera.position.copy(center).addScaledVector(dir,distance);
+    if(camera.isOrthographicCamera){orthoHalf=distance*.36;resize();}controls.update();render();
+  }
+  const render = () => {
+    renderer.render(scene,camera);
+    axes.draw(camera);
+    for(const {node,position} of labels){
+      const ndc=position.clone().project(camera);
+      node.hidden=Math.abs(ndc.x)>1||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1||(sectionPlane&&sectionPlane.distanceToPoint(position)<0);
+      node.style.left=(ndc.x*.5+.5)*100+'%';node.style.top=(.5-ndc.y*.5)*100+'%';
+    }
+  };
   controls.addEventListener('change',render);
   const resize = () => {
     const width = Math.max(1,host.clientWidth), height = Math.max(1,host.clientHeight);
@@ -157,7 +232,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     host.dataset.returnedMesh=returnedOverlay?'visible':'hidden';render();
   }
   function clearEdge(){
-    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}
+    if(edgeOverlay){scene.remove(edgeOverlay);edgeOverlay.geometry.dispose();edgeOverlay.material.dispose();edgeOverlay=null;}delete host.dataset.highlightedEdge;
   }
   function highlightEdge(id,pick){
     clearEdge();
@@ -167,20 +242,32 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.BufferAttribute(value.mesh.edgeLines.slice(edge.start*3,(edge.start+edge.count)*3),3));
       edgeOverlay=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xff6d00,depthTest:false}));
-      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);
+      edgeOverlay.renderOrder=2;scene.add(edgeOverlay);host.dataset.highlightedEdge=id;
     }
     render();
   }
   function select(id,pick=null) {
     clearEdge();
-    selected=id;selectedFace=pick;
+    selected=id;selectedFace=pick;host.dataset.highlightedBody=entries.has(id)&&!hidden.has(id)?id:'';
+    host.dataset.advisoryBodies=JSON.stringify(advisoryIds.filter(id=>entries.has(id)&&!hidden.has(id)));
     for(const [key,entry] of entries)entry.mesh.traverse(object=>{
       if(!object.material)return;
+      const slot=advisoryIds.indexOf(key),base=colours.get(key)??DEFAULT_BODY_COLOR;
+      const color=entry.value.stale?STALE_COLOR:slot===0?0x61d1e4:slot===1?0xd998ff:base;
       if(Array.isArray(object.material)){
+        object.material[0].color.set(color);
+        object.material[1].color.set(color);
         const face=currentNativeFace(selectedFace,entry.value.key,entry.value.mesh.faceGroups);
-        for(const g of object.geometry.groups)g.materialIndex=key===selected&&(!face||g.start===face.start)?1:0;
-      }else object.material.color.set(entry.value.stale?STALE_COLOR:key===selected?0xe9a842:0x7baac9);
+        for(const g of object.geometry.groups)g.materialIndex=slot<0&&key===selected&&(!face||g.start===face.start)?1:0;
+      }else{
+        object.material.color.set(color);
+        object.material.emissive.set(slot<0&&key===selected&&!entry.value.stale?0x502500:0);
+      }
     });
+    host.dataset.bodyColours=JSON.stringify([...entries].map(([key,entry])=>{
+      const material=entry.mesh.children[0].material;
+      return [key,(Array.isArray(material)?material[0]:material).color.getHexString()];
+    }));
     render();
   }
   function fit(ids=null) {
@@ -206,7 +293,8 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
   function applyVisibility(draw=true){for(const [id,entry] of entries)entry.mesh.visible=!hidden.has(id);host.dataset.hidden=[...hidden].filter(id=>entries.has(id)).sort().join(',');if(hidden.has(selected))clearEdge();drawMeasurement();if(draw)render();}
   resize();
   return {
-    sync(values, segments) {
+    sync(values, segments, bodyPalette=new Map()) {
+      colours=bodyPalette;
       const solids = new Map([...values].filter(([,v])=>['annular-sweep','sphere-shell','brep'].includes(v.kind)));
       const empty = entries.size === 0;
       for (const [id,entry] of entries) {
@@ -230,13 +318,13 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
         for (const geometry of geoms) {
           const item = new THREE.Mesh(geometry,value.stale
             ?new THREE.MeshStandardMaterial({color:STALE_COLOR,side:THREE.DoubleSide,transparent:true,opacity:0.35,depthWrite:false})
-            :new THREE.MeshStandardMaterial({color:0x7baac9,side:THREE.DoubleSide}));
+            :new THREE.MeshStandardMaterial({color:DEFAULT_BODY_COLOR,side:THREE.DoubleSide}));
           item.userData.featureId = id;
           if(value.kind==='brep'&&value.mesh.faceGroups?.length&&!value.stale){
             item.userData.meshKey=value.key;
             item.userData.faceGroups=value.mesh.faceGroups;
             for(const g of value.mesh.faceGroups)geometry.addGroup(g.start,g.count,0);
-            item.material=[item.material,new THREE.MeshStandardMaterial({color:0xe9a842,side:THREE.DoubleSide})];
+            item.material=[item.material,new THREE.MeshStandardMaterial({color:DEFAULT_BODY_COLOR,emissive:0x502500,side:THREE.DoubleSide})];
           }
           mesh.add(item);
         }
@@ -246,8 +334,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
       applyXray();applyVisibility(false);select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,showDraft,showMeasurement,
-    drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility();},
+    setAxes(visible){axes.set(visible);render();},
+    capture:({includeLabels=true}={})=>captureViewport(resize,renderer.domElement,host,axes,camera,includeLabels?labels:[]),
+    select, fit, showStress, fitStress, highlightEdge,showReturnedMesh,showDraft,showMeasurement,showConstructionGuide,
+    setAdvisory(ids){advisoryIds=ids;select(selected,selectedFace);},
+    drawnIds:()=>[...entries.keys()],setHidden(ids){const next=new Set(ids);if(next.size===hidden.size&&[...next].every(id=>hidden.has(id)))return;hidden=next;applyVisibility(false);select(selected,selectedFace);},
     setXray(opacity){if(opacity!==null&&(!Number.isFinite(opacity)||opacity<=0||opacity>=1))throw Error('X-ray opacity must be between zero and one');xray=opacity;applyXray();render();},
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
@@ -270,7 +361,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null,pointOptions=(
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();
+      controls.dispose();clearEdge();clearReturned();clearDraft();clearMeasurement();clearStress();stressLabels.remove();axes.destroy();
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();

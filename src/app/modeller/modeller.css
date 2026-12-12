@@ -56,7 +56,7 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(200px,230px) minmax(0,1fr) minmax(250px,290px); gap:8px; }
 .model-col { min-width:0; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; }
 .model-card { min-width:0; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); padding:8px 10px; }
-.model-card__h, #vessel-drawing > summary { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ui-muted); text-transform:uppercase; letter-spacing:.04em; }
+.model-card__h, #drawing-heading { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ui-muted); text-transform:uppercase; letter-spacing:.04em; }
 .model-card details + details { margin-top:8px; }
 .model-card details[open] { padding-bottom:4px; }
 
@@ -69,7 +69,7 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #feature-relations { display:grid; gap:4px; margin:8px 0; }
 
 /* Centre: the view bar, then the 3-D view and the drawing side by side, then the results. */
-.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) minmax(110px,28%); gap:8px; }
+.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:8px; }
 #modeller .model-viewbar { margin:0; padding:5px 8px; gap:6px 6px; align-items:center; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 .model-viewbar input[type=number] { width:74px; }
 #modeller .model-viewbar select { padding:4px 4px 4px 7px; }
@@ -77,6 +77,14 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-views { --split:50%; min-height:0; display:grid; grid-template-columns:minmax(0,var(--split)) minmax(0,1fr); gap:8px; }
 #canvas { min-height:0; height:auto; background:#182636; position:relative; overflow:hidden; border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+#canvas .model-view-axes { position:absolute; right:8px; bottom:8px; z-index:2; width:80px; height:80px; pointer-events:none; }
+#canvas .model-view-axes[hidden] { display:none; }
+.model-canvas-tools { position:absolute; z-index:3; right:6px; top:6px; display:flex; gap:4px; align-items:center; }
+#modeller .model-canvas-tools button { padding:3px 6px; font-size:12px; }
+#modeller .model-canvas-tools button[aria-pressed="true"] { border-color:var(--ui-accent); }
+.model-canvas-tools output { position:absolute; right:0; top:100%; width:max-content; max-width:165px; padding:3px 6px; background:var(--ui-panel); border-radius:4px; }
+.model-canvas-tools output:empty { display:none; }
+#canvas:has(.model-canvas-tools) #canvas-feature-context { max-width:calc(100% - 126px); }
 /* The pane scrolls; the drawing inside it does not, so the number box opened on a dimension lands on it. */
 .model-drawing-pane { min-width:0; min-height:0; overflow:auto; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #vessel-drawing { min-width:0; padding:8px 10px; }
@@ -107,11 +115,12 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #drawing-slot { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
 .model-views[data-layout="drawing"] #drawing-slot { grid-template-columns:repeat(2,minmax(0,1fr)); }
 #drawing-slot svg { width:100%; height:auto; }
-#drawing-dimensions { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; }
-#drawing-dimensions input { width:100%; min-width:0; }
+#drawing-dimensions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:5px 14px}
+#drawing-dimensions label{display:grid;grid-template-columns:minmax(0,1fr) 8ch;align-items:center;gap:6px;font-size:12px;line-height:1.2;margin:0}
+#modeller #drawing-dimensions input{width:100%;min-width:0;max-width:100%;font-size:13px;min-height:26px;padding:3px 5px;font-variant-numeric:tabular-nums}
 #vessel-drawing{position:relative} #vessel-drawing .vsketch__edit{cursor:text} #vessel-drawing .vsketch__att{cursor:pointer} #vessel-drawing .vsketch__editbox{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:4px;background:var(--ui-panel);border:1px solid var(--ui-accent);transform:translate(-50%,-50%);box-shadow:0 2px 8px #0005} #vessel-drawing .vsketch__editbox input{width:110px}
 
-#drawing-unrolled svg{width:100%;height:auto;touch-action:none;user-select:none} #drawing-unrolled .vunroll__surface{fill:var(--ui-control)} #drawing-unrolled .vunroll__grid{stroke:var(--ui-line);stroke-width:.6} #drawing-unrolled .vunroll__end,#drawing-unrolled .vunroll__guide{stroke:var(--ui-text);stroke-width:.8;stroke-dasharray:3 3} #drawing-unrolled .vunroll__tick,#drawing-unrolled .vunroll__name{fill:var(--ui-text);font-size:10px} #drawing-unrolled .vunroll__foot{fill:#629cc5;stroke:#315c7d} #drawing-unrolled .vunroll__pad{fill:#90b9c666;stroke:#63899b} #drawing-unrolled .is-active .vunroll__foot{fill:#e9a842;stroke:#95641c} #drawing-unrolled .is-close .vunroll__foot{stroke:#d45c42;stroke-width:2} #drawing-unrolled .vunroll__hit{fill:transparent;cursor:grab} #drawing-unrolled .vunroll__ring{fill:none;stroke:transparent} #drawing-unrolled [data-move]:focus .vunroll__ring{stroke:var(--ui-accent)} #drawing-unrolled .vmap__b0{fill:#b9d9eb;background:#b9d9eb} #drawing-unrolled .vmap__b1{fill:#92c7df;background:#92c7df} #drawing-unrolled .vmap__b2{fill:#5eb9b4;background:#5eb9b4} #drawing-unrolled .vmap__b3{fill:#a9cb6b;background:#a9cb6b} #drawing-unrolled .vmap__b4{fill:#ebd06c;background:#ebd06c} #drawing-unrolled .vmap__b5{fill:#f0a456;background:#f0a456} #drawing-unrolled .vmap__b6{fill:#df7048;background:#df7048} #drawing-unrolled .vmap__b7{fill:#bb3e48;background:#bb3e48} #drawing-unrolled .vmap__hatch{stroke:var(--ui-text);stroke-width:.7} #drawing-unrolled .vmap__key{display:inline-flex;align-items:center;gap:3px;margin:2px} #drawing-unrolled .vmap__sw{width:12px;height:12px} #drawing-spacing p{margin:4px 0;overflow-wrap:anywhere}
+#drawing-unrolled svg{display:block;width:100%;height:auto;max-height:min(36dvh,360px);touch-action:none;user-select:none} #drawing-unrolled .vunroll__surface{fill:var(--ui-control)} #drawing-unrolled .vunroll__grid{stroke:var(--ui-line);stroke-width:.6} #drawing-unrolled .vunroll__end,#drawing-unrolled .vunroll__guide{stroke:var(--ui-text);stroke-width:.8;stroke-dasharray:3 3} #drawing-unrolled .vunroll__tick,#drawing-unrolled .vunroll__name{fill:var(--ui-text);font-size:10px} #drawing-unrolled .vunroll__foot{fill:#629cc5;stroke:#315c7d} #drawing-unrolled .vunroll__pad{fill:#90b9c666;stroke:#63899b} #drawing-unrolled .is-active .vunroll__foot{fill:#e9a842;stroke:#95641c} #drawing-unrolled .is-close .vunroll__foot{stroke:#d45c42;stroke-width:2} #drawing-unrolled .vunroll__hit{fill:transparent;cursor:grab} #drawing-unrolled .vunroll__ring{fill:none;stroke:transparent} #drawing-unrolled [data-move]:focus .vunroll__ring{stroke:var(--ui-accent)} #drawing-unrolled .vmap__b0{fill:#b9d9eb;background:#b9d9eb} #drawing-unrolled .vmap__b1{fill:#92c7df;background:#92c7df} #drawing-unrolled .vmap__b2{fill:#5eb9b4;background:#5eb9b4} #drawing-unrolled .vmap__b3{fill:#a9cb6b;background:#a9cb6b} #drawing-unrolled .vmap__b4{fill:#ebd06c;background:#ebd06c} #drawing-unrolled .vmap__b5{fill:#f0a456;background:#f0a456} #drawing-unrolled .vmap__b6{fill:#df7048;background:#df7048} #drawing-unrolled .vmap__b7{fill:#bb3e48;background:#bb3e48} #drawing-unrolled .vmap__hatch{stroke:var(--ui-text);stroke-width:.7} #drawing-unrolled .vmap__key{display:inline-flex;align-items:center;gap:3px;margin:2px} #drawing-unrolled .vmap__sw{width:12px;height:12px} #drawing-spacing p{margin:4px 0;overflow-wrap:anywhere}
 
 /* 851–1199 px: narrower sides; the 3-D view above the drawing, both still on the one screen. */
 @media (min-width:851px) and (max-width:1199px) {
@@ -156,3 +165,130 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
  #modeller .model-viewbar .model-inline, #modeller .model-viewbar .model-check { gap:3px; }
  #modeller #canvas-height { width:46px; }
 }
+
+/* Guided modelling belongs to Model, not the document-wide file and edit toolbar. */
+#guided-model-actions { display:grid; gap:4px; margin-bottom:8px; }
+.guided-start{font-weight:700;border-color:var(--ui-accent,#4c8dff);color:var(--ui-text,#e7efff)}
+.guided-model{box-sizing:border-box;width:min(760px,94vw);max-height:90vh;padding:1.25rem;color:var(--ui-text,#e7efff);background:var(--ui-panel,#162235);border:1px solid var(--ui-line,#476084);border-radius:12px;overflow:auto}
+.guided-model::backdrop{background:#061325bb}
+.guided-model h2,.guided-model h3{margin:.35rem 0}
+.guided-steps{display:flex;gap:1rem;flex-wrap:wrap;padding-left:1.5rem}
+.guided-steps [aria-current=step]{font-weight:700;text-decoration:underline}
+.guided-body fieldset,.guided-body details{margin:.75rem 0;padding:.6rem;border:1px solid var(--ui-line,#476084)}
+.guided-body label{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(7rem,1fr);align-items:center;gap:.65rem;margin:.45rem 0}
+.guided-body label input,.guided-body label select{min-width:0;max-width:100%}
+.guided-body dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem}
+.guided-body dd{margin:0}
+.guided-actions{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:.5rem;padding:.6rem 0;background:var(--ui-panel,#162235)}
+.guided-result{padding:.6rem;margin:.4rem 0;border:1px solid var(--ui-line,#476084);border-radius:8px}
+.guided-result h4{margin:.25rem 0}
+.guided-result details{margin:.4rem 0}
+@media(max-width:530px){.guided-body label{grid-template-columns:1fr}}
+.guided-axis{margin:.5rem 0}.guided-axis svg{width:min(100%,330px);display:block;color:var(--ui-text,#e7efff)}.guided-axis path,.guided-axis circle{fill:none;stroke:currentColor;stroke-width:1.5}.guided-axis text{fill:currentColor;font-size:11px}.guided-axis figcaption{font-size:.85em}
+
+/* Primary view tabs and independent drawing scale. */
+#modeller [hidden]{display:none!important}
+.workspace-tabs{display:flex;gap:4px;flex-wrap:wrap}
+#modeller .workspace-tabs [aria-pressed=true]{border-color:var(--ui-accent);background:var(--ui-control-active)}
+#drawing-zoom{display:inline-flex;gap:4px;align-items:center}
+#drawing-zoom output{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums}
+.model-viewbar{font-size:13px}
+.model-views:is([data-layout=engineering],[data-layout=unrolled]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.model-views:is([data-layout=engineering],[data-layout=unrolled]) #canvas{display:none}
+.model-views[data-layout=engineering] #unrolled-panel{display:none}
+.model-views[data-layout=unrolled] :is(#drawing-slot,#drawing-inputs,#drawing-inputs-toggle){display:none}
+.model-views[data-layout=engineering] #drawing-slot{grid-template-columns:repeat(2,minmax(0,1fr))}
+#drawing-slot,#drawing-unrolled{width:calc(100% * var(--drawing-zoom,1));min-width:0}
+.model-views[data-layout=unrolled] #drawing-unrolled svg{width:100%;height:calc(min(42dvh, 480px) * var(--drawing-zoom,1));max-height:none;margin:auto}
+.model-views[data-layout=engineering] #drawing-slot svg{max-height:calc(min(52dvh,620px) * var(--drawing-zoom,1))}
+.model-results__grid>.model-results__item:first-child{grid-column:1/-1}
+#results-diagnostics{margin-top:.55rem}
+#results-diagnostics summary{font-weight:600}
+#results-diagnostics .model-results__grid{margin-top:.6rem}
+#results-diagnostics .model-results__item:first-child{grid-column:auto}
+
+#modeller .model-col{overflow-x:hidden}
+#modeller .model-col :is(input,select,textarea){min-width:0;max-width:100%}
+#modeller .model-col form :is(input,select,textarea){width:100%}
+#modeller .model-col :is(p,dd,summary){overflow-wrap:anywhere}
+#features button[data-feature]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#selection-inspector h3{margin:.2rem 0;font-size:15px}
+#selection-inspector p{margin:.2rem 0 .55rem}
+#selection-inspector dl{margin:.4rem 0 .75rem}
+#selection-inspector dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;padding:.2rem 0;border-bottom:1px solid var(--ui-line)}
+#selection-inspector dt{color:var(--ui-text-soft)}
+#selection-inspector dd{margin:0;font-variant-numeric:tabular-nums}
+#raw-feature-editor{margin-top:.7rem}
+#drawing-unrolled .vunroll__tick{font-size:12px}
+
+.model-drawing-pane{container-type:inline-size}@container(max-width:570px){.model-views[data-layout=engineering] #drawing-slot{grid-template-columns:minmax(0,1fr)}}
+
+#model-summary > [data-wrc-screen]{width:100%}.wrc-case-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:.45rem}#modeller .wrc-case-actions>button:first-child{border-color:var(--ui-accent)}
+
+@media(min-width:851px){.model-layout.properties-collapsed{grid-template-columns:minmax(180px,230px) minmax(0,1fr) 92px}}
+#properties-body{display:grid;gap:8px}
+#properties-toggle{white-space:normal;position:sticky;top:0;z-index:2}
+#selection-view-note:empty,.feature-view-actions:not(:has(button:not([hidden]))){display:none}
+#drawing-setup{margin:4px 0 7px}
+#drawing-attachment-actions{padding:4px 0}
+#canvas-context{position:absolute;z-index:1;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:4px;background:var(--ui-panel);border:1px solid var(--ui-line);font-size:13px;pointer-events:none}
+#feature-utilities,#feature-dependencies,#feature-browse{margin:7px 0}
+
+
+.model-centre:has(>#workspace-results[open]){grid-template-rows:auto minmax(0,1fr) minmax(110px,28%)}
+#workspace-results>summary{margin:0;cursor:pointer}
+#workspace-results[open]>summary{margin-bottom:8px}
+.drawing-header{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:8px;position:relative}
+#drawing-heading{margin:0}
+#drawing-heading{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#drawing-setup{margin:0;flex:none}
+#drawing-setup>summary{cursor:pointer;border:1px solid var(--ui-line);border-radius:4px;padding:4px 6px;white-space:nowrap}
+.drawing-setup-content{position:absolute;top:100%;left:0;z-index:5;min-width:210px;max-width:260px;padding:8px;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:6px;box-shadow:0 4px 12px #0007}
+#drawing-chips{min-width:0;flex:1 1 0;flex-wrap:nowrap;overflow:auto;margin:0}
+#drawing-chips button{flex:none;white-space:nowrap}
+#canvas-feature-context{position:absolute;z-index:1;left:8px;top:8px;max-width:calc(100% - 16px);padding:5px 7px;color:#ffe197;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:4px;font-size:13px;pointer-events:none}
+@container(min-width:375px){.model-views[data-layout=split] #drawing-slot{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:374px){.model-views[data-layout=drawing] #drawing-slot{grid-template-columns:minmax(0,1fr)}}
+
+
+
+.workflow-tabs{display:flex;gap:4px;position:sticky;top:0;z-index:3;background:var(--ui-panel);padding:3px}
+.workflow-tabs button{flex:1 1 0;min-width:0}
+.workflow-tabs button[aria-selected=true]{border-color:var(--ui-accent);background:var(--ui-control-active)}
+#modeller:not([data-active-workflow=input]) #properties-column{display:none}
+@media(min-width:851px){#modeller:not([data-active-workflow=input]) .model-layout{grid-template-columns:minmax(180px,230px) minmax(0,1fr)}}
+
+
+#modeller:not([data-active-workflow=input]) :is(#drawing-setup,#drawing-inputs,#drawing-inputs-toggle){display:none}
+.workflow-analysis-lead{border-bottom:1px solid var(--ui-line);padding:0 0 8px;margin:0 0 8px}
+.workflow-analysis-lead h3,.workflow-analysis-lead p{margin:4px 0 6px}
+#analysis-run-controls fieldset{margin:6px 0;padding:6px;min-width:0}
+
+#drawing-inputs-toggle{flex:none}
+#drawing-inputs-toggle[aria-expanded=true]{border-color:var(--ui-accent)}
+#drawing-inputs{padding:7px 8px;margin-bottom:8px;border:1px solid var(--ui-line);border-radius:5px;background:var(--ui-control)}
+#drawing-inputs-heading{font-size:12px;margin:0 0 6px;color:var(--ui-muted)}
+#unrolled-panel{border-top:1px solid var(--ui-line);margin-top:8px;padding-top:6px}
+#unrolled-options{margin:5px 0}
+#unrolled-panel summary{cursor:pointer}
+#unrolled-control-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:5px 9px}
+#unrolled-control-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;margin:0}
+#modeller #unrolled-control-fields input[type=number]{width:8ch;min-width:0;flex:none;font-size:13px;padding:3px 5px}
+[data-role=modeller-stress-probe]:empty{display:none}
+
+.model-stress-labels{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+.model-stress-labels span{position:absolute;transform:translate(5px,-50%);padding:2px 5px;border:1px solid #efca64;border-radius:5px;color:#fff4ca;background:#182636e8;font:11px system-ui;white-space:nowrap}
+.model-stress-labels span::before{position:absolute;content:'';width:5px;height:5px;left:-8px;top:calc(50% - 2px);border-radius:50%;background:#efca64}
+.model-stress-controls{display:grid;gap:8px}
+.model-stress-controls label{display:grid;gap:3px}
+.model-stress-controls select{max-width:100%;min-width:0}
+.model-stress-controls p{margin:3px 0}
+.model-stress-scale{display:flex;flex-wrap:wrap;gap:2px;font-size:10px}
+.model-stress-scale span{padding:2px;color:#fff;background:#162d4a;text-shadow:0 1px 3px #000,0 0 3px #000}
+
+.model-stress-controls[hidden]{display:none}
+.model-report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#report-dialog{max-width:min(440px,calc(100vw - 32px));padding:18px;border:1px solid currentColor;border-radius:8px}
+#report-dialog label{display:grid;gap:6px}
+.model-report-actions{display:flex;flex-wrap:wrap;gap:8px}
+#report-dialog::backdrop{background:#14223394}

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {solidMeshCommand} from '../src/app/modeller/mesh-handoff-plan.js';
+const packet={schema:'local-stress-mesh-preparation/1',units:{length:'mm'},idealization:'solid',meshSizeMm:8,
+ bodies:[{state:'exported'}],localSizing:[{sizeMm:4}]};
+const options={extraSizes:'6 4',distanceTolerance:'.001',measureTolerance:'.0001'};
+assert.deepEqual(solidMeshCommand(packet,options).localSizes,[4,3,2]);
+assert.ok(solidMeshCommand(packet,options).text.endsWith('--local-size-ratio 0.5'));
+assert.ok(!solidMeshCommand(packet,{...options,extraSizes:''}).args.includes('--local-size-ratio'));
+assert.throws(()=>solidMeshCommand(packet,{...options,extraSizes:'8'}),/distinct/);
+assert.throws(()=>solidMeshCommand(packet,{...options,distanceTolerance:''}),/tolerances/);
+assert.throws(()=>solidMeshCommand({...packet,idealization:'shell'},options),/solid Gmsh command/);
+assert.throws(()=>solidMeshCommand({...packet,localSizing:[{sizeMm:9}]},options),/smaller/);
+console.log('MP8: packet scope, exact local sweep, and invalid or missing inputs passed.');

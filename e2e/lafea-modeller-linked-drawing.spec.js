@@ -36,6 +36,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     const initial=await model(page);
     await open(page,initial);
     // A. Correct linked dimension on the actual WRC SVG.
+    await page.locator('#drawing-inputs-toggle').click();
     const diameter=page.locator('#drawing-dimensions [data-dimension="attachmentOutsideDiameter"]');
     await expect(diameter).toHaveValue('40');
     await page.locator('#drawing-slot [data-field="attachmentOutsideDiameter"]').first().dblclick();
@@ -50,6 +51,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     await page.locator('#undo').click();await expect(diameter).toHaveValue('40');
     await page.locator('#redo').click();await expect(diameter).toHaveValue('50');
     // C. US units are presentation only.
+    await page.locator('#drawing-setup > summary').click();
     await page.locator('#drawing-units').selectOption('US');
     await diameter.fill('2');await diameter.press('Tab');
     doc=await save(page);
@@ -134,6 +136,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     await page.locator('#workspace-layout').selectOption('three');await expect(page.locator('#vessel-drawing')).toBeHidden();
     await page.locator('#workspace-layout').selectOption('drawing');await expect(page.locator('#canvas')).toBeHidden();
     await page.locator('#workspace-layout').selectOption('split');await expect(page.locator('#canvas')).toBeVisible();
+    await page.locator('#drawing-setup > summary').click();
     await page.getByText('Copy attachment geometry',{exact:true}).click();
     await page.locator('#drawing-copy-name').fill('COPY');await page.locator('#drawing-copy-station').fill('.8');await page.locator('#drawing-copy-angle').fill('270');
     await page.locator('#drawing-copy').click();await expect(page.locator('#drawing-chips button')).toHaveCount(3);
@@ -144,6 +147,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
 
 test('graphical copy expands 2 to 5 to 10 attachments and preserves undo',async({page})=>{
  test.setTimeout(240000);await page.setViewportSize({width:1440,height:900});await page.goto('/modeller.html');await open(page,await model(page));await page.locator('#workspace-layout').selectOption('drawing');
+ await page.locator('#unrolled-options > summary').click();
  const svg=page.locator('#drawing-unrolled svg[data-view="unrolled"]'),chips=page.locator('#drawing-chips button');
  for(let i=2;i<10;i++){
   await chips.filter({hasText:'N0-attachment'}).click();await page.getByLabel('Pick location for attachment copy',{exact:true}).check();

@@ -1,6 +1,6 @@
 import {legacyFeRequest} from './legacy-fe.js';
 /** One real existing FE worker per workspace; cancel on revision change or page exit. */
-export function createLegacyFeView(summary){
+export function createLegacyFeView(summary,controls){
   let epoch=0,active=null;
   function cancel(){
     epoch++;
@@ -13,7 +13,9 @@ export function createLegacyFeView(summary){
       const settings=values.get(feature.id);
       if(settings?.kind!=='legacy-fe')continue;
       const row=document.createElement('div'),status=document.createElement('p'),run=document.createElement('button'),stop=document.createElement('button');
-      row.dataset.legacyFe=feature.id;row.dataset.state='pending';summary.append(row);row.append(status,run,stop);
+      row.dataset.legacyFe=feature.id;row.dataset.state='pending';summary.append(row);row.append(status);
+      const actions=document.createElement('fieldset'),heading=document.createElement('legend');
+      heading.textContent='Shell FE: '+feature.id;actions.append(heading,run,stop);controls.append(actions);
       run.type=stop.type='button';run.textContent='Run shell FE: '+feature.id;stop.textContent='Cancel shell FE: '+feature.id;
       run.disabled=true;stop.disabled=true;
       status.textContent='Preparing existing cylindrical FE reference…';

@@ -293,6 +293,7 @@ export function mountWrcCalculator(host) {
         <h2 class="ui-sr-only wrc__results-h" id="wrc-results-heading" tabindex="-1">Results</h2>
         <div class="wrc__derived" data-slot="derived"></div>
         <div data-slot="envelope"></div>
+        <div data-slot="modeller-source"></div>
         <div data-slot="status"></div>
         <div data-slot="table"></div>
         <div data-slot="check"></div>
@@ -499,11 +500,36 @@ export function mountWrcCalculator(host) {
     return [...new Set(texts)].join(' ');
   }
 
+  let linkedModeller = null;
+  const transferBasis = () => JSON.stringify({...vessel,active:0});
+  function linkModeller(id) {
+    linkedModeller={id,basis:transferBasis()};
+    render();
+  }
+
   function render() {
     const savedFocus = caseFocus();
     check = checkVessel(sync()); // every attachment, each on its own
     batch = check.rows[vessel.active].batch;
     result = batch.cases[state.activeCase].result; // calculateWrcAttachment: one location, or two with a pad
+    const sourceSlot = $('[data-slot="modeller-source"]');
+    sourceSlot.replaceChildren();
+    const modellerSource = state.modellerSource;
+    if (modellerSource) {
+      const note = document.createElement('aside');
+      note.setAttribute('role', 'note');
+      note.setAttribute('aria-label', '3D modeller source');
+      note.className = 'wrc__notes';
+      const thrust = {
+        included: 'entered loads include pressure thrust',
+        excluded: 'entered loads exclude pressure thrust',
+        'not-applicable': 'pressure thrust was marked not applicable',
+      }[modellerSource.thrustBasis];
+      note.textContent = '3D modeller transfer: ' + modellerSource.screenId + ' (load ' + modellerSource.loadId
+        + ', revision ' + modellerSource.sourceRevision + '). At import: ' + thrust
+        + '. The handoff adds no pressure thrust. Edits here are not checked against the 3D model.';
+      sourceSlot.append(note);
+    }
     let type = 'ROUND';
     if (isRectangular(state)) type = 'RECTANGULAR';
     else if (isTrunnion(state)) type = 'TRUNNION';
@@ -561,6 +587,32 @@ export function mountWrcCalculator(host) {
           <strong>${S(gov.stressIntensity, 2)} <small>${U().stress}</small></strong>
           <span>at point <b>${gov.location}</b>${result.padded ? `, ${escapeHtml(gov.label.toLowerCase())}` : ''}. This is the maximum over the 8 WRC points${result.padded ? ' at each location' : ''} only.</span></div>
         ${result.locations.filter((l) => l.result.factorSpread).map((l) => spreadHtml(l, result.padded, U())).join('')}`;
+      if(linkedModeller && modellerSource){
+        const link=linkedModeller, button=document.createElement('button'), notice=document.createElement('span');
+        button.type='button';button.textContent='↩ Send result to model';notice.setAttribute('role','status');
+        button.disabled=link.basis!==transferBasis();
+        if(button.disabled)notice.textContent=' Calculator inputs changed. Restore the transferred inputs or resend from the model.';
+        button.onclick=()=>{
+          if(link!==linkedModeller||link.basis!==transferBasis())return;
+          const channel=new BroadcastChannel('lafea-wrc-return:'+link.id);
+          button.disabled=true;
+          notice.textContent=' Waiting for the modeller to confirm receipt…';
+          const finish=(message,receipt)=>{
+            clearTimeout(timeout);channel.close();notice.textContent=' '+message;button.disabled=false;
+            if(!receipt?.accepted)return;
+            const back=document.createElement('button');
+            back.type='button';back.textContent='Return to modeller';back.title='Close this calculator tab and return to the model';
+            back.onclick=()=>{notice.textContent=' Switch to the browser tab titled “'+receipt.tabLabel+'”.';window.close();};
+            notice.append(' ',back);
+          };
+          const timeout=setTimeout(()=>finish('Original model tab did not respond. Keep it open and retry.'),3500);
+          channel.onmessage=({data})=>{if(data?.kind==='receipt')finish(data.message,data);};
+          const current=fe?.status==='done'&&fe.key===feKey()&&fe.result?.field&&fe.reference?.feLocation
+            ?{locationId:fe.reference.feLocation.id,result:fe.result,referenceRows:fe.reference.rows??[]}:null;
+          channel.postMessage({kind:'wrc-result',source:modellerSource,result,fe:current});
+        };
+        $('[data-slot="status"]').append(button,notice);
+      }
       $('[data-slot="table"]').innerHTML = result.locations.map((l) => {
         const r = l.result;
         const isGovLocation = l.id === gov.locationId;
@@ -1485,6 +1537,7 @@ export function mountWrcCalculator(host) {
       : null),
     setCase,
     setVessel,
+    linkModeller,
     destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc'); },
   };
 }

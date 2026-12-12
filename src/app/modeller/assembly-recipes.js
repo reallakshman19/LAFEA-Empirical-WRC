@@ -3,13 +3,18 @@ import {rectanglePoints} from './rectangular-attachment.js';
 import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
+const hostFamilies={'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','head-trunnion':'ellipsoid','shell-lug':'pipe','rectangular-attachment':'pipe'};
+export function assemblyHostMatches(kind,host){
+  const family=host?.kind==='sphere-shell'?'sphere':host?.kind==='extended-shell'&&host.family==='ellipsoid'?'ellipsoid':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
+  return Boolean(family)&&family===hostFamilies[kind];
+}
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
   if(spec.kind==='custom-external')return frameNewAssembly(customExternalAssembly(spec,features,values),features,spec.host);
-  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug','rectangular-attachment'];
+  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','head-trunnion','shell-lug','rectangular-attachment'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
-  const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
-  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe','rectangular-attachment':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
+  const host=values.get(spec.host);
+  if(!assemblyHostMatches(spec.kind,host))throw Error('Select the matching native host family');
   const prefix=String(spec.prefix??'').trim();if(!prefix)throw Error('Enter an assembly feature prefix');
   const existing=new Set(features.map(f=>f.id)),created=[],updates=new Map();
   const add=(suffix,op,params={},inputs=[])=>{const id=prefix+'-'+suffix;if(existing.has(id))throw Error('Assembly feature already exists: '+id);existing.add(id);created.push({id,op,params,inputs});return id;};
