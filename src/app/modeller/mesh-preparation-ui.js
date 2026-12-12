@@ -1,14 +1,16 @@
 import {shellMesherJobPacket} from './native-shell-mesher-job.js';
 import {mountMeshSizeAdvisory} from './mesh-size-advisory.js';
+import {mountMeshIntent} from './mesh-intent-ui.js';
 import {mountMeshHandoffSummary} from './mesh-handoff-summary.js';
 import {preparationRequest,preparationMatches,preparationPacket,shellMatchesSelectedBodies} from './mesh-preparation.js';
 import {buildPhysicalShell} from './physical-shell-plan.js';
 /** Capture immutable source document; edits never silently export stale geometry. */
-export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot,getHealth}){
+export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnapshot,getHealth,applyIntent}){
   const q=id=>root.querySelector('#'+id),state=q('prepare-status');
   let token=0,pending=null;
   mountMeshSizeAdvisory(root,getSnapshot,getDocument);
   const handoff=mountMeshHandoffSummary(q('mesh-preparation'),{getDocument,getSnapshot,getHealth,getBodyIds});
+  const intent=mountMeshIntent(q('mesh-preparation'),{getDocument,getSnapshot,apply:applyIntent});
   const show=(message,kind='idle')=>{state.textContent=message;state.dataset.state=kind;};
   function cancel(message='Geometry preparation canceled by a model or kernel settings change.'){
     if(pending){pending=null;show(message,'warning');}
@@ -37,7 +39,7 @@ export function mountMeshPreparation(root,{getDocument,getBodyIds,submit,getSnap
       pending={request,source,localSizing,setup:handoff.setup()};show('Preparing native STEP geometry for '+request.bodyIds.length+' body/bodies…','pending');submit(request);
     }catch(error){pending=null;show(error.message,'warning');}
   });
-  return {cancel,refreshHandoff:handoff.refresh,prepareShellJob(job,bodyIds){
+  return {cancel,refreshHandoff(){handoff.refresh();intent.refresh();},prepareShellJob(job,bodyIds){
     const source=getDocument();
     try{const request=preparationRequest({revision:source.revision,bodyIds:bodyIds.length?bodyIds:getBodyIds('visible'),idealization:'shell',meshSizeMm:job.baseSizeMm,format:'packet',includeShell:false,token:++token});
       pending={request,source,job};show('Preparing combined native CAD and shell mesher job…','pending');submit(request);
