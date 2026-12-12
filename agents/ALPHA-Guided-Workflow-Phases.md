@@ -1,0 +1,8 @@
+# Modeller alpha workflow phases
+
+Baseline: draft #68 at `7c5863548edaa6705e88b5149c2c61e623e2ef2c`. No WRC formula, project schema, native geometry kernel, or external mesher change is intended in these phases.
+
+1. **Guide a model case through WRC.** The same strip stays visible in Model, Mesh and View Result. It shows one active case, its attachment, and the next useful action. A new calculation uses the existing normalized case and return channel. The 36-inch benchmark is authored from blank in Windows Chrome. The original benchmark lacks host length and station; those are explicit geometry fixtures of 12,000 mm and 6,000 mm, not recovered benchmark data.
+2. **Compare load cases.** Compare only cases on the active attachment. Out-of-date and not-run cases remain visible without numeric stress or navigation to obsolete points. The highest value is highest among current cases only, not a design acceptance or utilization check. Selecting a current row reveals its governing face and point in 3D where plotting is supported.
+3. **Compare imported densities.** Keep comparisons local to the current model, using returns with the same recorded packet digest, assembly, body scope and audit tolerances. Compare TET4 counts, corroborated support and pressure faces and associated nodes, and sampled distances to CAD. A mesh with stale model custody is inspectable through the existing flow but is excluded from comparisons. Physical correspondence is not stress convergence or evidence that loads have been applied.
+4. **Medium-priority follow-up.** Review preset authoring and reuse the existing compact report to make inputs, applicability and governing values easier to trace. Profile a representative multi-attachment model before performance changes.

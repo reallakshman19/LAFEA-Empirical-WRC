@@ -1,6 +1,7 @@
 import {mountNativeShellAssembly} from './native-shell-assembly-ui.js';
 import {mountNativeShellDesigner} from './native-shell-designer-ui.js';
 import {isShellReturn,returnedMeshes} from './mesh-return-format.js';
+import {mountMeshDensityComparison} from './mesh-density-comparison.js';
 import {projectMeshEngineering} from './mesh-engineering-projection.js';
 /** One import session; repeat an audit without parsing the original file again.
  * Current source and request epoch still own all worker replies. */
@@ -9,12 +10,13 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  const overlay=q('mesh-return-overlay'),region=q('mesh-return-region'),details=q('mesh-return-details'),reaudit=q('mesh-return-reaudit');
  const assembly=mountNativeShellAssembly(root,{getDocument,getEvidence,getSnapshot,prepareShellJob,onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);}});
  const designer=mountNativeShellDesigner(root,{onOverlay:(bundle,selection)=>{overlay.checked=!!bundle;onOverlay?.(bundle,selection);},getSnapshot,getDocument});
+ const densityComparison=mountMeshDensityComparison(details.parentElement);
  let worker=null,receipt=null,loaded=null,epoch=0;
  const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
  const refreshOverlay=()=>onOverlay?.(overlay.checked&&receipt?{meshes:returnedMeshes(receipt.bundle)}:null,region.value);
  overlay.addEventListener('change',refreshOverlay);region.addEventListener('change',refreshOverlay);
  function clearReceipt(){receipt=null;details.replaceChildren();region.replaceChildren(new Option('All returned boundaries',''));refreshOverlay();}
- function cancel(){assembly.cancel();epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
+ function cancel(keepComparison=false){if(!keepComparison)densityComparison.clear();assembly.cancel();epoch++;worker?.terminate();worker=null;loaded=null;designer.cancel();clearReceipt();show('Select a mesh handoff JSON for the current model.','idle');}
  function renderReview(r,bundle){
   details.replaceChildren();
   for(const result of r.results){
@@ -55,7 +57,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
     receipt={bundle,review:data.result,tolerances};
     for(const mesh of returnedMeshes(bundle))for(const r of mesh.regions??[])if(r.state==='mapped')region.add(new Option(mesh.bodyId+' · '+r.id,JSON.stringify([mesh.bodyId,r.id])));
     refreshOverlay();const r=data.result,n=r.results.filter(x=>x.state==='audited'&&x.bound).length;
-    renderReview(r,bundle);designer.accept(receipt,data.quality);
+    renderReview(r,bundle);densityComparison.add(receipt);designer.accept(receipt,data.quality);
     const spatialCount=r.results.filter(x=>x.correspondence?.state==='corroborated').length;
     show(n+'/'+r.bodyIds.length+' current body meshes audited. Spatial correspondence '+spatialCount+'/'+r.bodyIds.length+' (finite tessellation witness). '+r.warnings.join(' · ')+' No solver execution.','ready');
    };
@@ -66,7 +68,7 @@ export function mountMeshHandoff(root,{getDocument,getEvidence,getSnapshot,onOve
  }
  input.addEventListener('change',async()=>{
   const file=input.files[0];if(!file)return;
-  input.value='';cancel();
+  input.value='';cancel(true);
   const token=epoch,source=getDocument();
   try{const bundle=JSON.parse(await file.text());if(token!==epoch||source!==getDocument())return;loaded={bundle,source};audit();}
   catch(error){if(token===epoch)show(error.message,'warning');}

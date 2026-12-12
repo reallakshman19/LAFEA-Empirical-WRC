@@ -300,10 +300,10 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .attachment-editor-body label{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .attachment-editor-body input:not([type=checkbox]),.attachment-editor-body select{width:min(46%,220px)}
 .attachment-editor-actions{display:flex;gap:8px;flex-wrap:wrap}
-.wrc-comparison{margin:.65rem 0;padding:.65rem;border:1px solid var(--ui-border);border-radius:.4rem}
+.wrc-comparison{margin:.65rem 0;padding:.65rem;border:1px solid var(--ui-border,currentColor);border-radius:.4rem}
 .wrc-comparison-scroll{overflow-x:auto}
 .wrc-comparison table{border-collapse:collapse;width:100%}
-.wrc-comparison :is(td,th){text-align:left;padding:.35rem;border-bottom:1px solid var(--ui-border)}
+.wrc-comparison :is(td,th){text-align:left;padding:.35rem;border-bottom:1px solid var(--ui-border,currentColor)}
 .wrc-comparison tr[data-governing]{font-weight:700}
 [data-stress-point][data-governing]{outline:2px solid currentColor;outline-offset:2px;font-weight:700}
 .wrc-guide{display:grid;gap:.4rem;padding:.7rem;margin:.45rem 0;border:1px solid currentColor;border-radius:.5rem}

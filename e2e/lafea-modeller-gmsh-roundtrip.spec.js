@@ -61,6 +61,7 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
  const box=await open(page,source);
  for(const [key,value] of Object.entries({'volume-tol':'0.03','area-tol':'0.03','reference-tol':'0.0001','spatial-tol':s.physicalTol}))
   await box.locator('#mesh-return-'+key).fill(value);
+ const compare=box.getByRole('region',{name:'Compare imported mesh densities'});
  const rows=[],returnPath=i=>join(folder,'mesh-return-density-'+String(i).padStart(2,'0'),'assembly-000.json');
  for(const [i,counts] of s.counts.entries()){
   const path=returnPath(i),bundle=await read(path);
@@ -74,6 +75,13 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
   const densityRows=box.locator('[data-returned-mesh-size]');
   await expect(densityRows).toHaveCount(counts.length);
   for(const row of await densityRows.all())await expect(row).toHaveText('Imported mesh target size: '+sizes+' mm');
+  const comparison=compare.locator('[data-mesh-density="'+i+'"] td');
+  await expect(comparison.nth(0)).toHaveText(sizes+' mm');
+  await expect(comparison.nth(1)).toHaveText(String(counts.reduce((a,b)=>a+b,0)));
+  await expect(comparison.nth(2)).toHaveText(counts.length+'/'+counts.length);
+  await expect(comparison.nth(3)).toHaveText('1 / '+witnesses.supportNodes);
+  await expect(comparison.nth(4)).toHaveText('1 / '+witnesses.pressureNodes);
+  await expect(comparison.nth(5)).toContainText('mm');
   expect(out.review.bodyIds).toEqual(packet.bodyIds);
   expect(out.review.interfaceStatus).toBe('not-verified');
   expect(out.solverReady).toBe(false);
@@ -91,6 +99,7 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
   if(i===0)await page.screenshot({path:join(folder,'pressure-face-overlay.png')});
   rows.push({i,counts,witnesses,states});
  }
+ await expect(compare.locator('[data-mesh-density]')).toHaveCount(s.counts.length);
  if(s.kind==='nozzle'){
   // Opposite ends have equal CAD area. Swap actual face connectivity, but leave labels and areas intact.
   const wrong=await read(returnPath(0)),m=wrong.meshes[0];
@@ -103,6 +112,7 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
   const swapped=await review(page,box,buffer(wrong)),host=swapped.review.results[0];
   expect(swapped.review.currentSource).toBe(true);
   expect(host.state).toBe('audited');
+  await expect(compare.locator('[data-mesh-density="0"] td').nth(2)).toHaveText('1/2');
   expect(host.sourceBound).toBe(true);
   expect(host.bound).toBe(false);
   expect(host.correspondence.regions.find(x=>x.id===s.start)).toMatchObject({state:'mismatch'});
@@ -124,6 +134,7 @@ for(const s of spec)test('A5 Gmsh physical face round trip: '+s.kind,async({page
   await expect(page.locator('#canvas')).toHaveAttribute('data-returned-mesh','hidden');
   const stale=await review(page,box,buffer(actual));
   expect(stale.review.currentSource).toBe(false);
+  await expect(compare).toBeHidden();
   expect(stale.review.results[0].bound).toBe(false);
   expect(stale.meshEngineering.groups.every(g=>g.state==='unbound')).toBe(true);
  }
