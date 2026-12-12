@@ -1,3 +1,4 @@
+import {returnWrcCase} from './helpers/wrc-roundtrip.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 const feature=(id,op,params={},inputs=[])=>({id,op,params,inputs});
@@ -21,19 +22,20 @@ async function open(page,data){
 test('actual modeller WRC oracle, pressure edit and load-only geometry reuse',async({page})=>{
   await page.goto('/modeller.html');
   await open(page,model(110,20,300,80/300,17.714285714285715,{P:-1000,Vc:250,Vl:-400,Mc:500000,Ml:-600000,Mt:700000},false));
-  const result=page.locator('[data-wrc-screen="screen"]');
-  await expect(result).toHaveAttribute('data-state','calculated');
+  const {result}=await returnWrcCase(page,'screen');
+  await page.getByRole('tab',{name:'Model',exact:true}).click();
   expect(Number(await result.getAttribute('data-stress'))).toBeCloseTo(72.673,2);
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   const originalStatus=await page.locator('#kernel-status').textContent();
   await page.getByRole('button',{name:'screen — WRC 537 screening'}).click();
   await page.getByLabel('Design pressure (MPa)',{exact:true}).fill('1');
   await page.getByRole('button',{name:'Apply feature'}).click();
-  await expect(result).toHaveAttribute('data-state','calculated');
+  await expect(result).toHaveAttribute('data-state','stale');
+  await returnWrcCase(page,'screen');
   expect(Number(await result.getAttribute('data-stress'))).not.toBeCloseTo(72.673,2);
   expect(await page.locator('#kernel-status').textContent()).toBe(originalStatus);
   await page.getByRole('button',{name:'Undo',exact:true}).click();
-  await expect(result).toHaveAttribute('data-state','calculated');
+  await returnWrcCase(page,'screen');
   expect(Number(await result.getAttribute('data-stress'))).toBeCloseTo(72.673,2);
 });
 test('existing real shell FE worker from modeller; explicit run, result and revision invalidation',async({page})=>{
@@ -42,7 +44,8 @@ test('existing real shell FE worker from modeller; explicit run, result and revi
   await open(page,model(922,19,6000,.5,161.925,{P:10000,Vc:0,Vl:0,Mc:0,Ml:0,Mt:0},true));
   const result=page.locator('[data-legacy-fe="fe"]');
   await expect(result).toHaveAttribute('data-state','ready');
-  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+  await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+ if(!await page.getByText('Advanced shell FE tools',{exact:true}).evaluate(e=>e.parentElement.open))await page.getByText('Advanced shell FE tools',{exact:true}).click();
  await page.getByRole('button',{name:'Run shell FE: fe'}).click();
   await expect(result).toHaveAttribute('data-state','solved',{timeout:200000});
   // Frozen legacy solver benchmark, 1% tolerance (existing wrc-nozzle-fe-check).
@@ -50,12 +53,13 @@ test('existing real shell FE worker from modeller; explicit run, result and revi
   expect(Math.abs(actual-21.58)/21.58).toBeLessThan(.01);
   expect(JSON.parse(await result.getAttribute('data-mesh')).dofs).toBeGreaterThan(0);
   console.log('modeller FE radial load '+actual+' MPa, mesh '+await result.getAttribute('data-mesh'));
-  await page.getByRole('tab',{name:'Input',exact:true}).click();await page.getByRole('button',{name:'load — Local load case'}).click();
+  await page.getByRole('tab',{name:'Model',exact:true}).click();await page.getByRole('button',{name:'load — Local load case'}).click();
   await page.getByLabel('Fz',{exact:true}).fill('20000');
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(result).toHaveAttribute('data-state','ready');
   expect(await result.getAttribute('data-stress')).toBeNull();
-  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+  await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+ if(!await page.getByText('Advanced shell FE tools',{exact:true}).evaluate(e=>e.parentElement.open))await page.getByText('Advanced shell FE tools',{exact:true}).click();
  await page.getByRole('button',{name:'Run shell FE: fe'}).click();
   await page.getByRole('button',{name:'Cancel shell FE: fe'}).click();
   await expect(result).toHaveAttribute('data-state','cancelled');
@@ -71,10 +75,11 @@ test('physical extrados shell preparation exports intact host and paired offset 
     feature('body','sweep-annulus',{},['tube-section','tube-path']),
     feature('physical','physical-shell',{patchRadius:30,sectors:24,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:1,boundary:'fixed',thrustBasis:'not-applicable'},['load']));
   await open(page,data);
-  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+  await page.getByRole('tab',{name:'Mesh',exact:true}).click();
   const row=page.locator('[data-physical-shell="physical"]');
   await expect(row).toHaveAttribute('data-state','not-built');
   const downloadPromise=page.waitForEvent('download');
+  await page.getByText('Advanced shell FE tools',{exact:true}).click();
   await page.getByRole('button',{name:'Prepare and download shell mesh: physical'}).click();
   const download=await downloadPromise;
   const mesh=JSON.parse(await readFile(await download.path(),'utf8'));
@@ -102,8 +107,9 @@ test('actual extrados mechanical shell worker returns equilibrium evidence',asyn
     feature('body','sweep-annulus',{},['tube-section','tube-path']),
     feature('physical','physical-shell',{patchRadius:30,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['load']));
   await open(page,data);
-  await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+  await page.getByRole('tab',{name:'Mesh',exact:true}).click();
   const row=page.locator('[data-physical-shell="physical"]');
+  await page.getByText('Advanced shell FE tools',{exact:true}).click();
   await page.getByRole('button',{name:'Run mechanical shell FE',exact:true}).click();
   await expect(row).toHaveAttribute('data-solve-state','solved',{timeout:120000});
   const r=JSON.parse(await row.getAttribute('data-solve-result'));

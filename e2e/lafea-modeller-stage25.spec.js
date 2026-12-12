@@ -34,7 +34,7 @@ test('structured curved profile, dependency search and source-preserving custom 
   await page.getByRole('button',{name:'Create editable assembly'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});await page.locator('#workspace-results > summary').click();await page.locator('#results-diagnostics summary').click();await expect(page.locator('[data-kernel-feature="lug-attachment"]')).toBeVisible();
   const hostVolume=Number(await page.locator('[data-kernel-feature="host"]').getAttribute('data-volume'));expect(hostVolume).toBeCloseTo(Math.PI*(100**2-90**2)*500,4);
-  await page.getByRole('tab',{name:'Input',exact:true}).click();await page.locator('#feature-browse > summary').click();
+  await page.getByRole('tab',{name:'Model',exact:true}).click();await page.locator('#feature-browse > summary').click();
  await page.getByLabel('Find feature').fill('lug attachment');await expect(page.locator('#features button')).toHaveCount(1);
   await page.locator('[data-feature="lug-attachment"]').click();await page.locator('#feature-dependencies > summary').click();await page.getByRole('button',{name:'Input: lug-placed',exact:true}).click();
   await expect(page.getByLabel('Feature name')).toHaveValue('lug-placed');await page.getByRole('button',{name:'Input: custom',exact:true}).click();await expect(page.getByLabel('Feature name')).toHaveValue('custom');

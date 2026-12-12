@@ -1,3 +1,4 @@
+import {returnWrcCase} from './helpers/wrc-roundtrip.js';
 import { expect, test } from '@playwright/test';
 
 // The modeller page is laid out like the WRC calculator: one bar, then three columns that each scroll on their own.
@@ -16,7 +17,7 @@ async function loadNozzle(page) {
   await page.goto('/modeller.html');
   await page.getByRole('group', { name: 'Load a sample model' }).getByRole('button', { name: 'Sample: nozzle through a pipe wall' }).click();
   await expect(page.locator('#feature-count')).toHaveText('14 / 14 features');
-  await expect(page.locator('[data-wrc-screen="nozzle-wrc"]')).toHaveAttribute('data-state', 'calculated', { timeout: 60000 });
+  await expect(page.getByRole('button',{name:'Send to WRC 537: nozzle-wrc'})).toBeVisible();
   await expect(page.locator('#vessel-drawing svg[data-view="side"]')).toBeVisible();
 }
 
@@ -25,6 +26,7 @@ for (const size of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }])
     test.setTimeout(120000);
     await page.setViewportSize(size);
     await loadNozzle(page);
+    await returnWrcCase(page,'nozzle-wrc');
     const measured = await pageSize(page);
     expect(measured.scrollHeight).toBeLessThanOrEqual(size.height + 1);
     expect(measured.scrollWidth).toBeLessThanOrEqual(measured.clientWidth + 1);

@@ -6,7 +6,7 @@ test('designer native mesh preparation and direct STEP download use current revi
  const features=[F('source','solid-box',{x:10,y:20,z:30}),F('moved','translate',{dx:7,dy:8,dz:9},['source']),F('face','box-face-region',{role:'z+',tolerance:.001},['moved','source']),F('material','engineering-assignment',{material:'SA-516 70',thickness:10},['moved'])];
  await page.getByLabel('Open model').setInputFiles({name:'source.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'local-stress/1',revision:7,features}))});
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
- await page.getByRole('tab',{name:'Analysis',exact:true}).click();await page.getByText('Prepare mesh geometry',{exact:true}).click();
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();await page.getByText('Prepare mesh geometry',{exact:true}).click();
  await page.getByLabel('Requested mesh size (mm, optional)').fill('2.5');
  const save=async()=>{const [d]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Prepare and export native geometry'}).click()]);return readFile(await d.path(),'utf8');};
  const out=JSON.parse(await save());
@@ -14,15 +14,15 @@ test('designer native mesh preparation and direct STEP download use current revi
  expect(out.bodies[0]).toMatchObject({id:'moved',state:'exported'});expect(out.bodies[0].volumeMm3).toBeCloseTo(6000,6);
  expect(out.regions[0]).toMatchObject({id:'face',target:'moved',role:'z+',state:'exported'});expect(out.regions[0].nativeAreaMm2).toBeCloseTo(200,6);
  expect(out.regions[0].faces[0].step).toContain('ISO-10303-21;');expect(out.engineering.assignments[0].target).toBe('moved');
- await page.getByRole('tab',{name:'Input',exact:true}).click();await page.locator('[data-feature="moved"]').click();await page.getByRole('tab',{name:'Analysis',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();await page.locator('[data-feature="moved"]').click();await page.getByRole('tab',{name:'Mesh',exact:true}).click();
  await page.getByLabel('Geometry scope').selectOption('selected');await page.getByLabel('Geometry export format').selectOption('step');
  const step=await save();expect(step.startsWith('ISO-10303-21;')).toBe(true);
  const volume=await page.evaluate(async step=>(await (await import('/e2e/fixtures/modeller-step-inspect.js')).inspectNativeSTEP(step,'volume')).volume,step);
  expect(volume).toBeCloseTo(6000,5);
  await page.getByLabel('Geometry export format').selectOption('packet');
- await page.getByRole('tab',{name:'Input',exact:true}).click();await page.getByLabel('X displacement (mm)',{exact:true}).fill('17');await page.getByRole('button',{name:'Apply feature'}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();await page.getByLabel('X displacement (mm)',{exact:true}).fill('17');await page.getByRole('button',{name:'Apply feature'}).click();
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
- await page.getByRole('tab',{name:'Analysis',exact:true}).click();const changed=JSON.parse(await save());expect(changed.revision).toBeGreaterThan(7);expect(changed.bodies[0].centroidMm[0]).toBeCloseTo(22,6);
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();const changed=JSON.parse(await save());expect(changed.revision).toBeGreaterThan(7);expect(changed.bodies[0].centroidMm[0]).toBeCloseTo(22,6);
  await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:90000});
  const undone=JSON.parse(await save());expect(undone.bodies[0].centroidMm[0]).toBeCloseTo(12,6);expect(undone.revision).toBeGreaterThan(changed.revision);
 });

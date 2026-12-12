@@ -1,3 +1,4 @@
+import {returnWrcCase} from './helpers/wrc-roundtrip.js';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { calculateWrcAttachment } from '../src/app/wrc/wrc-calc.js';
@@ -28,20 +29,19 @@ async function freshTrial(page){
  await form.getByRole('button',{name:'Create template model',exact:true}).click();
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
  const screen=page.locator('[data-wrc-screen="'+stem+'-wrc"]');
- await expect(screen).toHaveAttribute('data-state','calculated');
- await expect(screen).toHaveAttribute('data-geometry','built');
+ await expect(screen).toHaveCount(0);
  return screen;
 }
 async function packet(page){
  const wait=page.waitForEvent('download');
- await page.getByRole('tab',{name:'Results',exact:true}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
  await page.getByRole('button',{name:'Export WRC case: '+stem+'-wrc'}).click();
  return JSON.parse(await readFile(await (await wait).path(),'utf8'));
 }
 async function open(page,context){
  const wait=context.waitForEvent('page');
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- await page.getByRole('button',{name:'Open in WRC calculator: '+stem+'-wrc'}).click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+ await page.getByRole('button',{name:'Send to WRC 537: '+stem+'-wrc'}).click();
  return await wait;
 }
 test('fresh 37 degree pressure case agrees with direct WRC, hand pressure arithmetic, and global loads',async({page,context})=>{
@@ -75,11 +75,13 @@ test('fresh 37 degree pressure case agrees with direct WRC, hand pressure arithm
  const target=await open(page,context);
  await expect(target.locator('.wrc__gov b')).toHaveText(baseline.governing.location);
  await expect(target.locator('.wrc__gov strong')).toHaveText(baseline.governing.stressIntensity.toFixed(2)+' MPa');
- const browserResult=await target.evaluate(async input=>(await import('/src/app/wrc/wrc-calc.js')).calculateWrcAttachment(input),p.case);
- expect(Number(await screen.getAttribute('data-stress'))-browserResult.governing.stressIntensity).toBe(0);
+ await target.getByRole('button',{name:/Send result to model/}).click();
+ await expect(screen).toHaveAttribute('data-geometry','built');
+ const browserResult=transferred;
+ expect(Math.abs(Number(await screen.getAttribute('data-stress'))-browserResult.governing.stressIntensity)).toBeLessThan(1e-10);
  const table=target.locator('.wrc__points tbody tr');await expect(table).toHaveCount(8);
  for(let i=0;i<8;i++)await expect(table.nth(i).locator('td').last()).toHaveText(baselineRows[i].stressIntensity.toFixed(2));
- await target.close();await page.bringToFront();await page.getByRole('tab',{name:'Input',exact:true}).click();
+ await target.close();await page.bringToFront();await page.getByRole('tab',{name:'Model',exact:true}).click();
 
  // Independent Cartesian rotation, not a round trip through the application basis.
  const c=Math.cos(37*Math.PI/180),s=Math.sin(37*Math.PI/180);
@@ -90,19 +92,20 @@ test('fresh 37 degree pressure case agrees with direct WRC, hand pressure arithm
  await fields.getByLabel('Load coordinate frame',{exact:true}).selectOption('global');
  for(const [i,key] of ['Fx','Fy','Fz','Mx','My','Mz'].entries())await fields.getByLabel(key,{exact:true}).fill(String([...force,...moment][i]));
  await page.getByRole('button',{name:'Apply feature'}).click();
- await expect(screen).toHaveAttribute('data-state','calculated');
+ await expect(screen).toHaveAttribute('data-state','stale');
  const global=await packet(page);
  expect(max(Object.keys(loads).map(k=>global.case.loads[k]-loads[k]))).toBeLessThan(1e-8);
+ await returnWrcCase(page,stem+'-wrc');
  expect(Math.abs(Number(await screen.getAttribute('data-stress'))-browserResult.governing.stressIntensity)).toBeLessThan(1e-10);
- await page.getByRole('tab',{name:'Input',exact:true}).click();await page.locator('[data-feature="'+stem+'-wrc"]').click();
+ await page.getByRole('tab',{name:'Model',exact:true}).click();await page.locator('[data-feature="'+stem+'-wrc"]').click();
  await fields.getByLabel('Entered nozzle pressure thrust',{exact:true}).selectOption('not-applicable');
  await page.getByRole('button',{name:'Apply feature'}).click();
- await expect(screen).toHaveAttribute('data-state','unavailable');
- await expect(screen).toContainText('Specify whether entered nozzle resultants include pressure thrust');
- await page.getByRole('tab',{name:'Results',exact:true}).click();
- await expect(page.getByRole('button',{name:'Open in WRC calculator: '+stem+'-wrc'})).toHaveCount(0);
+ await expect(page.locator('#wrc-send-cases')).toContainText('Specify whether entered nozzle resultants include pressure thrust');
+ await expect(page.locator('[data-wrc-screen][data-state="calculated"]')).toHaveCount(0);
+ await page.getByRole('tab',{name:'Model',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Send to WRC 537: '+stem+'-wrc'})).toHaveCount(0);
  await page.getByRole('button',{name:'Undo',exact:true}).click();
- await expect(screen).toHaveAttribute('data-state','calculated');
+ await returnWrcCase(page,stem+'-wrc');
  console.log(JSON.stringify({angle:37,pressure:.08,points:8,hoop,longitudinal,governing:baseline.governing,loadDelta,maxDirectDelta:max(errors),maxPressureDelta:max(pressureErrors),maxTrescaDelta:max(trescaErrors),dryCaesarWorstPercent:100*max(dryRows.map((r,i)=>(r.stressIntensity*1000-expectedDry[i])/expectedDry[i]))}));
 });
 

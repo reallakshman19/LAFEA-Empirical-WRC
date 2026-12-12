@@ -343,8 +343,13 @@ test('guided fresh modeller benchmark: vessel with two nozzles and a lug on the 
    await target.locator('.wrc__atts [data-attachment="'+i+'"]').click();
    await expect(target.locator('.wrc__gov strong')).toHaveText(b.governing.stressIntensity.toFixed(2)+' MPa');
    await expect(target.locator('.wrc__points tbody tr')).toHaveCount(8);
+   await target.getByRole('button',{name:/Send result to model/}).click();
+   const returned=page.locator('[data-wrc-screen="'+['N1','N2','L1'][i]+'-wrc"]');
+   await expect(returned.locator('tbody tr')).toHaveCount(8);
+   expect(Math.abs(Number(await returned.getAttribute('data-stress'))-b.governing.stressIntensity)).toBeLessThan(1e-10);
    report.push({name:a.name,location:a.governing.location,stress:a.governing.stressIntensity,points:got.length,maxDelta});
  }
+ await expect(page.locator('[data-wrc-screen][data-state="calculated"]')).toHaveCount(3);
  console.log(JSON.stringify({name:'two-nozzles-and-lug',governingIndex:actual.governingIndex,report}));
 });
 
@@ -377,4 +382,26 @@ test('sample solid trunnion puts the calculator FE field on the 3D shell',async(
  await expect(page.getByText('Peak shell element: 38.29 MPa.',{exact:false})).toBeVisible();
  if(out)await page.screenshot({path:join(out,'screenshot-case-FE-inside.png')});
  console.log(JSON.stringify({sample:'solid trunnion',triangles:Number(await canvas.getAttribute('data-stress-triangles')),feAtCu:29.82}));
+});
+
+test('calculator edits cannot be returned as though they matched the 3D model',async({page,context})=>{
+ await page.goto('/modeller.html');
+ await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+ await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:45000});
+ const opened=context.waitForEvent('page');
+ await page.getByRole('button',{name:'Send to WRC 537: trunnion-wrc'}).click();
+ const calc=await opened,send=calc.getByRole('button',{name:/Send result to model/});
+ await expect(send).toBeEnabled();
+ const pressure=calc.locator('[data-k="designPressure"]');
+ const original=await pressure.inputValue();
+ await pressure.fill('0.1');
+ await pressure.press('Tab');
+ await expect(send).toBeDisabled();
+ await expect(calc.getByText('Calculator inputs changed.',{exact:false})).toBeVisible();
+ await expect(page.locator('[data-wrc-screen="trunnion-wrc"]')).toHaveCount(0);
+ await pressure.fill(original);
+ await pressure.press('Tab');
+ await expect(send).toBeEnabled();
+ await send.click();
+ await expect(page.locator('[data-wrc-screen="trunnion-wrc"]')).toHaveAttribute('data-state','calculated');
 });

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('construct and edit a local hollow pipe then persist the feature document', async ({page})=>{
   test.setTimeout(120000);
   await page.goto('/index.html#EMPIRICAL');
-  await page.getByRole('link',{name:'Local modeller'}).click();
+  await page.getByRole('link',{name:'3D Model/Mesh/View Result'}).click();
   await expect(page).toHaveURL(/modeller\.html/u);
   await expect(page.locator('#canvas canvas')).toBeVisible();
   const add=async(id,op,params)=>{
@@ -124,6 +124,7 @@ test('native face pick identifies the actual box face and clears after regenerat
   await expect(info).toHaveAttribute('data-surface','PLANE');
   const area=Number(await info.getAttribute('data-area'));
   expect([200,300,600].some(a=>Math.abs(a-area)<1e-7)).toBe(true);
+  if(!await page.locator('#raw-feature-editor').evaluate(e=>e.open))await page.locator('#raw-feature-editor > summary').click();
   await page.getByLabel('X length (mm)',{exact:true}).fill('15');
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(info).toHaveAttribute('data-state','none');

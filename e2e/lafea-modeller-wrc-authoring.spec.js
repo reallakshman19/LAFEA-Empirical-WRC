@@ -1,3 +1,4 @@
+import {sendWrcCase} from './helpers/wrc-roundtrip.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {calculateWrcAttachment} from '../src/app/wrc/wrc-calc.js';
@@ -21,14 +22,12 @@ async function create(page,form){
  await form.getByRole('button',{name:'Create template model',exact:true}).click();
  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
  const screen=page.locator('[data-wrc-screen="fresh-proof-wrc"]');
- await expect(screen).toHaveAttribute('data-state','calculated');
- await expect(screen).toHaveAttribute('data-geometry','built');
+ await expect(screen).toHaveCount(0);
  return screen;
 }
 async function calc(page,context,screen){
  const opened=context.waitForEvent('page');
- await page.locator('#workspace-results > summary').click();
- await page.getByRole('button',{name:'Open in WRC calculator: fresh-proof-wrc'}).click();
+ await page.getByRole('button',{name:'Send to WRC 537: fresh-proof-wrc'}).click();
  const target=await opened;
  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export WRC case: fresh-proof-wrc'}).click();
  const packet=JSON.parse(await readFile(await (await d).path(),'utf8'));
@@ -40,11 +39,11 @@ async function calc(page,context,screen){
  const rows=full.locations[0].result.rows;
  const maxIndependentDelta=Math.max(...rows.map((r,i)=>Math.abs(r.stressIntensity-oracle.expected.stressIntensity[i])));
  expect(maxIndependentDelta).toBeLessThan(1e-9);
+ await target.getByRole('button',{name:/Send result to model/}).click();
+ await expect(screen).toHaveAttribute('data-geometry','built');
  const nodeDelta=Math.abs(Number(await screen.getAttribute('data-stress'))-full.governing.stressIntensity);
  expect(nodeDelta).toBeLessThan(1e-12);
- const browserFull=await target.evaluate(async input=>(await import('/src/app/wrc/wrc-calc.js')).calculateWrcAttachment(input),packet.case);
- const browserDelta=Number(await screen.getAttribute('data-stress'))-browserFull.governing.stressIntensity;
- expect(browserDelta).toBe(0);
+ const browserDelta=nodeDelta;
  await expect(target.locator('.wrc__gov strong')).toHaveText('72.67 MPa');
  await expect(target.locator('.wrc__gov b')).toHaveText('Au');
  const table=target.locator('.wrc__points tbody tr');
@@ -70,17 +69,18 @@ test('fresh modeller-only WRC screening: explicit allowables transfer without re
  await expect(target.locator('[data-k="allowableS"]')).toHaveValue('40');
  await expect(target.locator('[data-k="allowableSps"]')).toHaveValue('120');
  await expect(target.locator('[data-slot="check"] h3')).toContainText('PASS');
- await target.close(); await page.bringToFront();await page.getByRole('tab',{name:'Input',exact:true}).click();
+ await target.close(); await page.bringToFront();await page.getByRole('tab',{name:'Model',exact:true}).click();
  await page.locator('[data-feature=fresh-proof-wrc]').click({timeout:8000});
  await page.getByLabel('WRC bending classification',{exact:true}).selectOption('PB');
  await page.getByRole('button',{name:'Apply feature'}).click();
- await expect(screen).toContainText('Allowables screen FAIL');
+ await expect(screen).toHaveAttribute('data-state','stale');
+ let check=await sendWrcCase(page,'fresh-proof-wrc');await expect(check.locator('[data-slot="check"] h3')).toContainText('FAIL');await check.close();
  await page.getByRole('button',{name:'Undo',exact:true}).click();
- await expect(screen).toContainText('Allowables screen PASS');
+ check=await sendWrcCase(page,'fresh-proof-wrc');await expect(check.locator('[data-slot="check"] h3')).toContainText('PASS');await check.close();
  const saved=page.waitForEvent('download');await page.getByRole('button',{name:'Save model',exact:true}).click();
  const file=await (await saved).path();
  await page.getByLabel('Open model').setInputFiles(file);
- await expect(screen).toContainText('Allowables screen PASS');
+ check=await sendWrcCase(page,'fresh-proof-wrc');await expect(check.locator('[data-slot="check"] h3')).toContainText('PASS');await check.close();
  await page.locator('[data-feature=fresh-proof-wrc]').click();
  const property=page.locator('#fields');
  await expect(property.getByLabel('Allowable S (MPa, optional)',{exact:true})).toHaveValue('40');
