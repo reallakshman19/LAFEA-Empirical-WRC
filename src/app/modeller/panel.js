@@ -12,6 +12,7 @@ import {mountAttachmentEditor} from './attachment-edit-ui.js';
 import {checkAttachmentNative} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
+import {mountWrcComparison} from './wrc-case-comparison.js';
 import {mountWrcGuide} from './wrc-guide.js';
 import {wrcCaseBases,reconcileCaseVersions} from './wrc-case-identity.js';
 import {wrcApplicability,checkWrcLimits} from './wrc-applicability.js';
@@ -363,7 +364,7 @@ const wrcRecoveryKey='lafea.local-stress.returned-wrc.v1';
 const modelTitle=document.title;
 const returnedWrc=new Map(),latestLaunch=new Map(),returnChannels=new Map();
 let caseVersions=new Map(),modelEpoch=0,openingProject=null,openRequest=0;
-let wrcGuide=null,guidedCase=null,guidedTransfer=null;
+let wrcGuide=null,wrcComparison=null,guidedCase=null,guidedTransfer=null;
 function releaseReturn(id){const item=returnChannels.get(id);if(item){clearTimeout(item.timer);item.channel.close();returnChannels.delete(id);}}
 function replaceModelHistory(model){
   returnedWrc.clear();latestLaunch.clear();caseVersions=new Map();modelEpoch++;
@@ -812,6 +813,12 @@ function refreshWrcGuide(){
  const plans=[...(screenStore.plans?.values()??[])],doc=history.current();
  const plan=plans.find(p=>p.id===guidedCase)??plans[0];
  guidedCase=plan?.id??null;
+ wrcComparison?.({attachment:plan?.attachment,active:guidedCase,rows:plans.filter(p=>p.attachment===plan?.attachment).map(p=>{
+  const missing=p.state!=='ready'||screenStore.failures?.has(p.id);
+  const result=missing?null:screenStore.entries.get(p.id)?.result;
+  return {id:p.id,name:p.caseName||p.id,state:missing?'Unavailable':result?'Current':screenStore.stale.has(p.id)?'Out of date':'Not run',
+   stress:result?.governing.stressIntensity,location:result?result.governing.location+' · '+result.governing.label:undefined};
+ })});
  const state=(phase,message,button,disabled)=>wrcGuide({options:plans.map(p=>[p.id,
    (p.caseName||p.id)+(p.attachment?' · '+p.attachment:'')]),plan,phase,message,button,disabled});
  if(!plan)return doc.features.length?state('no-case','No WRC case is linked. Review the attachment and add its loads.','Review Model'):
@@ -828,6 +835,14 @@ function refreshWrcGuide(){
  if(screenStore.stale.has(plan.id))return state('stale','Inputs changed. The old result is out of date.','Recalculate in WRC 537');
  return state('ready','Transfer the current geometry and load inputs without typing them again.','Open selected case in WRC 537');
 }
+function showGuidedResult(id){
+ const entry=screenStore.entries.get(id);
+ if(!entry||screenStore.failures?.has(id))return 'The case changed. Review the current inputs.';
+ guidedCase=id;
+ const focus=entry.result.governing.locationId==='PAD_EDGE'?entry.plan.padId:entry.plan.attachment;
+ select(focus,null,false);workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(id,false,true);viewport?.fitStress();
+}
+wrcComparison=mountWrcComparison(q('#wrc-case-comparison'),{show:id=>showGuidedResult(id)});
 wrcGuide=mountWrcGuide(q('#wrc-guide'),{
  pick:id=>{guidedCase=id;refreshWrcGuide();if(root.dataset.activeWorkflow==='results'&&screenStore.entries.has(id))stressViewer.refresh(id,false,true);},
  run:({phase,plan})=>{
@@ -836,11 +851,7 @@ wrcGuide=mountWrcGuide(q('#wrc-guide'),{
   if(phase==='no-case'||phase==='geometry'){
    workspace.selectWorkflow('input');sendCases.scrollIntoView({block:'nearest'});return;
   }
-  if(phase==='current'){
-   const result=screenStore.entries.get(plan.id)?.result;if(!result)return 'The case changed. Review the current inputs.';
-   const focus=result.governing.locationId==='PAD_EDGE'?plan.padId:plan.attachment;
-   select(focus,null,false);workspace.selectWorkflow('results');ensure3D();stressViewer.refresh(plan.id,false,true);viewport?.fitStress();return;
-  }
+  if(phase==='current')return showGuidedResult(plan.id);
   return sendWrcScreen(plan.id);
  }
 });

@@ -49,6 +49,7 @@ export function mountStressViewer(root,{getEntries,getCases,getStaleCases,sendCa
    const wanted=mode.value;
    fill(mode,[['wrc','WRC points'],...(solved?[['fe','Shell FE contour + points']]:[])],wanted|| (solved?'fe':'wrc'));
    const overlay=entry&&loc?buildStressOverlay(entry.plan,getHost(entry.plan.hostId),loc,surface.value,mode.value==='fe'?solved:null):null;
+   if(overlay&&loc.id===entry.result.governing.locationId)overlay.governingPoint=entry.result.governing.location;
    show(overlay);fitButton.disabled=!overlay?.markers.length;legend.replaceChildren();details.replaceChildren();
    if(!overlay){
      status.textContent=entry?'3D stress plotting is not registered for this geometry. The returned table is still available.':'Send a result back from WRC 537 to view its stress plot.';

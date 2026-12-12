@@ -59,6 +59,12 @@ test('three independently editable named cases share the reinforced nozzle and r
   await field(dialog,'Case name').fill(name);await field(dialog,'Fx').fill(load);await save(dialog);
  }
  await expect(row(page,first)).toHaveAttribute('data-state','calculated');
+ await page.getByRole('tab',{name:'View Result',exact:true}).click();
+ const comparison=page.getByRole('region',{name:'Compare WRC load cases'});
+ await expect(comparison.getByRole('row',{name:/Start-up/})).toContainText('Not run');
+ await expect(comparison.getByRole('row',{name:/Shutdown/})).toContainText('Not run');
+ await expect(comparison.getByText('1 of 3 current',{exact:false})).toBeVisible();
+ await modelTab(page);
  const model=await download(page,'Save model');
  const cases=model.features.filter(f=>f.op==='wrc-screen');
  const [second,third]=['Start-up','Shutdown'].map(name=>cases.find(f=>f.params.caseName===name).id);
@@ -68,6 +74,12 @@ test('three independently editable named cases share the reinforced nozzle and r
  expect(new Set([legacy,p2,p3].map(p=>JSON.stringify(p.case.loads))).size).toBe(3);
  expect([p2,p3].map(p=>p.case.loadCases[0].name)).toEqual(['Start-up','Shutdown']);
  await expect(page.getByText(/Highest of 3 current cases/)).toBeVisible();
+ await expect(comparison.locator('tr[data-governing]')).toHaveCount(1);
+ await expect(comparison.getByText('3 of 3 current',{exact:false})).toBeVisible();
+ await button(comparison,'Show governing point for Start-up').click();
+ await expect(page.getByLabel('Result case',{exact:true})).toHaveValue(second);
+ await expect(page.locator('#canvas [data-stress-point][data-governing]')).toBeVisible();
+ await expect(comparison.locator('[aria-current="true"]')).toContainText('Start-up');
  const old=await sendWrcCase(page,second);
  const unrelated=await sendWrcCase(page,third);
  await page.bringToFront();
@@ -76,6 +88,12 @@ test('three independently editable named cases share the reinforced nozzle and r
  await expect(row(page,second)).toHaveAttribute('data-state','stale');
  await expect(row(page,first)).toHaveAttribute('data-state','calculated');
  await expect(row(page,third)).toHaveAttribute('data-state','calculated');
+ await page.getByRole('tab',{name:'View Result',exact:true}).click();
+ const staleCompare=comparison.getByRole('row',{name:/Start-up/});
+ await expect(staleCompare).toContainText('Out of date');
+ await expect(staleCompare.getByRole('cell').nth(1)).toHaveText('—');
+ await expect(staleCompare.getByRole('button')).toHaveCount(0);
+ await expect(comparison.getByText('2 of 3 current',{exact:false})).toBeVisible();
  await old.getByRole('button',{name:/Send result to model/}).click();
  await expect(old.getByText(/Model changed or geometry is unavailable/)).toBeVisible();await old.close();
  await unrelated.getByRole('button',{name:/Send result to model/}).click();
