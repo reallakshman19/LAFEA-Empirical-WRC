@@ -7,6 +7,8 @@ import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
 import {mountStressViewer} from './wrc-stress-viewer.js';
 import {mountWorkspace} from './workspace-view.js';
+import {mountAttachmentEditor} from './attachment-edit-ui.js';
+import {checkAttachmentNative} from './attachment-native-check.js';
 import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {CASE_SCHEMA} from '../wrc/vessel-model.js';
@@ -324,7 +326,7 @@ function select(id,pick=null,expert=null) {
   renderInspector(q('#selection-inspector'),inspectSelection(history.current().features,selection,currentAnalytic),feature,labels[feature?.op]??feature?.op,item=>{
     if(item.selectId)select(item.selectId,null,false);
     workspace.setLayout('engineering');vesselDrawing?.focusInputs();
-  });
+  },id=>action(()=>attachmentEditor.open(id)));
   for (const button of tree.querySelectorAll('button[data-feature]')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
@@ -603,6 +605,18 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
     selection=null;checkpoint();update('Attachment added to the existing main pipe');
   }});
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
+const attachmentEditor=mountAttachmentEditor(root,{getDocument:()=>history.current(),apply:async(source,id,edit)=>{
+  if(!edit.changes.length)return;
+  const settings=kernelSettings.map(input=>Number(input.value));
+  if(edit.geometryChanged){
+    const solids=kernelPlan(edit.doc,edit.evaluation.values);
+    await checkAttachmentNative(solids,settings,edit.affected);
+  }
+  if(history.current()!==source||settings.some((value,i)=>value!==Number(kernelSettings[i].value)))
+    throw Error('The model or geometry tolerances changed. Reopen the attachment editor.');
+  history.apply(edit.changes);
+  selection=id;checkpoint();update('Attachment changes saved.');
+}});
 mountModelReport(root,{
   getModel:()=>history.current(),
   collect:source=>{

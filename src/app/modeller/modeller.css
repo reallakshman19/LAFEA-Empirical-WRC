@@ -292,3 +292,11 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #report-dialog label{display:grid;gap:6px}
 .model-report-actions{display:flex;flex-wrap:wrap;gap:8px}
 #report-dialog::backdrop{background:#14223394}
+#attachment-editor{width:min(640px,calc(100vw - 30px));max-height:92vh;padding:16px;border:1px solid currentColor;border-radius:8px}
+#attachment-editor::backdrop{background:#14223394}
+.attachment-editor-body{max-height:58vh;overflow:auto}
+.attachment-editor-body fieldset{display:grid;gap:5px;margin:0 0 10px;min-width:0}
+.attachment-editor-body fieldset[hidden]{display:none}
+.attachment-editor-body label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.attachment-editor-body input:not([type=checkbox]),.attachment-editor-body select{width:min(46%,220px)}
+.attachment-editor-actions{display:flex;gap:8px;flex-wrap:wrap}
