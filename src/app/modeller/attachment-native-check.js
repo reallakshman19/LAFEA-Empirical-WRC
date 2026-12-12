@@ -26,7 +26,11 @@ export function createAttachmentNativeCheck({createClient=createKernelClient,tim
    // A rejected candidate does not warm a later accepted one.
    finish(error,Boolean(error),{data,timing});
   };
-  const error=message=>{if(stamp===generation)finish(message||'Geometry validation failed.',true);};
+  const error=message=>{
+   if(stamp!==generation)return;
+   if(active)finish(message||'Geometry validation failed.',true);
+   else release(); // A receipt cannot outlive the worker holding its exact geometry.
+  };
   if(standby){standby.setHandlers(result,error);kernel=standby;}
   else kernel=createClient(result,error);
   return kernel;
