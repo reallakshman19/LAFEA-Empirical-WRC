@@ -79,7 +79,7 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
  await calculator.getByRole('button',{name:/Send result to model/}).click();
  await expect(result).toHaveAttribute('data-state','calculated');
  expect(Math.abs(Number(await result.getAttribute('data-stress'))-direct.governing.stressIntensity)).toBeLessThan(1e-10);
- if(name==='gamma5-hand'||name==='caesar-gamma48'){
+ if(name==='blank-starter'||name==='gamma5-hand'||name==='caesar-gamma48'){
    const dir=process.env.WRC_BASELINE;
    const frozen=dir?JSON.parse(await readFile(join(dir,name+'.json'),'utf8')):{input:source,result:direct};
    expect(frozen.input).toEqual(source);
@@ -96,6 +96,13 @@ for(const [name,source,g] of witnesses)test('guided fresh modeller benchmark: '+
    const calcRows=await texts(calculator.locator('.wrc__points tbody tr'));
    expect(calcRows.map(r=>[r[0],...r.slice(1).map(Number)])).toEqual(rows.map(r=>[r.location,...columns.map(k=>+r[k].toFixed(2))]));
    await expect(page.locator('#canvas')).toHaveAttribute('data-highlighted-body',name+'-attachment');
+   await expect(page.locator('#canvas')).toHaveAttribute('data-stress-points','4');
+   await expect(page.locator('#canvas')).toHaveAttribute('data-stress-triangles','0');
+   await expect(page.locator('#canvas [data-stress-point="Au"]')).toContainText('MPa');
+   await page.getByRole('combobox',{name:'Shell surface',exact:true}).selectOption('l');
+   await expect(page.locator('#canvas [data-stress-point="Al"]')).toContainText('MPa');
+   await page.getByRole('combobox',{name:'Shell surface',exact:true}).selectOption('u');
+   await page.getByRole('button',{name:'Zoom to stress plot'}).click();
    if(process.env.GUIDED_WRC_MODELS){
      const out=process.env.GUIDED_WRC_MODELS;
      await writeFile(join(out,name+'-roundtrip.json'),JSON.stringify({input:exported.case,result:candidate,frozenDelta,independent,calculatorRows:calcRows,returnedRows:viewRows},null,2));
