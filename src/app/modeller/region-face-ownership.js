@@ -4,7 +4,8 @@
 export function resolvedFaceSet(matches){
   const ids=matches.map(f=>f.faceId);
   const result={state:'resolved',faceCount:matches.length,area:matches.reduce((sum,f)=>sum+f.area,0)};
-  return ids.every(Number.isSafeInteger)&&new Set(ids).size===ids.length?{...result,nativeFaceIds:ids}:result;
+  return ids.every(Number.isSafeInteger)&&new Set(ids).size===ids.length
+    ?{...result,nativeFaceIds:ids,nativeDisplayFaceAreas:matches.map(f=>f.displayArea)}:result;
 }
 export function sameNativeSession(body,observation){
   return typeof body?.nativeSession==='string'&&body.nativeSession.length>0&&body.nativeSession===observation?.nativeSession;
@@ -48,6 +49,14 @@ export function regionFaceOwnership(document,requests,nativeRegions,currentBodie
     }
     if(next!==triangleIndexCount)return fail('unresolved','Incomplete native display mapping');
     if(!ids.every(id=>byId.has(id)))return fail('unresolved','A native region face has no current display association');
+    // Compare the same per-face BRep measure that populates picking metadata,
+    // not adaptive physical totals or approximate tessellated triangle areas.
+    const reference=observation.nativeDisplayFaceAreas;
+    const areaMatches=Array.isArray(reference)&&reference.length===ids.length&&ids.every((id,i)=>{
+      const expected=reference[i],actual=byId.get(id).areaMm2;
+      return Number.isFinite(expected)&&expected>0&&Math.abs(expected-actual)<=64*Number.EPSILON*Math.max(expected,actual);
+    });
+    if(!areaMatches)return {...fail('unresolved','Native face area disagrees with display mapping or its area evidence is missing'),code:'display-area-unverified'};
     return {...record,state:'mapped',bodyKey:body.key,nativeAreaMm2:observation.area,nativeFaceCount:observation.faceCount,displayFaces:ids.map(id=>byId.get(id)).sort((a,b)=>a.faceIndex-b.faceIndex),representation:'display-tessellation-association',reason:'Native region membership; display triangle spans are not FE connectivity'};
   });
 }

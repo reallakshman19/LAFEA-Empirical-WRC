@@ -87,3 +87,49 @@ test('native worker identity refuses 20 foreign region observations with matchin
  expect(sessions.size).toBeGreaterThanOrEqual(6);
  console.log(JSON.stringify({foreignRejected:refused,sameWorkerExported:same,distinctSessions:sessions.size,injected}));
 });
+
+test('same-worker display area mismatch is advisory and preserves all native STEP regions',async({page})=>{
+ test.setTimeout(100000);
+ await page.addInitScript(()=>{
+  const RealWorker=window.Worker;
+  const fault=window.__nativeDisplayAreaFault={armed:true,count:0};
+  window.Worker=class extends RealWorker{
+   constructor(url,...args){
+    super(url,...args);
+    if(!String(url).includes('kernel-worker'))return;
+    this.addEventListener('message',event=>{
+     const result=event.data?.result;
+     if(!fault.armed||!result?.preparation)return;
+     const observation=new Map(result.regions).get('a1-nozzle-host-inner');
+     const body=new Map(result.results).get(observation?.target);
+     const group=body?.mesh?.faceGroups.find(g=>g.faceId===observation?.nativeFaceIds?.[0]);
+     if(!group||observation.nativeSession!==body.nativeSession||observation.nativeGeneration!==body.generation)return;
+     group.area*=2;fault.count++;
+    });
+   }
+  };
+ });
+ await page.goto('/modeller.html');await openModel(page,benchmarkModel(false));
+ await page.getByRole('tab',{name:'Mesh',exact:true}).click();
+ await page.getByText('Prepare mesh geometry',{exact:true}).click();
+ const damaged=await prepare(page);
+ expect(await page.evaluate(()=>window.__nativeDisplayAreaFault.count)).toBe(1);
+ expect(damaged.engineering.regionOwnership.find(x=>x.id===parts[0])).toMatchObject({state:'unresolved',code:'display-area-unverified',displayFaces:[]});
+ expect(damaged.warnings.some(s=>s.includes(parts[0]+': Native face area disagrees'))).toBe(true);
+ expect(damaged.regions).toHaveLength(4);
+ expect(damaged.regions.every(r=>r.state==='exported'&&r.faces.length>0)).toBe(true);
+ expect(damaged.bodies.every(b=>b.state==='exported')).toBe(true);
+ for(const id of parts.slice(1))expect(damaged.engineering.regionOwnership.find(x=>x.id===id)?.state).toBe('mapped');
+ await page.evaluate(()=>{window.__nativeDisplayAreaFault.armed=false;});
+ const clean=await prepare(page);
+ expect(clean.engineering.regionOwnership.filter(r=>parts.includes(r.id)).every(r=>r.state==='mapped')).toBe(true);
+ expect(clean.engineering.regionOwnership.filter(r=>parts.includes(r.id))).toHaveLength(4);
+ expect(clean.warnings.some(s=>s.includes('Native face area disagrees'))).toBe(false);
+ for(const r of clean.regions){
+  const prior=damaged.regions.find(x=>x.id===r.id);
+  expect(r.nativeAreaMm2).toBe(prior.nativeAreaMm2);
+  // OCCT assigns a sequence label to the product on every export, including in DATA.
+  const data=face=>face.step.slice(face.step.indexOf('DATA;')).replace(/'Open CASCADE STEP translator ([\d.]+) \d+'/g,"'Open CASCADE STEP translator $1'");
+  expect(r.faces.map(data)).toEqual(prior.faces.map(data));
+ }
+});
