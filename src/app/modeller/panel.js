@@ -1,5 +1,6 @@
 import {openExchange,exchangeReport} from './external-exchange.js';
 import {mountClashInspector} from './clash-ui.js';
+import {mountGeometryHealth} from './health-ui.js';
 import {assemblyLinks,assemblyMembers,hostCutTip,linkedFeatureChanges,nativeRoot} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
@@ -140,7 +141,7 @@ function showFace(pick){
 }
 const engine = createEvaluator(operations);
 const kernelStatus=q('#kernel-status'), kernelVolumes=q('#kernel-volumes'), regionStatus=q('#region-status');
-let regionRequests=[],regionEvidence=null,clashInspector;
+let regionRequests=[],regionEvidence=null,clashInspector,geometryHealth;
 function renderConnections(){
   const host=q('#connection-status');host.replaceChildren();
   for(const c of interfaceEvidence(history.current(),currentAnalytic,currentRegionEvidence(regionEvidence,kernelSignature))){
@@ -191,7 +192,7 @@ const kernel=createKernelClient((result,timing)=>{
   staleBodies=new Map([...failedGeometry].filter(id=>lastGood.bodies.has(id)).map(id=>{const v=lastGood.bodies.get(id);return [id,{...v,stale:true,key:v.key+':stale'}];}));
   markWrcGeometry();
   regionEvidence={signature:kernelSignature,regions:result.regions};renderRegions(result.regions);renderConnections();
-  meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);
+  meshPreparation.accept(result.preparation);clashInspector?.accept(result.clashes);geometryHealth?.accept(result.geometryHealth);
   for (const [id,value] of exact) {
     const p=document.createElement('p');
     p.dataset.kernelFeature=id;
@@ -204,10 +205,11 @@ const kernel=createKernelClient((result,timing)=>{
   catch(error){kernelStatus.dataset.state='warning';kernelStatus.textContent='Display error: '+error.message;return;}
   kernelStatus.textContent=['OCCT: '+result.constructed+' constructed · '+result.reused+' reused'+(Number.isFinite(timing?.roundTripMs)?' · worker round trip '+timing.roundTripMs.toFixed(1)+' ms':''),...result.diagnostics.map(([id,message])=>id+': '+message),...(staleBodies.size?['Faded orange: the last good shape of '+[...staleBodies.keys()].join(', ')+'; it was not rebuilt.']:[]),result.diagnostics.length?'Unresolved or discrepant geometry is not kernel-verified.':'Kernel mass properties available; topology and engineering connectivity not yet validated.'].join('\n');
   kernelStatus.dataset.state=result.diagnostics.length?'warning':'ready';
-},message=>{clashInspector?.error(message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
-function requestKernel(preparation,clashes){
+},message=>{clashInspector?.error(message);geometryHealth?.invalidate('Geometry check unavailable: '+message);meshPreparation.cancel('Geometry preparation failed: '+message);regionEvidence=null;renderConnections();renderRegions(regionRequests.map(r=>[r.id,{state:'unresolved',reason:'Kernel unavailable'}]));kernelStatus.dataset.state='warning';kernelStatus.textContent='OCCT unavailable: '+message+'. Analytic preview remains editable; retry or change geometry.';});
+function requestKernel(preparation,clashes,health){
+  if(!health)geometryHealth?.interrupted();
   if(!clashes)clashInspector?.invalidate();
-  if(!preparation){meshPreparation.cancel();meshHandoff.cancel();}
+  if(!preparation&&!health){meshPreparation.cancel();meshHandoff.cancel();}
   kernelSignature=JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   kernelVolumes.replaceChildren();failedGeometry=new Set();kernelFailures.clear();
   regionEvidence=null;renderRegions();renderConnections();
@@ -216,7 +218,7 @@ function requestKernel(preparation,clashes){
   if(kernelSettings.some(input=>!input.value||!input.checkValidity())){kernel.restart();meshPreparation.cancel('Correct kernel settings before native export.');kernelStatus.dataset.state='warning';kernelStatus.textContent='Correct kernel settings; analytic preview remains editable.';return;}
   const [tolerance,angularTolerance,volumeTolerance]=kernelSettings.map(input=>Number(input.value));
   kernelStatus.dataset.state='pending';kernelStatus.textContent='Constructing exact BRep in worker; showing analytic preview.';
-  kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{})});
+  kernel.submit({solids,regions:regionRequests,tolerance,angularTolerance,volumeTolerance,...(preparation?{preparation}:{}),...(clashes?{clashes}:{}),...(health?{health}:{})});
 }
 let viewport,measurement;
 let graphicsError = '';
@@ -548,7 +550,7 @@ function update(message = '') {
   try { if (viewport) { renderBodies(); graphicsError=''; } } catch(error) { graphicsError = 'Display error: '+error.message; }
   status.textContent = [message,graphicsError,...[...result.diagnostics].map(([id,problem])=>id+': '+problem),
     'Revision '+result.revision+' · '+result.computed+' evaluated · '+result.reused+' reused'].filter(Boolean).join('\n');
-  renderFeatureTree();clashInspector?.refresh();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
+  renderFeatureTree();clashInspector?.refresh();geometryHealth?.refresh();select(selection);renderConnections();parameterManager.refresh();modelComparison.refresh();
   if(changedGeometry)requestKernel();
 }
 const designerTools=q('#feature-utilities');
@@ -576,6 +578,18 @@ guidedModel=mountGuidedModel(q('#guided-model-actions'),{create:createEngineerin
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
 const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.after(resultsExport);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
+geometryHealth=mountGeometryHealth(q('#analysis-tools'),{
+  getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],getMeshSize:()=>q('#prepare-size').value,
+  getUnbuilt:()=>[...analyticDiagnostics].map(([id,reason])=>({id,state:'unavailable',findings:[reason]})),
+  submit:request=>{
+    if(kernelSettings.some(input=>!input.value||!input.checkValidity()))throw Error('Correct the geometry kernel settings before checking.');
+    if(kernelStatus.dataset.state==='pending')throw Error('Wait for the current geometry operation to finish, then check again.'); requestKernel(undefined,undefined,request);
+  },highlight:(ids,message)=>{
+    if(message&&ids.some(id=>hiddenBodies.delete(id))){viewport?.setHidden(hiddenBodies);renderFeatureTree();}
+    showContext('geometry-health',ids,message,Boolean(message));
+  }
+});
+q('#prepare-size').addEventListener('input',geometryHealth.refresh);
 clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id),onPreview:(ids,description,reveal)=>showContext('clash',ids,description,reveal)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   getDocument:()=>history.current(),getValues:()=>currentAnalytic,
@@ -669,9 +683,9 @@ q('#box-face-attach').addEventListener('click',()=>action(()=>{
   form.elements.namedItem('role').value=role;form.elements.namedItem('ref1').value=hostId;
   status.textContent='Associative box face '+role+'; choose source body and explicit offsets.';
 }));
-const cancelKernel=document.createElement('button');cancelKernel.type='button';cancelKernel.textContent='Cancel geometry computation';q('#retry-kernel').before(cancelKernel);cancelKernel.onclick=()=>{kernel.restart();meshPreparation.cancel('Canceled by user');meshHandoff.cancel();clashInspector?.invalidate();regionEvidence=null;kernelSignature=null;currentExact=new Map();staleBodies=new Map();measurement?.refresh();renderRegions();renderConnections();renderBodies();renderFeatureTree();kernelStatus.dataset.state='idle';kernelStatus.textContent='Geometry canceled; model remains editable. Retry exact geometry to rebuild.';};
-q('#retry-kernel').addEventListener('click',()=>{kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
-for(const input of kernelSettings) input.addEventListener('change',()=>{currentExact=new Map();renderBodies();requestKernel();});
+const cancelKernel=document.createElement('button');cancelKernel.type='button';cancelKernel.textContent='Cancel geometry computation';q('#retry-kernel').before(cancelKernel);cancelKernel.onclick=()=>{geometryHealth?.invalidate();kernel.restart();meshPreparation.cancel('Canceled by user');meshHandoff.cancel();clashInspector?.invalidate();regionEvidence=null;kernelSignature=null;currentExact=new Map();staleBodies=new Map();measurement?.refresh();renderRegions();renderConnections();renderBodies();renderFeatureTree();kernelStatus.dataset.state='idle';kernelStatus.textContent='Geometry canceled; model remains editable. Retry exact geometry to rebuild.';};
+q('#retry-kernel').addEventListener('click',()=>{geometryHealth?.invalidate();kernel.restart();currentExact=new Map();renderBodies();requestKernel();});
+for(const input of kernelSettings) input.addEventListener('change',()=>{geometryHealth?.invalidate();currentExact=new Map();renderBodies();requestKernel();});
 showInputs.addEventListener('change',()=>{renderBodies();renderFeatureTree();});
 segments.addEventListener('change',()=>action(()=>{
   if (!segments.checkValidity() || !segments.value) { segments.value=displaySegments; throw new Error('Tessellation must be between 8 and 128 segments'); }

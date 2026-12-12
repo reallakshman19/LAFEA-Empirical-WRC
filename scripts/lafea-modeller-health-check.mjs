@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {classifyGeometry,healthThresholds} from '../src/app/modeller/health-rules.js';
+const defaults=healthThresholds('');
+assert.deepEqual(defaults,{edgeMm:.5,faceMm2:.25});
+assert.deepEqual(healthThresholds('4'),{edgeMm:2,faceMm2:4});
+for(const bad of ['0','-1','NaN','Infinity','1e300','1e-300'])assert.throws(()=>healthThresholds(bad));
+const sound={valid:true,solids:1,minEdgeMm:.5,minFaceMm2:.25};
+const state=patch=>classifyGeometry({...sound,...patch},defaults).state;
+assert.equal(state({}),'ok');
+assert.equal(state({valid:false}),'invalid');
+assert.equal(state({solids:2}),'invalid');
+assert.equal(state({minEdgeMm:.49}),'warning');
+assert.equal(state({minFaceMm2:.24}),'warning');
+console.log('MP6: dimension thresholds, equality boundary, invalid BRep, split solid and both small-feature warnings passed.');
