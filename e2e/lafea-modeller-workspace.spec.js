@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+
+for(const viewport of [{width:1440,height:900},{width:1024,height:768}]){
+ test('clear drawing tabs and inspector at '+viewport.width+'px',async({page})=>{
+  test.setTimeout(85000);
+  await page.setViewportSize(viewport);
+  await page.goto('/modeller.html');
+  const nav=page.getByRole('navigation',{name:'Modeller views'}),tab=n=>nav.getByRole('button',{name:n,exact:true});
+  await expect(page.locator('#selection-inspector')).toContainText('Select a pipe or attachment');
+  await expect(page.getByRole('combobox',{name:'Operation'})).toBeHidden();
+  await page.getByRole('button',{name:'Sample: solid trunnion on a pipe'}).click();
+  await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
+  await tab('Engineering Drawing').click();
+  await expect(tab('Engineering Drawing')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#drawing-slot')).toBeVisible();
+  await expect(page.locator('#drawing-unrolled')).toBeHidden();
+  await expect(page.locator('#canvas')).toBeHidden();
+  await expect(page.locator('#share-3d')).toBeHidden();
+  await expect(page.locator('#projection-mode')).toBeHidden();
+  await page.locator('#drawing-chips').getByRole('button',{name:'trunnion',exact:true}).click();
+  await expect(page.locator('#selection-inspector')).toContainText('Trunnion');
+  await expect(page.locator('#selection-inspector')).toContainText('150 mm');
+  await expect(page.getByRole('combobox',{name:'Operation'})).toBeHidden();
+  await page.getByRole('button',{name:'Edit linked dimensions'}).click();
+  await expect(page.locator('#drawing-dimensions input').first()).toBeFocused();
+  await page.getByRole('button',{name:'Zoom drawing in'}).click();
+  await expect(page.locator('#drawing-zoom-level')).toHaveText('125%');
+  await tab('Unrolled Layout').click();
+  await expect(page.locator('#drawing-slot')).toBeHidden();
+  const svg=page.locator('#drawing-unrolled svg');
+  await expect(svg).toBeVisible();
+  const scale=()=>svg.evaluate(e=>{const m=e.getScreenCTM();return [Math.abs(m.a),Math.abs(m.d)];});
+  const before=await scale();
+  await page.getByRole('button',{name:'Zoom drawing in'}).click();
+  const after=await scale();expect(after[0]).toBeGreaterThan(before[0]);expect(after[0]).toBeCloseTo(after[1],6);
+  await page.getByRole('button',{name:'Fit',exact:true}).click();
+  await expect(page.locator('#drawing-zoom-level')).toHaveText('100%');
+  await tab('Engineering Drawing').click();
+  await expect(page.locator('#drawing-zoom-level')).toHaveText('125%');
+  await expect(page.getByRole('heading',{name:'WRC screening result'})).toBeVisible();
+  await expect(page.locator('#kernel-volumes')).toBeHidden();
+  await page.locator('#results-diagnostics summary').click();await expect(page.locator('#kernel-volumes')).toBeVisible();
+  await expect.poll(()=>page.getByRole('complementary',{name:'Properties'}).evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThan(2);
+  await page.reload();
+  await expect(tab('Engineering Drawing')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#drawing-zoom-level')).toHaveText('125%');
+  await tab('3D').click();await expect(page.locator('#canvas')).toBeVisible();
+  await expect(page.locator('#drawing-zoom')).toBeHidden();
+  await tab('Split view').click();await expect(page.locator('#share-3d')).toBeVisible();
+  await page.getByRole('button',{name:'New feature'}).click();await expect(page.getByRole('combobox',{name:'Operation'})).toBeVisible();
+ });
+}

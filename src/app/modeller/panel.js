@@ -4,6 +4,8 @@ import {linkedFeatureChanges} from './assembly-links.js';
 import {assemblyDrafts} from './assembly-preview.js';
 import {copyRoundAssembly} from './assembly-copy.js';
 import {mountVesselDrawing} from './vessel-drawing.js';
+import {mountWorkspace} from './workspace-view.js';
+import {inspectSelection,renderInspector} from './selection-inspector.js';
 import {modellerWrcCase,modellerWrcVessel} from './wrc-case-export.js';
 import {CASE_SCHEMA} from '../wrc/vessel-model.js';
 import {leaveModellerCase,cancelModellerCase} from '../project/modeller-handoff.js';
@@ -167,7 +169,7 @@ function requestKernel(preparation,clashes){
 let viewport,measurement;
 let graphicsError = '';
 try {
-  viewport = mountViewport(q('#canvas'),(id,pick,edge) => {select(id,faceMode.checked?pick:null);if(edge){edgePick=edge;showEdges();}},()=>edgeMode.checked&&edgeTolerance.checkValidity()&&edgeTolerance.value!==''?Number(edgeTolerance.value):null,()=>measurement?.enabled()??false,(id,key,position)=>measurement?.pick(id,key,position));
+  viewport = mountViewport(q('#canvas'),(id,pick,edge) => {select(id,faceMode.checked?pick:null,false);if(edge){edgePick=edge;showEdges();}},()=>edgeMode.checked&&edgeTolerance.checkValidity()&&edgeTolerance.value!==''?Number(edgeTolerance.value):null,()=>measurement?.enabled()??false,(id,key,position)=>measurement?.pick(id,key,position));
 } catch (error) {
   graphicsError = 'WebGL unavailable: '+error.message+'. Geometry editing and saving remain available.';
 }
@@ -230,7 +232,7 @@ function rebuildFields(feature) {
   if(['polygon-extrude','polygon-revolve','dimensioned-extrude'].includes(opBox.value))mountProfileEditor(fieldsBox,form.elements.namedItem('points'));
   if(opBox.value==='curved-profile-extrude')mountCurvedProfileEditor(fieldsBox,form.elements.namedItem('segments'));
 }
-function select(id,pick=null) {
+function select(id,pick=null,expert=null) {
   viewport?.showDraft([],displaySegments);q('#draft-note').textContent='';
   const feature = history.current().features.find(f=>f.id===id);
   selection = feature?.id ?? null;
@@ -243,6 +245,13 @@ function select(id,pick=null) {
     opBox.value = feature.op;
   }
   rebuildFields(feature);
+  const raw=q('#raw-feature-editor');
+  if(expert!==null)raw.open=expert;
+  if(!feature&&expert===null)raw.open=false;
+  renderInspector(q('#selection-inspector'),inspectSelection(history.current().features,selection,currentAnalytic),feature,labels[feature?.op]??feature?.op,item=>{
+    if(item.selectId)select(item.selectId,null,false);
+    workspace.setLayout('engineering');q('#drawing-dimensions input')?.focus();
+  });
   for (const button of tree.querySelectorAll('button[data-feature]')) button.setAttribute('aria-pressed',String(button.dataset.feature===selection));
   const exact=currentExact.get(selection);
   showFace(currentNativeFace(pick,exact?.key,exact?.mesh.faceGroups));
@@ -285,16 +294,20 @@ function renderWrcScreens(screens){
     row.dataset.state=plan.state;
     summary.append(row);
     if(plan.state!=='ready'){row.textContent=plan.id+': '+plan.reason;continue;}
-    const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export WRC case: '+plan.id;
-    summary.append(exportCase);exportCase.onclick=async()=>{
+    const headlineBody=document.createElement('div'),caseActions=document.createElement('div');caseActions.className='wrc-case-actions';
+    row.append(headlineBody,caseActions);
+    const exportCase=document.createElement('button');exportCase.type='button';exportCase.textContent='Export case JSON';
+    exportCase.setAttribute('aria-label','Export WRC case: '+plan.id);
+    exportCase.onclick=async()=>{
       try{const {CASE_SCHEMA}=await import('../wrc/vessel-model.js');if(epoch!==screenEpoch||!exportCase.isConnected)return;
         const packet=modellerWrcCase({...plan,sourceRevision:history.current().revision},CASE_SCHEMA),url=URL.createObjectURL(new Blob([JSON.stringify(packet)],{type:'application/json'}));
         const a=document.createElement('a');a.href=url;a.download=plan.id+'-wrc-case.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      }catch(error){row.textContent=plan.id+': case export: '+error.message;}
+      }catch(error){status.textContent=plan.id+': case export: '+error.message;}
     };
-    const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Open in WRC calculator: '+plan.id;summary.append(openCase);
+    const openCase=document.createElement('button');openCase.type='button';openCase.textContent='Open in WRC calculator';
+    openCase.setAttribute('aria-label','Open in WRC calculator: '+plan.id);caseActions.append(openCase,exportCase);
     openCase.onclick=()=>{let id;try{if(epoch!==screenEpoch)return;id=globalThis.crypto.randomUUID();const url=leaveModellerCase(localStorage,id,modellerWrcCase({...plan,sourceRevision:source.revision},CASE_SCHEMA));const tab=window.open(url,'_blank');if(!tab){cancelModellerCase(localStorage,id);throw Error('Allow pop-ups or use Export WRC case');}tab.opener=null;}catch(error){if(id)try{cancelModellerCase(localStorage,id);}catch{/* storage unavailable */}status.textContent=error.message;}};
-    row.dataset.state='pending';row.textContent=plan.id+': calculating existing WRC screening method…';
+    row.dataset.state='pending';headlineBody.textContent='Calculating '+plan.id+'...';
     import('../wrc/wrc-calc.js').then(({calculateWrcAttachment,wrcFeReference})=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       const result=calculateWrcAttachment(plan.input),reference=wrcFeReference(plan.input);
@@ -306,25 +319,25 @@ function renderWrcScreens(screens){
       const lead=document.createElement('p');
       headline.textContent=result.ok?'WRC screening result':'WRC result unavailable';
       lead.textContent=result.ok?'Governing stress: '+result.governing.stressIntensity.toFixed(3)+' MPa at '+result.governing.location+'.':result.reasons.map(r=>r.text).join('; ');
-      row.replaceChildren(headline,lead);
+      headlineBody.replaceChildren(headline,lead);
       if(result.ok&&plan.input.designPressure>0&&plan.thrustBasis==='excluded'){
-        const warning=document.createElement('p');warning.textContent='Entered loads exclude pressure thrust. No thrust was added.';row.append(warning);
+        const warning=document.createElement('p');warning.textContent='Entered loads exclude pressure thrust. No thrust was added.';headlineBody.append(warning);
       }
       const checks=result.locations?.map(location=>location.result.codeCheck).filter(Boolean)??[];
       if(result.ok&&checks.length){
-        const check=document.createElement('p');check.textContent='Allowables screen '+(checks.every(item=>item.pass)?'PASS':'FAIL')+' (not a full code assessment).';row.append(check);
+        const check=document.createElement('p');check.textContent='Allowables screen '+(checks.every(item=>item.pass)?'PASS':'FAIL')+' (not a full code assessment).';headlineBody.append(check);
       }
       if(result.ok){
         const trace=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p');
         title.textContent='Calculation basis and limitations';
         body.textContent=plan.id+' · '+result.tier+' · FE reference '+reference.feMode+' (not solved). '+plan.warning+' '+result.warnings.join(' ');
-        trace.append(title,body);row.append(trace);
+        trace.append(title,body);headlineBody.append(trace);
       }
       markWrcGeometry();refreshScreenDrawing(epoch);
     }).catch(error=>{
       if(epoch!==screenEpoch||!row.isConnected)return;
       if(screenStore.source===source&&history.current()===source){screenStore.entries.delete(plan.id);screenStore.failures.set(plan.id,error.message);}
-      row.dataset.state='unavailable';row.textContent=plan.id+': WRC calculation unavailable: '+error.message;refreshScreenDrawing(epoch);
+      row.dataset.state='unavailable';headlineBody.textContent=plan.id+': WRC calculation unavailable: '+error.message;refreshScreenDrawing(epoch);
     });
   }
 }
@@ -341,8 +354,8 @@ function renderFeatureTree(){
     const button=document.createElement('button');button.type='button';button.dataset.feature=feature.id;
     button.textContent=feature.id+' — '+(labels[feature.op]??feature.op);
     button.setAttribute('aria-pressed',String(feature.id===selection));
-    button.addEventListener('click',()=>select(feature.id));
-    button.addEventListener('dblclick',()=>{select(feature.id);fieldsBox.querySelector('input,select,textarea')?.focus();});
+    button.addEventListener('click',()=>select(feature.id,null,true));
+    button.addEventListener('dblclick',()=>{select(feature.id,null,true);fieldsBox.querySelector('input,select,textarea')?.focus();});
     const row=document.createElement('div'),mark=document.createElement('span'),failure=kernelFailures.get(feature.id)??analyticDiagnostics.get(feature.id);row.className='feature-row';row.dataset.featureRow=feature.id;row.dataset.state=failure?'failed':currentAnalytic.has(feature.id)?(planned.has(feature.id)&&!currentExact.has(feature.id)?'waiting':'built'):'waiting';mark.textContent={failed:'✗ ',built:'✓ ',waiting:'… '}[row.dataset.state];mark.setAttribute('aria-hidden','true');button.prepend(mark);if(failure)button.title=failure+(staleBodies.has(feature.id)?' · last good body shown':'');row.append(button);
     if(drawn.has(feature.id)){const eye=document.createElement('input');eye.type='checkbox';eye.className='feature-eye';eye.setAttribute('aria-label','Show '+feature.id+' in 3-D');eye.checked=!hiddenBodies.has(feature.id);eye.onchange=()=>{if(eye.checked)hiddenBodies.delete(feature.id);else hiddenBodies.add(feature.id);viewport?.setHidden(hiddenBodies);};row.append(eye);}tree.append(row);
   }
@@ -433,7 +446,7 @@ guidedModel=mountGuidedModel(root.querySelector('h1').parentElement,{create:crea
     selection=null;checkpoint();update('Attachment added to the existing main pipe');
   }});
 const modelComparison=mountModelComparison(designerTools,()=>history.current());
-const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.parentElement.insertBefore(resultsExport,summary);
+const resultsExport=document.createElement('button');resultsExport.type='button';resultsExport.textContent='Export current WRC results CSV';resultsExport.onclick=()=>action(()=>downloadResultsCsv(history.current(),screenStore));summary.after(resultsExport);
 vesselDrawing=mountVesselDrawing(q('#vessel-drawing'),{getDoc:()=>history.current(),getScreens:()=>screenStore,getSelection:()=>selection,select:id=>select(id),copy:(id,spec)=>{const recipe=copyRoundAssembly(history.current(),currentAnalytic,id,spec);history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Attachment geometry copied; assign loads explicitly');},apply:changes=>{history.apply(changes);checkpoint();update('Drawing dimension saved');},remove:changes=>{history.apply(changes);selection=null;checkpoint();update('Attachment removed');},undo:()=>{history.undo();checkpoint();update('Undo');},redo:()=>{history.redo();checkpoint();update('Redo');}});
 clashInspector=mountClashInspector(q('#clash-inspector'),{getDoc:()=>history.current(),getBodyIds:()=>[...visibleBodies(plan,false)],submit:request=>requestKernel(undefined,request),select:id=>select(id)});
 assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
@@ -469,16 +482,14 @@ function previewPropertyEdit(){
 }
 form.addEventListener('input',previewPropertyEdit);q('#live-draft').addEventListener('change',previewPropertyEdit);
 form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();select(selection);}});
-const viewLayout=q('#workspace-layout'),viewHeight=q('#canvas-height');
-// Workspace: 3-D and drawing side by side (or one of them); the slider is the 3-D view's share of the width.
-function resizeWorkspace(){const views=q('.model-views');views.dataset.layout=viewLayout.value;views.style.setProperty('--split',viewHeight.value+'%');}
+const workspace=mountWorkspace(root,{fit3d:()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';}});
 // Help text, as in the WRC calculator: the intro and the longer hints show only when it is ticked.
 q('#help-toggle').addEventListener('change',event=>root.classList.toggle('show-help',event.target.checked));
 // Settings is a drop-down: a click outside it or Esc closes it.
 const settingsMenu=q('#model-settings');
 document.addEventListener('pointerdown',event=>{if(settingsMenu.open&&!settingsMenu.contains(event.target))settingsMenu.open=false;});
 settingsMenu.addEventListener('keydown',event=>{if(event.key==='Escape'&&settingsMenu.open){settingsMenu.open=false;settingsMenu.querySelector('summary').focus();}});
-viewLayout.addEventListener('change',resizeWorkspace);viewHeight.addEventListener('input',resizeWorkspace);resizeWorkspace();
+// Workspace layout and drawing zoom are managed together.
 form.addEventListener('submit',event=>{
   event.preventDefault();
   action(()=>{
@@ -490,14 +501,14 @@ form.addEventListener('submit',event=>{
     checkpoint();update('Feature saved');
   });
 });
-q('#new-feature').addEventListener('click',()=>select(null));
+q('#new-feature').addEventListener('click',()=>{select(null,null,true);idBox.focus();});
 q('#delete-feature').addEventListener('click',()=>action(()=>{
   if (!selection) return;
   history.apply([{type:'remove',id:selection}]); selection=null; checkpoint();update('Feature deleted');
 }));
 q('#undo').addEventListener('click',()=>action(()=>{history.undo();checkpoint();update('Undo');}));
 q('#redo').addEventListener('click',()=>action(()=>{history.redo();checkpoint();update('Redo');}));
-q('#fit').addEventListener('click',()=>{viewport?.fit();fitPending=kernelStatus.dataset.state==='pending';});
+// The active workspace supplies Fit for the relevant viewport.
 q('#aligned-view').addEventListener('change',event=>viewport?.alignedView(event.target.value));
 q('#projection-mode').addEventListener('change',event=>viewport?.projection(event.target.value));
 const sectionAxis=q('#section-axis'),sectionOffset=q('#section-offset');
@@ -506,14 +517,14 @@ const updateSection=()=>{if(sectionAxis.value&&sectionOffset.value==='')sectionO
 sectionAxis.addEventListener('change',updateSection);sectionOffset.addEventListener('input',updateSection);
 q('#face-workplane').addEventListener('click',()=>action(()=>{
   const exact=currentExact.get(selection),pick=currentNativeFace(selectedFace,exact?.key,exact?.mesh.faceGroups);
-  const p=planarFrame(pick?.plane);select(null);opBox.value='place-in-frame';rebuildFields(null);
+  const p=planarFrame(pick?.plane);select(null,null,true);opBox.value='place-in-frame';rebuildFields(null);
   for(const [key,value] of Object.entries(p))form.elements.namedItem(key).value=String(value);
   status.textContent='Workplane snapshot from current native plane; select a source body and enter a feature name. This does not store a persistent face hash.';
 }));
 q('#box-face-attach').addEventListener('click',()=>action(()=>{
   const hostId=selection,exact=currentExact.get(hostId),pick=currentNativeFace(selectedFace,exact?.key,exact?.mesh.faceGroups);
   const role=boxRoleFromPlane(currentAnalytic.get(hostId),pick?.plane,Number(kernelSettings[0].value));
-  select(null);opBox.value='place-on-box-face';rebuildFields(null);
+  select(null,null,true);opBox.value='place-on-box-face';rebuildFields(null);
   form.elements.namedItem('role').value=role;form.elements.namedItem('ref1').value=hostId;
   status.textContent='Associative box face '+role+'; choose source body and explicit offsets.';
 }));

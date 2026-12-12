@@ -175,3 +175,42 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .guided-result details{margin:.4rem 0}
 @media(max-width:530px){.guided-body label{grid-template-columns:1fr}}
 .guided-axis{margin:.5rem 0}.guided-axis svg{width:min(100%,330px);display:block;color:var(--ui-text,#e7efff)}.guided-axis path,.guided-axis circle{fill:none;stroke:currentColor;stroke-width:1.5}.guided-axis text{fill:currentColor;font-size:11px}.guided-axis figcaption{font-size:.85em}
+
+/* Primary view tabs and independent drawing scale. */
+#modeller [hidden]{display:none!important}
+.workspace-tabs{display:flex;gap:4px;flex-wrap:wrap}
+#modeller .workspace-tabs [aria-pressed=true]{border-color:var(--ui-accent);background:var(--ui-control-active)}
+#drawing-zoom{display:inline-flex;gap:4px;align-items:center}
+#drawing-zoom output{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums}
+.model-viewbar{font-size:13px}
+.model-views:is([data-layout=engineering],[data-layout=unrolled]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.model-views:is([data-layout=engineering],[data-layout=unrolled]) #canvas{display:none}
+.model-views[data-layout=engineering] #unrolled-panel{display:none}
+.model-views[data-layout=unrolled] :is(#drawing-slot,#drawing-dimensions){display:none}
+.model-views[data-layout=engineering] #drawing-slot{grid-template-columns:repeat(2,minmax(0,1fr))}
+#drawing-slot,#drawing-unrolled{width:calc(100% * var(--drawing-zoom,1));min-width:0}
+.model-views[data-layout=unrolled] #drawing-unrolled svg{width:100%;height:calc(min(42dvh, 480px) * var(--drawing-zoom,1));max-height:none;margin:auto}
+.model-views[data-layout=engineering] #drawing-slot svg{max-height:calc(min(52dvh,620px) * var(--drawing-zoom,1))}
+.model-results__grid>.model-results__item:first-child{grid-column:1/-1}
+#results-diagnostics{margin-top:.55rem}
+#results-diagnostics summary{font-weight:600}
+#results-diagnostics .model-results__grid{margin-top:.6rem}
+#results-diagnostics .model-results__item:first-child{grid-column:auto}
+
+#modeller .model-col{overflow-x:hidden}
+#modeller .model-col :is(input,select,textarea){min-width:0;max-width:100%}
+#modeller .model-col form :is(input,select,textarea){width:100%}
+#modeller .model-col :is(p,dd,summary){overflow-wrap:anywhere}
+#features button[data-feature]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#selection-inspector h3{margin:.2rem 0;font-size:15px}
+#selection-inspector p{margin:.2rem 0 .55rem}
+#selection-inspector dl{margin:.4rem 0 .75rem}
+#selection-inspector dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;padding:.2rem 0;border-bottom:1px solid var(--ui-line)}
+#selection-inspector dt{color:var(--ui-text-soft)}
+#selection-inspector dd{margin:0;font-variant-numeric:tabular-nums}
+#raw-feature-editor{margin-top:.7rem}
+#drawing-unrolled .vunroll__tick{font-size:12px}
+
+.model-drawing-pane{container-type:inline-size}@container(max-width:570px){.model-views[data-layout=engineering] #drawing-slot{grid-template-columns:minmax(0,1fr)}}
+
+#model-summary > [data-wrc-screen]{width:100%}.wrc-case-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:.45rem}#modeller .wrc-case-actions>button:first-child{border-color:var(--ui-accent)}
