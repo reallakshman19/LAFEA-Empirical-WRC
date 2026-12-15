@@ -327,6 +327,17 @@ criteria (`wrc-sketch-falsifier-coverage-check.mjs`).
 
 ### 7.2 Next (each on the owner's yes)
 
+**Decision 24 (2026-12-15) sets the order now:** the app is for the owner's own jobs, so what saves time on a real
+job comes first. Step L1 (paste a table of loads, HANDOVER §3.3zm) is built. Next, each on the owner's yes:
+1. L2, allowable loads and what to change;
+2. settle the open modeller PRs (#62, #64, #65, #66);
+3. L3, "Open in modeller" for an attachment WRC 537 cannot cover;
+4. FE stress categories at the junction.
+
+Everything below this paragraph that is aimed at other users waits, starting with the low-effort K cards (the
+plate sketch K3 and K16 first). NEXT-PHASE-PLAN.md decision 24 has the full list.
+
+
 **The modelling tool, order 2:** the six low-effort cards. Each one runs on its own branch, gets its own PR and a
 high-effort review, and is merged by the owner. The plan, written against the built code:
 [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md). It runs in four waves:

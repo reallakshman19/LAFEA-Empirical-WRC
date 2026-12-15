@@ -1240,6 +1240,14 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-15: decision 24 and step L1, paste a table of loads.** The owner decided the app is for their own jobs,
+so time saved on a real job comes first. Step L1: a table copied from a spreadsheet or a piping program report
+fills every attachment's load cases at once, in global or WRC 537 axes, with units in the headers and the load
+type from a CAESAR II tag. It shows a preview first and refuses any bad row with its line number. Apply is one
+undo step. CAESAR II's own check case, pasted in global axes, gives CAESAR II's WRC loads and the frozen result.
+No calculation changes. Checks: `wrc-loads-paste-check.mjs` with 13 falsifiers (all killed), and
+`e2e/wrc-loads-paste.spec.js` (3 tests). Details: HANDOVER §3.3zm.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

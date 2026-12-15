@@ -197,6 +197,14 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     PL+Pb+Q ≤ SPS only.
 20. **Past the end of a curve (step E5):** *decided 2026-12-07:* an optional hold at the last plotted point, off by
     default, for the cylinder (γ 5–300, β 0.05–0.5) and the sphere (U per curve), each held read listed and labelled.
+24. **Who the app is for:** *decided 2026-12-15: the owner's own jobs* (not a team, clients or the public). What
+    saves time on a real job comes first; work for other users (onboarding, a verification page, polish for new
+    users) waits; a method a current job needs jumps the queue. The order proposed with it, each step on the
+    owner's yes: L1 paste a table of loads for every attachment and load case (built, HANDOVER §3.3zm); L2
+    allowable loads and what to change; settle the open modeller PRs; L3 "Open in modeller" for an attachment
+    WRC 537 cannot cover; then FE stress categories at the junction with a mesh-convergence study. Paused: the
+    K cards (first the plate sketch, K3 and K16), the modeller's MP10–MP17 polish, new empirical methods unless
+    a job needs one. (Decisions 21–23 are recorded in SHARED-DRAWING-PLAN.md and HANDOVER §3.3zl.)
 
 ## Suggested start
 

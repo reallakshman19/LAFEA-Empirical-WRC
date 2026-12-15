@@ -265,6 +265,17 @@
 .wrc__vfe button[disabled] { opacity: .55; cursor: default; }
 .wrc__vfetable td small { color: var(--wrc-muted); }
 
+/* Step L1 (decision 24): paste a loads table */
+.wrc__paste { margin-bottom: 10px; }
+.wrc__paste > summary { cursor: pointer; color: var(--wrc-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.wrc__paste-text { display: block; box-sizing: border-box; width: 100%; min-height: 7em; font: 12px/1.4 ui-monospace, Consolas, monospace; tab-size: 12; white-space: pre; overflow: auto; }
+.wrc__paste-head { margin: 6px 0 2px; font-size: 13px; }
+.wrc__paste-wrap { max-width: 100%; overflow-x: auto; }
+.wrc__paste-table th, .wrc__paste-table td { text-align: left; }
+.wrc__paste-table td:last-child { white-space: normal; font-size: 12px; }
+.wrc__paste-actions { display: flex; gap: 8px; margin: 6px 0; }
+.wrc__paste button[disabled] { opacity: .55; cursor: default; }
+
 /* Phase 7.2: the shell-FE field next to the estimate */
 .vunroll--fe { margin-top: 8px; }
 .vunroll__feh { margin: 6px 0 2px; font-size: 13px; }

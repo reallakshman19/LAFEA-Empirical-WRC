@@ -1024,6 +1024,41 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   (`continue-on-error`, `|| echo`). Since 2026-12-11 they run in their own workflow, `native-mesh.yml` (§3.4), not
   on every PR. Make them gates once the native route is to be relied on.
 
+### 3.3zm Step L1: paste a table of loads (decision 24)
+
+- **Why:** the owner's own jobs come first (decision 24), and every job starts with typing each attachment's
+  loads, case by case. Now a table copied from a spreadsheet or a piping program report fills them all at once.
+- **Files:** `src/app/wrc/loads-paste.js` (pure: `parseLoadsTable`, `planLoadsPaste`, `pasteSummary`), a
+  "Paste loads" section under the attachment buttons in `wrc-panel.js`, styles in `wrc.css`.
+- **The table:**
+  - **Columns,** found by their header in any order: Attachment (or Nozzle, Node, Tag), Case, Type (optional),
+    then either Fx Fy Fz Mx My Mz (global axes, cylinders only) or P Vc Vl Mc Ml Mt (WRC 537 axes).
+    On a sphere or head the load columns are P V2 V1 M1 M2 MT, the form's names. Cylinder names are refused on a
+    sphere, and sphere names on a cylinder, so no load lands in the wrong box.
+  - **Matching:** attachments by name, letter case ignored. A known case name is replaced, and a new one adds a
+    case (at most 20 per attachment).
+  - **Units:** a unit in a header ("Fx (kN)", "Mx [ft·lb]") is that column's unit. Other columns use the force
+    and moment units chosen with the paste, which start as the selected attachment's. Every load is stored in
+    the attachment's own units, as if typed there.
+  - **Load type:** with no Type column, a CAESAR II tag in the case name, "(SUS)", "(OCC)", "(OPE)" or "(EXP)",
+    sets the type; EXP is operating / expansion, as in step E4. Otherwise an updated case keeps its type.
+  - **Separators:** tabs (a spreadsheet copy), else semicolons, else commas, else spaces.
+- **Behaviour:** a preview lists every row (replace or add, the type, the loads as the attachment will hold
+  them). Apply stays off while there is any problem, and each problem names its line. Apply goes the same way as
+  opening a file and is one undo step. No calculation changes.
+- **Checks:**
+  - `wrc-loads-paste-check.mjs`:
+    - the CAESAR II check case's global loads, pasted, give CAESAR II's own WRC loads and the frozen governing
+      stress;
+    - units, matching, load types, separators;
+    - 18 refusals, each leaving nothing to apply.
+  - 13 falsifiers, all killed (criteria L1-AC1 to L1-AC5 in the file's header).
+  - `e2e/wrc-loads-paste.spec.js` (3 tests): the paste fills three attachments; typing the same loads by hand
+    gives the same governing stress; one undo takes the paste back; a bad row is refused and changes nothing;
+    global loads in kN with the type from a CAESAR II tag.
+- **Next (decision 24):** L2, allowable loads and what to change. A direct reader for the owner's CAESAR II
+  report text waits for a sample of it.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
