@@ -19,6 +19,8 @@
  *
  * Batch 6b: every pipe size (shoe-sizes.js): paste a size table, get each size's verdict with this shoe and its load
  * cases (and, on request, how much more load each size takes), and open any size to see its detail.
+ *
+ * Batch 6c: the report (shoe-report.js), every number on the screen with its method label, to print or download.
  */
 import './shoe.css';
 import {
@@ -30,10 +32,11 @@ import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { SIZE_FIELDS, caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor } from './shoe-sizes.js';
 import { plateRectangles } from './shoe-weld.js';
+import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
 const CRITERIA_KEY = 'lafea-emp-app/pipe-shoe/my-criteria';
-export const KELLOGG_LABEL = 'Kellogg line-load method, as the owner\'s workbook applies it (matches it on every benchmark; the source pages are not yet checked)';
+export { KELLOGG_LABEL } from './shoe-labels.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
@@ -138,6 +141,8 @@ export function mountShoeCalculator(host) {
       <span class="wrc__spacer"></span>
       <button type="button" data-act="undo" title="Undo the last change (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>Undo</button>
       <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
+      <button type="button" data-act="printReport">Print report</button>
+      <button type="button" data-act="downloadReport">Download report</button>
       <button type="button" data-act="reset">New shoe case</button>
     </div>
     <div class="wrc__body">
@@ -539,7 +544,7 @@ export function mountShoeCalculator(host) {
       : `<div data-role="shoe-wrc" data-ok="false"><p>WRC 537 does not cover this shoe:</p><ul class="shoe__problems">${c.wrc.reasons.map((r) => `<li>${esc(r.text ?? r)}</li>`).join('')}</ul><p class="wrc__help">Kellogg and the weld check above still apply.</p></div>`;
     return `<h3 class="wrc__h">Load case "${esc(c.name)}" <small>${esc(CASE_KINDS[c.kind])}, ${fmt(c.pressure, 1)} bar</small></h3>
       <h4 class="shoe__h">Local stress in the pipe <small>${esc(KELLOGG_LABEL)}</small></h4>${kellogg}
-      <h4 class="shoe__h">Weld and shoe section</h4>${weld}
+      <h4 class="shoe__h">Weld and shoe section <small>${esc(WELD_LABEL)}</small></h4>${weld}
       <h4 class="shoe__h">WRC 537 <small>second opinion, never a replacement</small></h4>${wrc}`;
   }
 
@@ -590,6 +595,17 @@ export function mountShoeCalculator(host) {
     const act = el.dataset.act;
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
     if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
+    if (act === 'printReport' || act === 'downloadReport') {
+      // The report code loads only when a report is asked for (it is not part of the first load).
+      // A new window opens now, inside the click, so a popup blocker allows it; the report is written in when loaded.
+      const win = act === 'printReport' ? doc.defaultView.open('', '_blank') : null;
+      import('./shoe-report.js').then(({ buildShoeReportHtml }) => {
+        const html = buildShoeReportHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', sizeFactors: $('[data-zpaste="factor"]').checked });
+        const name = `${slug(state.title)}-pipe-shoe-report.html`;
+        if (act === 'printReport') printHtml(win, html, name); else downloadFile(name, html, 'text/html');
+      });
+      return;
+    }
     if (act === 'supportsPaste') { pasteSupports(); return; }
     if (act === 'sizesPaste') { pasteSizes(); return; }
     if (act === 'sizesClear') { remember(); state.sizes = []; update(); $('[data-role="shoe-sizes-status"]').innerHTML = ''; return; }
@@ -638,6 +654,26 @@ export function mountShoeCalculator(host) {
 
   // The plan: pick, drag, keys.
   const doc = host.ownerDocument;
+
+  /** The report in a new window, to print (or, if a window cannot open, downloaded). */
+  function printHtml(win, html, fallbackName) {
+    if (!win) { downloadFile(fallbackName, html, 'text/html'); return; }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
+  }
+  function downloadFile(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = name;
+    doc.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function focusSize(id) {
     const input = $(`[data-plate="${CSS.escape(id)}.length"]`);
     input?.focus(); input?.select?.();
@@ -737,3 +773,5 @@ export function mountShoeCalculator(host) {
     },
   });
 }
+
+const slug = (text) => (String(text || 'pipe-shoe').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'pipe-shoe').slice(0, 60);

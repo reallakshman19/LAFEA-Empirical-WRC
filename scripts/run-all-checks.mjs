@@ -42,9 +42,10 @@ const REQUIRES = {
 // About 2 minutes on an idle machine, close to the default limit; give it room on a busy one.
 const SCRIPT_TIMEOUT = {
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
-  // The lug shell-FE checks take about 70 s alone and over 2 min on a busy machine.
-  'wrc-lug-fe-check.mjs': 300000,
-  'wrc-lug-fe-route-check.mjs': 300000,
+  // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
+  // busy full gate (both timed out there while passing alone).
+  'wrc-lug-fe-check.mjs': 600000,
+  'wrc-lug-fe-route-check.mjs': 600000,
   // Phase 8.1: three Kt studies, about 5 minutes alone.
   'lafea-plate-kt-study-check.mjs': 600000,
   // Phase 8.3: the plane-strain plate (two Kt-example studies and two closed-form solves), about 2½ minutes alone.

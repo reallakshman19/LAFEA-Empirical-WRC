@@ -1377,6 +1377,36 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   - `shoe-sizes-check.mjs`: 11 falsifiers, all killed, including a size where the weld governs.
   - `e2e/shoe-sizes.spec.js`: 2 tests. All 15 shoe browser tests pass.
 
+### 3.3zw Decision 25, pipe shoes: batch 6c, the report
+
+- **What it does:** "Print report" and "Download report" in the shoe's bar.
+  - The page is self-contained HTML in the WRC report's look (`REPORT_STYLE`, `reportDocument`, sign lines).
+  - Print opens it in a new window (or downloads it if a window cannot open); "Save as PDF" in the print dialog
+    makes a PDF.
+- **Contents** (`buildShoeReportHtml`, pure):
+  - the verdict, the inputs and the plates, the criteria (example criteria flagged), and the load cases;
+  - the results summary;
+  - for every load case, the Kellogg table with ML and MC and the formulas, the weld and section table, and the
+    WRC 537 line or its reasons;
+  - the allowable loads;
+  - the supports and each one's loads, and the sizes (with load factors when the screen asks), when the case has
+    them;
+  - the methods with the benchmark status, the limitations, and the sign lines.
+- **Same formatting as the screen:** numbers use the screen's formats (`fmt` from shoe-report.js). The labels
+  (`KELLOGG_LABEL`, `WELD_LABEL`, `WRC_LABEL`) are shared, so the screen and the report say the same; the screen now
+  shows the weld label too.
+- **SHOE-B6-AC2 is checked two ways:**
+  - `shoe-report-check.mjs` checks every report table cell by cell against the engines. It has 10 falsifiers, all
+    killed.
+  - `e2e/shoe-report.spec.js` reads every number shown on the screen, across all load cases, the limits, supports
+    and sizes, and finds each in the downloaded report (more than 80 numbers).
+- **First load:** the report code (with the WRC report pieces it uses) loads only when a report is asked for, by a
+  dynamic import. Importing it at startup took the first load to 502.27 kB, over the 500 kB limit; it is now 490.92
+  kB. The labels live in `shoe-labels.js` so the screen still has them. Print opens its window inside the click, so a
+  popup blocker allows it, and the report is written in once loaded.
+- **Also:** the lug FE checks get 10 minutes in `run-all-checks.mjs`. They took about 140 s alone on 2026-12-16 and
+  timed out at 5 minutes inside the busy 6b gate, while passing alone.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
