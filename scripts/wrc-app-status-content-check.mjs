@@ -237,5 +237,12 @@ assert.ok(DECISIONS_MADE.some((d) => /^2026-12-11: the local stress modeller \(d
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /a table of loads for every attachment and load case pasted at once .* \(step L1\)/u);
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-15: decision 24, the app is for your own jobs/u.test(d)), 'decision 24 recorded');
 }
+// Step L2 (decision 24): allowable loads and what to change.
+{
+  const { scaleLimit, thicknessToPass } = await import('../src/app/wrc/allowable-loads.js');
+  assert.equal(typeof scaleLimit, 'function', 'the allowable-loads search the status page names exists');
+  assert.equal(typeof thicknessToPass, 'function', 'the thickness search the status page names exists');
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /allowable loads: .* \(step L2\)/u);
+}
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);

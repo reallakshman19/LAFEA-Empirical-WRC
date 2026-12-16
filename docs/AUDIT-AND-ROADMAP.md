@@ -1248,6 +1248,13 @@ undo step. CAESAR II's own check case, pasted in global axes, gives CAESAR II's 
 No calculation changes. Checks: `wrc-loads-paste-check.mjs` with 13 falsifiers (all killed), and
 `e2e/wrc-loads-paste.spec.js` (3 tests). Details: HANDOVER §3.3zm.
 
+**2026-12-16: step L2, allowable loads and what to change.** For the selected load case: the factor its loads can
+be multiplied by before the code check fails, the largest of each load on its own (+ and −), and the first shell
+or pad thickness at which every case passes (the shell over every attachment). The search is exact because the
+check's worst ratio is convex in a factor on the loads; shown values are rounded down. No calculation changes.
+Checks: `wrc-allowable-loads-check.mjs` with 13 falsifiers (all killed), and `e2e/wrc-allowable-loads.spec.js`
+(3 tests). Details: HANDOVER §3.3zn.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
