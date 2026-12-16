@@ -5,11 +5,17 @@
  * at the shoe and the pad's edge, the weld and the shoe's own section, and WRC 537 as a second opinion. The case is
  * kept in this browser and saved in the project file (its `shoe` section). The criteria set can be remembered in this
  * browser as "my criteria" and used for any new case. Lengths mm, loads kN, pressure bar(g), stresses MPa.
+ *
+ * Batch 3b: the plan view edits the plates. Drag a plate to move it (it snaps to 5 mm; hold Alt to move freely), or
+ * focus it and use the arrow keys (Shift: 1 mm); Delete takes it away; double-click or Enter types its size in the
+ * plate table, where every value can be typed. Editing any plate turns the arrangement into the shoe's own plates.
+ * Undo and Redo (Ctrl+Z, Ctrl+Y) take back any change, one edit at a time: one drag, or the typing in one field.
  */
 import './shoe.css';
 import {
-  CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, SHOE_PRESETS, normalizeShoeCase, runShoeCase, shoePlates,
+  CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, PLATE_FACES, SHOE_PRESETS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates,
 } from './shoe-case.js';
+import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
 import { plateRectangles } from './shoe-weld.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
@@ -67,8 +73,8 @@ function fieldHtml([path, label, unit]) {
   return `<label class="wrc__row${unit.startsWith('unit:') ? ' shoe__row--unit' : ''}"><span>${esc(label)}</span><input data-sk="${path}" type="number" step="any" inputmode="decimal">${unitHtml}</label>`;
 }
 
-/** The shoe's plates seen from above: x along the pipe, y around it, scaled into a 320 × 160 box. */
-export function planSvg(plates, pad) {
+/** How the plan is scaled: the centre (cx, cy) and mm → view units (k) that fit the plates and the pad. */
+export function planView(plates, pad) {
   const rects = plateRectangles(plates);
   const xs = rects.flatMap((r) => [r.x0, r.x1]);
   const ys = rects.flatMap((r) => [r.y0, r.y1]);
@@ -76,12 +82,24 @@ export function planSvg(plates, pad) {
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const spanX = Math.max(Math.max(...xs) - Math.min(...xs), pad ? Number(pad.length) : 0, 1);
   const spanY = Math.max(Math.max(...ys) - Math.min(...ys), pad ? Number(pad.width) : 0, 1);
-  const k = Math.min(300 / spanX, 140 / spanY);
+  return { cx, cy, k: Math.min(300 / spanX, 140 / spanY) };
+}
+
+/** The shoe's plates seen from above: x along the pipe, y around it, in a 320 × 170 view. Each plate can be focused. */
+export function planSvg(plates, pad, { view = planView(plates, pad), selectedId = null } = {}) {
+  const rects = plateRectangles(plates);
+  const { cx, cy, k } = view;
   const X = (x) => 160 + (x - cx) * k;
   const Y = (y) => 80 - (y - cy) * k;
   const padRect = pad ? `<rect class="shoe__pad" x="${X(cx - pad.length / 2)}" y="${Y(cy + pad.width / 2)}" width="${pad.length * k}" height="${pad.width * k}"/>` : '';
-  const plateRects = rects.map((r, i) => `<rect class="shoe__plate shoe__plate--${plates[i].kind}" x="${X(r.x0)}" y="${Y(r.y1)}" width="${(r.x1 - r.x0) * k}" height="${(r.y1 - r.y0) * k}"><title>${esc(plates[i].kind === 'web' ? 'Web' : 'Gusset')} ${i + 1}: ${fmt(plates[i].length, 0)} × ${fmt(plates[i].thickness, 1)} mm</title></rect>`).join('');
-  return `<svg class="shoe__plan" viewBox="0 0 320 170" role="img" aria-label="Plan of the shoe: ${rects.length} plates${pad ? ' on a pad' : ''}. Along the pipe is left to right.">
+  const name = (p, i) => `${p.kind === 'web' ? 'Web' : 'Gusset'} ${i + 1}`;
+  const plateRects = rects.map((r, i) => {
+    const p = plates[i];
+    const label = `${name(p, i)}: ${fmt(Number(p.length), 0)} × ${fmt(Number(p.thickness), 1)} mm at ${fmt(Number(p.x), 0)}, ${fmt(Number(p.y), 0)}. Drag or use the arrow keys to move it; Delete takes it away; Enter types its size.`;
+    return `<rect class="shoe__plate shoe__plate--${p.kind}${p.id === selectedId ? ' is-selected' : ''}" data-plate-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(label)}"
+      x="${X(r.x0)}" y="${Y(r.y1)}" width="${Math.max((r.x1 - r.x0) * k, 2)}" height="${Math.max((r.y1 - r.y0) * k, 2)}"><title>${esc(label)}</title></rect>`;
+  }).join('');
+  return `<svg class="shoe__plan" viewBox="0 0 320 170" role="group" aria-label="Plan of the shoe: ${rects.length} plates${pad ? ' on a pad' : ''}. Along the pipe is left to right.">
     ${padRect}${plateRects}
     <text x="4" y="166" class="shoe__axis">along the pipe →</text></svg>`;
 }
@@ -90,6 +108,11 @@ export function mountShoeCalculator(host) {
   let state = normalizeShoeCase(store.get(CASE_KEY) ?? (store.get(CRITERIA_KEY) ? { ...DEFAULT_SHOE_CASE, criteria: store.get(CRITERIA_KEY) } : DEFAULT_SHOE_CASE));
   let result = null;
   let selected = 0;
+  let selectedPlate = null; // the plate picked on the plan
+  let drag = null; // { id, startX, startY, startPlates, view, moved }
+  let dragCount = 0;
+  let redrawing = false; // the plan being redrawn: losing focus then does not end an undo step
+  const history = createHistory();
 
   host.classList.add('wrc', 'shoe');
   host.innerHTML = `
@@ -100,6 +123,8 @@ export function mountShoeCalculator(host) {
         ${Object.entries(SHOE_PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}</select></label>
       <span class="ui-sr-only" id="shoe-help-preset">Sets the arrangement and generic plate sizes. The pipe, pad, allowables and loads are kept.</span>
       <span class="wrc__spacer"></span>
+      <button type="button" data-act="undo" title="Undo the last change (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>Undo</button>
+      <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
       <button type="button" data-act="reset">New shoe case</button>
     </div>
     <div class="wrc__body">
@@ -115,9 +140,14 @@ export function mountShoeCalculator(host) {
         </fieldset>
         <fieldset class="wrc__group"><legend>Shoe</legend>
           <label class="wrc__row"><span>Arrangement</span><select data-sk="shoe.type">${Object.entries(SHOE_PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}</select></label>
-          ${FIELDS.shoe.map(fieldHtml).join('')}
+          <p class="wrc__fieldhelp" data-role="custom-note" hidden><strong>The shoe's own plates</strong>, edited on the plan. Choose an arrangement above to start again from one.</p>
+          <div data-role="arrangement-fields">${FIELDS.shoe.slice(0, 3).map(fieldHtml).join('')}</div>
+          ${FIELDS.shoe.slice(3).map(fieldHtml).join('')}
           <div data-slot="plan"></div>
-          <p class="wrc__fieldhelp">Webs run along the pipe, gussets around it. Each plate's weld counts as one line (Kellogg) and its fillet runs all round the plates (weld check).</p>
+          <p class="wrc__fieldhelp" id="shoe-help-plan">Drag a plate to move it (it snaps to ${SNAP_MM} mm; hold Alt to move freely), or focus it and use the arrow keys (Shift: 1 mm). Delete takes it away. Double-click or Enter types its size below. Editing a plate makes these the shoe's own plates.</p>
+          <div class="shoe__plates" data-slot="plates"></div>
+          <div class="shoe__actions"><button type="button" data-act="addWeb">Add a web</button><button type="button" data-act="addGusset">Add a gusset</button></div>
+          <p class="wrc__fieldhelp">Webs run along the pipe, gussets around it; x is along the pipe and y around it, to each plate's centre. Each plate's weld counts as one line (Kellogg), or two lines for both faces; the fillet runs all round the plates (weld check).</p>
         </fieldset>
         <fieldset class="wrc__group" data-role="criteria"><legend>Criteria: the allowable for each kind of load case</legend>
           <p class="wrc__fieldhelp" data-slot="criteriaNote"></p>
@@ -159,6 +189,36 @@ export function mountShoeCalculator(host) {
       el.value = state.criteria.rules[kind][key];
     }
     renderCases();
+    renderPlates();
+  }
+
+  /** The plates as a table, every value typed; a change here makes them the shoe's own plates. */
+  function renderPlates() {
+    let plates;
+    try { plates = shoePlates(state.shoe); } catch { plates = []; }
+    $('[data-slot="plates"]').innerHTML = `<table class="wrc__table shoe__platetable"><thead><tr><th>Plate</th><th>x</th><th>y</th><th>Length</th><th>Thick.</th><th>Weld</th><th></th></tr></thead><tbody>
+      ${plates.map((pl, i) => `<tr data-plate-row="${esc(pl.id)}" class="${pl.id === selectedPlate ? 'is-gov' : ''}">
+        <td><select data-plate="${esc(pl.id)}.kind" aria-label="Plate ${i + 1}: web or gusset"><option value="web">Web ${i + 1}</option><option value="gusset">Gusset ${i + 1}</option></select></td>
+        ${['x', 'y', 'length', 'thickness'].map((k) => `<td><input data-plate="${esc(pl.id)}.${k}" type="number" step="any" inputmode="decimal" aria-label="Plate ${i + 1}: ${k}, mm"></td>`).join('')}
+        <td><select data-plate="${esc(pl.id)}.faces" aria-label="Plate ${i + 1}: weld lines">${Object.entries(PLATE_FACES).map(([k, l]) => `<option value="${k}" title="${esc(l)}">${k === 'line' ? 'One line' : 'Both faces'}</option>`).join('')}${pl.faces === 'both-coincident' ? '<option value="both-coincident">Both, on one line</option>' : ''}</select></td>
+        <td><button type="button" data-act="removePlate" data-id="${esc(pl.id)}" aria-label="Remove plate ${i + 1}"${plates.length === 1 ? ' disabled' : ''}>×</button></td></tr>`).join('')}
+      </tbody></table>`;
+    for (const el of $$('[data-plate]')) {
+      const [id, key] = splitPlateKey(el.dataset.plate);
+      const pl = plates.find((x) => x.id === id);
+      el.value = Number.isNaN(pl?.[key]) ? '' : (pl?.[key] ?? '');
+    }
+  }
+  const splitPlateKey = (s) => { const at = s.lastIndexOf('.'); return [s.slice(0, at), s.slice(at + 1)]; };
+
+  /** Turn an arrangement into the shoe's own plates (before the first plate edit). */
+  function ensureCustom() {
+    if (!isCustomShoe(state.shoe)) state.shoe.plates = editablePlates(shoePlates(state.shoe));
+  }
+
+  /** Remember the state before a change, for undo. Changes with the same key are one step. */
+  function remember(key = null) {
+    history.record(state, key);
   }
 
   function renderCases() {
@@ -192,11 +252,51 @@ export function mountShoeCalculator(host) {
     $('[data-slot="criteriaNote"]').innerHTML = state.criteria.example
       ? '<strong class="wrc__bad">Example, set your own.</strong> These multipliers are a starting point, not a design basis: enter your project\'s criteria, then "Remember as my criteria" to use them for every new case.'
       : `${esc(state.criteria.label)}. Allowable = a × Sc + b × Sh.`;
-    let plates = null;
-    try { plates = shoePlates(state.shoe); } catch { plates = null; }
-    try { $('[data-slot="plan"]').innerHTML = plates ? planSvg(plates, state.pad.on ? state.pad : null) : ''; } catch { $('[data-slot="plan"]').innerHTML = ''; }
+    const custom = isCustomShoe(state.shoe);
+    $('[data-role="custom-note"]').hidden = !custom;
+    $('[data-role="arrangement-fields"]').hidden = custom;
+    renderPlan();
+    if (!$('[data-slot="plates"]').contains(host.ownerDocument.activeElement)) renderPlates();
+    $('[data-act="undo"]').disabled = !history.canUndo;
+    $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
     renderResults();
+  }
+
+  function renderPlan() {
+    const slot = $('[data-slot="plan"]');
+    const focusedId = host.ownerDocument.activeElement?.dataset?.plateId ?? null;
+    let plates = null;
+    try { plates = shoePlates(state.shoe); } catch { plates = null; }
+    redrawing = true;
+    try {
+      slot.innerHTML = plates?.length ? planSvg(plates, state.pad.on ? state.pad : null, { view: drag?.view, selectedId: selectedPlate }) : '';
+    } catch { slot.innerHTML = ''; }
+    if (focusedId) slot.querySelector(`[data-plate-id="${CSS.escape(focusedId)}"]`)?.focus();
+    redrawing = false;
+  }
+
+  /** The focused control's identity (its data attribute), to focus its new copy after a redraw. */
+  const FOCUS_KEYS = ['sk', 'crit', 'case', 'plate', 'plateId', 'act'];
+  function focusedKey() {
+    const el = host.ownerDocument.activeElement;
+    if (!el || !host.contains(el)) return null;
+    const k = FOCUS_KEYS.find((key) => el.dataset?.[key] !== undefined);
+    return k ? [k, el.dataset[k]] : null;
+  }
+  function refocus(key) {
+    if (!key) return;
+    const attr = `data-${key[0].replace(/[A-Z]/gu, (ch) => `-${ch.toLowerCase()}`)}`;
+    const el = host.querySelector(`[${attr}="${CSS.escape(key[1])}"]`);
+    (el && !el.disabled ? el : $('[data-act="undo"]:not([disabled])') ?? $('#shoe-results-heading'))?.focus();
+  }
+
+  function applyUndo(next) {
+    if (!next) return;
+    const key = focusedKey();
+    state = normalizeShoeCase(next);
+    fillForm(); update();
+    refocus(key);
   }
 
   function renderResults() {
@@ -246,8 +346,18 @@ export function mountShoeCalculator(host) {
 
   host.addEventListener('input', (event) => {
     const el = event.target;
-    if (el.dataset.sk) setPath(state, el.dataset.sk, readValue(el));
-    else if (el.dataset.crit) {
+    const key = el.dataset.sk ?? el.dataset.crit ?? el.dataset.case ?? el.dataset.plate;
+    if (key !== undefined) remember(`field:${key}`);
+    if (el.dataset.sk) {
+      setPath(state, el.dataset.sk, readValue(el));
+      if (el.dataset.sk === 'shoe.type') { state.shoe.plates = null; selectedPlate = null; renderPlates(); }
+    } else if (el.dataset.plate) {
+      const [id, k] = splitPlateKey(el.dataset.plate);
+      ensureCustom();
+      state.shoe.plates = updatePlate(state.shoe.plates, id, { [k]: readValue(el) });
+      selectedPlate = id;
+      if (k === 'kind' || k === 'faces') renderPlates();
+    } else if (el.dataset.crit) {
       const [kind, key] = el.dataset.crit.split('.');
       state.criteria.rules[kind][key] = readValue(el);
       if (state.criteria.example) state.criteria = { ...state.criteria, example: false, label: 'Criteria for this case' };
@@ -262,7 +372,9 @@ export function mountShoeCalculator(host) {
     const el = event.target;
     if (el.dataset.act === 'preset' && el.value) {
       const p = SHOE_PRESETS[el.value];
-      state.shoe = { ...state.shoe, type: el.value, webLength: p.webLength, gussetLength: p.gussetLength, plateThickness: p.plateThickness };
+      remember();
+      state.shoe = { ...state.shoe, type: el.value, webLength: p.webLength, gussetLength: p.gussetLength, plateThickness: p.plateThickness, plates: null };
+      selectedPlate = null;
       el.value = '';
       fillForm(); update();
     }
@@ -271,6 +383,18 @@ export function mountShoeCalculator(host) {
     const el = event.target.closest('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
+    if (act === 'undo') { applyUndo(history.undo(state)); return; }
+    if (act === 'redo') { applyUndo(history.redo(state)); return; }
+    if (['addCase', 'removeCase', 'rememberCriteria', 'useCriteria', 'exampleCriteria', 'reset', 'addWeb', 'addGusset', 'removePlate'].includes(act)) remember();
+    if (act === 'addWeb' || act === 'addGusset') {
+      ensureCustom();
+      const added = addPlate(state.shoe.plates, act === 'addWeb' ? 'web' : 'gusset');
+      state.shoe.plates = added.plates; selectedPlate = added.id;
+      renderPlates(); update();
+      $(`[data-plate-id="${CSS.escape(added.id)}"]`)?.focus();
+      return;
+    }
+    if (act === 'removePlate') { ensureCustom(); state.shoe.plates = removePlate(state.shoe.plates, el.dataset.id); selectedPlate = null; renderPlates(); update(); return; }
     if (act === 'addCase') { state.cases.push({ name: `Case ${state.cases.length + 1}`, kind: 'SUSTAINED', W: 0, WL: 0, WC: 0, pressure: '' }); renderCases(); update(); }
     if (act === 'removeCase') { state.cases.splice(Number(el.dataset.index), 1); selected = Math.min(selected, state.cases.length - 1); renderCases(); update(); }
     if (act === 'pickCase') { selected = Number(el.dataset.index); renderResults(); }
@@ -280,13 +404,104 @@ export function mountShoeCalculator(host) {
     if (act === 'reset') { const mine = store.get(CRITERIA_KEY); state = normalizeShoeCase({ ...DEFAULT_SHOE_CASE, ...(mine ? { criteria: mine } : {}) }); selected = 0; fillForm(); update(); }
   });
 
+  // The plan: pick, drag, keys.
+  const doc = host.ownerDocument;
+  function focusSize(id) {
+    const input = $(`[data-plate="${CSS.escape(id)}.length"]`);
+    input?.focus(); input?.select?.();
+  }
+  host.addEventListener('pointerdown', (event) => {
+    const rect = event.target.closest?.('[data-plate-id]');
+    if (!rect || event.button !== 0) return;
+    event.preventDefault();
+    const id = rect.dataset.plateId;
+    selectedPlate = id;
+    rect.focus();
+    let plates;
+    try { plates = shoePlates(state.shoe); } catch { return; }
+    dragCount += 1;
+    drag = { id, startX: event.clientX, startY: event.clientY, startPlates: editablePlates(plates), view: planView(plates, state.pad.on ? state.pad : null), moved: false, key: `drag:${dragCount}` };
+    markPicked(id);
+  });
+  /** Show which plate is picked without redrawing (so a click and a double-click stay on the same element). */
+  function markPicked(id) {
+    for (const r of $$('[data-plate-id]')) r.classList.toggle('is-selected', r.dataset.plateId === id);
+    for (const row of $$('[data-plate-row]')) row.classList.toggle('is-gov', row.dataset.plateRow === id);
+  }
+  doc.addEventListener('pointermove', onDragMove);
+  doc.addEventListener('pointerup', onDragEnd);
+  doc.addEventListener('pointercancel', onDragEnd);
+  function onDragMove(event) {
+    if (!drag) return;
+    const svg = $('.shoe__plan');
+    if (!svg) return;
+    const scale = svg.getBoundingClientRect().width / 320;
+    const dx = (event.clientX - drag.startX) / (scale * drag.view.k);
+    const dy = -(event.clientY - drag.startY) / (scale * drag.view.k);
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 3) return;
+    if (!drag.moved) { remember(drag.key); drag.moved = true; }
+    state.shoe.plates = movePlate(drag.startPlates, drag.id, dx, dy, { snap: event.altKey ? 0 : SNAP_MM });
+    renderPlates();
+    update();
+  }
+  function onDragEnd(event) {
+    if (!drag) return;
+    const { moved } = drag;
+    if (event.type === 'pointercancel' && moved) state.shoe.plates = drag.startPlates;
+    drag = null;
+    if (!moved) return; // a click: the plate is picked, nothing to redraw (and a double-click finds it)
+    history.seal();
+    update();
+  }
+  host.addEventListener('dblclick', (event) => {
+    const rect = event.target.closest?.('[data-plate-id]');
+    if (rect) focusSize(rect.dataset.plateId);
+    else if (selectedPlate && event.target.closest?.('[data-slot="plan"]')) focusSize(selectedPlate);
+  });
+  host.addEventListener('keydown', (event) => {
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.altKey && (event.key === 'z' || event.key === 'Z') && !event.shiftKey) { event.preventDefault(); applyUndo(history.undo(state)); return; }
+    if (mod && !event.altKey && (event.key === 'y' || ((event.key === 'z' || event.key === 'Z') && event.shiftKey))) { event.preventDefault(); applyUndo(history.redo(state)); return; }
+    const rect = event.target.closest?.('[data-plate-id]');
+    if (!rect) return;
+    const id = rect.dataset.plateId;
+    const step = event.shiftKey ? 1 : SNAP_MM;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (moves[event.key]) {
+      event.preventDefault();
+      remember(`keys:${id}`);
+      ensureCustom();
+      state.shoe.plates = movePlate(state.shoe.plates, id, ...moves[event.key], { snap: step });
+      selectedPlate = id;
+      renderPlates(); update();
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      if (shoePlates(state.shoe).length <= 1) return;
+      remember(); ensureCustom();
+      state.shoe.plates = removePlate(state.shoe.plates, id);
+      selectedPlate = null;
+      renderPlates(); update();
+      $('[data-plate-id]')?.focus();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      focusSize(id);
+    }
+  });
+  // Leaving a field ends its step: typing there again later is a new one.
+  host.addEventListener('focusout', () => { if (!redrawing) history.seal(); });
+
   fillForm();
   update();
 
   return Object.freeze({
     getCase: () => normalizeShoeCase(state),
-    setCase(c) { state = normalizeShoeCase(c); selected = 0; fillForm(); update(); },
+    setCase(c) { remember(); state = normalizeShoeCase(c); selected = 0; selectedPlate = null; fillForm(); update(); },
     getResult: () => result,
-    destroy() { host.replaceChildren(); host.classList.remove('wrc', 'shoe'); },
+    destroy() {
+      doc.removeEventListener('pointermove', onDragMove);
+      doc.removeEventListener('pointerup', onDragEnd);
+      doc.removeEventListener('pointercancel', onDragEnd);
+      host.replaceChildren(); host.classList.remove('wrc', 'shoe');
+    },
   });
 }

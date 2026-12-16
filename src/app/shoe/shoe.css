@@ -25,3 +25,15 @@
 }
 .shoe .wrc__bar label, .shoe .wrc__bar select { max-width: 100%; }
 .shoe .wrc__bar select { min-width: 0; }
+/* Batch 3b: editing on the plan. */
+.shoe__plate { cursor: grab; touch-action: none; }
+.shoe__plate:focus { outline: none; stroke: var(--ui-text, #fff); stroke-width: 1.5; }
+.shoe__plate.is-selected { stroke: #f2c94c; stroke-width: 2; }
+.shoe__plates { overflow-x: auto; max-width: 100%; }
+.shoe__platetable input { width: 58px; }
+.shoe__platetable select { max-width: 104px; }
+/* Typed tables: keep each box wide enough to read its number; the box scrolls sideways instead. */
+.shoe .shoe__platetable, .shoe .shoe__casetable { width: auto; max-width: none; }
+.shoe .shoe__platetable td, .shoe .shoe__casetable td { padding: 3px 4px; }
+.shoe .shoe__platetable input, .shoe .shoe__casetable input { width: 70px; min-width: 70px; padding: 4px 6px; box-sizing: border-box; }
+.shoe .shoe__casetable input[type="text"] { width: 110px; min-width: 110px; }

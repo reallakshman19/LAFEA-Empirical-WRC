@@ -7,7 +7,8 @@
  *  - the design pressure, and the allowables: Sc and Sh of the pipe (cold and hot) and the shoe material's hot
  *    allowable for its weld and section;
  *  - the shoe: an arrangement A–K built from the web length, gusset length and plate thickness, with its height and
- *    weld leg (batch 3b adds editing the plates themselves);
+ *    weld leg; or (batch 3b) its own plates as edited on the plan view (`shoe.plates`, null while it is an
+ *    arrangement);
  *  - a criteria set: the allowable for each kind of load case, as a·Sc + b·Sh. The example set is labelled "example,
  *    set your own": the owner enters their own once and it is kept with the project and in this browser;
  *  - the load cases: name, kind, W (vertical), WL (axial), WC (lateral), and an optional pressure of its own.
@@ -111,6 +112,7 @@ export function normalizeShoeCase(raw) {
       plateThickness: pick(s.plateThickness, d.shoe.plateThickness),
       height: pick(s.height, d.shoe.height),
       weldLeg: pick(s.weldLeg, d.shoe.weldLeg),
+      plates: Array.isArray(s.plates) ? s.plates.slice(0, MAX_PLATES).map(normalizePlate) : null,
     },
     criteria: { label: example ? EXAMPLE_CRITERIA.label : String(r.criteria?.label ?? 'My criteria').slice(0, 80), example, rules },
     // An empty list stays empty (and is reported), so a file never gets loads it did not have.
@@ -125,10 +127,30 @@ export function normalizeShoeCase(raw) {
   };
 }
 
-/** The shoe's plates from its arrangement and dimensions. */
-export const shoePlates = (shoe) => shoePreset(shoe.type, {
-  webLength: num(shoe.webLength), gussetLength: num(shoe.gussetLength), thickness: num(shoe.plateThickness),
-});
+export const MAX_PLATES = 40;
+export const PLATE_FACES = Object.freeze({ line: 'One line (Kellogg convention)', both: 'Both faces (two lines, the plate thickness apart)' });
+
+/** One plate with only its own keys; numbers kept as typed (problems name the bad ones). */
+export function normalizePlate(p, i = 0) {
+  const r = isObj(p) ? p : {};
+  return {
+    id: String(r.id ?? `plate-${i + 1}`).slice(0, 40),
+    kind: r.kind === 'gusset' ? 'gusset' : 'web',
+    x: pick(r.x, 0),
+    y: pick(r.y, 0),
+    length: pick(r.length, ''),
+    thickness: pick(r.thickness, ''),
+    faces: ['line', 'both', 'both-coincident'].includes(r.faces) ? r.faces : 'line',
+  };
+}
+
+/** True when the shoe is its own plates, edited on the plan view, rather than an arrangement. */
+export const isCustomShoe = (shoe) => Array.isArray(shoe?.plates);
+
+/** The shoe's plates: its own, or those of its arrangement and dimensions. */
+export const shoePlates = (shoe) => (isCustomShoe(shoe)
+  ? shoe.plates.map((p) => ({ ...p, x: num(p.x), y: num(p.y), length: num(p.length), thickness: num(p.thickness) }))
+  : shoePreset(shoe.type, { webLength: num(shoe.webLength), gussetLength: num(shoe.gussetLength), thickness: num(shoe.plateThickness) }));
 
 /** The allowable for a kind of load case under a criteria set: a·Sc + b·Sh. */
 export function allowableFor(kind, criteria, { Sc, Sh }) {
@@ -153,7 +175,7 @@ export function shoeCaseProblems(c) {
   pos(c.materials.Sc, 'Sc (the pipe\'s cold allowable)');
   pos(c.materials.Sh, 'Sh (the pipe\'s hot allowable)');
   pos(c.materials.shoeS, 'The shoe material\'s hot allowable');
-  pos(c.shoe.webLength, 'The web length'); pos(c.shoe.gussetLength, 'The gusset length'); pos(c.shoe.plateThickness, 'The plate thickness');
+  if (!isCustomShoe(c.shoe)) { pos(c.shoe.webLength, 'The web length'); pos(c.shoe.gussetLength, 'The gusset length'); pos(c.shoe.plateThickness, 'The plate thickness'); }
   nonneg(c.shoe.height, 'The shoe height'); pos(c.shoe.weldLeg, 'The weld leg');
   for (const [kind, rule] of Object.entries(c.criteria.rules)) {
     if (!(num(rule.a) >= 0) || !(num(rule.b) >= 0) || !(num(rule.a) + num(rule.b) > 0)) out.push(`Criteria, ${CASE_KINDS[kind]}: the multipliers must be 0 or more, and not both 0.`);

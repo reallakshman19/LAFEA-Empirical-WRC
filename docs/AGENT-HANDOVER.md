@@ -332,7 +332,8 @@ job comes first. Step L1 (paste a table of loads, HANDOVER §3.3zm) and step L2 
 change, §3.3zn) are built. Next, each on the owner's yes:
 1. the pipe-shoe batches of decision 25 (`docs/PIPE-SHOE-PLAN.md`): B1 foundations is done (HANDOVER §3.3zo);
    B2a the shoe and its weld outline (§3.3zp) and B2b the Kellogg, weld and WRC 537 engines (§3.3zq) are done.
-   B3a, the "Pipe shoe" sub-tab, is done (§3.3zr). B3b, editing on the plan view, comes next. The owner's shoe workbook is company copyright: never
+   B3a, the "Pipe shoe" sub-tab (§3.3zr), and B3b, editing on the plan view (§3.3zs), are done. B3c (loads paste and
+   allowable loads for shoes) only if the owner wants it; then B4. The owner's shoe workbook is company copyright: never
    commit it, its tables, text or numbers. Its benchmarks are private (`scripts/lib/private-benchmarks.mjs`);
 2. settle the open modeller PRs (#62, #64, #65, #66);
 3. L3, "Open in modeller" for an attachment WRC 537 cannot cover;
