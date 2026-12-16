@@ -12,7 +12,7 @@ import { DEFAULT_CASE, calculateWrcAttachment } from '../wrc/wrc-calc.js';
 import { plateRectangles } from './shoe-weld.js';
 
 /** The WRC 537 input for a shoe (lengths mm, loads N and N·m, stresses MPa). */
-export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, pressure = 0, allowable = '' }) {
+export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, pressure = 0, allowable = '', loadType = '' }) {
   const rects = plateRectangles(plates);
   const along = Math.max(...rects.map((r) => r.x1)) - Math.min(...rects.map((r) => r.x0));
   const around = Math.max(...rects.map((r) => r.y1)) - Math.min(...rects.map((r) => r.y0));
@@ -36,6 +36,7 @@ export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, press
     momentUnit: 'N·m',
     designPressure: Number(pressure) || 0,
     allowableS: allowable,
+    ...(loadType ? { loadType } : {}),
     loads: { P: W, Vc: WC, Vl: WL, Mc: (WC * Number(height)) / 1000, Ml: (WL * Number(height)) / 1000, Mt: 0 },
   };
 }

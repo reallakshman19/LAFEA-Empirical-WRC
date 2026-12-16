@@ -22,6 +22,7 @@ import './theme.css';
 import './app.css';
 import '../lafea-app/app.css';
 import { mountWrcCalculator } from './wrc/wrc-panel.js';
+import { mountShoeCalculator } from './shoe/shoe-panel.js';
 import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
@@ -219,6 +220,7 @@ export function mountApp(root) {
     doc,
     getCalculator: () => ensureMounted('EMPIRICAL').calculator,
     getLafea: () => controllers.get('LAFEA') ?? null,
+    getShoe: () => ensureMounted('EMPIRICAL').shoe,
     appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
   });
   const modellerLink = doc.createElement('a');
@@ -337,6 +339,9 @@ export function mountEmpiricalView(host) {
   tabs.setAttribute('aria-label', 'Empirical views');
   const calcHost = doc.createElement('div');
   calcHost.dataset.empiricalSubview = 'WRC';
+  // Decision 25: the pipe-shoe calculator (Kellogg local stress, weld, WRC 537 as a second opinion).
+  const shoeHost = doc.createElement('div');
+  shoeHost.dataset.empiricalSubview = 'SHOE';
   // The workflow panel: the "Technical details" switch, then the EMP.1 workbench (mounted on first use).
   const workflowPanel = doc.createElement('div');
   workflowPanel.dataset.empiricalSubview = 'WORKFLOW';
@@ -345,12 +350,14 @@ export function mountEmpiricalView(host) {
   techBar.append(createTechSwitch(doc));
   const workflowHost = doc.createElement('div');
   workflowPanel.append(techBar, workflowHost);
-  host.replaceChildren(tabs, calcHost, workflowPanel);
+  host.replaceChildren(tabs, calcHost, shoeHost, workflowPanel);
 
   const calculator = mountWrcCalculator(calcHost);
+  const shoe = mountShoeCalculator(shoeHost);
   let workflow = null;
   const subviews = [
     { id: 'WRC', label: 'WRC 537 calculator', panel: calcHost },
+    { id: 'SHOE', label: 'Pipe shoe', panel: shoeHost },
     { id: 'WORKFLOW', label: 'Full EMP.1 workflow (advanced)', panel: workflowPanel },
   ];
   const buttons = subviews.map((sub) => {
@@ -391,6 +398,7 @@ export function mountEmpiricalView(host) {
   return Object.freeze({
     show,
     calculator,
+    shoe,
     /** The EMP.1 workbench controller, or null until the advanced sub-tab has loaded and mounted. */
     getWorkflowController: () => workflow?.getInstance() ?? null,
     /** Resolves with the EMP.1 workbench controller (opens nothing by itself). */
@@ -399,6 +407,7 @@ export function mountEmpiricalView(host) {
     destroy() {
       workflow?.destroy();
       calculator.destroy();
+      shoe.destroy();
       host.replaceChildren();
     },
   });

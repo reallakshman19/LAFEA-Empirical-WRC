@@ -422,6 +422,14 @@ The calculator is a thin wrapper over the EMP1 core
   - a square footprint gives the same normal stresses as a round attachment with r0 = c/0.875;
   - the factor interpolation and every blocking rule are checked.
 
+## Pipe shoe calculator
+
+Empirical tab → **Pipe shoe**. Enter the pipe, an optional pad, the allowables, the shoe's arrangement (A–K) and
+its load cases (W, WL, WC in kN). Every case is checked for local stress in the pipe (Kellogg's line-load method, at
+the shoe and at the pad's edge), the weld and the shoe's own section, and by WRC 537 as a second opinion where it
+applies. The allowable of each kind of case is a·Sc + b·Sh. The shipped multipliers are an example; set your own and
+choose "Remember as my criteria". The case is saved in the project file.
+
 ## Run
 
 ```powershell

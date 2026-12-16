@@ -1214,6 +1214,49 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   checks pass locally; the private ones are SKIPPED in CI.
 - **Next:** batch 3, the shoe in the calculator (templates, criteria set, results).
 
+### 3.3zr Decision 25, pipe shoes: batch 3a, the pipe-shoe calculator
+
+- **Where:** Empirical tab, a third sub-tab "Pipe shoe" (`src/app/shoe/shoe-panel.js`, `shoe.css`).
+  - It is its own calculator, not an attachment type in the WRC vessel model as the plan first said. A shoe check
+    has its own load cases, criteria and methods, and the vessel model would have had to carry all of them for no
+    gain.
+  - It uses the WRC calculator's classes for its look.
+- **The case (`shoe-case.js`):**
+  - Inputs:
+    - the pipe and an optional pad, the design pressure, and Sc, Sh and the shoe material's hot allowable;
+    - the arrangement A–K with L1, L2, plate thickness, height and weld leg;
+    - the load cases: name, kind, W, WL, WC in kN, and an optional pressure of their own.
+  - Units are fixed for now: mm, kN, bar(g), MPa.
+  - `runShoeCase` runs every case through Kellogg, the weld and section, and WRC 537 (load type for sustained and
+    occasional, against Sh).
+  - An empty load-case list stays empty and is reported; it is never filled with example loads.
+- **Criteria:**
+  - Each kind of load case has an allowable of a·Sc + b·Sh.
+  - The shipped set is labelled "Example, set your own". Editing it, or "Remember as my criteria", turns the label
+    off.
+  - My criteria are kept in this browser and used for every new case.
+- **Saved:** in this browser, and in the project file as a `shoe` section (`project-file.js`). A project saved
+  before it has no such section and leaves the shoe alone; a broken section is refused with a plain reason.
+- **Results:**
+  - the verdict with the worst ratio and where it is;
+  - a table of every case;
+  - for the picked case: Kellogg at the shoe and the pad's edge (t, line loads, SL, SC, ratios), the weld and shoe
+    section (Z, A, stresses, largest WL and WC), and WRC 537 or its own reasons for refusing;
+  - a plan view of the plates.
+- **Checks:**
+  - `shoe-case-check.mjs`: the case gives exactly what the engines give by hand (units, pressures, thermal, pad,
+    criteria, weld allowable, WRC 537), plus the worst ratio, problems and the project section. It has 12
+    falsifiers, all killed.
+  - `shoe-case-benchmarks-check.mjs` (private; SKIPPED in CI): 308 of the owner's benchmark cases, typed into the
+    case as the form holds them, give the workbook's 952 stresses and every verdict.
+  - `e2e/shoe-calculator.spec.js` (4 tests):
+    - the table equals the engine;
+    - a FAIL, the criteria and a named problem;
+    - arrangements, load cases, the pad switch, a reload and the project file;
+    - the keyboard, and a phone width with no sideways scroll.
+- **Next:** 3b, editing on the plan view (drag plates, type dimensions, add or remove plates, undo). Then 3c if
+  needed (the loads paste and allowable loads for shoes).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
