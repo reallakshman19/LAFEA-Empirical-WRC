@@ -453,6 +453,9 @@ Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
 - columns OD, wall, and optionally pad and plate sizes, in mm or inches;
 - each size gets its verdict and, on request, how much more load it takes.
 
+**Print report** and **Download report** give a calculation report with every number on the screen and its method
+label. Use Save as PDF in the print dialog for a PDF.
+
 ## Run
 
 ```powershell

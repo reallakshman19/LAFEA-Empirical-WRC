@@ -1319,6 +1319,14 @@ Checks: `shoe-supports-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-supp
 
 Checks: `shoe-sizes-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-sizes.spec.js`. Details: HANDOVER §3.3zv.
 
+**2026-12-16: decision 25, batch 6c, the pipe-shoe report.**
+- Print or download a report holding every number on the screen with its method label: the inputs, criteria, each
+  case's Kellogg, weld, section and WRC 537 results, the allowable loads, supports, sizes, methods and benchmark
+  status.
+- A browser test finds every number shown on the screen in the downloaded report.
+
+Checks: `shoe-report-check.mjs` (10 falsifiers, all killed) and `e2e/shoe-report.spec.js`. Details: HANDOVER §3.3zw.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
