@@ -444,6 +444,11 @@ Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
 
 **Allowable loads** shows, for each case, how many times its loads can be multiplied, and the largest W, WL and WC.
 
+**Many supports** checks a whole job with one shoe:
+- paste the loads of every support, by tag or node, e.g. a restraint report;
+- each support gets its verdict and its worst Kellogg, weld and section ratios;
+- Open shows any one in detail.
+
 ## Run
 
 ```powershell

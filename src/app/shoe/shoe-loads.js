@@ -14,12 +14,15 @@
  * A unit in brackets in a force header, e.g. "Fy (N)" or "W [kip]", is that column's unit; otherwise the force unit
  * chosen with the paste. Loads are stored in kN. Cells are split by tabs, else semicolons, else commas, else spaces.
  * Nothing is applied while there is a problem. Pure: no DOM.
+ *
+ * Batch 6a: with { supports: true }, a Support column (or Tag, Node, Restraint) names the support each row belongs to;
+ * a blank Support cell is the row above's support, as a restraint report prints a node once over its cases. A case
+ * name then repeats across supports but not within one.
  */
-import { CASE_KINDS } from './shoe-case.js';
+import { CASE_KINDS, MAX_CASES, MAX_SUPPORTS } from './shoe-case.js';
 
 export const PASTE_FORCE_UNITS = Object.freeze({ N: 0.001, kN: 1, lbf: 0.00444822161526, kip: 4.44822161526 });
 export const AXES = Object.freeze(['X', 'Y', 'Z']);
-const MAX_CASES = 50;
 
 const HEADERS = Object.freeze({
   case: 'case', 'load case': 'case', loadcase: 'case', name: 'case', 'case name': 'case',
@@ -27,6 +30,7 @@ const HEADERS = Object.freeze({
   w: 'W', wl: 'WL', wc: 'WC',
   fx: 'Fx', fy: 'Fy', fz: 'Fz',
   p: 'pressure', pressure: 'pressure',
+  support: 'support', tag: 'support', 'support tag': 'support', node: 'support', restraint: 'support', 'support no': 'support',
 });
 const FORCE_SPELLINGS = Object.freeze({ n: 'N', kn: 'kN', lb: 'lbf', lbf: 'lbf', lbs: 'lbf', kip: 'kip', kips: 'kip' });
 const KIND_SPELLINGS = Object.freeze({
@@ -59,7 +63,7 @@ export function kindOf(word) {
  * Reads the pasted text. Options: forceUnit for headers with no unit; vertical and pipeAxis (X, Y or Z) for global
  * loads. Returns { rows: [{ line, name, kind?, W, WL, WC, pressure? }] in kN and bar, axes: 'SHOE' | 'GLOBAL', problems }.
  */
-export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxis = 'X' } = {}) {
+export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxis = 'X', supports = false } = {}) {
   const lines = String(text ?? '').replace(/\r\n?/gu, '\n').split('\n');
   const first = lines.findIndex((l) => l.trim() !== '');
   if (first < 0) return { rows: [], problems: [], axes: null };
@@ -85,6 +89,8 @@ export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxi
   const unknown = columns.filter((c) => !c.key && c.word !== '');
   if (unknown.length) problems.push(`Line ${first + 1}: ${unknown.map((c) => `"${c.header}"`).join(', ')} ${unknown.length > 1 ? 'are not columns' : 'is not a column'} this app reads. The header row names Case, Type (optional), the loads W WL WC (or Fx Fy Fz) and P (optional).`);
   if (!keys.includes('case')) problems.push(`Line ${first + 1}: the header row has no Case column.`);
+  if (supports && !keys.includes('support')) problems.push(`Line ${first + 1}: the header row has no Support column: name the support (tag or node) each row belongs to.`);
+  if (!supports && keys.includes('support')) problems.push(`Line ${first + 1}: this table names supports. Paste it under "Many supports" to check each support; here it fills one shoe's load cases.`);
   const shoe = SHOE_KEYS.filter((k) => keys.includes(k));
   const global = GLOBAL_KEYS.filter((k) => keys.includes(k));
   let axes = null;
@@ -112,7 +118,8 @@ export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxi
     const values = {};
     columns.forEach((column, i) => {
       const cell = cells[i] ?? '';
-      if (column.key === 'case') row.name = cell;
+      if (column.key === 'support') row.support = cell || (rows.at(-1)?.support ?? '');
+      else if (column.key === 'case') row.name = cell;
       else if (column.key === 'kind') {
         if (cell !== '') {
           const kind = kindOf(cell);
@@ -131,9 +138,11 @@ export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxi
         else values[column.key] = v * column.factor;
       }
     });
+    const id = `${supports ? `${String(row.support).toLowerCase()}\u0000` : ''}${row.name.toLowerCase()}`;
+    if (supports && !row.support) problems.push(`Line ${line}: no support tag (a blank takes the row above's, so the first row needs one).`);
     if (!row.name) problems.push(`Line ${line}: no load case name.`);
-    else if (names.has(row.name.toLowerCase())) problems.push(`Line ${line}: the case "${row.name}" is also on line ${names.get(row.name.toLowerCase())}.`);
-    else names.set(row.name.toLowerCase(), line);
+    else if (names.has(id)) problems.push(`Line ${line}: the case "${row.name}"${supports ? ` of support "${row.support}"` : ''} is also on line ${names.get(id)}.`);
+    else names.set(id, line);
     if (!hasKind && row.name) {
       const tag = CAESAR_TAG.exec(row.name)?.[1];
       if (tag) row.kind = kindOf(tag);
@@ -147,7 +156,13 @@ export function parseShoeLoads(text, { forceUnit = 'kN', vertical = 'Y', pipeAxi
     }
     rows.push(row);
   });
-  if (rows.length > MAX_CASES) problems.push(`The table has ${rows.length} load cases; a shoe takes at most ${MAX_CASES}.`);
+  if (!supports && rows.length > MAX_CASES) problems.push(`The table has ${rows.length} load cases; a shoe takes at most ${MAX_CASES}.`);
+  if (supports) {
+    const count = new Map();
+    for (const r of rows) count.set(r.support, (count.get(r.support) ?? 0) + 1);
+    if (count.size > MAX_SUPPORTS) problems.push(`The table has ${count.size} supports; one paste takes at most ${MAX_SUPPORTS}.`);
+    for (const [tag, n] of count) if (n > MAX_CASES) problems.push(`Support "${tag}" has ${n} load cases; a shoe takes at most ${MAX_CASES}.`);
+  }
   return { rows, problems, axes };
 }
 

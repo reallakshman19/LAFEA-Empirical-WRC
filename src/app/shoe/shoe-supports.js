@@ -1,0 +1,63 @@
+/**
+ * Decision 25, batch 6a: many supports at once. A job has dozens of supports with the same shoe; each has its own
+ * loads. The supports are pasted as one table (shoe-loads.js with { supports: true }) and each is checked with this
+ * shoe, exactly as the calculator checks its own load cases (SHOE-B6-AC1: the same as running them one by one).
+ *
+ * A row's kind and pressure come from the table; where the table has none, from the shoe's own load case of the same
+ * name (so the kinds are set once, in the load cases), else Sustained and the design pressure.
+ * WRC 537 is left out here, as it is from the verdict (a second opinion, shown for one case at a time). Pure: no DOM.
+ */
+import { checkLoadCase, normalizeLoadCase, normalizeShoeCase, prepareShoeCase, shoeCaseProblems } from './shoe-case.js';
+
+/** The supports a parsed table holds, in the order they first appear: [{ tag, cases }]. */
+export function supportsFromPaste(parsed, shoeCases = []) {
+  if (parsed.problems.length) return { supports: null, problems: parsed.problems };
+  if (!parsed.rows.length) return { supports: null, problems: ['Paste a table with a header row and at least one row of loads.'] };
+  const own = new Map(shoeCases.map((c) => [String(c.name).trim().toLowerCase(), c]));
+  const byTag = new Map();
+  for (const row of parsed.rows) {
+    const same = own.get(row.name.trim().toLowerCase());
+    if (!byTag.has(row.support)) byTag.set(row.support, []);
+    byTag.get(row.support).push(normalizeLoadCase({
+      name: row.name,
+      kind: row.kind ?? same?.kind ?? 'SUSTAINED',
+      W: row.W, WL: row.WL, WC: row.WC,
+      pressure: row.pressure ?? same?.pressure ?? '',
+    }));
+  }
+  return { supports: [...byTag].map(([tag, cases]) => ({ tag, cases })), problems: [] };
+}
+
+const worstOf = (items) => items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+
+/**
+ * Every support of a shoe case through Kellogg, the weld and the shoe section.
+ * Returns { supports: [{ tag, ok, problems?, pass, worst: { ratio, where, check, caseName }, byCheck: { Kellogg, Weld,
+ * 'Shoe section' } (worst ratio of each), cases }], count, passing, failing, blocked, worst }.
+ */
+export function runSupports(raw) {
+  const c = normalizeShoeCase(raw);
+  let prepared = null;
+  const supports = c.supports.map((s) => {
+    const problems = shoeCaseProblems({ ...c, cases: s.cases });
+    if (problems.length) return { tag: s.tag, ok: false, problems, pass: false, cases: s.cases.length };
+    prepared ??= prepareShoeCase(c);
+    const checked = s.cases.map((lc) => checkLoadCase(prepared, lc, { wrc: false }));
+    const all = checked.flatMap((x) => x.items.map((i) => ({ ...i, caseName: x.name })));
+    const byCheck = {};
+    for (const check of ['Kellogg', 'Weld', 'Shoe section']) {
+      const of = all.filter((i) => i.check === check);
+      byCheck[check] = of.length ? worstOf(of).ratio : null;
+    }
+    return { tag: s.tag, ok: true, pass: checked.every((x) => x.pass), worst: worstOf(all), byCheck, cases: s.cases.length };
+  });
+  const ran = supports.filter((s) => s.ok);
+  return {
+    supports,
+    count: supports.length,
+    passing: ran.filter((s) => s.pass).length,
+    failing: ran.filter((s) => !s.pass).length,
+    blocked: supports.length - ran.length,
+    worst: ran.length ? ran.reduce((a, b) => (b.worst.ratio > a.worst.ratio ? b : a)) : null,
+  };
+}

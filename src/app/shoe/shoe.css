@@ -37,3 +37,8 @@
 .shoe .shoe__platetable td, .shoe .shoe__casetable td { padding: 3px 4px; }
 .shoe .shoe__platetable input, .shoe .shoe__casetable input { width: 70px; min-width: 70px; padding: 4px 6px; box-sizing: border-box; }
 .shoe .shoe__casetable input[type="text"] { width: 110px; min-width: 110px; }
+
+/* Batch 6a: the supports' verdict line, shown at every width. */
+.shoe__verdict { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--wrc-line); border-left: 4px solid var(--wrc-line); border-radius: var(--ui-radius-lg); font-variant-numeric: tabular-nums; }
+.shoe__verdict--ok { border-left-color: var(--wrc-ok); }
+.shoe__verdict--bad { border-left-color: var(--wrc-bad); }
