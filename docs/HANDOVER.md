@@ -1352,6 +1352,31 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     has 11 falsifiers, all killed.
   - `e2e/shoe-supports.spec.js` (2 tests). All 13 shoe browser tests pass.
 
+### 3.3zv Decision 25, pipe shoes: batch 6b, one shoe over a list of pipe sizes
+
+- **What it does:** an "Every pipe size" section in the shoe's results. Paste a size table, and each size is the
+  shoe on screen with that row's dimensions put in (`caseForSize`; a blank keeps the shoe's own). Each size is
+  checked with the shoe's load cases: Kellogg, the weld and the section, not WRC 537.
+- **Columns** (`parseShoeSizes`):
+  - required: Size, OD;
+  - optional: Wall, Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg;
+  - lengths are in mm, or "(in)" in a header;
+  - at most 100 sizes.
+- **Own plates:** a shoe of its own plates keeps them. L1, L2 and Plate thickness then do nothing, and the page says
+  so.
+- **Each size equals the shoe with that size typed in by hand** (SHOE-B6-AC1). A size with a bad dimension is not
+  checked and says why, while the rest still are.
+- **"How much more load each size takes"** (`sizeFactor`, on request): the smallest factor of the size's load cases,
+  from shoe-limits.js. It is 0 when the pressure alone fails. It is slower (about 15 ms a load case per size), so it
+  is a checkbox.
+- **Open** puts a size's dimensions into the shoe, as one undo step. The sizes are kept in the case and the project
+  file (`sizes`, empty for an older file).
+- **Shared code:** `shoeVerdict` and `tally` now live in shoe-supports.js, so supports and sizes give their verdicts
+  through one function. Two 6a falsifiers were pointed at it.
+- **Checks:**
+  - `shoe-sizes-check.mjs`: 11 falsifiers, all killed, including a size where the weld governs.
+  - `e2e/shoe-sizes.spec.js`: 2 tests. All 15 shoe browser tests pass.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

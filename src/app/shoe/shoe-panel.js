@@ -16,6 +16,9 @@
  *
  * Batch 6a: many supports at once (shoe-supports.js): paste the loads of every support, get each one's verdict with
  * this shoe, and open any support's loads as the load cases to see its detail.
+ *
+ * Batch 6b: every pipe size (shoe-sizes.js): paste a size table, get each size's verdict with this shoe and its load
+ * cases (and, on request, how much more load each size takes), and open any size to see its detail.
  */
 import './shoe.css';
 import {
@@ -25,6 +28,7 @@ import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlat
 import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
 import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
+import { SIZE_FIELDS, caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor } from './shoe-sizes.js';
 import { plateRectangles } from './shoe-weld.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
@@ -216,6 +220,18 @@ export function mountShoeCalculator(host) {
           <div data-role="shoe-supports-status" aria-live="polite"></div>
           <div data-slot="supports"></div>
         </details>
+        <details class="wrc__limits" data-role="shoe-sizes">
+          <summary>Every pipe size: one shoe over a list of sizes</summary>
+          <p class="wrc__help" id="shoe-help-sizes">Each size is this shoe with the row's dimensions put in (a blank cell keeps the shoe's own), checked with the load cases above: Kellogg, the weld and the shoe section. A header row, then one row per size: Size, OD, Wall, and optionally Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg. Lengths in mm, or "(in)" in a header.</p>
+          <textarea class="wrc__paste-text" data-zpaste="text" rows="6" spellcheck="false" aria-label="Size table to paste" aria-describedby="shoe-help-sizes" placeholder="Size&#9;OD&#9;Wall&#9;Pad thickness"></textarea>
+          <div class="shoe__actions">
+            <button type="button" data-act="sizesPaste">Check these sizes</button>
+            <button type="button" data-act="sizesClear">Clear the sizes</button>
+            <label><input type="checkbox" data-zpaste="factor"> How much more load each size takes</label>
+          </div>
+          <div data-role="shoe-sizes-status" aria-live="polite"></div>
+          <div data-slot="sizes"></div>
+        </details>
         <div data-slot="detail"></div>
       </section>
     </div>`;
@@ -307,6 +323,53 @@ export function mountShoeCalculator(host) {
     result = runShoeCase(state);
     renderResults();
     renderSupports();
+    renderSizes();
+  }
+
+  /** The sizes' verdicts, worked out only while their section is open. */
+  function renderSizes() {
+    const box = $('[data-role="shoe-sizes"]');
+    const slot = $('[data-slot="sizes"]');
+    if (!box.open) { slot.innerHTML = ''; return; }
+    if (!state.sizes.length) { slot.innerHTML = '<p class="wrc__help" data-role="shoe-sizes-none">No sizes yet: paste a table above.</p>'; return; }
+    const r = runSizes(state);
+    const withFactor = $('[data-zpaste="factor"]').checked;
+    const ratio = (x) => (x === null ? '' : verdict(x));
+    const factorCell = (s) => {
+      const f = sizeFactor(state, s.size);
+      const text = f.factor === null ? 'no loads' : (f.factor === Infinity ? 'no limit' : `<span class="${f.factor >= 1 ? 'wrc__ok' : 'wrc__bad'}">× ${fmt(f.factor, 3)}</span> <small>${esc(f.caseName)}</small>`);
+      return `<td data-factor="${f.factor ?? ''}">${text}</td>`;
+    };
+    const ignored = [...new Set(state.sizes.flatMap((s) => ignoredForSize(state.shoe, s)))];
+    const w = r.worst;
+    slot.innerHTML = `<div class="shoe__verdict shoe__verdict--${r.failing || r.blocked ? 'bad' : 'ok'}" data-role="shoe-sizes-summary" data-count="${r.count}" data-passing="${r.passing}" data-failing="${r.failing}" data-blocked="${r.blocked}">
+        <span><strong>${r.count} size${r.count === 1 ? '' : 's'}</strong>: ${r.passing} pass, ${r.failing} fail${r.blocked ? `, ${r.blocked} not checked` : ''}.${w ? ` Worst: "${esc(w.label)}", ${fmt(w.worst.ratio, 2)} of the allowable, ${esc(w.worst.where)}, case "${esc(w.worst.caseName)}".` : ''}</span></div>
+      ${ignored.length ? `<p class="wrc__help" data-role="shoe-sizes-ignored">The shoe is its own plates, so the table's ${esc(ignored.join(', '))} do nothing: the plates keep their sizes.</p>` : ''}
+      <table class="wrc__table" data-role="shoe-sizes-table"><thead><tr><th>Size</th><th>OD, mm</th><th>Wall, mm</th><th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th>${withFactor ? '<th>Load factor</th>' : ''}<th></th></tr></thead><tbody>
+      ${r.sizes.map((x, i) => {
+    const sized = caseForSize(state, x.size);
+    const dims = `<td>${fmt(Number(sized.pipe.outsideDiameter), 2)}</td><td>${fmt(Number(sized.pipe.wall), 2)}</td>`;
+    const open = `<td><button type="button" data-act="openSize" data-index="${i}" aria-label="Put size ${esc(x.label)} into the shoe">Open</button></td>`;
+    if (!x.ok) return `<tr data-size="${i}" data-pass="blocked"><td>${esc(x.label)}</td>${dims}<td colspan="${withFactor ? 5 : 4}" class="wrc__bad">Not checked: ${esc(x.problems[0])}</td>${open}</tr>`;
+    return `<tr data-size="${i}" data-pass="${x.pass}" data-ratio="${x.worst.ratio}"><td>${esc(x.label)}</td>${dims}
+        <td>${ratio(x.byCheck.Kellogg)}</td><td>${ratio(x.byCheck.Weld)}</td><td>${ratio(x.byCheck['Shoe section'])}</td>
+        <td>${esc(x.worst.where)}, "${esc(x.worst.caseName)}"</td>${withFactor ? factorCell(x) : ''}${open}</tr>`;
+  }).join('')}
+      </tbody><caption>Ratios are stress over allowable: over 1 fails. Load factor: how many times the load cases can be multiplied at that size before one fails. Open puts a size's dimensions into the shoe (Undo takes it back).</caption></table>`;
+  }
+
+  /** Read the size table and, when it reads cleanly, make it the sizes (one undo step). */
+  function pasteSizes() {
+    const status = $('[data-role="shoe-sizes-status"]');
+    const read = parseShoeSizes($('[data-zpaste="text"]').value);
+    if (read.problems.length) {
+      status.innerHTML = `<p class="wrc__bad">Nothing was changed:</p><ul class="shoe__problems" data-role="shoe-sizes-problems">${read.problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      return;
+    }
+    remember();
+    state.sizes = read.sizes;
+    update();
+    status.innerHTML = `<p class="wrc__ok" data-role="shoe-sizes-done">${read.sizes.length} size${read.sizes.length === 1 ? '' : 's'} read. Undo takes it back.</p>`;
   }
 
   /** The supports' verdicts, worked out only while their section is open. */
@@ -506,6 +569,8 @@ export function mountShoeCalculator(host) {
   $('[data-role="shoe-limits"]').addEventListener('toggle', renderLimits);
   $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
   $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);
+  $('[data-role="shoe-sizes"]').addEventListener('toggle', renderSizes);
+  $('[data-zpaste="factor"]').addEventListener('change', renderSizes);
 
   // Selects and checkboxes fire "input" too; the arrangement starter acts on "change".
   host.addEventListener('change', (event) => {
@@ -526,6 +591,19 @@ export function mountShoeCalculator(host) {
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
     if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
     if (act === 'supportsPaste') { pasteSupports(); return; }
+    if (act === 'sizesPaste') { pasteSizes(); return; }
+    if (act === 'sizesClear') { remember(); state.sizes = []; update(); $('[data-role="shoe-sizes-status"]').innerHTML = ''; return; }
+    if (act === 'openSize') {
+      const size = state.sizes[Number(el.dataset.index)];
+      if (!size) return;
+      remember();
+      state = caseForSize(state, size);
+      fillForm(); update();
+      const set = Object.entries(SIZE_FIELDS).filter(([k]) => size[k] !== '').map(([, [, label]]) => label);
+      $('[data-role="shoe-sizes-status"]').innerHTML = `<p class="wrc__ok" data-role="shoe-sizes-opened">Size "${esc(size.label)}": ${esc(set.join(', '))} ${set.length === 1 ? 'is' : 'are'} now the shoe's, with the results above. Undo takes it back.</p>`;
+      $('#shoe-results-heading').focus();
+      return;
+    }
     if (act === 'supportsClear') { remember(); state.supports = []; update(); $('[data-role="shoe-supports-status"]').innerHTML = ''; return; }
     if (act === 'openSupport') {
       const s = state.supports[Number(el.dataset.index)];
