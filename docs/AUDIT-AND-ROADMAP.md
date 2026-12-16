@@ -1255,6 +1255,14 @@ check's worst ratio is convex in a factor on the loads; shown values are rounded
 Checks: `wrc-allowable-loads-check.mjs` with 13 falsifiers (all killed), and `e2e/wrc-allowable-loads.spec.js`
 (3 tests). Details: HANDOVER §3.3zn.
 
+**2026-12-16: decision 25 (pipe shoes) and its batch 1, foundations.** The owner wants pipe shoes checked as their
+shoe workbook does (Kellogg line loads for the pipe, the weld group for strength), on a shoe built and edited in the
+canvas and the 3D modeller; WRC 537 refused 7 of 8 standard shoes tried. The workbook is company copyright, so it
+stays out of the repo: git ignores spreadsheets in validation/, Excel recalculates it into a private benchmark file
+outside the repo (580 local-stress and 104 weld cases), and checks that need it are SKIPPED where it is absent (exit
+code 78 in the check runner). A confidentiality check holds the workbook's identifying words only as hashes. Plan:
+PIPE-SHOE-PLAN.md. Details: HANDOVER §3.3zo.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

@@ -1107,6 +1107,37 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     - global-axes cases get global-axes limits.
 - **Next:** the pipe-shoe batches of decision 25 (`docs/PIPE-SHOE-PLAN.md`), then settle the modeller PRs.
 
+### 3.3zo Decision 25, pipe shoes: batch 1, foundations
+
+- **Why:** the owner wants pipe shoes checked as their shoe workbook does: Kellogg line loads for the local stress
+  in the pipe, and the weld group and shoe section for strength. The checks run on a shoe built and edited in the
+  canvas and the 3D modeller. The plan, in batches with pass criteria, is `docs/PIPE-SHOE-PLAN.md`.
+- **The workbook is private:** it is company copyright and holds the names of the engineers who made it.
+  - Never commit it, its tables, text or numbers, and never name the company.
+  - `.gitignore` covers `validation/*.xlsx`, `*.xlsm` and `*.xls`.
+- **Private benchmarks:**
+  - A script kept outside the repo (`D:\CodeE\_cache\shoe-oracle\extract-oracle.ps1`) has Excel open a read-only copy,
+    with links off and nothing saved. It sets each case's inputs and recalculates, then writes every cell to
+    `oracle.json` next to it.
+  - It covers 580 local-stress cases (every template size × CS/SS × pad yes/no × five load cases) and 104 weld cases.
+  - `scripts/lib/private-benchmarks.mjs` finds the oracle (`SHOE_ORACLE`, else that path) and validates it.
+    `requireShoeOracle()` exits 78 where it is absent, and `run-all-checks.mjs` reports exit 78 as SKIPPED with the
+    reason, never as a pass.
+- **Checks:**
+  - `shoe-confidentiality-check.mjs`:
+    - spreadsheets in validation/ are ignored and none is tracked;
+    - no tracked text file holds the workbook's identifying words, which are held only as SHA-256 hashes of words
+      and word pairs;
+    - the scan finds a planted canary.
+
+    It has 3 falsifiers.
+  - `shoe-private-benchmarks-harness-check.mjs`: a missing oracle is SKIPPED, and the validator names each fault in a
+    made-up oracle. It has 6 falsifiers.
+  - `shoe-private-benchmarks-check.mjs`: on the owner's machine, the oracle is complete and every case was
+    recalculated with its own inputs. It prints counts only.
+- **Next:** B2, the shoe definition and the Kellogg and weld engines, proven by hand calculations and by every
+  private benchmark.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

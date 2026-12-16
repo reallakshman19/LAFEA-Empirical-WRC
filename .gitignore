@@ -15,3 +15,8 @@ artifacts/
 docs/emp1/*.pdf
 # owner-supplied program reports (CAESAR II, PV Elite): only the extracted numbers are committed
 validation/**/*.pdf
+
+# Decision 25: the owner's private workbooks (company copyright) never enter the repo.
+validation/*.xlsx
+validation/*.xlsm
+validation/*.xls

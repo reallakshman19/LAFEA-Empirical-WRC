@@ -8,6 +8,8 @@
  * a HELPER (a script another check runs with arguments). Pass --include-known to run them anyway.
  * Checks that need a tool that is not installed (python3) are reported as SKIPPED with the reason;
  * CI (ubuntu-latest) has it, so they run there.
+ * A check that exits with code 78 (SKIP_EXIT_CODE, from scripts/lib/private-benchmarks.mjs) is reported as SKIPPED
+ * with the last line it printed as the reason: its private benchmarks are not on this machine (decision 25).
  *
  * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known]
  * Writes reports/checks-summary.json. Exit code 1 if any non-known check fails.
@@ -76,6 +78,12 @@ for (const name of scripts) {
   const run = spawnSync(process.execPath, [path.join('scripts', name), ...(SCRIPT_ARGS[name] ?? [])], {
     encoding: 'utf8', timeout: Math.max(timeout, SCRIPT_TIMEOUT[name] ?? 0), maxBuffer: 1 << 26,
   });
+  if (run.status === 78 && !run.error) {
+    const reason = String(run.stdout ?? '').trim().split('\n').at(-1) || 'private benchmarks not here';
+    results.push({ name, status: 'SKIPPED', reason });
+    process.stdout.write(`SKIPPED ${name} (${reason})\n`);
+    continue;
+  }
   const status = run.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : run.status === 0 ? 'PASS' : 'FAIL';
   const errorLines = `${run.stderr ?? ''}\n${run.stdout ?? ''}`.split('\n')
     .filter((line) => /Error|ENOENT|assert|expected|missing|FAIL/iu.test(line)).slice(0, 3).join(' | ');
