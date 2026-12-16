@@ -1,7 +1,8 @@
 # Pipe shoe: local stress and weld check (decision 25), the plan in batches
 
-Status (2026-12-16): the owner approved the plan and its order. B0 is done (L1 #70 and L2 #71 merged). B1 is built
-(HANDOVER §3.3zo). B2 waits for the owner's yes. This file is the plan; each batch's handover note goes in
+Status (2026-12-16): the owner approved the plan and its order. B0 is done (L1 #70 and L2 #71 merged). B1 is merged
+(#72, HANDOVER §3.3zo). B2a is built (HANDOVER §3.3zp); B2b is next. The owner said "proceed" to B2 with my picks
+(an editable criteria set; the "matches the owner's workbook" label until the Kellogg pages arrive). This file is the plan; each batch's handover note goes in
 `docs/HANDOVER.md` when it is built.
 
 ## 1. What the owner asked
