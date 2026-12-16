@@ -3,7 +3,9 @@
  *
  * Decision 13 (2026-11-30): the file has two separate sections, and each tab reads and writes only its own:
  *  - `wrc`:   exactly a vessel file's content ({ schema: VESSEL_SCHEMA, vessel }), the empirical side;
- *  - `lafea`: the LAFEA plate form's inputs ({ schema: PLATE_SECTION_SCHEMA, plate }), or null if not used.
+ *  - `lafea`: the LAFEA plate form's inputs ({ schema: PLATE_SECTION_SCHEMA, plate }), or null if not used;
+ *  - `shoe`:  the pipe-shoe case (decision 25; { schema: SHOE_CASE_SCHEMA, … }, shoe-case.js), or absent in a project
+ *             saved before it, which then leaves the pipe-shoe calculator alone.
  * Neither engine reads the other's section, so decision 8 (the vessel file is empirical only) still holds.
  * Inputs only: results are recomputed on opening, and FE results are never saved.
  *
@@ -11,6 +13,7 @@
  * Pure: no DOM, and no import of the plate model or the FE core, so it stays in the first load.
  */
 import { CASE_SCHEMA, VESSEL_SCHEMA, vesselFile, vesselFromFile } from '../wrc/vessel-model.js';
+import { shoeCaseFile, shoeCaseFromFile } from '../shoe/shoe-case.js';
 
 export const PROJECT_SCHEMA = 'lafea-emp-app/project/v1';
 export const PLATE_SECTION_SCHEMA = 'lafea-emp-app/lafea-plate/v1';
@@ -27,7 +30,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** A project from the current inputs. `vessel`: the WRC panel's vessel; `plate`: the plate inputs or null. */
-export function buildProject({ vessel, plate = null, savedAt = new Date(), appVersion = '' }) {
+export function buildProject({ vessel, plate = null, shoe = null, savedAt = new Date(), appVersion = '' }) {
   if (!isPlainObject(vessel)) throw new TypeError('A project needs the vessel.');
   return {
     schema: PROJECT_SCHEMA,
@@ -35,6 +38,7 @@ export function buildProject({ vessel, plate = null, savedAt = new Date(), appVe
     appVersion: String(appVersion ?? ''),
     wrc: vesselFile(vessel),
     lafea: plate ? { schema: PLATE_SECTION_SCHEMA, plate: cleanPlate(plate) } : null,
+    ...(shoe ? { shoe: shoeCaseFile(shoe) } : {}),
   };
 }
 
@@ -48,7 +52,7 @@ export function readProject(parsed) {
   if (!isPlainObject(parsed)) throw new Error('The file is not a project, vessel or WRC case file.');
   const schema = String(parsed.schema ?? '');
   if (schema === VESSEL_SCHEMA || schema === CASE_SCHEMA) {
-    return { kind: 'VESSEL', vessel: vesselFromFile(parsed), plate: null, hasPlateSection: false, savedAt: null, appVersion: null };
+    return { kind: 'VESSEL', vessel: vesselFromFile(parsed), plate: null, hasPlateSection: false, shoe: null, savedAt: null, appVersion: null };
   }
   if (schema.startsWith(PROJECT_FAMILY) && schema !== PROJECT_SCHEMA) {
     throw new Error(`This project was saved by a newer version of the app (${schema}). Update the app to open it.`);
@@ -68,11 +72,20 @@ export function readProject(parsed) {
     }
     plate = cleanPlate(parsed.lafea.plate);
   }
+  let shoe = null;
+  if (parsed.shoe !== null && parsed.shoe !== undefined) {
+    try {
+      shoe = shoeCaseFromFile(parsed.shoe);
+    } catch (error) {
+      throw new Error(`The project's pipe-shoe section cannot be read: ${error.message}`);
+    }
+  }
   return {
     kind: 'PROJECT',
     vessel,
     plate,
     hasPlateSection: true,
+    shoe,
     savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : null,
     appVersion: typeof parsed.appVersion === 'string' ? parsed.appVersion : null,
   };

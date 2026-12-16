@@ -1278,6 +1278,15 @@ values equal it to 1e-9; its double-gusset section leaves out a parallel-axis te
 of L1 (the owner's answer). Checks: `shoe-engines-check.mjs` (13 falsifiers, all killed) and
 `shoe-engines-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zq.
 
+**2026-12-16: decision 25, batch 3a, the pipe-shoe calculator.** A "Pipe shoe" sub-tab on the Empirical tab:
+- the pipe, pad, allowables, arrangement A–K and load cases go in;
+- every case is checked by Kellogg, the weld and section, and WRC 537 as a second opinion;
+- a criteria set (a·Sc + b·Sh per kind) ships labelled "Example, set your own" and is remembered as the owner's own;
+- the case is saved in the project file.
+
+Checks: `shoe-case-check.mjs` (12 falsifiers, all killed), `shoe-case-benchmarks-check.mjs` (private: 308 benchmark
+cases give the workbook's numbers) and `e2e/shoe-calculator.spec.js`. Details: HANDOVER §3.3zr.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
