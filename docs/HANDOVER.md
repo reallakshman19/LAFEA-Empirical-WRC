@@ -1138,6 +1138,82 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Next:** B2, the shoe definition and the Kellogg and weld engines, proven by hand calculations and by every
   private benchmark.
 
+### 3.3zp Decision 25, pipe shoes: batch 2a, the shoe and its weld outline
+
+- **Files:**
+  - `src/app/shoe/weld-outline.js`:
+    - `outlineProperties`: the length, centroid, I_L, I_C, c_L and c_C of straight weld lines, exactly;
+    - `lineLoads`: f = M·c/I and W/length, refusing a moment across a lone line.
+  - `src/app/shoe/shoe-model.js`:
+    - plates (webs along the pipe, gussets around it), each placed by its centre, with its weld as one line or
+      both faces;
+    - `shoePreset` builds the eleven arrangements A–K from one consistent geometry each;
+    - `plateProblems`.
+- **Checks:**
+  - `shoe-outline-check.mjs`:
+    - one line;
+    - the rectangle's section modulus b²/3 + b·d (the published weld-line value the workbook uses at the pad edge);
+    - a sloping segment against numerical integration;
+    - moving and turning;
+    - all 11 arrangements against hand formulas;
+    - line loads and refusals.
+
+    It has 10 falsifiers, all killed.
+  - `shoe-outline-benchmarks-check.mjs` (private; SKIPPED in CI) runs 102 cases: the real sizes and every type forced
+    on four sizes.
+    - B, C, D, E, G, H and I equal the owner's workbook to 1e-9.
+    - A, F, J and K differ, each by one exact formula that the check proves:
+      - **A:** the workbook counts one line, and I_C = L1·L2²/8.
+      - **F:** the workbook's I belong to three webs L2 long, while its c and length belong to three webs L1 long.
+      - **J:** I_C = L2³/12 + 5·L2²/8, which is dimensionally a length short.
+      - **K:** the centroid divides by L1 + 2·L2.
+- **For the owner:** type F is the workbook's type for 30" and up. With either consistent geometry, the sustained
+  longitudinal stress at the shoe is up to about 60 % higher than the workbook's on the standard sizes, but it still
+  passes. Which geometry is right is the owner's call, from the shoe drawing.
+- **Next:** batch 2b (§3.3zq).
+
+### 3.3zq Decision 25, pipe shoes: batch 2b, the Kellogg, weld and WRC 537 engines
+
+- **Files:**
+  - `src/app/shoe/shoe-kellogg.js`, the local stress at the shoe and at the pad's edge by Kellogg's line-load method,
+    as the owner's workbook applies it:
+    - SL = 1.17(fL + 1.5fA)√R/t^1.5 + PR/2t;
+    - SC = 1.17(√(fL² + (k·fC)²) + 1.5fA)√R/t^1.5 + PR/t, with k = 1 in a thermal case;
+    - at the shoe t is the pipe plus the pad, each less its mill tolerance (and the pipe less corrosion); at the pad
+      edge t is the pipe alone, on the pad's rectangle of lines;
+    - the allowable comes in already chosen for the load case (the criteria set is batch 3).
+  - `src/app/shoe/shoe-weld.js`, the weld and the shoe's own section, for any arrangement of plates (cut into cells on
+    the grid of plate edges, so overlaps count once):
+    - the weld runs round the footprint: Z = (h/√2)·I/c and A = (h/√2)·perimeter;
+    - the section uses the footprint's area: A and Z = I/c;
+    - SL + SA and SC + SA are each checked against the allowable;
+    - the largest horizontal loads fill the allowable.
+  - `src/app/shoe/shoe-wrc.js`, the shoe through the WRC 537 calculator as a second opinion:
+    - the footprint's bounding box goes in as a rectangular attachment, and the pad as the pad;
+    - the loads map as P = +W, Vl = WL, Vc = WC, Ml = WL·height and Mc = WC·height;
+    - where WRC 537 refuses (a 10" shoe with a pad: γ 7.8), its own reasons are passed on.
+- **Checks:**
+  - `shoe-engines-check.mjs`:
+    - every formula by hand on made-up numbers;
+    - the thermal case, the 1.75 branch, no pad, mill tolerance in % and in mm, and refusals;
+    - the stresses scale with the loads when there is no pressure;
+    - the weld and the section by the published formulas, with the parallel-axis term;
+    - the WRC 537 input, a refusal and a run.
+
+    It has 13 falsifiers, all killed.
+  - `shoe-engines-benchmarks-check.mjs` (private; SKIPPED in CI):
+    - 1,916 Kellogg stresses and every PASS/FAIL equal the owner's workbook to 1e-9;
+    - 308 cases also equal it with the engine's own outline;
+    - 1,392 weld-sheet values equal it.
+    - The workbook's double-gusset (type B) section leaves out its gussets' parallel-axis term. The check proves that
+      is the only difference, in 92 cases. The workbook's section is then the weaker one, so it is conservative.
+- **Owner decision, 2026-12-16 ("Yes, webs of L1"):** type F is three webs of the web length L1 along the pipe, spaced
+  across the gusset length L2, with one gusset across. That is the app's preset.
+- **Gate fix:** `run-all-checks.mjs` ran only scripts named lafea, emp1 or wrc, so no `shoe-*` check had run in
+  `check:all` (batch 1's included). It now takes `shoe` too (and `wrc-benchmark-page-check.mjs` with it). All 11 shoe
+  checks pass locally; the private ones are SKIPPED in CI.
+- **Next:** batch 3, the shoe in the calculator (templates, criteria set, results).
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

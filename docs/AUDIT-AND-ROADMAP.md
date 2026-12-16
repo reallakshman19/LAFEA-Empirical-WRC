@@ -1263,6 +1263,21 @@ outside the repo (580 local-stress and 104 weld cases), and checks that need it 
 code 78 in the check runner). A confidentiality check holds the workbook's identifying words only as hashes. Plan:
 PIPE-SHOE-PLAN.md. Details: HANDOVER §3.3zo.
 
+**2026-12-16: decision 25, batch 2a, the shoe and its weld outline.** A shoe is a list of plates; its weld outline's
+line properties are worked out exactly for any arrangement, and the eleven arrangements A–K of the owner's workbook
+are presets built from one consistent geometry each. Against the workbook (private, 102 cases): seven types equal it
+to 1e-9; for A, F, J and K the workbook's own formulas do not follow from one geometry, and the check proves each
+difference exactly. Type F (30" and up) matters on real sizes: its sustained longitudinal stress reads up to about 60 %
+low but still passes. Checks: `shoe-outline-check.mjs` (10 falsifiers, all killed) and
+`shoe-outline-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zp.
+
+**2026-12-16: decision 25, batch 2b, the Kellogg, weld and WRC 537 engines.** Local stress at the shoe and the pad's
+edge (Kellogg line loads), the weld and the shoe's own section for any arrangement of plates, and the shoe through
+WRC 537 as a second opinion. Against the owner's workbook (private): 1,916 stresses, every verdict and 1,392 weld-sheet
+values equal it to 1e-9; its double-gusset section leaves out a parallel-axis term (conservative). Type F is three webs
+of L1 (the owner's answer). Checks: `shoe-engines-check.mjs` (13 falsifiers, all killed) and
+`shoe-engines-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zq.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
