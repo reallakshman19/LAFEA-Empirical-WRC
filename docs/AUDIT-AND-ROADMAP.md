@@ -1287,6 +1287,13 @@ of L1 (the owner's answer). Checks: `shoe-engines-check.mjs` (13 falsifiers, all
 Checks: `shoe-case-check.mjs` (12 falsifiers, all killed), `shoe-case-benchmarks-check.mjs` (private: 308 benchmark
 cases give the workbook's numbers) and `e2e/shoe-calculator.spec.js`. Details: HANDOVER §3.3zr.
 
+**2026-12-16: decision 25, batch 3b, editing the shoe on the plan view.**
+- Plates are dragged on a 5 mm grid, moved with the arrow keys, added, removed and typed in a plate table.
+- Undo and redo step through one edit at a time.
+- Its own plates give exactly the arrangement's results.
+
+Checks: `shoe-edit-check.mjs` (13 falsifiers, all killed) and `e2e/shoe-plan-edit.spec.js`. Details: HANDOVER §3.3zs.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

@@ -1257,6 +1257,40 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Next:** 3b, editing on the plan view (drag plates, type dimensions, add or remove plates, undo). Then 3c if
   needed (the loads paste and allowable loads for shoes).
 
+### 3.3zs Decision 25, pipe shoes: batch 3b, editing the shoe on the plan view
+
+- **The case:** it can hold the shoe's own plates (`shoe.plates`; null while it is an arrangement).
+  - Its own plates need no arrangement dimensions.
+  - Choosing an arrangement or a starting shoe goes back to one.
+  - A saved project keeps the plates.
+- **Editing** (`shoe-edit.js`, pure: move with snap, add, remove, update, `createHistory`; wired in `shoe-panel.js`):
+  - drag a plate on the plan: it snaps to 5 mm, or moves freely with Alt held;
+  - the arrow keys move the focused plate (Shift: 1 mm), Delete takes it away, and Enter or a double-click types
+    its size;
+  - a plate table where every value is typed (kind, x, y, length, thickness, one line or both faces);
+  - add a web or a gusset.
+
+  Editing any plate turns the arrangement into the shoe's own plates.
+- **Undo and Redo** (buttons, Ctrl+Z, Ctrl+Y) cover every input of the shoe panel:
+  - one step per edit: one drag, a run of arrow presses on one plate, or the typing in one field;
+  - redrawing the plan does not end a step;
+  - the focus comes back to the same control after an undo.
+- **Checks:**
+  - `shoe-edit-check.mjs`:
+    - own plates give exactly the arrangement's results (5 types, saved in the project);
+    - moves snap and equal the engines by hand;
+    - ids stay unique;
+    - plate problems are named;
+    - undo is one step per edit, with redo.
+
+    It has 13 falsifiers, all killed.
+  - `e2e/shoe-plan-edit.spec.js` (4 tests):
+    - a real mouse drag, then one undo and redo;
+    - the keyboard, with Ctrl+Z per edit;
+    - add, type, double-click and remove a plate, and go back to an arrangement;
+    - a reload, the project file, and a phone width.
+- **Next:** 3c if needed (the loads paste and allowable loads for shoes); then batch 4.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

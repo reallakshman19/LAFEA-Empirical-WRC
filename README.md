@@ -430,6 +430,13 @@ the shoe and at the pad's edge), the weld and the shoe's own section, and by WRC
 applies. The allowable of each kind of case is a·Sc + b·Sh. The shipped multipliers are an example; set your own and
 choose "Remember as my criteria". The case is saved in the project file.
 
+To check a shoe that is not one of the arrangements, edit its plates on the plan:
+- drag a plate (it snaps to 5 mm), or use the arrow keys;
+- type any value in the plate table;
+- add or remove webs and gussets.
+
+Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
+
 ## Run
 
 ```powershell
