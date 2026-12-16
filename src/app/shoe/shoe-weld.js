@@ -77,17 +77,19 @@ export function shoeWeldCheck({ plates, weldLeg, height, loads, allowable }) {
   const fp = footprint(plateRectangles(plates));
   const line = outlineProperties(fp.segments);
   const throat = Number(weldLeg) / Math.SQRT2;
-  const ML = (Number(loads.WL) || 0) * Number(height);
-  const MC = (Number(loads.WC) || 0) * Number(height);
-  const W = Number(loads.W) || 0;
+  // Sizes: a fillet and a plate carry a load either way, so a negative (uplift or reversed) load is as bad as a
+  // positive one and never takes stress away (batch 3c).
+  const ML = Math.abs(Number(loads.WL) || 0) * Number(height);
+  const MC = Math.abs(Number(loads.WC) || 0) * Number(height);
+  const W = Math.abs(Number(loads.W) || 0);
   const S = Number(allowable);
   const part = (ZL, ZC, A) => {
     const SL = ML / ZL; const SC = MC / ZC; const SA = W / A;
     return {
       Z_L: ZL, Z_C: ZC, A, SL, SC, SA, longitudinal: SL + SA, circumferential: SC + SA,
       pass: SL + SA <= S && SC + SA <= S,
-      maxWL: SL > 0 ? (Number(loads.WL) * (S - SA)) / SL : Infinity,
-      maxWC: SC > 0 ? (Number(loads.WC) * (S - SA)) / SC : Infinity,
+      maxWL: SL > 0 ? (Math.abs(Number(loads.WL)) * (S - SA)) / SL : Infinity,
+      maxWC: SC > 0 ? (Math.abs(Number(loads.WC)) * (S - SA)) / SC : Infinity,
     };
   };
   const weld = part(throat * line.IL / line.cL, throat * line.IC / line.cC, throat * line.length);

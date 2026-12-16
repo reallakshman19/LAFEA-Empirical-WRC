@@ -31,7 +31,7 @@ export const FALSIFIERS = [
   { name: 'overlapping plates counted twice', covers: ['SHOE-B2-AC2'],
     mutations: [{ file: W, find: 'for (let j = 0; j < ys.length - 1; j += 1) if (filled(i, j)) cells.push([i, j]);', replace: 'for (let j = 0; j < ys.length - 1; j += 1) for (const r of rectangles) { const x = (xs[i] + xs[i + 1]) / 2; const y = (ys[j] + ys[j + 1]) / 2; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) cells.push([i, j]); }' }] },
   { name: 'the largest load ignores the vertical stress', covers: ['SHOE-B2-AC2'],
-    mutations: [{ file: W, find: 'maxWL: SL > 0 ? (Number(loads.WL) * (S - SA)) / SL', replace: 'maxWL: SL > 0 ? (Number(loads.WL) * S) / SL' }] },
+    mutations: [{ file: W, find: 'maxWL: SL > 0 ? (Math.abs(Number(loads.WL)) * (S - SA)) / SL', replace: 'maxWL: SL > 0 ? (Math.abs(Number(loads.WL)) * S) / SL' }] },
   { name: 'WRC 537 gets the vertical load as a pull', covers: ['SHOE-B2-AC4'],
     mutations: [{ file: B, find: 'loads: { P: W,', replace: 'loads: { P: -W,' }] },
   { name: 'WRC 537 gets the moments in N·mm', covers: ['SHOE-B2-AC4'],

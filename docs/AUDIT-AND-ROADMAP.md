@@ -1294,6 +1294,15 @@ cases give the workbook's numbers) and `e2e/shoe-calculator.spec.js`. Details: H
 
 Checks: `shoe-edit-check.mjs` (13 falsifiers, all killed) and `e2e/shoe-plan-edit.spec.js`. Details: HANDOVER §3.3zs.
 
+**2026-12-16: decision 25, batch 3c, pasting loads and the allowable loads of a shoe.**
+- A table of loads (the shoe's W WL WC, or global Fx Fy Fz from a restraint report) pastes in as load cases, as one
+  undo step.
+- Each case shows how many times its loads can be multiplied, and the largest W, WL and WC. The search is exact,
+  because every stress grows with the loads.
+- The weld and section now use load sizes, so an uplift never takes stress away.
+
+Checks: `shoe-loads-check.mjs` (12 falsifiers, all killed) and `e2e/shoe-loads.spec.js`. Details: HANDOVER §3.3zt.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

@@ -437,6 +437,13 @@ To check a shoe that is not one of the arrangements, edit its plates on the plan
 
 Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
 
+**Paste loads** takes a table straight from a spreadsheet or a piping program's restraint report:
+- Case, Type, W WL WC, or global Fx Fy Fz;
+- units in brackets;
+- CAESAR II tags such as (SUS) set the kind.
+
+**Allowable loads** shows, for each case, how many times its loads can be multiplied, and the largest W, WL and WC.
+
 ## Run
 
 ```powershell
