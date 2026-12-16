@@ -237,6 +237,9 @@ assert.ok(DECISIONS_MADE.some((d) => /^2026-12-11: the local stress modeller \(d
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /a table of loads for every attachment and load case pasted at once .* \(step L1\)/u);
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-15: decision 24, the app is for your own jobs/u.test(d)), 'decision 24 recorded');
 }
+// Decision 25 (2026-12-16): pipe shoes, in batches; the workbook stays private.
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-16: decision 25, pipe shoes/u.test(d)), 'decision 25 recorded');
+assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exists');
 // Step L2 (decision 24): allowable loads and what to change.
 {
   const { scaleLimit, thicknessToPass } = await import('../src/app/wrc/allowable-loads.js');

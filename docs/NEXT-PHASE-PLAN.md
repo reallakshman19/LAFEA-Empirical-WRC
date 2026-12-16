@@ -205,6 +205,14 @@ Sizes: S = under ½ day, M = 1–2 days, L = 3+ days.
     WRC 537 cannot cover; then FE stress categories at the junction with a mesh-convergence study. Paused: the
     K cards (first the plate sketch, K3 and K16), the modeller's MP10–MP17 polish, new empirical methods unless
     a job needs one. (Decisions 21–23 are recorded in SHARED-DRAWING-PLAN.md and HANDOVER §3.3zl.)
+25. **Pipe shoes:** *decided 2026-12-16*. The app checks a pipe shoe the way the owner's shoe workbook does:
+    Kellogg's line-load method for the local stress in the pipe, and the weld group and the shoe's section for
+    strength. WRC 537 is used where it fits; it refused 7 of 8 standard shoes tried. The workbook's standard
+    shoes are private benchmarks only: the workbook is company copyright and never enters the repo. The product
+    is a shoe the owner builds and edits in the canvas and in the 3D modeller. Built in batches, each on the
+    owner's yes, in this order: B0 finish L1 and L2 (done), B1 foundations, B2 engines, B3 the shoe in the
+    calculator, B4 settle the modeller PRs, B5 the shoe in the 3D modeller with an FE cross-check, B6 the job
+    screen and report. The plan, with each batch's pass criteria and the decisions it needs: PIPE-SHOE-PLAN.md.
 
 ## Suggested start
 
