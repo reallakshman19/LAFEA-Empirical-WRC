@@ -27,9 +27,9 @@ export const FALSIFIERS = [
   { name: 'the worst of a check is its first case', covers: ['SHOE-B6-AC1'],
     mutations: [{ file: SUPPORTS, find: 'byCheck[check] = of.length ? worstOf(of).ratio : null;', replace: 'byCheck[check] = of.length ? of[0].ratio : null;' }] },
   { name: 'only the first load case checked', covers: ['SHOE-B6-AC1'],
-    mutations: [{ file: SUPPORTS, find: 'const checked = s.cases.map((lc) => checkLoadCase(prepared, lc, { wrc: false }));', replace: 'const checked = s.cases.slice(0, 1).map((lc) => checkLoadCase(prepared, lc, { wrc: false }));' }] },
+    mutations: [{ file: SUPPORTS, find: 'const checked = c.cases.map((lc) => checkLoadCase(p, lc, { wrc: false }));', replace: 'const checked = c.cases.slice(0, 1).map((lc) => checkLoadCase(p, lc, { wrc: false }));' }] },
   { name: 'a bad support checked anyway', covers: ['SHOE-B6-AC1'],
-    mutations: [{ file: SUPPORTS, find: 'if (problems.length) return { tag: s.tag, ok: false, problems, pass: false, cases: s.cases.length };', replace: '' }] },
+    mutations: [{ file: SUPPORTS, find: '  if (problems.length) return { ok: false, problems, pass: false };', replace: '' }] },
   { name: 'supports not kept in the case', covers: ['SHOE-B6-AC3'],
     mutations: [{ file: CASE, find: 'supports: (Array.isArray(r.supports) ? r.supports : []).slice(0, MAX_SUPPORTS)', replace: 'supports: [].slice(0, MAX_SUPPORTS)' }] },
 ];

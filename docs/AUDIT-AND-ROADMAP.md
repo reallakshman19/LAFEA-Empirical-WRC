@@ -1311,6 +1311,14 @@ Checks: `shoe-loads-check.mjs` (12 falsifiers, all killed) and `e2e/shoe-loads.s
 Checks: `shoe-supports-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-supports.spec.js`. Details: HANDOVER
 §3.3zu.
 
+**2026-12-16: decision 25, batch 6b, one shoe over a list of pipe sizes.**
+- Paste a size table: OD, wall, and optionally pad and plate sizes, in mm or inches.
+- Each size gets its verdict with the shoe's load cases, the same as typing it in. On request, each size also shows
+  how much more load it takes.
+- Open puts a size into the shoe.
+
+Checks: `shoe-sizes-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-sizes.spec.js`. Details: HANDOVER §3.3zv.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

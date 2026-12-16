@@ -4,7 +4,7 @@ Status (2026-12-16): the owner approved the plan and its order. B0 is done (L1 #
 (#72, HANDOVER §3.3zo). B2 is merged (#73). B3a is built (HANDOVER §3.3zr): the shoe is its own "Pipe shoe" sub-tab, not an
 attachment type in the WRC vessel model, because a shoe check has its own load cases, criteria and methods. B3a is
 merged (#74), B3b too (#75), B3c too (#76). The owner chose batch 6 next, in three PRs: 6a many supports at once
-(built, HANDOVER §3.3zu), 6b every pipe size, 6c the report. Type F is three webs of L1
+(merged, #77), 6b every pipe size (built, HANDOVER §3.3zv), 6c the report. Type F is three webs of L1
 (the owner, 2026-12-16). The owner said "proceed" to B2 with my picks
 (an editable criteria set; the "matches the owner's workbook" label until the Kellogg pages arrive). This file is the plan; each batch's handover note goes in
 `docs/HANDOVER.md` when it is built.
@@ -292,6 +292,8 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
   - SHOE-B6-AC3 (6a): the supports paste reads a tag per row (a blank one is the row above's), takes kinds and
     pressures from the table or the shoe's own load case of the same name, names every problem, and opens any
     support's loads as the load cases with one undo.
+  - SHOE-B6-AC4 (6b): the size table reads mm and inches, a blank keeps the shoe's own, own plates keep their sizes,
+    every problem is named, and a size's load factor is the smallest of its load cases'.
 
 ## 7. Risks and how they are handled
 

@@ -31,33 +31,44 @@ export function supportsFromPaste(parsed, shoeCases = []) {
 const worstOf = (items) => items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
 
 /**
+ * A complete case through Kellogg, the weld and the shoe section for every load case (no WRC 537), as runShoeCase
+ * gives its verdict: { ok: false, problems } or { ok: true, pass, worst: { ratio, where, check, caseName }, byCheck:
+ * { Kellogg, Weld, 'Shoe section' } (the worst ratio of each) }. Shared with the sizes (shoe-sizes.js).
+ */
+export function shoeVerdict(c, prepare = () => prepareShoeCase(c)) {
+  const problems = shoeCaseProblems(c);
+  if (problems.length) return { ok: false, problems, pass: false };
+  const p = prepare();
+  const checked = c.cases.map((lc) => checkLoadCase(p, lc, { wrc: false }));
+  const all = checked.flatMap((x) => x.items.map((i) => ({ ...i, caseName: x.name })));
+  const byCheck = {};
+  for (const check of ['Kellogg', 'Weld', 'Shoe section']) {
+    const of = all.filter((i) => i.check === check);
+    byCheck[check] = of.length ? worstOf(of).ratio : null;
+  }
+  return { ok: true, pass: checked.every((x) => x.pass), worst: worstOf(all), byCheck };
+}
+
+/** The counts and the worst of a list of verdicts. */
+export function tally(list) {
+  const ran = list.filter((s) => s.ok);
+  return {
+    count: list.length,
+    passing: ran.filter((s) => s.pass).length,
+    failing: ran.filter((s) => !s.pass).length,
+    blocked: list.length - ran.length,
+    worst: ran.length ? ran.reduce((a, b) => (b.worst.ratio > a.worst.ratio ? b : a)) : null,
+  };
+}
+
+/**
  * Every support of a shoe case through Kellogg, the weld and the shoe section.
- * Returns { supports: [{ tag, ok, problems?, pass, worst: { ratio, where, check, caseName }, byCheck: { Kellogg, Weld,
- * 'Shoe section' } (worst ratio of each), cases }], count, passing, failing, blocked, worst }.
+ * Returns { supports: [{ tag, cases, ...shoeVerdict }], count, passing, failing, blocked, worst }.
  */
 export function runSupports(raw) {
   const c = normalizeShoeCase(raw);
-  let prepared = null;
-  const supports = c.supports.map((s) => {
-    const problems = shoeCaseProblems({ ...c, cases: s.cases });
-    if (problems.length) return { tag: s.tag, ok: false, problems, pass: false, cases: s.cases.length };
-    prepared ??= prepareShoeCase(c);
-    const checked = s.cases.map((lc) => checkLoadCase(prepared, lc, { wrc: false }));
-    const all = checked.flatMap((x) => x.items.map((i) => ({ ...i, caseName: x.name })));
-    const byCheck = {};
-    for (const check of ['Kellogg', 'Weld', 'Shoe section']) {
-      const of = all.filter((i) => i.check === check);
-      byCheck[check] = of.length ? worstOf(of).ratio : null;
-    }
-    return { tag: s.tag, ok: true, pass: checked.every((x) => x.pass), worst: worstOf(all), byCheck, cases: s.cases.length };
-  });
-  const ran = supports.filter((s) => s.ok);
-  return {
-    supports,
-    count: supports.length,
-    passing: ran.filter((s) => s.pass).length,
-    failing: ran.filter((s) => !s.pass).length,
-    blocked: supports.length - ran.length,
-    worst: ran.length ? ran.reduce((a, b) => (b.worst.ratio > a.worst.ratio ? b : a)) : null,
-  };
+  let prepared = null; // the same shoe for every support: prepared once, when the first one can be checked
+  const prepare = () => (prepared ??= prepareShoeCase(c));
+  const supports = c.supports.map((s) => ({ tag: s.tag, cases: s.cases.length, ...shoeVerdict({ ...c, cases: s.cases }, prepare) }));
+  return { supports, ...tally(supports) };
 }

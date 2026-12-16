@@ -449,6 +449,10 @@ Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
 - each support gets its verdict and its worst Kellogg, weld and section ratios;
 - Open shows any one in detail.
 
+**Every pipe size** runs one shoe over a size table, as a standard-shoe table does:
+- columns OD, wall, and optionally pad and plate sizes, in mm or inches;
+- each size gets its verdict and, on request, how much more load it takes.
+
 ## Run
 
 ```powershell

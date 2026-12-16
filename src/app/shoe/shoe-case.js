@@ -12,7 +12,8 @@
  *  - a criteria set: the allowable for each kind of load case, as a·Sc + b·Sh. The example set is labelled "example,
  *    set your own": the owner enters their own once and it is kept with the project and in this browser;
  *  - the load cases: name, kind, W (vertical), WL (axial), WC (lateral), and an optional pressure of its own;
- *  - (batch 6a) the job's supports: a tag and its own load cases each, checked with this shoe (shoe-supports.js).
+ *  - (batch 6a) the job's supports: a tag and its own load cases each, checked with this shoe (shoe-supports.js);
+ *  - (batch 6b) a list of pipe sizes: a name and the dimensions that differ from the shoe's (shoe-sizes.js).
  * runShoeCase() checks every load case with the Kellogg, weld and WRC 537 engines. Pure: no DOM.
  */
 import { kelloggShoeCheck } from './shoe-kellogg.js';
@@ -67,10 +68,14 @@ export const DEFAULT_SHOE_CASE = Object.freeze({
     { name: 'Occasional', kind: 'OCCASIONAL', W: 25, WL: 8, WC: 8, pressure: '' },
   ],
   supports: [],
+  sizes: [],
 });
 
 export const MAX_CASES = 50;
 export const MAX_SUPPORTS = 200;
+export const MAX_SIZES = 100;
+/** The dimensions a size can set (shoe-sizes.js); a blank one is the shoe's own. */
+export const SIZE_KEYS = Object.freeze(['outsideDiameter', 'wall', 'padWidth', 'padLength', 'padThickness', 'webLength', 'gussetLength', 'plateThickness', 'height', 'weldLeg']);
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -126,7 +131,15 @@ export function normalizeShoeCase(raw) {
       tag: String(x?.tag ?? `Support ${i + 1}`).slice(0, 60),
       cases: (Array.isArray(x?.cases) ? x.cases : []).slice(0, MAX_CASES).map(normalizeLoadCase),
     })),
+    sizes: (Array.isArray(r.sizes) ? r.sizes : []).slice(0, MAX_SIZES).map(normalizeSize),
   };
+}
+
+/** One size with only its own keys: a name, and each dimension a number or '' (the shoe's own). */
+export function normalizeSize(x, i = 0) {
+  const out = { label: String(x?.label ?? `Size ${i + 1}`).slice(0, 60) };
+  for (const k of SIZE_KEYS) out[k] = x?.[k] === undefined || x[k] === null ? '' : x[k];
+  return out;
 }
 
 /** One load case with only its own keys. */
