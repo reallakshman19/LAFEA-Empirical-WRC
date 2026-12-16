@@ -198,35 +198,51 @@ export function runShoeCase(raw) {
   const c = normalizeShoeCase(raw);
   const problems = shoeCaseProblems(c);
   if (problems.length) return { ok: false, problems, input: c };
-  const plates = shoePlates(c.shoe);
-  const outline = shoeOutline(plates);
-  const pipe = {
-    outsideDiameter: num(c.pipe.outsideDiameter), wall: num(c.pipe.wall), corrosionAllowance: num(c.pipe.corrosionAllowance),
-    millTolerance: { value: num(c.pipe.millTolerance.value), unit: c.pipe.millTolerance.unit },
-  };
-  const pad = c.pad.on ? {
-    width: num(c.pad.width), length: num(c.pad.length), thickness: num(c.pad.thickness),
-    millTolerance: { value: num(c.pad.millTolerance.value), unit: c.pad.millTolerance.unit },
-  } : null;
-  const height = num(c.shoe.height);
-  const cases = c.cases.map((lc) => {
-    const allowable = allowableFor(lc.kind, c.criteria, c.materials);
-    const bar = lc.pressure === '' ? num(c.pressure) : num(lc.pressure);
-    const loads = { W: num(lc.W) * 1000, WL: num(lc.WL) * 1000, WC: num(lc.WC) * 1000 };
-    const kellogg = kelloggShoeCheck({ pipe, pad, outline, height, loads, pressure: bar * 0.1, allowable, thermal: lc.kind === 'THERMAL' });
-    const weld = shoeWeldCheck({ plates, weldLeg: num(c.shoe.weldLeg), height, loads, allowable: num(c.materials.shoeS) });
-    const wrcLoadType = lc.kind === 'SUSTAINED' || lc.kind === 'OCCASIONAL' ? lc.kind : '';
-    const wrc = shoeWrcCheck({ pipe, pad, plates, height, loads, pressure: bar * 0.1, allowable: num(c.materials.Sh), loadType: wrcLoadType });
-    const items = [];
-    if (kellogg.ok) for (const p of kellogg.places) items.push({ check: 'Kellogg', where: `${p.label}, SL`, ratio: p.ratioSL }, { check: 'Kellogg', where: `${p.label}, SC`, ratio: p.ratioSC });
-    const S = num(c.materials.shoeS);
-    items.push({ check: 'Weld', where: 'Weld, along the pipe', ratio: weld.weld.longitudinal / S }, { check: 'Weld', where: 'Weld, around the pipe', ratio: weld.weld.circumferential / S });
-    items.push({ check: 'Shoe section', where: 'Shoe section, along the pipe', ratio: weld.section.longitudinal / S }, { check: 'Shoe section', where: 'Shoe section, around the pipe', ratio: weld.section.circumferential / S });
-    const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-    return { name: lc.name, kind: lc.kind, allowable, pressure: bar, kellogg, weld, wrc: wrc.result, items, worst, pass: kellogg.ok && items.every((i) => i.ratio <= 1) };
-  });
+  const prepared = prepareShoeCase(c);
+  const cases = c.cases.map((lc) => checkLoadCase(prepared, lc));
   const worst = cases.map((x) => ({ ...x.worst, caseName: x.name })).reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return { ok: true, input: c, plates, outline, cases, pass: cases.every((x) => x.pass), worst };
+  return { ok: true, input: c, plates: prepared.plates, outline: prepared.outline, cases, pass: cases.every((x) => x.pass), worst };
+}
+
+/** What every load case of a checked case shares: its plates, outline, pipe, pad and height. */
+export function prepareShoeCase(c) {
+  const plates = shoePlates(c.shoe);
+  return {
+    c,
+    plates,
+    outline: shoeOutline(plates),
+    pipe: {
+      outsideDiameter: num(c.pipe.outsideDiameter), wall: num(c.pipe.wall), corrosionAllowance: num(c.pipe.corrosionAllowance),
+      millTolerance: { value: num(c.pipe.millTolerance.value), unit: c.pipe.millTolerance.unit },
+    },
+    pad: c.pad.on ? {
+      width: num(c.pad.width), length: num(c.pad.length), thickness: num(c.pad.thickness),
+      millTolerance: { value: num(c.pad.millTolerance.value), unit: c.pad.millTolerance.unit },
+    } : null,
+    height: num(c.shoe.height),
+  };
+}
+
+/**
+ * One load case (loads in kN) through Kellogg, the weld and the shoe section, and (unless `wrc: false`) WRC 537.
+ * Returns { name, kind, allowable, pressure, kellogg, weld, wrc, items, worst, pass }.
+ */
+export function checkLoadCase(prepared, lc, { wrc: withWrc = true } = {}) {
+  const { c, plates, outline, pipe, pad, height } = prepared;
+  const allowable = allowableFor(lc.kind, c.criteria, c.materials);
+  const bar = lc.pressure === '' || lc.pressure === undefined ? num(c.pressure) : num(lc.pressure);
+  const loads = { W: num(lc.W) * 1000, WL: num(lc.WL) * 1000, WC: num(lc.WC) * 1000 };
+  const kellogg = kelloggShoeCheck({ pipe, pad, outline, height, loads, pressure: bar * 0.1, allowable, thermal: lc.kind === 'THERMAL' });
+  const weld = shoeWeldCheck({ plates, weldLeg: num(c.shoe.weldLeg), height, loads, allowable: num(c.materials.shoeS) });
+  const wrcLoadType = lc.kind === 'SUSTAINED' || lc.kind === 'OCCASIONAL' ? lc.kind : '';
+  const wrc = withWrc ? shoeWrcCheck({ pipe, pad, plates, height, loads, pressure: bar * 0.1, allowable: num(c.materials.Sh), loadType: wrcLoadType }).result : null;
+  const items = [];
+  if (kellogg.ok) for (const p of kellogg.places) items.push({ check: 'Kellogg', where: `${p.label}, SL`, ratio: p.ratioSL }, { check: 'Kellogg', where: `${p.label}, SC`, ratio: p.ratioSC });
+  const S = num(c.materials.shoeS);
+  items.push({ check: 'Weld', where: 'Weld, along the pipe', ratio: weld.weld.longitudinal / S }, { check: 'Weld', where: 'Weld, around the pipe', ratio: weld.weld.circumferential / S });
+  items.push({ check: 'Shoe section', where: 'Shoe section, along the pipe', ratio: weld.section.longitudinal / S }, { check: 'Shoe section', where: 'Shoe section, around the pipe', ratio: weld.section.circumferential / S });
+  const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+  return { name: lc.name, kind: lc.kind, allowable, pressure: bar, kellogg, weld, wrc, items, worst, pass: kellogg.ok && items.every((i) => i.ratio <= 1) };
 }
 
 /** A file for this case alone (the project file holds it as its `shoe` section). */

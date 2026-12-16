@@ -1291,6 +1291,36 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     - a reload, the project file, and a phone width.
 - **Next:** 3c if needed (the loads paste and allowable loads for shoes); then batch 4.
 
+### 3.3zt Decision 25, pipe shoes: batch 3c, pasting loads and the allowable loads of a shoe
+
+- **Paste** (`shoe-loads.js`; a "Paste loads" box under the load cases). A header row, then one row per case:
+  - Columns: Case, Type (optional), the loads, and P (optional, bar).
+    - Type takes SUS, EXP, OPE, OCC or HYD, or the full words. With no Type column, a CAESAR II tag in the name sets
+      it.
+    - The loads are W WL WC (the shoe's own) or Fx Fy Fz (global, from a restraint report). For global loads,
+      W, WL and WC are the sizes of the forces along the vertical and pipe axes chosen with the paste.
+  - Units in brackets (N, kN, lbf, kip), or the unit chosen with the paste; everything is stored in kN.
+  - "Replace the load cases", or "Add or update by name" (case ignored). An updated case keeps the kind and
+    pressure the table leaves out.
+  - Every problem is named, and nothing is applied until the table reads cleanly. A paste is one undo step.
+- **Allowable loads** (`shoe-limits.js`; a section in the results, worked out while it is open):
+  - for each load case, the factor on all its loads together, and the largest W, WL and WC with the other two as
+    they are;
+  - statuses: OK, PRESSURE_FAILS, OTHERS_FAIL, NO_LOADS, NO_LIMIT;
+  - covers Kellogg, the weld and the section, but not WRC 537, which is left out as it is from the verdict;
+  - exact: each stress grows with every load, so the worst ratio passes 1 at one point. A bisection finds it to
+    1e-10, and the value shown is on the passing side.
+- **`runShoeCase` refactor:** it now uses `prepareShoeCase` and `checkLoadCase` (with `{ wrc: false }` for the
+  search).
+- **Weld and section:** they now use the sizes of W, WL and WC. An uplift or reversed load is as bad as the same
+  push, and never takes stress away. The owner's benchmarks are all positive, so they are unchanged.
+- **Checks:**
+  - `shoe-loads-check.mjs`: reading, problems, merge and replace, the limits exact with every status, and uplift in
+    the weld. It has 12 falsifiers, all killed.
+  - `e2e/shoe-loads.spec.js` (3 tests): a restraint report pasted with one undo, a bad table, and the limits
+    checked in the page.
+  - Acceptance IDs SHOE-B3-AC5 and AC6 are added to the plan.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -10,12 +10,17 @@
  * focus it and use the arrow keys (Shift: 1 mm); Delete takes it away; double-click or Enter types its size in the
  * plate table, where every value can be typed. Editing any plate turns the arrangement into the shoe's own plates.
  * Undo and Redo (Ctrl+Z, Ctrl+Y) take back any change, one edit at a time: one drag, or the typing in one field.
+ *
+ * Batch 3c: paste a table of loads into the load cases (shoe-loads.js; one undo step), and the allowable loads of
+ * every case (shoe-limits.js), worked out while that section is open.
  */
 import './shoe.css';
 import {
   CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, PLATE_FACES, SHOE_PRESETS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates,
 } from './shoe-case.js';
 import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
+import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
+import { shoeLimits } from './shoe-limits.js';
 import { plateRectangles } from './shoe-weld.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
@@ -165,12 +170,31 @@ export function mountShoeCalculator(host) {
         <fieldset class="wrc__group"><legend>Load cases at the shoe (kN)</legend>
           <div class="shoe__cases" data-slot="cases"></div>
           <div class="shoe__actions"><button type="button" data-act="addCase">Add a load case</button></div>
+          <details class="wrc__paste" data-role="shoe-paste"><summary>Paste loads (a table from a spreadsheet or a piping program)</summary>
+            <p class="wrc__fieldhelp" id="shoe-help-paste">A header row, then one row per load case. Columns: Case, Type (optional: SUS, EXP, OPE, OCC, HYD or the full words), the loads W WL WC (the shoe's own) or Fx Fy Fz (global, from a restraint report), and P (optional, bar). A unit in brackets, e.g. "Fy (N)", is that column's; otherwise the unit below. Global loads: W, WL and WC are the sizes of the forces along the axes chosen below.</p>
+            <div class="wrc__units">
+              <label>Force <select data-paste="unit">${Object.keys(PASTE_FORCE_UNITS).map((u) => `<option${u === 'kN' ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+              <label>Vertical <select data-paste="vertical">${AXES.map((a) => `<option${a === 'Y' ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+              <label>Along the pipe <select data-paste="pipeAxis">${AXES.map((a) => `<option${a === 'X' ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+            </div>
+            <textarea class="wrc__paste-text" data-paste="text" rows="6" spellcheck="false" aria-label="Loads table to paste" aria-describedby="shoe-help-paste" placeholder="Case&#9;Type&#9;W&#9;WL&#9;WC"></textarea>
+            <div class="shoe__actions">
+              <button type="button" data-act="pasteMerge">Add or update by name</button>
+              <button type="button" data-act="pasteReplace">Replace the load cases</button>
+            </div>
+            <div data-role="shoe-paste-status" aria-live="polite"></div>
+          </details>
           <p class="wrc__fieldhelp">W pushes the shoe into the pipe. WL is the axial (stop) load and WC the lateral (guide) load, both at the load line: their moments at the pipe are WL × height and WC × height. Pressure: blank uses the design pressure.</p>
         </fieldset>
       </form>
       <section class="wrc__results" aria-labelledby="shoe-results-heading">
         <h2 class="wrc__h" id="shoe-results-heading" tabindex="-1">Results</h2>
         <div data-slot="summary" aria-live="polite"></div>
+        <details class="wrc__limits" data-role="shoe-limits">
+          <summary>Allowable loads: how much more each case can take</summary>
+          <p class="wrc__help">Kellogg, the weld and the shoe section (WRC 537 is left out, as it is from the verdict). Factor: how many times the case's loads, all together, can be multiplied before the worst ratio reaches 1. Max W, WL, WC: the largest size of that load with the other two as they are. Exact: every one of these stresses grows with the loads.</p>
+          <div data-slot="limits" aria-live="polite"></div>
+        </details>
         <div data-slot="detail"></div>
       </section>
     </div>`;
@@ -291,6 +315,24 @@ export function mountShoeCalculator(host) {
     (el && !el.disabled ? el : $('[data-act="undo"]:not([disabled])') ?? $('#shoe-results-heading'))?.focus();
   }
 
+  /** Read the pasted table and, when it reads cleanly, apply it as one undo step. */
+  function pasteLoads(mode) {
+    const status = $('[data-role="shoe-paste-status"]');
+    const parsed = parseShoeLoads($('[data-paste="text"]').value, {
+      forceUnit: $('[data-paste="unit"]').value, vertical: $('[data-paste="vertical"]').value, pipeAxis: $('[data-paste="pipeAxis"]').value,
+    });
+    const plan = planShoePaste(state.cases, parsed, { mode });
+    if (plan.problems.length) {
+      status.innerHTML = `<p class="wrc__bad">Nothing was changed:</p><ul class="shoe__problems" data-role="shoe-paste-problems">${plan.problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      return;
+    }
+    remember();
+    state.cases = plan.cases;
+    selected = 0;
+    renderCases(); update();
+    status.innerHTML = `<p class="wrc__ok" data-role="shoe-paste-done">${esc(shoePasteSummary(plan.changes, mode))} Undo takes it back.</p>`;
+  }
+
   function applyUndo(next) {
     if (!next) return;
     const key = focusedKey();
@@ -320,6 +362,32 @@ export function mountShoeCalculator(host) {
       </tbody></table>`;
     const c = result.cases[Math.min(selected, result.cases.length - 1)];
     detail.innerHTML = caseDetailHtml(c);
+    renderLimits();
+  }
+
+  /** The allowable loads, worked out only while their section is open. */
+  function renderLimits() {
+    const box = $('[data-role="shoe-limits"]');
+    const slot = $('[data-slot="limits"]');
+    if (!box.open) { slot.innerHTML = ''; return; }
+    const limits = shoeLimits(state);
+    if (!limits.ok) { slot.innerHTML = '<p class="wrc__help">Fix the inputs first.</p>'; return; }
+    const value = (l) => ({
+      OK: fmt(l.value, 1),
+      NO_LIMIT: 'over 1 000 000',
+      OTHERS_FAIL: '<span class="wrc__bad">fails anyway</span>',
+    }[l.status]);
+    const factor = (x) => ({
+      OK: `<span class="${x.factor >= 1 ? 'wrc__ok' : 'wrc__bad'}">× ${fmt(x.factor, 3)}</span>`,
+      NO_LIMIT: 'over × 1 000 000',
+      NO_LOADS: 'no loads',
+      PRESSURE_FAILS: '<span class="wrc__bad">the pressure alone fails</span>',
+    }[x.status]);
+    slot.innerHTML = `<table class="wrc__table" data-role="shoe-limits-table"><thead><tr><th>Load case</th><th>Factor</th><th>Governs</th><th>Max W, kN</th><th>Max WL, kN</th><th>Max WC, kN</th></tr></thead><tbody>
+      ${limits.cases.map((x, i) => `<tr data-limit-case="${i}" data-status="${x.status}" data-factor="${x.factor ?? ''}">
+        <td>${esc(x.name)}</td><td>${factor(x)}</td><td>${esc(x.governing.where)}</td>
+        ${['W', 'WL', 'WC'].map((k) => `<td data-limit="${k}" data-status="${x.limits[k].status}" data-value="${x.limits[k].value}">${value(x.limits[k])}</td>`).join('')}</tr>`).join('')}
+      </tbody><caption>A factor under 1 means the case fails now: its loads must come down to that fraction.</caption></table>`;
   }
 
   function caseDetailHtml(c) {
@@ -367,6 +435,8 @@ export function mountShoeCalculator(host) {
     } else return;
     update();
   });
+  $('[data-role="shoe-limits"]').addEventListener('toggle', renderLimits);
+
   // Selects and checkboxes fire "input" too; the arrangement starter acts on "change".
   host.addEventListener('change', (event) => {
     const el = event.target;
@@ -384,6 +454,7 @@ export function mountShoeCalculator(host) {
     if (!el) return;
     const act = el.dataset.act;
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
+    if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
     if (act === 'redo') { applyUndo(history.redo(state)); return; }
     if (['addCase', 'removeCase', 'rememberCriteria', 'useCriteria', 'exampleCriteria', 'reset', 'addWeb', 'addGusset', 'removePlate'].includes(act)) remember();
     if (act === 'addWeb' || act === 'addGusset') {

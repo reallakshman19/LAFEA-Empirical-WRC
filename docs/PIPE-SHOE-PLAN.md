@@ -3,7 +3,8 @@
 Status (2026-12-16): the owner approved the plan and its order. B0 is done (L1 #70 and L2 #71 merged). B1 is merged
 (#72, HANDOVER §3.3zo). B2 is merged (#73). B3a is built (HANDOVER §3.3zr): the shoe is its own "Pipe shoe" sub-tab, not an
 attachment type in the WRC vessel model, because a shoe check has its own load cases, criteria and methods. B3a is
-merged (#74). B3b is built (HANDOVER §3.3zs): drag and type edits on the plan view, with undo. B3c is next, if wanted. Type F is three webs of L1
+merged (#74), B3b too (#75). B3c is built (HANDOVER §3.3zt): pasting loads and the allowable loads of a shoe. B4 is
+next, on the owner's yes. Type F is three webs of L1
 (the owner, 2026-12-16). The owner said "proceed" to B2 with my picks
 (an editable criteria set; the "matches the owner's workbook" label until the Kellogg pages arrive). This file is the plan; each batch's handover note goes in
 `docs/HANDOVER.md` when it is built.
@@ -236,6 +237,10 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
     the private oracle and is skipped in CI).
   - SHOE-B3-AC3: every edit is one undo step.
   - SHOE-B3-AC4: phone and keyboard work, as in the rest of the app.
+  - SHOE-B3-AC5 (3c): a pasted table of loads (the shoe's W WL WC, or global Fx Fy Fz) becomes the load cases,
+    with every problem named and nothing applied until it reads cleanly; one undo takes it back.
+  - SHOE-B3-AC6 (3c): each load case's allowable loads (the factor on all its loads, and the largest W, WL and WC) are
+    exact: the worst ratio is 1 there and the value itself passes.
 - **Decisions needed at the start:**
   - **How plates are edited in the plan view.** My pick: drag to move, double-click a dimension to type it, the
     same as the shell canvas today. You already know it, and it's tested.
