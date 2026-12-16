@@ -191,6 +191,13 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
     the report gives the selected one's;
   - WRC 537 has no spacing rule (§4.5), so this one is the app's (owner decision 9). It is a warning only:
     each attachment is still checked on its own, and nothing is combined.
+- **Paste a table of loads** (step L1, `src/app/wrc/loads-paste.js`, owner decision 24):
+  - copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type
+    (optional), then Fx Fy Fz Mx My Mz (global axes) or P Vc Vl Mc Ml Mt (WRC 537 axes);
+  - every attachment's load cases fill at once. A known case is replaced and a new name adds one;
+  - a unit in a header ("Fx (kN)") is that column's unit, and a CAESAR II tag such as "(SUS)" sets the load type;
+  - a preview shows every row first, any bad row is refused with its line number, and one undo takes the whole
+    paste back.
 - **Loads in global axes** (canvas step A5, `src/app/wrc/vessel-axes.js`, owner decision 10):
   - any load case can be entered as global forces and moments (Fx Fy Fz, Mx My Mz), as a piping program
     reports them for the nozzle. They are converted to that attachment's WRC 537 loads from its angle around
