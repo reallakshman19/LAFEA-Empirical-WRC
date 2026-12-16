@@ -1271,6 +1271,13 @@ difference exactly. Type F (30" and up) matters on real sizes: its sustained lon
 low but still passes. Checks: `shoe-outline-check.mjs` (10 falsifiers, all killed) and
 `shoe-outline-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zp.
 
+**2026-12-16: decision 25, batch 2b, the Kellogg, weld and WRC 537 engines.** Local stress at the shoe and the pad's
+edge (Kellogg line loads), the weld and the shoe's own section for any arrangement of plates, and the shoe through
+WRC 537 as a second opinion. Against the owner's workbook (private): 1,916 stresses, every verdict and 1,392 weld-sheet
+values equal it to 1e-9; its double-gusset section leaves out a parallel-axis term (conservative). Type F is three webs
+of L1 (the owner's answer). Checks: `shoe-engines-check.mjs` (13 falsifiers, all killed) and
+`shoe-engines-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zq.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and
