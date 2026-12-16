@@ -60,7 +60,7 @@ const hasTool = (tool) => {
 };
 
 const scripts = fs.readdirSync('scripts')
-  .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc/iu.test(name) && name.includes(filter))
+  .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name) && name.includes(filter))
   .sort();
 
 const results = [];

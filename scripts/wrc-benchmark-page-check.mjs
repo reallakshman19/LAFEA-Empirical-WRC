@@ -55,7 +55,7 @@ const runner = read('scripts/run-all-checks.mjs');
 const PATTERN_SOURCE = String.raw`/(?:-check|-self-test|-source-guard|-falsifiers|-handcalc|-refreeze)\.mjs$/u`;
 assert.ok(runner.includes(PATTERN_SOURCE), 'run-all-checks.mjs pattern changed: update this check');
 const PATTERN = /(?:-check|-self-test|-source-guard|-falsifiers|-handcalc|-refreeze)\.mjs$/u;
-const AREA = /lafea|emp1|wrc/iu;
+const AREA = /lafea|emp1|wrc|shoe/iu;
 const known = new Set(json('scripts/known-upstream-failures.json').scripts.map((s) => s.name));
 const ci = read('.github/workflows/ci.yml');
 assert.match(ci, /npm run check:all/u, 'CI runs check:all');

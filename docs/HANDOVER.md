@@ -1209,6 +1209,9 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
       is the only difference, in 92 cases. The workbook's section is then the weaker one, so it is conservative.
 - **Owner decision, 2026-12-16 ("Yes, webs of L1"):** type F is three webs of the web length L1 along the pipe, spaced
   across the gusset length L2, with one gusset across. That is the app's preset.
+- **Gate fix:** `run-all-checks.mjs` ran only scripts named lafea, emp1 or wrc, so no `shoe-*` check had run in
+  `check:all` (batch 1's included). It now takes `shoe` too (and `wrc-benchmark-page-check.mjs` with it). All 11 shoe
+  checks pass locally; the private ones are SKIPPED in CI.
 - **Next:** batch 3, the shoe in the calculator (templates, criteria set, results).
 
 ### 3.4 CI and Pages
