@@ -276,6 +276,13 @@
 .wrc__paste-actions { display: flex; gap: 8px; margin: 6px 0; }
 .wrc__paste button[disabled] { opacity: .55; cursor: default; }
 
+/* Step L2 (decision 24): allowable loads and what to change */
+.wrc__limits { margin: 10px 0; }
+.wrc__limits > summary { cursor: pointer; color: var(--wrc-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.wrc__limits > button { margin: 4px 0 6px; }
+.wrc__limits-h { margin: 10px 0 2px; font-size: 13px; }
+.wrc__limits-table th, .wrc__limits-table td { text-align: left; }
+
 /* Phase 7.2: the shell-FE field next to the estimate */
 .vunroll--fe { margin-top: 8px; }
 .vunroll__feh { margin: 6px 0 2px; font-size: 13px; }

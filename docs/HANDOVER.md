@@ -1059,6 +1059,54 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Next (decision 24):** L2, allowable loads and what to change. A direct reader for the owner's CAESAR II
   report text waits for a sample of it.
 
+### 3.3zn Step L2: allowable loads and what to change (decision 24)
+
+- **Why:** on a job, after the check comes the question "how much more can it take, and what do I change if it
+  fails?" Until now that meant trial and error in the form.
+- **Files:**
+  - `src/app/wrc/allowable-loads.js` (pure): `scaleLimit`, `loadDirections`, `loadLimits`, `thicknessStep`,
+    `thicknessToPass`;
+  - an "Allowable loads and what to change" section under the code check in `wrc-panel.js`;
+  - styles in `wrc.css`.
+- **What it finds** for the selected attachment and load case, with its pressure, allowables and load type:
+  - **Factor:** how far the case's loads can be multiplied before the code check fails, and which check item
+    fails first past it.
+  - **Each load on its own:** the largest + and − value with the others zero. They are given in WRC 537 axes, or in
+    global axes when the case is entered that way, with the sphere names on a sphere.
+  - **Thickness:** the first shell thickness, in 0.5 mm steps (1/16 in in US units), at which every load case of
+    every attachment passes. The shell is shared, so every attachment is checked. With a pad, the first pad
+    thickness for this attachment's cases is also given.
+- **Why the search is exact:**
+  - The WRC 537 stresses at each point are linear in the loads, and the pressure stress does not change with them.
+  - So each point's stress state is affine in a factor k on the loads. Its Tresca intensity is convex in k.
+  - The code check's worst ratio is a maximum of such terms over the points and locations (or Pm, which is fixed),
+    so it is convex too.
+  - The factors that pass therefore form one interval, and bisection finds its end to 1e-4.
+  - Shown values are rounded down to 4 figures, so each shown value passes.
+  - The thickness search steps upward and does not assume a monotonic answer.
+- **Behaviour:**
+  - It runs only on the button, because it runs the calculation a few hundred times (about 1 s).
+  - Any change to the inputs turns the answer into "press again".
+  - It says plainly when there is no allowable S, when the pressure alone fails, when WRC 537 does not cover the
+    attachment, or when no thickness within 200 steps passes.
+  - No calculation changes; FE is untouched.
+- **Checks:**
+  - `wrc-allowable-loads-check.mjs`:
+    - with no pressure the factor is 1 / ratio, since the stresses are proportional to the loads;
+    - with pressure the factor passes and 0.02 % more fails, and the worst ratio is convex in the factor on a grid
+      that crosses zero;
+    - every single load, both signs;
+    - every global limit on a nozzle turned to 45°, pasted back through the loads paste, gives a ratio of 1;
+    - the thickness found is the first that passes, on one attachment and on the whole vessel, in SI and US;
+    - every other answer, and the input left unchanged.
+  - 13 falsifiers, all killed (L2-AC1 to L2-AC4 in the file's header).
+  - `e2e/wrc-allowable-loads.spec.js` (3 tests):
+    - loads × factor × 0.999 pass and × 1.001 fail in the app's own check;
+    - the largest P on its own does the same;
+    - the shell thickness found passes all three attachments, and half a millimetre less does not;
+    - global-axes cases get global-axes limits.
+- **Next:** the pipe-shoe batches of decision 25 (`docs/PIPE-SHOE-PLAN.md`), then settle the modeller PRs.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

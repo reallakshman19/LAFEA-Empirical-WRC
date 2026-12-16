@@ -198,6 +198,12 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   - a unit in a header ("Fx (kN)") is that column's unit, and a CAESAR II tag such as "(SUS)" sets the load type;
   - a preview shows every row first, any bad row is refused with its line number, and one undo takes the whole
     paste back.
+- **Allowable loads and what to change** (step L2, `src/app/wrc/allowable-loads.js`, owner decision 24), for the
+  selected attachment and load case, on a button under the code check:
+  - how far the case's loads can be multiplied before the code check fails, and which check item fails first;
+  - the largest of each load on its own, + and −, in WRC 537 or global axes as the case is entered;
+  - the first shell thickness (0.5 mm or 1/16 in steps) at which every case of every attachment passes, and the
+    pad thickness for this attachment when it has a pad.
 - **Loads in global axes** (canvas step A5, `src/app/wrc/vessel-axes.js`, owner decision 10):
   - any load case can be entered as global forces and moments (Fx Fy Fz, Mx My Mz), as a piping program
     reports them for the nozzle. They are converted to that attachment's WRC 537 loads from its angle around
