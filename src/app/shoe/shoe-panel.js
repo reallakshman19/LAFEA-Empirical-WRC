@@ -32,11 +32,11 @@ import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { SIZE_FIELDS, caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor } from './shoe-sizes.js';
 import { plateRectangles } from './shoe-weld.js';
-import { KELLOGG_LABEL, WELD_LABEL, buildShoeReportHtml } from './shoe-report.js';
+import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
 const CRITERIA_KEY = 'lafea-emp-app/pipe-shoe/my-criteria';
-export { KELLOGG_LABEL } from './shoe-report.js';
+export { KELLOGG_LABEL } from './shoe-labels.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
@@ -596,9 +596,14 @@ export function mountShoeCalculator(host) {
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
     if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
     if (act === 'printReport' || act === 'downloadReport') {
-      const html = buildShoeReportHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', sizeFactors: $('[data-zpaste="factor"]').checked });
-      const name = `${slug(state.title)}-pipe-shoe-report.html`;
-      if (act === 'printReport') printHtml(html, name); else downloadFile(name, html, 'text/html');
+      // The report code loads only when a report is asked for (it is not part of the first load).
+      // A new window opens now, inside the click, so a popup blocker allows it; the report is written in when loaded.
+      const win = act === 'printReport' ? doc.defaultView.open('', '_blank') : null;
+      import('./shoe-report.js').then(({ buildShoeReportHtml }) => {
+        const html = buildShoeReportHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', sizeFactors: $('[data-zpaste="factor"]').checked });
+        const name = `${slug(state.title)}-pipe-shoe-report.html`;
+        if (act === 'printReport') printHtml(win, html, name); else downloadFile(name, html, 'text/html');
+      });
       return;
     }
     if (act === 'supportsPaste') { pasteSupports(); return; }
@@ -651,8 +656,7 @@ export function mountShoeCalculator(host) {
   const doc = host.ownerDocument;
 
   /** The report in a new window, to print (or, if a window cannot open, downloaded). */
-  function printHtml(html, fallbackName) {
-    const win = doc.defaultView.open('', '_blank');
+  function printHtml(win, html, fallbackName) {
     if (!win) { downloadFile(fallbackName, html, 'text/html'); return; }
     win.document.open();
     win.document.write(html);

@@ -1400,6 +1400,10 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     killed.
   - `e2e/shoe-report.spec.js` reads every number shown on the screen, across all load cases, the limits, supports
     and sizes, and finds each in the downloaded report (more than 80 numbers).
+- **First load:** the report code (with the WRC report pieces it uses) loads only when a report is asked for, by a
+  dynamic import. Importing it at startup took the first load to 502.27 kB, over the 500 kB limit; it is now 490.92
+  kB. The labels live in `shoe-labels.js` so the screen still has them. Print opens its window inside the click, so a
+  popup blocker allows it, and the report is written in once loaded.
 - **Also:** the lug FE checks get 10 minutes in `run-all-checks.mjs`. They took about 140 s alone on 2026-12-16 and
   timed out at 5 minutes inside the busy 6b gate, while passing alone.
 
