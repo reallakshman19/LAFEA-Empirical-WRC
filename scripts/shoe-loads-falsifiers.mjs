@@ -20,7 +20,7 @@ export const FALSIFIERS = [
   { name: 'a CAESAR II tag not read', covers: ['SHOE-B3-AC5'],
     mutations: [{ file: LOADS, find: 'if (tag) row.kind = kindOf(tag);', replace: '' }] },
   { name: 'a repeated case name allowed', covers: ['SHOE-B3-AC5'],
-    mutations: [{ file: LOADS, find: "else if (names.has(row.name.toLowerCase())) problems.push(", replace: "else if (false) problems.push(" }] },
+    mutations: [{ file: LOADS, find: "else if (names.has(id)) problems.push(", replace: "else if (false) problems.push(" }] },
   { name: 'merge drops the kept pressure', covers: ['SHOE-B3-AC5'],
     mutations: [{ file: LOADS, find: "pressure: row.pressure ?? old?.pressure ?? '',", replace: "pressure: row.pressure ?? ''," }] },
   { name: 'merge matches names with case', covers: ['SHOE-B3-AC5'],

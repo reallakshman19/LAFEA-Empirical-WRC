@@ -13,6 +13,9 @@
  *
  * Batch 3c: paste a table of loads into the load cases (shoe-loads.js; one undo step), and the allowable loads of
  * every case (shoe-limits.js), worked out while that section is open.
+ *
+ * Batch 6a: many supports at once (shoe-supports.js): paste the loads of every support, get each one's verdict with
+ * this shoe, and open any support's loads as the load cases to see its detail.
  */
 import './shoe.css';
 import {
@@ -21,6 +24,7 @@ import {
 import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
 import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
 import { shoeLimits } from './shoe-limits.js';
+import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { plateRectangles } from './shoe-weld.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
@@ -195,6 +199,23 @@ export function mountShoeCalculator(host) {
           <p class="wrc__help">Kellogg, the weld and the shoe section (WRC 537 is left out, as it is from the verdict). Factor: how many times the case's loads, all together, can be multiplied before the worst ratio reaches 1. Max W, WL, WC: the largest size of that load with the other two as they are. Exact: every one of these stresses grows with the loads.</p>
           <div data-slot="limits" aria-live="polite"></div>
         </details>
+        <details class="wrc__limits" data-role="shoe-supports">
+          <summary>Many supports: paste the loads of every support, get a verdict for each</summary>
+          <p class="wrc__help" id="shoe-help-supports">Every support is checked with this shoe (pipe, pad, allowables, criteria and plates as set on the left): Kellogg, the weld and the shoe section, as for the load cases. A header row, then one row per support and load case: Support (or Tag, Node), Case, Type (optional), W WL WC or Fx Fy Fz, P (optional, bar). A blank Support cell is the row above's. With no Type, a CAESAR II tag in the case name, else the load case of the same name above, sets the kind.</p>
+          <div class="wrc__units">
+            <label>Force <select data-spaste="unit">${Object.keys(PASTE_FORCE_UNITS).map((u) => `<option${u === 'kN' ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+            <label>Vertical <select data-spaste="vertical">${AXES.map((a) => `<option${a === 'Y' ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+            <label>Along the pipe <select data-spaste="pipeAxis">${AXES.map((a) => `<option${a === 'X' ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+          </div>
+          <textarea class="wrc__paste-text" data-spaste="text" rows="6" spellcheck="false" aria-label="Loads of every support to paste" aria-describedby="shoe-help-supports" placeholder="Support&#9;Case&#9;Fx&#9;Fy&#9;Fz"></textarea>
+          <div class="shoe__actions">
+            <button type="button" data-act="supportsPaste">Check these supports</button>
+            <button type="button" data-act="supportsClear">Clear the supports</button>
+            <label><input type="checkbox" data-spaste="worstFirst"> Worst first</label>
+          </div>
+          <div data-role="shoe-supports-status" aria-live="polite"></div>
+          <div data-slot="supports"></div>
+        </details>
         <div data-slot="detail"></div>
       </section>
     </div>`;
@@ -285,6 +306,53 @@ export function mountShoeCalculator(host) {
     $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
     renderResults();
+    renderSupports();
+  }
+
+  /** The supports' verdicts, worked out only while their section is open. */
+  function renderSupports() {
+    const box = $('[data-role="shoe-supports"]');
+    const slot = $('[data-slot="supports"]');
+    if (!box.open) { slot.innerHTML = ''; return; }
+    if (!state.supports.length) { slot.innerHTML = '<p class="wrc__help" data-role="shoe-supports-none">No supports yet: paste a table above.</p>'; return; }
+    const r = runSupports(state);
+    const order = state.supports.map((_, i) => i);
+    if ($('[data-spaste="worstFirst"]').checked) {
+      const key = (i) => (r.supports[i].ok ? r.supports[i].worst.ratio : Infinity);
+      order.sort((a, b) => key(b) - key(a));
+    }
+    const ratio = (x) => (x === null ? '' : verdict(x));
+    const w = r.worst;
+    slot.innerHTML = `<div class="shoe__verdict shoe__verdict--${r.failing || r.blocked ? 'bad' : 'ok'}" data-role="shoe-supports-summary" data-count="${r.count}" data-passing="${r.passing}" data-failing="${r.failing}" data-blocked="${r.blocked}">
+        <span><strong>${r.count} support${r.count === 1 ? '' : 's'}</strong>: ${r.passing} pass, ${r.failing} fail${r.blocked ? `, ${r.blocked} not checked` : ''}.${w ? ` Worst: "${esc(w.tag)}", ${fmt(w.worst.ratio, 2)} of the allowable, ${esc(w.worst.where)}, case "${esc(w.worst.caseName)}".` : ''}</span></div>
+      <table class="wrc__table" data-role="shoe-supports-table"><thead><tr><th>Support</th><th>Cases</th><th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th><th></th></tr></thead><tbody>
+      ${order.map((i) => {
+    const x = r.supports[i];
+    if (!x.ok) return `<tr data-support="${i}" data-pass="blocked"><td>${esc(x.tag)}</td><td>${x.cases}</td><td colspan="4" class="wrc__bad">Not checked: ${esc(x.problems[0])}</td><td><button type="button" data-act="openSupport" data-index="${i}">Open</button></td></tr>`;
+    return `<tr data-support="${i}" data-pass="${x.pass}" data-ratio="${x.worst.ratio}">
+        <td>${esc(x.tag)}</td><td>${x.cases}</td><td>${ratio(x.byCheck.Kellogg)}</td><td>${ratio(x.byCheck.Weld)}</td><td>${ratio(x.byCheck['Shoe section'])}</td>
+        <td>${esc(x.worst.where)}, "${esc(x.worst.caseName)}"</td>
+        <td><button type="button" data-act="openSupport" data-index="${i}" aria-label="Open support ${esc(x.tag)}'s loads as the load cases">Open</button></td></tr>`;
+  }).join('')}
+      </tbody><caption>Ratios are stress over allowable: over 1 fails. Open puts a support's loads in the load cases, to see its detail (Undo takes it back).</caption></table>`;
+  }
+
+  /** Read the supports' table and, when it reads cleanly, make it the supports (one undo step). */
+  function pasteSupports() {
+    const status = $('[data-role="shoe-supports-status"]');
+    const parsed = parseShoeLoads($('[data-spaste="text"]').value, {
+      forceUnit: $('[data-spaste="unit"]').value, vertical: $('[data-spaste="vertical"]').value, pipeAxis: $('[data-spaste="pipeAxis"]').value, supports: true,
+    });
+    const read = supportsFromPaste(parsed, state.cases);
+    if (read.problems.length) {
+      status.innerHTML = `<p class="wrc__bad">Nothing was changed:</p><ul class="shoe__problems" data-role="shoe-supports-problems">${read.problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      return;
+    }
+    remember();
+    state.supports = read.supports;
+    update();
+    const n = read.supports.reduce((a, x) => a + x.cases.length, 0);
+    status.innerHTML = `<p class="wrc__ok" data-role="shoe-supports-done">${read.supports.length} support${read.supports.length === 1 ? '' : 's'}, ${n} load case${n === 1 ? '' : 's'} read. Undo takes it back.</p>`;
   }
 
   function renderPlan() {
@@ -436,6 +504,8 @@ export function mountShoeCalculator(host) {
     update();
   });
   $('[data-role="shoe-limits"]').addEventListener('toggle', renderLimits);
+  $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
+  $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);
 
   // Selects and checkboxes fire "input" too; the arrangement starter acts on "change".
   host.addEventListener('change', (event) => {
@@ -455,6 +525,19 @@ export function mountShoeCalculator(host) {
     const act = el.dataset.act;
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
     if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
+    if (act === 'supportsPaste') { pasteSupports(); return; }
+    if (act === 'supportsClear') { remember(); state.supports = []; update(); $('[data-role="shoe-supports-status"]').innerHTML = ''; return; }
+    if (act === 'openSupport') {
+      const s = state.supports[Number(el.dataset.index)];
+      if (!s) return;
+      remember();
+      state.cases = JSON.parse(JSON.stringify(s.cases));
+      selected = 0;
+      renderCases(); update();
+      $('[data-role="shoe-supports-status"]').innerHTML = `<p class="wrc__ok" data-role="shoe-supports-opened">Support "${esc(s.tag)}": its ${s.cases.length} load case${s.cases.length === 1 ? ' is' : 's are'} now the shoe's load cases, with the results above. Undo takes it back.</p>`;
+      $('#shoe-results-heading').focus();
+      return;
+    }
     if (act === 'redo') { applyUndo(history.redo(state)); return; }
     if (['addCase', 'removeCase', 'rememberCriteria', 'useCriteria', 'exampleCriteria', 'reset', 'addWeb', 'addGusset', 'removePlate'].includes(act)) remember();
     if (act === 'addWeb' || act === 'addGusset') {

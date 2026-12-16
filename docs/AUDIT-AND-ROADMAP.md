@@ -1303,6 +1303,14 @@ Checks: `shoe-edit-check.mjs` (13 falsifiers, all killed) and `e2e/shoe-plan-edi
 
 Checks: `shoe-loads-check.mjs` (12 falsifiers, all killed) and `e2e/shoe-loads.spec.js`. Details: HANDOVER §3.3zt.
 
+**2026-12-16: decision 25, batch 6a, many supports at once.**
+- Paste the loads of every support of a job (by tag or node). Each support gets its verdict with the shoe on screen,
+  the same as checking it alone.
+- Worst first, and Open for the detail. The supports are saved with the case.
+
+Checks: `shoe-supports-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-supports.spec.js`. Details: HANDOVER
+§3.3zu.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

@@ -11,7 +11,8 @@
  *    arrangement);
  *  - a criteria set: the allowable for each kind of load case, as a·Sc + b·Sh. The example set is labelled "example,
  *    set your own": the owner enters their own once and it is kept with the project and in this browser;
- *  - the load cases: name, kind, W (vertical), WL (axial), WC (lateral), and an optional pressure of its own.
+ *  - the load cases: name, kind, W (vertical), WL (axial), WC (lateral), and an optional pressure of its own;
+ *  - (batch 6a) the job's supports: a tag and its own load cases each, checked with this shoe (shoe-supports.js).
  * runShoeCase() checks every load case with the Kellogg, weld and WRC 537 engines. Pure: no DOM.
  */
 import { kelloggShoeCheck } from './shoe-kellogg.js';
@@ -65,7 +66,11 @@ export const DEFAULT_SHOE_CASE = Object.freeze({
     { name: 'Thermal', kind: 'THERMAL', W: 20, WL: 6, WC: 4, pressure: '' },
     { name: 'Occasional', kind: 'OCCASIONAL', W: 25, WL: 8, WC: 8, pressure: '' },
   ],
+  supports: [],
 });
+
+export const MAX_CASES = 50;
+export const MAX_SUPPORTS = 200;
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -116,14 +121,23 @@ export function normalizeShoeCase(raw) {
     },
     criteria: { label: example ? EXAMPLE_CRITERIA.label : String(r.criteria?.label ?? 'My criteria').slice(0, 80), example, rules },
     // An empty list stays empty (and is reported), so a file never gets loads it did not have.
-    cases: (Array.isArray(r.cases) ? r.cases : d.cases).slice(0, 50).map((c, i) => ({
-      name: String(c?.name ?? `Case ${i + 1}`).slice(0, 60),
-      kind: CASE_KINDS[c?.kind] ? c.kind : 'SUSTAINED',
-      W: pick(c?.W, 0),
-      WL: pick(c?.WL, 0),
-      WC: pick(c?.WC, 0),
-      pressure: pick(c?.pressure, ''),
+    cases: (Array.isArray(r.cases) ? r.cases : d.cases).slice(0, MAX_CASES).map(normalizeLoadCase),
+    supports: (Array.isArray(r.supports) ? r.supports : []).slice(0, MAX_SUPPORTS).map((x, i) => ({
+      tag: String(x?.tag ?? `Support ${i + 1}`).slice(0, 60),
+      cases: (Array.isArray(x?.cases) ? x.cases : []).slice(0, MAX_CASES).map(normalizeLoadCase),
     })),
+  };
+}
+
+/** One load case with only its own keys. */
+export function normalizeLoadCase(c, i = 0) {
+  return {
+    name: String(c?.name ?? `Case ${i + 1}`).slice(0, 60),
+    kind: CASE_KINDS[c?.kind] ? c.kind : 'SUSTAINED',
+    W: pick(c?.W, 0),
+    WL: pick(c?.WL, 0),
+    WC: pick(c?.WC, 0),
+    pressure: pick(c?.pressure, ''),
   };
 }
 

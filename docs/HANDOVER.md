@@ -1321,6 +1321,37 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
     checked in the page.
   - Acceptance IDs SHOE-B3-AC5 and AC6 are added to the plan.
 
+### 3.3zu Decision 25, pipe shoes: batch 6a, many supports at once
+
+- **What it does:** a "Many supports" section in the shoe's results. Paste the loads of every support of a job, as
+  one table, and each support is checked with this shoe: the pipe, pad, allowables, criteria and plates set on the
+  left.
+- **The table** (`parseShoeLoads(text, { supports: true })`):
+  - columns: Support (or Tag, Node, Restraint), Case, Type (optional), W WL WC or Fx Fy Fz, and P (optional, bar);
+  - a blank Support cell is the row above's, as a restraint report prints a node once over its cases;
+  - a case name repeats across supports but not within one;
+  - at most 200 supports and 50 cases per support.
+- **Kinds and pressures:** from the table. Where the table has none, from the shoe's load case of the same name, so
+  the kinds are set once in the load cases. Failing that, Sustained and the design pressure.
+- **Engine** (`shoe-supports.js`):
+  - `supportsFromPaste` turns the table into supports, and `runSupports` checks them;
+  - each support's verdict, worst ratio, where and case are those of `runShoeCase` on its loads alone
+    (SHOE-B6-AC1), plus the worst Kellogg, weld and section ratios;
+  - WRC 537 is left out, as it is from the verdict;
+  - a support with a bad load is not checked and says why, while the rest still are;
+  - 200 supports × 5 cases take about 0.1 s, so the table updates live while the section is open.
+- **In the app:**
+  - "Worst first" sorts the table;
+  - "Open" puts a support's loads in the load cases to see its detail, as one undo step;
+  - the supports are kept in the case (`supports`, empty for an older file), so they are saved in this browser and
+    the project file.
+- **Fix found on the way:** the WRC `.wrc__summary` bar is hidden at desktop width (it is the phone's sticky bar),
+  so the supports' verdict line has its own `.shoe__verdict` style.
+- **Checks:**
+  - `shoe-supports-check.mjs`: the table against the single checks one by one, reading, problems, kept, blocked. It
+    has 11 falsifiers, all killed.
+  - `e2e/shoe-supports.spec.js` (2 tests). All 13 shoe browser tests pass.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
