@@ -67,6 +67,15 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 | Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc |
 | Weld leg | 6 mm |
 
+**Every standard size** ("Fill the whole shoe and every standard size"): one size row per NPS of the chosen table
+and class. Each row brings what the rules above set by NPS: the OD, wall, pad size and thickness, mill tolerance, the
+arrangement (or, for the weld table, the weld sheet's plates), the shoe allowable and the table's three loads, which go
+into every load case. What does not change with the NPS (the class's Sc and Sh, the pressure, the criteria, the load
+cases' names and kinds, pad on or off) is the shoe's own. A size whose own shoe material has no allowable at the
+temperature (the small duplex and CRA sizes, whose line stop is the class's material) is left out with a note, never
+given another size's allowable. The sizes the table gives no loads for (local-stress NPS 0.5 to 1.5) are checked
+with 0, as the workbook does, and named in a note: their pass is for pressure alone.
+
 ## 4. What the workbook does differently, and what the app does
 
 | Id | In the workbook | In the app |
@@ -92,3 +101,8 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 - every rule, as computed by hand.
 
 Its falsifiers break the database and the rules 12 ways. Each break must fail the check.
+
+**`scripts/shoe-sizes-db-check.mjs`** (CI): for both tables, every class, 300 and 400 °C, with and without a pad,
+all 740 standard size rows check exactly as filling that NPS by hand (220 to a verdict; the rest stop at the same
+input problem either way, D3 or D4). Its 18 falsifiers break the size rows, the pasted loads and the report's title
+block.

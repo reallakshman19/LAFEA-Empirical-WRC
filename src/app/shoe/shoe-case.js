@@ -13,7 +13,10 @@
  *    set your own": the owner enters their own once and it is kept with the project and in this browser;
  *  - the load cases: name, kind, W (vertical), WL (axial), WC (lateral), and an optional pressure of its own;
  *  - (batch 6a) the job's supports: a tag and its own load cases each, checked with this shoe (shoe-supports.js);
- *  - (batch 6b) a list of pipe sizes: a name and the dimensions that differ from the shoe's (shoe-sizes.js).
+ *  - (batch 6b) a list of pipe sizes: a name and the dimensions that differ from the shoe's (shoe-sizes.js); a size
+ *    filled from the database also brings its arrangement or plates, mill tolerance, shoe allowable and loads;
+ *  - the report's title block (`report`): calculation number, revision, date, project and who prepared, checked and
+ *    approved it.
  * runShoeCase() checks every load case with the Kellogg, weld and WRC 537 engines. Pure: no DOM.
  */
 import { kelloggShoeCheck } from './shoe-kellogg.js';
@@ -72,6 +75,13 @@ export const DEFAULT_SHOE_CASE = Object.freeze({
   supports: [],
   sizes: [],
   source: null,
+  report: { calcNo: '', revision: '', date: '', project: '', preparedBy: '', checkedBy: '', approvedBy: '' },
+});
+
+/** The report's title block: key → label. */
+export const REPORT_FIELDS = Object.freeze({
+  calcNo: 'Calculation no.', revision: 'Revision', date: 'Date', project: 'Project',
+  preparedBy: 'Prepared by', checkedBy: 'Checked by', approvedBy: 'Approved by',
 });
 
 export const MAX_CASES = 50;
@@ -82,6 +92,7 @@ export const SIZE_KEYS = Object.freeze(['outsideDiameter', 'wall', 'padWidth', '
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const mill = (m, fallback) => ({ value: pick(m?.value, fallback.value), unit: m?.unit === 'mm' ? 'mm' : (m?.unit === '%' ? '%' : fallback.unit) });
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 const pick = (v, fallback) => (v === undefined ? fallback : v);
 
@@ -89,7 +100,6 @@ const pick = (v, fallback) => (v === undefined ? fallback : v);
 export function normalizeShoeCase(raw) {
   const d = DEFAULT_SHOE_CASE;
   const r = isObj(raw) ? raw : {};
-  const mill = (m, fallback) => ({ value: pick(m?.value, fallback.value), unit: m?.unit === 'mm' ? 'mm' : (m?.unit === '%' ? '%' : fallback.unit) });
   const p = isObj(r.pipe) ? r.pipe : {};
   const pad = isObj(r.pad) ? r.pad : {};
   const m = isObj(r.materials) ? r.materials : {};
@@ -136,6 +146,7 @@ export function normalizeShoeCase(raw) {
     })),
     sizes: (Array.isArray(r.sizes) ? r.sizes : []).slice(0, MAX_SIZES).map(normalizeSize),
     source: normalizeSource(r.source),
+    report: Object.fromEntries(Object.keys(REPORT_FIELDS).map((k) => [k, String(r.report?.[k] ?? '').slice(0, 120)])),
   };
 }
 
@@ -192,12 +203,25 @@ export function sourceChanges(c) {
     .map(([path, was]) => ({ path, was, now: Object.hasOwn(now, path) ? now[path] : null }));
 }
 
-/** One size with only its own keys: a name, and each dimension a number or '' (the shoe's own). */
+/**
+ * One size with only its own keys: a name, and each dimension a number or '' (the shoe's own). A size may also set
+ * (only when given): `type` (an arrangement, which replaces the shoe's own plates), `plates` (its own plates),
+ * `millTolerance` (the pipe's and the pad's), `shoeS`, the loads `W`, `WL`, `WC` of every load case (kN), and
+ * `source` (where it came from).
+ */
 export function normalizeSize(x, i = 0) {
   const out = { label: String(x?.label ?? `Size ${i + 1}`).slice(0, 60) };
   for (const k of SIZE_KEYS) out[k] = x?.[k] === undefined || x[k] === null ? '' : x[k];
+  const given = (k) => x?.[k] !== undefined && x[k] !== null && x[k] !== '';
+  if (given('type') && SHOE_TYPES[x.type]) out.type = x.type;
+  if (Array.isArray(x?.plates)) out.plates = x.plates.slice(0, MAX_PLATES).map(normalizePlate);
+  if (isObj(x?.millTolerance)) out.millTolerance = mill(x.millTolerance, DEFAULT_SHOE_CASE.pipe.millTolerance);
+  for (const k of SIZE_EXTRA_KEYS) if (given(k)) out[k] = x[k];
+  if (given('source')) out.source = String(x.source).slice(0, 120);
   return out;
 }
+/** A size's own shoe allowable and loads (kN), set only when given. */
+export const SIZE_EXTRA_KEYS = Object.freeze(['shoeS', 'W', 'WL', 'WC']);
 
 /** One load case with only its own keys. */
 export function normalizeLoadCase(c, i = 0) {

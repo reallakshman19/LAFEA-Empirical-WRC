@@ -4,10 +4,10 @@
  * the allowables from a material and a temperature.
  *
  * Loaded only when the section is opened (with the database), so the first load does not grow.
- * applyStandardShoe() and allowablesFrom() are pure; mountStandardPicker() draws the section.
+ * applyStandardShoe(), standardSizes() and allowablesFrom() are pure; mountStandardPicker() draws the section.
  */
 import { SHOE_DB } from './shoe-db.js';
-import { filledValues, normalizeShoeCase } from './shoe-case.js';
+import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
   SHOE_TABLES, coldAllowable, gradesOf, hotAllowable, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt,
 } from './shoe-lookup.js';
@@ -42,6 +42,44 @@ export function applyStandardShoe(state, std) {
     ...filled,
     source: { label: standardLabel(std.choice), choice: std.choice, values: filledValues(filled), sources: std.sources, notes: std.notes },
   });
+}
+
+/**
+ * Every NPS of a table and class as size rows (PR 3): each brings what the database sets by NPS (the pipe, the pad's
+ * size, the arrangement or the weld sheet's plates, the mill tolerance, the shoe allowable and the table's loads), so a
+ * size row checks exactly as filling that NPS by hand. What does not change with the NPS (the class's allowables, the
+ * pressure, the criteria, the load cases' names and kinds, the pad on or off) is the shoe's own.
+ * `choice`: { table, cls, pad, pressure, tempC, shoeTempC, nps } (nps: the size the shoe itself is filled with).
+ * Returns { sizes, notes }: a size the database cannot set up is left out, with a note.
+ */
+export function standardSizes(choice) {
+  const sizes = []; const notes = []; const noLoads = [];
+  const own = standardShoe(choice);
+  for (const nps of tableSizes(choice.table, choice.cls)) {
+    const std = standardShoe({ ...choice, nps });
+    if (!std.fields || std.problems.length) { notes.push(`NPS ${nps} left out: ${(std.problems ?? [])[0] ?? 'not in the database'}`); continue; }
+    const { pipe, pad, shoe, materials, cases } = std.fields;
+    if (materials.shoeS === '' && std.support.grade !== own.support?.grade) {
+      notes.push(`NPS ${nps} left out: its shoe material (${std.support.grade}) has no allowable at ${std.support.temperatureC} °C, and it is not the shoe's.`);
+      continue;
+    }
+    const size = {
+      label: `NPS ${nps}`, outsideDiameter: pipe.outsideDiameter, wall: pipe.wall,
+      padWidth: pad.width, padLength: pad.length, padThickness: pad.thickness,
+      webLength: shoe.webLength, gussetLength: shoe.gussetLength, plateThickness: shoe.plateThickness,
+      height: shoe.height, weldLeg: shoe.weldLeg,
+      type: shoe.type, millTolerance: { ...pipe.millTolerance },
+      W: cases[0].W, WL: cases[0].WL, WC: cases[0].WC,
+      source: `${SHOE_TABLES[choice.table]}, NPS ${nps} ${choice.cls}`,
+    };
+    if (std.weldSection) size.plates = weldTablePlates(std.weldSection);
+    if (materials.shoeS !== '') size.shoeS = materials.shoeS;
+    if (std.notes.some((n) => / no .*force; taken as 0/u.test(n))) noLoads.push(nps);
+    sizes.push(normalizeSize(size));
+  }
+  // Not blindly the workbook: a size the table gives no loads for is checked with 0, so its pass is for pressure alone.
+  if (noLoads.length) notes.push(`NPS ${noLoads.join(', ')}: the table gives no loads (taken as 0, as the workbook does), so ${noLoads.length === 1 ? 'its pass is' : 'their passes are'} for pressure alone. Put each size's loads in its row to check them.`);
+  return { sizes, notes };
 }
 
 /**
@@ -120,7 +158,8 @@ export function mountStandardPicker(slot, api) {
         <label>Shoe temperature, °C <input data-std="shoeTempC" type="number" step="any" inputmode="decimal" value="${esc(ui.shoeTempC)}" placeholder="design"></label>
       </div>
       <p class="wrc__fieldhelp">Shoe temperature: blank checks the shoe and its weld at the design temperature (the fillet sits on the pipe). Set a lower one only where you can justify it.</p>
-      <div class="shoe__actions"><button type="button" data-std-act="fill">Fill the whole shoe</button></div>
+      <div class="shoe__actions"><button type="button" data-std-act="fill">Fill the whole shoe</button>
+        <button type="button" data-std-act="sizes">Fill the whole shoe and every standard size</button></div>
       <div class="wrc__units shoe__std">
         <label>Pipe grade <select data-std="grade">${options(allGrades, ui.grade ?? pipeGrade)}</select></label>
         <label>Shoe grade <select data-std="shoeGrade">${options(allGrades, ui.shoeGrade ?? shoeGrade)}</select></label>
@@ -160,6 +199,16 @@ export function mountStandardPicker(slot, api) {
       if (std.problems.length) { draw(problemsHtml(std.problems)); return; }
       api.apply(applyStandardShoe(api.getState(), std));
       draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}.${std.notes.length ? ' Look at:' : ''}</p>${notesHtml(std.notes)}`);
+    }
+    if (act === 'sizes') {
+      const choice = { table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC };
+      const std = standardShoe(choice);
+      if (!std.fields || std.problems.length) { draw(problemsHtml(std.problems)); return; }
+      const all = standardSizes(choice);
+      const next = applyStandardShoe(api.getState(), std);
+      next.sizes = all.sizes.slice(0, MAX_SIZES);
+      api.apply(next);
+      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}, and ${next.sizes.length} standard sizes in "Every pipe size" below.${std.notes.length || all.notes.length ? ' Look at:' : ''}</p>${notesHtml([...std.notes, ...all.notes])}`);
     }
     if (act === 'allowables') {
       const found = allowablesFrom({ grade: ui.grade, tempC: ui.tempC, shoeGrade: ui.shoeGrade, shoeTempC: ui.shoeTempC });

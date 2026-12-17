@@ -4,14 +4,18 @@
  * It holds every number the calculator shows (SHOE-B6-AC2), each with its method label: the inputs, the criteria,
  * the load cases and their results, and for every load case the Kellogg local stresses, the weld and shoe-section
  * check and the WRC 537 second opinion; then the allowable loads, and the supports and sizes when the case has them.
+ * PR 3 of the workbook's retirement: the title block (calculation no., revision, date, project, prepared, checked,
+ * approved) at the top, and where the inputs came from when they were filled from the database, with what has
+ * changed since; the sign-off carries the names given.
  * Numbers are formatted as on the screen. Pure: no DOM (the page look is the WRC report's, wrc-report.js).
  */
-import { CASE_KINDS, PLATE_FACES, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates } from './shoe-case.js';
+import { CASE_KINDS, PLATE_FACES, REPORT_FIELDS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates, sourceChanges } from './shoe-case.js';
+import { showValue, sourceLabel } from './shoe-fields.js';
 import { shoeLimits } from './shoe-limits.js';
 import { SHOE_TYPES } from './shoe-model.js';
-import { SIZE_FIELDS, caseForSize, ignoredForSize, runSizes, sizeFactor } from './shoe-sizes.js';
+import { caseForSize, ignoredForSize, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
 import { runSupports } from './shoe-supports.js';
-import { REPORT_STYLE, SIGN_HTML, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
+import { REPORT_STYLE, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
 import { BENCHMARK_TEXT, KELLOGG_LABEL, LIMITS_LABEL, WELD_LABEL, WRC_LABEL } from './shoe-labels.js';
 
 export { BENCHMARK_TEXT, KELLOGG_LABEL, LIMITS_LABEL, WELD_LABEL, WRC_LABEL };
@@ -23,6 +27,33 @@ const verdict = (ratio) => `<span class="${ratio <= 1 ? 'pass' : 'fail'}">${fmt(
 const row = (cells) => `<tr>${cells.map((c) => `<td${typeof c === 'number' ? ' class="n"' : ''}>${typeof c === 'number' ? fmt(c, 2) : c}</td>`).join('')}</tr>`;
 const inputRow = (label, value, unit) => `<tr><td>${esc(label)}</td><td class="n">${esc(value)}</td><td>${esc(unit)}</td></tr>`;
 const millText = (m) => `${m.value} ${m.unit}`;
+
+/** The title block: only the fields given. */
+function titleBlockHtml(c) {
+  const given = Object.entries(REPORT_FIELDS).filter(([k]) => c.report[k].trim() !== '');
+  if (!given.length) return '';
+  return `<table data-role="report-titleblock">${given.map(([k, l]) => `<tr><th>${esc(l)}</th><td>${esc(c.report[k])}</td></tr>`).join('')}</table>`;
+}
+
+/** The sign-off, with the names given in the title block. */
+function signHtml(c) {
+  const cell = (k, words) => `<div>${esc(words)}${c.report[k].trim() ? `: ${esc(c.report[k])}` : ''} / date</div>`;
+  return `<div class="sign">${cell('preparedBy', 'Prepared by')}${cell('checkedBy', 'Checked by')}${c.report.approvedBy.trim() ? cell('approvedBy', 'Approved by') : ''}</div>`;
+}
+
+/** Where the inputs came from, when they were filled from the database, and what has changed since. */
+function sourceHtml(c) {
+  const src = c.source;
+  if (!src) return '';
+  const changes = sourceChanges(c);
+  const isChanged = (path) => changes.some((x) => x.path === path || x.path.startsWith(`${path}.`));
+  const rows = Object.entries(src.sources).filter(([path]) => path !== 'cases').map(([path, from]) => `<tr${isChanged(path) ? ' class="gov"' : ''}><td>${esc(sourceLabel(path))}</td><td>${esc(from)}</td><td>${isChanged(path) ? 'changed since' : 'as filled'}</td></tr>`);
+  if (src.sources.cases) rows.push(`<tr><td>Load cases</td><td>${esc(src.sources.cases)}</td><td></td></tr>`);
+  return `<h2>Where the inputs came from</h2><div class="muted" data-role="report-source">From the database: ${esc(src.label)}. ${changes.length ? `Changed since: ${changes.map((x) => `${esc(sourceLabel(x.path))} ${esc(showValue(x.was))} → ${esc(showValue(x.now))}`).join('; ')}.` : 'Nothing changed since.'}</div>
+<table data-role="report-sources"><tr><th>Input</th><th>Source</th><th></th></tr>
+${rows.join('\n')}
+</table>${src.notes.length ? `<ul>${src.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
+}
 
 function inputsHtml(c) {
   const shoe = isCustomShoe(c.shoe)
@@ -138,12 +169,13 @@ function sizesHtml(c, withFactor) {
   if (!c.sizes.length) return '';
   const r = runSizes(c);
   const ignored = [...new Set(c.sizes.flatMap((s) => ignoredForSize(c.shoe, s)))];
-  const set = (s) => Object.entries(SIZE_FIELDS).filter(([k]) => s[k] !== '').map(([k, [, label]]) => `${label} ${s[k]}`).join(', ');
+  const set = (s) => sizeSettings(s).map(([label, value]) => `${label} ${value}`).join(', ');
+  const withLoads = c.sizes.some((s) => sizeLoads(s) !== '');
   return `<h2>Pipe sizes</h2><div class="muted">Each size is this shoe with the row's dimensions put in (a blank keeps the shoe's own), checked with the load cases above: Kellogg, the weld and the shoe section (not WRC 537). ${r.count} sizes: ${r.passing} pass, ${r.failing} fail${r.blocked ? `, ${r.blocked} not checked` : ''}.${ignored.length ? ` The shoe is its own plates, so the table's ${esc(ignored.join(', '))} do nothing.` : ''}</div>
-<table data-role="report-sizes"><tr><th>Size</th><th class="n">OD, mm</th><th class="n">Wall, mm</th><th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th>${withFactor ? '<th>Load factor</th>' : ''}<th>Dimensions set</th></tr>
+<table data-role="report-sizes"><tr><th>Size</th><th class="n">OD, mm</th><th class="n">Wall, mm</th>${withLoads ? '<th>W / WL / WC, kN</th>' : ''}<th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th>${withFactor ? '<th>Load factor</th>' : ''}<th>Dimensions set</th></tr>
 ${r.sizes.map((x) => {
     const sized = caseForSize(c, x.size);
-    const dims = `<td class="n">${fmt(Number(sized.pipe.outsideDiameter), 2)}</td><td class="n">${fmt(Number(sized.pipe.wall), 2)}</td>`;
+    const dims = `<td class="n">${fmt(Number(sized.pipe.outsideDiameter), 2)}</td><td class="n">${fmt(Number(sized.pipe.wall), 2)}</td>${withLoads ? `<td>${sizeLoads(x.size) || 'the shoe\'s'}</td>` : ''}`;
     let factor = '';
     if (withFactor) {
       const f = sizeFactor(c, x.size);
@@ -171,13 +203,15 @@ export function buildShoeReportHtml(raw, { generatedAt = new Date(), appVersion 
   const result = runShoeCase(c);
   const title = `Pipe shoe: ${c.title || 'calculation'}`;
   if (!result.ok) {
-    return reportDocument(title, `<h1>${esc(title)}</h1>${generatedLine(generatedAt, appVersion)}
+    return reportDocument(title, `<h1>${esc(title)}</h1>${titleBlockHtml(c)}${generatedLine(generatedAt, appVersion)}
 <div class="tier fail">Not checked: fix the inputs.</div><ul>${result.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`, REPORT_STYLE);
   }
   const w = result.worst;
   const content = `<h1>${esc(title)}</h1>
+${titleBlockHtml(c)}
 ${generatedLine(generatedAt, appVersion)}
 <div class="tier" data-role="report-verdict"><span class="${result.pass ? 'pass' : 'fail'}">${result.pass ? 'PASS' : 'FAIL'}</span>: worst ${fmt(w.ratio, 2)} of the allowable, ${esc(w.where)}, case "${esc(w.caseName)}". The verdict is Kellogg, the weld and the shoe section; WRC 537 is a second opinion.</div>
+${sourceHtml(c)}
 ${inputsHtml(c)}
 ${criteriaHtml(c)}
 ${loadCasesHtml(c)}
@@ -189,6 +223,6 @@ ${sizesHtml(c, sizeFactors)}
 <h2>Methods and benchmarks</h2>
 <ul><li>${esc(KELLOGG_LABEL)}.</li><li>${esc(WELD_LABEL)}.</li><li>${esc(WRC_LABEL)}.</li><li>${esc(BENCHMARK_TEXT)}</li></ul>
 ${limitationsHtml(LIMITATIONS.map(esc))}
-${SIGN_HTML}`;
+${signHtml(c)}`;
   return reportDocument(title, content, REPORT_STYLE);
 }

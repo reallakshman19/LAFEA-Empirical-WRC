@@ -7,7 +7,10 @@
  *  - Size (or NPS, Name, Label): the row's name;
  *  - OD and Wall: the pipe;
  *  - optional: Pad width, Pad length, Pad thickness; L1 (web length), L2 (gusset length), Plate thickness (an
- *    arrangement only; own plates keep their sizes); Height; Weld leg.
+ *    arrangement only; own plates keep their sizes); Height; Weld leg;
+ *  - optional: W, WL, WC: the size's own loads (kN, or "(N)" in the header), put into every load case.
+ * A size filled from the database (shoe-standard.js) may also set its arrangement or plates, mill tolerance and shoe
+ * allowable (shoe-case.js normalizeSize).
  * WRC 537 is left out here, as it is from the verdict. Pure: no DOM.
  */
 import { MAX_SIZES, SIZE_KEYS, isCustomShoe, normalizeShoeCase } from './shoe-case.js';
@@ -28,6 +31,8 @@ export const SIZE_FIELDS = Object.freeze({
   weldLeg: Object.freeze(['shoe.weldLeg', 'Weld leg']),
 });
 const ARRANGEMENT_ONLY = ['webLength', 'gussetLength', 'plateThickness'];
+/** The size's own loads: key → label (kN). */
+export const SIZE_LOADS = Object.freeze({ W: 'W', WL: 'WL', WC: 'WC' });
 const HEADERS = Object.freeze({
   size: 'label', nps: 'label', name: 'label', label: 'label', 'pipe size': 'label', dn: 'label',
   od: 'outsideDiameter', 'outside diameter': 'outsideDiameter', 'pipe od': 'outsideDiameter',
@@ -40,8 +45,12 @@ const HEADERS = Object.freeze({
   'plate thickness': 'plateThickness', 'plate t': 'plateThickness', 'plate thk': 'plateThickness',
   height: 'height', h: 'height', 'shoe height': 'height',
   'weld leg': 'weldLeg', weld: 'weldLeg', leg: 'weldLeg',
+  w: 'W', wl: 'WL', wc: 'WC',
 });
 const LENGTH_UNITS = Object.freeze({ mm: 1, in: 25.4, inch: 25.4, inches: 25.4, '"': 25.4 });
+const FORCE_UNITS = Object.freeze({ kn: 1, n: 0.001 });
+const isLoad = (key) => Object.hasOwn(SIZE_LOADS, key);
+const columnName = (key) => (key === 'label' ? 'Size' : (SIZE_FIELDS[key]?.[1] ?? SIZE_LOADS[key]));
 
 const splitter = (header) => {
   if (header.includes('\t')) return (line) => line.split('\t');
@@ -68,15 +77,16 @@ export function parseShoeSizes(text) {
     const key = HEADERS[word] ?? null;
     let factor = 1;
     if (key && key !== 'label' && unitText) {
-      if (LENGTH_UNITS[unitText]) factor = LENGTH_UNITS[unitText];
-      else problems.push(`Line ${first + 1}: "${cell}": the unit "${unitText}" is not a length unit this app knows (mm, in).`);
+      const units = isLoad(key) ? FORCE_UNITS : LENGTH_UNITS;
+      if (units[unitText]) factor = units[unitText];
+      else problems.push(`Line ${first + 1}: "${cell}": the unit "${unitText}" is not a ${isLoad(key) ? 'force unit this app knows (kN, N)' : 'length unit this app knows (mm, in)'}.`);
     }
     return { key, header: cell, word, factor };
   });
   const keys = columns.map((c) => c.key).filter(Boolean);
-  for (const key of new Set(keys)) if (keys.filter((k) => k === key).length > 1) problems.push(`Line ${first + 1}: two columns are read as ${key === 'label' ? 'Size' : SIZE_FIELDS[key][1]}. Keep one.`);
+  for (const key of new Set(keys)) if (keys.filter((k) => k === key).length > 1) problems.push(`Line ${first + 1}: two columns are read as ${columnName(key)}. Keep one.`);
   const unknown = columns.filter((c) => !c.key && c.word !== '');
-  if (unknown.length) problems.push(`Line ${first + 1}: ${unknown.map((c) => `"${c.header}"`).join(', ')} ${unknown.length > 1 ? 'are not columns' : 'is not a column'} this app reads. The header row names Size, OD, Wall, and optionally Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg.`);
+  if (unknown.length) problems.push(`Line ${first + 1}: ${unknown.map((c) => `"${c.header}"`).join(', ')} ${unknown.length > 1 ? 'are not columns' : 'is not a column'} this app reads. The header row names Size, OD, Wall, and optionally Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg, W, WL, WC.`);
   if (!keys.includes('label')) problems.push(`Line ${first + 1}: the header row has no Size column.`);
   if (!keys.includes('outsideDiameter')) problems.push(`Line ${first + 1}: the header row has no OD column.`);
   const sizes = [];
@@ -93,8 +103,8 @@ export function parseShoeSizes(text) {
       if (column.key === 'label') size.label = cell;
       else if (column.key && cell !== '') {
         const v = Number(cell.replace(/[−–]/gu, '-'));
-        if (Number.isFinite(v) && v > 0) size[column.key] = Number((v * column.factor).toPrecision(10));
-        else problems.push(`Line ${line}: ${column.header} is "${cell}"; enter a length more than 0, or leave it blank for the shoe's own.`);
+        if (isLoad(column.key) ? Number.isFinite(v) : Number.isFinite(v) && v > 0) size[column.key] = Number((v * column.factor).toPrecision(10));
+        else problems.push(`Line ${line}: ${column.header} is "${cell}"; enter ${isLoad(column.key) ? 'a load in kN' : 'a length more than 0'}, or leave it blank for the shoe's own.`);
       }
     });
     if (!size.label) problems.push(`Line ${line}: no size name.`);
@@ -108,9 +118,18 @@ export function parseShoeSizes(text) {
   return { sizes, problems };
 }
 
-/** The shoe case with a size's dimensions put in (a blank keeps the shoe's own). The input is never changed. */
+/**
+ * The shoe case with a size's dimensions put in (a blank keeps the shoe's own). A size's arrangement replaces the
+ * shoe's own plates, and its own plates replace the shoe's; its mill tolerance is the pipe's and the pad's, its
+ * shoe allowable the shoe's, and its loads go into every load case. The input is never changed.
+ */
 export function caseForSize(raw, size) {
   const c = JSON.parse(JSON.stringify(normalizeShoeCase(raw)));
+  if (size.type) { c.shoe.type = size.type; c.shoe.plates = null; }
+  if (Array.isArray(size.plates)) c.shoe.plates = JSON.parse(JSON.stringify(size.plates));
+  if (size.millTolerance) { c.pipe.millTolerance = { ...size.millTolerance }; c.pad.millTolerance = { ...size.millTolerance }; }
+  if (size.shoeS !== undefined && size.shoeS !== '') c.materials.shoeS = size.shoeS;
+  for (const k of Object.keys(SIZE_LOADS)) if (size[k] !== undefined && size[k] !== '') for (const lc of c.cases) lc[k] = size[k];
   for (const [key, [path]] of Object.entries(SIZE_FIELDS)) {
     if (size[key] === '' || size[key] === undefined) continue;
     if (ARRANGEMENT_ONLY.includes(key) && isCustomShoe(c.shoe)) continue;
@@ -118,6 +137,25 @@ export function caseForSize(raw, size) {
     c[group][field] = size[key];
   }
   return c;
+}
+
+/** What a size sets, as [label, value] pairs: its dimensions, then its arrangement or plates, mill tolerance, shoe allowable and loads. */
+export function sizeSettings(size) {
+  const set = (v) => v !== undefined && v !== '';
+  const out = Object.entries(SIZE_FIELDS).filter(([k]) => set(size[k])).map(([k, [, label]]) => [label, String(size[k])]);
+  if (size.type) out.push(['Arrangement', size.type]);
+  if (Array.isArray(size.plates)) out.push(['Plates', `${size.plates.length} of its own`]);
+  if (size.millTolerance) out.push(['Mill tolerance', `${size.millTolerance.value} ${size.millTolerance.unit}`]);
+  if (set(size.shoeS)) out.push(['Shoe allowable', String(size.shoeS)]);
+  for (const k of Object.keys(SIZE_LOADS)) if (set(size[k])) out.push([k, String(size[k])]);
+  return out;
+}
+
+/** A size's own loads as "W / WL / WC" in kN ('' when it has none; a blank one is the shoe's own, shown as —). */
+export function sizeLoads(size) {
+  const keys = Object.keys(SIZE_LOADS);
+  if (!keys.some((k) => size[k] !== undefined && size[k] !== '')) return '';
+  return keys.map((k) => (size[k] === undefined || size[k] === '' ? '—' : String(Number(Number(size[k]).toFixed(3))))).join(' / ');
 }
 
 /** Which of a size's dimensions do nothing because the shoe is its own plates. */
