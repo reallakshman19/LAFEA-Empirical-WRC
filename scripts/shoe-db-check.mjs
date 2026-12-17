@@ -1,0 +1,142 @@
+/**
+ * The pipe-shoe database and its lookups (SHOE-DB-AC2, SHOE-DB-AC3). Runs everywhere, CI included; the comparison
+ * with the owner's workbook itself is scripts/shoe-db-oracle-check.mjs (private).
+ *
+ *  1. The tables are whole: every row as long as its columns, sizes rising, every shoe-table size in the schedule and
+ *     the OD table, every number finite or a blank.
+ *  2. The OD table equals the published pipe ODs (ASME B36.10M: the inch OD × 25.4) to 0.01 mm.
+ *  3. The schedule's computed pad width is (OD + pad thickness)·3.14/3 (a 120° wrap, as the workbook takes π).
+ *  4. The workbook's own hot allowables: CS and SDSS equal their grade rows interpolated (as the workbook rounded them), DSS within 0.1 %; SS and CRA
+ *     do not (D3), so the lookup refuses them away from their own temperatures.
+ *  5. The lookups by hand: the interpolation, its refusals, the rules (arrangement, section, corrosion allowance,
+ *     mill tolerance, support material), the loads (the "axial" force is W, N → kN), the criteria and the five cases.
+ */
+import assert from 'node:assert/strict';
+import { KSI_TO_MPA, SHOE_DB } from '../src/app/shoe/shoe-db.js';
+import {
+  coldAllowable, hotAllowable, millToleranceFor, standardShoe, supportMaterial, tableSizes, valueAt, valueAtHundreds,
+} from '../src/app/shoe/shoe-lookup.js';
+
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const rel = (a, b, r = 1e-9) => Math.abs(a - b) <= r * Math.max(1, Math.abs(b));
+const okNum = (v) => v === null || Number.isFinite(v);
+
+// 1. Whole tables.
+const { columns } = SHOE_DB.shoeTables;
+for (const table of ['localStress', 'weld']) {
+  for (const cls of ['CS', 'SS']) {
+    const rows = SHOE_DB.shoeTables[table][cls];
+    assert.ok(rows.length >= 20, `${table} ${cls}: ${rows.length} rows`);
+    rows.forEach((r, i) => {
+      assert.equal(r.length, columns.length, `${table} ${cls} row ${i}`);
+      assert.ok(r.every(okNum), `${table} ${cls} NPS ${r[0]}: a value is not a number`);
+      if (i) assert.ok(r[0] > rows[i - 1][0], `${table} ${cls}: sizes must rise`);
+      assert.ok(SHOE_DB.schedule.rows.some((s) => s[0] === r[0]), `${table} ${cls} NPS ${r[0]} not in the schedule`);
+      assert.ok(SHOE_DB.outsideDiameters.some((s) => s[0] === r[0]), `${table} ${cls} NPS ${r[0]} not in the OD table`);
+    });
+  }
+}
+SHOE_DB.schedule.rows.forEach((r) => assert.equal(r.length, SHOE_DB.schedule.columns.length, `schedule NPS ${r[0]}`));
+for (const t of ['allowables', 'hotYield']) {
+  for (const [g, { S }] of Object.entries(SHOE_DB[t].grades)) {
+    assert.equal(S.length, SHOE_DB[t].temperaturesF.length, `${t} ${g}`);
+    assert.ok(S.every(okNum), `${t} ${g}: a value is not a number`);
+  }
+}
+
+// 2. Published ODs.
+const INCH_OD = { 0.5: 0.84, 0.75: 1.05, 1: 1.315, 1.5: 1.9, 2: 2.375, 3: 3.5, 4: 4.5, 6: 6.625, 8: 8.625, 10: 10.75, 12: 12.75 };
+let ods = 0;
+SHOE_DB.outsideDiameters.forEach(([nps, od], i) => {
+  const inch = INCH_OD[nps] ?? nps;
+  assert.ok(nps >= 14 || INCH_OD[nps] !== undefined, `NPS ${nps}: no published OD in this check`);
+  assert.ok(near(od, inch * 25.4, 0.01), `NPS ${nps}: OD ${od} vs ${inch * 25.4}`);
+  if (i) assert.ok(od > SHOE_DB.outsideDiameters[i - 1][1], 'ODs must rise');
+  ods += 1;
+});
+
+// 3. Pad width.
+const sc = (name) => SHOE_DB.schedule.columns.indexOf(name);
+for (const r of SHOE_DB.schedule.rows) {
+  assert.ok(rel(r[sc('csPadWidthCalc')], ((r[sc('od')] + r[sc('csPadThickness')]) * 3.14) / 3), `NPS ${r[0]}: CS pad width`);
+  assert.ok(rel(r[sc('ssPadWidthCalc')], ((r[sc('od')] + r[sc('ssPadThickness')]) * 3.14) / 3), `NPS ${r[0]}: SS pad width`);
+}
+
+// 4. The workbook's own hot allowables against their rows (D3).
+const own = SHOE_DB.classHotAllowable;
+const rowAt = (cls, T) => valueAt(SHOE_DB.classGrade[cls], T).MPa;
+// CS and SDSS as the workbook rounded them (to 0.005 MPa); DSS within 0.1 %.
+for (const [cls, ok] of [['CS', (a, b) => near(a, b, 0.005)], ['SDSS', (a, b) => near(a, b, 0.005)], ['DSS', (a, b) => rel(a, b, 1e-3)]]) {
+  own.temperaturesC.forEach((T, i) => { if (own.MPa[cls][i] !== null) assert.ok(ok(rowAt(cls, T), own.MPa[cls][i]), `${cls} at ${T} °C`); });
+}
+assert.ok(rowAt('SS', 400) > own.MPa.SS[1] * 1.2, 'SS: the row gives about 22 % more than the workbook (D3)');
+assert.ok(rowAt('CRA', 200) > own.MPa.CRA[0] * 1.5, 'CRA: the row is far from the workbook\'s value (D3)');
+
+// 5. The lookups by hand.
+const a106 = valueAt('A106 Gr.B', 400); // 752 °F: 13.9 + (2/50)·(11.4 - 13.9) = 13.8 ksi
+assert.ok(a106.ok && rel(a106.ksi, 13.8), `A106 Gr.B at 400 °C: ${a106.ksi}`);
+assert.ok(rel(valueAt('A106 Gr.B', 20).ksi, 20), 'the first column covers -20 to 100 °F');
+assert.ok(rel(valueAt('A283 Gr.C', 260).ksi, 16.3), 'exactly on a column (500 °F)');
+assert.equal(valueAt('A106 Gr.B', 460).ok, false, '860 °F: a blank column refuses');
+assert.equal(valueAt('A387 Gr.11 Cl.1', 490).ok, false, 'above the table refuses');
+assert.equal(valueAt('A106 Gr.B', -40).ok, false, 'below -20 °F refuses');
+assert.equal(valueAt('No such grade', 100).ok, false, 'an unknown grade refuses');
+// Neighbouring columns vs the workbook's whole hundreds (D6): A387 at 450 °C = 842 °F.
+assert.ok(rel(valueAt('A387 Gr.11 Cl.1', 450).ksi, 16.8 + (42 / 50) * (16.3 - 16.8)), 'A387 at 842 °F, neighbouring columns');
+assert.ok(rel(valueAtHundreds('A387 Gr.11 Cl.1', 450).ksi, 16.8 + (42 / 100) * (15 - 16.8)), 'A387 at 842 °F, whole hundreds');
+assert.ok(rel(coldAllowable('A106 Gr.B').MPa, 20 * KSI_TO_MPA), 'Sc of A106 Gr.B');
+assert.equal(hotAllowable('CS', 400).MPa, own.MPa.CS[1], 'CS at 400 °C: the workbook\'s own');
+assert.ok(rel(hotAllowable('CS', 300).MPa, rowAt('CS', 300)), 'CS at 300 °C: the row');
+assert.equal(hotAllowable('SS', 400).MPa, own.MPa.SS[1], 'SS at 400 °C: the workbook\'s own');
+assert.equal(hotAllowable('SS', 300).ok, false, 'SS at 300 °C: type it (D3)');
+assert.match(hotAllowable('SS', 300).problem, /D3/u);
+assert.deepEqual(millToleranceFor(24), { value: 12.5, unit: '%' });
+assert.deepEqual(millToleranceFor(26), { value: 0.3, unit: 'mm' });
+assert.deepEqual(supportMaterial('CS', 10), { grade: 'A283 Gr.C', temperatureC: 206 });
+assert.deepEqual(supportMaterial('SS', 10), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
+assert.deepEqual(supportMaterial('SS', 1.5), { grade: 'A240 TP316/316L', temperatureC: 450 });
+assert.deepEqual(supportMaterial('CS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'the design temperature (D4)');
+assert.deepEqual(supportMaterial('SS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'below 450 °C the rule picks A283 Gr.C');
+assert.deepEqual(supportMaterial('SS', 10, 450), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
+assert.deepEqual(tableSizes('weld', 'CS').slice(0, 2), [1.5, 2]);
+
+const row = (table, cls, nps) => {
+  const r = SHOE_DB.shoeTables[table][cls].find((x) => x[0] === nps);
+  return Object.fromEntries(columns.map((c, i) => [c, r[i]]));
+};
+const cs10 = standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 400 });
+const t10 = row('localStress', 'CS', 10);
+assert.ok(cs10.ok, cs10.problems.join('; '));
+assert.equal(cs10.fields.shoe.type, 'E');
+assert.equal(cs10.fields.pipe.outsideDiameter, 273.05);
+assert.equal(cs10.fields.pipe.corrosionAllowance, 1);
+assert.deepEqual([cs10.fields.shoe.webLength, cs10.fields.shoe.gussetLength, cs10.fields.shoe.height, cs10.fields.shoe.plateThickness], [t10.W, t10.H, t10.L, t10.WT]);
+assert.deepEqual([cs10.fields.pad.width, cs10.fields.pad.length], [t10.padWidth, t10.padLength]);
+assert.deepEqual(cs10.fields.cases.map((c) => c.kind), ['SUSTAINED', 'THERMAL', 'HYDROTEST', 'OCCASIONAL', 'BLAST']);
+for (const c of cs10.fields.cases) {
+  assert.ok(rel(c.W, t10.axial / 1000) && rel(c.WL, t10.longitudinal / 1000) && rel(c.WC, t10.circumferential / 1000), 'loads: axial → W, N → kN');
+}
+assert.deepEqual(cs10.fields.criteria.rules.HYDROTEST, { a: 2.4, b: 0 });
+assert.deepEqual(cs10.fields.criteria.rules.SUSTAINED, { a: 0, b: 2 });
+assert.equal(cs10.fields.criteria.example, false);
+assert.ok(cs10.sources['materials.Sh'] && cs10.sources['pipe.wall'], 'every filled field says where it came from');
+// At 400 °C (752 °F) A283 Gr.C is beyond its table (750 °F): the shoe allowable is left to type, and said (D4).
+assert.ok(cs10.fields.materials.shoeS === '' && cs10.notes.some((n) => /A283 Gr\.C/u.test(n)), 'A283 Gr.C at 400 °C: type it');
+const cs10at300 = standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 300 });
+assert.ok(rel(cs10at300.fields.materials.shoeS, valueAt('A283 Gr.C', 300).MPa), 'the shoe allowable at the design temperature (D4)');
+const cs10shoe = standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 400, shoeTempC: 206 });
+assert.ok(rel(cs10shoe.fields.materials.shoeS, valueAt('A283 Gr.C', 206).MPa) && /you set/u.test(cs10shoe.sources['materials.shoeS']), 'a shoe temperature of your own');
+assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 2, pad: false, pressure: 1, tempC: 100 }).fields.shoe.type, 'A');
+assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 30, pad: false, pressure: 1, tempC: 100 }).fields.shoe.type, 'F');
+assert.equal(standardShoe({ table: 'localStress', cls: 'SS', nps: 10, pad: false, pressure: 1, tempC: 100 }).fields.pipe.corrosionAllowance, 0);
+assert.equal(standardShoe({ table: 'weld', cls: 'CS', nps: 4, pad: true, pressure: 1, tempC: 100 }).weldSection.type, 'A');
+assert.equal(standardShoe({ table: 'weld', cls: 'CS', nps: 6, pad: true, pressure: 1, tempC: 100 }).weldSection.type, 'B');
+const ss300 = standardShoe({ table: 'localStress', cls: 'SS', nps: 10, pad: true, pressure: 1, tempC: 300 });
+assert.ok(ss300.ok && ss300.fields.materials.Sh === '' && ss300.notes.some((n) => /D3/u.test(n)), 'SS at 300 °C leaves Sh to type');
+const blankLoads = standardShoe({ table: 'localStress', cls: 'CS', nps: 0.5, pad: false, pressure: 1, tempC: 100 });
+assert.ok(blankLoads.fields.cases[0].W === 0 && blankLoads.notes.some((n) => /taken as 0/u.test(n)), 'a blank load is 0, said');
+assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: '', tempC: 400 }).ok, false, 'no pressure');
+assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 11, pad: true, pressure: 1, tempC: 400 }).ok, false, 'no NPS 11');
+assert.equal(standardShoe({ table: 'weld', cls: 'DSS', nps: 10, pad: true, pressure: 1, tempC: 400 }).ok, false, 'the weld table is CS and SS');
+
+console.log(`PASS shoe-db: tables whole; ${ods} ODs equal the published ones; pad widths, the workbook's own hot allowables (CS, SDSS, DSS; SS and CRA refused, D3) and every lookup rule as computed by hand`);

@@ -1421,6 +1421,24 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Also:** the lug FE checks get 10 minutes in `run-all-checks.mjs`. They took about 140 s alone on 2026-12-16 and
   timed out at 5 minutes inside the busy 6b gate, while passing alone.
 
+### 3.3zx Pipe shoes: the retired workbook's database in the app (PR 1 of the retirement plan)
+
+- **Owner's decision (2026-12-17):** the shoe workbook retires; its database moves into the app and the public repo.
+  The file itself, its scanned pages and its names stay out (`shoe-confidentiality-check.mjs` still guards them).
+- **`src/app/shoe/shoe-db.js`:** every table and rule of the workbook as data: material classes, ODs, schedule,
+  B31.3 allowables and yields, II-D hot yields, the workbook's own hot allowables, its two standard shoe tables, and
+  its rules (arrangement and section by NPS, corrosion allowance, mill tolerance, support material and temperature,
+  the five load cases' criteria). Written once from the workbook by a private script; edit it in the repo from now on.
+- **`src/app/shoe/shoe-lookup.js`:** `standardShoe()` sets a shoe up from class, NPS, pad, pressure and temperature,
+  saying where every field came from; `valueAt()` interpolates a grade at a temperature; `hotAllowable()` applies
+  D3 and D5; the shoe allowable is taken at the design temperature (D4: the owner's rule, "the workbook is not
+  followed where it is technically wrong"). No screen yet (PR 2).
+- **`docs/PIPE-SHOE-DATABASE.md`:** the map (workbook → database → calculator field) and the workbook's own
+  inconsistencies D2–D6, each with what the app does.
+- **Checks:** `shoe-db-check.mjs` (CI; 12 falsifiers) and the private `shoe-db-oracle-check.mjs`: 1,477 table cells
+  equal; 580 local-stress and 104 weld cases set up from the workbook's own inputs give its 10,150 and 1,300
+  looked-up values; 52 SS shoe allowables differ only by D6.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**
