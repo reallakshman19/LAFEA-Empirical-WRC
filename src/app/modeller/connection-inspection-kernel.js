@@ -47,16 +47,22 @@ export function inspectConnection(request,current,describeFaces){
   const m={hostOverlap:overlap(target.shape,root.shape),attachmentOverlap:overlap(target.shape,attachment.shape),contactArea};
   return finish(inspectPadVolumes(m,request.volumeTolerance),m);
  }
- const tool=current.get(target.inputIds[1]),source=current.get(tool?.inputIds[0]);
- if(target.value.op!=='subtract'||target.inputIds[0]!==attachment.inputIds[1]||tool?.value.op!=='place-on-surface'||tool.inputIds[1]!==attachment.inputIds[1]||source?.value.op!=='solid-cylinder'||tube?.value.kind!=='annular-sweep'||tube.value.path.kind!=='line-path')return unavailable('Opened host and hollow attachment must share actual native root and cylindrical bore tool');
- const {radius,length}=source.value.params,p=tool.value.params;
- if(!sameBoreAxis(axis(radius,length,p),axis(tube.value.section.inner,tube.value.path.length,placed.value.params),request.tolerance))return unavailable('Bore and attachment radius or endpoints disagree');
+ if(target.value.op!=='subtract'||target.lineage?.root!==attachment.inputIds[1]||tube?.value.kind!=='annular-sweep'||tube.value.path.kind!=='line-path')return unavailable('Opened host and hollow attachment must share actual native root and cylindrical bore tool');
+ const expected=axis(tube.value.section.inner,tube.value.path.length,placed.value.params),matches=[];
+ let cut=target;
+ while(cut?.value.op==='subtract'){
+   const tool=current.get(cut.inputIds[1]),source=current.get(tool?.inputIds[0]);
+   if(tool?.value.op==='place-on-surface'&&tool.inputIds[1]===attachment.inputIds[1]&&source?.value.op==='solid-cylinder'&&sameBoreAxis(axis(source.value.params.radius,source.value.params.length,tool.value.params),expected,request.tolerance))matches.push({cut,tool,source,prior:current.get(cut.inputIds[0])});
+   cut=current.get(cut.inputIds[0]);
+ }
+ if(matches.length!==1||!matches[0].prior)return unavailable('Bore and attachment radius or endpoints disagree, or ownership is ambiguous');
+ const {cut:ownCut,tool,source,prior}=matches[0],{radius,length}=source.value.params,p=tool.value.params;
  if(2*request.probeLength>length)return unavailable('End probes overlap; reduce probe length');
  let inner,outer,start,end;
  try{
   inner=native.kind==='extended-shell'?extendedEnvelope(native,true):hostEnvelope(native,native.kind==='sphere-shell'?native.inner:native.section.inner,p.hostAzimuth);outer=outerEnvelope(native,p.hostAzimuth);
   start=cylinder(radius,request.probeLength,0,p);end=cylinder(radius,request.probeLength,length-request.probeLength,p);
-  const m={nativeVolume:volume(root.shape,vt),openedVolume:volume(target.shape,vt),removed:overlap(root.shape,tool.shape),residual:overlap(target.shape,tool.shape),startInside:overlap(start,inner),endInsideOuter:overlap(end,outer),tubeOverlap:overlap(tool.shape,attachment.shape),probeVolume:Math.PI*radius*radius*request.probeLength};
+  const m={nativeVolume:volume(prior.shape,vt),openedVolume:volume(ownCut.shape,vt),removed:overlap(prior.shape,tool.shape),residual:overlap(target.shape,tool.shape),startInside:overlap(start,inner),endInsideOuter:overlap(end,outer),tubeOverlap:overlap(tool.shape,attachment.shape),probeVolume:Math.PI*radius*radius*request.probeLength};
   return finish(inspectBoreVolumes(m,request.volumeTolerance),m);
  }finally{inner?.delete();outer?.delete();start?.delete();end?.delete();}
 }

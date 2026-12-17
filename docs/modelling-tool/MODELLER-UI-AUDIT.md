@@ -15,13 +15,13 @@ view settings, and edited feature sizes. This file lists what was found, what wa
 
 ## Still open (for the layout rework; each needs the owner's go-ahead)
 
-1. **The canvas leaves the screen while you edit.** The edit form is at the bottom of the right column. Reaching it scrolls the 3-D view out of sight.
+1. **Fixed by the layout PR.** ~~The canvas leaves the screen while you edit.~~ From 851 px wide the page is one screen; the form, 3-D view, drawing and results are all in view. The edit form is at the bottom of the right column. Reaching it scrolls the 3-D view out of sight.
 2. **No live preview.** Nothing changes until you click "Apply feature", at the bottom of the form.
 3. **Selecting most features shows nothing.** Only finished bodies are drawn and highlighted. Profiles, paths and placements have no on-canvas mark.
-4. **The parts of an assembly are not linked.** Changing a nozzle's outer radius leaves its bore at the old size, so the geometry fails. The recipe should stay editable as one unit, or its parts should be tied together.
-5. **The toolbar has about 20 controls in one strip.** Kernel tolerances, history limit, recovery and export sit next to Undo and Fit. The intro paragraph is full of jargon.
+4. **Fixed by PR #64** (linked assemblies; a nozzle Ø edit now resizes its bore). ~~The parts of an assembly are not linked.~~ Changing a nozzle's outer radius leaves its bore at the old size, so the geometry fails. The recipe should stay editable as one unit, or its parts should be tied together.
+5. **Fixed by the layout PR.** The bar holds samples, file and edit actions; view controls are in a strip over the 3-D view; tolerances and history limit are in a Settings drop-down; the intro shows only with Help. ~~The toolbar has about 20 controls in one strip.~~ Kernel tolerances, history limit, recovery and export sit next to Undo and Fit. The intro paragraph is full of jargon.
 6. **"Display segments" does nothing once the exact geometry has loaded.** It only affects the quick preview drawn before that.
-7. **Results and status are spread over several boxes as long paragraphs.** They use internal words such as "uncut-native-source", "contact candidate" and "Trim outside host envelope".
+7. **Partly fixed by the layout PR:** the results are now in one Results card, under the views, with the WRC rows first. Still open: the wording. ~~Results and status are spread over several boxes as long paragraphs.~~ They use internal words such as "uncut-native-source", "contact candidate" and "Trim outside host envelope".
 8. **An attachment with offset 0 can float.** Its flat base touches the pipe only along a line, and nothing warns about it.
 9. **The pipe wall's own seam is still at 0°** (`makeWall` is not given the attachment's position). A wide nozzle bore at 0° may hit the same kind of failure. Not reproduced yet.
 

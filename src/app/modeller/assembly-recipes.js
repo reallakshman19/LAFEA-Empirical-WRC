@@ -1,14 +1,17 @@
+import {frameNewAssembly} from './external-exchange.js';
+import {rectanglePoints} from './rectangular-attachment.js';
+import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
-  if(spec.kind==='custom-external')return customExternalAssembly(spec,features,values);
-  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug'];
+  if(spec.kind==='custom-external')return frameNewAssembly(customExternalAssembly(spec,features,values),features,spec.host);
+  const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug','rectangular-attachment'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
-  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
+  if(family!==({'cylinder-nozzle':'pipe','elbow-trunnion':'elbow','pipe-trunnion':'pipe','sphere-nozzle':'sphere','shell-lug':'pipe','rectangular-attachment':'pipe'}[spec.kind]))throw Error('Select the matching native host family');
   const prefix=String(spec.prefix??'').trim();if(!prefix)throw Error('Enter an assembly feature prefix');
-  const existing=new Set(features.map(f=>f.id)),created=[];
+  const existing=new Set(features.map(f=>f.id)),created=[],updates=new Map();
   const add=(suffix,op,params={},inputs=[])=>{const id=prefix+'-'+suffix;if(existing.has(id))throw Error('Assembly feature already exists: '+id);existing.add(id);created.push({id,op,params,inputs});return id;};
   const finite=(name)=>{const v=spec[name];if(!Number.isFinite(v))throw Error('Enter '+name);return v;};
   const positive=name=>{const v=finite(name);if(v<=0)throw Error(name+' must be positive');return v;};
@@ -19,7 +22,9 @@ export function buildAssembly(spec,features,values){
   const placement={station,azimuth,offset,inclination,roll};
   let source,bore=null,opened=spec.host,pad=null;
   const nozzle=spec.kind.endsWith('nozzle');
-  if(spec.kind==='shell-lug'){
+  if(spec.kind==='rectangular-attachment'){
+    source=add('rectangle','polygon-extrude',{points:JSON.stringify(rectanglePoints(positive('along'),positive('around'))),depth:positive('height')});
+  }else if(spec.kind==='shell-lug'){
     const depth=positive('plateThickness');
     if(typeof spec.points!=='string'||!spec.points.trim())throw Error('Enter the lug profile');
     source=add('plate','polygon-extrude',{points:spec.points,depth});
@@ -48,7 +53,7 @@ export function buildAssembly(spec,features,values){
   const placed=add('placed','place-on-surface',placement,[source,spec.host]);
   const attachment=add('attachment','trim-exterior',{},[placed,spec.host]);
   if(spec.pad==='yes'){
-    if(spec.kind==='shell-lug')throw Error('Circular reinforcement recipe is not appropriate for a lug');
+    if(['shell-lug','rectangular-attachment'].includes(spec.kind))throw Error('Circular reinforcement is not appropriate for this attachment.');
     const p=padSpec(positive('radius'),positive('padOuterRadius'),positive('padThickness'));
     const section=add('pad-section','annulus',{outerRadius:p.outerRadius,thickness:p.thickness});
     const path=add('pad-path','line-path',{length:positive('length')});
@@ -56,6 +61,18 @@ export function buildAssembly(spec,features,values){
     const positioned=add('pad-position','place-on-surface',placement,[ring,spec.host]);
     pad=add('reinforcement','curved-pad',{bandThickness:p.bandThickness},[positioned,spec.host]);
   }else if(spec.pad&&spec.pad!=='no')throw Error('Choose reinforcement intent');
-  if(bore){const tool=add('bore-position','place-on-surface',placement,[bore,spec.host]);opened=add('opened-host','subtract',{},[spec.host,tool]);}
-  return {features:created,attachment,host:opened,intent:nozzle?'penetrating':'external',pad};
+  let borePlacement=null;
+  if(bore){
+    borePlacement=add('bore-position','place-on-surface',placement,[bore,spec.host]);
+    const hostPlan=hostCutPlan(features,spec.host),previous=hostPlan.tip;
+    for(const f of hostPlan.updates)updates.set(f.id,f);
+    opened=add('opened-host','subtract',{},[previous,borePlacement]);
+    if(previous!==spec.host)for(const original of features){
+      const f=updates.get(original.id)??original;
+      if(f.op==='weld-interface'&&f.params.intent==='penetrating'&&f.inputs[1]===previous)updates.set(f.id,{...f,inputs:[f.inputs[0],opened]});
+      if(f.op==='bore-inspection'&&f.inputs[0]===previous)updates.set(f.id,{...f,inputs:[opened,f.inputs[1]]});
+    }
+  }
+  created.find(f=>f.id===attachment).params={assemblyLinks:{bore:borePlacement,pad}};
+  return frameNewAssembly({features:created,updates:[...updates.values()],attachment,host:opened,intent:nozzle?'penetrating':'external',pad},features,spec.host);
 }

@@ -9,7 +9,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: 'list',
+  // CI: stop before the job's 30-minute limit, so a stuck test is named in the report instead of the job being cancelled.
+  globalTimeout: process.env.CI ? 25 * 60_000 : 0,
+  // CI also writes every test's time and outcome, uploaded with the report when the job fails.
+  reporter: process.env.CI ? [['list'], ['json', { outputFile: 'test-results/timings.json' }]] : 'list',
   use: {
     baseURL: `http://localhost:${serverPort}`,
     trace: 'on-first-retry',
