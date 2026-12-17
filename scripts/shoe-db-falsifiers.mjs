@@ -1,0 +1,38 @@
+/**
+ * Falsifiers for scripts/shoe-db-check.mjs (SHOE-DB-AC2, SHOE-DB-AC3). Each breaks the pipe-shoe database or its
+ * lookups in memory (scripts/lib/falsify.mjs); the check must fail.
+ */
+import { isMain, runFalsifiers } from './lib/falsify.mjs';
+
+const DB = 'src/app/shoe/shoe-db.js';
+const LOOKUP = 'src/app/shoe/shoe-lookup.js';
+
+export const CHECK = 'scripts/shoe-db-check.mjs';
+export const FALSIFIERS = [
+  { name: 'an OD mistyped', covers: ['SHOE-DB-AC2'],
+    mutations: [{ file: DB, find: '[10, 273.05]', replace: '[10, 273]' }] },
+  { name: 'the °F conversion off', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'export const cToF = (c) => c * 1.8 + 32;', replace: 'export const cToF = (c) => c * 1.8;' }] },
+  { name: 'interpolation from the wrong side', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'else ksi = lo + ((F - temps[i - 1]) / (temps[i] - temps[i - 1])) * (hi - lo);', replace: 'else ksi = hi + ((F - temps[i - 1]) / (temps[i] - temps[i - 1])) * (hi - lo);' }] },
+  { name: 'a blank column read as a value', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'if (lo === null || hi === null) ksi = null;', replace: 'if (false) ksi = null;' }] },
+  { name: 'SS gets the 316 row (D3 ignored)', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: '  if (!classAgreesWithRow(cls)) {', replace: '  if (false) {' }] },
+  { name: 'the mill tolerance threshold moved', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: DB, find: 'millTolerance: { npsAbove: 24,', replace: 'millTolerance: { npsAbove: 26,' }] },
+  { name: 'the hydrotest rule changed', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: DB, find: 'HYDROTEST: { a: 2.4, b: 0 },', replace: 'HYDROTEST: { a: 2, b: 0 },' }] },
+  { name: 'the "axial" force read as the longitudinal one', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "const W = blank(col('axial'),", replace: "const W = blank(col('longitudinal')," }] },
+  { name: 'loads left in N', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "const WC = blank(col('circumferential'), 'circumferential force') / 1000;", replace: "const WC = blank(col('circumferential'), 'circumferential force');" }] },
+  { name: 'the weld section rule off by one size', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: DB, find: "weldSection: [{ upTo: 4, type: 'A' }", replace: "weldSection: [{ upTo: 3, type: 'A' }" }] },
+  { name: 'small SS shoes not of the material table', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'if (rule.smallUpToNps !== undefined && nps <= rule.smallUpToNps) {', replace: 'if (false) {' }] },
+  { name: 'SS given a corrosion allowance', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: DB, find: 'corrosionAllowance: { CS: 1, other: 0 },', replace: 'corrosionAllowance: { CS: 1, other: 1 },' }] },
+];
+
+if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

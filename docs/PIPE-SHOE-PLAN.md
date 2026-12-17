@@ -32,8 +32,11 @@ merged (#74), B3b too (#75), B3c too (#76). The owner chose batch 6 next, in thr
 
 ## 2. Ground rules for every batch
 
-1. **The workbook stays private.** It carries a company's copyright and the names of the engineers who made it.
-   - Never commit it, its tables, its text or its numbers.
+1. **The workbook file stays private; its database is in the app** (the owner, 2026-12-17: "commit it into the
+   public repo", and the workbook retires). It carries a company's copyright and the names of the engineers who
+   made it.
+   - Its tables and rules are in `src/app/shoe/shoe-db.js`, mapped in `docs/PIPE-SHOE-DATABASE.md`.
+   - Never commit the file, its scanned pages, its names, calc numbers, customer or project text.
    - Never name the company in the repo.
    - It lives in `validation/`, which batch 1 makes git ignore for `*.xlsx`.
 2. **The benchmark reference is private.**
@@ -42,6 +45,7 @@ merged (#74), B3b too (#75), B3c too (#76). The owner chose batch 6 next, in thr
    - The checks that need it run on the owner's machine and are skipped in CI, with a plain "skipped: private
      benchmarks not here" line.
    - The status page shows only "N of M private benchmarks match".
+   - The calculated results stay private; the database (above) is in the repo.
 3. **The app is built from published methods,** not from the workbook:
    - Kellogg, *Design of Piping Systems*, for the local stress;
    - Blodgett's weld-line properties for the weld group;
