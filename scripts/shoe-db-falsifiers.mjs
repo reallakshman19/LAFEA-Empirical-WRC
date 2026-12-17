@@ -31,6 +31,8 @@ export const FALSIFIERS = [
     mutations: [{ file: DB, find: "weldSection: [{ upTo: 4, type: 'A' }", replace: "weldSection: [{ upTo: 3, type: 'A' }" }] },
   { name: 'small SS shoes not of the material table', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: LOOKUP, find: 'if (rule.smallUpToNps !== undefined && nps <= rule.smallUpToNps) {', replace: 'if (false) {' }] },
+  { name: 'the shoe back at the workbook\'s fixed temperature', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T);', replace: 'const support = supportMaterial(cls, n);' }] },
   { name: 'SS given a corrosion allowance', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: DB, find: 'corrosionAllowance: { CS: 1, other: 0 },', replace: 'corrosionAllowance: { CS: 1, other: 1 },' }] },
 ];

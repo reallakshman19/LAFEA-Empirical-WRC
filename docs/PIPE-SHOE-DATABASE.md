@@ -1,7 +1,8 @@
 # Pipe shoe database: the retired workbook's tables and rules in the app
 
 **Owner's decision (2026-12-17):** the pipe-shoe workbook retires. Its database moves into the app, and is committed
-to this public repo. Three things never enter the repo:
+to this public repo. **Where the workbook is technically wrong, the app does not follow it** (the owner, same day):
+it does the right thing and says so (section 4). Three things never enter the repo:
 - the workbook file;
 - its scanned pages;
 - its names, calc numbers, customer or project text.
@@ -61,7 +62,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 | Shoe section (weld) | NPS up to 4: section A (one web); otherwise B (web with end gussets) |
 | Sc | The class's pipe grade in the "−20 to 100 °F" column × 6.894757 |
 | Sh | At 200 or 400 °C, the workbook's own class value. Otherwise the grade's row, interpolated between neighbouring columns (see D3, D5). |
-| Shoe allowable | The support material at the shoe temperature: CS → A283 Gr.C at 206 °C; SS → A387 Gr.11 Cl.1 at 450 °C, except NPS up to 1.5, which takes the material table's line-stop plate grade (D4) |
+| Shoe allowable | The support material at the design temperature (D4): CS → A283 Gr.C; SS → A387 Gr.11 Cl.1 from 450 °C, else A283 Gr.C, except NPS up to 1.5, which takes the material table's line-stop plate grade |
 | Load cases | Five: Sustain, Thermal, Hydrotest, Occasional and Blast. Each gets the table's three loads and the design pressure. |
 | Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc |
 | Weld leg | 6 mm |
@@ -72,7 +73,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 |---|---|---|
 | D2 | Its two shoe tables disagree: for the 26 sizes in both, most dimensions differ, and the loads range from 0.07× to 11×. So it checks local stress and the weld on different shoes. Its "Standard / High" switch on the weld sheet feeds no formula. | Both tables are kept exactly, named after their sheets, and the lookup sets a shoe up from either. The owner settles which is current. |
 | D3 | The SS hot allowable at 200 and 400 °C is 316L's, while its own row "A312 TP316/316L" holds 316's, which are higher (about 111 against 91 MPa at 400 °C). CRA's value matches no row. CS and SDSS equal their rows; DSS is 0.03 % off. | At the workbook's temperatures, the workbook's value. For SS and CRA at other temperatures there is no value, and the app asks you to type Sh: never less conservative than the workbook, and no invented data. Send the B31.3 316L row to fill SS everywhere. |
-| D4 | The weld check uses a fixed shoe temperature (CS 206 °C, SS 450 °C), not the design temperature. | Kept, and shown as the source of the shoe allowable. You can edit it. |
+| D4 | The weld check uses a fixed shoe temperature (CS 206 °C, SS 450 °C), not the design temperature. The fillet sits on the pipe, so on a hotter pipe this is unconservative. | The shoe is checked at the design temperature, or at a shoe temperature you set and justify, and the source says so. This shows what the workbook hid: A283 Gr.C, the CS shoe plate, has no tabulated allowable above 750 °F (399 °C), so at 400 °C you are asked for it. The private check proves the workbook's SH at its own fixed temperature. |
 | D5 | Sh uses the 400 °C value at every temperature except exactly 200 °C, which is unconservative above 400 °C. | Interpolates the grade's row at the design temperature, and refuses outside the table or at a blank. At 400 °C this equals the workbook for CS. |
 | D6 | The weld sheet interpolates allowables between whole hundreds of °F, skipping the 50 °F columns. | Interpolates between neighbouring columns. It is equal for CS (A283 Gr.C at 206 °C); the SS shoe (A387 at 450 °C) differs, and the private check proves the workbook's way gives its number. |
 
@@ -81,7 +82,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 **`scripts/shoe-db-oracle-check.mjs`** (owner's PC) gives:
 - 1,477 table cells equal the workbook's;
 - 580 local-stress cases, set up from the workbook's own inputs (class, NPS, pad, load case, pressure, temperature), give its 10,150 looked-up values;
-- 104 weld cases give its 1,300;
+- 104 weld cases give its 1,300 (the shoe allowable taken at the workbook's fixed shoe temperature, D4);
 - 52 SS shoe allowables differ only by D6.
 
 **`scripts/shoe-db-check.mjs`** (CI) checks:

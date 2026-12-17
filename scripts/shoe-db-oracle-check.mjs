@@ -8,14 +8,14 @@
  *     temperature): OD, wall, corrosion allowance, mill tolerance and its unit, pad thickness, width and length,
  *     Sc, Sh, the arrangement, L1, L2, height, the three loads and the case's allowable equal the workbook's cells.
  *  3. Every weld case: the section, d, b1, b2, lever arm, weld leg, the three loads, the support material and its
- *     allowable SH equal. SH comes from neighbouring columns, the workbook's from whole hundreds of °F (D6): where they
+ *     allowable SH at the workbook's fixed shoe temperature equal (the app itself uses the design temperature, D4). SH comes from neighbouring columns, the workbook's from whole hundreds of °F (D6): where they
  *     differ, the check proves the workbook's way gives its number, and counts the case.
  * Prints counts only: the workbook's numbers are in the database, not in this output.
  */
 import assert from 'node:assert/strict';
 import { requireShoeOracle } from './lib/private-benchmarks.mjs';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
-import { standardShoe, supportMaterial, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
+import { standardShoe, supportMaterial, valueAt, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
 
 const data = requireShoeOracle();
 const same = (a, b, rel = 1e-9) => Math.abs(Number(a) - Number(b)) <= rel * Math.max(1, Math.abs(Number(b)));
@@ -93,10 +93,13 @@ for (const run of data.weld) {
   const sup = supportMaterial(x.material, x.nps);
   assert.equal(sup.grade, c.K41, `${where}: support material`);
   assert.ok(same(sup.temperatureC, c.K40), `${where}: shoe temperature`);
-  if (same(s.support.MPa, c.K42)) weldLookups += 1;
+  // The app checks the shoe at the design temperature (D4); at the workbook's fixed shoe temperature it gives its SH.
+  assert.equal(s.support.temperatureC, 400, `${where}: the shoe at the design temperature`);
+  const atWorkbook = valueAt(sup.grade, sup.temperatureC);
+  if (same(atWorkbook.MPa, c.K42)) weldLookups += 1;
   else {
     const h = valueAtHundreds(sup.grade, sup.temperatureC);
-    assert.ok(h.ok && same(h.MPa, c.K42), `${where}: SH ${s.support.MPa} is neither the workbook's nor its hundreds interpolation`);
+    assert.ok(h.ok && same(h.MPa, c.K42), `${where}: SH ${atWorkbook.MPa} is neither the workbook's nor its hundreds interpolation`);
     hundreds += 1;
   }
   weldLookups += 4; weld += 1;

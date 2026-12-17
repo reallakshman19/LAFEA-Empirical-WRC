@@ -95,6 +95,9 @@ assert.deepEqual(millToleranceFor(26), { value: 0.3, unit: 'mm' });
 assert.deepEqual(supportMaterial('CS', 10), { grade: 'A283 Gr.C', temperatureC: 206 });
 assert.deepEqual(supportMaterial('SS', 10), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
 assert.deepEqual(supportMaterial('SS', 1.5), { grade: 'A240 TP316/316L', temperatureC: 450 });
+assert.deepEqual(supportMaterial('CS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'the design temperature (D4)');
+assert.deepEqual(supportMaterial('SS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'below 450 °C the rule picks A283 Gr.C');
+assert.deepEqual(supportMaterial('SS', 10, 450), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
 assert.deepEqual(tableSizes('weld', 'CS').slice(0, 2), [1.5, 2]);
 
 const row = (table, cls, nps) => {
@@ -117,6 +120,12 @@ assert.deepEqual(cs10.fields.criteria.rules.HYDROTEST, { a: 2.4, b: 0 });
 assert.deepEqual(cs10.fields.criteria.rules.SUSTAINED, { a: 0, b: 2 });
 assert.equal(cs10.fields.criteria.example, false);
 assert.ok(cs10.sources['materials.Sh'] && cs10.sources['pipe.wall'], 'every filled field says where it came from');
+// At 400 °C (752 °F) A283 Gr.C is beyond its table (750 °F): the shoe allowable is left to type, and said (D4).
+assert.ok(cs10.fields.materials.shoeS === '' && cs10.notes.some((n) => /A283 Gr\.C/u.test(n)), 'A283 Gr.C at 400 °C: type it');
+const cs10at300 = standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 300 });
+assert.ok(rel(cs10at300.fields.materials.shoeS, valueAt('A283 Gr.C', 300).MPa), 'the shoe allowable at the design temperature (D4)');
+const cs10shoe = standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 400, shoeTempC: 206 });
+assert.ok(rel(cs10shoe.fields.materials.shoeS, valueAt('A283 Gr.C', 206).MPa) && /you set/u.test(cs10shoe.sources['materials.shoeS']), 'a shoe temperature of your own');
 assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 2, pad: false, pressure: 1, tempC: 100 }).fields.shoe.type, 'A');
 assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 30, pad: false, pressure: 1, tempC: 100 }).fields.shoe.type, 'F');
 assert.equal(standardShoe({ table: 'localStress', cls: 'SS', nps: 10, pad: false, pressure: 1, tempC: 100 }).fields.pipe.corrosionAllowance, 0);

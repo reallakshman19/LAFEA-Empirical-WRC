@@ -6,7 +6,9 @@
  *  - Sh at any temperature interpolates the grade's row between neighbouring columns (D5). At the temperatures of the
  *    workbook's own class table (200 and 400 °C) its value is used. A class whose own values are not its row's (SS
  *    holds 316L's, CRA no row's) gets no Sh elsewhere: the reason says to type it (D3).
- *  - The weld check's shoe allowable is the support material at the workbook's shoe temperature (D4).
+ *  - The weld check's shoe allowable is the support material at the design temperature: the fillet sits on the pipe,
+ *    so the workbook's fixed shoe temperature (CS 206 °C, SS 450 °C) is unconservative on a hotter pipe (D4).
+ * The owner's rule (2026-12-17): the workbook is not followed where it is technically wrong.
  * Pure: no DOM.
  */
 import { KSI_TO_MPA, SHOE_DB } from './shoe-db.js';
@@ -86,10 +88,14 @@ export function hotAllowable(cls, tempC) {
   return valueAt(grade, tempC);
 }
 
-/** The support (shoe) material and its temperature for the weld check, by pipe class and NPS (D4). */
-export function supportMaterial(cls, nps) {
+/**
+ * The support (shoe) material and its temperature for the weld check, by pipe class and NPS. With `tempC` (the
+ * design temperature, as the app uses) the material is picked and checked at it; without, at the workbook's fixed
+ * shoe temperature (D4).
+ */
+export function supportMaterial(cls, nps, tempC) {
   const rule = SHOE_DB.rules.support[cls === 'CS' ? 'CS' : 'SS'];
-  const temperatureC = rule.temperatureC;
+  const temperatureC = Number.isFinite(tempC) ? tempC : rule.temperatureC;
   let grade = rule.grade;
   if (rule.smallUpToNps !== undefined && nps <= rule.smallUpToNps) {
     const pipeGrade = SHOE_DB.weldClassGrade[cls] ?? SHOE_DB.classGrade[cls];
@@ -142,12 +148,12 @@ export const workbookCriteria = () => ({
 
 /**
  * A standard shoe, as the workbook would set it up. Input: { table: 'localStress' | 'weld', cls, nps, pad (bool),
- * pressure (bar g), tempC }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
+ * pressure (bar g), tempC, shoeTempC (optional: the shoe's own temperature; blank = the design temperature) }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
  * calculator case's pipe, pad, pressure, materials, shoe, criteria and cases; `sources` says where each field came
  * from (a path such as "pipe.wall" → words). The weld table's shoe is the weld sheet's own section
  * (`weldSection`: type and d, b1, b2), which the caller turns into plates.
  */
-export function standardShoe({ table = 'localStress', cls, nps, pad = true, pressure, tempC } = {}) {
+export function standardShoe({ table = 'localStress', cls, nps, pad = true, pressure, tempC, shoeTempC = '' } = {}) {
   const problems = []; const notes = []; const sources = {};
   const db = SHOE_DB;
   const t = db.shoeTables[table];
@@ -185,12 +191,13 @@ export function standardShoe({ table = 'localStress', cls, nps, pad = true, pres
 
   const Sc = coldAllowable(grade);
   const Sh = hotAllowable(table === 'weld' ? (cls === 'CS' ? 'CS' : 'SS') : cls, T);
-  const support = supportMaterial(cls, n);
+  const ownShoeT = String(shoeTempC).trim() !== '' && Number.isFinite(Number(shoeTempC));
+  const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T);
   const shoeS = valueAt(support.grade, support.temperatureC);
   const materials = { Sc: Sc.ok ? Sc.MPa : '', Sh: Sh.ok ? Sh.MPa : '', shoeS: shoeS.ok ? shoeS.MPa : '' };
   if (Sc.ok) sources['materials.Sc'] = Sc.source; else problems.push(Sc.problem);
   if (Sh.ok) sources['materials.Sh'] = Sh.source; else notes.push(Sh.problem);
-  if (shoeS.ok) sources['materials.shoeS'] = `support material ${shoeS.source} (D4)`; else notes.push(`Type the shoe allowable: ${shoeS.problem}`);
+  if (shoeS.ok) sources['materials.shoeS'] = `support material ${shoeS.source}, ${ownShoeT ? 'the shoe temperature you set' : 'the design temperature'} (D4)`; else notes.push(`Type the shoe allowable: ${shoeS.problem}`);
 
   const blank = (v, what) => {
     if (v !== null && v !== undefined) return v;
@@ -218,7 +225,7 @@ export function standardShoe({ table = 'localStress', cls, nps, pad = true, pres
   return {
     ok: problems.length === 0, problems, notes, fields, sources, weldSection, grade,
     support: { ...support, MPa: shoeS.ok ? shoeS.MPa : null },
-    choice: { table, cls, nps: n, pad: pad === true, pressure: Number(pressure), tempC: T },
+    choice: { table, cls, nps: n, pad: pad === true, pressure: Number(pressure), tempC: T, shoeTempC: ownShoeT ? Number(shoeTempC) : '' },
   };
 }
 

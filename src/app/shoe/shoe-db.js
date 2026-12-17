@@ -292,7 +292,7 @@ export const SHOE_DB = freeze({
     millTolerance: { npsAbove: 24, large: { value: 0.3, unit: 'mm' }, small: { value: 12.5, unit: '%' } },
     /** Attachment material class: NPS below 2 the pipe's own class, else CS. */
     attachmentClass: { ownBelowNps: 2, otherwise: 'CS' },
-    /** Weld check: the shoe material and its temperature (°C) by pipe class. */
+    /** Weld check: the shoe material by pipe class, and the workbook's fixed shoe temperature (°C); the app uses the design temperature (D4). */
     support: {
       CS: { temperatureC: 206, grade: 'A283 Gr.C' },
       SS: { temperatureC: 450, smallUpToNps: 1.5, smallFrom: 'lineStopToPipe', hotFromC: 450, hotGrade: 'A387 Gr.11 Cl.1', grade: 'A283 Gr.C' },

@@ -1417,7 +1417,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   the five load cases' criteria). Written once from the workbook by a private script; edit it in the repo from now on.
 - **`src/app/shoe/shoe-lookup.js`:** `standardShoe()` sets a shoe up from class, NPS, pad, pressure and temperature,
   saying where every field came from; `valueAt()` interpolates a grade at a temperature; `hotAllowable()` applies
-  D3 and D5. No screen yet (PR 2).
+  D3 and D5; the shoe allowable is taken at the design temperature (D4: the owner's rule, "the workbook is not
+  followed where it is technically wrong"). No screen yet (PR 2).
 - **`docs/PIPE-SHOE-DATABASE.md`:** the map (workbook → database → calculator field) and the workbook's own
   inconsistencies D2–D6, each with what the app does.
 - **Checks:** `shoe-db-check.mjs` (CI; 12 falsifiers) and the private `shoe-db-oracle-check.mjs`: 1,477 table cells
