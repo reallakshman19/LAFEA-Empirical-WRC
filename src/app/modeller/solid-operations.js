@@ -1,3 +1,4 @@
+import {hostSeamPlan} from './host-seam.js';
 import {surfaceFrame,frameRotation,isSurfaceHost} from './surface-frame.js';
 
 /** Shallow solid recipes: exact geometry is owned by the kernel, not the renderer. */
@@ -92,7 +93,8 @@ function recipe(op,p,inputs){
 export const solidOperations=Object.freeze(Object.fromEntries([...primitives,...transforms,...booleans].map(op=>[op,(p,inputs)=>recipe(op,p,inputs)])));
 export function kernelPlan(document,values){
   const features=new Map(document.features.map(f=>[f.id,f]));
-  return [...values].filter(([,v])=>isSolid(v)).map(([id,v])=>[id,v,v.kind==='solid-recipe'?features.get(id).inputs:[]]);
+  const seams=hostSeamPlan(document,values);
+  return [...values].filter(([,v])=>isSolid(v)).map(([id,v])=>[id,seams.get(id)?{...v,wallSeamAngle:seams.get(id).angle}:v,v.kind==='solid-recipe'?features.get(id).inputs:[]]);
 }
 /** Trim consumes only attachment, never its host. */
 export function visibleBodies(plan,showInputs){

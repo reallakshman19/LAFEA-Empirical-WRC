@@ -1,3 +1,4 @@
+import {worldJunctionFrame} from './external-exchange.js';
 import {surfaceFrame} from './surface-frame.js';
 import {regionHostFamily} from './engineering-regions.js';
 import {toWrcLoads} from '../wrc/vessel-axes.js';
@@ -49,7 +50,7 @@ export function localLoadPlan(document,values){
     if(weld?.op!=='weld-interface'||trim?.op!=='trim-exterior'||placement?.op!=='place-on-surface'||placement.inputs[1]!==root||!family||!values.has(placement.id))return unresolved('Weld requires direct placement on its actual native trim host');
     if(nativeRoot(physicalHost)!==root||(weld.params.intent==='external'&&physicalHost!==root)||(weld.params.intent==='penetrating'&&features.get(physicalHost)?.op!=='subtract'))return unresolved('Weld physical host does not match placement and attachment intent');
     try{
-      return {id:f.id,weld:weld.id,state:'mapped',family,...mapLocalLoad(load,surfaceFrame(host,placement.params),family,placement.params.inclination),reason:'Nominal junction resultants only; weld coupling, pressure thrust and solver applicability not verified'};
+      return {id:f.id,weld:weld.id,state:'mapped',family,...mapLocalLoad(load,worldJunctionFrame(document.features,trim,surfaceFrame(host,placement.params)),family,placement.params.inclination),reason:'Nominal junction resultants only; weld coupling, pressure thrust and solver applicability not verified'};
     }catch(error){return unresolved(String(error.message??error));}
   });
 }

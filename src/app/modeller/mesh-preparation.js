@@ -18,6 +18,10 @@ export function selectedRegionFaces(request,entry,observation,faces){
   for(const face of faces){if(byId.has(face.hashCode))return null;byId.set(face.hashCode,face);}
   return ids.every(id=>byId.has(id))?ids.map(id=>byId.get(id)):null;
 }
+export function shellMatchesSelectedBodies(mesh,selected,revision){
+  const ids=Object.hasOwn(mesh,'physicalBodyIds')?mesh.physicalBodyIds:mesh.sourceIds;
+  return mesh.sourceRevision===revision&&!!ids&&selected.has(ids.host)&&selected.has(ids.attachment);
+}
 export function preparationPacket(request,response,snapshot,shellMeshes=[]){
   if(!preparationMatches(request,response,snapshot))throw Error('Native preparation belongs to a different request or source revision');
   const selected=new Set(request.bodyIds),bodies=new Map(response.bodies.map(b=>[b.id,b]));
@@ -27,7 +31,7 @@ export function preparationPacket(request,response,snapshot,shellMeshes=[]){
   for(const region of response.regions)if(region.state!=='exported')warnings.push(region.id+': '+region.reason);
   if(request.meshSizeMm===null)warnings.push('No mesh size supplied; downstream mesher requires explicit settings.');
   if(request.idealization==='shell')warnings.push('Native shell reference faces are separate from physical wall STEP bodies; clipped boundary and signed wall offsets do not establish structural coupling.');
-  const prepared=shellMeshes.filter(m=>m.sourceRevision===request.revision&&selected.has(m.sourceIds?.host)&&selected.has(m.sourceIds?.attachment));
+  const prepared=shellMeshes.filter(m=>shellMatchesSelectedBodies(m,selected,request.revision));
   if(prepared.length!==shellMeshes.length)warnings.push('Shell artifacts outside the selected revision or body set were omitted.');
   return {schema:'local-stress-mesh-preparation/1',revision:request.revision,sourceBinding:snapshot.source?JSON.stringify(snapshot.source):null,units:snapshot.units,idealization:request.idealization,meshSizeMm:request.meshSizeMm,bodyIds:request.bodyIds,bodies:response.bodies,regions:response.regions,engineering:snapshot,shellPreparations:prepared,warnings,solverReady:false,limitations:['STEP bodies are native CAD inputs; individual region STEP faces require geometric matching in the receiving mesher.','No FE connectivity, solid element formulation, pressure application or structural coupling is inferred.','Optional existing shell preparations use their stated local analytical idealization; they are not generalized native BRep meshes.']};
 }
