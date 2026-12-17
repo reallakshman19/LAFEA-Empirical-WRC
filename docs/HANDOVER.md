@@ -1498,6 +1498,21 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Effect on the workbook's 580 local-stress cases: K1 changes 14 verdicts, K2 43; the private checks prove those are
   the only differences. The method label now says "checked against Kellogg Subject 3810".
 
+### 3.3zz3 Pipe shoes: the shoe in the 3D modeller (batch 5a)
+
+- The modeller's assembly tool has "Pipe shoe (from the Pipe shoe tab)": prefix, host, station and azimuth (180 =
+  underneath). It takes the shoe the Pipe shoe tab has saved in this browser (`pipe-shoe-source.js`: `shoePlates`,
+  height, pad, outside diameter) and builds it with `pipeShoeAssembly` (`pipe-shoe-recipe.js`) as ordinary features:
+  per plate a `polygon-extrude` and a `translate`, joined by `union`, `place-on-surface` and `trim-exterior`; with a
+  pad, a `curved-pad` band (the pad, a body of its own) and a second band under the plates' footprint that cuts them
+  so they stand on the pad. The overlap before the trim is worked out (the pipe's fall under the footprint + 1 mm).
+- It refuses in plain words: another pipe size, not a straight pipe, no plates or height, a pad as thick as the shoe or
+  smaller than its plates, past the pipe's end, a prefix in use. Hooks: one line each in `assembly-recipes.js` and
+  `assembly-editor.js` (plus the editor's two fields), so #66 rebases over them.
+- Proof: `scripts/shoe-3d-recipe-check.mjs` (22 shoes, A–K with and without a pad, each feature against the
+  calculator's plates, evaluating cleanly; refusals) with 12 falsifiers; `e2e/shoe-3d.spec.js` builds a type E shoe
+  on its pad with the solid kernel (the pad's volume equals the exact wrapped band), one undo, a refusal.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -3,9 +3,11 @@ import {rectanglePoints} from './rectangular-attachment.js';
 import {hostCutPlan} from './assembly-links.js';
 import {padSpec} from './pad-geometry.js';
 import {customExternalAssembly} from './custom-attachment.js';
+import {pipeShoeAssembly} from './pipe-shoe-recipe.js';
 /** Recipes expand to ordinary editable features, never a parallel geometry store. */
 export function buildAssembly(spec,features,values){
   if(spec.kind==='custom-external')return frameNewAssembly(customExternalAssembly(spec,features,values),features,spec.host);
+  if(spec.kind==='pipe-shoe')return frameNewAssembly(pipeShoeAssembly(spec,features,values),features,spec.host);
   const kinds=['cylinder-nozzle','elbow-trunnion','pipe-trunnion','sphere-nozzle','shell-lug','rectangular-attachment'];
   if(!kinds.includes(spec.kind))throw Error('Choose a priority assembly');
   const host=values.get(spec.host),family=host?.kind==='sphere-shell'?'sphere':host?.kind==='annular-sweep'?(host.path.kind==='arc-path'?'elbow':'pipe'):null;
