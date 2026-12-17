@@ -42,3 +42,12 @@
 .shoe__verdict { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--wrc-line); border-left: 4px solid var(--wrc-line); border-radius: var(--ui-radius-lg); font-variant-numeric: tabular-nums; }
 .shoe__verdict--ok { border-left-color: var(--wrc-ok); }
 .shoe__verdict--bad { border-left-color: var(--wrc-bad); }
+/* The workbook's retirement, PR 2: where a database-filled case came from, and the database section. */
+.shoe__source { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--wrc-line); border-radius: var(--ui-radius-lg); font-size: 12px; line-height: 1.4; }
+.shoe__source p { margin: 0; }
+.shoe__notes { margin: 4px 0; padding-left: 18px; font-size: 12px; color: var(--wrc-muted); }
+.shoe__std { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; align-items: end; }
+.shoe__std label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.shoe__std label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 6px; }
+.shoe__std select, .shoe__std input[type="number"] { width: 100%; max-width: 100%; box-sizing: border-box; }
+.shoe__std em { font-style: normal; font-size: 11px; }
