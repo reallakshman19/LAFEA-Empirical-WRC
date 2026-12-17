@@ -2,7 +2,8 @@
  * Decision 25, batch 2b (SHOE-B2-AC2, SHOE-B2-AC4): the Kellogg, weld and WRC 537 engines against hand calculations.
  * Every number here is made up for the check (none comes from the owner's workbook), and every step is written out.
  *
- *  1. Kellogg at the shoe and at the pad's edge: a cross-shaped shoe on a 300 mm pipe with a pad, by hand.
+ *  1. Kellogg at the shoe and at the pad's edge: a cross-shaped shoe on a 300 mm pipe with a pad, by hand. The
+ *     pressure stress is on the pipe's own wall T at both places, the pad only bends (Kellogg 3810 pages 1, 2, 13; K1).
  *  2. A thermal case drops the 1.5 on fC; with no horizontal load the 1.75 branch is taken; with no pad there is one
  *     place; mill tolerance in % or mm; refusals.
  *  3. The stresses scale with the loads when there is no pressure (step L2's exact search relies on it).
@@ -33,8 +34,8 @@ const base = { pipe, pad, outline: shoeOutline(cross), height: 250, loads: { W: 
   const fA = 10000 / 300;
   close(fL, 150, 'fL by hand'); close(fC, 450, 'fC by hand');
   const shapeShoe = Math.sqrt(R) / tShoe ** 1.5;
-  const SLshoe = 1.17 * (fL + 1.5 * fA) * shapeShoe + 2 * R / (2 * tShoe);
-  const SCshoe = 1.17 * (Math.hypot(fL, 1.5 * fC) + 1.5 * fA) * shapeShoe + 2 * R / tShoe;
+  const SLshoe = 1.17 * (fL + 1.5 * fA) * shapeShoe + 2 * R / (2 * tPipe);
+  const SCshoe = 1.17 * (Math.hypot(fL, 1.5 * fC) + 1.5 * fA) * shapeShoe + 2 * R / tPipe;
   // Pad edge: a rectangle of lines 400 × 320: IL = 400³/6 + 320·400²/2, cL = 200; IC = 320³/6 + 400·320²/2, cC = 160.
   const pfL = (4000 * 250) * 200 / (400 ** 3 / 6 + 320 * 400 ** 2 / 2);
   const pfC = (3000 * 250) * 160 / (320 ** 3 / 6 + 400 * 320 ** 2 / 2);
@@ -46,6 +47,7 @@ const base = { pipe, pad, outline: shoeOutline(cross), height: 250, loads: { W: 
   assert.equal(r.ok, true);
   const [shoe, edge] = r.places;
   close(shoe.t, tShoe, 't at the shoe'); close(edge.t, tPipe, 't at the pad edge');
+  close(shoe.T, tPipe, 'T at the shoe: the pipe alone'); close(edge.T, tPipe, 'T at the pad edge');
   close(shoe.lineLoads.fL, fL, 'fL'); close(shoe.lineLoads.fC, fC, 'fC'); close(shoe.lineLoads.fA, fA, 'fA');
   close(shoe.SL, SLshoe, 'SL at the shoe'); close(shoe.SC, SCshoe, 'SC at the shoe');
   close(edge.SL, SLpad, 'SL at the pad edge'); close(edge.SC, SCpad, 'SC at the pad edge');
@@ -58,13 +60,13 @@ const base = { pipe, pad, outline: shoeOutline(cross), height: 250, loads: { W: 
   const thermal = kelloggShoeCheck({ ...base, thermal: true }).places[0];
   const plain = kelloggShoeCheck(base).places[0];
   const shape = Math.sqrt(150) / 16.5 ** 1.5;
-  close(thermal.SC, 1.17 * (Math.hypot(150, 450) + 1.5 * (10000 / 300)) * shape + 300 / 16.5, 'thermal SC drops the 1.5');
+  close(thermal.SC, 1.17 * (Math.hypot(150, 450) + 1.5 * (10000 / 300)) * shape + 300 / 7.75, 'thermal SC drops the 1.5');
   close(thermal.SL, plain.SL, 'thermal SL unchanged');
   const vertical = kelloggShoeCheck({ ...base, loads: { W: 10000 } }).places[0];
   assert.equal(vertical.branch, '1.75');
-  close(vertical.SC, 1.75 * (10000 / 300) * shape + 300 / 16.5, 'no horizontal load: the 1.75 branch');
+  close(vertical.SC, 1.75 * (10000 / 300) * shape + 300 / 7.75, 'no horizontal load: the 1.75 branch');
   const bare = kelloggShoeCheck({ ...base, pad: null });
-  assert.equal(bare.places.length, 1); close(bare.places[0].t, 7.75, 'no pad: the pipe alone');
+  assert.equal(bare.places.length, 1); close(bare.places[0].t, 7.75, 'no pad: the pipe alone'); close(bare.places[0].T, 7.75, 'no pad: T = t');
   close(lessMillTolerance(10, { value: 0.3, unit: 'mm' }), 9.7, 'mill tolerance in mm');
   close(lessMillTolerance(10, { value: 12.5, unit: '%' }), 8.75, 'mill tolerance in %');
   assert.match(kelloggShoeCheck({ ...base, allowable: 0 }).reasons.join(' '), /allowable/u);

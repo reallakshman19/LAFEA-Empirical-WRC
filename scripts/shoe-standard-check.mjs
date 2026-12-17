@@ -11,7 +11,7 @@
  *  5. Blast is a kind of load case: its own criteria rule, and the loads paste reads it.
  */
 import assert from 'node:assert/strict';
-import { CASE_KINDS, DEFAULT_SHOE_CASE, normalizeShoeCase, runShoeCase, sourceChanges } from '../src/app/shoe/shoe-case.js';
+import { CASE_KINDS, DEFAULT_SHOE_CASE, KELLOGG_TOTAL_LIMIT_MPA, isCapped, normalizeShoeCase, runShoeCase, sourceChanges } from '../src/app/shoe/shoe-case.js';
 import { kindOf } from '../src/app/shoe/shoe-loads.js';
 import { standardShoe, valueAt } from '../src/app/shoe/shoe-lookup.js';
 import { allowablesFrom, applyAllowables, applyStandardShoe, weldTablePlates } from '../src/app/shoe/shoe-standard.js';
@@ -36,8 +36,12 @@ assert.deepEqual(c.cases.map((x) => [x.name, x.kind]), [['Sustain', 'SUSTAINED']
 const r = runShoeCase(c);
 assert.ok(r.ok, r.problems?.join('; '));
 const blast = r.cases.find((x) => x.kind === 'BLAST');
-assert.ok(rel(blast.allowable, 2 * c.materials.Sc), 'Blast: 2·Sc');
-assert.ok(rel(r.cases.find((x) => x.kind === 'SUSTAINED').allowable, 2 * c.materials.Sh), 'Sustain: 2·Sh');
+// K2: the workbook's rules carry Kellogg's 30,000 psi limit, so CS's 2·Sc (about 276 MPa) is held to it.
+assert.equal(c.criteria.cap, KELLOGG_TOTAL_LIMIT_MPA, "the workbook's rules carry Kellogg's limit");
+assert.ok(std.sources['criteria.cap'].includes('Table B note 1'), 'and say where it comes from');
+assert.ok(2 * c.materials.Sc > KELLOGG_TOTAL_LIMIT_MPA && isCapped('BLAST', c.criteria, c.materials), 'CS 2·Sc is above the limit');
+assert.ok(rel(blast.allowable, Math.min(2 * c.materials.Sc, KELLOGG_TOTAL_LIMIT_MPA)), 'Blast: 2·Sc, at most the limit');
+assert.ok(rel(r.cases.find((x) => x.kind === 'SUSTAINED').allowable, Math.min(2 * c.materials.Sh, KELLOGG_TOTAL_LIMIT_MPA)), 'Sustain: 2·Sh, at most the limit');
 assert.ok(rel(c.materials.shoeS, valueAt('A283 Gr.C', 300).MPa), 'the shoe at the design temperature');
 assert.ok(c.source, 'the case remembers where it came from');
 assert.match(c.source.label, /Local-stress table: NPS 10 CS, with pad, 19\.6 bar g, 300 °C/u);

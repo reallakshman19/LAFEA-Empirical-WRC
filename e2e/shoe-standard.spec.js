@@ -146,3 +146,29 @@ test('every standard size fills the sizes table with each size\'s loads in one u
   expect((await caseOf(page)).sizes).toHaveLength(29);
 });
 
+
+test('Kellogg 3810: the workbook rules hold each allowable to 30,000 psi, and the pressure is on the pipe\'s own wall', async ({ page }) => {
+  const shoe = shoeOf(page);
+  await fill(shoe);
+  // K2: the limit is filled with the workbook's rules, shown, and editable.
+  await expect(shoe.locator('[data-crit-cap]')).toHaveValue('206.84');
+  await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('at most 206.8 MPa');
+  const hydro = shoe.locator('[data-crit-allow="HYDROTEST"]');
+  await expect(hydro).toHaveText('206.8 (the limit)');
+  await expect(hydro).toHaveAttribute('data-capped', 'true');
+  const sc = Number((await caseOf(page)).materials.Sc);
+  await shoe.locator('[data-crit-cap]').fill('');
+  await expect(hydro).toHaveText((2.4 * sc).toFixed(1));
+  await expect(hydro).toHaveAttribute('data-capped', 'false');
+  expect((await caseOf(page)).criteria.cap).toBe('');
+  await shoe.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(hydro).toHaveText('206.8 (the limit)');
+
+  // K1: at the shoe the pad bends with the pipe (t) but the pressure is on the pipe alone (T), as at the pad's edge.
+  const kellogg = shoe.locator('[data-role="shoe-kellogg"]').first();
+  await expect(kellogg.locator('thead th')).toHaveText(['Place', 't, mm', 'T, mm', 'fL', 'fC', 'fA', 'SL, MPa', 'SC, MPa', 'SL ratio', 'SC ratio']);
+  const atShoe = kellogg.locator('[data-place="SHOE"] td');
+  const atEdge = kellogg.locator('[data-place="PAD_EDGE"] td');
+  await expect(atShoe.nth(2)).toHaveText(await atEdge.nth(1).innerText());
+  expect(Number(await atShoe.nth(1).innerText())).toBeGreaterThan(Number(await atShoe.nth(2).innerText()));
+});

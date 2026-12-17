@@ -6,9 +6,12 @@ import { isMain, runFalsifiers } from './lib/falsify.mjs';
 
 const STD = 'src/app/shoe/shoe-standard.js';
 const CASE = 'src/app/shoe/shoe-case.js';
+const LOOKUP = 'src/app/shoe/shoe-lookup.js';
 
 export const CHECK = 'scripts/shoe-standard-check.mjs';
 export const FALSIFIERS = [
+  { name: "the workbook's rules without Kellogg's limit (K2)", covers: ['SHOE-STD-AC1'],
+    mutations: [{ file: LOOKUP, find: '  cap: KELLOGG_TOTAL_LIMIT_MPA,\n', replace: "  cap: '',\n" }] },
   { name: 'the fill loses the title, supports and sizes', covers: ['SHOE-STD-AC1'],
     mutations: [{ file: STD, find: '  const next = clone(state);\n  Object.assign(next,', replace: '  const next = clone({});\n  Object.assign(next,' }] },
   { name: 'the weld table keeps an arrangement', covers: ['SHOE-STD-AC1'],

@@ -28,7 +28,7 @@
 import './shoe.css';
 import {
   CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, PLATE_FACES, SHOE_PRESETS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates,
-  REPORT_FIELDS, sourceChanges,
+  KELLOGG_TOTAL_LIMIT_MPA, REPORT_FIELDS, allowableFor, isCapped, sourceChanges,
 } from './shoe-case.js';
 import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
 import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
@@ -149,6 +149,9 @@ export function mountShoeCalculator(host) {
               <td><input data-crit="${k}.a" type="number" step="any" inputmode="decimal" aria-label="${esc(label)}: a"></td>
               <td><input data-crit="${k}.b" type="number" step="any" inputmode="decimal" aria-label="${esc(label)}: b"></td>
               <td data-crit-allow="${k}"></td></tr>`).join('')}</tbody></table>
+          <label class="wrc__field">No allowable above, MPa (blank: no limit)
+            <input data-crit-cap type="number" step="any" min="0" inputmode="decimal" aria-label="No allowable above, MPa">
+            <span class="wrc__fieldhelp">Kellogg 3810, Table B note 1: the total allowable shall not exceed 30,000 psi (${KELLOGG_TOTAL_LIMIT_MPA} MPa).</span></label>
           <div class="shoe__actions">
             <button type="button" data-act="rememberCriteria">Remember as my criteria</button>
             <button type="button" data-act="useCriteria">Use my criteria</button>
@@ -233,6 +236,7 @@ export function mountShoeCalculator(host) {
       const [kind, key] = el.dataset.crit.split('.');
       el.value = state.criteria.rules[kind][key];
     }
+    $('[data-crit-cap]').value = state.criteria.cap ?? '';
     renderCases();
     renderPlates();
   }
@@ -305,12 +309,14 @@ export function mountShoeCalculator(host) {
     store.set(CASE_KEY, state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
     for (const kind of Object.keys(CASE_KINDS)) {
-      const r = state.criteria.rules[kind];
-      $(`[data-crit-allow="${kind}"]`).textContent = fmt(Number(r.a) * Number(state.materials.Sc) + Number(r.b) * Number(state.materials.Sh), 1);
+      const capped = isCapped(kind, state.criteria, state.materials);
+      const cell = $(`[data-crit-allow="${kind}"]`);
+      cell.textContent = `${fmt(allowableFor(kind, state.criteria, state.materials), 1)}${capped ? ' (the limit)' : ''}`;
+      cell.dataset.capped = capped ? 'true' : 'false';
     }
     $('[data-slot="criteriaNote"]').innerHTML = state.criteria.example
       ? '<strong class="wrc__bad">Example, set your own.</strong> These multipliers are a starting point, not a design basis: enter your project\'s criteria, then "Remember as my criteria" to use them for every new case.'
-      : `${esc(state.criteria.label)}. Allowable = a × Sc + b × Sh.`;
+      : `${esc(state.criteria.label)}. Allowable = a × Sc + b × Sh${Number(state.criteria.cap) > 0 ? `, at most ${fmt(Number(state.criteria.cap), 1)} MPa` : ''}.`;
     const custom = isCustomShoe(state.shoe);
     $('[data-role="custom-note"]').hidden = !custom;
     $('[data-role="arrangement-fields"]').hidden = custom;
@@ -523,8 +529,8 @@ export function mountShoeCalculator(host) {
 
   function caseDetailHtml(c) {
     const k = c.kellogg;
-    const kellogg = k.ok ? `<table class="wrc__table" data-role="shoe-kellogg"><thead><tr><th>Place</th><th>t, mm</th><th>fL</th><th>fC</th><th>fA</th><th>SL, MPa</th><th>SC, MPa</th><th>SL ratio</th><th>SC ratio</th></tr></thead><tbody>
-      ${k.places.map((p) => `<tr data-place="${p.id}"><td>${esc(p.label)}</td><td>${fmt(p.t, 2)}</td><td>${fmt(p.lineLoads.fL, 1)}</td><td>${fmt(p.lineLoads.fC, 1)}</td><td>${fmt(p.lineLoads.fA, 1)}</td>
+    const kellogg = k.ok ? `<table class="wrc__table" data-role="shoe-kellogg"><thead><tr><th>Place</th><th title="The wall that bends: the pipe, with the pad at the shoe">t, mm</th><th title="The pipe's own wall, which carries the pressure (Kellogg 3810)">T, mm</th><th>fL</th><th>fC</th><th>fA</th><th>SL, MPa</th><th>SC, MPa</th><th>SL ratio</th><th>SC ratio</th></tr></thead><tbody>
+      ${k.places.map((p) => `<tr data-place="${p.id}"><td>${esc(p.label)}</td><td>${fmt(p.t, 2)}</td><td>${fmt(p.T, 2)}</td><td>${fmt(p.lineLoads.fL, 1)}</td><td>${fmt(p.lineLoads.fC, 1)}</td><td>${fmt(p.lineLoads.fA, 1)}</td>
         <td data-sl="${p.SL}">${fmt(p.SL, 1)}</td><td data-sc="${p.SC}">${fmt(p.SC, 1)}</td><td>${verdict(p.ratioSL)}</td><td>${verdict(p.ratioSC)}</td></tr>`).join('')}
       </tbody><caption>Line loads in N/mm. ML = WL × height = ${fmt(k.moments.ML / 1e6, 2)} kN·m, MC = ${fmt(k.moments.MC / 1e6, 2)} kN·m. Allowable ${fmt(c.allowable, 1)} MPa${c.kind === 'THERMAL' ? '; thermal case: fL and fC combined without the 1.5' : ''}.</caption></table>`
       : `<ul class="shoe__problems">${k.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
@@ -545,7 +551,7 @@ export function mountShoeCalculator(host) {
 
   host.addEventListener('input', (event) => {
     const el = event.target;
-    const key = el.dataset.sk ?? el.dataset.crit ?? el.dataset.case ?? el.dataset.plate;
+    const key = el.dataset.sk ?? el.dataset.crit ?? el.dataset.case ?? el.dataset.plate ?? (el.hasAttribute('data-crit-cap') ? 'criteria.cap' : undefined);
     if (key !== undefined) remember(`field:${key}`);
     if (el.dataset.sk) {
       setPath(state, el.dataset.sk, readValue(el));
@@ -556,6 +562,9 @@ export function mountShoeCalculator(host) {
       state.shoe.plates = updatePlate(state.shoe.plates, id, { [k]: readValue(el) });
       selectedPlate = id;
       if (k === 'kind' || k === 'faces') renderPlates();
+    } else if (el.hasAttribute('data-crit-cap')) {
+      state.criteria.cap = readValue(el);
+      if (state.criteria.example) state.criteria = { ...state.criteria, example: false, label: 'Criteria for this case' };
     } else if (el.dataset.crit) {
       const [kind, key] = el.dataset.crit.split('.');
       state.criteria.rules[kind][key] = readValue(el);

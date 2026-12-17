@@ -12,6 +12,7 @@
  * Pure: no DOM.
  */
 import { KSI_TO_MPA, SHOE_DB } from './shoe-db.js';
+import { KELLOGG_TOTAL_LIMIT_MPA } from './shoe-case.js';
 
 export const SHOE_TABLES = Object.freeze({ localStress: SHOE_DB.shoeTables.localStress.label, weld: SHOE_DB.shoeTables.weld.label });
 export const WORKBOOK_CRITERIA_LABEL = 'Shoe workbook rules';
@@ -139,10 +140,14 @@ export function ruleType(rules, nps) {
 
 export const millToleranceFor = (nps) => ({ ...(nps > SHOE_DB.rules.millTolerance.npsAbove ? SHOE_DB.rules.millTolerance.large : SHOE_DB.rules.millTolerance.small) });
 
-/** The workbook's criteria set, in the calculator's form. */
+/**
+ * The workbook's criteria set, in the calculator's form, with Kellogg's limit of 30,000 psi on any allowable (Subject
+ * 3810, Table B note 1; K2: the workbook has no limit, so its allowables could pass it).
+ */
 export const workbookCriteria = () => ({
   label: WORKBOOK_CRITERIA_LABEL,
   example: false,
+  cap: KELLOGG_TOTAL_LIMIT_MPA,
   rules: Object.fromEntries(Object.entries(SHOE_DB.rules.criteria).map(([k, v]) => [k, { ...v }])),
 });
 
@@ -221,6 +226,7 @@ export function standardShoe({ table = 'localStress', cls, nps, pad = true, pres
     shoe = { type, webLength: col('W'), gussetLength: col('H'), plateThickness: col('WT'), height: col('L'), weldLeg: db.rules.weldLeg };
     sources.shoe = `${t.label}, NPS ${n}: arrangement ${type} by the NPS rule`;
   }
+  sources['criteria.cap'] = 'Kellogg 3810 Table B note 1: no allowable above 30,000 psi (K2; the workbook has no limit)';
   const fields = { pipe, pad: padFields, pressure: Number(pressure), materials, shoe, criteria: workbookCriteria(), cases };
   return {
     ok: problems.length === 0, problems, notes, fields, sources, weldSection, grade,

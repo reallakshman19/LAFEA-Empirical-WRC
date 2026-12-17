@@ -36,10 +36,20 @@ export const CASE_KINDS = Object.freeze({
   OTHER: 'Other',
 });
 
-/** The example criteria set: an allowable of a·Sc + b·Sh for each kind. Not anyone's design basis: set your own. */
+/**
+ * Kellogg Subject 3810, Table B note 1: the total allowable stress shall not exceed 30,000 psi (K2). In MPa, to 0.01.
+ * A criteria set may carry it as `cap`; the workbook's rules carry it, the example set does not.
+ */
+export const KELLOGG_TOTAL_LIMIT_MPA = Math.round(30000 * 0.006894757 * 100) / 100;
+
+/**
+ * The example criteria set: an allowable of a·Sc + b·Sh for each kind, at most `cap` MPa when it has one ('' for none).
+ * Not anyone's design basis: set your own.
+ */
 export const EXAMPLE_CRITERIA = Object.freeze({
   label: 'Example, set your own',
   example: true,
+  cap: '',
   rules: Object.freeze({
     SUSTAINED: Object.freeze({ a: 0, b: 1 }),
     THERMAL: Object.freeze({ a: 1.25, b: 0.25 }),
@@ -110,6 +120,7 @@ export function normalizeShoeCase(raw) {
     rules[kind] = { a: pick(rule?.a, d.criteria.rules[kind].a), b: pick(rule?.b, d.criteria.rules[kind].b) };
   }
   const example = isObj(r.criteria) ? r.criteria.example === true : true;
+  const cap = example ? d.criteria.cap : pick(r.criteria?.cap, '');
   return {
     schema: SHOE_CASE_SCHEMA,
     title: String(pick(r.title, d.title)).slice(0, 120),
@@ -137,7 +148,7 @@ export function normalizeShoeCase(raw) {
       weldLeg: pick(s.weldLeg, d.shoe.weldLeg),
       plates: Array.isArray(s.plates) ? s.plates.slice(0, MAX_PLATES).map(normalizePlate) : null,
     },
-    criteria: { label: example ? EXAMPLE_CRITERIA.label : String(r.criteria?.label ?? 'My criteria').slice(0, 80), example, rules },
+    criteria: { label: example ? EXAMPLE_CRITERIA.label : String(r.criteria?.label ?? 'My criteria').slice(0, 80), example, cap: cap === null ? '' : cap, rules },
     // An empty list stays empty (and is reported), so a file never gets loads it did not have.
     cases: (Array.isArray(r.cases) ? r.cases : d.cases).slice(0, MAX_CASES).map(normalizeLoadCase),
     supports: (Array.isArray(r.supports) ? r.supports : []).slice(0, MAX_SUPPORTS).map((x, i) => ({
@@ -182,6 +193,7 @@ export function filledValues(c) {
   for (const path of SOURCE_FIELDS) out[path] = valueAtPath(c, path) ?? null;
   out['shoe.plates'] = Array.isArray(c.shoe?.plates) ? JSON.stringify(c.shoe.plates) : null;
   out['criteria.label'] = c.criteria?.label ?? null;
+  out['criteria.cap'] = c.criteria?.cap ?? null;
   for (const kind of Object.keys(CASE_KINDS)) {
     out[`criteria.rules.${kind}.a`] = c.criteria?.rules?.[kind]?.a ?? null;
     out[`criteria.rules.${kind}.b`] = c.criteria?.rules?.[kind]?.b ?? null;
@@ -260,10 +272,18 @@ export const shoePlates = (shoe) => (isCustomShoe(shoe)
   ? shoe.plates.map((p) => ({ ...p, x: num(p.x), y: num(p.y), length: num(p.length), thickness: num(p.thickness) }))
   : shoePreset(shoe.type, { webLength: num(shoe.webLength), gussetLength: num(shoe.gussetLength), thickness: num(shoe.plateThickness) }));
 
-/** The allowable for a kind of load case under a criteria set: a·Sc + b·Sh. */
+/** The allowable for a kind of load case under a criteria set: a·Sc + b·Sh, at most the set's cap when it has one. */
 export function allowableFor(kind, criteria, { Sc, Sh }) {
   const rule = criteria?.rules?.[kind] ?? { a: 0, b: 1 };
-  return num(rule.a) * num(Sc) + num(rule.b) * num(Sh);
+  const value = num(rule.a) * num(Sc) + num(rule.b) * num(Sh);
+  const cap = num(criteria?.cap);
+  return cap > 0 ? Math.min(value, cap) : value;
+}
+
+/** True when the set's cap, not a·Sc + b·Sh, gives this kind's allowable. */
+export function isCapped(kind, criteria, { Sc, Sh }) {
+  const cap = num(criteria?.cap);
+  return cap > 0 && allowableFor(kind, { ...criteria, cap: '' }, { Sc, Sh }) > cap;
 }
 
 /** Problems with the inputs, as plain sentences (empty when every check can run). */
@@ -285,6 +305,7 @@ export function shoeCaseProblems(c) {
   pos(c.materials.shoeS, 'The shoe material\'s hot allowable');
   if (!isCustomShoe(c.shoe)) { pos(c.shoe.webLength, 'The web length'); pos(c.shoe.gussetLength, 'The gusset length'); pos(c.shoe.plateThickness, 'The plate thickness'); }
   nonneg(c.shoe.height, 'The shoe height'); pos(c.shoe.weldLeg, 'The weld leg');
+  if (c.criteria.cap !== '' && !(num(c.criteria.cap) > 0)) out.push('Criteria: the most any allowable may be must be more than 0, or blank for no limit.');
   for (const [kind, rule] of Object.entries(c.criteria.rules)) {
     if (!(num(rule.a) >= 0) || !(num(rule.b) >= 0) || !(num(rule.a) + num(rule.b) > 0)) out.push(`Criteria, ${CASE_KINDS[kind]}: the multipliers must be 0 or more, and not both 0.`);
   }

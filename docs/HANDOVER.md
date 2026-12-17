@@ -1486,6 +1486,18 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   its own lazy chunk or is in the first load (proved both ways). `e2e/shoe-lazy.spec.js` checks nothing of the screen
   loads before the tab, a project's shoe set before then reaches it, and a reload on the tab loads it at once.
 
+### 3.3zz2 Pipe shoes: checked against Kellogg Subject 3810 (PR 4 of the retirement plan)
+
+- The 13 Kellogg pages in the owner's workbook were read from a private copy (never committed) and the method checked
+  equation by equation: `docs/PIPE-SHOE-PLAN.md` §9 has every agreement and difference, by page.
+- **K1:** the pressure stress is on the pipe's own wall T, not the pipe and pad (`kelloggStresses(f, { t, T, ... })`;
+  each place returns `t` and `T`; the screen and report show both). **K2:** a criteria set may carry `cap`, the most
+  any allowable may be (`allowableFor`, `isCapped`, `KELLOGG_TOTAL_LIMIT_MPA` = 206.84 MPa); the workbook's rules
+  carry it, with its source; the criteria editor has the field and marks "(the limit)". **K3:** the resultant is kept
+  (safe side), named in the label. The owner chose all three (2026-12-17).
+- Effect on the workbook's 580 local-stress cases: K1 changes 14 verdicts, K2 43; the private checks prove those are
+  the only differences. The method label now says "checked against Kellogg Subject 3810".
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

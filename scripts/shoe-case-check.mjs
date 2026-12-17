@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, SHOE_CASE_SCHEMA, allowableFor, normalizeShoeCase, runShoeCase, shoePlates,
+  CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, KELLOGG_TOTAL_LIMIT_MPA, SHOE_CASE_SCHEMA, allowableFor, isCapped, normalizeShoeCase, runShoeCase, shoePlates,
 } from '../src/app/shoe/shoe-case.js';
 import { kelloggShoeCheck } from '../src/app/shoe/shoe-kellogg.js';
 import { shoeOutline, shoePreset } from '../src/app/shoe/shoe-model.js';
@@ -37,6 +37,24 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
   assert.equal(mine.criteria.example, false); assert.equal(mine.criteria.label, 'Mine');
   assert.deepEqual(mine.criteria.rules.SUSTAINED, { a: 0, b: 2 }); assert.deepEqual(mine.criteria.rules.THERMAL, clone(EXAMPLE_CRITERIA.rules.THERMAL));
   assert.deepEqual(Object.keys(mine.criteria.rules), Object.keys(CASE_KINDS));
+  // K2: a criteria set may carry a limit on every allowable (Kellogg 3810, Table B note 1); the example has none.
+  assert.equal(n.criteria.cap, '', 'the example has no limit');
+  assert.equal(mine.criteria.cap, '', 'no limit unless given');
+  const capped = normalizeShoeCase({ criteria: { example: false, label: 'Capped', cap: 200, rules: { SUSTAINED: { a: 0, b: 2 }, HYDROTEST: { a: 1, b: 0 } } } });
+  assert.equal(capped.criteria.cap, 200, 'a limit is kept');
+  assert.equal(normalizeShoeCase(JSON.parse(JSON.stringify(capped))).criteria.cap, 200, 'and saved');
+  const mats = { Sc: 137.9, Sh: 120 };
+  assert.equal(allowableFor('SUSTAINED', capped.criteria, mats), 200, '2·Sh = 240 is held to the limit');
+  assert.equal(isCapped('SUSTAINED', capped.criteria, mats), true);
+  assert.equal(allowableFor('HYDROTEST', capped.criteria, mats), 137.9, 'under the limit: a·Sc + b·Sh');
+  assert.equal(isCapped('HYDROTEST', capped.criteria, mats), false);
+  assert.equal(allowableFor('SUSTAINED', mine.criteria, mats), 240, 'no limit: a·Sc + b·Sh');
+  assert.equal(KELLOGG_TOTAL_LIMIT_MPA, 206.84, '30,000 psi');
+  for (const bad of [0, -5, 'x']) {
+    assert.match((runShoeCase({ ...clone(DEFAULT_SHOE_CASE), criteria: { ...capped.criteria, cap: bad } }).problems ?? []).join(' '), /most any allowable may be must be more than 0/u, `limit ${bad} refused`);
+  }
+  const run = runShoeCase({ ...clone(DEFAULT_SHOE_CASE), materials: { ...DEFAULT_SHOE_CASE.materials, ...mats }, criteria: capped.criteria });
+  assert.ok(run.ok); assert.equal(run.cases.find((x) => x.kind === 'SUSTAINED')?.allowable ?? 200, 200, 'a run uses the limit');
   const input = clone(DEFAULT_SHOE_CASE); const before = JSON.stringify(input);
   normalizeShoeCase(input); runShoeCase(input);
   assert.equal(JSON.stringify(input), before, 'the input is never changed');

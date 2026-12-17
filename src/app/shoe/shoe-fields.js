@@ -40,7 +40,7 @@ export function sourceLabel(path) {
   if (m) return `Load case ${Number(m[1]) + 1} ${CASE_WORDS[m[2]] ?? m[2]}`;
   return {
     cases: 'Number of load cases', shoe: 'The shoe (arrangement, plates, height, weld leg)', 'pipe.millTolerance': 'Mill tolerance', 'shoe.plates': 'The plates', 'shoe.type': 'Arrangement', 'pad.on': 'Pad',
-    'criteria.label': 'Criteria', 'pipe.millTolerance.unit': 'Mill tolerance unit', 'pad.millTolerance.unit': 'Pad mill tolerance unit',
+    'criteria.label': 'Criteria', 'criteria.cap': 'Allowable at most', 'pipe.millTolerance.unit': 'Mill tolerance unit', 'pad.millTolerance.unit': 'Pad mill tolerance unit',
   }[path] ?? (path.startsWith('criteria.rules.') ? `Criteria ${path.slice(15).replace('.', ' ')}` : path);
 }
 export const showValue = (v) => {
