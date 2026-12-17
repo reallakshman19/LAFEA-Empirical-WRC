@@ -1,11 +1,12 @@
 import {buildAssembly} from './assembly-recipes.js';
 import {isSolid} from './solid-operations.js';
 import {isSurfaceHost} from './surface-frame.js';
+import {pipeShoeTabShoe} from './pipe-shoe-source.js';
 export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   const kind=document.createElement('select'),body=document.createElement('select'),inputs=document.createElement('div'),run=document.createElement('button'),out=document.createElement('p');
   kind.setAttribute('aria-label','Assembly configuration');body.setAttribute('aria-label','Assembly host');
   kind.add(new Option('Select assembly',''));
-  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['rectangular-attachment','Rectangular local attachment'],['custom-external','Custom external attachment']])kind.add(new Option(label,value));
+  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['rectangular-attachment','Rectangular local attachment'],['custom-external','Custom external attachment'],['pipe-shoe','Pipe shoe (from the Pipe shoe tab)']])kind.add(new Option(label,value));
   const controls=new Map();
   function field(name,label,type='number',choices=[]){
     const wrapper=document.createElement('label'),node=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');
@@ -24,6 +25,7 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   function rebuild(){
     controls.clear();inputs.replaceChildren();if(!kind.value)return;
     field('prefix','Assembly feature prefix','text');
+    if(kind.value==='pipe-shoe'){field('station','Assembly host station (0–1)');field('azimuth','Assembly azimuth (degrees; underneath = 180)').value='180';refreshHosts();return;}
     field('station','Assembly host station (0–1)');field('azimuth','Assembly azimuth (degrees; extrados = 0)');field('offset','Assembly overlap offset (mm)');field('inclination','Assembly inclination (degrees)');field('roll','Assembly roll (degrees)');
     if(kind.value==='custom-external'){
       field('source','Custom attachment source body','select');
@@ -48,6 +50,7 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   run.type='button';run.textContent='Create editable assembly';out.setAttribute('role','status');
   run.addEventListener('click',()=>{try{
     const spec={kind:kind.value,host:body.value};for(const [name,{node,type}] of controls)spec[name]=type==='number'?(node.value===''?null:Number(node.value)):node.value;
+    if(spec.kind==='pipe-shoe')spec.shoe=pipeShoeTabShoe();
     const recipe=buildAssembly(spec,getDocument().features,getValues());apply(recipe);out.textContent='Created '+recipe.features.length+' editable features; '+recipe.intent+' intent. Inspect contact and assign weld separately.';
   }catch(error){out.textContent=error.message;onError(error);}});
   host.append(kind,body,inputs,run,out);return {refreshHosts};

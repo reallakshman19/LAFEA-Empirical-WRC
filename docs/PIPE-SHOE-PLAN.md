@@ -285,6 +285,14 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
   - SHOE-B5-AC3: no empirical number changes.
 - **Decision needed at the start:** what the FE compares with. My pick: the shell stress intensity at the weld
   toe, against Kellogg at the same place. That is where both methods aim, so the comparison means something.
+- **Started 2026-12-17.** The owner chose both picks: the FE compares as above, and Batch 5 is built on `main` without
+  waiting for #66 (stalled and conflicting), with the shoe recipe in its own file and one-line hooks into the
+  modeller's recipe list and assembly editor, so #66 rebases over two lines.
+- **5a built** (HANDOVER §3.3zz3): `src/app/modeller/pipe-shoe-recipe.js` and `pipe-shoe-source.js`. The assembly
+  tool's "Pipe shoe (from the Pipe shoe tab)" builds the calculator's own plates on a straight pipe of the same
+  size, at a station and azimuth (180 underneath), as ordinary features, with the pad as a body of its own and the
+  plates standing on it. Named differences from the plan view: the plates stand parallel (as fabricated) at their y
+  measured flat, and the pad's flat footprint is the chord of its arc. Welds come with 5c.
 
 ### Batch 6: the job screen and report (one or two PRs)
 
