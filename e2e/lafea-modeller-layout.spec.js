@@ -83,6 +83,23 @@ test('help text and settings are hidden until asked for, and the bar keeps every
   expect((await box(page.locator('.model-viewbar'))).height).toBeLessThan(50);
 });
 
+// CI's Linux font is wider than Windows': the bar once wrapped there (80 px) while passing here. Force a wide font
+// so a Windows run sees the same: from 1280 px the title shortens instead, and every control stays on screen.
+for (const width of [1400, 1280]) {
+  test(`with a wide font at ${width} px the bar and the view strip stay on one line with every control on screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/modeller.html');
+    await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+    expect((await box(page.locator('.model-bar'))).height).toBeLessThan(60);
+    expect((await box(page.locator('.model-viewbar'))).height).toBeLessThan(50);
+    for (const control of await page.locator('.model-bar :is(button, summary, a, input), .model-viewbar :is(button, select, input)').all()) {
+      const r = await box(control);
+      expect(r.right, await control.evaluate(e => e.id || e.textContent)).toBeLessThanOrEqual(width + 1);
+    }
+    expect((await pageSize(page)).scrollWidth).toBeLessThanOrEqual(width + 1);
+  });
+}
+
 test('the 3D share slider and the workspace choice divide the centre', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1400, height: 900 });

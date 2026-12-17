@@ -129,3 +129,15 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
   #canvas { height:50vh; min-height:300px; }
   .model-settings__panel { right:auto; left:0; }
 }
+/* Windows 1280 px and wider: the bar and the view strip stay on one line whatever the font (CI's Linux font is wider than
+   Windows'). Instead of wrapping, the title and the back link shorten with an ellipsis and the drop-downs narrow. */
+@media (min-width:1280px) {
+  .model-bar, #modeller .model-viewbar, .model-group { flex-wrap:nowrap; }
+  .model-bar > *, #modeller .model-viewbar > *, .model-group > * { flex-shrink:0; }
+  .model-bar h1, .model-back { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .model-back { flex-shrink:3; min-width:1.4em; }
+  .model-spacer { min-width:0; }
+  #modeller .model-viewbar label.model-inline { flex-shrink:1; min-width:0; }
+  #modeller .model-viewbar select { min-width:3.2em; max-width:100%; text-overflow:ellipsis; }
+  #modeller .model-viewbar input[type=number] { width:58px; }
+}
