@@ -3,7 +3,10 @@
  *
  * Needs the private benchmarks (scripts/lib/private-benchmarks.mjs); SKIPPED without them.
  *  1. Kellogg, fed the workbook's own outline numbers: every stress at the shoe and the pad's edge, every case and
- *     load case, equals the workbook to 1e-9, and so does every PASS/FAIL.
+ *     load case, equals the workbook to 1e-9, and so does every PASS/FAIL, except for one named difference, K1
+ *     (Kellogg 3810 pages 1, 2, 13): with a pad, the app's pressure stress at the shoe is on the pipe's own wall T, the
+ *     workbook's on the pipe and pad t. The check proves that is the only difference: each such stress equals the
+ *     workbook's with P·R/(2t) or P·R/t taken out and P·R/(2T) or P·R/T put in, and each verdict follows from those.
  *  2. Kellogg with the engine's own outline: equal for types B, C, D, E, G, H, I (A, F, J and K differ only through
  *     the outline, see shoe-outline-benchmarks-check.mjs).
  *  3. The weld sheet: weld Z, area, stresses and largest loads equal to 1e-9 for every case. The shoe's own section
@@ -22,7 +25,7 @@ const data = requireShoeOracle();
 const same = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
 const mill = (v, u) => ({ value: Number(v), unit: u === '%' ? '%' : 'mm' });
 
-let stresses = 0; let geometryCases = 0;
+let stresses = 0; let geometryCases = 0; let k1Stresses = 0; let k1Verdicts = 0;
 for (const run of [...data.localStress, ...(data.shoeTypes ?? [])]) {
   const c = run.cells;
   const pad = c.N19 === 'Y';
@@ -36,11 +39,24 @@ for (const run of [...data.localStress, ...(data.shoeTypes ?? [])]) {
   const expect = [['SL', 0, c.BN16], ['SC', 0, c.BN20], ...(pad ? [['SL', 1, c.BN27], ['SC', 1, c.BN30]] : [])];
   const r = shoe({ length: Number(c.BC38), IL: Number(c.Q48), IC: Number(c.Q54), cL: Number(c.Q49), cC: Number(c.Q55) });
   assert.equal(r.ok, true, `${where}: ${r.reasons}`);
-  for (const [k, i, wb] of expect) { assert.ok(same(r.places[i][k], Number(wb)), `${where}: ${r.places[i].id} ${k}`); stresses += 1; }
-  assert.equal(r.pass, /PASS/u.test(c.BS35), `${where}: the verdict`);
+  // K1: the workbook's stress at the shoe, its pressure term moved from the pipe and pad (t) to the pipe alone (T).
+  const P = Number(c.N26) * 0.1; const R = Number(c.BC16) / 2;
+  const k1 = (k, i, wb) => {
+    const p = r.places[i]; const div = k === 'SL' ? 2 : 1;
+    return Number(wb) - (P * R) / (div * p.t) + (P * R) / (div * p.T);
+  };
+  const expected = expect.map(([k, i, wb]) => [k, i, k1(k, i, wb)]);
+  for (const [k, i, v] of expected) {
+    assert.ok(same(r.places[i][k], v), `${where}: ${r.places[i].id} ${k}`); stresses += 1;
+    if (!same(v, Number(expect.find((e) => e[0] === k && e[1] === i)[2]))) k1Stresses += 1;
+  }
+  const wbWorst = Math.max(...expect.map((e) => Number(e[2]))) / Number(c.BC22);
+  assert.equal(wbWorst <= 1, /PASS/u.test(c.BS35), `${where}: the workbook's own verdict follows from its stresses`);
+  assert.equal(r.pass, Math.max(...expected.map((e) => e[2])) / Number(c.BC22) <= 1, `${where}: the verdict`);
+  if (r.pass !== /PASS/u.test(c.BS35)) { assert.ok(pad && P > 0, `${where}: only K1 changes a verdict`); k1Verdicts += 1; }
   if ('BCDEGHI'.includes(c.N35)) {
     const own = shoe(shoeOutline(shoePreset(c.N35, { webLength: Number(c.N36), gussetLength: Number(c.N38) })));
-    for (const [k, i, wb] of expect) assert.ok(same(own.places[i][k], Number(wb)), `${where}: own outline ${r.places[i].id} ${k}`);
+    for (const [k, i, v] of expected) assert.ok(same(own.places[i][k], v), `${where}: own outline ${r.places[i].id} ${k}`);
     geometryCases += 1;
   }
 }
@@ -69,4 +85,4 @@ for (const run of [...data.weld, ...(data.weldTypes ?? [])]) {
     assert.equal(r.section.pass, c.K70 === 'OK', `${where}: the section verdict`);
   }
 }
-console.log(`PASS shoe-engines-benchmarks: ${stresses} Kellogg stresses and every verdict equal the workbook; ${geometryCases} cases equal with the engine's own outline; ${weldValues} weld-sheet values equal; type B's section differs in ${typeB} cases by exactly the gussets' parallel-axis term (the workbook conservative)`);
+console.log(`PASS shoe-engines-benchmarks: ${stresses} Kellogg stresses and every verdict equal the workbook, but for K1 (pressure on the pipe's own wall: ${k1Stresses} stresses, ${k1Verdicts} verdicts, each exactly that term); ${geometryCases} cases equal with the engine's own outline; ${weldValues} weld-sheet values equal; type B's section differs in ${typeB} cases by exactly the gussets' parallel-axis term (the workbook conservative)`);

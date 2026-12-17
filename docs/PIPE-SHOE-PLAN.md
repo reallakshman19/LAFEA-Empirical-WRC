@@ -6,7 +6,9 @@ attachment type in the WRC vessel model, because a shoe check has its own load c
 merged (#74), B3b too (#75), B3c too (#76). The owner chose batch 6 next, in three PRs: 6a many supports at once
 (merged, #77), 6b every pipe size (merged, #78), 6c the report (built, HANDOVER §3.3zw). Type F is three webs of L1
 (the owner, 2026-12-16). The owner said "proceed" to B2 with my picks
-(an editable criteria set; the "matches the owner's workbook" label until the Kellogg pages arrive). This file is the plan; each batch's handover note goes in
+(an editable criteria set; the "matches the owner's workbook" label until the Kellogg pages arrive). 2026-12-17: the
+Kellogg pages are checked (§9, PR 4); the owner chose to follow Kellogg where the workbook differs (K1, K2) and to keep
+the workbook's safe-side combination (K3). This file is the plan; each batch's handover note goes in
 `docs/HANDOVER.md` when it is built.
 
 ## 1. What the owner asked
@@ -47,11 +49,12 @@ merged (#74), B3b too (#75), B3c too (#76). The owner chose batch 6 next, in thr
    - The status page shows only "N of M private benchmarks match".
    - The calculated results stay private; the database (above) is in the repo.
 3. **The app is built from published methods,** not from the workbook:
-   - Kellogg, *Design of Piping Systems*, for the local stress;
+   - Kellogg, *Design Manual, Piping Mechanical*, Subject 3810 "Design of pipe attachments" (February 1996), for the
+     local stress;
    - Blodgett's weld-line properties for the weld group;
    - the existing WRC 537 calculator.
-   - Until we have the Kellogg pages, the method label says "matches the owner's workbook", not "checked against
-     the source".
+   - The method label said "matches the owner's workbook" until the Kellogg pages were checked (§9); it now says
+     "checked against Kellogg Subject 3810" and names the differences.
 4. **FE and empirical stay apart.** The shell FE of the 3D shoe is a cross-check and never changes a Kellogg,
    weld or WRC number.
 5. **Every batch is built the same way:**
@@ -304,7 +307,7 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
 | Risk | Handling |
 |---|---|
 | The workbook or its numbers leak into the public repo | Ignore rule; private oracle outside the repo; `shoe-confidentiality-check.mjs`, which holds the workbook's identifying words only as hashes |
-| The Kellogg source is not in hand | Honest label until the pages arrive; nothing is called "source-checked" before then |
+| The Kellogg source is not in hand | Honest label until the pages arrived; checked page by page in PR 4 (§9), each difference named |
 | Workbook quirks (`#N/A`, a FAIL in its own table, the 200 °C switch) | Reported per case and never copied; the app gives a reason where the workbook gives an error |
 | The modeller PRs are unstable | Batch 4 settles them before batch 5 starts; batches 1–3 don't touch the modeller |
 | Arbitrary shapes break the method's assumptions | The model refuses with a reason (plates off the pad, overlaps, a gusset longer than the pad); the outline engine is proven on closed forms |
@@ -320,3 +323,56 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
 | Batch 3 start | Plan-view editing and presets | Same interaction as today, generic presets (see Batch 3) |
 | Batch 4 | Each modeller PR | Green #62 → #64 → #65 in order; run #66's tests first (see Batch 4) |
 | Batch 5 start | FE comparison point | Shell stress at the weld toe vs Kellogg at the same place (see Batch 5) |
+
+## 9. Kellogg Subject 3810, checked equation by equation (PR 4, 2026-12-17)
+
+The owner's workbook carries the 13 pages of Kellogg's *Design Manual, Piping Mechanical*, Subject 3810, "Design of
+pipe attachments" (February 1996) as scanned images. They were read from a private copy outside the repo (never
+committed, like the workbook); this section cites them by page and reproduces none of their text.
+
+**What agrees** (the app as it was, and as it is):
+
+| Kellogg 3810 | The app (`shoe-kellogg.js`, `weld-outline.js`) |
+|---|---|
+| p. 1 ¶2: bending stress 1.17·f·√R / t^1.5; R the outside radius; t the corroded wall plus the pad | the same form at both places; t with the pad at the shoe, the pipe alone at the pad's edge |
+| p. 3 ¶9–10, p. 4 ¶12, Figs III–V: the attachment as lines, f = M·c / I with I in length × distance² | `outlineProperties` and `lineLoads`, exact for any outline of straight lines |
+| p. 4 ¶13, p. 5 ¶14, p. 6 Table A, p. 7: f₁ = fL + 1.5·fA along; f₂ = fR + 1.5·fA around; fR = √(fL² + (1.5·fC)²), or √(fL² + fC²) for thermal expansion | the same; a thermal load case drops the 1.5 on fC |
+| p. 7 note (1): loads added numerically, signs disregarded | `lineLoads` takes the size of each moment and load |
+| pp. 12–13: 1.75 = 1.17 × 1.5 (rounded) for circumferential bending | the 1.75 branch (see K3) |
+| p. 8 Table B: 2.0·Sh normal operating; 1.25·Sc + 0.25·Sh thermal only; 1.5·(Sh + Sc) short time with thermal; 2.4·Sc test | the workbook's rules for Sustain, Thermal, Occasional and Hydrotest |
+
+**What differed, and what the app does now** (counts from `scripts/shoe-workbook-parity-check.mjs`, private, over the
+workbook's 580 local-stress cases; and over every standard size, CS and SS, with and without a pad, at 19.6 bar g and
+300 and 400 °C):
+
+- **K1, the pressure stress (pp. 1, 2 and 13).** Kellogg takes P·R/2T along and P·R/T around on T, the corroded wall
+  of the pipe alone; only the bending uses t with the pad. The workbook used t with the pad for both, so with a pad its
+  pressure stress at the shoe was too low. **The app follows Kellogg** (the owner, 2026-12-17). The screen and the
+  report show both walls (t and T). Effect: ratios up to 43 % higher; 14 of the workbook's own cases and 34 of 330
+  standard sizes go from pass to fail (on the Kellogg check alone).
+- **K2, the limit on the allowable (p. 8 Table B, p. 9 note 1).** The total allowable shall not exceed 30,000 psi
+  (206.84 MPa). The workbook has no limit, so its 2·Sh, 2.4·Sc, 1.5·(Sc + Sh) and 2·Sc for carbon steel are above it.
+  **The app's "Shoe workbook rules" carry the limit** (`criteria.cap`, shown and editable; any criteria set may have
+  one; the example set has none). Effect: 348 of the workbook's 580 allowables are held to the limit, changing 43 of its
+  verdicts; ratios up to 22 % higher on the standard sizes, 5 of 330 go from pass to fail (on the Kellogg check alone).
+- **K3, when to combine fL and fC (p. 7 note 2).** Kellogg: do not use the resultant when fL ≥ 3·fC or fC ≥ 2·fL;
+  take the two separately, the larger governing. The workbook's test reads "and", so it combines almost always (it
+  takes 1.75·(fC + fA) only when both moments are zero). The resultant is never lower than either alone, so the
+  workbook is on the safe side, by at most 4.3 % on the standard sizes, with no verdict changed. **The app keeps the
+  workbook's combination** (the owner, 2026-12-17) and the method label says so.
+
+**Also named, unchanged:**
+
+- Kellogg's t is the corroded wall; the app also takes off the mill tolerance, which is on the safe side.
+- The workbook's Blast case (2·Sc) is its own rule; Table B has no such line. Table B's "short time without thermal"
+  (2.4·Sh) is a line the workbook does not use.
+- Table C (p. 10, attachment materials by temperature) and the trunnion formulas (pp. 12–13) are not used by the shoe
+  check.
+
+**Proof.** `scripts/shoe-engines-check.mjs` checks K1 by hand (T at both places, and T = t without a pad);
+`scripts/shoe-case-check.mjs` and `scripts/shoe-standard-check.mjs` check the limit (kept, saved, refused at 0 or less,
+held to it in a run, and carried by the workbook's rules with its source). New falsifiers: the pressure on t again (K1),
+the limit ignored, lost on save, accepted at 0, and left out of the workbook's rules (K2). The private checks
+(`shoe-engines-benchmarks-check`, `shoe-case-benchmarks-check`, `shoe-workbook-parity-check`) prove each changed stress
+is the workbook's with exactly the K1 term moved, each allowable is the workbook's at most the K2 limit, and each verdict
+follows from those; they print counts only.

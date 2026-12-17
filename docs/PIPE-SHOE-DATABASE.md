@@ -64,7 +64,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 | Sh | At 200 or 400 °C, the workbook's own class value. Otherwise the grade's row, interpolated between neighbouring columns (see D3, D5). |
 | Shoe allowable | The support material at the design temperature (D4): CS → A283 Gr.C; SS → A387 Gr.11 Cl.1 from 450 °C, else A283 Gr.C, except NPS up to 1.5, which takes the material table's line-stop plate grade |
 | Load cases | Five: Sustain, Thermal, Hydrotest, Occasional and Blast. Each gets the table's three loads and the design pressure. |
-| Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc |
+| Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc; each at most 206.84 MPa (30,000 psi: Kellogg 3810 Table B note 1, which the workbook leaves out; K2 in `docs/PIPE-SHOE-PLAN.md` §9) |
 | Weld leg | 6 mm |
 
 **Every standard size** ("Fill the whole shoe and every standard size"): one size row per NPS of the chosen table

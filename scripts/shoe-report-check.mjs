@@ -48,7 +48,7 @@ const weld = tables(html, 'report-weld');
 assert.equal(kellogg.length, result.cases.length, 'a Kellogg table per load case');
 assert.equal(weld.length, result.cases.length, 'a weld table per load case');
 result.cases.forEach((x, i) => {
-  assert.deepEqual(kellogg[i], x.kellogg.places.map((p) => [p.label, fmt(p.t, 2), fmt(p.lineLoads.fL, 1), fmt(p.lineLoads.fC, 1), fmt(p.lineLoads.fA, 1), fmt(p.SL, 1), fmt(p.SC, 1), v(p.ratioSL), v(p.ratioSC)]), `${x.name}: Kellogg`);
+  assert.deepEqual(kellogg[i], x.kellogg.places.map((p) => [p.label, fmt(p.t, 2), fmt(p.T, 2), fmt(p.lineLoads.fL, 1), fmt(p.lineLoads.fC, 1), fmt(p.lineLoads.fA, 1), fmt(p.SL, 1), fmt(p.SC, 1), v(p.ratioSL), v(p.ratioSC)]), `${x.name}: Kellogg`);
   const part = (name, p) => [name, fmt(p.Z_L, 0), fmt(p.Z_C, 0), fmt(p.A, 0), fmt(p.SL, 1), fmt(p.SC, 1), fmt(p.SA, 1), v(p.longitudinal / S), v(p.circumferential / S), fmt(p.maxWL / 1000, 1), fmt(p.maxWC / 1000, 1)];
   assert.deepEqual(weld[i], [part('Weld', x.weld.weld), part('Shoe section', x.weld.section)], `${x.name}: weld and section`);
   assert.ok(text(html).includes(`ML = WL × height = ${fmt(x.kellogg.moments.ML / 1e6, 2)} kN·m, MC = ${fmt(x.kellogg.moments.MC / 1e6, 2)} kN·m`), `${x.name}: the moments`);

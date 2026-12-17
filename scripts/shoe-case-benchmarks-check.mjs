@@ -4,7 +4,9 @@
  *
  * Needs the private benchmarks (scripts/lib/private-benchmarks.mjs); SKIPPED without them. Every local-stress case
  * whose arrangement the engine draws as the workbook does (B, C, D, E, G, H, I) goes through runShoeCase(), the same
- * function the panel runs: SL and SC at the shoe and the pad's edge, and the verdict, equal the workbook to 1e-9.
+ * function the panel runs: SL and SC at the shoe and the pad's edge, and the verdict, equal the workbook to 1e-9,
+ * but for K1 (Kellogg 3810: the pressure stress at the shoe is on the pipe's own wall T, not the pipe and pad t): each
+ * such stress is the workbook's with exactly that term moved, and each verdict follows.
  * Prints counts only.
  */
 import assert from 'node:assert/strict';
@@ -16,7 +18,7 @@ const same = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1, Math.abs
 const KIND = { sustain: 'SUSTAINED', thermal: 'THERMAL', hydrotest: 'HYDROTEST', occasional: 'OCCASIONAL', blast: 'OTHER' };
 const mill = (v, u) => ({ value: Number(v), unit: u === '%' ? '%' : 'mm' });
 
-let cases = 0; let stresses = 0;
+let cases = 0; let stresses = 0; let k1Stresses = 0; let k1Verdicts = 0;
 for (const run of [...data.localStress, ...(data.shoeTypes ?? [])]) {
   const c = run.cells;
   if (!'BCDEGHI'.includes(c.N35)) continue;
@@ -37,10 +39,17 @@ for (const run of [...data.localStress, ...(data.shoeTypes ?? [])]) {
   assert.equal(r.ok, true, `${where}: ${r.problems}`);
   const k = r.cases[0].kellogg;
   const expect = [[0, 'SL', c.BN16], [0, 'SC', c.BN20], ...(c.N19 === 'Y' ? [[1, 'SL', c.BN27], [1, 'SC', c.BN30]] : [])];
-  for (const [i, key, wb] of expect) { assert.ok(same(k.places[i][key], Number(wb)), `${where}: ${k.places[i].id} ${key} ${k.places[i][key]} vs ${wb}`); stresses += 1; }
+  const PR = Number(c.N26) * 0.1 * Number(c.BC16) / 2;
+  const k1 = (i, key, wb) => { const p = k.places[i]; const div = key === 'SL' ? 2 : 1; return Number(wb) - PR / (div * p.t) + PR / (div * p.T); };
+  for (const [i, key, wb] of expect) {
+    const v = k1(i, key, wb);
+    assert.ok(same(k.places[i][key], v), `${where}: ${k.places[i].id} ${key} ${k.places[i][key]} vs ${v}`); stresses += 1;
+    if (!same(v, Number(wb))) k1Stresses += 1;
+  }
   const kelloggPass = k.places.every((p) => p.ratioSL <= 1 && p.ratioSC <= 1);
-  assert.equal(kelloggPass, /PASS/u.test(c.BS35), `${where}: the verdict`);
+  assert.equal(kelloggPass, Math.max(...expect.map(([i, key, wb]) => k1(i, key, wb))) / S <= 1, `${where}: the verdict`);
+  if (kelloggPass !== /PASS/u.test(c.BS35)) { assert.ok(c.N19 === 'Y' && PR > 0, `${where}: only K1 changes a verdict`); k1Verdicts += 1; }
   cases += 1;
 }
 assert.ok(cases > 100, `only ${cases} cases`);
-console.log(`PASS shoe-case-benchmarks: ${cases} benchmark cases typed into the calculator's case give the workbook's ${stresses} stresses and every verdict`);
+console.log(`PASS shoe-case-benchmarks: ${cases} benchmark cases typed into the calculator's case give the workbook's ${stresses} stresses and every verdict, but for K1 (pressure on the pipe's own wall: ${k1Stresses} stresses, ${k1Verdicts} verdicts, each exactly that term)`);

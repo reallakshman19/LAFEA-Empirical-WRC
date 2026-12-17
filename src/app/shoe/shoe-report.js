@@ -9,7 +9,7 @@
  * changed since; the sign-off carries the names given.
  * Numbers are formatted as on the screen. Pure: no DOM (the page look is the WRC report's, wrc-report.js).
  */
-import { CASE_KINDS, PLATE_FACES, REPORT_FIELDS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates, sourceChanges } from './shoe-case.js';
+import { CASE_KINDS, PLATE_FACES, REPORT_FIELDS, allowableFor, isCapped, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates, sourceChanges } from './shoe-case.js';
 import { showValue, sourceLabel } from './shoe-fields.js';
 import { shoeLimits } from './shoe-limits.js';
 import { SHOE_TYPES } from './shoe-model.js';
@@ -90,11 +90,11 @@ ${plates.map((p) => row([esc(p.id), p.kind === 'gusset' ? 'Gusset (around the pi
 
 function criteriaHtml(c) {
   return `<h2>Criteria</h2>
-<div${c.criteria.example ? ' class="fail"' : ''}>${esc(c.criteria.label)}${c.criteria.example ? ': these multipliers are an example, not a design basis.' : '.'} Allowable = a × Sc + b × Sh.</div>
+<div${c.criteria.example ? ' class="fail"' : ''}>${esc(c.criteria.label)}${c.criteria.example ? ': these multipliers are an example, not a design basis.' : '.'} Allowable = a × Sc + b × Sh${Number(c.criteria.cap) > 0 ? `, at most ${fmt(Number(c.criteria.cap), 1)} MPa (Kellogg 3810, Table B note 1: no total allowable above 30,000 psi)` : ''}.</div>
 <table data-role="report-criteria"><tr><th>Kind of load case</th><th class="n">a</th><th class="n">b</th><th class="n">Allowable, MPa</th></tr>
 ${Object.entries(CASE_KINDS).map(([kind, label]) => {
     const r = c.criteria.rules[kind];
-    return row([esc(label), esc(r.a), esc(r.b), fmt(Number(r.a) * Number(c.materials.Sc) + Number(r.b) * Number(c.materials.Sh), 1)]);
+    return row([esc(label), esc(r.a), esc(r.b), `${fmt(allowableFor(kind, c.criteria, c.materials), 1)}${isCapped(kind, c.criteria, c.materials) ? ' (the limit)' : ''}`]);
   }).join('\n')}
 </table>`;
 }
@@ -117,10 +117,10 @@ ${result.cases.map((x) => `<tr${x === result.cases.find((y) => y.name === result
 function caseHtml(x, shoeS) {
   const k = x.kellogg;
   const kellogg = k.ok
-    ? `<table data-role="report-kellogg"><tr><th>Place</th><th class="n">t, mm</th><th class="n">fL</th><th class="n">fC</th><th class="n">fA</th><th class="n">SL, MPa</th><th class="n">SC, MPa</th><th>SL ratio</th><th>SC ratio</th></tr>
-${k.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="n">${fmt(p.t, 2)}</td><td class="n">${fmt(p.lineLoads.fL, 1)}</td><td class="n">${fmt(p.lineLoads.fC, 1)}</td><td class="n">${fmt(p.lineLoads.fA, 1)}</td><td class="n">${fmt(p.SL, 1)}</td><td class="n">${fmt(p.SC, 1)}</td><td>${verdict(p.ratioSL)}</td><td>${verdict(p.ratioSC)}</td></tr>`).join('\n')}
+    ? `<table data-role="report-kellogg"><tr><th>Place</th><th class="n">t, mm</th><th class="n">T, mm</th><th class="n">fL</th><th class="n">fC</th><th class="n">fA</th><th class="n">SL, MPa</th><th class="n">SC, MPa</th><th>SL ratio</th><th>SC ratio</th></tr>
+${k.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="n">${fmt(p.t, 2)}</td><td class="n">${fmt(p.T, 2)}</td><td class="n">${fmt(p.lineLoads.fL, 1)}</td><td class="n">${fmt(p.lineLoads.fC, 1)}</td><td class="n">${fmt(p.lineLoads.fA, 1)}</td><td class="n">${fmt(p.SL, 1)}</td><td class="n">${fmt(p.SC, 1)}</td><td>${verdict(p.ratioSL)}</td><td>${verdict(p.ratioSC)}</td></tr>`).join('\n')}
 </table>
-<div class="muted">Line loads in N/mm. ML = WL × height = ${fmt(k.moments.ML / 1e6, 2)} kN·m, MC = ${fmt(k.moments.MC / 1e6, 2)} kN·m. Allowable ${fmt(x.allowable, 1)} MPa${x.kind === 'THERMAL' ? '; thermal case: fL and fC combined without the 1.5' : ''}. SL = 1.17 (fL + 1.5 fA) √R / t^1.5 + PR / 2t; SC = 1.17 (√(fL² + (k fC)²) + 1.5 fA) √R / t^1.5 + PR / t.</div>`
+<div class="muted">Line loads in N/mm. ML = WL × height = ${fmt(k.moments.ML / 1e6, 2)} kN·m, MC = ${fmt(k.moments.MC / 1e6, 2)} kN·m. Allowable ${fmt(x.allowable, 1)} MPa${x.kind === 'THERMAL' ? '; thermal case: fL and fC combined without the 1.5' : ''}. SL = 1.17 (fL + 1.5 fA) √R / t^1.5 + PR / 2T; SC = 1.17 (√(fL² + (k fC)²) + 1.5 fA) √R / t^1.5 + PR / T, t the wall that bends and T the pipe's own wall (Kellogg 3810).</div>`
     : `<ul>${k.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
   const part = (name, p) => `<tr><td>${name}</td><td class="n">${fmt(p.Z_L, 0)}</td><td class="n">${fmt(p.Z_C, 0)}</td><td class="n">${fmt(p.A, 0)}</td><td class="n">${fmt(p.SL, 1)}</td><td class="n">${fmt(p.SC, 1)}</td><td class="n">${fmt(p.SA, 1)}</td><td>${verdict(p.longitudinal / shoeS)}</td><td>${verdict(p.circumferential / shoeS)}</td><td class="n">${fmt(p.maxWL / 1000, 1)}</td><td class="n">${fmt(p.maxWC / 1000, 1)}</td></tr>`;
   const wrc = x.wrc.ok
