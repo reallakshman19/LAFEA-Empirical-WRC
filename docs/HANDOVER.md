@@ -1439,6 +1439,28 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   equal; 580 local-stress and 104 weld cases set up from the workbook's own inputs give its 10,150 and 1,300
   looked-up values; 52 SS shoe allowables differ only by D6.
 
+### 3.3zy Pipe shoes: "From the database" in the calculator (PR 2 of the retirement plan)
+
+- **Owner's rule (2026-12-17):** "We will not use blindly the workbook when technically wrong." Where the workbook
+  is wrong the app does it right and names the difference (D-numbers in `docs/PIPE-SHOE-DATABASE.md`).
+- **The screen:** a "From the database" section at the top of the shoe form. It loads with the database only when
+  opened (`shoe-standard.js`, a lazy chunk), like the report.
+  - **Fill the whole shoe:** table, class, NPS, pad, design pressure, design temperature and an optional shoe
+    temperature give the pipe, pad, shoe, allowables, the "Shoe workbook rules" criteria and the five load cases
+    (Sustain, Thermal, Hydrotest, Occasional, Blast) with the table's loads. One undo step. The weld table gives
+    the weld sheet's own section as plates.
+  - **Fill only Sc, Sh and the shoe allowable:** from a pipe grade, a shoe grade and the temperatures.
+  - **Where it came from:** the case keeps a `source` (saved with the project). A note above the form says what was
+    filled, what has changed since (old → new), and what to look at (for example "type Sh" for stainless away from
+    200 and 400 °C, D3; "type the shoe allowable" when the shoe material is beyond its table, D4).
+- **Blast** is a kind of load case (its own criteria rule; the loads paste reads it).
+- **Checks:** `shoe-standard-check.mjs` (CI, 9 falsifiers); `e2e/shoe-standard.spec.js` (3 tests); and the
+  private `shoe-workbook-parity-check.mjs`: every workbook case, set up from its own inputs through the screen's
+  functions and run by `runShoeCase`, gives the workbook's results (580 local-stress cases, 1,520 stresses and
+  verdicts equal; 200 of types A and F differ only by the outline; 104 weld cases, 1,400 values equal; type B's
+  section along the pipe left out, the workbook's missing term; 52 SS verdicts at the workbook's SH, D6).
+- **First load:** 495.42 kB of 500 kB (the source note and its helpers); the database stays in the lazy chunk.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

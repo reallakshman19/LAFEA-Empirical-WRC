@@ -29,6 +29,7 @@ export const CASE_KINDS = Object.freeze({
   THERMAL: 'Thermal (expansion)',
   OCCASIONAL: 'Occasional',
   HYDROTEST: 'Hydrotest',
+  BLAST: 'Blast',
   OTHER: 'Other',
 });
 
@@ -41,6 +42,7 @@ export const EXAMPLE_CRITERIA = Object.freeze({
     THERMAL: Object.freeze({ a: 1.25, b: 0.25 }),
     OCCASIONAL: Object.freeze({ a: 0, b: 1.33 }),
     HYDROTEST: Object.freeze({ a: 1, b: 0 }),
+    BLAST: Object.freeze({ a: 0, b: 1 }),
     OTHER: Object.freeze({ a: 0, b: 1 }),
   }),
 });
@@ -69,6 +71,7 @@ export const DEFAULT_SHOE_CASE = Object.freeze({
   ],
   supports: [],
   sizes: [],
+  source: null,
 });
 
 export const MAX_CASES = 50;
@@ -132,7 +135,61 @@ export function normalizeShoeCase(raw) {
       cases: (Array.isArray(x?.cases) ? x.cases : []).slice(0, MAX_CASES).map(normalizeLoadCase),
     })),
     sizes: (Array.isArray(r.sizes) ? r.sizes : []).slice(0, MAX_SIZES).map(normalizeSize),
+    source: normalizeSource(r.source),
   };
+}
+
+/**
+ * Where a case came from, when it was filled from the database (shoe-standard.js): what was chosen (`label`), the
+ * value of every field it filled (`values`, by path such as "pipe.wall" or "cases.0.W"), where each came from
+ * (`sources`) and what to look at (`notes`). Null for a case typed by hand.
+ */
+export function normalizeSource(x) {
+  if (!isObj(x)) return null;
+  const prim = (v) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+  const entries = (o, ok) => (isObj(o) ? Object.entries(o).filter(([k, v]) => k.length <= 120 && ok(v)).slice(0, 400) : []);
+  return {
+    label: String(x.label ?? '').slice(0, 200),
+    choice: Object.fromEntries(entries(x.choice, prim)),
+    values: Object.fromEntries(entries(x.values, prim)),
+    sources: Object.fromEntries(entries(x.sources, (v) => typeof v === 'string').map(([k, v]) => [k, v.slice(0, 200)])),
+    notes: (Array.isArray(x.notes) ? x.notes : []).filter((v) => typeof v === 'string').slice(0, 20).map((v) => v.slice(0, 300)),
+  };
+}
+
+const valueAtPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
+const SOURCE_FIELDS = Object.freeze([
+  'pipe.outsideDiameter', 'pipe.wall', 'pipe.corrosionAllowance', 'pipe.millTolerance.value', 'pipe.millTolerance.unit',
+  'pad.on', 'pad.width', 'pad.length', 'pad.thickness', 'pad.millTolerance.value', 'pad.millTolerance.unit',
+  'pressure', 'materials.Sc', 'materials.Sh', 'materials.shoeS',
+  'shoe.type', 'shoe.webLength', 'shoe.gussetLength', 'shoe.plateThickness', 'shoe.height', 'shoe.weldLeg',
+]);
+
+/** The fields a database fill sets, by path, as they are in `c` (plates and the case count as one value each). */
+export function filledValues(c) {
+  const out = {};
+  for (const path of SOURCE_FIELDS) out[path] = valueAtPath(c, path) ?? null;
+  out['shoe.plates'] = Array.isArray(c.shoe?.plates) ? JSON.stringify(c.shoe.plates) : null;
+  out['criteria.label'] = c.criteria?.label ?? null;
+  for (const kind of Object.keys(CASE_KINDS)) {
+    out[`criteria.rules.${kind}.a`] = c.criteria?.rules?.[kind]?.a ?? null;
+    out[`criteria.rules.${kind}.b`] = c.criteria?.rules?.[kind]?.b ?? null;
+  }
+  out.cases = (c.cases ?? []).length;
+  (c.cases ?? []).forEach((lc, i) => { for (const k of ['name', 'kind', 'W', 'WL', 'WC', 'pressure']) out[`cases.${i}.${k}`] = lc[k]; });
+  return out;
+}
+
+const sameValue = (a, b) => (a === b || (a !== '' && b !== '' && a !== null && b !== null && typeof a !== 'boolean' && typeof b !== 'boolean'
+  && Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && Number(a) === Number(b)));
+
+/** What has changed since the case was filled from the database: [{ path, was, now }]; [] if nothing or no source. */
+export function sourceChanges(c) {
+  if (!c?.source) return [];
+  const now = filledValues(c);
+  return Object.entries(c.source.values)
+    .filter(([path, was]) => !sameValue(was, Object.hasOwn(now, path) ? now[path] : null))
+    .map(([path, was]) => ({ path, was, now: Object.hasOwn(now, path) ? now[path] : null }));
 }
 
 /** One size with only its own keys: a name, and each dimension a number or '' (the shoe's own). */

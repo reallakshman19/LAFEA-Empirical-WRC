@@ -1,0 +1,175 @@
+/**
+ * The pipe shoe "From the database" section (PR 2 of the workbook's retirement, docs/PIPE-SHOE-DATABASE.md): a
+ * standard shoe filled in from the database as the retired workbook set it up (where it is technically right), and
+ * the allowables from a material and a temperature.
+ *
+ * Loaded only when the section is opened (with the database), so the first load does not grow.
+ * applyStandardShoe() and allowablesFrom() are pure; mountStandardPicker() draws the section.
+ */
+import { SHOE_DB } from './shoe-db.js';
+import { filledValues, normalizeShoeCase } from './shoe-case.js';
+import {
+  SHOE_TABLES, coldAllowable, gradesOf, hotAllowable, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt,
+} from './shoe-lookup.js';
+import { weldSectionPreset } from './shoe-weld.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/** The weld sheet's own section as the shoe's plates; a lone web is welded on both faces. */
+export function weldTablePlates({ type, d, b1, b2 }) {
+  return weldSectionPreset(type, { d, b1, b2 }).map((p) => ({ ...p, faces: type === 'A' ? 'both' : 'line' }));
+}
+
+/** A label for what was chosen. */
+export function standardLabel(choice) {
+  const own = choice.shoeTempC === '' || choice.shoeTempC === undefined ? '' : `, shoe at ${choice.shoeTempC} °C`;
+  return `${SHOE_TABLES[choice.table]}: NPS ${choice.nps} ${choice.cls}, ${choice.pad ? 'with' : 'without'} pad, ${choice.pressure} bar g, ${choice.tempC} °C${own}`;
+}
+
+/**
+ * The case with a standard shoe filled in (`std` from standardShoe()). The title, supports and sizes stay; the pipe,
+ * pad, pressure, allowables, shoe, criteria and load cases are the database's, and the case remembers where each
+ * came from (`source`), so later edits show as changes.
+ */
+export function applyStandardShoe(state, std) {
+  const f = std.fields;
+  const next = clone(state);
+  Object.assign(next, clone({ pipe: f.pipe, pad: f.pad, pressure: f.pressure, materials: f.materials, criteria: f.criteria, cases: f.cases }));
+  next.shoe = { ...clone(f.shoe), plates: std.weldSection ? weldTablePlates(std.weldSection) : null };
+  const filled = normalizeShoeCase({ ...next, source: null });
+  return normalizeShoeCase({
+    ...filled,
+    source: { label: standardLabel(std.choice), choice: std.choice, values: filledValues(filled), sources: std.sources, notes: std.notes },
+  });
+}
+
+/**
+ * Sc and Sh of a pipe grade and the shoe allowable of a shoe grade, at the design temperature (and the shoe's own
+ * temperature, if given). A grade that is a class's pipe grade follows that class's rules (D3, D5).
+ * Returns { materials, sources, notes } with only the values it could find.
+ */
+export function allowablesFrom({ grade, tempC, shoeGrade, shoeTempC = '' }) {
+  const materials = {}; const sources = {}; const notes = [];
+  const T = Number(tempC);
+  if (String(tempC).trim() === '' || !Number.isFinite(T)) return { materials, sources, notes: ['Give the design temperature (°C).'] };
+  const sc = coldAllowable(grade);
+  if (sc.ok) { materials.Sc = sc.MPa; sources['materials.Sc'] = sc.source; } else notes.push(sc.problem);
+  const cls = Object.entries(SHOE_DB.classGrade).find(([, g]) => g === grade)?.[0];
+  const sh = cls ? hotAllowable(cls, T) : valueAt(grade, T);
+  if (sh.ok) { materials.Sh = sh.MPa; sources['materials.Sh'] = sh.source; } else notes.push(sh.problem);
+  const ownShoe = String(shoeTempC).trim() !== '' && Number.isFinite(Number(shoeTempC));
+  const s = valueAt(shoeGrade, ownShoe ? Number(shoeTempC) : T);
+  if (s.ok) { materials.shoeS = s.MPa; sources['materials.shoeS'] = `support material ${s.source}, ${ownShoe ? 'the shoe temperature you set' : 'the design temperature'} (D4)`; } else notes.push(`Shoe allowable: ${s.problem}`);
+  return { materials, sources, notes };
+}
+
+/** The case with the allowables put in; its source (if any) records them, so later edits show as changes. */
+export function applyAllowables(state, found, label) {
+  const next = normalizeShoeCase({ ...clone(state), materials: { ...state.materials, ...found.materials } });
+  const values = { ...(state.source?.values ?? {}) };
+  for (const k of Object.keys(found.materials)) values[`materials.${k}`] = next.materials[k];
+  next.source = {
+    label: state.source ? state.source.label : label,
+    choice: state.source?.choice ?? {},
+    values,
+    sources: { ...(state.source?.sources ?? {}), ...found.sources },
+    notes: [...(state.source?.notes ?? []).filter((n) => !/^Type Sh|^Shoe allowable|^Type the shoe allowable/u.test(n)), ...found.notes],
+  };
+  return normalizeShoeCase(next);
+}
+
+const options = (list, selected) => list.map((v) => `<option value="${esc(v)}"${String(v) === String(selected) ? ' selected' : ''}>${esc(v)}</option>`).join('');
+
+/**
+ * Draws the section into `slot`. `api`: getState() → the case; apply(next, message) puts a new case in as one undo
+ * step and redraws.
+ */
+export function mountStandardPicker(slot, api) {
+  const prev = api.getState().source?.choice ?? {};
+  const ui = {
+    table: prev.table in SHOE_TABLES ? prev.table : 'localStress',
+    cls: prev.cls ?? 'CS',
+    nps: prev.nps ?? 10,
+    pad: prev.pad ?? true,
+    pressure: prev.pressure ?? '',
+    tempC: prev.tempC ?? '',
+    shoeTempC: prev.shoeTempC ?? '',
+  };
+  const allGrades = gradesOf('allowables');
+
+  function draw(message = '') {
+    const classes = tableClasses(ui.table);
+    if (!classes.includes(ui.cls)) ui.cls = classes[0];
+    const sizes = tableSizes(ui.table, ui.cls);
+    if (!sizes.includes(Number(ui.nps))) ui.nps = sizes.includes(10) ? 10 : sizes[0];
+    const pipeGrade = (ui.table === 'weld' ? SHOE_DB.weldClassGrade : SHOE_DB.classGrade)[ui.cls];
+    const T = Number(ui.tempC);
+    const shoeT = String(ui.shoeTempC).trim() === '' ? T : Number(ui.shoeTempC);
+    const shoeGrade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(shoeT) ? shoeT : undefined).grade;
+    slot.innerHTML = `
+      <p class="wrc__fieldhelp">The retired shoe workbook's tables and rules (where they are technically right): the pipe, pad,
+        shoe, allowables, the workbook's criteria and its five load cases with the table's loads. One undo takes it back.</p>
+      <div class="wrc__units shoe__std">
+        <label>Table <select data-std="table">${Object.entries(SHOE_TABLES).map(([k, l]) => `<option value="${k}"${k === ui.table ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Class <select data-std="cls">${options(classes, ui.cls)}</select></label>
+        <label>NPS <select data-std="nps">${options(sizes, ui.nps)}</select></label>
+        <label><input type="checkbox" data-std="pad"${ui.pad ? ' checked' : ''}> Pad</label>
+        <label>Design pressure, bar g <input data-std="pressure" type="number" step="any" inputmode="decimal" value="${esc(ui.pressure)}"></label>
+        <label>Design temperature, °C <input data-std="tempC" type="number" step="any" inputmode="decimal" value="${esc(ui.tempC)}"></label>
+        <label>Shoe temperature, °C <input data-std="shoeTempC" type="number" step="any" inputmode="decimal" value="${esc(ui.shoeTempC)}" placeholder="design"></label>
+      </div>
+      <p class="wrc__fieldhelp">Shoe temperature: blank checks the shoe and its weld at the design temperature (the fillet sits on the pipe). Set a lower one only where you can justify it.</p>
+      <div class="shoe__actions"><button type="button" data-std-act="fill">Fill the whole shoe</button></div>
+      <div class="wrc__units shoe__std">
+        <label>Pipe grade <select data-std="grade">${options(allGrades, ui.grade ?? pipeGrade)}</select></label>
+        <label>Shoe grade <select data-std="shoeGrade">${options(allGrades, ui.shoeGrade ?? shoeGrade)}</select></label>
+      </div>
+      <div class="shoe__actions"><button type="button" data-std-act="allowables">Fill only Sc, Sh and the shoe allowable</button></div>
+      <div data-std="status" aria-live="polite">${message}</div>`;
+  }
+
+  const readUi = () => {
+    for (const el of slot.querySelectorAll('[data-std]')) {
+      const k = el.dataset.std;
+      if (k === 'status') continue;
+      ui[k] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+  };
+  slot.addEventListener('change', (event) => {
+    const k = event.target.dataset.std;
+    if (!k) return;
+    readUi();
+    if (k === 'table' || k === 'cls' || k === 'nps') { delete ui.grade; delete ui.shoeGrade; draw(); }
+    if (k === 'tempC' || k === 'shoeTempC') {
+      // No redraw here: a typed temperature commits as focus moves, often onto a button, which must still get its click.
+      const T = Number(String(ui.shoeTempC).trim() === '' ? ui.tempC : ui.shoeTempC);
+      const grade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(T) ? T : undefined).grade;
+      const select = slot.querySelector('[data-std="shoeGrade"]');
+      if (select && select.dataset.chosen !== 'yes') { select.value = grade; ui.shoeGrade = grade; }
+    }
+    if (k === 'shoeGrade') event.target.dataset.chosen = 'yes';
+  });
+  slot.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-std-act]')?.dataset.stdAct;
+    if (!act) return;
+    readUi();
+    if (act === 'fill') {
+      const std = standardShoe({ table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC });
+      if (!std.fields) { draw(problemsHtml(std.problems)); return; }
+      if (std.problems.length) { draw(problemsHtml(std.problems)); return; }
+      api.apply(applyStandardShoe(api.getState(), std));
+      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}.${std.notes.length ? ' Look at:' : ''}</p>${notesHtml(std.notes)}`);
+    }
+    if (act === 'allowables') {
+      const found = allowablesFrom({ grade: ui.grade, tempC: ui.tempC, shoeGrade: ui.shoeGrade, shoeTempC: ui.shoeTempC });
+      if (!Object.keys(found.materials).length) { draw(problemsHtml(found.notes)); return; }
+      api.apply(applyAllowables(api.getState(), found, `Allowables: ${ui.grade} and ${ui.shoeGrade} at ${ui.tempC} °C`));
+      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Allowables filled: ${Object.keys(found.materials).join(', ')}.</p>${notesHtml(found.notes)}`);
+    }
+  });
+  draw();
+}
+
+const problemsHtml = (list) => `<ul class="shoe__problems" data-role="shoe-standard-problems">${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
+const notesHtml = (list) => (list.length ? `<ul class="shoe__notes" data-role="shoe-standard-notes">${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '');

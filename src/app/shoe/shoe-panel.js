@@ -21,10 +21,14 @@
  * cases (and, on request, how much more load each size takes), and open any size to see its detail.
  *
  * Batch 6c: the report (shoe-report.js), every number on the screen with its method label, to print or download.
+ *
+ * The workbook's retirement, PR 2: "From the database" (shoe-standard.js, loaded when opened) fills a standard shoe or
+ * the allowables from the database; the case then says where it came from and what has changed since.
  */
 import './shoe.css';
 import {
   CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, PLATE_FACES, SHOE_PRESETS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates,
+  sourceChanges,
 } from './shoe-case.js';
 import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
 import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
@@ -76,6 +80,24 @@ const FIELDS = Object.freeze({
 });
 
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
+const FIELD_LABELS = Object.fromEntries(Object.entries(FIELDS).flatMap(([group, list]) => list.map(([path, label]) => [path, `${group === 'pad' ? 'Pad ' : ''}${label}`.replace('Pad Width', 'Pad width')])));
+const CASE_WORDS = { name: 'name', kind: 'kind', W: 'W', WL: 'WL', WC: 'WC', pressure: 'pressure' };
+/** Words for a filled field's path (shoe-case.js filledValues). */
+function sourceLabel(path) {
+  if (FIELD_LABELS[path]) return FIELD_LABELS[path];
+  const m = /^cases\.(\d+)\.(\w+)$/u.exec(path);
+  if (m) return `Load case ${Number(m[1]) + 1} ${CASE_WORDS[m[2]] ?? m[2]}`;
+  return {
+    cases: 'Number of load cases', 'shoe.plates': 'The plates', 'shoe.type': 'Arrangement', 'pad.on': 'Pad',
+    'criteria.label': 'Criteria', 'pipe.millTolerance.unit': 'Mill tolerance unit', 'pad.millTolerance.unit': 'Pad mill tolerance unit',
+  }[path] ?? (path.startsWith('criteria.rules.') ? `Criteria ${path.slice(15).replace('.', ' ')}` : path);
+}
+const showValue = (v) => {
+  if (v === null || v === '') return 'blank';
+  if (typeof v === 'boolean') return v ? 'on' : 'off';
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(3)));
+  return String(v).length > 30 ? 'edited' : String(v);
+};
 function setPath(obj, path, value) {
   const keys = path.split('.');
   const last = keys.pop();
@@ -147,6 +169,10 @@ export function mountShoeCalculator(host) {
     </div>
     <div class="wrc__body">
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Shoe inputs">
+        <div class="shoe__source" data-slot="sourceNote" aria-live="polite" hidden></div>
+        <details class="wrc__paste" data-role="shoe-standard"><summary>From the database: a standard shoe, or allowables from a material and temperature</summary>
+          <div data-slot="standard"><p class="wrc__fieldhelp">Loading the database…</p></div>
+        </details>
         <fieldset class="wrc__group"><legend>Pipe</legend>${FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
         <fieldset class="wrc__group"><legend>Pad</legend>
           <label class="wrc__helptoggle"><input type="checkbox" data-sk="pad.on"> The shoe sits on a pad</label>
@@ -287,6 +313,20 @@ export function mountShoeCalculator(host) {
     history.record(state, key);
   }
 
+  /** Where the case came from, if it was filled from the database, and what has changed since. */
+  function renderSource() {
+    const note = $('[data-slot="sourceNote"]');
+    const src = state.source;
+    note.hidden = !src;
+    if (!src) { note.innerHTML = ''; return; }
+    const changes = sourceChanges(state);
+    const shown = changes.slice(0, 8).map((x) => `${esc(sourceLabel(x.path))} ${esc(showValue(x.was))} → ${esc(showValue(x.now))}`);
+    const more = changes.length > 8 ? `; and ${changes.length - 8} more` : '';
+    note.innerHTML = `<p data-role="shoe-source"><strong>From the database:</strong> ${esc(src.label)}.
+      <span data-role="shoe-source-changes">${changes.length ? `Changed since: ${shown.join('; ')}${more}.` : 'Nothing changed since.'}</span></p>
+      ${src.notes.length ? `<ul class="shoe__notes">${src.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
+  }
+
   function renderCases() {
     $('[data-slot="cases"]').innerHTML = `<table class="wrc__table shoe__casetable"><thead><tr><th>Name</th><th>Kind</th><th>W</th><th>WL</th><th>WC</th><th>P, bar</th><th></th></tr></thead><tbody>
       ${state.cases.map((c, i) => `<tr data-case-row="${i}">
@@ -323,6 +363,7 @@ export function mountShoeCalculator(host) {
     $('[data-role="arrangement-fields"]').hidden = custom;
     renderPlan();
     if (!$('[data-slot="plates"]').contains(host.ownerDocument.activeElement)) renderPlates();
+    renderSource();
     $('[data-act="undo"]').disabled = !history.canUndo;
     $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
@@ -572,6 +613,16 @@ export function mountShoeCalculator(host) {
     update();
   });
   $('[data-role="shoe-limits"]').addEventListener('toggle', renderLimits);
+  let standardLoaded = false;
+  $('[data-role="shoe-standard"]').addEventListener('toggle', (event) => {
+    if (!event.target.open || standardLoaded) return;
+    standardLoaded = true;
+    // The database and its section load only when asked for (they are not part of the first load).
+    import('./shoe-standard.js').then(({ mountStandardPicker }) => mountStandardPicker($('[data-slot="standard"]'), {
+      getState: () => state,
+      apply: (next) => { remember(); state = next; selectedPlate = null; selected = 0; fillForm(); update(); },
+    }));
+  });
   $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
   $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);
   $('[data-role="shoe-sizes"]').addEventListener('toggle', renderSizes);
