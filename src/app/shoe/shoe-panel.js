@@ -38,18 +38,13 @@ import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, size
 import { plateRectangles } from './shoe-weld.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 import { FIELDS, showValue, sourceLabel } from './shoe-fields.js';
+import { CASE_KEY, CRITERIA_KEY, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
 
-const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
-const CRITERIA_KEY = 'lafea-emp-app/pipe-shoe/my-criteria';
 export { KELLOGG_LABEL } from './shoe-labels.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const verdict = (ratio) => `<span class="${ratio <= 1 ? 'wrc__ok' : 'wrc__bad'}">${fmt(ratio, 2)} ${ratio <= 1 ? 'pass' : 'FAIL'}</span>`;
-const store = {
-  get(key) { try { const v = globalThis.localStorage?.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; } },
-  set(key, value) { try { globalThis.localStorage?.setItem(key, JSON.stringify(value)); } catch { /* storage optional */ } },
-};
 
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 function setPath(obj, path, value) {
@@ -97,7 +92,7 @@ export function planSvg(plates, pad, { view = planView(plates, pad), selectedId 
 }
 
 export function mountShoeCalculator(host) {
-  let state = normalizeShoeCase(store.get(CASE_KEY) ?? (store.get(CRITERIA_KEY) ? { ...DEFAULT_SHOE_CASE, criteria: store.get(CRITERIA_KEY) } : DEFAULT_SHOE_CASE));
+  let state = storedShoeCase();
   let result = null;
   let selected = 0;
   let selectedPlate = null; // the plate picked on the plan

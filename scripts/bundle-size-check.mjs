@@ -8,6 +8,8 @@
  * Fails when:
  *  - the first-load JS is over the limit;
  *  - the LAFEA standalone controller is in the first load (it must stay a lazy chunk);
+ *  - the pipe-shoe screen (src/app/shoe/shoe-panel.js) is not its own lazy chunk, or is in the first load (it loads
+ *    when its tab is first shown, shoe-lazy.js);
  *  - dist/index.html does not load the entry chunk the manifest names.
  */
 import { readFileSync, statSync } from 'node:fs';
@@ -64,6 +66,15 @@ for (const row of rows) {
   }
 }
 
+// Lazy screens: each must be its own chunk (a dynamic entry), and not reached from the entry by static imports.
+for (const [source, words] of [['src/app/shoe/shoe-panel.js', 'The pipe-shoe screen']]) {
+  // Vite keys a lazy chunk by its source path, or (when it also shares code) as "_<name>-<hash>.js" with `name` set.
+  const name = source.split('/').pop().replace(/\.js$/u, '');
+  const chunk = manifest[source] ?? Object.values(manifest).find((c) => c.name === name && c.file.endsWith('.js'));
+  if (!chunk?.isDynamicEntry) failures.push(`${words} (${source}) is not its own lazy chunk; it must be loaded with import().`);
+  else if (firstLoad.has(chunk.file)) failures.push(`${words} (${chunk.file}) is in the first load; it must be loaded with import().`);
+}
+
 const kB = (bytes) => (bytes / 1000).toFixed(2);
 const total = rows.reduce((sum, row) => sum + row.bytes, 0);
 const totalGzip = rows.reduce((sum, row) => sum + row.gzip, 0);
@@ -77,4 +88,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   process.exit(1);
 }
-console.log('PASS: first-load JS is within the limit and LAFEA is lazy-loaded.');
+console.log('PASS: first-load JS is within the limit, and LAFEA and the pipe-shoe screen are lazy-loaded.');

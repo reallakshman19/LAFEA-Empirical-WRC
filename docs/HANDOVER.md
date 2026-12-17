@@ -1476,6 +1476,16 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Checks:** `shoe-sizes-db-check.mjs` (CI, 18 falsifiers): 740 size rows equal filling each NPS by hand;
   `e2e/shoe-standard.spec.js` gains the every-size and title-block test.
 
+### 3.3zz1 Pipe shoes: the screen loads when its tab is first shown
+
+- `src/app/shoe/shoe-lazy.js` mounts a placeholder; the Pipe shoe tab's first showing loads `shoe-panel.js` (and what
+  only it needs) with `import()`. Until then `getCase()` reads the case saved in this browser and `setCase()` (opening a
+  project) saves it, so the screen starts from it. The engines and `shoe-case.js` stay in the first load: the project
+  file needs them.
+- First load: 498.47 → 440.97 kB of 500 kB. `scripts/bundle-size-check.mjs` now also fails when the shoe screen is not
+  its own lazy chunk or is in the first load (proved both ways). `e2e/shoe-lazy.spec.js` checks nothing of the screen
+  loads before the tab, a project's shoe set before then reaches it, and a reload on the tab loads it at once.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

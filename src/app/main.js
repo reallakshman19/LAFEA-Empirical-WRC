@@ -22,7 +22,7 @@ import './theme.css';
 import './app.css';
 import '../lafea-app/app.css';
 import { mountWrcCalculator } from './wrc/wrc-panel.js';
-import { mountShoeCalculator } from './shoe/shoe-panel.js';
+import { mountShoeLazy } from './shoe/shoe-lazy.js';
 import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
@@ -353,7 +353,8 @@ export function mountEmpiricalView(host) {
   host.replaceChildren(tabs, calcHost, shoeHost, workflowPanel);
 
   const calculator = mountWrcCalculator(calcHost);
-  const shoe = mountShoeCalculator(shoeHost);
+  // The pipe shoe's screen loads the first time its tab is shown (shoe-lazy.js), so it is not in the first load.
+  const shoe = mountShoeLazy(shoeHost);
   let workflow = null;
   const subviews = [
     { id: 'WRC', label: 'WRC 537 calculator', panel: calcHost },
@@ -382,6 +383,7 @@ export function mountEmpiricalView(host) {
     const target = subviews.find((sub) => sub.id === id) ?? subviews[0];
     subviews.forEach((sub) => { sub.panel.hidden = sub !== target; });
     markSelectedTab(buttons, buttons[subviews.indexOf(target)]);
+    if (target.id === 'SHOE') shoe.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'WORKFLOW') {
       workflow ??= deferLafeaMount(workflowHost,
         ({ LafeaStandaloneController }) => new LafeaStandaloneController(workflowHost, { ...options }).init());
