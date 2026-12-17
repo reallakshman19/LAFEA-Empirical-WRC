@@ -41,8 +41,9 @@ export function outerEnvelope(value,azimuth){return value.kind==='extended-shell
 export function makeWall(value){
   let outer,inner;
   try{
-    outer=outerEnvelope(value);
-    inner=value.kind==='extended-shell'?extendedEnvelope(value,true):hostEnvelope(value,value.kind==='sphere-shell'?value.inner:value.section.inner);
+    const azimuth=Number.isFinite(value.wallSeamAngle)?value.wallSeamAngle-180:undefined;
+    outer=outerEnvelope(value,azimuth);
+    inner=value.kind==='extended-shell'?extendedEnvelope(value,true):hostEnvelope(value,value.kind==='sphere-shell'?value.inner:value.section.inner,azimuth);
     return outer.cut(inner);
   }finally{outer?.delete();inner?.delete();}
 }

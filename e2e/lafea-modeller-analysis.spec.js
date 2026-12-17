@@ -109,7 +109,8 @@ test('actual extrados mechanical shell worker returns equilibrium evidence',asyn
   expect(Math.hypot(...r.momentResidual)).toBeLessThan(1);
   expect(Math.abs(r.energyResidual)).toBeLessThan(1e-5*Math.max(1,r.strainEnergy));
   expect(r.pressureApplied).toBe(false);
-  console.log('physical mechanical shell evidence '+JSON.stringify(r));
+  // A short line: the whole result is one huge line that cuts GitHub's log off after this test.
+  console.log('physical mechanical shell evidence '+JSON.stringify({vonMises:r.maximum.vonMises,reducedDofs:r.reducedDofs,fullDofs:r.fullDofs,forceResidual:r.forceResidual,momentResidual:r.momentResidual,energyResidual:r.energyResidual}));
 });
 
 test('24 source-to-existing-shell-preparation transfer cases including unsupported geometry',async ({page})=>{

@@ -5,7 +5,7 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
   const kind=document.createElement('select'),body=document.createElement('select'),inputs=document.createElement('div'),run=document.createElement('button'),out=document.createElement('p');
   kind.setAttribute('aria-label','Assembly configuration');body.setAttribute('aria-label','Assembly host');
   kind.add(new Option('Select assembly',''));
-  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['custom-external','Custom external attachment']])kind.add(new Option(label,value));
+  for(const [value,label] of [['cylinder-nozzle','Cylinder nozzle'],['elbow-trunnion','Elbow extrados trunnion'],['pipe-trunnion','Straight pipe trunnion'],['sphere-nozzle','Sphere nozzle'],['shell-lug','Shell lug'],['rectangular-attachment','Rectangular local attachment'],['custom-external','Custom external attachment']])kind.add(new Option(label,value));
   const controls=new Map();
   function field(name,label,type='number',choices=[]){
     const wrapper=document.createElement('label'),node=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');
@@ -27,6 +27,8 @@ export function mountAssemblyEditor(host,{getDocument,getValues,apply,onError}){
     field('station','Assembly host station (0–1)');field('azimuth','Assembly azimuth (degrees; extrados = 0)');field('offset','Assembly overlap offset (mm)');field('inclination','Assembly inclination (degrees)');field('roll','Assembly roll (degrees)');
     if(kind.value==='custom-external'){
       field('source','Custom attachment source body','select');
+    }else if(kind.value==='rectangular-attachment'){
+      field('along','Local X length along shell (mm)');field('around','Local Y transverse width (mm)');field('height','Local Z extrusion height (mm)');
     }else if(kind.value==='shell-lug'){
       field('points','Lug outline XY coordinates (JSON, mm)','textarea');field('plateThickness','Lug plate thickness (mm)');
       const hole=field('hole','Lifting hole','select',['yes','no']);
