@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // The shoe workbook's retirement, PR 2: "From the database" in the pipe-shoe calculator.
@@ -21,7 +22,7 @@ async function fill(shoe, { table = 'localStress', cls = 'CS', nps = '10', pad =
   await db.locator('[data-std="pad"]').setChecked(pad);
   await db.locator('[data-std="pressure"]').fill(pressure);
   await db.locator('[data-std="tempC"]').fill(tempC);
-  await db.getByRole('button', { name: 'Fill the whole shoe' }).click();
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
   return db;
 }
 
@@ -91,3 +92,57 @@ test('the weld table gives the weld sheet\'s own section, and allowables fill fr
   expect([c.materials.Sh, c.materials.shoeS]).toEqual(want);
   await expect(shoe.locator('[data-role="shoe-source"]')).toContainText('Nothing changed since.');
 });
+
+// PR 3: every standard size, and the report's title block.
+test('every standard size fills the sizes table with each size\'s loads in one undo step, and the title block reaches the report', async ({ page }) => {
+  test.setTimeout(120000);
+  const shoe = shoeOf(page);
+  const db = await fill(shoe);
+  const sizesBefore = (await caseOf(page)).sizes;
+  await db.getByRole('button', { name: 'Fill the whole shoe and every standard size' }).click();
+  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('29 standard sizes');
+  const c = await caseOf(page);
+  expect(c.sizes.map((s) => s.label).slice(0, 3)).toEqual(['NPS 0.5', 'NPS 0.75', 'NPS 1']);
+  expect(c.sizes.every((s) => s.type && Number.isFinite(s.W))).toBe(true);
+  // One undo takes the whole fill back; redo puts it in again.
+  await shoe.locator('[data-act="undo"]').click();
+  expect((await caseOf(page)).sizes).toEqual(sizesBefore);
+  await shoe.locator('[data-act="redo"]').click();
+  expect((await caseOf(page)).sizes).toHaveLength(29);
+
+  const sizes = shoe.locator('[data-role="shoe-sizes"]');
+  await sizes.locator('summary').click();
+  await expect(sizes.locator('[data-role="shoe-sizes-summary"]')).toHaveAttribute('data-count', '29');
+  await expect(sizes.locator('[data-role="shoe-sizes-table"] th', { hasText: 'W / WL / WC, kN' })).toHaveCount(1);
+  // Each row is that NPS filled by hand.
+  const byHand = await page.evaluate(async () => {
+    const { standardShoe } = await import('/src/app/shoe/shoe-lookup.js');
+    const { applyStandardShoe } = await import('/src/app/shoe/shoe-standard.js');
+    const { runShoeCase } = await import('/src/app/shoe/shoe-case.js');
+    const { caseForSize } = await import('/src/app/shoe/shoe-sizes.js');
+    const state = window.LafeaEmpApp.getController('EMPIRICAL').shoe.getCase();
+    const size = state.sizes.find((s) => s.label === 'NPS 24');
+    const a = runShoeCase(caseForSize(state, size)); const b = runShoeCase(applyStandardShoe(state, standardShoe({ table: 'localStress', cls: 'CS', nps: 24, pad: true, pressure: '19.6', tempC: '300' })));
+    return [a.worst, b.worst];
+  });
+  expect(byHand[0]).toEqual(byHand[1]);
+
+  const block = shoe.locator('[data-role="shoe-titleblock"]');
+  await block.locator('summary').click();
+  await block.locator('[data-sk="report.calcNo"]').fill('CALC-001');
+  await block.locator('[data-sk="report.preparedBy"]').fill('A. Engineer');
+  expect((await caseOf(page)).report.calcNo).toBe('CALC-001');
+  const [download] = await Promise.all([page.waitForEvent('download'), shoe.locator('[data-act="downloadReport"]').click()]);
+  const html = readFileSync(await download.path(), 'utf8');
+  expect(html).toContain('<th>Calculation no.</th><td>CALC-001</td>');
+  expect(html).toContain('Prepared by: A. Engineer / date');
+  expect(html).toContain('From the database: Local-stress table: NPS 10 CS');
+  expect(html).toContain('data-role="report-sizes"');
+
+  // The title block and the sizes survive a reload (saved with the case).
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await expect(shoe.locator('[data-sk="report.calcNo"]')).toHaveValue('CALC-001');
+  expect((await caseOf(page)).sizes).toHaveLength(29);
+});
+

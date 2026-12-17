@@ -1461,6 +1461,21 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   section along the pipe left out, the workbook's missing term; 52 SS verdicts at the workbook's SH, D6).
 - **First load:** 495.42 kB of 500 kB (the source note and its helpers); the database stays in the lazy chunk.
 
+### 3.3zz Pipe shoes: every standard size and the report's title block (PR 3 of the retirement plan)
+
+- **Every standard size:** "From the database" → "Fill the whole shoe and every standard size" fills the chosen NPS and
+  puts one size row per NPS of the table and class into "Every pipe size" (one undo step). A size row now also carries
+  its arrangement or plates, mill tolerance, shoe allowable and loads (`normalizeSize` keeps them only when given, so
+  older projects are unchanged); `caseForSize` puts them in. A pasted size table reads W, WL, WC too (kN or "(N)").
+- **Report:** a title block (calculation no., revision, date, project, prepared, checked, approved; `case.report`,
+  saved with the project) at the top and in the sign-off; "Where the inputs came from" with each source and what has
+  changed since; each size's loads and settings.
+- **Shared words:** the form's fields and their labels moved to `shoe-fields.js` (panel and report).
+- **Not blindly the workbook:** sizes the table gives no loads for are checked with 0, as the workbook does, and named:
+  their pass is for pressure alone.
+- **Checks:** `shoe-sizes-db-check.mjs` (CI, 18 falsifiers): 740 size rows equal filling each NPS by hand;
+  `e2e/shoe-standard.spec.js` gains the every-size and title-block test.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

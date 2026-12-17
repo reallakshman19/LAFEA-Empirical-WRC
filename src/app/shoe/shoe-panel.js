@@ -28,15 +28,16 @@
 import './shoe.css';
 import {
   CASE_KINDS, DEFAULT_SHOE_CASE, EXAMPLE_CRITERIA, PLATE_FACES, SHOE_PRESETS, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates,
-  sourceChanges,
+  REPORT_FIELDS, sourceChanges,
 } from './shoe-case.js';
 import { SNAP_MM, addPlate, createHistory, editablePlates, movePlate, removePlate, updatePlate } from './shoe-edit.js';
 import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummary } from './shoe-loads.js';
 import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
-import { SIZE_FIELDS, caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor } from './shoe-sizes.js';
+import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
 import { plateRectangles } from './shoe-weld.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
+import { FIELDS, showValue, sourceLabel } from './shoe-fields.js';
 
 const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
 const CRITERIA_KEY = 'lafea-emp-app/pipe-shoe/my-criteria';
@@ -50,54 +51,7 @@ const store = {
   set(key, value) { try { globalThis.localStorage?.setItem(key, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-/** The form's fields: [path, label, unit, help]. */
-const FIELDS = Object.freeze({
-  pipe: [
-    ['pipe.outsideDiameter', 'Outside diameter', 'mm'],
-    ['pipe.wall', 'Wall (nominal)', 'mm'],
-    ['pipe.corrosionAllowance', 'Corrosion allowance', 'mm'],
-    ['pipe.millTolerance.value', 'Mill tolerance', 'unit:pipe.millTolerance.unit'],
-  ],
-  pad: [
-    ['pad.width', 'Width (around the pipe)', 'mm'],
-    ['pad.length', 'Length (along the pipe)', 'mm'],
-    ['pad.thickness', 'Thickness (nominal)', 'mm'],
-    ['pad.millTolerance.value', 'Mill tolerance', 'unit:pad.millTolerance.unit'],
-  ],
-  design: [
-    ['pressure', 'Design pressure', 'bar g'],
-    ['materials.Sc', 'Sc, pipe cold allowable', 'MPa'],
-    ['materials.Sh', 'Sh, pipe hot allowable', 'MPa'],
-    ['materials.shoeS', 'Shoe material hot allowable', 'MPa'],
-  ],
-  shoe: [
-    ['shoe.webLength', 'Web length L1 (along the pipe)', 'mm'],
-    ['shoe.gussetLength', 'Gusset length L2 (around the pipe)', 'mm'],
-    ['shoe.plateThickness', 'Plate thickness', 'mm'],
-    ['shoe.height', 'Height to the load line', 'mm'],
-    ['shoe.weldLeg', 'Fillet weld leg', 'mm'],
-  ],
-});
-
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
-const FIELD_LABELS = Object.fromEntries(Object.entries(FIELDS).flatMap(([group, list]) => list.map(([path, label]) => [path, `${group === 'pad' ? 'Pad ' : ''}${label}`.replace('Pad Width', 'Pad width')])));
-const CASE_WORDS = { name: 'name', kind: 'kind', W: 'W', WL: 'WL', WC: 'WC', pressure: 'pressure' };
-/** Words for a filled field's path (shoe-case.js filledValues). */
-function sourceLabel(path) {
-  if (FIELD_LABELS[path]) return FIELD_LABELS[path];
-  const m = /^cases\.(\d+)\.(\w+)$/u.exec(path);
-  if (m) return `Load case ${Number(m[1]) + 1} ${CASE_WORDS[m[2]] ?? m[2]}`;
-  return {
-    cases: 'Number of load cases', 'shoe.plates': 'The plates', 'shoe.type': 'Arrangement', 'pad.on': 'Pad',
-    'criteria.label': 'Criteria', 'pipe.millTolerance.unit': 'Mill tolerance unit', 'pad.millTolerance.unit': 'Pad mill tolerance unit',
-  }[path] ?? (path.startsWith('criteria.rules.') ? `Criteria ${path.slice(15).replace('.', ' ')}` : path);
-}
-const showValue = (v) => {
-  if (v === null || v === '') return 'blank';
-  if (typeof v === 'boolean') return v ? 'on' : 'off';
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(3)));
-  return String(v).length > 30 ? 'edited' : String(v);
-};
 function setPath(obj, path, value) {
   const keys = path.split('.');
   const last = keys.pop();
@@ -225,6 +179,10 @@ export function mountShoeCalculator(host) {
           </details>
           <p class="wrc__fieldhelp">W pushes the shoe into the pipe. WL is the axial (stop) load and WC the lateral (guide) load, both at the load line: their moments at the pipe are WL × height and WC × height. Pressure: blank uses the design pressure.</p>
         </fieldset>
+        <details class="wrc__paste" data-role="shoe-titleblock"><summary>The report's title block</summary>
+          <div class="wrc__units shoe__std">${Object.entries(REPORT_FIELDS).map(([k, l]) => `<label>${esc(l)} <input data-sk="report.${k}" type="text" maxlength="120"></label>`).join('')}</div>
+          <p class="wrc__fieldhelp">Printed at the top of the report, and saved with the project.</p>
+        </details>
       </form>
       <section class="wrc__results" aria-labelledby="shoe-results-heading">
         <h2 class="wrc__h" id="shoe-results-heading" tabindex="-1">Results</h2>
@@ -253,7 +211,7 @@ export function mountShoeCalculator(host) {
         </details>
         <details class="wrc__limits" data-role="shoe-sizes">
           <summary>Every pipe size: one shoe over a list of sizes</summary>
-          <p class="wrc__help" id="shoe-help-sizes">Each size is this shoe with the row's dimensions put in (a blank cell keeps the shoe's own), checked with the load cases above: Kellogg, the weld and the shoe section. A header row, then one row per size: Size, OD, Wall, and optionally Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg. Lengths in mm, or "(in)" in a header.</p>
+          <p class="wrc__help" id="shoe-help-sizes">Each size is this shoe with the row's dimensions put in (a blank cell keeps the shoe's own), checked with the load cases above: Kellogg, the weld and the shoe section. A header row, then one row per size: Size, OD, Wall, and optionally Pad width, Pad length, Pad thickness, L1, L2, Plate thickness, Height, Weld leg, and W, WL, WC (the size's own loads, put into every load case). Lengths in mm, or "(in)" in a header; loads in kN, or "(N)". "From the database" above fills every standard size.</p>
           <textarea class="wrc__paste-text" data-zpaste="text" rows="6" spellcheck="false" aria-label="Size table to paste" aria-describedby="shoe-help-sizes" placeholder="Size&#9;OD&#9;Wall&#9;Pad thickness"></textarea>
           <div class="shoe__actions">
             <button type="button" data-act="sizesPaste">Check these sizes</button>
@@ -387,14 +345,15 @@ export function mountShoeCalculator(host) {
       return `<td data-factor="${f.factor ?? ''}">${text}</td>`;
     };
     const ignored = [...new Set(state.sizes.flatMap((s) => ignoredForSize(state.shoe, s)))];
+    const withLoads = state.sizes.some((s) => sizeLoads(s) !== '');
     const w = r.worst;
     slot.innerHTML = `<div class="shoe__verdict shoe__verdict--${r.failing || r.blocked ? 'bad' : 'ok'}" data-role="shoe-sizes-summary" data-count="${r.count}" data-passing="${r.passing}" data-failing="${r.failing}" data-blocked="${r.blocked}">
         <span><strong>${r.count} size${r.count === 1 ? '' : 's'}</strong>: ${r.passing} pass, ${r.failing} fail${r.blocked ? `, ${r.blocked} not checked` : ''}.${w ? ` Worst: "${esc(w.label)}", ${fmt(w.worst.ratio, 2)} of the allowable, ${esc(w.worst.where)}, case "${esc(w.worst.caseName)}".` : ''}</span></div>
       ${ignored.length ? `<p class="wrc__help" data-role="shoe-sizes-ignored">The shoe is its own plates, so the table's ${esc(ignored.join(', '))} do nothing: the plates keep their sizes.</p>` : ''}
-      <table class="wrc__table" data-role="shoe-sizes-table"><thead><tr><th>Size</th><th>OD, mm</th><th>Wall, mm</th><th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th>${withFactor ? '<th>Load factor</th>' : ''}<th></th></tr></thead><tbody>
+      <table class="wrc__table" data-role="shoe-sizes-table"><thead><tr><th>Size</th><th>OD, mm</th><th>Wall, mm</th>${withLoads ? '<th>W / WL / WC, kN</th>' : ''}<th>Kellogg</th><th>Weld</th><th>Section</th><th>Governs</th>${withFactor ? '<th>Load factor</th>' : ''}<th></th></tr></thead><tbody>
       ${r.sizes.map((x, i) => {
     const sized = caseForSize(state, x.size);
-    const dims = `<td>${fmt(Number(sized.pipe.outsideDiameter), 2)}</td><td>${fmt(Number(sized.pipe.wall), 2)}</td>`;
+    const dims = `<td>${fmt(Number(sized.pipe.outsideDiameter), 2)}</td><td>${fmt(Number(sized.pipe.wall), 2)}</td>${withLoads ? `<td>${sizeLoads(x.size) || 'the shoe\'s'}</td>` : ''}`;
     const open = `<td><button type="button" data-act="openSize" data-index="${i}" aria-label="Put size ${esc(x.label)} into the shoe">Open</button></td>`;
     if (!x.ok) return `<tr data-size="${i}" data-pass="blocked"><td>${esc(x.label)}</td>${dims}<td colspan="${withFactor ? 5 : 4}" class="wrc__bad">Not checked: ${esc(x.problems[0])}</td>${open}</tr>`;
     return `<tr data-size="${i}" data-pass="${x.pass}" data-ratio="${x.worst.ratio}"><td>${esc(x.label)}</td>${dims}
@@ -666,7 +625,7 @@ export function mountShoeCalculator(host) {
       remember();
       state = caseForSize(state, size);
       fillForm(); update();
-      const set = Object.entries(SIZE_FIELDS).filter(([k]) => size[k] !== '').map(([, [, label]]) => label);
+      const set = sizeSettings(size).map(([label]) => label);
       $('[data-role="shoe-sizes-status"]').innerHTML = `<p class="wrc__ok" data-role="shoe-sizes-opened">Size "${esc(size.label)}": ${esc(set.join(', '))} ${set.length === 1 ? 'is' : 'are'} now the shoe's, with the results above. Undo takes it back.</p>`;
       $('#shoe-results-heading').focus();
       return;
