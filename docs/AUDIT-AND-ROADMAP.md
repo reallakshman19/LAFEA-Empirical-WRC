@@ -1240,6 +1240,93 @@ KI-14 is eased, not closed: the next step is an averaged reading at the hole edg
 **Checks:** new `scripts/lafea-plate-kt-study-check.mjs` (about 5 minutes); a second test in
 `e2e/lafea-plate.spec.js`; `scripts/wrc-app-status-content-check.mjs`.
 
+**2026-12-15: decision 24 and step L1, paste a table of loads.** The owner decided the app is for their own jobs,
+so time saved on a real job comes first. Step L1: a table copied from a spreadsheet or a piping program report
+fills every attachment's load cases at once, in global or WRC 537 axes, with units in the headers and the load
+type from a CAESAR II tag. It shows a preview first and refuses any bad row with its line number. Apply is one
+undo step. CAESAR II's own check case, pasted in global axes, gives CAESAR II's WRC loads and the frozen result.
+No calculation changes. Checks: `wrc-loads-paste-check.mjs` with 13 falsifiers (all killed), and
+`e2e/wrc-loads-paste.spec.js` (3 tests). Details: HANDOVER §3.3zm.
+
+**2026-12-16: step L2, allowable loads and what to change.** For the selected load case: the factor its loads can
+be multiplied by before the code check fails, the largest of each load on its own (+ and −), and the first shell
+or pad thickness at which every case passes (the shell over every attachment). The search is exact because the
+check's worst ratio is convex in a factor on the loads; shown values are rounded down. No calculation changes.
+Checks: `wrc-allowable-loads-check.mjs` with 13 falsifiers (all killed), and `e2e/wrc-allowable-loads.spec.js`
+(3 tests). Details: HANDOVER §3.3zn.
+
+**2026-12-16: decision 25 (pipe shoes) and its batch 1, foundations.** The owner wants pipe shoes checked as their
+shoe workbook does (Kellogg line loads for the pipe, the weld group for strength), on a shoe built and edited in the
+canvas and the 3D modeller; WRC 537 refused 7 of 8 standard shoes tried. The workbook is company copyright, so it
+stays out of the repo: git ignores spreadsheets in validation/, Excel recalculates it into a private benchmark file
+outside the repo (580 local-stress and 104 weld cases), and checks that need it are SKIPPED where it is absent (exit
+code 78 in the check runner). A confidentiality check holds the workbook's identifying words only as hashes. Plan:
+PIPE-SHOE-PLAN.md. Details: HANDOVER §3.3zo.
+
+**2026-12-16: decision 25, batch 2a, the shoe and its weld outline.** A shoe is a list of plates; its weld outline's
+line properties are worked out exactly for any arrangement, and the eleven arrangements A–K of the owner's workbook
+are presets built from one consistent geometry each. Against the workbook (private, 102 cases): seven types equal it
+to 1e-9; for A, F, J and K the workbook's own formulas do not follow from one geometry, and the check proves each
+difference exactly. Type F (30" and up) matters on real sizes: its sustained longitudinal stress reads up to about 60 %
+low but still passes. Checks: `shoe-outline-check.mjs` (10 falsifiers, all killed) and
+`shoe-outline-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zp.
+
+**2026-12-16: decision 25, batch 2b, the Kellogg, weld and WRC 537 engines.** Local stress at the shoe and the pad's
+edge (Kellogg line loads), the weld and the shoe's own section for any arrangement of plates, and the shoe through
+WRC 537 as a second opinion. Against the owner's workbook (private): 1,916 stresses, every verdict and 1,392 weld-sheet
+values equal it to 1e-9; its double-gusset section leaves out a parallel-axis term (conservative). Type F is three webs
+of L1 (the owner's answer). Checks: `shoe-engines-check.mjs` (13 falsifiers, all killed) and
+`shoe-engines-benchmarks-check.mjs` (private). Details: HANDOVER §3.3zq.
+
+**2026-12-16: decision 25, batch 3a, the pipe-shoe calculator.** A "Pipe shoe" sub-tab on the Empirical tab:
+- the pipe, pad, allowables, arrangement A–K and load cases go in;
+- every case is checked by Kellogg, the weld and section, and WRC 537 as a second opinion;
+- a criteria set (a·Sc + b·Sh per kind) ships labelled "Example, set your own" and is remembered as the owner's own;
+- the case is saved in the project file.
+
+Checks: `shoe-case-check.mjs` (12 falsifiers, all killed), `shoe-case-benchmarks-check.mjs` (private: 308 benchmark
+cases give the workbook's numbers) and `e2e/shoe-calculator.spec.js`. Details: HANDOVER §3.3zr.
+
+**2026-12-16: decision 25, batch 3b, editing the shoe on the plan view.**
+- Plates are dragged on a 5 mm grid, moved with the arrow keys, added, removed and typed in a plate table.
+- Undo and redo step through one edit at a time.
+- Its own plates give exactly the arrangement's results.
+
+Checks: `shoe-edit-check.mjs` (13 falsifiers, all killed) and `e2e/shoe-plan-edit.spec.js`. Details: HANDOVER §3.3zs.
+
+**2026-12-16: decision 25, batch 3c, pasting loads and the allowable loads of a shoe.**
+- A table of loads (the shoe's W WL WC, or global Fx Fy Fz from a restraint report) pastes in as load cases, as one
+  undo step.
+- Each case shows how many times its loads can be multiplied, and the largest W, WL and WC. The search is exact,
+  because every stress grows with the loads.
+- The weld and section now use load sizes, so an uplift never takes stress away.
+
+Checks: `shoe-loads-check.mjs` (12 falsifiers, all killed) and `e2e/shoe-loads.spec.js`. Details: HANDOVER §3.3zt.
+
+**2026-12-16: decision 25, batch 6a, many supports at once.**
+- Paste the loads of every support of a job (by tag or node). Each support gets its verdict with the shoe on screen,
+  the same as checking it alone.
+- Worst first, and Open for the detail. The supports are saved with the case.
+
+Checks: `shoe-supports-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-supports.spec.js`. Details: HANDOVER
+§3.3zu.
+
+**2026-12-16: decision 25, batch 6b, one shoe over a list of pipe sizes.**
+- Paste a size table: OD, wall, and optionally pad and plate sizes, in mm or inches.
+- Each size gets its verdict with the shoe's load cases, the same as typing it in. On request, each size also shows
+  how much more load it takes.
+- Open puts a size into the shoe.
+
+Checks: `shoe-sizes-check.mjs` (11 falsifiers, all killed) and `e2e/shoe-sizes.spec.js`. Details: HANDOVER §3.3zv.
+
+**2026-12-16: decision 25, batch 6c, the pipe-shoe report.**
+- Print or download a report holding every number on the screen with its method label: the inputs, criteria, each
+  case's Kellogg, weld, section and WRC 537 results, the allowable loads, supports, sizes, methods and benchmark
+  status.
+- A browser test finds every number shown on the screen in the downloaded report.
+
+Checks: `shoe-report-check.mjs` (10 falsifiers, all killed) and `e2e/shoe-report.spec.js`. Details: HANDOVER §3.3zw.
+
 **2026-12-11: the local stress modeller lands (decision 23).** On the owner's go-ahead, PR #59 (stages 1–51) and
 its follow-on stages 52–65 are merged as one PR: a separate page, `modeller.html`, with a 3-D feature graph,
 OpenCascade solids (replicad, WebAssembly), placement on shell surfaces, welds, junction loads, a WRC 537 link and

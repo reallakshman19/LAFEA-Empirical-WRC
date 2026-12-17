@@ -230,5 +230,22 @@ for (const c of requestCases) assert.ok(requestDoc.includes(`| ${c.caseId}`) && 
 // Decision 23 (2026-12-11): the local stress modeller, on its own page.
 assert.equal(STATUS_TODAY.find((t) => t.area === 'Local stress modeller')?.state, 'PARTIAL', 'the modeller is listed as partial');
 assert.ok(DECISIONS_MADE.some((d) => /^2026-12-11: the local stress modeller \(decision 23\)/u.test(d)), 'decision 23 recorded');
+// Decision 24 (2026-12-15): the app is for the owner's own jobs; step L1 pastes a loads table.
+{
+  const { parseLoadsTable } = await import('../src/app/wrc/loads-paste.js');
+  assert.equal(typeof parseLoadsTable, 'function', 'the paste the status page names exists');
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /a table of loads for every attachment and load case pasted at once .* \(step L1\)/u);
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-15: decision 24, the app is for your own jobs/u.test(d)), 'decision 24 recorded');
+}
+// Decision 25 (2026-12-16): pipe shoes, in batches; the workbook stays private.
+assert.ok(DECISIONS_MADE.some((d) => /^2026-12-16: decision 25, pipe shoes/u.test(d)), 'decision 25 recorded');
+assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exists');
+// Step L2 (decision 24): allowable loads and what to change.
+{
+  const { scaleLimit, thicknessToPass } = await import('../src/app/wrc/allowable-loads.js');
+  assert.equal(typeof scaleLimit, 'function', 'the allowable-loads search the status page names exists');
+  assert.equal(typeof thicknessToPass, 'function', 'the thickness search the status page names exists');
+  assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /allowable loads: .* \(step L2\)/u);
+}
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);

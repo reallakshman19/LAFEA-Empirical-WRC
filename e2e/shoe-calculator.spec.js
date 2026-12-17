@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test';
+
+// Decision 25, batch 3a: the pipe-shoe calculator (Empirical tab, "Pipe shoe").
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+});
+
+const shoeOf = (page) => page.locator('[data-empirical-subview="SHOE"]');
+
+test('the example shoe is checked case by case, and the panel shows what the engine gives', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const summary = shoe.locator('[data-role="shoe-summary"]');
+  await expect(summary).toHaveAttribute('data-pass', 'true');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(3);
+  await expect(shoe.locator('[data-role="shoe-kellogg"] tbody tr')).toHaveCount(2);
+  await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('Example, set your own');
+  await expect(shoe.locator('.shoe__plate')).toHaveCount(3);
+
+  // The engine, run in the page on the panel's own case, gives the same numbers as the table.
+  const engine = await page.evaluate(async () => {
+    const { runShoeCase } = await import('/src/app/shoe/shoe-case.js');
+    const c = window.LafeaEmpApp.getController('EMPIRICAL').shoe.getCase();
+    return runShoeCase(c).cases[0].kellogg.places.map((p) => [p.SL, p.SC]);
+  });
+  const shown = await shoe.locator('[data-role="shoe-kellogg"] tbody tr').evaluateAll((rows) => rows.map((r) => [Number(r.querySelector('[data-sl]').dataset.sl), Number(r.querySelector('[data-sc]').dataset.sc)]));
+  expect(shown).toEqual(engine);
+
+  // WRC 537 refuses this 10-inch shoe on a pad, with its own reason.
+  await expect(shoe.locator('[data-role="shoe-wrc"]')).toHaveAttribute('data-ok', 'false');
+  await expect(shoe.locator('[data-role="shoe-wrc"]')).toContainText('WRC 537 does not cover this shoe');
+  await expect(shoe.locator('[data-role="shoe-wrc"] li').first()).toContainText('β');
+});
+
+test('a big axial load fails, the criteria change the allowable, and a bad input is named', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const summary = shoe.locator('[data-role="shoe-summary"]');
+  await shoe.locator('[data-case="2.WL"]').fill('200');
+  await expect(summary).toHaveAttribute('data-pass', 'false');
+  await expect(summary).toContainText('FAIL');
+  await expect(summary).toContainText('Occasional');
+
+  // The occasional case's allowable doubles (b from 1.33 to 2.66 × Sh), and its Kellogg ratios halve.
+  await shoe.locator('[data-act="pickCase"][data-index="2"]').click();
+  const allowable = shoe.locator('[data-case-result="2"] td').nth(2);
+  await expect(allowable).toHaveText('159.6');
+  const sc = await shoe.locator('[data-role="shoe-kellogg"] [data-place="SHOE"] [data-sc]').getAttribute('data-sc');
+  await shoe.locator('[data-crit="OCCASIONAL.b"]').fill('2.66');
+  await expect(shoe.locator('[data-slot="criteriaNote"]')).not.toContainText('Example');
+  await expect(allowable).toHaveText('319.2');
+  await expect(shoe.locator('[data-role="shoe-kellogg"] [data-place="SHOE"] [data-sc]')).toHaveAttribute('data-sc', sc);
+  await expect(shoe.locator('[data-role="shoe-kellogg"] caption')).toContainText('Allowable 319.2 MPa');
+
+  await shoe.locator('[data-sk="shoe.weldLeg"]').fill('0');
+  await expect(shoe.locator('[data-role="shoe-problems"]')).toContainText('The weld leg must be more than 0.');
+  await expect(summary).toHaveAttribute('data-pass', 'blocked');
+});
+
+test('arrangements, load cases, the pad switch, and the case kept after a reload and in the project file', async ({ page }) => {
+  const shoe = shoeOf(page);
+  await shoe.locator('[data-act="preset"]').selectOption('H');
+  await expect(shoe.locator('[data-sk="shoe.type"]')).toHaveValue('H');
+  await expect(shoe.locator('.shoe__plate')).toHaveCount(5);
+
+  await shoe.locator('[data-act="addCase"]').click();
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(4);
+  await shoe.locator('[data-case="3.kind"]').selectOption('HYDROTEST');
+  await shoe.locator('[data-case="3.pressure"]').fill('15');
+  await shoe.locator('[data-act="pickCase"][data-index="3"]').click();
+  await expect(shoe.locator('[data-slot="detail"] h3')).toContainText('15.0 bar');
+
+  await shoe.locator('[data-sk="pad.on"]').uncheck();
+  await expect(shoe.locator('[data-role="shoe-kellogg"] tbody tr')).toHaveCount(1);
+
+  await shoe.locator('[data-act="rememberCriteria"]').click();
+  await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('My criteria');
+
+  const project = await page.evaluate(() => window.LafeaEmpApp.project.snapshot());
+  expect(project.shoe.shoe.type).toBe('H');
+  expect(project.shoe.cases).toHaveLength(4);
+  expect(project.shoe.pad.on).toBe(false);
+
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await expect(shoe.locator('[data-sk="shoe.type"]')).toHaveValue('H');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(4);
+
+  // A new case keeps my criteria; opening the project brings the shoe back.
+  await shoe.locator('[data-act="reset"]').click();
+  await expect(shoe.locator('[data-sk="shoe.type"]')).toHaveValue('E');
+  await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('My criteria');
+  await page.evaluate((p) => window.LafeaEmpApp.project.apply(p), project);
+  await expect(shoe.locator('[data-sk="shoe.type"]')).toHaveValue('H');
+  await expect(shoe.locator('[data-sk="pad.on"]')).not.toBeChecked();
+});
+
+test('keyboard: the sub-tab and the form are reachable, and a phone width keeps the results', async ({ page }) => {
+  await page.locator('#empirical-tab-WRC').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#empirical-tab-SHOE')).toBeFocused();
+  await page.keyboard.press('Enter');
+  const shoe = shoeOf(page);
+  await expect(shoe).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(shoe.locator('[data-role="shoe-summary"]')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

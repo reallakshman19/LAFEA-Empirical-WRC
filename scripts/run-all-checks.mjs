@@ -8,6 +8,8 @@
  * a HELPER (a script another check runs with arguments). Pass --include-known to run them anyway.
  * Checks that need a tool that is not installed (python3) are reported as SKIPPED with the reason;
  * CI (ubuntu-latest) has it, so they run there.
+ * A check that exits with code 78 (SKIP_EXIT_CODE, from scripts/lib/private-benchmarks.mjs) is reported as SKIPPED
+ * with the last line it printed as the reason: its private benchmarks are not on this machine (decision 25).
  *
  * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known]
  * Writes reports/checks-summary.json. Exit code 1 if any non-known check fails.
@@ -40,9 +42,10 @@ const REQUIRES = {
 // About 2 minutes on an idle machine, close to the default limit; give it room on a busy one.
 const SCRIPT_TIMEOUT = {
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
-  // The lug shell-FE checks take about 70 s alone and over 2 min on a busy machine.
-  'wrc-lug-fe-check.mjs': 300000,
-  'wrc-lug-fe-route-check.mjs': 300000,
+  // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
+  // busy full gate (both timed out there while passing alone).
+  'wrc-lug-fe-check.mjs': 600000,
+  'wrc-lug-fe-route-check.mjs': 600000,
   // Phase 8.1: three Kt studies, about 5 minutes alone.
   'lafea-plate-kt-study-check.mjs': 600000,
   // Phase 8.3: the plane-strain plate (two Kt-example studies and two closed-form solves), about 2½ minutes alone.
@@ -58,7 +61,7 @@ const hasTool = (tool) => {
 };
 
 const scripts = fs.readdirSync('scripts')
-  .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc/iu.test(name) && name.includes(filter))
+  .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name) && name.includes(filter))
   .sort();
 
 const results = [];
@@ -76,6 +79,12 @@ for (const name of scripts) {
   const run = spawnSync(process.execPath, [path.join('scripts', name), ...(SCRIPT_ARGS[name] ?? [])], {
     encoding: 'utf8', timeout: Math.max(timeout, SCRIPT_TIMEOUT[name] ?? 0), maxBuffer: 1 << 26,
   });
+  if (run.status === 78 && !run.error) {
+    const reason = String(run.stdout ?? '').trim().split('\n').at(-1) || 'private benchmarks not here';
+    results.push({ name, status: 'SKIPPED', reason });
+    process.stdout.write(`SKIPPED ${name} (${reason})\n`);
+    continue;
+  }
   const status = run.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : run.status === 0 ? 'PASS' : 'FAIL';
   const errorLines = `${run.stderr ?? ''}\n${run.stdout ?? ''}`.split('\n')
     .filter((line) => /Error|ENOENT|assert|expected|missing|FAIL/iu.test(line)).slice(0, 3).join(' | ');

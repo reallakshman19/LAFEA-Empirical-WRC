@@ -327,6 +327,23 @@ criteria (`wrc-sketch-falsifier-coverage-check.mjs`).
 
 ### 7.2 Next (each on the owner's yes)
 
+**Decision 24 (2026-12-15) sets the order now:** the app is for the owner's own jobs, so what saves time on a real
+job comes first. Step L1 (paste a table of loads, HANDOVER §3.3zm) and step L2 (allowable loads and what to
+change, §3.3zn) are built. Next, each on the owner's yes:
+1. the pipe-shoe batches of decision 25 (`docs/PIPE-SHOE-PLAN.md`): B1 foundations is done (HANDOVER §3.3zo);
+   B2a the shoe and its weld outline (§3.3zp) and B2b the Kellogg, weld and WRC 537 engines (§3.3zq) are done.
+   B3a, the "Pipe shoe" sub-tab (§3.3zr), B3b, editing on the plan view (§3.3zs), and B3c, pasting loads and the
+   allowable loads (§3.3zt), are done. The owner chose B6 next (6a many supports, §3.3zu, and 6b every size,
+   §3.3zv, merged; 6c the report, §3.3zw); B4 (settle the modeller PRs) after, on the owner's yes. The owner's shoe workbook is company copyright: never
+   commit it, its tables, text or numbers. Its benchmarks are private (`scripts/lib/private-benchmarks.mjs`);
+2. settle the open modeller PRs (#62, #64, #65, #66);
+3. L3, "Open in modeller" for an attachment WRC 537 cannot cover;
+4. FE stress categories at the junction.
+
+Everything below this paragraph that is aimed at other users waits, starting with the low-effort K cards (the
+plate sketch K3 and K16 first). NEXT-PHASE-PLAN.md decision 24 has the full list.
+
+
 **The modelling tool, order 2:** the six low-effort cards. Each one runs on its own branch, gets its own PR and a
 high-effort review, and is merged by the owner. The plan, written against the built code:
 [modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md). It runs in four waves:

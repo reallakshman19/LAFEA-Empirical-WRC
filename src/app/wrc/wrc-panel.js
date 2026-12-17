@@ -14,6 +14,8 @@ import { bindUndoKeys, mountSketch } from '../sketch/interact.js';
 import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } from './vessel-unrolled.js';
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { createHistory } from '../sketch/history.js';
+import { parseLoadsTable, pasteSummary, planLoadsPaste } from './loads-paste.js';
+import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allowable-loads.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
@@ -123,6 +125,12 @@ const SPHERE_LOADS = Object.freeze({
   Ml: { label: 'M2', hint: 'moment, at A and B', help: 'Overturning moment M2 (WRC 537 Table 1): its stress is at A and B.' },
   Mt: { label: 'MT', hint: 'torsion', help: 'Twists the attachment about its own axis. WRC 537 has no torsion method for a square attachment.' },
 });
+/** Step L1 (decision 24): what the paste box takes. */
+const PASTE_HELP = 'Copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type (optional), then Fx Fy Fz Mx My Mz in global axes, or P Vc Vl Mc Ml Mt in WRC 537 axes (P V2 V1 M1 M2 MT on a sphere or head). Attachments are matched by name. A case with a known name is replaced; a new name adds a case. A unit in a header, such as Fx (kN), is that column unit; the other columns use the units below. With no Type column, a CAESAR II tag in the case name, such as (SUS), sets the type. Nothing changes until you press Apply, and Undo takes the whole paste back.';
+/** Step L2 (decision 24): what the allowable-loads section does. */
+const LIMITS_HELP = 'For the selected attachment and load case, with its pressure, allowables and load type: how far its loads can be multiplied, the largest of each load on its own (the others zero), and the shell or pad thickness at which every load case passes. Each number is found by running the same WRC 537 calculation and code check again, so nothing here is a new method. It runs the calculation a few hundred times, so it waits for the button.';
+/** The load boxes' names on a sphere or head (WRC 537 Table 1), for the paste preview. */
+const SPHERE_NAMES = Object.freeze({ P: 'P', Vc: 'V2', Vl: 'V1', Mc: 'M1', Ml: 'M2', Mt: 'MT' });
 const SIGNS_TEXT = Object.freeze({
   CYLINDER: 'Signs follow WRC 537 Figure 2. This is the same convention CAESAR II uses for its WRC input, confirmed against a CAESAR II benchmark. Enter 0 for any load you don\'t have.',
   SPHERE: 'Signs follow WRC 537 Table 1 for a sphere: + P pushes the attachment into the shell; M1, M2, V1 and V2 act as drawn there. A and B lie on axis 2-2, C and D on axis 1-1. Enter 0 for any load you don\'t have.',
@@ -200,6 +208,19 @@ export function mountWrcCalculator(host) {
       <h2 class="wrc__canvas-h" id="wrc-canvas-heading">Vessel</h2>
       <div class="wrc__atts" role="group" aria-label="Attachments on this shell" aria-describedby="wrc-help-attachments" data-slot="attachments"></div>
       <p class="wrc__fieldhelp" id="wrc-help-attachments">Pick an attachment to edit it in the form below. The shell, pressure, allowables and method settings are shared by all of them; type, size, pad, position, Kn/Kb and load cases belong to each one.</p>
+      <details class="wrc__paste" data-role="loads-paste"><summary>Paste loads (every attachment and load case at once)</summary>
+        <p class="wrc__fieldhelp" id="wrc-help-paste">${PASTE_HELP}</p>
+        <div class="wrc__units">
+          <label>Force <select data-paste="forceUnit" aria-describedby="wrc-help-paste">${Object.keys(FORCE_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
+          <label>Moment <select data-paste="momentUnit" aria-describedby="wrc-help-paste">${Object.keys(MOMENT_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
+        </div>
+        <textarea class="wrc__paste-text" data-paste="text" rows="6" spellcheck="false" aria-label="Loads table to paste" aria-describedby="wrc-help-paste" placeholder="Attachment&#9;Case&#9;Type&#9;Fx&#9;Fy&#9;Fz&#9;Mx&#9;My&#9;Mz"></textarea>
+        <div data-slot="pastePreview" aria-live="polite"></div>
+        <div class="wrc__paste-actions">
+          <button type="button" data-act="pasteApply" disabled>Apply</button>
+          <button type="button" data-act="pasteClear">Clear</button>
+        </div>
+      </details>
       <div data-slot="vesselChecks"></div>
       <p class="wrc__fieldhelp" data-role="sphere-canvas-note" hidden>${SPHERE_CANVAS_NOTE}</p>
       <details class="wrc__sketch" open><summary>Sketch</summary><div data-slot="sketch"></div></details>
@@ -296,6 +317,12 @@ export function mountWrcCalculator(host) {
         <div data-slot="status"></div>
         <div data-slot="table"></div>
         <div data-slot="check"></div>
+        <details class="wrc__limits" data-role="allowable-loads">
+          <summary>Allowable loads and what to change</summary>
+          <p class="wrc__help" id="wrc-help-limits">${LIMITS_HELP}</p>
+          <button type="button" data-act="limitsRun" aria-describedby="wrc-help-limits">Find the limits</button>
+          <div data-slot="limits" aria-live="polite"></div>
+        </details>
         <section class="wrc__fe" data-slot="fe">
           <h3 class="wrc__h">Shell FE cross-check <small>(LAFEA shell solver)</small></h3>
           <p class="wrc__help">Solves this geometry with a thin-shell FE model: a rigid attachment (round, or a stiff plate the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It takes about 1–2 minutes and runs in the background.</p>
@@ -551,6 +578,7 @@ export function mountWrcCalculator(host) {
 
     renderEnvelope();
     renderCheck();
+    renderLimitsStale();
     renderFe();
     const tierClass = { SOURCE_QUALIFIED: 'ok', TABULATED_ROW: 'ok', INTERPOLATED: 'warn', HELD: 'warn', BLOCKED: 'bad' }[result.tier];
     if (result.ok) {
@@ -741,6 +769,50 @@ export function mountWrcCalculator(host) {
     state = caseFor(vessel);
     writeForm();
     render();
+  }
+
+  /**
+   * Step L1 (decision 24): the paste box. The plan is worked out again on every change of the text or its units,
+   * from the inputs as they are now; Apply writes its vessel as one step (one undo), the same path as opening a file.
+   */
+  let pastePlan = null;
+  const FORCE_LOAD_KEYS = new Set([...FORCE_KEYS, 'P', 'Vc', 'Vl']);
+  function renderPastePreview() {
+    const text = $('[data-paste="text"]').value;
+    const slot = $('[data-slot="pastePreview"]');
+    const apply = $('[data-act="pasteApply"]');
+    if (!text.trim()) { pastePlan = null; slot.innerHTML = ''; apply.disabled = true; return; }
+    pastePlan = planLoadsPaste(sync(), parseLoadsTable(text), {
+      forceUnit: $('[data-paste="forceUnit"]').value, momentUnit: $('[data-paste="momentUnit"]').value,
+    });
+    apply.disabled = !pastePlan.vessel;
+    if (pastePlan.problems.length) {
+      slot.innerHTML = `<p class="wrc__paste-head">Not ready: fix ${pastePlan.problems.length > 1 ? 'these' : 'this'} in the table first.</p>
+        <ul class="wrc__notes" data-role="paste-problems">${pastePlan.problems.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`;
+      return;
+    }
+    const names = isSphereShell(state) ? SPHERE_NAMES : null;
+    const typeText = (c) => `${WRC_LOAD_TYPES[c.type] ?? ''}${c.typeFrom === 'name' ? ' (from the name)' : c.typeFrom === 'kept' ? ' (kept)' : ''}`;
+    const loadText = (c) => Object.entries(c.stored)
+      .map(([k, v]) => `${names?.[k] ?? k} ${roundSig(v, 6)} ${FORCE_LOAD_KEYS.has(k) ? c.forceUnit : c.momentUnit}`).join(', ');
+    slot.innerHTML = `<p class="wrc__paste-head" data-role="paste-summary">Ready: ${escapeHtml(pasteSummary(pastePlan.changes))}</p>
+      <div class="wrc__paste-wrap"><table class="wrc__table wrc__paste-table" data-role="paste-preview">
+        <thead><tr><th>Line</th><th>Attachment</th><th>Load case</th><th>Change</th><th>Type</th><th>Loads, as the attachment will hold them</th></tr></thead>
+        <tbody>${pastePlan.changes.map((c) => `<tr><td>${c.line}</td><td>${escapeHtml(c.attachment)}</td><td>${escapeHtml(c.caseName)}</td>
+          <td>${c.action === 'add' ? 'Add' : 'Replace'}</td><td>${escapeHtml(typeText(c))}</td>
+          <td>${c.axes === 'GLOBAL' ? 'Global axes: ' : ''}${escapeHtml(loadText(c))}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+  function applyPaste() {
+    renderPastePreview(); // the plan for the inputs as they are at this moment
+    if (!pastePlan?.vessel) return;
+    const done = pasteSummary(pastePlan.changes);
+    setVessel(pastePlan.vessel);
+    $('[data-paste="text"]').value = '';
+    pastePlan = null;
+    $('[data-act="pasteApply"]').disabled = true;
+    $('[data-slot="pastePreview"]').innerHTML = `<p class="wrc__paste-head" data-role="paste-done">Pasted ${escapeHtml(done)} Undo takes the whole paste back.</p>`;
+    announce(`Pasted ${done}`);
   }
 
   /**
@@ -1098,6 +1170,100 @@ export function mountWrcCalculator(host) {
       <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca). PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>`;
   }
 
+  // Step L2 (decision 24): allowable loads and what to change. On demand: it runs the calculation a few hundred
+  // times. The answer is kept until an input changes, then it says to run again.
+  let limitsKey = null;
+  /** Rounded down to 4 significant figures, so a shown limit always passes. */
+  const down = (v) => {
+    if (!(v > 0)) return String(v);
+    const unit = 10 ** (Math.floor(Math.log10(v)) - 3);
+    return String(roundSig(Math.floor(v / unit) * unit, 4));
+  };
+  const stepText = () => (U().id === 'US' ? '1/16 in' : '0.5 mm');
+  const thick = (mm) => `${L(mm, U().id === 'US' ? 4 : 1)} ${U().length}`;
+  function factorHtml(s, name) {
+    if (s.status === 'OK') {
+      const where = s.worst.locationLabel && result.padded ? `, ${escapeHtml(s.worst.locationLabel.toLowerCase())}` : '';
+      return `<p data-role="limits-factor" data-status="OK" data-factor="${s.factor}">The loads of ${name} can be multiplied by <strong>${down(s.factor)}</strong> before the code check fails (the worst ratio now is ${fmt(s.ratio, 3)}). Past that, ${escapeHtml(s.worst.label)} fails first${where}.</p>`;
+    }
+    const text = {
+      BLOCKED: 'WRC 537 does not cover this attachment as it is (see the reasons above), so it has no limits.',
+      PRESSURE_FAILS: `The pressure alone fails the code check (${escapeHtml(s.worst?.label ?? '')}, ratio ${fmt(s.worst?.ratio, 3)}), so no load passes.`,
+      NO_LOADS: `${name} has no loads, so there is nothing to multiply. Each load on its own is below.`,
+      NO_LIMIT: `No limit below 10⁹ times the loads of ${name}: they add no stress that the code check counts.`,
+    }[s.status];
+    return `<p data-role="limits-factor" data-status="${s.status}"${s.status === 'PRESSURE_FAILS' ? ' class="wrc__bad"' : ''}>${text}</p>`;
+  }
+  function loadsTableHtml(input, lc) {
+    const sphere = isSphereShell(state);
+    const global = Boolean(lc.global) && !sphere;
+    const now = global ? lc.global : lc.loads;
+    const unitOf = (key) => (['P', 'Vc', 'Vl', 'Fx', 'Fy', 'Fz'].includes(key) ? state.forceUnit : state.momentUnit);
+    const cell = (side, sign) => {
+      if (side.status === 'OK') return `<td data-value="${sign * side.value}">${sign < 0 ? '−' : ''}${down(side.value)}</td>`;
+      return `<td>${side.status === 'NO_LIMIT' ? 'no limit' : '—'}</td>`;
+    };
+    const rows = loadLimits(input, loadDirections(input, global ? 'GLOBAL' : 'WRC')).map(({ key, plus, minus }) => `<tr data-load-limit="${key}">
+      <th scope="row">${global || !sphere ? key : SPHERE_NAMES[key]}</th><td>${roundSig(Number(now?.[key]) || 0, 6)}</td>${cell(plus, 1)}${cell(minus, -1)}<td>${escapeHtml(unitOf(key))}</td></tr>`);
+    return `<div class="wrc__paste-wrap"><table class="wrc__table wrc__limits-table" data-role="limits-table">
+      <caption>Each load on its own, the others zero, in ${global ? 'global axes, as this load case is entered' : 'WRC 537 axes'}; the pressure${lc.loadType ? ' and the load type' : ''} kept. Rounded down to 4 figures, so each passes.</caption>
+      <thead><tr><th>Load</th><th>Now</th><th>Largest +</th><th>Largest −</th><th>Unit</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  }
+  function thicknessHtml(row) {
+    const many = check.rows.length > 1;
+    const shell = thicknessToPass(check.rows.map((r) => r.input), 'shellThickness');
+    const nowShell = Number(row.input.shellThickness);
+    const every = many ? `every load case of all ${check.rows.length} attachments` : 'every load case';
+    const shellText = {
+      PASSES: `The shell passes ${every} at its present thickness, ${thick(nowShell)}.`,
+      FOUND: `Shell thickness <strong>${thick(shell.value)}</strong> (now ${thick(nowShell)}) is the first, in ${stepText()} steps, at which ${every} passes${many ? ': the shell is shared, so every attachment is checked' : ''}. The corrosion allowance is still taken off it.`,
+      BLOCKED: `At a shell thickness of ${thick(shell.value)} WRC 537 does not cover every attachment, so no thickness is offered.`,
+      NONE: `No shell thickness within 200 steps of ${stepText()} passes ${every}.`,
+    }[shell.status] ?? '';
+    const parts = [`<p data-role="limits-shell" data-status="${shell.status}"${shell.value ? ` data-value="${shell.value}"` : ''}>${shellText}</p>`];
+    if (hasPad(state)) {
+      const pad = thicknessToPass(row.input, 'padThickness');
+      const nowPad = Number(row.input.padThickness);
+      const padText = {
+        PASSES: `The pad passes every load case of this attachment at its present thickness, ${thick(nowPad)}.`,
+        FOUND: `Pad thickness <strong>${thick(pad.value)}</strong> (now ${thick(nowPad)}) is the first, in ${stepText()} steps, at which every load case of this attachment passes.`,
+        BLOCKED: `At a pad thickness of ${thick(pad.value)} WRC 537 does not cover this attachment, so no thickness is offered.`,
+        NONE: `No pad thickness within 200 steps of ${stepText()} passes every load case of this attachment.`,
+      }[pad.status] ?? '';
+      parts.push(`<p data-role="limits-pad" data-status="${pad.status}"${pad.value ? ` data-value="${pad.value}"` : ''}>${padText}</p>`);
+    }
+    return `<h4 class="wrc__limits-h">What to change</h4>${parts.join('')}`;
+  }
+  function limitsHtml() {
+    const row = check.rows[vessel.active];
+    if (!(Number(row.input.allowableS) > 0)) {
+      return '<p class="wrc__help" data-role="limits-factor" data-status="NO_CHECK">Enter the allowable stress S first (Allowables, in the inputs): the limits are where the code check fails.</p>';
+    }
+    const lc = row.input.loadCases[state.activeCase];
+    const input = { ...row.input, loads: lc.loads ?? {}, ...(lc.loadType ? { loadType: lc.loadType } : {}) };
+    const name = `<b>${escapeHtml(lc.name || `Case ${state.activeCase + 1}`)}</b>`;
+    const s = scaleLimit(input, input.loads);
+    const table = ['BLOCKED', 'PRESSURE_FAILS'].includes(s.status) ? '' : loadsTableHtml(input, lc);
+    return `${factorHtml(s, name)}${table}${s.status === 'BLOCKED' ? '' : thicknessHtml(row)}`;
+  }
+  function runLimits() {
+    const slot = $('[data-slot="limits"]');
+    slot.innerHTML = '<p class="wrc__help" data-role="limits-working">Working…</p>';
+    const key = JSON.stringify(sync());
+    // Let the page show "Working…" first: the search takes about a second.
+    setTimeout(() => {
+      if (JSON.stringify(vessel) !== key) return;
+      slot.innerHTML = limitsHtml();
+      limitsKey = key;
+    }, 30);
+  }
+  /** After any change the limits shown are for other inputs: say so instead of keeping them. */
+  function renderLimitsStale() {
+    if (!limitsKey || limitsKey === JSON.stringify(vessel)) return;
+    limitsKey = null;
+    $('[data-slot="limits"]').innerHTML = '<p class="wrc__help" data-role="limits-stale">The inputs changed. Press Find the limits again.</p>';
+  }
+
   /** One case replaces the whole vessel, as its only attachment (an example, or a case saved before A2). */
   function setCase(next) {
     vessel = vesselFromCase(next);
@@ -1184,6 +1350,9 @@ export function mountWrcCalculator(host) {
     }
     if (act === 'undo') { undoStep(); return; }
     if (act === 'redo') { redoStep(); return; }
+    if (act === 'pasteApply') { applyPaste(); return; }
+    if (act === 'limitsRun') { runLimits(); return; }
+    if (act === 'pasteClear') { $('[data-paste="text"]').value = ''; renderPastePreview(); $('[data-paste="text"]').focus(); return; }
     if (act === 'runFe') { runFe(); return; }
     if (act === 'runVesselFe') { runVesselFe(); return; }
     if (act === 'cancelVesselFe') { feQueue.cancel(); return; }
@@ -1219,6 +1388,16 @@ export function mountWrcCalculator(host) {
     if (act === 'printVessel') printHtml(vesselReportHtml(), `${slug(state.title)}-vessel-report.html`);
     if (act === 'downloadVessel') downloadFile(`${slug(state.title)}-vessel-report.html`, vesselReportHtml(), 'text/html');
     if (act === 'download') downloadFile(`${slug(state.title)}-wrc537-report.html`, reportHtml(batch), 'text/html');
+  });
+  // Step L1: the paste box reads its own text and units; the form's input handler ignores them.
+  const pasteBox = $('[data-role="loads-paste"]');
+  pasteBox.addEventListener('input', (event) => { if (event.target.matches('[data-paste="text"]')) renderPastePreview(); });
+  pasteBox.addEventListener('change', (event) => { if (event.target.matches('select[data-paste]')) renderPastePreview(); });
+  // Opened with an empty box: the units start as the selected attachment's.
+  pasteBox.addEventListener('toggle', () => {
+    if (!pasteBox.open || $('[data-paste="text"]').value.trim()) return;
+    $('[data-paste="forceUnit"]').value = state.forceUnit;
+    $('[data-paste="momentUnit"]').value = state.momentUnit;
   });
   $('[data-act="example"]').addEventListener('change', (event) => {
     const key = event.target.value;

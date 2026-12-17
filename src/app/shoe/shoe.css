@@ -1,0 +1,44 @@
+/* Decision 25, batch 3a: the pipe-shoe calculator. It reuses the WRC calculator's classes (.wrc__*). */
+.shoe__plan { display: block; width: 100%; max-width: 360px; margin: 6px 0; background: var(--wrc-panel); border: 1px solid var(--wrc-line); border-radius: var(--ui-radius-lg); }
+.shoe__pad { fill: none; stroke: var(--wrc-muted); stroke-dasharray: 4 3; }
+.shoe__plate { stroke: none; }
+.shoe__plate--web { fill: var(--ui-accent, #4c8dff); }
+.shoe__plate--gusset { fill: var(--ui-ok, #3aa76d); }
+.shoe__axis { fill: var(--wrc-muted); font-size: 10px; }
+.shoe__actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.shoe__criteria input { width: 70px; }
+.shoe__casetable input { width: 64px; }
+.shoe__casetable input[type="text"] { width: 110px; }
+.shoe__casetable select { max-width: 130px; }
+.shoe__cases { overflow-x: auto; }
+.shoe__problems { margin: 6px 0; padding-left: 20px; color: var(--ui-bad-text); }
+.shoe__h { font-size: 13px; margin: 14px 0 4px; }
+.shoe__h small { color: var(--wrc-muted); font-weight: 400; }
+.shoe__pick { background: none; border: none; color: inherit; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; }
+.shoe .wrc__row.shoe__row--unit { grid-template-columns: 1fr 130px 58px; }
+.shoe .wrc__inputs, .shoe .wrc__results { min-width: 0; }
+.shoe__cases { max-width: 100%; }
+@media (max-width: 760px) {
+  .shoe__casetable input { width: 52px; }
+  .shoe__casetable input[type="text"] { width: 84px; }
+  .shoe__casetable select { max-width: 96px; }
+}
+.shoe .wrc__bar label, .shoe .wrc__bar select { max-width: 100%; }
+.shoe .wrc__bar select { min-width: 0; }
+/* Batch 3b: editing on the plan. */
+.shoe__plate { cursor: grab; touch-action: none; }
+.shoe__plate:focus { outline: none; stroke: var(--ui-text, #fff); stroke-width: 1.5; }
+.shoe__plate.is-selected { stroke: #f2c94c; stroke-width: 2; }
+.shoe__plates { overflow-x: auto; max-width: 100%; }
+.shoe__platetable input { width: 58px; }
+.shoe__platetable select { max-width: 104px; }
+/* Typed tables: keep each box wide enough to read its number; the box scrolls sideways instead. */
+.shoe .shoe__platetable, .shoe .shoe__casetable { width: auto; max-width: none; }
+.shoe .shoe__platetable td, .shoe .shoe__casetable td { padding: 3px 4px; }
+.shoe .shoe__platetable input, .shoe .shoe__casetable input { width: 70px; min-width: 70px; padding: 4px 6px; box-sizing: border-box; }
+.shoe .shoe__casetable input[type="text"] { width: 110px; min-width: 110px; }
+
+/* Batch 6a: the supports' verdict line, shown at every width. */
+.shoe__verdict { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--wrc-line); border-left: 4px solid var(--wrc-line); border-radius: var(--ui-radius-lg); font-variant-numeric: tabular-nums; }
+.shoe__verdict--ok { border-left-color: var(--wrc-ok); }
+.shoe__verdict--bad { border-left-color: var(--wrc-bad); }

@@ -191,6 +191,19 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
     the report gives the selected one's;
   - WRC 537 has no spacing rule (§4.5), so this one is the app's (owner decision 9). It is a warning only:
     each attachment is still checked on its own, and nothing is combined.
+- **Paste a table of loads** (step L1, `src/app/wrc/loads-paste.js`, owner decision 24):
+  - copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type
+    (optional), then Fx Fy Fz Mx My Mz (global axes) or P Vc Vl Mc Ml Mt (WRC 537 axes);
+  - every attachment's load cases fill at once. A known case is replaced and a new name adds one;
+  - a unit in a header ("Fx (kN)") is that column's unit, and a CAESAR II tag such as "(SUS)" sets the load type;
+  - a preview shows every row first, any bad row is refused with its line number, and one undo takes the whole
+    paste back.
+- **Allowable loads and what to change** (step L2, `src/app/wrc/allowable-loads.js`, owner decision 24), for the
+  selected attachment and load case, on a button under the code check:
+  - how far the case's loads can be multiplied before the code check fails, and which check item fails first;
+  - the largest of each load on its own, + and −, in WRC 537 or global axes as the case is entered;
+  - the first shell thickness (0.5 mm or 1/16 in steps) at which every case of every attachment passes, and the
+    pad thickness for this attachment when it has a pad.
 - **Loads in global axes** (canvas step A5, `src/app/wrc/vessel-axes.js`, owner decision 10):
   - any load case can be entered as global forces and moments (Fx Fy Fz, Mx My Mz), as a piping program
     reports them for the nozzle. They are converted to that attachment's WRC 537 loads from its angle around
@@ -408,6 +421,40 @@ The calculator is a thin wrapper over the EMP1 core
     matches all 8 points to 1e-9;
   - a square footprint gives the same normal stresses as a round attachment with r0 = c/0.875;
   - the factor interpolation and every blocking rule are checked.
+
+## Pipe shoe calculator
+
+Empirical tab → **Pipe shoe**. Enter the pipe, an optional pad, the allowables, the shoe's arrangement (A–K) and
+its load cases (W, WL, WC in kN). Every case is checked for local stress in the pipe (Kellogg's line-load method, at
+the shoe and at the pad's edge), the weld and the shoe's own section, and by WRC 537 as a second opinion where it
+applies. The allowable of each kind of case is a·Sc + b·Sh. The shipped multipliers are an example; set your own and
+choose "Remember as my criteria". The case is saved in the project file.
+
+To check a shoe that is not one of the arrangements, edit its plates on the plan:
+- drag a plate (it snaps to 5 mm), or use the arrow keys;
+- type any value in the plate table;
+- add or remove webs and gussets.
+
+Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
+
+**Paste loads** takes a table straight from a spreadsheet or a piping program's restraint report:
+- Case, Type, W WL WC, or global Fx Fy Fz;
+- units in brackets;
+- CAESAR II tags such as (SUS) set the kind.
+
+**Allowable loads** shows, for each case, how many times its loads can be multiplied, and the largest W, WL and WC.
+
+**Many supports** checks a whole job with one shoe:
+- paste the loads of every support, by tag or node, e.g. a restraint report;
+- each support gets its verdict and its worst Kellogg, weld and section ratios;
+- Open shows any one in detail.
+
+**Every pipe size** runs one shoe over a size table, as a standard-shoe table does:
+- columns OD, wall, and optionally pad and plate sizes, in mm or inches;
+- each size gets its verdict and, on request, how much more load it takes.
+
+**Print report** and **Download report** give a calculation report with every number on the screen and its method
+label. Use Save as PDF in the print dialog for a PDF.
 
 ## Run
 
