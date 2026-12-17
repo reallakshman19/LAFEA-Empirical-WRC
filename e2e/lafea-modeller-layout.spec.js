@@ -97,6 +97,14 @@ for (const width of [1400, 1280]) {
       expect(r.right, await control.evaluate(e => e.id || e.textContent)).toBeLessThanOrEqual(width + 1);
     }
     expect((await pageSize(page)).scrollWidth).toBeLessThanOrEqual(width + 1);
+    // Nothing in the centre spills over the right-hand panel (CI: the drawing pane covered "Apply feature" and four
+    // modeller tests timed out), and no control in the view strip spills over its neighbour.
+    const right = await box(page.locator('.model-layout > .model-col').last());
+    for (const part of ['.model-viewbar', '.model-drawing-pane', '#vessel-drawing']) expect((await box(page.locator(part))).right, part).toBeLessThanOrEqual(right.left);
+    for (const label of await page.locator('.model-viewbar > label').all()) {
+      expect(await label.evaluate(e => e.scrollWidth - e.clientWidth), await label.textContent()).toBeLessThanOrEqual(1);
+    }
+    expect(await page.locator('.model-viewbar').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
 

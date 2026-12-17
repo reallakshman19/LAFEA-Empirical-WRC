@@ -69,7 +69,9 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #feature-relations { display:grid; gap:4px; margin:8px 0; }
 
 /* Centre: the view bar, then the 3-D view and the drawing side by side, then the results. */
-.model-centre { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) minmax(110px,28%); gap:8px; }
+/* One column held to the centre's own width: a strip that cannot shrink further must not widen it, or the drawing pane
+   spreads over the right-hand panel and takes its clicks (CI's Linux font, Dec 2026). */
+.model-centre { min-width:0; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) minmax(110px,28%); gap:8px; }
 #modeller .model-viewbar { margin:0; padding:5px 8px; gap:6px 6px; align-items:center; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 .model-viewbar input[type=number] { width:74px; }
 #modeller .model-viewbar select { padding:4px 4px 4px 7px; }
@@ -140,4 +142,9 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
   #modeller .model-viewbar label.model-inline { flex-shrink:1; min-width:0; }
   #modeller .model-viewbar select { min-width:3.2em; max-width:100%; text-overflow:ellipsis; }
   #modeller .model-viewbar input[type=number] { width:58px; }
+  /* Room for CI's wider font: tighter gaps and a shorter slider; the labels whose text shows keep their width, and the
+     drop-downs (their names are for screen readers only) narrow instead, so nothing spills over its neighbour. */
+  #modeller .model-viewbar { column-gap:4px; padding-inline:6px; }
+  #modeller .model-viewbar input[type=range] { width:48px; }
+  #modeller .model-viewbar label.model-inline:has(> #section-axis), #modeller .model-viewbar label.model-inline:has(> #canvas-height) { flex-shrink:0; }
 }
