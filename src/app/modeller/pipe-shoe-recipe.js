@@ -6,8 +6,8 @@
  * it (180 = underneath, where a shoe usually is):
  *  - each plate as a flat plate standing out from the pipe: a web runs along the pipe (its length along x), a gusset
  *    around it (its length along the local y); both as thick as the plate and as tall as the shoe's height;
- *  - the plates moved so the middle of their footprint is at the station and azimuth, joined into one body, placed on
- *    the pipe and trimmed to its outside (the same place-on-surface and trim-exterior every attachment uses);
+ *  - each plate at its own plan position, the plates joined into one body and moved (`-centred`) so the middle of
+ *    their footprint is at the station and azimuth, placed on the pipe and trimmed to its outside (the same place-on-surface and trim-exterior every attachment uses);
  *  - with a pad: a rectangle of the pad's length and width wrapped on the pipe as a band of the pad's thickness
  *    (curved-pad, the op the round pads use), a body of its own; and the plates cut by a band of the same thickness
  *    under their own footprint (a separate cutting tool, so the pad itself stays a visible body), so they stand on it.
@@ -121,15 +121,18 @@ export function pipeShoeAssembly(spec, features, values) {
   const centre = station * host.path.length;
   if (centre - halfLength < 0 || centre + halfLength > host.path.length) throw new Error(`The shoe${shoe.pad ? ' and its pad' : ''} (${(2 * halfLength).toFixed(0)} mm along the pipe) would run past the end of the ${host.path.length.toFixed(0)} mm pipe at station ${station}: move it, or use a longer pipe.`);
 
+  // Each plate at its own plan position (x, y) and of its own typed length and thickness, so the shoe reads back
+  // exactly (pipe-shoe-link.js); then the whole shoe moved so its footprint's middle is at the placement.
   const ids = plates.map((p, i) => {
-    const f = plateFootprint(p);
-    const body = add(`plate-${i + 1}`, 'polygon-extrude', { points: JSON.stringify(rectanglePoints(f.x1 - f.x0, f.y1 - f.y0)), depth });
-    return add(`plate-${i + 1}-at`, 'translate', { dx: (f.x0 + f.x1) / 2 - box.xc, dy: (f.y0 + f.y1) / 2 - box.yc, dz: 0 }, [body]);
+    const [along, around] = p.kind === 'web' ? [num(p.length), num(p.thickness)] : [num(p.thickness), num(p.length)];
+    const body = add(`plate-${i + 1}`, 'polygon-extrude', { points: JSON.stringify(rectanglePoints(along, around)), depth });
+    return add(`plate-${i + 1}-at`, 'translate', { dx: p.x, dy: p.y, dz: 0 }, [body]);
   });
   let joined = ids[0];
   for (let i = 1; i < ids.length; i += 1) joined = add(`plates-${i + 1}`, 'union', {}, [joined, ids[i]]);
+  const centred = add('centred', 'translate', { dx: 0 - box.xc, dy: 0 - box.yc, dz: 0 }, [joined]);
   const placement = { station, azimuth, offset: -overlap, inclination: 0, roll: 0 };
-  const placed = add('placed', 'place-on-surface', placement, [joined, spec.host]);
+  const placed = add('placed', 'place-on-surface', placement, [centred, spec.host]);
   let attachment = add('attachment', 'trim-exterior', {}, [placed, spec.host]);
 
   let pad = null;

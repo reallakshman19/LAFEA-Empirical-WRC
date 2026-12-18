@@ -293,6 +293,13 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
   size, at a station and azimuth (180 underneath), as ordinary features, with the pad as a body of its own and the
   plates standing on it. Named differences from the plan view: the plates stand parallel (as fabricated) at their y
   measured flat, and the pad's flat footprint is the chord of its arc. Welds come with 5c.
+- **5b built** (HANDOVER §3.3zz4), on the owner's picks of 2026-12-18: "Open in modeller" on the Pipe shoe tab opens
+  the shoe on its pipe (the tab's outside diameter and wall; the shoe or pad length plus 2 × OD long; the shoe half
+  way along, underneath) as one modeller step that Undo takes back; "Send the shoe to the Pipe shoe tab" brings back
+  the plates, height, pad and the pipe's OD and wall, and nothing else, as one Undo step on the tab, with what changed
+  said. Plates no longer the arrangement's make the shoe its own plates. SHOE-B5-AC1 holds: the plates, the pad's
+  length and thickness and the pipe come back bit for bit; the height and the pad's width are read through the
+  overlap and the chord and rounded to 1e-9 mm, so any number typed to 9 decimals comes back as typed.
 
 ### Batch 6: the job screen and report (one or two PRs)
 

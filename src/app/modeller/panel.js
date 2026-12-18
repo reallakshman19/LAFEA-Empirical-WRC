@@ -34,6 +34,9 @@ import {createLegacyFeView} from './legacy-fe-view.js';
 import {renderPhysicalShells,cancelPhysicalShell} from './physical-shell-plan.js';
 import {elbowClockPositions,elbowClockPosition,isElbowSurfaceHost} from './surface-frame.js';
 import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPreference} from './recovery.js';
+import {shoeModel} from './pipe-shoe-link.js';
+import {mountShoeLink} from './pipe-shoe-link-ui.js';
+import {storedShoeCase} from '../shoe/shoe-lazy.js';
 
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
@@ -280,7 +283,7 @@ function renderWrcScreens(screens){
     });
   }
 }
-let assemblyEditor,navigationIndex=featureIndex([]);
+let assemblyEditor,shoeLink,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
 function renderFeatureTree(){
@@ -317,7 +320,7 @@ function update(message = '') {
   const documentModel = history.current();
   const result = engine.evaluate(documentModel);
   currentAnalytic=result.values;
-  assemblyEditor?.refreshHosts();
+  assemblyEditor?.refreshHosts();shoeLink?.refresh();
   plan=kernelPlan(documentModel,currentAnalytic);
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
@@ -368,6 +371,13 @@ assemblyEditor=mountAssemblyEditor(q('#assembly-editor'),{
   apply:recipe=>{history.apply([...recipe.features,...(recipe.updates??[])].map(feature=>({type:'put',feature})));selection=recipe.world??recipe.attachment;checkpoint();update('Assembly created');},
   onError:error=>{status.textContent=error.message;}
 });
+// Batch 5b: the Pipe shoe tab's shoe on its pipe, replacing the model as one step (Undo brings the model back).
+function openShoeFromTab(){
+  const model=shoeModel(storedShoeCase());
+  history.apply([...history.current().features.map(f=>({type:'remove',id:f.id})),...model.features.map(feature=>({type:'put',feature}))]);
+  selection=model.attachment;checkpoint();update('The Pipe shoe tab\'s shoe opened on its pipe. Undo brings back the model before.');viewport?.fit();fitPending=true;
+}
+shoeLink=mountShoeLink(q('#shoe-link'),{getDocument:()=>history.current(),openFromTab:openShoeFromTab});
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
@@ -497,3 +507,5 @@ recoveryEnabled.addEventListener('change',()=>{try{setRecoveryPreference(session
 q('#new-model').addEventListener('click',()=>{history=createHistory(createDocument([],0),historyCapacity);selection=null;engine.clear();kernel.restart();kernelSignature=null;checkpoint();update('New model');});
 window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.cancel();cancelPhysicalShell();kernel.destroy();viewport?.destroy();} });
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
+// Batch 5b: arriving from the Pipe shoe tab's "Open in modeller" (modeller.html#pipe-shoe).
+if(location.hash==='#pipe-shoe'){window.history.replaceState(null,'',location.pathname+location.search);action(openShoeFromTab);}

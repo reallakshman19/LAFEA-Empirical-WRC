@@ -10,9 +10,14 @@ import { DEFAULT_SHOE_CASE, normalizeShoeCase } from './shoe-case.js';
 
 export const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
 export const CRITERIA_KEY = 'lafea-emp-app/pipe-shoe/my-criteria';
+/** Batch 5b: the shoe sent back from the Local modeller, { before, after, changes }, read once by the tab (Undo). */
+export const FROM_MODELLER_KEY = 'lafea-emp-app/pipe-shoe/from-modeller';
+/** The Local modeller page, opened with the tab's shoe (batch 5b). */
+export const OPEN_IN_MODELLER_URL = './modeller.html#pipe-shoe';
 export const shoeStore = {
   get(key) { try { const v = globalThis.localStorage?.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(key, value) { try { globalThis.localStorage?.setItem(key, JSON.stringify(value)); } catch { /* storage optional */ } },
+  remove(key) { try { globalThis.localStorage?.removeItem(key); } catch { /* storage optional */ } },
 };
 
 /** The case this browser has saved (or the starting case, with the user's own criteria if they saved some). */
