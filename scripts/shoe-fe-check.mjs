@@ -1,0 +1,158 @@
+/**
+ * Decision 25, batch 5c1: the pipe-shoe shell FE engine (src/app/shoe/shoe-fe.js), proven before its numbers are set
+ * beside Kellogg (5c2). Runs everywhere, CI included (about two minutes).
+ *
+ *  1. Arrangements A, B, I and J without a pad, and E on its pad, solve; every unit case is in equilibrium (the clamped ends' reactions balance the load,
+ *     force and moment) and its strain energy equals the work done.
+ *  2. The nested-dissection solve equals the shared envelope (banded) Cholesky.
+ *  3. Closed form, away from the shoe: under WC (across the pipe) the shell's bending moment and torque at each ring (summed from element averages, so to 1 %)
+ *     equal a uniform clamped–clamped beam's; under WL the axial force does. Under W the section moments obey
+ *     statics (their slope is the shear, half the load). (Under W and WL a uniform beam does not hold: the web
+ *     stiffens the pipe in vertical bending, which is why the beam stress taken away comes from the shell's own
+ *     section forces.)
+ *  4. The hot spots: each toe at the plate face plus the weld leg; read at 0.4·T and 1.0·T out, T the pipe and pad
+ *     on the pad; local = total − the beam stress; type E is symmetric both ways; a load case adds the unit cases'
+ *     sizes (signs disregarded) and scales with the loads.
+ *  5. The mesh study (10" type E on its pad, three levels): each hot-spot maximum (across a toe) is classed by its
+ *     last change: settled (≤ 3 %), within 10 %, or still moving; the classes are held, so a change is seen, and none
+ *     at the shoe is still moving. Plate-end toes and the pad's end edge opposite a gusset tip settle slowest (a
+ *     weld-less shell at a plate tip); 5c2 shows each FE number with its last change. The corner peak grows with the
+ *     mesh, so it is not used.
+ *  6. This engine's own level-0 numbers for that shoe, held so that any change is seen.
+ *  7. Refusals in plain words.
+ */
+import assert from 'node:assert/strict';
+import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../src/app/shoe/shoe-fe.js';
+import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
+import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
+import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
+
+const shoeOf = (over = {}, extra = {}) => ({ ...modellerShoe({ ...DEFAULT_SHOE_CASE, ...over }), wall: 9.27, weldLeg: 6, ...extra });
+const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-12);
+const maxAbs = (r, place, sf, comp, kind = 'local') => Math.max(0, ...r.stations.filter((x) => x.place === place && x.across === comp).map((x) => Math.abs(x[sf][kind][comp])));
+
+// SHOE_FE_QUICK (the falsifiers set it): only the 10" type E shoe at level 0, parts 3, 4, 6 and 7 (about 15 s).
+const QUICK = process.env.SHOE_FE_QUICK === '1';
+// 1. Arrangements without a pad (each at level 0): one web, an L, the I (type E is below, on its pad), a cross, and
+// five plates; every other arrangement is a mix of these joints.
+for (const type of QUICK ? [] : ['A', 'B', 'E', 'I', 'J']) {
+  void SHOE_TYPES[type];
+  const r = solveShoeFe(shoeOf({ pad: { ...DEFAULT_SHOE_CASE.pad, on: false }, shoe: { ...DEFAULT_SHOE_CASE.shoe, type } }), { level: 0 });
+  for (const [name, c] of Object.entries(r.cases)) {
+    assert.ok(Math.max(...c.equilibrium.force.map(Math.abs)) < 1e-5, `${type} ${name}: the reactions balance the 1 kN load (${c.equilibrium.force})`);
+    assert.ok(Math.max(...c.equilibrium.moment.map(Math.abs)) < 1e-2, `${type} ${name}: and its moment (${c.equilibrium.moment})`);
+    assert.ok(rel(c.energy, c.work) < 1e-9, `${type} ${name}: strain energy is the work done`);
+    assert.ok(c.stations.some((s) => s.place === 'shoe'), `${type}: hot spots are read`);
+    assert.ok(!c.stations.some((s) => s.place === 'padEdge'), `${type}: no pad edge without a pad`);
+  }
+}
+
+// 2. The two direct solves agree (a small shoe, so the banded one is quick).
+if (!QUICK) {
+  const shoe = shoeOf({ pad: { ...DEFAULT_SHOE_CASE.pad, on: false }, shoe: { ...DEFAULT_SHOE_CASE.shoe, type: 'A' } });
+  const a = solveShoeFe(shoe, { level: 0 });
+  const b = solveShoeFe(shoe, { level: 0, solver: 'envelope' });
+  assert.match(a.solver.method, /nested dissection/);
+  for (const name of ['W', 'WL', 'WC']) {
+    a.cases[name].stations.forEach((s, k) => {
+      const o = b.cases[name].stations[k];
+      for (const comp of ['x', 'h']) assert.ok(Math.abs(s.out.local[comp] - o.out.local[comp]) < 1e-8, `${name} station ${k}: both solves agree`);
+    });
+  }
+}
+
+// 3–6 on the 10" type E shoe on its pad, at three mesh levels.
+const base = shoeOf();
+const levels = QUICK ? [solveShoeFe(base, { level: 0 })] : SHOE_FE_LEVELS.map((_, level) => solveShoeFe(base, { level }));
+const r0 = levels[0];
+for (const c of Object.values(r0.cases)) assert.ok(Math.max(...c.equilibrium.force.map(Math.abs)) < 1e-5 && Math.abs(c.energy / c.work - 1) < 1e-9, 'E on its pad: in equilibrium, energy = work');
+
+// 3. Closed form away from the shoe.
+for (const side of ['left', 'right']) {
+  for (const ring of r0.cases.WC.sections[side]) {
+    assert.ok(rel(ring.Mz, ring.uniformBeam.Mz) < 1e-2, `WC ${side} x ${ring.x.toFixed(0)}: bending moment ${ring.Mz.toFixed(0)} is the beam's ${ring.uniformBeam.Mz.toFixed(0)}`);
+    assert.ok(rel(ring.T, ring.uniformBeam.T) < 1e-2, `WC ${side}: torque ${ring.T.toFixed(0)} is the beam's ${ring.uniformBeam.T.toFixed(0)}`);
+  }
+  for (const ring of r0.cases.WL.sections[side]) assert.ok(rel(ring.N, ring.uniformBeam.N) < 1e-3, `WL ${side}: axial force ${ring.N.toFixed(1)} is the beam's ${ring.uniformBeam.N}`);
+  const [a, b] = r0.cases.W.sections[side];
+  const slope = Math.abs((b.My - a.My) / (b.x - a.x));
+  assert.ok(rel(slope, 500) < 1e-2, `W ${side}: the moment changes at the shear, half the 1 kN (${slope.toFixed(1)} N)`);
+}
+
+// 4. The hot spots.
+{
+  const c = r0.cases.W;
+  const { Rm } = r0.geometry;
+  const T = r0.geometry.T;
+  const web = c.stations.filter((s) => s.place === 'shoe' && s.plate === 0 && s.edge === 'side');
+  const sWeb = 0; // type E's web is on the middle line
+  assert.ok(web.length > 0);
+  for (const s of web) {
+    assert.ok(Math.abs(Math.abs(s.toe[1] - sWeb) - (10 / 2 + 6)) < 1e-9, 'a web\'s side toe is its face plus the weld leg out');
+    assert.equal(s.T, T, 'on the pad the toe\'s thickness is the pipe and the pad');
+    for (const sf of ['out', 'in']) assert.ok(Math.abs(s[sf].local.x - (s[sf].total.x - s[sf].beamX)) < 1e-12, 'local is total less the beam stress');
+  }
+  const pad = c.stations.filter((s) => s.place === 'padEdge');
+  assert.ok(pad.length > 0 && pad.every((s) => s.T === r0.geometry.t), 'beyond the pad the thickness is the pipe wall');
+  void Rm;
+  // Type E on its pad is symmetric along and across the pipe: under W each hot spot has its mirror.
+  const L = r0.geometry.L;
+  const key = (s) => `${s.place}:${s.toe[0].toFixed(6)}:${s.toe[1].toFixed(6)}`;
+  const byPlace = new Map(c.stations.map((s) => [key(s), s]));
+  let mirrored = 0;
+  for (const s of c.stations) {
+    for (const m of [[L - s.toe[0], s.toe[1]], [s.toe[0], -s.toe[1]]]) {
+      const o = byPlace.get(`${s.place}:${m[0].toFixed(6)}:${(m[1] + 0).toFixed(6)}`);
+      if (!o) continue;
+      mirrored += 1;
+      for (const sf of ['out', 'in']) for (const comp of ['x', 'h']) assert.ok(Math.abs(s[sf].local[comp] - o[sf].local[comp]) < 1e-6 * maxAbs(c, s.place, sf, comp), `symmetric under W: ${key(s)}`);
+    }
+  }
+  assert.ok(mirrored > c.stations.length, `the mirror stations are found (${mirrored})`);
+  // A load case: the unit cases' sizes added, and twice the loads twice the stress.
+  const one = shoeFeHotSpots(r0, { W: 20, WL: -6, WC: 4 });
+  const two = shoeFeHotSpots(r0, { W: 40, WL: 12, WC: -8 });
+  for (const place of ['shoe', 'padEdge']) for (const [k, v] of Object.entries(one.places[place])) assert.ok(rel(two.places[place][k].value, 2 * v.value) < 1e-12, `${place} ${k}: linear, signs disregarded`);
+  const w = shoeFeHotSpots(r0, { W: 1 });
+  assert.ok(rel(w.places.shoe.aroundOutside.value, maxAbs(c, 'shoe', 'out', 'h')) < 1e-12, 'one kN of W is the W case');
+}
+
+// 5. The mesh study.
+const study = {};
+const classes = {};
+for (const name of ['W', 'WL', 'WC']) {
+  if (QUICK) {
+    for (const place of ['shoe', 'padEdge']) for (const sf of ['out', 'in']) for (const comp of ['x', 'h']) study[`${name} ${place} ${sf} ${comp}`] = [maxAbs(r0.cases[name], place, sf, comp)];
+    continue;
+  }
+  for (const place of ['shoe', 'padEdge']) {
+    for (const sf of ['out', 'in']) {
+      for (const comp of ['x', 'h']) {
+        const v = levels.map((r) => maxAbs(r.cases[name], place, sf, comp));
+        study[`${name} ${place} ${sf} ${comp}`] = v;
+        const last = Math.abs(v[2] - v[1]) / v[2];
+        classes[`${name} ${place} ${sf} ${comp}`] = last <= 0.03 ? 'settled' : last <= 0.10 ? 'within 10%' : 'moving';
+        if (place === 'shoe') assert.ok(last <= 0.10, `${name} at the shoe ${sf} ${comp}: within 10 % (${v.map((x) => x.toFixed(4)).join(' → ')})`);
+      }
+    }
+  }
+  const peaks = levels.map((r) => r.cases[name].cornerPeak);
+  assert.ok(peaks[0] < peaks[1] && peaks[1] < peaks[2], `${name}: the corner peak grows with the mesh (${peaks.map((x) => x.toFixed(3)).join(' → ')}), so it is not used`);
+}
+
+// 6. This engine's own level-0 numbers (MPa per kN), held.
+const HELD = {"W shoe out x":0.317673,"W shoe out h":0.64606,"W shoe in x":0.357196,"W shoe in h":0.579529,"W padEdge out x":0.402794,"W padEdge out h":0.343459,"W padEdge in x":0.132193,"W padEdge in h":0.524047,"WL shoe out x":0.493111,"WL shoe out h":0.516937,"WL shoe in x":0.447042,"WL shoe in h":0.337582,"WL padEdge out x":0.619008,"WL padEdge out h":0.407419,"WL padEdge in x":0.105775,"WL padEdge in h":0.594824,"WC shoe out x":1.422066,"WC shoe out h":2.772875,"WC shoe in x":1.116818,"WC shoe in h":1.413419,"WC padEdge out x":1.101868,"WC padEdge out h":0.938901,"WC padEdge in x":0.52052,"WC padEdge in h":0.928726};
+const HELD_CLASSES = {"W shoe out x":"settled","W shoe out h":"within 10%","W shoe in x":"settled","W shoe in h":"settled","W padEdge out x":"settled","W padEdge out h":"settled","W padEdge in x":"within 10%","W padEdge in h":"settled","WL shoe out x":"within 10%","WL shoe out h":"settled","WL shoe in x":"within 10%","WL shoe in h":"settled","WL padEdge out x":"within 10%","WL padEdge out h":"settled","WL padEdge in x":"within 10%","WL padEdge in h":"settled","WC shoe out x":"settled","WC shoe out h":"within 10%","WC shoe in x":"settled","WC shoe in h":"within 10%","WC padEdge out x":"within 10%","WC padEdge out h":"settled","WC padEdge in x":"moving","WC padEdge in h":"settled"};
+const now = Object.fromEntries(Object.entries(study).map(([k, v]) => [k, Number(v[0].toFixed(6))]));
+if (!QUICK) assert.deepEqual(classes, HELD_CLASSES, 'the mesh study\'s classes are the held ones');
+for (const [k, v] of Object.entries(HELD)) assert.ok(Math.abs(now[k] - v) <= 2e-6 * Math.max(1, Math.abs(v)), `${k}: ${now[k]} is the held ${v}`);
+
+// 7. Refusals.
+const refuses = (shoe, re) => assert.ok(shoeFeProblems(shoe).some((p) => re.test(p)), `refused: ${re}`);
+refuses({ ...base, wall: 200 }, /wall less than half the diameter/);
+refuses({ ...base, plates: [] }, /no plates/);
+refuses({ ...base, weldLeg: 0 }, /weld leg must be more than 0/);
+refuses({ ...base, plates: [{ kind: 'gusset', x: 0, y: 0, length: 260, thickness: 10 }] }, /reaches too far round the pipe/);
+assert.throws(() => solveShoeFe(base, { level: 3 }), /Mesh level 3/);
+
+console.log(QUICK ? 'PASS shoe-fe (quick): the 10" type E shoe on its pad at level 0' : `PASS shoe-fe: 5 arrangements solve in equilibrium (energy = work); the nested-dissection solve equals the banded one; away from the shoe the pipe is the closed-form beam (WC moment and torque, WL force) and W's moments obey statics; hot spots placed, read and combined as stated, symmetric; the mesh study (${levels.map((r) => r.mesh.unknowns).join(', ')} unknowns) classed as held, none at the shoe still moving; the corner peak grows`);

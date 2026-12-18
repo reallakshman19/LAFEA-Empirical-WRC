@@ -1534,6 +1534,59 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   48" pipes, and own plates with odd decimals; edits come back; loads, materials, criteria and weld leg never change;
   refusals) with 18 falsifiers; `e2e/shoe-open-in-modeller.spec.js` drives both buttons in the browser.
 
+### 3.3zz5 Pipe shoes: the shell FE engine (batch 5c1)
+
+- `src/app/shoe/shoe-fe.js` (pure): `solveShoeFe(shoe, { level })` builds and solves a pipe shoe as thin shells with the
+  LAFEA.4 shell core (CST + DKT; the shared solver unchanged). The pipe (mean radius, clamped ends, shoe or pad length
+  plus 2 × OD long), each plate a flat shell from the pipe's mid-surface to the base, the pad as pipe-plus-pad
+  thickness, plates and pipe joined by exact rigid links where their nodes meet (a group of 6 unknowns per joint, so a
+  web, a gusset and the pipe can share a point), the base one rigid body. Three unit cases (W, WL, WC of 1 kN at the
+  weld group's centroid at base height) from one factorisation. A structured grid, graded fine at every plate foot,
+  plate end, toe and pad edge, with the shoe's middle lines as grid lines and mirrored diagonals, so a symmetric shoe
+  has a symmetric mesh.
+- `shoe-fe-solve.js`: sparse Cholesky with nested dissection by coordinates (the seam and the base last). The finest
+  10" mesh (125,000 unknowns) solves in about 50 s; the shared envelope Cholesky would need over 30 M entries, and
+  IC(0) conjugate gradients took 26 minutes.
+- What it gives, per unit case: IIW hot spots across each weld toe (toe = plate face + weld leg; read 0.4·T and 1.0·T
+  out; T = pipe + pad on the pad), outside and inside, total, beam and local (total − beam). The beam stress comes from
+  the shell's own section forces either side of the shoe (linear in each unloaded span by statics). Side toes are read
+  only on the straight run (leg + T clear of the ends) and clear of other plates' toes. `shoeFeHotSpots(result, loads)`
+  combines a load case, signs disregarded as Kellogg does. `cornerPeak` is reported and not used.
+- Proof: `scripts/shoe-fe-check.mjs` (about 2½ min): five arrangements solve in equilibrium with energy = work; the
+  new solve equals the envelope Cholesky; away from the shoe WC's moment and torque match a uniform clamped–clamped
+  beam to 1 % and WL's axial force exactly, W's moments follow statics; toes placed, read and combined as stated;
+  type E is symmetric to 1e-11; level-0 numbers held; refusals. 12 falsifiers run its quick part (`SHOE_FE_QUICK=1`).
+- The mesh study (10" type E on its pad, MPa per kN, levels 0, 1, 2 and the last change). None at the shoe moves more
+  than 8 %; plate-end toes and the pad's end edge opposite a gusset tip settle slowest (a weld-less shell at a plate
+  tip). 5c2 shows each FE number with its last change.
+
+  | Case, place, surface, direction | Level 0 | Level 1 | Level 2 | Last change |
+  |---|---|---|---|---|
+  | W shoe outside along | 0.318 | 0.326 | 0.329 | 1.2 % |
+  | W shoe outside around | 0.646 | 0.614 | 0.570 | 7.8 % |
+  | W shoe inside along | 0.357 | 0.363 | 0.354 | 2.5 % |
+  | W shoe inside around | 0.580 | 0.584 | 0.585 | 0.2 % |
+  | W pad edge outside along | 0.403 | 0.401 | 0.410 | 2.3 % |
+  | W pad edge outside around | 0.343 | 0.368 | 0.371 | 0.6 % |
+  | W pad edge inside along | 0.132 | 0.144 | 0.155 | 7.2 % |
+  | W pad edge inside around | 0.524 | 0.541 | 0.544 | 0.6 % |
+  | WL shoe outside along | 0.493 | 0.469 | 0.454 | 3.3 % |
+  | WL shoe outside around | 0.517 | 0.571 | 0.584 | 2.3 % |
+  | WL shoe inside along | 0.447 | 0.459 | 0.480 | 4.3 % |
+  | WL shoe inside around | 0.338 | 0.361 | 0.365 | 1.2 % |
+  | WL pad edge outside along | 0.619 | 0.590 | 0.569 | 3.6 % |
+  | WL pad edge outside around | 0.407 | 0.426 | 0.434 | 1.8 % |
+  | WL pad edge inside along | 0.106 | 0.132 | 0.143 | 7.9 % |
+  | WL pad edge inside around | 0.595 | 0.606 | 0.609 | 0.6 % |
+  | WC shoe outside along | 1.422 | 1.571 | 1.581 | 0.6 % |
+  | WC shoe outside around | 2.773 | 2.645 | 2.506 | 5.5 % |
+  | WC shoe inside along | 1.117 | 1.238 | 1.254 | 1.3 % |
+  | WC shoe inside around | 1.413 | 1.317 | 1.225 | 7.5 % |
+  | WC pad edge outside along | 1.102 | 1.153 | 1.274 | 9.5 % |
+  | WC pad edge outside around | 0.939 | 0.936 | 0.934 | 0.2 % |
+  | WC pad edge inside along | 0.521 | 0.574 | 0.692 | 17.0 % |
+  | WC pad edge inside around | 0.929 | 0.925 | 0.926 | 0.0 % |
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -300,6 +300,22 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
   said. Plates no longer the arrangement's make the shoe its own plates. SHOE-B5-AC1 holds: the plates, the pad's
   length and thickness and the pipe come back bit for bit; the height and the pad's width are read through the
   overlap and the chord and rounded to 1e-9 mm, so any number typed to 9 decimals comes back as typed.
+- **5c started 2026-12-18; the owner's picks:**
+  - **What sits beside Kellogg:** the IIW structural hot-spot stress at the weld toe (linear extrapolation from 0.4·T
+    and 1.0·T), across the toe: along the pipe against SL, around it against SC, at the shoe and at the pad's edge. The
+    corner peak is shown but not used: it grows as the mesh is refined.
+  - **The model:** the pipe clamped at both ends (shoe or pad length plus 2 × OD), the loads at the shoe's base, the
+    pipe's own beam-bending stress taken away by beam theory and shown, no pressure (Kellogg's pressure term removed
+    for the comparison), the pad as one shell of pipe-plus-pad thickness.
+  - **Two PRs:** 5c1 the engine with its own proof; 5c2 the welds in the modeller and the comparison on the 10", 24"
+    and 48" shapes, in a "Shell FE cross-check" section on the Pipe shoe tab.
+- **5c1 built** (HANDOVER §3.3zz5): `src/app/shoe/shoe-fe.js` and `shoe-fe-solve.js`. Two findings changed the method,
+  each within the owner's picks:
+  - the beam stress comes from the shell's own section forces, read either side of the shoe, not a uniform beam: the
+    web stiffens the pipe in vertical bending, so under W and WL a uniform beam's moments are far off (WC, where
+    nothing stiffens it, matches the uniform beam to 1 %);
+  - hot spots are read only on the straight run of each toe, clear of plate corners and of other plates' toes (both
+    singular in a shell model), and across the toe (the IIW quantity), not along it.
 
 ### Batch 6: the job screen and report (one or two PRs)
 
