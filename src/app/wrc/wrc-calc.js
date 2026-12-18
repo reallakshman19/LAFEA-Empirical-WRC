@@ -34,7 +34,7 @@ import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 
-export { WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell } from './wrc-sphere-calc.js';
+export { WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell, loadDirectionsMode } from './wrc-sphere-calc.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
@@ -146,6 +146,8 @@ export const DEFAULT_CASE = Object.freeze({
   coordinate: 'LINEAR_GAMMA',
   // Step E5: REFUSE (the default) or HOLD, past the plotted end of a curve (wrc-curve-end.js).
   curveEnd: 'REFUSE',
+  // A sphere or head: AS_ENTERED (each load's sign, the default) or WORST (every direction; wrc-sphere-calc.js).
+  loadDirections: 'AS_ENTERED',
   designPressure: 0,
   // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
   pressureStressMethod: 'THIN',

@@ -3,7 +3,7 @@
  */
 import './wrc.css';
 import {
-  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, wrcTierText,
+  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
@@ -309,6 +309,12 @@ export function mountWrcCalculator(host) {
             <select data-k="curveEnd" aria-describedby="wrc-help-curveEnd">${Object.entries(WRC_CURVE_END).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="wrc__help" id="wrc-help-curveEnd">${WRC_CURVE_END_HELP}</p>
         </fieldset>
+        <fieldset class="wrc__group" data-role="load-directions">
+          <legend>Load directions (sphere and heads)</legend>
+          <label class="wrc__row"><span>Load directions</span>
+            <select data-k="loadDirections" aria-describedby="wrc-help-loadDirections">${Object.entries(WRC_LOAD_DIRECTIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <p class="wrc__help" id="wrc-help-loadDirections">${WRC_LOAD_DIRECTIONS_HELP}</p>
+        </fieldset>
       </form>
       <section class="wrc__results" aria-labelledby="wrc-results-heading">
         <h2 class="ui-sr-only wrc__results-h" id="wrc-results-heading" tabindex="-1">Results</h2>
@@ -536,6 +542,7 @@ export function mountWrcCalculator(host) {
     else if (isTrunnion(state)) type = 'TRUNNION';
     const shellType = WRC_SHELL_TYPES[state.shellType] ? state.shellType : 'CYLINDER';
     const sphere = isSphereShell(state);
+    host.querySelector('[data-role="load-directions"]').hidden = !sphere;
     for (const row of host.querySelectorAll('.wrc__field')) {
       const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
       const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType);

@@ -166,10 +166,16 @@ export function readEmp1Wrc537SphOrdinates(selection, U, loads) {
  *   loads    { P, V1, V2, M1, M2, MT } in N and N·mm
  *   Kn, Kb   stress concentration factors (multiply the load stresses, not shear)
  *   ordinates from readEmp1Wrc537SphOrdinates
+ *   directions 'AS_ENTERED' (the default: each load's sign as given, Table 3) or 'WORST': the worst of every
+ *            direction of every load. Exact and cheap: reversing M1 with V1 (or M2 with V2) only swaps C with D
+ *            (A with B), and reversing every load leaves each stress intensity as it was, so the direct stresses
+ *            of all-positive loads cover every direction, and only the shear's sign at a point can differ. At
+ *            each point the shear from V and from MT are then taken as adding: |τ| = |τV| + |τMT|. (Not in WRC
+ *            537, which takes the loads as given; the app's option for loads whose directions are not known.)
  * Returns { scale, components: { radial, tangential, shear }, stresses: { radial, tangential, shear, stressIntensity },
  * membrane: { radial, tangential } } with each array in the order of EMP1_WRC537_SPH_LOCATIONS.
  */
-export function evaluateEmp1Wrc537Spherical({ geometry, loads, Kn = 1, Kb = 1, ordinates }) {
+export function evaluateEmp1Wrc537Spherical({ geometry, loads, Kn = 1, Kb = 1, ordinates, directions = 'AS_ENTERED' }) {
   const Rm = positive(geometry?.Rm, 'RM');
   const T = positive(geometry?.T, 'T');
   const square = geometry.shape === 'SQUARE';
@@ -178,6 +184,9 @@ export function evaluateEmp1Wrc537Spherical({ geometry, loads, Kn = 1, Kb = 1, o
   positive(Kb, 'KB');
   const L = {};
   for (const k of ['P', 'V1', 'V2', 'M1', 'M2', 'MT']) L[k] = finite(loads?.[k] ?? 0, `LOAD_${k}`);
+  if (directions !== 'AS_ENTERED' && directions !== 'WORST') throw sphError('EMP1_WRC537_SPH_DIRECTIONS_UNKNOWN', { directions });
+  const worst = directions === 'WORST';
+  if (worst) for (const k of Object.keys(L)) L[k] = Math.abs(L[k]);
   if (square && L.MT !== 0) throw sphError('EMP1_WRC537_SPH_SQUARE_TORSION_NOT_COVERED', {});
   const root = Math.sqrt(Rm * T);
   const scale = {
@@ -212,14 +221,16 @@ export function evaluateEmp1Wrc537Spherical({ geometry, loads, Kn = 1, Kb = 1, o
   const stresses = {
     radial: sum(Object.values(radial)),
     tangential: sum(Object.values(tangential)),
-    shear: sum(Object.values(shear)),
+    shear: worst
+      ? EMP1_WRC537_SPH_LOCATIONS.map((_, i) => zero(Math.abs(shear.V1[i]) + Math.abs(shear.V2[i]) + Math.abs(shear.MT[i])))
+      : sum(Object.values(shear)),
   };
   stresses.stressIntensity = EMP1_WRC537_SPH_LOCATIONS.map((_, i) => emp1Wrc537SphStressIntensity(stresses.radial[i], stresses.tangential[i], stresses.shear[i]));
   const membrane = {
     radial: sum([radial.Pmem, radial.M1mem, radial.M2mem]),
     tangential: sum([tangential.Pmem, tangential.M1mem, tangential.M2mem]),
   };
-  return deepFreeze({ scale, components: { radial, tangential, shear }, stresses, membrane, locations: [...EMP1_WRC537_SPH_LOCATIONS] });
+  return deepFreeze({ scale, directions, components: { radial, tangential, shear }, stresses, membrane, locations: [...EMP1_WRC537_SPH_LOCATIONS] });
 }
 
 /** Maximum shear theory with the through-thickness stress zero (Tables 2 and 3, "combined stress intensity"). */

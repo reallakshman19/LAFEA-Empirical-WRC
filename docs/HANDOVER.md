@@ -1636,6 +1636,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   `scripts/shoe-fe-check.mjs` gains the pad-edge rule (a short pad) and its falsifier; the 5a and 5b checks gain the
   weld; `e2e/shoe-fe.spec.js` runs a 6" shoe in the browser's worker.
 
+### 3.3zz7 WRC 537 on a sphere: a published worked example, and load directions
+
+- **A published worked example as an independent check.** The owner brought "Engineering Practices with WRC 537
+  Hemispherical Nozzle Evaluations" (January 2025; kept outside the repository). Its example, a 10 in. nozzle in a
+  100 in. hemisphere with all six loads, is run through the sphere engine by `scripts/wrc-sphere-directions-check.mjs`:
+  the same γ, ρ (τ here) and U, the same four charts and interpolation, seven of eight dimensionless values within its
+  three printed figures (the eighth, Mx·√(Rm·T)/M, 0.0844 here against 0.0836, 1.0 %), the stress intensity at the
+  eight points within 0.4 % (1099.7 psi against 1100.0 at Au), PL exactly (525.42 psi), and its Appendix B factors
+  for a 0.25 in. fillet to nine figures. The guide also confirms the eight-point sign table entry for entry. Its own
+  labels of the two Kb equations (Heywood, Peterson) are ambiguous, and its page 9 lists moment values its page 11
+  does not use; the check compares the values its tables use.
+- **Load directions (sphere and heads).** The engine always took each load's sign as entered (WRC 537 Table 3), as the
+  guide does. New choice under the calculator's options, "Load directions": "As entered" (the default; every number
+  as before) or "Worst of every direction" (not a WRC 537 rule), for loads whose directions are not known or that
+  reverse. It is exact and cheap: reversing M1 with V1 (M2 with V2) only swaps C with D (A with B), and reversing every
+  load leaves each stress intensity as it was, so the direct stresses of all loads positive cover every direction and
+  only the shear's sign at a point can differ; at each point the shear from V and from MT are added. The check proves it
+  equals the largest of all 64 sign combinations on four load sets. The result's notes and the report say when it is
+  used. Cylinders are not touched (their own sign handling is a separate question).
+- Proof: `scripts/wrc-sphere-directions-check.mjs` and 10 falsifiers; `e2e/wrc-sphere.spec.js` gains the choice.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

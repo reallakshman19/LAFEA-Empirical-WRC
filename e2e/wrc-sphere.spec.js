@@ -55,3 +55,19 @@ test('an ellipsoidal head with a solid trunnion uses the rigid charts; outside a
   await expect(calc.locator('[data-role="sphere-canvas-note"]')).toBeHidden();
   await expect(calc.locator('[data-act="loadAxes"] option[value="GLOBAL"]')).toBeEnabled();
 });
+
+test('load directions on a sphere: as entered by default, the worst of every direction on choice, and only for spheres', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const choice = calc.locator('[data-role="load-directions"]');
+  await expect(choice).toBeHidden(); // a cylinder
+  await calc.locator('[data-act="example"]').selectOption('SPHERE_NOZZLE');
+  await expect(choice).toBeVisible();
+  await expect(calc.locator('[data-k="loadDirections"]')).toHaveValue('AS_ENTERED');
+  await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
+  // MT reversed: as entered the worst point is lower; the worst of every direction is the same whichever way MT is.
+  await calc.locator('[data-load="Mt"]').fill('-2000');
+  await expect(calc.locator('.wrc__gov strong')).toContainText('47.68');
+  await calc.locator('[data-k="loadDirections"]').selectOption('WORST');
+  await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('Load directions: the worst of every direction (not a WRC 537 rule).');
+});

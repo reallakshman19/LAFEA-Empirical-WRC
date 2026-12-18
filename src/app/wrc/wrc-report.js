@@ -8,7 +8,7 @@ import {
   WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TRUNNION_CONSTRUCTION,
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
-import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT } from './wrc-sphere-calc.js';
+import { WRC_HEAD_TEXT, WRC_LOAD_DIRECTIONS_TEXT, WRC_SPHERE_METHOD_TEXT, loadDirectionsMode } from './wrc-sphere-calc.js';
 import { scfMethod } from './wrc-scf.js';
 import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
 import {
@@ -334,7 +334,8 @@ ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
 ` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
-${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
+${sphere && loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-load-directions">${esc(WRC_LOAD_DIRECTIONS_TEXT)}</td></tr>
+` : ''}${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
 ` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
 </table>
