@@ -94,6 +94,67 @@ export function sphereAttachmentKind(input) {
   return 'HOLLOW';
 }
 
+/** ASME VIII-2 4.3.7.1: its ellipsoidal-head rule holds for k = D/(2h) from 1.7 to 2.2. */
+export const ELLIPSOIDAL_K_RANGE = Object.freeze({ minimum: 1.7, maximum: 2.2 });
+
+/**
+ * The radius of an ellipsoidal head at an attachment, worked out from the head (lengths in mm).
+ *  - L, ASME VIII-2 4.3.7.1's equivalent crown radius: L = D·(0.44·k + 0.02), k = D/(2h); 0.9·D for a 2:1 head. The
+ *    common practice for WRC 537 §3.5.3, which asks for "the mean shell radius at the attachment" without saying how.
+ *  - r, the same paragraph's knuckle radius, D·(0.5/k − 0.08), and where the crown meets it: crownEdge, the distance from
+ *    the head's axis, (D/2 − r)·L/(L − r). An attachment reaching past it is outside the crown.
+ *  - R1 (along the meridian) and R2 (around) of the true ellipsoid at the attachment's centre, for comparison: both
+ *    D²/(4h) at the centre (D for a 2:1 head, so L is 10 % smaller there), R1 falling to h²/(D/2) at the tangent line.
+ * D is the inside diameter, h the inside depth (D/4, a 2:1 head, when not given), offset the attachment's centre from
+ * the head's axis, reach its farthest edge from its own centre.
+ */
+export function ellipsoidalHeadRadius({ D, h, offset = 0, reach = 0 }) {
+  const a = D / 2;
+  const b = h === '' || h == null || !Number.isFinite(Number(h)) ? D / 4 : Number(h);
+  const problems = [];
+  if (!(D > 0)) return { problems: ['Give the head\'s inside diameter.'] };
+  if (!(b > 0) || b > a) return { problems: ['The head\'s inside depth must be more than 0 and at most half its diameter.'] };
+  if (!(offset >= 0) || offset >= a) return { problems: ['The attachment\'s distance from the head\'s axis must be 0 or more and inside the head.'] };
+  const k = D / (2 * b);
+  const L = D * (0.44 * k + 0.02);
+  const r = D * (0.5 / k - 0.08);
+  const crownEdge = (a - r) * L / (L - r);
+  const q = a ** 4 - offset ** 2 * (a ** 2 - b ** 2);
+  const R1 = q ** 1.5 / (a ** 4 * b);
+  const R2 = Math.sqrt(q) / b;
+  const inRange = k >= ELLIPSOIDAL_K_RANGE.minimum - 1e-12 && k <= ELLIPSOIDAL_K_RANGE.maximum + 1e-12;
+  if (!inRange) problems.push(`k = D/(2h) = ${k.toFixed(3)} is outside ASME VIII-2 4.3.7.1's range, ${ELLIPSOIDAL_K_RANGE.minimum} to ${ELLIPSOIDAL_K_RANGE.maximum}, so its L is not given.`);
+  const edge = offset + Math.max(0, reach);
+  return { D, h: b, offset, reach, k, L, r, crownEdge, R1, R2, edge, inRange, inCrown: edge <= crownEdge, problems };
+}
+
+/** The radius helper on a case: null unless it is an ellipsoidal head with the head's diameter given. */
+export function headRadiusFromInput(input) {
+  if (input?.shellType !== 'ELLIPSOIDAL_HEAD' || !(num(input.headInsideDiameter) > 0)) return null;
+  const rect = input.attachmentType === 'RECTANGULAR';
+  // The attachment's farthest edge: a square footprint's corner, or the round attachment's outside radius.
+  const reach = rect ? Math.SQRT2 * num(input.attachmentWidth) / 2 : num(input.attachmentOutsideDiameter) / 2;
+  const radius = ellipsoidalHeadRadius({ D: num(input.headInsideDiameter), h: input.headInsideDepth, offset: numOr(input.headAttachmentOffset, 0), reach: Number.isFinite(reach) ? reach : 0 });
+  if (radius.problems.length && !Number.isFinite(radius.k)) return radius;
+  return { ...radius, used: radius.inRange && Math.abs(num(input.headInsideRadius) - radius.L) <= 1e-6 * radius.L };
+}
+
+/** The notes the radius helper adds to a result (and the report): where the radius came from, and a knuckle warning. */
+export function headRadiusNotes(input, len = (mm) => `${mm.toFixed(1)} mm`) {
+  const hr = headRadiusFromInput(input);
+  if (!hr || !Number.isFinite(hr.k)) return [];
+  const notes = [];
+  if (hr.used) {
+    notes.push(`Radius at the attachment: ASME VIII-2 4.3.7.1's equivalent crown radius L = D·(0.44·k + 0.02) = ${len(hr.L)}, with D = ${len(hr.D)}, h = ${len(hr.h)} and k = D/(2h) = ${hr.k.toFixed(3)}. `
+      + `This is the common practice for WRC 537 §3.5.3, not its own rule. The true ellipsoid's radii at the attachment's centre are ${len(hr.R1)} along the meridian and ${len(hr.R2)} around.`);
+  }
+  if (!hr.inCrown) {
+    notes.push(`The attachment reaches ${len(hr.edge)} from the head's axis, past the crown, which ends at ${len(hr.crownEdge)} (ASME VIII-2 4.3.7.1, knuckle radius ${len(hr.r)}). `
+      + 'Nearer the knuckle the spherical method is less accurate; when the stress is close to the allowable, check with FE.');
+  }
+  return notes;
+}
+
 /** Derived geometry, available even when the stress calculation is blocked. Lengths in mm. */
 export function deriveSphereGeometry(input) {
   const shell = WRC_SHELL_TYPES[input.shellType] ? input.shellType : 'SPHERE';
@@ -235,7 +296,7 @@ export function calculateWrc537Sphere(input) {
   }
   warnings.push(...applicabilityWarnings(g));
   if (loadDirectionsMode(input) === 'WORST') warnings.push(WRC_LOAD_DIRECTIONS_TEXT);
-  if (g.head) warnings.push(WRC_HEAD_TEXT[g.shell]);
+  if (g.head) warnings.push(WRC_HEAD_TEXT[g.shell], ...headRadiusNotes(input, (mm) => `${len(mm, 1)} ${u.length}`));
   if (g.kind === 'HOLLOW') {
     warnings.push('WRC 537 §3.5.1: only the shell is checked. The stress in the nozzle wall can be higher, mainly when the opening is not reinforced or the reinforcement is on the shell and not on the nozzle.');
   }

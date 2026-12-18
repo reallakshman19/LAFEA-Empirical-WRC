@@ -1657,6 +1657,21 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   used. Cylinders are not touched (their own sign handling is a separate question).
 - Proof: `scripts/wrc-sphere-directions-check.mjs` and 10 falsifiers; `e2e/wrc-sphere.spec.js` gains the choice.
 
+### 3.3zz8 An ellipsoidal head's radius, worked out from the head
+
+- WRC 537 §3.5.3 asks for "the mean shell radius at the attachment" in an ellipsoidal head without saying how. The
+  common practice (and the published hemispherical-nozzle walkthrough of §3.3zz7) is ASME VIII-2 4.3.7.1's equivalent
+  crown radius L = D·(0.44·k + 0.02), k = D/(2h): 0.9·D for a 2:1 head. New optional inputs for an ellipsoidal head:
+  the head's inside diameter D, its inside depth h (empty: 2:1) and the attachment centre's distance from the head's
+  axis. The form then shows k, L, the knuckle radius D·(0.5/k − 0.08), where the crown ends, and for comparison the
+  true ellipsoid's two radii at the attachment (D at the centre of a 2:1 head, so L is 10 % smaller there). "Use L as
+  the radius at the attachment" fills the radius box as one undo step.
+- The result notes and the report (row `report-head-radius`) say the radius is L only while it is; a radius typed by
+  hand is left alone. When the attachment's edge (a square footprint's corner) reaches past the crown, a note warns
+  that the spherical method is less accurate there. k outside 1.7–2.2 (ASME's range): no L is offered.
+- Proof: `scripts/wrc-head-radius-check.mjs` (the crown's end proven by geometry, the true radii against the
+  parametric ellipse at 21 points) and 13 falsifiers; `e2e/wrc-sphere.spec.js` gains the helper.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

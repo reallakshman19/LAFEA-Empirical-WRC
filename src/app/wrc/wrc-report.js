@@ -8,7 +8,14 @@ import {
   WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TRUNNION_CONSTRUCTION,
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
-import { WRC_HEAD_TEXT, WRC_LOAD_DIRECTIONS_TEXT, WRC_SPHERE_METHOD_TEXT, loadDirectionsMode } from './wrc-sphere-calc.js';
+import { WRC_HEAD_TEXT, WRC_LOAD_DIRECTIONS_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput, loadDirectionsMode } from './wrc-sphere-calc.js';
+
+/** The row saying an ellipsoidal head's radius is ASME VIII-2 4.3.7.1's L, when the radius helper set it. */
+function headRadiusRow(i, L, u) {
+  const hr = headRadiusFromInput(i);
+  if (!hr?.used) return '';
+  return `<tr data-role="report-head-radius"><td>Worked out from the head (ASME VIII-2 4.3.7.1, L = D·(0.44·k + 0.02), k = D/(2h)): inside diameter / inside depth / k</td><td>D / h / k</td><td class="n">${L(hr.D, 2)} / ${L(hr.h, 2)} / ${hr.k.toFixed(3)}</td><td>${u.length}</td></tr>\n`;
+}
 import { scfMethod } from './wrc-scf.js';
 import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
 import {
@@ -320,7 +327,8 @@ ${vessel?.spacing ? `<div class="muted" data-role="report-spacing">${vessel.spac
 <tr><th>Item</th><th>Symbol</th><th class="n">Value</th><th>Unit</th></tr>
 ${sphere ? `<tr><td>Shell</td><td>—</td><td class="n">${esc(WRC_SHELL_TYPES[i.shellType])}</td><td>—</td></tr>` : ''}
 ${sphere && isHeadShell(i)
-    ? `<tr><td>Inside radius of curvature at the attachment</td><td>R<sub>i</sub></td><td class="n">${L(Number(i.headInsideRadius), 2)}</td><td>${u.length}</td></tr>`
+    ? `<tr><td>Inside radius of curvature at the attachment</td><td>R<sub>i</sub></td><td class="n">${L(Number(i.headInsideRadius), 2)}</td><td>${u.length}</td></tr>
+${headRadiusRow(i, L, u)}`
     : `<tr><td>Shell outside diameter</td><td>D<sub>o</sub></td><td class="n">${L(g0.OD, 2)}</td><td>${u.length}</td></tr>`}
 <tr><td>Shell nominal thickness</td><td>t<sub>n</sub></td><td class="n">${L(g0.tn, 2)}</td><td>${u.length}</td></tr>
 <tr><td>Corrosion allowance</td><td>CA</td><td class="n">${L(g0.ca, 2)}</td><td>${u.length}</td></tr>

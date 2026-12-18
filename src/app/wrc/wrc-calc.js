@@ -34,7 +34,10 @@ import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 
-export { WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, isHeadShell, isSphereShell, loadDirectionsMode } from './wrc-sphere-calc.js';
+export {
+  ELLIPSOIDAL_K_RANGE, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, ellipsoidalHeadRadius, headRadiusFromInput, headRadiusNotes,
+  isHeadShell, isSphereShell, loadDirectionsMode,
+} from './wrc-sphere-calc.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
@@ -123,6 +126,10 @@ export const DEFAULT_CASE = Object.freeze({
   // Step E1: 'CYLINDER', 'SPHERE', 'ELLIPSOIDAL_HEAD' or 'TORISPHERICAL_HEAD' (wrc-sphere-calc.js).
   shellType: 'CYLINDER',
   headInsideRadius: '',
+  // The radius helper for an ellipsoidal head (ASME VIII-2 4.3.7.1), optional: inside diameter, inside depth, offset.
+  headInsideDiameter: '',
+  headInsideDepth: '',
+  headAttachmentOffset: '',
   shellOutsideDiameter: 1000,
   shellThickness: 12,
   corrosionAllowance: 0,
