@@ -71,3 +71,32 @@ test('load directions on a sphere: as entered by default, the worst of every dir
   await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
   await expect(calc.locator('ul.wrc__notes')).toContainText('Load directions: the worst of every direction (not a WRC 537 rule).');
 });
+
+test('an ellipsoidal head: the radius worked out from the head (ASME VIII-2 4.3.7.1), used in one step, undone in one', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const helper = calc.locator('[data-role="head-radius"]');
+  await calc.locator('[data-act="example"]').selectOption('SPHERE_NOZZLE');
+  await expect(helper).toBeHidden(); // only for an ellipsoidal head
+  await calc.locator('[data-act="example"]').selectOption('HEAD_TRUNNION');
+  await expect(helper).toBeVisible();
+  await expect(helper.locator('[data-act="useHeadRadius"]')).toBeDisabled();
+  await calc.locator('[data-k="headInsideDiameter"]').fill('2400');
+  await expect(helper).toContainText('k = D/(2h) = 2.000');
+  await expect(helper).toContainText('L = D·(0.44·k + 0.02) = 2160.0 mm');
+  await helper.locator('[data-act="useHeadRadius"]').click();
+  await expect(calc.locator('[data-k="headInsideRadius"]')).toHaveValue('2160');
+  await expect(helper).toContainText('L is in use as the radius.');
+  await calc.locator('[data-act="undo"]').click();
+  await expect(calc.locator('[data-k="headInsideRadius"]')).toHaveValue('1800');
+  await calc.locator('[data-act="redo"]').click();
+  await expect(calc.locator('[data-k="headInsideRadius"]')).toHaveValue('2160');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('ASME VIII-2 4.3.7.1\'s equivalent crown radius L');
+  // Far out on the head: past the crown, warned.
+  await calc.locator('[data-k="headAttachmentOffset"]').fill('950');
+  await expect(helper).toContainText('past the crown');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('past the crown');
+  // A head outside ASME's range: no L.
+  await calc.locator('[data-k="headInsideDepth"]').fill('400');
+  await expect(helper).toContainText('outside ASME VIII-2 4.3.7.1\'s range');
+  await expect(helper.locator('[data-act="useHeadRadius"]')).toBeDisabled();
+});

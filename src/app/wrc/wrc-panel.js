@@ -3,7 +3,7 @@
  */
 import './wrc.css';
 import {
-  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, wrcTierText,
+  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
@@ -53,7 +53,13 @@ const FIELDS = [
   { group: 'Shell', key: 'shellOutsideDiameter', label: 'Outside diameter', kind: 'length', shell: 'CYLINDER SPHERE',
     help: 'Outside diameter of the shell, as built.' },
   { group: 'Shell', key: 'headInsideRadius', label: 'Inside radius at the attachment', kind: 'length', shell: HEADS,
-    help: 'Inside radius of curvature of the head where the attachment meets it, as built. Torispherical: the crown (dish) radius. Ellipsoidal: the radius at that point.' },
+    help: 'Inside radius of curvature of the head where the attachment meets it, as built. Torispherical: the crown (dish) radius. Ellipsoidal: the radius at that point, or work it out from the head below.' },
+  { group: 'Shell', key: 'headInsideDiameter', label: 'Head inside diameter (D)', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
+    help: 'To work out the radius at the attachment: the head\'s inside diameter at the tangent line.' },
+  { group: 'Shell', key: 'headInsideDepth', label: 'Head inside depth (h)', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
+    help: 'From the tangent line to the inside of the crown. Leave empty for a 2:1 head (h = D/4).' },
+  { group: 'Shell', key: 'headAttachmentOffset', label: 'Attachment centre from the head\'s axis', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
+    help: 'Measured square to the axis. 0 or empty for an attachment on the axis. Used to tell whether the attachment stays in the crown.' },
   { group: 'Shell', key: 'shellThickness', label: 'Nominal thickness', kind: 'length',
     help: 'Wall thickness as built. The corrosion allowance is taken off it.' },
   { group: 'Shell', key: 'corrosionAllowance', label: 'Corrosion allowance', kind: 'length',
@@ -360,6 +366,10 @@ export function mountWrcCalculator(host) {
   };
   host.querySelector('[data-slot="fields"]').innerHTML = [...groups].map(([group, fields]) => `
     <fieldset class="wrc__group"><legend>${group}</legend>${fields.map(fieldHtml).join('')}</fieldset>`).join('');
+  // The radius helper of an ellipsoidal head: what D, h and the offset give, and a button to use L.
+  host.querySelector('[data-slot="fields"] fieldset').insertAdjacentHTML('beforeend', `<div class="wrc__field" data-shell="ELLIPSOIDAL_HEAD" data-role="head-radius">
+      <p class="wrc__help" data-role="head-radius-text"></p>
+      <button type="button" data-act="useHeadRadius">Use L as the radius at the attachment</button></div>`);
 
   const $ = (sel) => host.querySelector(sel);
   const form = $('.wrc__inputs');
@@ -554,6 +564,7 @@ export function mountWrcCalculator(host) {
     // A fieldset whose every field is hidden (the cylinder length on a sphere) is hidden too.
     for (const set of host.querySelectorAll('[data-slot="fields"] fieldset')) set.hidden = [...set.querySelectorAll('.wrc__field')].every((f) => f.hidden);
     renderShellKind(sphere);
+    renderHeadRadius();
     renderCanvas();
     for (const em of host.querySelectorAll('[data-unit-kind]')) em.textContent = em.dataset.unitKind === 'length' ? U().length : U().stress;
     for (const l of LOADS) {
@@ -618,6 +629,24 @@ export function mountWrcCalculator(host) {
     restoreCaseFocus(savedFocus);
     saveVessel(vessel);
     recordStep();
+  }
+
+  /** The ellipsoidal head's radius helper (ASME VIII-2 4.3.7.1), shown only for that shell. */
+  function renderHeadRadius() {
+    const text = $('[data-role="head-radius-text"]');
+    const button = $('[data-act="useHeadRadius"]');
+    const hr = headRadiusFromInput(state);
+    if (!hr) { text.textContent = 'Give the head\'s inside diameter to work out the radius at the attachment (ASME VIII-2 4.3.7.1).'; button.disabled = true; return; }
+    if (!Number.isFinite(hr.k)) { text.textContent = hr.problems.join(' '); button.disabled = true; return; }
+    const l = (mm) => `${L(mm, 1)} ${U().length}`;
+    text.textContent = [
+      `k = D/(2h) = ${fmt(hr.k, 3)}.`,
+      hr.inRange ? `ASME VIII-2 4.3.7.1: L = D·(0.44·k + 0.02) = ${l(hr.L)}; knuckle radius ${l(hr.r)}; the crown ends ${l(hr.crownEdge)} from the axis.` : hr.problems.join(' '),
+      `The true ellipsoid at the attachment's centre: ${l(hr.R1)} along the meridian, ${l(hr.R2)} around.`,
+      hr.inCrown ? '' : `The attachment reaches ${l(hr.edge)} from the axis, past the crown.`,
+      hr.used ? 'L is in use as the radius.' : '',
+    ].filter(Boolean).join(' ');
+    button.disabled = !hr.inRange || hr.used;
   }
 
   /** Shared drawing step K2: the inputs as drawn become a step (one run of typing in a box is one step). */
@@ -1338,6 +1367,16 @@ export function mountWrcCalculator(host) {
     const attEl = event.target.closest('[data-attachment]');
     if (attEl) { selectAttachment(Number(attEl.dataset.attachment)); return; }
     const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'useHeadRadius') {
+      state = readForm();
+      const hr = headRadiusFromInput(state);
+      if (!hr?.inRange) return;
+      state = { ...state, headInsideRadius: hr.L };
+      writeForm();
+      render();
+      announce(`Inside radius at the attachment set to L = ${L(hr.L, 1)} ${U().length}.`);
+      return;
+    }
     if (act === 'addAttachment') {
       vessel = addAttachment(sync());
       state = caseFor(vessel);
