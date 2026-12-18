@@ -1,5 +1,5 @@
 /**
- * WRC 537 section 3 (a nozzle in a sphere): a published worked example, and the "worst of every direction" option.
+ * WRC 537 section 3 (a nozzle in a sphere): a published worked example, and the engine's worst direction.
  *
  *  1. An independent benchmark: the worked example of "Engineering Practices with WRC 537 Hemispherical Nozzle
  *     Evaluations" (January 2025; the guide is not in this repository): a hemisphere 100 in. inside diameter, T = 2 in.,
@@ -9,19 +9,17 @@
  *     guide prints three or four figures, so within 0.4 % for the stress intensities, and the one dimensionless value
  *     that differs by 1.0 % (Mx·√(Rm·T)/M, 0.0844 here, 0.0836 there) is named. Its Appendix B factors for a 0.25 in.
  *     fillet (vessel, h = 2T) equal the app's. The engine is unit-free, so inches and lbf give psi.
- *  2. "Worst of every direction" (loadDirections: 'WORST', not a WRC 537 rule): on the example and on three more load
- *     sets, the largest stress intensity equals the largest over all 64 sign combinations of P, V1, V2, M1, M2 and MT
- *     as entered, to 1e-9; it is never below "as entered"; "as entered" is the default and unchanged; the
- *     calculator and its report say which was used.
+ *  2. The engine's directions: 'WORST' (not a WRC 537 rule), for the load stresses alone, without pressure: on the
+ *     example and on three more load sets, the largest stress intensity equals the largest over all 64 sign
+ *     combinations of P, V1, V2, M1, M2 and MT, to 1e-9; it is never below "as entered"; "as entered" is the default
+ *     and unchanged. With pressure this is not the worst, so the calculator does not use it: it searches the
+ *     directions itself (scripts/wrc-load-directions-check.mjs).
  */
 import assert from 'node:assert/strict';
 import {
   emp1Wrc537SphOutOfRange, emp1Wrc537SphStressIntensity, evaluateEmp1Wrc537Spherical, readEmp1Wrc537SphOrdinates, selectEmp1Wrc537SphCharts,
 } from '../src/core/emp1/emp1-wrc537-spherical.js';
 import { appendixBBending, appendixBTension } from '../src/app/wrc/wrc-scf.js';
-import { DEFAULT_CASE, EXAMPLE_CASES, calculateWrc537Cases } from '../src/app/wrc/wrc-calc.js';
-import { WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode } from '../src/app/wrc/wrc-sphere-calc.js';
-import { buildWrcReportHtml } from '../src/app/wrc/wrc-report.js';
 
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);
 const near = (a, b, tol, what) => assert.ok(rel(a, b) <= tol, `${what}: ${a} against ${b} (${(rel(a, b) * 100).toFixed(2)} %)`);
@@ -92,28 +90,4 @@ for (const [n, loads] of sets.entries()) {
 }
 assert.throws(() => evaluateEmp1Wrc537Spherical({ geometry, ordinates, loads: LOADS, directions: 'BOTH' }), /DIRECTIONS_UNKNOWN/u, 'an unknown choice is refused');
 
-// The calculator and its report.
-assert.equal(DEFAULT_CASE.loadDirections, 'AS_ENTERED');
-assert.equal(loadDirectionsMode({}), 'AS_ENTERED');
-const sphere = { ...DEFAULT_CASE, ...EXAMPLE_CASES.SPHERE_NOZZLE };
-const asIs = calculateWrc537Cases(sphere);
-const wide = calculateWrc537Cases({ ...sphere, loadDirections: 'WORST' });
-const gov = (b) => Math.max(...b.cases.map((c) => c.result.governing.stressIntensity));
-assert.ok(gov(wide) >= gov(asIs) - 1e-9, 'the calculator: worst ≥ as entered');
-// The app's example sphere has its worst combination as entered; with MT the other way round it is not.
-const turned = { ...sphere, loads: { ...sphere.loads, Mt: -sphere.loads.Mt } };
-assert.equal(gov(wide), gov(asIs), 'the example sphere as entered is already its worst combination');
-assert.ok(gov(calculateWrc537Cases({ ...turned, loadDirections: 'WORST' })) > gov(calculateWrc537Cases(turned)) + 1e-6, 'with MT reversed, the worst direction is higher');
-assert.equal(gov(calculateWrc537Cases({ ...turned, loadDirections: 'WORST' })), gov(wide), 'and the same whichever way MT was entered');
-const warned = (b) => b.cases.some((c) => (c.result.warnings ?? []).includes(WRC_LOAD_DIRECTIONS_TEXT));
-assert.ok(warned(wide) && !warned(asIs), 'the result says when the worst direction was used, and only then');
-const html = (b) => buildWrcReportHtml(b, { generatedAt: new Date(0) });
-assert.match(html(wide), /data-role="report-load-directions"/u, 'the report says so');
-assert.doesNotMatch(html(asIs), /report-load-directions/u, 'and says nothing as entered');
-const cylinder = { ...DEFAULT_CASE, loadDirections: 'WORST' };
-assert.doesNotMatch(html(calculateWrc537Cases(cylinder)), /report-load-directions/u, 'a cylinder is not touched by the choice');
-// (the inputs echoed in the result differ by the choice itself, so it is set aside)
-const numbers = (c) => JSON.stringify(calculateWrc537Cases(c).cases.map((x) => [x.result.locations, x.result.governing])).replaceAll('"loadDirections":"WORST"', '"loadDirections":"AS_ENTERED"');
-assert.equal(numbers(cylinder), numbers(DEFAULT_CASE), 'nor are its numbers');
-
-console.log('PASS wrc-sphere-directions: the guide\'s worked example (γ, ρ, U, charts, eight dimensionless values, σx σy τ, stress intensity within 0.4 % and PL at eight points, Appendix B Kn and Kb) equals the engine; "worst of every direction" is the largest of all 64 sign combinations on four load sets, never below as entered, the default unchanged, said in the result and report, cylinders untouched');
+console.log('PASS wrc-sphere-directions: the guide\'s worked example (γ, ρ, U, charts, eight dimensionless values, σx σy τ, stress intensity within 0.4 % and PL at eight points, Appendix B Kn and Kb) equals the engine; the engine\'s worst direction, without pressure, is the largest of all 64 sign combinations on four load sets, never below as entered, the default unchanged');

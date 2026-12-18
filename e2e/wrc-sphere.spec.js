@@ -56,20 +56,31 @@ test('an ellipsoidal head with a solid trunnion uses the rigid charts; outside a
   await expect(calc.locator('[data-act="loadAxes"] option[value="GLOBAL"]')).toBeEnabled();
 });
 
-test('load directions on a sphere: as entered by default, the worst of every direction on choice, and only for spheres', async ({ page }) => {
+test('load directions, any shell: as entered by default, the worst of every direction on choice, with the pressure', async ({ page }) => {
   const calc = page.locator('[data-empirical-subview="WRC"]');
-  const choice = calc.locator('[data-role="load-directions"]');
-  await expect(choice).toBeHidden(); // a cylinder
-  await calc.locator('[data-act="example"]').selectOption('SPHERE_NOZZLE');
+  const choice = calc.locator('[data-k="loadDirections"]');
+  const governing = calc.locator('.wrc__gov strong');
+  const notes = calc.locator('ul.wrc__notes');
+  // A head: with pressure, P reversed is far worse than as entered.
+  await calc.locator('[data-act="example"]').selectOption('HEAD_TRUNNION');
+  await expect(choice).toHaveValue('AS_ENTERED');
+  await calc.locator('[data-k="designPressure"]').fill('0.5');
+  await expect(governing).toContainText('147.65');
+  await choice.selectOption('WORST');
+  await expect(governing).toContainText('180.00');
+  await expect(notes).toContainText('Load directions: the worst of every direction (not a WRC 537 rule).');
+  await expect(notes).toContainText('P reversed from the loads entered');
+  await expect(calc.locator('[data-load="P"]')).toHaveValue('8000'); // the loads typed stay as typed
+  await choice.selectOption('AS_ENTERED');
+  await expect(governing).toContainText('147.65');
+  // The same choice on a cylinder.
+  await calc.locator('[data-act="example"]').selectOption('TRUNNION_10IN');
   await expect(choice).toBeVisible();
-  await expect(calc.locator('[data-k="loadDirections"]')).toHaveValue('AS_ENTERED');
-  await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
-  // MT reversed: as entered the worst point is lower; the worst of every direction is the same whichever way MT is.
-  await calc.locator('[data-load="Mt"]').fill('-2000');
-  await expect(calc.locator('.wrc__gov strong')).toContainText('47.68');
-  await calc.locator('[data-k="loadDirections"]').selectOption('WORST');
-  await expect(calc.locator('.wrc__gov strong')).toContainText('47.75');
-  await expect(calc.locator('ul.wrc__notes')).toContainText('Load directions: the worst of every direction (not a WRC 537 rule).');
+  await calc.locator('[data-k="designPressure"]').fill('2');
+  await expect(governing).toContainText('136.17');
+  await choice.selectOption('WORST');
+  await expect(governing).toContainText('136.22');
+  await expect(notes).toContainText('Vl reversed from the loads entered');
 });
 
 test('an ellipsoidal head: the radius worked out from the head (ASME VIII-2 4.3.7.1), used in one step, undone in one', async ({ page }) => {

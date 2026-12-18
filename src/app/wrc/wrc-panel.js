@@ -15,6 +15,7 @@ import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } 
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { createHistory } from '../sketch/history.js';
 import { parseLoadsTable, pasteSummary, planLoadsPaste } from './loads-paste.js';
+import { WRC_LOAD_DIRECTIONS_FE_TEXT, loadDirectionsMode } from './wrc-directions.js';
 import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allowable-loads.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
@@ -316,7 +317,7 @@ export function mountWrcCalculator(host) {
           <p class="wrc__help" id="wrc-help-curveEnd">${WRC_CURVE_END_HELP}</p>
         </fieldset>
         <fieldset class="wrc__group" data-role="load-directions">
-          <legend>Load directions (sphere and heads)</legend>
+          <legend>Load directions</legend>
           <label class="wrc__row"><span>Load directions</span>
             <select data-k="loadDirections" aria-describedby="wrc-help-loadDirections">${Object.entries(WRC_LOAD_DIRECTIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="wrc__help" id="wrc-help-loadDirections">${WRC_LOAD_DIRECTIONS_HELP}</p>
@@ -552,7 +553,6 @@ export function mountWrcCalculator(host) {
     else if (isTrunnion(state)) type = 'TRUNNION';
     const shellType = WRC_SHELL_TYPES[state.shellType] ? state.shellType : 'CYLINDER';
     const sphere = isSphereShell(state);
-    host.querySelector('[data-role="load-directions"]').hidden = !sphere;
     for (const row of host.querySelectorAll('.wrc__field')) {
       const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
       const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType);
@@ -1122,6 +1122,7 @@ export function mountWrcCalculator(host) {
         + 'For a plate welded straight to the shell, enter the weld footprint as the width: plate thickness plus both weld legs.');
     }
     if (hasPad(state)) scope.push('With a pad, the FE model checks the pad edge: the pad is the rigid attachment on the bare shell. The check at the attachment (shell + pad) is not cross-checked.');
+    if (loadDirectionsMode(state) === 'WORST') scope.push(WRC_LOAD_DIRECTIONS_FE_TEXT);
     $('[data-slot="feScope"]').textContent = scope.join(' ');
     if (!fe) { slot.innerHTML = ''; return; }
     const stale = fe.key !== feKey();

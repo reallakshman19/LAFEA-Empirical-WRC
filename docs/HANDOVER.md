@@ -1647,7 +1647,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   for a 0.25 in. fillet to nine figures. The guide also confirms the eight-point sign table entry for entry. Its own
   labels of the two Kb equations (Heywood, Peterson) are ambiguous, and its page 9 lists moment values its page 11
   does not use; the check compares the values its tables use.
-- **Load directions (sphere and heads).** The engine always took each load's sign as entered (WRC 537 Table 3), as the
+- **Load directions (sphere and heads).** *(Superseded by §3.3zz9: with design pressure this version was unsafe.)* The engine always took each load's sign as entered (WRC 537 Table 3), as the
   guide does. New choice under the calculator's options, "Load directions": "As entered" (the default; every number
   as before) or "Worst of every direction" (not a WRC 537 rule), for loads whose directions are not known or that
   reverse. It is exact and cheap: reversing M1 with V1 (M2 with V2) only swaps C with D (A with B), and reversing every
@@ -1671,6 +1671,41 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   that the spherical method is less accurate there. k outside 1.7–2.2 (ASME's range): no L is offered.
 - Proof: `scripts/wrc-head-radius-check.mjs` (the crown's end proven by geometry, the true radii against the
   parametric ellipse at 21 points) and 13 falsifiers; `e2e/wrc-sphere.spec.js` gains the helper.
+
+### 3.3zz9 The worst of every direction, made exact, on any shell (fixes a fault in pull request 89)
+
+- **The fault (unsafe).** The sphere's "Worst of every direction" of §3.3zz7 took every load positive and added the
+  shear from V and from MT. That is the worst only without pressure: reversing every load then leaves each stress
+  intensity as it was, but pressure does not reverse with the loads. With design pressure the option could fall below
+  the true worst, and even below "As entered". The check proved the shortcut without pressure only, so it missed this.
+  "As entered", the default, was never affected, nor any case without pressure. Stress intensity, MPa:
+
+  | Example | p, MPa | As entered | The option before | The true worst, and the option now |
+  |---|---|---|---|---|
+  | SPHERE_NOZZLE | 0.5 | 60.37 | **42.43** | 60.37 |
+  | SPHERE_NOZZLE | 2 | 98.25 | **80.31** | 98.25 |
+  | HEAD_TRUNNION | 0.5 | 147.65 | **147.67** | 180.00 |
+  | HEAD_TRUNNION | 2 | 232.40 | **232.42** | 264.75 |
+
+  Any sphere or head result saved or printed with that option and a design pressure should be run again.
+- **Now an exact search** (`src/app/wrc/wrc-directions.js`): every sign combination of the loads that are not zero (up
+  to 64), with the pressure as entered; the one with the highest code-check ratio is kept, or the highest stress
+  intensity when there is no allowable. Each stress component is proportional to one load, sign included, so the
+  as-entered run holds all the search needs; the governing combination is then run in full, and every number shown is
+  from that run. At most two runs for each location, not 64. With a pad, each location has its own governing directions.
+- **Cylinders too.** Over 40 random load sets for each example the worst signs are at most 5 % above as entered without
+  pressure, and up to 47 % with it (10 in. trunnion), so the choice is now offered on every shell. A cylinder saved with
+  the choice on (set on a sphere first) ignored it before and follows it now.
+- **The ranking leaves Pm out:** it is the pressure's alone, the same in every direction, and would hide the items that
+  differ. When another direction has a higher stress intensity but a lower ratio (PL governing under large shears), the
+  note says so and gives it: the stress intensity shown can then be below "As entered", the code check never.
+- The notes name the directions that govern; the report has a table of the governing loads for each case and location;
+  the inputs stay as typed. The shell FE comparison keeps the loads as entered, and says so. The allowable loads stay
+  exact: the largest of convex ratios is convex.
+- Proof: `scripts/wrc-load-directions-check.mjs` (brute force of the 64 runs on six shells, five pressures including
+  Lamé and external, by stress intensity and by code check; the table above held) and 18 falsifiers;
+  `scripts/wrc-sphere-directions-check.mjs` keeps the published example and the engine's pressure-free envelope, which
+  the calculator no longer uses; `e2e/wrc-sphere.spec.js` covers a head and a cylinder.
 
 ### 3.4 CI and Pages
 

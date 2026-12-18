@@ -5,7 +5,8 @@
  * does not change with them. So at each point the stress state is affine in a factor k on the loads, and its
  * Tresca stress intensity (σ3 = 0 at the surface) is max(σ1, 0) − min(σ2, 0), a convex function of k. The code
  * check's values are maxima of such intensities over the points and the locations, or the pressure-only Pm, so the
- * check's worst ratio is convex in k as well. The k that pass therefore form one interval around 0 (when the
+ * check's worst ratio is convex in k as well; so is its largest over every sign combination of the loads (the "worst of
+ * every direction" option), a maximum of such ratios. The k that pass therefore form one interval around 0 (when the
  * pressure alone passes), and bisection finds its end.
  *
  * - scaleLimit(input, loads): how far a load case can be scaled before the check fails;
