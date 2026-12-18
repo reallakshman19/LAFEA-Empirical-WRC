@@ -20,13 +20,14 @@
  */
 import {
   EMP1_WRC537_SPH_COMPONENTS, EMP1_WRC537_SPH_LOCATIONS, EMP1_WRC537_SPH_NOZZLE_GRID, emp1Wrc537SphCurveRange, emp1Wrc537SphFigure,
-  emp1Wrc537SphOutOfRange, evaluateEmp1Wrc537Spherical, readEmp1Wrc537SphOrdinates, selectEmp1Wrc537SphCharts,
+  emp1Wrc537SphOutOfRange, evaluateEmp1Wrc537Spherical, raiseEmp1Wrc537SphOrdinates, readEmp1Wrc537SphOrdinates, selectEmp1Wrc537SphCharts,
 } from '../../core/emp1/emp1-wrc537-spherical.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, readSphOrdinatesHeld } from './wrc-curve-end.js';
+import { highestIntensity, maximumCurvesMode, maximumCurvesNote, maximumDeltas } from './wrc-maximum-curves.js';
 
 export const WRC_SHELL_TYPES = Object.freeze({
   CYLINDER: 'Cylinder',
@@ -243,10 +244,16 @@ export function calculateWrc537Sphere(input) {
   const base = { input: clone(input), geometry: g, loadsBase: loads, sphereLoads: section3, coordinate: input.coordinate === 'LOG_GAMMA' ? 'LOG_GAMMA' : 'LINEAR_GAMMA', gammaClass: { tier: 'BLOCKED' }, selection };
   if (reasons.length) return { ...base, ok: false, tier: 'BLOCKED', tierText: WRC_SPHERE_TIER_TEXT.BLOCKED, reasons, warnings };
 
+  // WRC 537 §3.5.2: the dashed maximum curves, on choice (wrc-maximum-curves.js).
+  const useMaximum = maximumCurvesMode(input) === 'MAXIMUM';
   const evaluateWith = (sel) => {
     const read = hold ? readSphOrdinatesHeld(sel, g.U, used) : readEmp1Wrc537SphOrdinates(sel, g.U, used);
     const geometry = { Rm: g.Rm, T: g.T, shape: g.shape, r0: g.r0, c1: g.c1 };
-    return { read, stresses: evaluateEmp1Wrc537Spherical({ geometry, loads: section3, Kn, Kb, ordinates: read.ordinates }) };
+    const at = (ordinates) => evaluateEmp1Wrc537Spherical({ geometry, loads: section3, Kn, Kb, ordinates });
+    const stresses = at(read.ordinates);
+    if (!useMaximum) return { read, stresses };
+    const { ordinates, raised, outside } = raiseEmp1Wrc537SphOrdinates(read, g.U);
+    return { read, stresses, maximum: { ordinates, raised, outside, deltas: maximumDeltas(stresses.components, at(ordinates).components) } };
   };
   let main;
   try {
@@ -259,14 +266,14 @@ export function calculateWrc537Sphere(input) {
   const method = pressureMethod(input);
   const pressureStress = wrcPressureStress({ pressure, Rm: g.Rm, T: g.T, sphere: true, method });
   const sp = pressureStress.sphere;
-  const rows = buildRows(main.stresses, pressureStress, pressure);
+  const rows = buildRows(main, pressureStress, pressure);
   const governing = rows.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), rows[0]);
 
   let spread = null;
   if (selection.kind === 'INTERPOLATED') {
     const corners = selection.terms.map((term) => {
       const one = { ...selection, kind: 'EXACT', terms: [{ ...term, weight: 1 }] };
-      const r = buildRows(evaluateWith(one).stresses, pressureStress, pressure);
+      const r = buildRows(evaluateWith(one), pressureStress, pressure);
       const gov = r.reduce((best, row) => (row.stressIntensity > best.stressIntensity ? row : best), r[0]);
       return { figure: emp1Wrc537SphFigure(term, 'P').replace('SP', 'SP/SM'), gamma: term.gamma, tau: term.tau, stressIntensity: gov.stressIntensity, location: gov.location };
     });
@@ -300,7 +307,7 @@ export function calculateWrc537Sphere(input) {
   warnings.push(...scfWarnings(scf, { fmt, len, lengthUnit: u.length }));
   const codeCheck = buildSphereCodeCheck(rows, governing, { pressure, g, input });
   const held = main.read.held ?? [];
-  warnings.unshift(...heldWarnings(held, fmt));
+  warnings.unshift(...(main.maximum ? [maximumCurvesNote(main.maximum, g.U, fmt)] : []), ...heldWarnings(held, fmt));
   const tier = held.length ? 'HELD' : selection.kind === 'INTERPOLATED' ? 'INTERPOLATED' : 'TABULATED_ROW';
   const chartText = selection.kind === 'RIGID' ? WRC_SPHERE_TIER_TEXT.RIGID
     : selection.kind === 'EXACT' ? `WRC 537 section 3, nozzle charts SP-${selection.terms[0].number} and SM-${selection.terms[0].number} (γ = ${selection.terms[0].gamma}, τ = ${selection.terms[0].tau}).`
@@ -312,6 +319,7 @@ export function calculateWrc537Sphere(input) {
     tier,
     tierText,
     ...(held.length ? { held } : {}),
+    ...(main.maximum ? { maximum: main.maximum } : {}),
     reasons: [],
     warnings,
     ordinates: main.read.ordinates,
@@ -333,8 +341,9 @@ export function calculateWrc537Sphere(input) {
 /**
  * The eight rows: σx radial (`longitudinal`), σy tangential (`circumferential`), shear, total and membrane-only SI.
  * The total adds the pressure stress of each point's surface (step E2); the membrane-only value the thin-shell p·Rm/2T.
+ * With the maximum curves each point keeps the raised values that give the highest stress intensity, PL on its own.
  */
-function buildRows(stresses, pressureStress, pressure) {
+function buildRows({ stresses, maximum }, pressureStress, pressure) {
   const s = stresses.stresses;
   const m = stresses.membrane;
   const sp = pressureStress.sphere;
@@ -342,6 +351,15 @@ function buildRows(stresses, pressureStress, pressure) {
     const surface = pressureAt(pressureStress, location);
     const radial = s.radial[i] + surface.longitudinal;
     const tangential = s.tangential[i] + surface.circumferential;
+    if (maximum) {
+      const deltas = (name, membraneOnly) => Object.entries(maximum.deltas[name]).filter(([key]) => !membraneOnly || key.endsWith('mem')).map(([, v]) => v[i]);
+      const total = highestIntensity(radial, deltas('radial'), tangential, deltas('tangential'), s.shear[i]);
+      const membrane = highestIntensity(m.radial[i] + sp, deltas('radial', true), m.tangential[i] + sp, deltas('tangential', true), s.shear[i]);
+      return {
+        location, radial: total.a, tangential: total.b, longitudinal: total.a, circumferential: total.b,
+        shear: s.shear[i], stressIntensity: total.value, membraneIntensity: membrane.value,
+      };
+    }
     return {
       location,
       radial,

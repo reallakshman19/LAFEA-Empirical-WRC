@@ -53,7 +53,7 @@ for (const [figure, f] of Object.entries(EMP1_WRC537_SPH_FIGURES)) {
     const [lo, hi] = curve.U;
     assert.ok(lo >= 0.04 && hi <= 2.5 && hi > lo, `${figure} ${name} range ${lo}-${hi}`);
     for (let k = 0; k <= 200; k += 1) assert.ok(emp1Wrc537SphFit(curve.coefficients, lo + ((hi - lo) * k) / 200) > 0, `${figure} ${name} positive`);
-    // About 1% for the curves the method reads; the short dashed (max) curves are not read, and one is a few strokes.
+    // About 1% for the curves the method reads; the short dashed (max) curves are read only on choice, and one is a few strokes.
     const limit = name.includes('(max)') ? 0.01 : 0.0045;
     assert.ok(curve.fitCheck.medianLog10Error <= limit, `${figure} ${name} fit is ${curve.fitCheck.medianLog10Error} from the plotted curve`);
   }

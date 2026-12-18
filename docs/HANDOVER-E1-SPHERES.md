@@ -139,7 +139,7 @@ running at the same time). `npm run build` and the bundle-size check passed. PR 
   curves, so it cannot be reproduced). One sphere nozzle run in CAESAR II or PV Elite would close it: step 5 below.
 - **Judgement, declared on the page:** interpolation between nozzle charts; the pad edge on the rigid charts; the
   torispherical crown; p·Rm/2T for pressure.
-- **Not used:** the dashed "maximum" curves of §3.5.2.
+- **Off by default:** the dashed "maximum" curves of §3.5.2, a choice since `docs/HANDOVER.md` §3.3zz10.
 
 ---
 

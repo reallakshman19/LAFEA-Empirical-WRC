@@ -3,7 +3,7 @@
  */
 import './wrc.css';
 import {
-  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, headRadiusFromInput, wrcTierText,
+  DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
 } from './wrc-calc.js';
@@ -322,6 +322,12 @@ export function mountWrcCalculator(host) {
             <select data-k="loadDirections" aria-describedby="wrc-help-loadDirections">${Object.entries(WRC_LOAD_DIRECTIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="wrc__help" id="wrc-help-loadDirections">${WRC_LOAD_DIRECTIONS_HELP}</p>
         </fieldset>
+        <fieldset class="wrc__group" data-role="maximum-curves" hidden>
+          <legend>Sphere or head: stress peaks</legend>
+          <label class="wrc__row"><span>Curve values</span>
+            <select data-k="maximumCurves" aria-describedby="wrc-help-maximumCurves">${Object.entries(WRC_MAXIMUM_CURVES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <p class="wrc__help" id="wrc-help-maximumCurves">${WRC_MAXIMUM_CURVES_HELP}</p>
+        </fieldset>
       </form>
       <section class="wrc__results" aria-labelledby="wrc-results-heading">
         <h2 class="ui-sr-only wrc__results-h" id="wrc-results-heading" tabindex="-1">Results</h2>
@@ -512,6 +518,7 @@ export function mountWrcCalculator(host) {
   /** Step E1: the texts that change with the shell kind (load signs, interpolation, global-axes entry). */
   function renderShellKind(sphere) {
     $('#wrc-help-signs').textContent = sphere ? SIGNS_TEXT.SPHERE : SIGNS_TEXT.CYLINDER;
+    $('[data-role="maximum-curves"]').hidden = !sphere;
     $('[data-role="coordinate-legend"]').textContent = sphere ? 'Between WRC 537 nozzle charts' : 'Between tabulated γ rows';
     $('#wrc-help-coordinate').textContent = sphere
       ? 'A nozzle on a sphere is read on the chart for its γ = rm/t and τ = T/t (γ 5: τ 0.25–4; γ 15: τ 1–10; γ 50: τ 4–10). Between charts the curve values are interpolated in γ, then τ: engineering judgement.'

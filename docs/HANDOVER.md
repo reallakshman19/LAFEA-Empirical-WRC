@@ -708,7 +708,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   (figure, weight, value) and its own limitations; the vessel report says there is no layout; the CSV names the
   columns tangential and radial.
 - **Judgement, declared on the page:** interpolation between nozzle charts (with the single-chart spread); the pad
-  edge on the rigid charts; the torispherical crown. Not used: the dashed "maximum" curves of §3.5.2.
+  edge on the rigid charts; the torispherical crown. The dashed "maximum" curves of §3.5.2 are a choice since §3.3zz10.
 - **Checks:** new `scripts/wrc-sphere-check.mjs` (the data against the transcription, signs against Table 1, an
   independent hand sheet against the app at 8 of 8 points to 1e-9, frozen values: nozzle Au 47.746652 MPa, head
   trunnion Au 151.739005 MPa, every refusal, the cylinder γ = 5 case unchanged); `e2e/wrc-sphere.spec.js`;
@@ -1706,6 +1706,32 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   Lamé and external, by stress intensity and by code check; the table above held) and 18 falsifiers;
   `scripts/wrc-sphere-directions-check.mjs` keeps the published example and the engine's pressure-free envelope, which
   the calculator no longer uses; `e2e/wrc-sphere.spec.js` covers a head and a cylinder.
+
+### 3.3zz10 The maximum curves of §3.5.2, on a sphere or head (a choice, off by default)
+
+- WRC 537 §3.5.2: some stresses peak slightly away from the attachment. The charts draw that peak as a dashed curve, and
+  the designer may use it for a conservative result, though stresses from different places are then combined. The data
+  was read in step E1 and not used. New choice under the calculator's options, shown for a sphere or head: "At the
+  attachment" (the default; every number as before) or "Peak near the attachment". Key `maximumCurves`, shared by the
+  shell; `src/app/wrc/wrc-maximum-curves.js` and `raiseEmp1Wrc537SphOrdinates` in the engine.
+- **The read:** each chart uses its maximum curve where one is drawn at U and is above the regular one, with the chart's
+  own interpolation weight. The published walkthrough of §3.3zz7 is met: Nx·T/P 0.0664 → 0.0948.
+- **Two printed fits have a pole:** SP-1 My(max) at U 0.0519 and SM-7 Mx(max) at U 0.0502, inside the 0.05 they were
+  taken to start from. The bulletin draws both, and SP-2 My(max) and SP-4 Mx(max), from U ≈ 0.055 only, where the fits
+  agree with the drawing; they are read from there (`EMP1_WRC537_SPH_MAX_START`).
+- **Plain substitution is not always conservative.** Where a raised stress opposes another (membrane against bending at
+  one surface, P against a moment, a load against the pressure) it lowers the total: at 196 of 864 points in the check it
+  is below the regular result. So each point keeps whichever choice of raised values gives its highest stress intensity,
+  and PL is taken the same way on its own. The option can never be below the regular curves. With "Worst of every
+  direction" the choice is made inside the search, for each combination of signs.
+- **What it changes:** over 15,016 random cases (Dm/T 40–300, U 0.05–1.25) the governing stress intensity rose by at
+  most 4 % and the governing PL by at most 34 %; the highest code-check ratio (bending classed Q) by at most 4 %.
+- **What it does not cover:** Nx(max) is drawn to U ≈ 0.8 only and on several charts ends well above the regular curve
+  (SP-9 4 times, SP-10 7 times). Past there the regular curve is used; the notes name each such curve. A maximum curve
+  that ends within 7 % of the regular one has met it, and is not named. A regular curve not drawn at U still refuses.
+- Figure SR-1 (the abridged §3.6 for a rigid attachment) combines SR-2 and SR-3 and adds nothing here; still not used.
+- Proof: `scripts/wrc-maximum-curves-check.mjs` (brute force over every choice of raised values at 864 points, and over
+  the 64 sign combinations in 96 cases) and 23 falsifiers; `e2e/wrc-sphere.spec.js` gains the choice.
 
 ### 3.4 CI and Pages
 

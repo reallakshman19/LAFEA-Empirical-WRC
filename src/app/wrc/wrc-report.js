@@ -9,6 +9,7 @@ import {
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput } from './wrc-sphere-calc.js';
+import { WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode, turnedLoads } from './wrc-directions.js';
 
 /** With the worst of every direction: the loads that govern each case at each location, and what they were picked by. */
@@ -241,10 +242,11 @@ function sphereCurveSection(l, padded) {
   const r = l.result;
   const sel = r.selection;
   const rows = r.provenance.map((p) => `<tr><td>${p.load === 'P' ? 'Radial load P' : 'Moment M'}</td><td>${esc(p.component)}</td><td>${p.parts.map((x) => `${esc(x.figure)}${p.parts.length > 1 ? ` × ${fmt(x.weight, 3)}` : ''}`).join(' + ')}</td><td class="n">${fmt(p.value, 5)}</td><td>${p.parts.length > 1 ? `interpolated (${p.parts.map((x) => fmt(x.value, 5)).join(', ')})` : 'chart curve fit'}${p.parts.some((x) => x.heldAt !== undefined) ? `; held at U ${p.parts.filter((x) => x.heldAt !== undefined).map((x) => fmt(x.heldAt, 2)).join(', ')}` : ''}</td></tr>`).join('');
+  const raised = (r.maximum?.raised ?? []).map((x) => `<tr data-role="report-raised"><td>${x.load === 'P' ? 'Radial load P' : 'Moment M'}</td><td>${esc(x.component)}(max)</td><td>${x.figures.map(esc).join(' + ')}</td><td class="n">${fmt(x.value, 5)}</td><td>maximum curve (§3.5.2), instead of ${fmt(x.regular, 5)} where it raises the stress</td></tr>`).join('');
   const unused = ['P', 'M'].filter((load) => !r.provenance.some((p) => p.load === load));
   return `${padded ? `<h3>${esc(l.label)}</h3>` : ''}
 <div class="muted">U = ${fmt(r.geometry.U, 4)}. ${sel.kind === 'RIGID' ? 'Rigid attachment' : `Nozzle charts for γ = ${fmt(r.geometry.nozzleGamma, 3)}, τ = ${fmt(r.geometry.nozzleTau, 3)}`}. ${r.held ? `Each value is the printed curve fit; ${r.held.length > 1 ? `${r.held.length} curves past their plotted U range were` : 'one curve past its plotted U range was'} read at the last plotted point (step E5, judgement).` : 'Each value is the printed curve fit, read only inside the U range its curve is plotted over.'}${unused.length ? ` Not read (load 0): ${unused.map((x) => (x === 'P' ? 'P curves' : 'M curves')).join(', ')}.` : ''}</div>
-<table data-role="report-sphere-curves"><tr><th>Load</th><th>Curve</th><th>Figure</th><th class="n">Value</th><th>Source</th></tr>${rows}</table>${spreadLine(r)}`;
+<table data-role="report-sphere-curves"><tr><th>Load</th><th>Curve</th><th>Figure</th><th class="n">Value</th><th>Source</th></tr>${rows}${raised}</table>${spreadLine(r)}`;
 }
 
 /** Step E1: the limitations of a sphere or head report. */
@@ -255,7 +257,10 @@ function sphereLimitations(i, padded, trunnion, allowable, first) {
     padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge, read on the rigid charts). WRC 537 has no pad rule; this is common practice.' : '',
     isHeadShell(i) ? esc(WRC_HEAD_TEXT[i.shellType]) : '',
     g.kind === 'HOLLOW' && !g.rectangular ? 'Nozzle charts exist only for γ 5, 15 and 50 and some τ values; between them the curve values are interpolated (engineering judgement, not a WRC rule). Outside the charts the case is not calculated.' : '',
-    'Every curve is read only inside the U range it is plotted over in the bulletin; outside it the case is not calculated. The dashed "maximum" curves of §3.5.2 are not used.',
+    'Every curve is read only inside the U range it is plotted over in the bulletin; outside it the case is not calculated.',
+    maximumCurvesMode(i) === 'MAXIMUM'
+      ? 'The dashed "maximum" curves of §3.5.2 are used only over the U range they are drawn for. Past it a peak near the attachment can be higher than the stress given; the notes name the curves.'
+      : 'The dashed "maximum" curves of §3.5.2 are not used: a stress that peaks slightly away from the attachment can be higher than the one given.',
     i.pressureStressMethod === 'LAME'
       ? 'Pressure adds the thick-wall (Lamé) stress of a sphere at each surface (not part of WRC 537; the radial stress is not added; PL and Pm use p·R<sub>m</sub>/2T). Check pressure at the opening with the code nozzle rules.'
       : 'Pressure adds the thin-shell sphere membrane stress p·R<sub>m</sub>/2T only (not part of WRC 537). Check pressure at the opening with the code nozzle rules.',
@@ -362,6 +367,7 @@ ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
 ` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
 ${loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-load-directions">${esc(`${WRC_LOAD_DIRECTIONS_TEXT} ${WRC_LOAD_DIRECTIONS_FE_TEXT}`)}</td></tr>
+` : ''}${sphere && maximumCurvesMode(i) === 'MAXIMUM' ? `<tr><td colspan="4" data-role="report-maximum-curves">${esc(WRC_MAXIMUM_CURVES_TEXT)}</td></tr>
 ` : ''}${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
 ` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
