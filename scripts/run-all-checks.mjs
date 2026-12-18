@@ -41,6 +41,10 @@ const REQUIRES = {
 };
 // About 2 minutes on an idle machine, close to the default limit; give it room on a busy one.
 const SCRIPT_TIMEOUT = {
+  // Batch 5c1: the pipe-shoe shell FE (five shoes and a three-level mesh study), about 2½ minutes alone; its falsifiers
+  // run the quick part (about 15 s) once each.
+  'shoe-fe-check.mjs': 900000,
+  'shoe-fe-falsifiers.mjs': 1200000,
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
   // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
   // busy full gate (both timed out there while passing alone).
