@@ -28,16 +28,18 @@ import {
 } from '../../core/emp1/emp1-wrc537-cylindrical-table5.js';
 import { WRC537_RECT_RATIO_RANGE, rectangularTerms } from './wrc537-rectangular.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
-import { calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
+import { WRC_SPHERE_LOAD_NAMES, calculateWrc537Sphere, deriveSphereGeometry, isSphereShell } from './wrc-sphere-calc.js';
+import { directionsNote, loadDirectionsMode, turnedLoads, worstDirections } from './wrc-directions.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 
 export {
-  ELLIPSOIDAL_K_RANGE, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, ellipsoidalHeadRadius, headRadiusFromInput, headRadiusNotes,
-  isHeadShell, isSphereShell, loadDirectionsMode,
+  ELLIPSOIDAL_K_RANGE, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, ellipsoidalHeadRadius, headRadiusFromInput, headRadiusNotes,
+  isHeadShell, isSphereShell,
 } from './wrc-sphere-calc.js';
+export { WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode } from './wrc-directions.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
@@ -153,7 +155,7 @@ export const DEFAULT_CASE = Object.freeze({
   coordinate: 'LINEAR_GAMMA',
   // Step E5: REFUSE (the default) or HOLD, past the plotted end of a curve (wrc-curve-end.js).
   curveEnd: 'REFUSE',
-  // A sphere or head: AS_ENTERED (each load's sign, the default) or WORST (every direction; wrc-sphere-calc.js).
+  // AS_ENTERED (each load's sign, the default) or WORST (every direction is tried; wrc-directions.js).
   loadDirections: 'AS_ENTERED',
   designPressure: 0,
   // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
@@ -332,10 +334,28 @@ export function classifyGamma(gamma) {
 }
 
 /**
- * Run the calculation. Never throws for engineering-range problems: those come back as
+ * Run the calculation for one shell location. Never throws for engineering-range problems: those come back as
  * `blocked` reasons in plain language, each with a suggested fix.
+ *
+ * With `loadDirections: 'WORST'` the result is that of the sign combination of the loads that governs
+ * (wrc-directions.js): `loadsBase` are the loads of that combination, `input` stays as entered, and `directions` and a
+ * note say which loads were reversed. A combination that cannot be calculated blocks the result.
  */
 export function calculateWrc537(input) {
+  const entered = calculateWrc537One(input);
+  if (loadDirectionsMode(input) !== 'WORST' || !entered.ok) return entered;
+  const directions = worstDirections(entered);
+  const r = directions.reversed.length ? calculateWrc537One({ ...input, loads: turnedLoads(input.loads, directions.signs) }) : entered;
+  if (!r.ok) return { ...r, input: entered.input };
+  const note = directionsNote(directions, r.loadsBase, {
+    names: isSphereShell(input) ? WRC_SPHERE_LOAD_NAMES : {},
+    stress: (mpa) => `${stressIn(mpa, 2, input)} ${units(input).stress}`,
+  });
+  return { ...r, input: entered.input, directions, warnings: [note, ...r.warnings] };
+}
+
+/** One shell location with the loads as entered. */
+function calculateWrc537One(input) {
   if (isSphereShell(input)) return calculateWrc537Sphere(input);
   const geometry = deriveWrcGeometry(input);
   const loads = loadsToBase(input);
@@ -963,8 +983,9 @@ export function wrcFeReference(input) {
       reasons: [reason('FE', 'The shell FE cross-check models a cylinder only, so it is not available for a sphere or head.')],
     };
   }
-  // The FE cross-check stands for the WRC 537 curves as plotted: no curve is held at its end (step E5).
-  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '', curveEnd: 'REFUSE' });
+  // The FE cross-check stands for the WRC 537 curves as plotted: no curve is held at its end (step E5). It runs the
+  // loads as entered, so its WRC 537 side does too.
+  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '', curveEnd: 'REFUSE', loadDirections: 'AS_ENTERED' });
   const location = attachment.locations.find((l) => l.id === 'PAD_EDGE') ?? attachment.locations[0];
   if (!location) return { ok: false, feMode: WRC_FE_MODE.BLOCKED, reasons: attachment.reasons, feLocation: null };
   const r = location.result;

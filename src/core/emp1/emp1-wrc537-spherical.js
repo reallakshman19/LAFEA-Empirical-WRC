@@ -171,7 +171,9 @@ export function readEmp1Wrc537SphOrdinates(selection, U, loads) {
  *            (A with B), and reversing every load leaves each stress intensity as it was, so the direct stresses
  *            of all-positive loads cover every direction, and only the shear's sign at a point can differ. At
  *            each point the shear from V and from MT are then taken as adding: |τ| = |τV| + |τMT|. (Not in WRC
- *            537, which takes the loads as given; the app's option for loads whose directions are not known.)
+ *            537, which takes the loads as given.) Exact for these load stresses ALONE: pressure does not reverse with
+ *            the loads, so with pressure added this is not the worst. The calculator searches the directions itself
+ *            (src/app/wrc/wrc-directions.js) and calls this engine with the loads as entered.
  * Returns { scale, components: { radial, tangential, shear }, stresses: { radial, tangential, shear, stressIntensity },
  * membrane: { radial, tangential } } with each array in the order of EMP1_WRC537_SPH_LOCATIONS.
  */

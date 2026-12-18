@@ -8,7 +8,25 @@ import {
   WRC_BENDING_CLASS, WRC_FE_MODE, WRC_PRESSURE_METHODS, WRC_LOCATION_TEXT, WRC_PAD_METHOD_TEXT, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, WRC_TRUNNION_CONSTRUCTION,
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
-import { WRC_HEAD_TEXT, WRC_LOAD_DIRECTIONS_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput, loadDirectionsMode } from './wrc-sphere-calc.js';
+import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput } from './wrc-sphere-calc.js';
+import { WRC_LOAD_DIRECTIONS_FE_TEXT, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode, turnedLoads } from './wrc-directions.js';
+
+/** With the worst of every direction: the loads that govern each case at each location, and what they were picked by. */
+function directionsTable(batch, loadName, S, u, padded) {
+  const rows = batch.cases.flatMap((c) => (c.result.locations ?? []).filter((l) => l.result.directions).map((l) => {
+    const d = l.result.directions;
+    const loads = turnedLoads(c.result.input.loads, d.signs);
+    const by = d.criterion === 'RATIO' ? 'code-check ratio' : 'stress intensity';
+    return `<tr><td>${esc(c.name)}</td>${padded ? `<td>${esc(l.label)}</td>` : ''}${LOAD_KEYS.map((k) => `<td class="n">${d.reversed.includes(k) ? '<b>' : ''}${esc(roundSig(Number(loads[k] ?? 0), 10))}${d.reversed.includes(k) ? '</b>' : ''}</td>`).join('')}<td>${by}</td><td class="n">${S(d.highest, 3)}</td></tr>`;
+  }));
+  if (!rows.length) return '';
+  return `<h3>Directions that govern</h3>
+<table data-role="report-governing-directions"><tr><th>Case</th>${padded ? '<th>Location</th>' : ''}${LOAD_KEYS.map((k) => `<th class="n">${loadName(k)}</th>`).join('')}<th>Worst by</th><th class="n">Highest SI of any direction (${u.stress})</th></tr>
+${rows.join('\n')}
+</table>
+<div class="muted">Loads in bold are reversed from the ones entered. The stresses below are those of these loads.</div>
+`;
+}
 
 /** The row saying an ellipsoidal head's radius is ASME VIII-2 4.3.7.1's L, when the radius helper set it. */
 function headRadiusRow(i, L, u) {
@@ -280,7 +298,8 @@ ${tables}
 ${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'PASS' : 'FAIL'}</b>.${loadTypeLine(r)}</p>` : ''}`;
   }).join('\n');
 
-  const warnings = [...new Set(batch.cases.flatMap((c) => c.result.warnings ?? []))];
+  // The directions note of each case and location is the table under the loads, not a line in the notes.
+  const warnings = [...new Set(batch.cases.flatMap((c) => c.result.warnings ?? []))].filter((w) => !w.includes(WRC_LOAD_DIRECTIONS_TEXT));
 
   const sphere = isSphereShell(i);
   const locationGeometry = ref.locations.map((l) => {
@@ -342,7 +361,7 @@ ${sphere ? '' : `<tr><td>Cylinder length / attachment position / nearest end</td
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(i.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${i.pressureStressMethod === 'LAME' ? `<tr><td colspan="4">Pressure stress: ${esc(WRC_PRESSURE_METHODS.LAME)}, at each surface. The radial stress (−p at the inside surface) is not added to the stress intensity; PL and Pm use the thin-shell membrane stress.</td></tr>
 ` : ''}${scfMethod(i) === 'APPENDIX_B' ? appendixBRows(i, ref, padded) : `<tr><td>Stress concentration factors, membrane / bending</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(Number(i.Kn ?? 1), 3)} / ${fmt(Number(i.Kb ?? 1), 3)}</td><td>—</td></tr>`}
-${sphere && loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-load-directions">${esc(WRC_LOAD_DIRECTIONS_TEXT)}</td></tr>
+${loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-load-directions">${esc(`${WRC_LOAD_DIRECTIONS_TEXT} ${WRC_LOAD_DIRECTIONS_FE_TEXT}`)}</td></tr>
 ` : ''}${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
 ` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
@@ -357,7 +376,7 @@ ${batch.cases.map((c) => `<tr><td>${esc(c.name)}</td>${LOAD_KEYS.map((k) => `<td
 <div class="muted">${sphere
     ? 'WRC 537 section 3 loads (Figure 4): P radial (+ pushes the attachment into the shell), V1 and M1 about axis 1-1 (points C, D), V2 and M2 about axis 2-2 (points A, B), MT torsion. Signs from Table 1.'
     : 'Signs follow the WRC 537 Figure 2 convention. This is the same convention CAESAR II uses for WRC input, confirmed against a CAESAR II benchmark.'}${padded ? ' The same loads are applied at both locations.' : ''}</div>
-${vessel?.global ? globalLoadsSection(vessel.global, i, vessel.name) : ''}
+${directionsTable(batch, loadName, S, u, padded)}${vessel?.global ? globalLoadsSection(vessel.global, i, vessel.name) : ''}
 
 ${multi ? `<h2>3. Envelope of load cases</h2>
 <table><tr><th>Case</th>${typed ? '<th>Load type</th>' : ''}<th class="n">Governing SI (${u.stress})</th><th>Point</th>${padded ? '<th>Location</th>' : ''}${allowable ? '<th class="n">Worst ratio</th>' : ''}</tr>
