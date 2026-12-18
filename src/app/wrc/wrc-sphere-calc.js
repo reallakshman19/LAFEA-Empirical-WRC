@@ -35,6 +35,23 @@ export const WRC_SHELL_TYPES = Object.freeze({
   TORISPHERICAL_HEAD: 'Torispherical head (in the crown)',
 });
 
+/**
+ * The directions of the loads on a sphere or head: as entered (the default; WRC 537 Table 3 with each load's sign),
+ * or the worst of every direction (the engine's exact envelope: |τ| = |τV| + |τMT| at each point), for loads whose
+ * directions are not known or that reverse. Not a WRC 537 rule.
+ */
+export const WRC_LOAD_DIRECTIONS = Object.freeze({
+  AS_ENTERED: 'As entered (default)',
+  WORST: 'Worst of every direction',
+});
+export const WRC_LOAD_DIRECTIONS_HELP = 'Sphere and heads (WRC 537 section 3). As entered: each load\'s sign as typed, as WRC 537 Table 3 takes it. '
+  + 'Worst of every direction: the highest stress intensity any direction of any load could give. Reversing a load changes only which of the eight '
+  + 'points a stress lands on and the sign of the shear from V and MT, so this adds the shear from V and from MT at every point. Use it when the '
+  + 'directions are not known, or when the loads reverse.';
+export const WRC_LOAD_DIRECTIONS_TEXT = 'Load directions: the worst of every direction (not a WRC 537 rule). The direct stresses are those of all '
+  + 'loads positive; at each point the shear from V and from MT are added, which is the highest any direction of the loads could give.';
+export function loadDirectionsMode(input) { return input?.loadDirections === 'WORST' ? 'WORST' : 'AS_ENTERED'; }
+
 /** Section 3 names of the stored load keys on a sphere. */
 export const WRC_SPHERE_LOAD_NAMES = Object.freeze({ P: 'P', Vc: 'V2', Vl: 'V1', Mc: 'M1', Ml: 'M2', Mt: 'MT' });
 
@@ -185,7 +202,7 @@ export function calculateWrc537Sphere(input) {
   const evaluateWith = (sel) => {
     const read = hold ? readSphOrdinatesHeld(sel, g.U, used) : readEmp1Wrc537SphOrdinates(sel, g.U, used);
     const geometry = { Rm: g.Rm, T: g.T, shape: g.shape, r0: g.r0, c1: g.c1 };
-    return { read, stresses: evaluateEmp1Wrc537Spherical({ geometry, loads: section3, Kn, Kb, ordinates: read.ordinates }) };
+    return { read, stresses: evaluateEmp1Wrc537Spherical({ geometry, loads: section3, Kn, Kb, ordinates: read.ordinates, directions: loadDirectionsMode(input) }) };
   };
   let main;
   try {
@@ -217,6 +234,7 @@ export function calculateWrc537Sphere(input) {
       + `Read on each chart alone, the governing stress ranges ${str(spread.low, 2)}–${str(spread.high, 2)} ${u.stress}. This is engineering judgement, not a WRC rule.`);
   }
   warnings.push(...applicabilityWarnings(g));
+  if (loadDirectionsMode(input) === 'WORST') warnings.push(WRC_LOAD_DIRECTIONS_TEXT);
   if (g.head) warnings.push(WRC_HEAD_TEXT[g.shell]);
   if (g.kind === 'HOLLOW') {
     warnings.push('WRC 537 §3.5.1: only the shell is checked. The stress in the nozzle wall can be higher, mainly when the opening is not reinforced or the reinforcement is on the shell and not on the nozzle.');
