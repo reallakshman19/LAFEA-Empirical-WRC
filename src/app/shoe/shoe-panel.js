@@ -93,6 +93,7 @@ export function planSvg(plates, pad, { view = planView(plates, pad), selectedId 
 
 export function mountShoeCalculator(host) {
   let state = storedShoeCase();
+  let fePanel = null;
   let result = null;
   let selected = 0;
   let selectedPlate = null; // the plate picked on the plan
@@ -221,6 +222,10 @@ export function mountShoeCalculator(host) {
           <div data-role="shoe-sizes-status" aria-live="polite"></div>
           <div data-slot="sizes"></div>
         </details>
+        <details class="wrc__limits" data-role="shoe-fe">
+          <summary>Shell FE cross-check: Kellogg beside a shell model of this shoe</summary>
+          <div data-slot="fe"><p class="wrc__help">Loading…</p></div>
+        </details>
         <div data-slot="detail"></div>
       </section>
     </div>`;
@@ -309,6 +314,7 @@ export function mountShoeCalculator(host) {
   function update() {
     state = normalizeShoeCase(state);
     store.set(CASE_KEY, state);
+    fePanel?.refresh();
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
     for (const kind of Object.keys(CASE_KINDS)) {
       const capped = isCapped(kind, state.criteria, state.materials);
@@ -588,6 +594,13 @@ export function mountShoeCalculator(host) {
       getState: () => state,
       apply: (next) => { remember(); state = next; selectedPlate = null; selected = 0; fillForm(); update(); },
     }));
+  });
+  let feLoaded = false;
+  $('[data-role="shoe-fe"]').addEventListener('toggle', (event) => {
+    if (!event.target.open || feLoaded) return;
+    feLoaded = true;
+    // The shell FE, its worker and the comparison load only when asked for (batch 5c2).
+    import('./shoe-fe-panel.js').then(({ mountShoeFePanel }) => { fePanel = mountShoeFePanel($('[data-slot="fe"]'), { getState: () => state }); });
   });
   $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
   $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);

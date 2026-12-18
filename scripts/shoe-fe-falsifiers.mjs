@@ -31,6 +31,8 @@ export const FALSIFIERS = [
     mutations: [{ file: FE, find: 'const flip = ((xs[i] + xs[i + 1]) / 2 - L / 2) * sMid < 0;', replace: 'const flip = false;' }] },
   { name: 'a load case\'s signs not disregarded', covers: ['SHOE-B5-AC2'],
     mutations: [{ file: FE, find: "  const loads = { W: Math.abs(num(W) || 0), WL: Math.abs(num(WL) || 0), WC: Math.abs(num(WC) || 0) };", replace: "  const loads = { W: num(W) || 0, WL: num(WL) || 0, WC: num(WC) || 0 };" }] },
+  { name: 'a toe read across the pad\'s edge (5c2)', covers: ['SHOE-B5-AC2'],
+    mutations: [{ file: FE, find: '    if (!pts.every(([px, ps]) => thick(px, ps) === th)) return;', replace: '' }] },
   { name: 'the factor\'s back substitution skips the diagonal', covers: ['SHOE-B5-AC2'],
     mutations: [{ file: SOLVE, find: '      y[j] /= Lx[Lp[j]];\n    }\n    const out', replace: '    }\n    const out' }] },
 ];

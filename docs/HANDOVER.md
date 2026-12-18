@@ -1587,6 +1587,55 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   | WC pad edge inside along | 0.521 | 0.574 | 0.692 | 17.0 % |
   | WC pad edge inside around | 0.929 | 0.925 | 0.926 | 0.0 % |
 
+### 3.3zz6 Pipe shoes: the shell FE beside Kellogg, and the weld in the modeller (batch 5c2)
+
+- **On the tab:** "Shell FE cross-check: Kellogg beside a shell model of this shoe" (`src/app/shoe/shoe-fe-panel.js`),
+  loaded only when opened. "Run the shell FE" solves the tab's shoe in a Web Worker (`shoe-fe-worker.js`): a coarse
+  mesh (about a minute) and then, by default, a finer one (about two), with a Stop button. For each load case a table:
+  Kellogg without its pressure term, the shell FE hot spot, FE ÷ Kellogg, the beam stress taken away, the change with
+  the mesh, and where it was read; the corner peak (not used) and the model's limits below. An edit after a run says
+  the run is out of date. A cross-check only: no number on the tab changes (SHOE-B5-AC3, checked).
+- **The pairing** (`shoe-fe-compare.js`), checked on Kellogg 3810: SL is the stress in the longitudinal direction (p. 1,
+  its pressure part PR/2T), SC the circumferential one (p. 2, PR/T). So SL sits beside the FE's hot spot along the pipe
+  (toes across it: gusset sides, web ends, the pad's ends) and SC beside the one around it. The FE has Kellogg's walls
+  (the pipe less mill tolerance and corrosion; the pad less its mill tolerance), the tab's plates, height, pad and weld
+  leg; signs disregarded in both; the FE value is the larger of the outside and inside surfaces.
+- **A third finding in the engine:** a plate toe closer to the pad's edge than 1.0·T is not read: IIW needs both read
+  points on the toe's own wall. On the 24" standard shoe the gussets' outer toes are 13 mm from the pad's ends
+  (1.0·T = 15.7 mm); read anyway, the finer mesh found no value there. Their inner toes are read.
+- **The weld in the modeller:** the shoe's model has one weld interface, `shoe-weld`, a fillet of the tab's weld leg
+  joining the plates (their trim) to the pipe, the modeller's convention for any attachment (its trunnion sample). The
+  weld leg travels both ways with the shoe (a weld made bigger in the modeller comes back as the leg, listed; a model
+  without the weld leaves the tab's leg). The pad's own edge weld is not a modeller feature: the weld op takes a trimmed
+  attachment and a pipe.
+- **SHOE-B5-AC2, the standard shoes** (carbon steel, from the database's local-stress table, the Sustained case; the
+  three other kinds have the same loads). The finer mesh, its change from the coarser, MPa:
+
+  | Shoe | Place | Kellogg SL | FE along | FE ÷ SL | Change | Kellogg SC | FE around | FE ÷ SC | Change |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 10" E, pad | at the shoe | 28.0 | 38.9 | 1.39 | 0.1 % | 170.8 | 79.1 | 0.46 | 5.1 % |
+  | 10" E, pad | pad's edge | 33.5 | 59.7 | 1.78 | 2.3 % | 41.6 | 39.3 | 0.94 | 0.4 % |
+  | 10" E, no pad | at the shoe | 87.6 | 109.9 | 1.25 | 7.6 % | 534.8 | 235.9 | 0.44 | 6.8 % |
+  | 24" E, pad | at the shoe | 67.3 | 68.7 | 1.02 | 4.0 % | 150.0 | 187.0 | 1.25 | 6.5 % |
+  | 24" E, pad | pad's edge | 87.0 | 116.4 | 1.34 | 0.5 % | 96.6 | 95.1 | 0.98 | 1.0 % |
+  | 24" E, no pad | at the shoe | 210.1 | 217.1 | 1.03 | 15.9 % | 468.5 | 497.6 | 1.06 | 19.1 % |
+  | 48" F, pad | at the shoe | 53.3 | 25.9 | 0.49 | 0.7 % | 54.4 | 67.7 | 1.24 | 0.0 % |
+  | 48" F, pad | pad's edge | 41.1 | 38.7 | 0.94 | 0.8 % | 43.2 | 37.9 | 0.88 | 0.3 % |
+  | 48" F, no pad | at the shoe | 164.6 | 116.9 | 0.71 | 4.7 % | 168.0 | 147.5 | 0.88 | 1.5 % |
+
+  What it says, unfitted: Kellogg is neither always above nor always below the shell's hot spot (FE ÷ Kellogg 0.44 to
+  1.78). It is well above it around the pipe at the 10" shoe (Kellogg puts the resultant of fL and 1.5·fC into SC);
+  it is below it along the pipe on the 10" shoe and its pad's edge (by up to 1.78 ×), and around the pipe at the 24"
+  and 48" shoes on their pads (1.24–1.25 ×). The 24" shoe without a pad has not settled (16–19 % between the meshes).
+  The two are not the same quantity (Kellogg's is a line-load bending stress at the attachment's edge, the FE's the
+  IIW structural stress at the weld toe), so the gap is a finding to weigh, not a correction: nothing on the tab uses
+  it. `scripts/shoe-fe-compare-check.mjs` holds the coarse mesh's FE ÷ Kellogg for the three padded shoes.
+- **Proof:** `scripts/shoe-fe-compare-check.mjs` (about 2 minutes; the pairing, the walls, Kellogg less exactly its
+  pressure terms, the larger surface, signs, the change between meshes, a thermal case, the tab unchanged, refusals,
+  the held benchmarks) and 13 falsifiers (10 on the comparison, 3 on the weld leg's round trip);
+  `scripts/shoe-fe-check.mjs` gains the pad-edge rule (a short pad) and its falsifier; the 5a and 5b checks gain the
+  weld; `e2e/shoe-fe.spec.js` runs a 6" shoe in the browser's worker.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

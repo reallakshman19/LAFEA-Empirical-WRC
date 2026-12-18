@@ -7,7 +7,8 @@
  *     is the pipe (its outside diameter and wall) with the shoe half way along, underneath, and evaluates cleanly.
  *  2. An edit in the modeller is the same shoe on the tab: a plate's length, position and height, the pad's width
  *     and thickness, and the pipe come back as edited; plates no longer the arrangement's become the shoe's own;
- *     opened again, the edited case gives the same shoe. The loads, materials, criteria and weld leg never change.
+ *     opened again, the edited case gives the same shoe. The loads, materials and criteria never change; the weld leg
+ *     travels as the weld's size (5c2), and a model without the weld leaves the tab's leg.
  *  3. What changed is listed in plain words; nothing is listed when nothing changed.
  *  4. Refusals, each in plain words: no shoe, a shoe not on a straight pipe made here, a plate no longer a
  *     rectangle, a plate moved up, plates of different heights, a pad and its cut of different thickness.
@@ -103,7 +104,14 @@ assert.ok(Array.isArray(merged.shoe.plates), 'plates no longer the arrangement\'
 assert.deepEqual(merged.shoe.plates.map((p) => p.id), ['web-1', 'gusset-2', 'gusset-3'], 'the arrangement\'s plate names kept');
 assert.equal(merged.shoe.height, 250); assert.equal(merged.pad.thickness, 12); assert.equal(merged.pipe.wall, 12.7);
 for (const key of ['title', 'cases', 'materials', 'criteria', 'pressure', 'supports', 'sizes', 'report']) assert.deepEqual(merged[key], base[key], `${key} never changes`);
-assert.equal(merged.shoe.weldLeg, base.shoe.weldLeg, 'the weld leg never changes');
+assert.equal(merged.shoe.weldLeg, base.shoe.weldLeg, 'the weld leg comes back as it went');
+// The weld leg (5c2): it travels as the weld's size; a model without the weld leaves the tab's leg.
+const legEdited = mergeShoe(base, readShoe(edit(model, 'shoe-weld', { size: 8.5 })));
+assert.equal(legEdited.shoe.weldLeg, 8.5, 'the weld made bigger in the modeller: the weld leg');
+assert.deepEqual(shoeChanges(base, legEdited).map((x) => `${x.what}: ${x.was} → ${x.now}`), ['Weld leg, mm: 6 → 8.5'], 'and only it is listed');
+assert.equal(mergeShoe(base, readShoe(model.filter((f) => f.id !== 'shoe-weld'))).shoe.weldLeg, base.shoe.weldLeg, 'no weld in the model: the tab keeps its leg');
+assert.deepEqual(roundTrip(withCase({ shoe: { ...DEFAULT_SHOE_CASE.shoe, weldLeg: 7.25 } })).shoe.weldLeg, 7.25, 'any weld leg round-trips');
+assert.throws(() => readShoe(edit(model, 'shoe-weld', { size: 0 })), /The weld \(shoe-weld\) is not a weld interface with a size more than 0/, 'a weld of no size is refused');
 assert.deepEqual(merged.pipe.millTolerance, base.pipe.millTolerance); assert.equal(merged.pipe.corrosionAllowance, base.pipe.corrosionAllowance);
 assert.deepEqual(readShoe(shoeModel(merged).features, 'shoe', { hint: shoePlates(merged.shoe) }), read, 'opened again, the edited case is the same shoe');
 assert.deepEqual(roundTrip(merged), merged, 'and its round trip is exact');
@@ -151,4 +159,4 @@ assert.deepEqual(record.after, merged); assert.deepEqual(record.changes, sent);
 assert.equal(memory.get('lafea-emp-app/empirical-subview'), 'SHOE', 'the Pipe shoe sub-tab opens');
 assert.equal(SHOE_TAB_URL, './index.html#EMPIRICAL');
 
-console.log(`PASS shoe-open-in-modeller: ${trips + 1} shoes round-trip exactly (A–K, pad or not, 4" to 48", and own plates); edits in the modeller come back as the same shoe, loads and criteria untouched; changes listed; refusals in plain words`);
+console.log(`PASS shoe-open-in-modeller: ${trips + 1} shoes round-trip exactly (A–K, pad or not, 4" to 48", and own plates); edits in the modeller (the weld leg too) come back as the same shoe, loads and criteria untouched; changes listed; refusals in plain words`);

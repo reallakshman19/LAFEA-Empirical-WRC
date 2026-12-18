@@ -94,6 +94,17 @@ for (const side of ['left', 'right']) {
   }
   const pad = c.stations.filter((s) => s.place === 'padEdge');
   assert.ok(pad.length > 0 && pad.every((s) => s.T === r0.geometry.t), 'beyond the pad the thickness is the pipe wall');
+  // Both read points on the toe's own wall (5c2): a pad 350 mm long puts the gussets' outer toes 14 mm from its ends,
+  // closer than 1.0·T (18.5 mm), so those toes are not read; their inner toes are.
+  const short = solveShoeFe({ ...base, pad: { ...base.pad, length: 350 } }, { level: 0 });
+  const onPad = (x, s, g) => x > g.L / 2 - 175 && x < g.L / 2 + 175 && Math.abs(s) < base.pad.width / 2 * short.geometry.Rm / (base.outsideDiameter / 2);
+  const gSides = short.cases.W.stations.filter((s) => s.place === 'shoe' && s.edge === 'side' && s.plate > 0);
+  assert.ok(gSides.length > 0 && gSides.every((s) => Math.abs(s.toe[0] - short.geometry.L / 2) < 150), 'only the gussets\' inner side toes are read');
+  for (const s of short.cases.W.stations) {
+    const T0 = s.T === short.geometry.T;
+    assert.ok(s.points.every(([x, y]) => onPad(x, y, short.geometry) === T0), `both read points on the toe's own wall (${s.place} ${s.edge} at ${s.toe.map((v) => v.toFixed(1))})`);
+    for (const sf of ['out', 'in']) for (const k of ['x', 'h']) assert.ok(Number.isFinite(s[sf].local[k]), 'every station reads a number');
+  }
   void Rm;
   // Type E on its pad is symmetric along and across the pipe: under W each hot spot has its mirror.
   const L = r0.geometry.L;

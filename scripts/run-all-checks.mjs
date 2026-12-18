@@ -45,6 +45,10 @@ const SCRIPT_TIMEOUT = {
   // run the quick part (about 15 s) once each.
   'shoe-fe-check.mjs': 900000,
   'shoe-fe-falsifiers.mjs': 1200000,
+  // Batch 5c2: the FE beside Kellogg (one shoe, then the three standard shoes), about 2 minutes alone; its falsifiers
+  // run the quick part (about 20 s) once each.
+  'shoe-fe-compare-check.mjs': 900000,
+  'shoe-fe-compare-falsifiers.mjs': 1200000,
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
   // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
   // busy full gate (both timed out there while passing alone).

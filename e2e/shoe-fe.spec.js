@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+// Batch 5c2: the Pipe shoe tab's "Shell FE cross-check". It loads only when opened, solves the tab's shoe in a Web
+// Worker (a small 6" shoe on one coarse mesh, so the test is quick), and shows Kellogg without its pressure term beside
+// the FE's weld-toe hot spots for each load case; an edit afterwards says the run is out of date. No number on the tab
+// changes (SHOE-B5-AC3).
+const CASE_KEY = 'lafea-emp-app/pipe-shoe/case';
+const shoeCase = {
+  pipe: { outsideDiameter: 168.3, wall: 7.11, corrosionAllowance: 1, millTolerance: { value: 12.5, unit: '%' } },
+  pad: { on: false, width: 200, length: 200, thickness: 7.11, millTolerance: { value: 12.5, unit: '%' } },
+  shoe: { type: 'A', webLength: 150, gussetLength: 60, plateThickness: 10, height: 150, weldLeg: 6 },
+  cases: [{ name: 'Sustained', kind: 'SUSTAINED', W: 10, WL: 2, WC: 3, pressure: '' }],
+};
+
+test('the shell FE cross-check runs in the background and sits beside Kellogg', async ({ page }) => {
+  test.setTimeout(240000);
+  const chunks = [];
+  page.on('request', (r) => { if (/shoe-fe/u.test(r.url())) chunks.push(r.url()); });
+  await page.goto('/');
+  await page.evaluate(([key, v]) => { localStorage.setItem(key, JSON.stringify(v)); localStorage.setItem('lafea-emp-app/empirical-subview', 'SHOE'); }, [CASE_KEY, shoeCase]);
+  await page.goto('/#EMPIRICAL');
+  const section = page.locator('[data-role="shoe-fe"]');
+  await expect(section).toBeVisible();
+  const summary = await page.locator('#empirical-panel-SHOE [data-slot="summary"]').innerText();
+  expect(chunks, 'nothing of the FE is loaded before the section is opened').toEqual([]);
+
+  await section.locator('summary').click();
+  const run = section.getByRole('button', { name: 'Run the shell FE' });
+  await expect(run).toBeVisible();
+  await section.getByLabel('Then a finer mesh, with each number\'s change (about twice as long)').uncheck();
+  await run.click();
+  await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Solving mesh 1 of 1');
+  await expect(section.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+
+  // No pad: SL and SC at the shoe; each with Kellogg, the FE, their ratio and where it was read.
+  const table = section.locator('[data-role="shoe-fe-table"]');
+  await expect(table).toHaveCount(1);
+  const rows = table.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('At the shoe, SL, along the pipe');
+  await expect(rows.nth(1)).toContainText('At the shoe, SC, around the pipe');
+  for (const i of [0, 1]) {
+    const cells = rows.nth(i).locator('td');
+    expect(Number(await cells.nth(1).innerText())).toBeGreaterThan(0);
+    expect(Number(await cells.nth(2).innerText())).toBeGreaterThan(0);
+    expect(Number(await cells.nth(3).innerText())).toBeGreaterThan(0);
+    await expect(cells.nth(5)).toContainText(/web 1|the pad/u);
+  }
+  await expect(section.locator('[data-role="shoe-fe-mesh"]')).toContainText('unknowns');
+  expect(await page.locator('#empirical-panel-SHOE [data-slot="summary"]').innerText(), 'the tab\'s results are as they were').toBe(summary);
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
+
+  // An edit after the run: the run says it is out of date.
+  await page.locator('#empirical-panel-SHOE [data-sk="shoe.weldLeg"]').fill('8');
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeVisible();
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toContainText('changed since this run');
+});
