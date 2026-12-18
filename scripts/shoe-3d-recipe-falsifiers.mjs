@@ -17,7 +17,7 @@ export const FALSIFIERS = [
   { name: 'the plates only as tall as the shoe, overlap included', covers: ['SHOE-B5-AC1'],
     mutations: [{ file: RECIPE, find: '  const depth = height + overlap;', replace: '  const depth = height;' }] },
   { name: 'the plates not centred on the placement', covers: ['SHOE-B5-AC1'],
-    mutations: [{ file: RECIPE, find: "{ dx: (f.x0 + f.x1) / 2 - box.xc, dy: (f.y0 + f.y1) / 2 - box.yc, dz: 0 }", replace: "{ dx: (f.x0 + f.x1) / 2, dy: (f.y0 + f.y1) / 2, dz: 0 }" }] },
+    mutations: [{ file: RECIPE, find: "{ dx: 0 - box.xc, dy: 0 - box.yc, dz: 0 }", replace: "{ dx: 0, dy: 0, dz: 0 }" }] },
   { name: "the pad's arc taken as its flat width", covers: ['SHOE-B5-AC1'],
     mutations: [{ file: RECIPE, find: '    const chord = 2 * R * Math.sin(width / (2 * R));', replace: '    const chord = width;' }] },
   { name: 'the plates go through the pad', covers: ['SHOE-B5-AC1'],

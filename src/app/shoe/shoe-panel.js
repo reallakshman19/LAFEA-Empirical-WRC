@@ -38,7 +38,7 @@ import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, size
 import { plateRectangles } from './shoe-weld.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 import { FIELDS, showValue, sourceLabel } from './shoe-fields.js';
-import { CASE_KEY, CRITERIA_KEY, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
+import { CASE_KEY, CRITERIA_KEY, FROM_MODELLER_KEY, OPEN_IN_MODELLER_URL, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
 
 export { KELLOGG_LABEL } from './shoe-labels.js';
 
@@ -114,11 +114,13 @@ export function mountShoeCalculator(host) {
       <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
       <button type="button" data-act="printReport">Print report</button>
       <button type="button" data-act="downloadReport">Download report</button>
+      <button type="button" data-act="openModeller" title="Build this shoe in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.">Open in modeller</button>
       <button type="button" data-act="reset">New shoe case</button>
     </div>
     <div class="wrc__body">
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Shoe inputs">
         <div class="shoe__source" data-slot="sourceNote" aria-live="polite" hidden></div>
+        <div class="shoe__source" data-slot="modellerNote" aria-live="polite" hidden></div>
         <details class="wrc__paste" data-role="shoe-standard"><summary>From the database: a standard shoe, or allowables from a material and temperature</summary>
           <div data-slot="standard"><p class="wrc__fieldhelp">Loading the database…</p></div>
         </details>
@@ -473,6 +475,7 @@ export function mountShoeCalculator(host) {
   function applyUndo(next) {
     if (!next) return;
     const key = focusedKey();
+    $('[data-slot="modellerNote"]').hidden = true; // the note describes the shoe's arrival only
     state = normalizeShoeCase(next);
     fillForm(); update();
     refocus(key);
@@ -608,6 +611,7 @@ export function mountShoeCalculator(host) {
     if (!el) return;
     const act = el.dataset.act;
     if (act === 'undo') { applyUndo(history.undo(state)); return; }
+    if (act === 'openModeller') { store.set(CASE_KEY, normalizeShoeCase(state)); host.ownerDocument.defaultView.location.assign(OPEN_IN_MODELLER_URL); return; }
     if (act === 'pasteMerge' || act === 'pasteReplace') { pasteLoads(act === 'pasteReplace' ? 'REPLACE' : 'MERGE'); return; }
     if (act === 'printReport' || act === 'downloadReport') {
       // The report code loads only when a report is asked for (it is not part of the first load).
@@ -772,6 +776,21 @@ export function mountShoeCalculator(host) {
   // Leaving a field ends its step: typing there again later is a new one.
   host.addEventListener('focusout', () => { if (!redrawing) history.seal(); });
 
+  // Batch 5b: the shoe sent back from the Local modeller is already the saved case; one Undo puts the case back.
+  const incoming = store.get(FROM_MODELLER_KEY);
+  if (incoming) {
+    store.remove(FROM_MODELLER_KEY);
+    if (JSON.stringify(normalizeShoeCase(incoming.after)) === JSON.stringify(state)) {
+      history.record(normalizeShoeCase(incoming.before));
+      history.seal();
+      const changes = Array.isArray(incoming.changes) ? incoming.changes : [];
+      const shown = changes.slice(0, 8).map((x) => `${esc(x.what)}: ${esc(x.was)} → ${esc(x.now)}`);
+      const note = $('[data-slot="modellerNote"]');
+      note.hidden = false;
+      note.innerHTML = `<p data-role="shoe-from-modeller"><strong>From the Local modeller:</strong> ${changes.length
+        ? `${shown.join('; ')}${changes.length > 8 ? `; and ${changes.length - 8} more` : ''}.` : 'the shoe came back unchanged.'} Undo puts the tab back as it was.</p>`;
+    }
+  }
   fillForm();
   update();
 

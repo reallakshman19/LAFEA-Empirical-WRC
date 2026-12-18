@@ -1513,6 +1513,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   calculator's plates, evaluating cleanly; refusals) with 12 falsifiers; `e2e/shoe-3d.spec.js` builds a type E shoe
   on its pad with the solid kernel (the pad's volume equals the exact wrapped band), one undo, a refusal.
 
+### 3.3zz4 Pipe shoes: "Open in modeller" both ways (batch 5b)
+
+- The Pipe shoe tab's "Open in modeller" saves the case and opens `modeller.html#pipe-shoe`. The modeller then
+  builds `shoeModel(case)` (`pipe-shoe-link.js`): a straight pipe from the tab's outside diameter and wall, the shoe
+  or pad length plus 2 × OD long, and the `pipe-shoe` recipe at station 0.5, azimuth 180, prefix `shoe`. It replaces
+  the model as one history step (Undo brings the old model back) and drops the hash. The Assembly card has the same
+  as a button, "Open the Pipe shoe tab's shoe".
+- "Send the shoe to the Pipe shoe tab" (`pipe-shoe-link-ui.js`) reads the shoe back with `readShoe` (each plate's
+  kind, position, length and thickness; the height; the pad; the pipe's OD and wall), merges it into the tab's case
+  with `mergeShoe` (only what changed is written; plates no longer the arrangement's become the shoe's own), writes
+  `lafea-emp-app/pipe-shoe/from-modeller` `{ before, after, changes }` and opens the Pipe shoe sub-tab. The tab reads
+  that record once: one Undo puts the case back, and a note lists what changed.
+- To make the round trip exact the 5a recipe now puts each plate at its own plan position and of its typed size, and
+  a `-centred` translate moves the whole shoe so its footprint is at the placement. The height and the pad width are
+  rounded to 1e-9 mm when read back. `readShoe` refuses in plain words: no shoe, not on a straight pipe made here, a
+  plate no longer a rectangle or lifted, plates of different heights, a pad and its cut of different thickness, a pad
+  footprint as wide as the pipe.
+- Proof: `scripts/shoe-open-in-modeller-check.mjs` (56 shoes round-trip exactly: A–K with and without a pad on 4" to
+  48" pipes, and own plates with odd decimals; edits come back; loads, materials, criteria and weld leg never change;
+  refusals) with 18 falsifiers; `e2e/shoe-open-in-modeller.spec.js` drives both buttons in the browser.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

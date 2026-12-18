@@ -5,7 +5,7 @@
  *
  *  1. Every arrangement A–K, with and without a pad, on a 10" pipe: one plate body per plate of the calculator's shoe,
  *     each exactly its footprint (length × thickness, a web along the pipe, a gusset around it) and the shoe's height
- *     plus the overlap; each moved so the shoe's footprint is centred at the placement; the plates joined, placed,
+ *     plus the overlap; each at its own plan position, the shoe then moved so its footprint is centred at the placement; the plates joined, placed,
  *     trimmed and (with a pad) cut where the pad is; the model evaluates with no diagnostic.
  *  2. The overlap is the most the pipe falls away under the footprint plus 1 mm; the pad's flat width is the chord of
  *     its arc, so the wrapped band covers the calculator's width.
@@ -69,9 +69,12 @@ for (const type of Object.keys(SHOE_TYPES)) {
       close(body.params.depth, 200 + overlap, `${type} plate ${i + 1}: the shoe's height plus the overlap`);
       const at = byId.get(`S-plate-${i + 1}-at`);
       assert.deepEqual(at.inputs, [`S-plate-${i + 1}`]);
-      close(at.params.dx, p.x - xc, `${type} plate ${i + 1}: x`); close(at.params.dy, p.y - yc, `${type} plate ${i + 1}: y`); assert.equal(at.params.dz, 0);
+      assert.deepEqual(at.params, { dx: p.x, dy: p.y, dz: 0 }, `${type} plate ${i + 1}: at its own plan position`);
     });
     assert.deepEqual(r.plates, plates.map((_, i) => `S-plate-${i + 1}-at`));
+    const centred = byId.get('S-centred');
+    close(centred.params.dx, -xc, `${type}: the footprint centred along`); close(centred.params.dy, -yc, `${type}: and around`); assert.equal(centred.params.dz, 0);
+    assert.deepEqual(byId.get('S-placed').inputs, ['S-centred', 'pipe'], `${type}: the centred shoe is placed`);
     const placed = byId.get('S-placed');
     assert.deepEqual(placed.params, { station: 0.5, azimuth: 180, offset: -overlap, inclination: 0, roll: 0 }, `${type}: placed underneath, the overlap inside`);
     assert.equal(byId.get('S-attachment').op, 'trim-exterior');
