@@ -19,7 +19,10 @@
  *    wrapped band covers the same arc.
  * The overlap that every placed attachment needs before its trim is worked out from the footprint (the most the
  * pipe falls away under it, plus 1 mm), not typed.
- * Welds are not added here, as for every other recipe; the plates' and pad's welds come with batch 5c.
+ * The weld (batch 5c2): with the shoe's weld leg, one weld interface, a fillet of that leg, joining the plates (their
+ * trim) to the pipe, the modeller's own convention for any attachment (as its trunnion sample has it), with or without
+ * a pad. The modeller's weld op takes a trimmed attachment and a pipe, so the pad's own edge weld to the pipe is not a
+ * feature here: the Pipe shoe tab's checks place it (Kellogg at the pad's edge, the shell FE's pad-edge toe).
  * Pure; no DOM. Units: mm and degrees.
  */
 import { rectanglePoints } from './rectangular-attachment.js';
@@ -42,7 +45,8 @@ export const sag = (R, half) => R - Math.sqrt(Math.max(R * R - half * half, 0));
 
 /**
  * The problems that stop a shoe being built on this host, as plain sentences (empty when it can be).
- * shoe: { outsideDiameter, plates: [{ kind, x, y, length, thickness }], height, pad: null | { length, width, thickness } }
+ * shoe: { outsideDiameter, plates: [{ kind, x, y, length, thickness }], height, pad: null | { length, width, thickness },
+ *   weldLeg (optional: no weld feature without it) }
  */
 export function pipeShoeProblems(shoe, host) {
   const out = [];
@@ -54,6 +58,7 @@ export function pipeShoeProblems(shoe, host) {
     if (!(num(p.length) > 0) || !(num(p.thickness) > 0) || !Number.isFinite(num(p.x)) || !Number.isFinite(num(p.y))) out.push(`Plate ${i + 1}: its position, length and thickness must be numbers, the length and thickness more than 0.`);
   }
   if (!(num(shoe?.height) > 0)) out.push('The shoe height must be more than 0.');
+  if (shoe?.weldLeg !== undefined && shoe.weldLeg !== null && !(num(shoe.weldLeg) > 0)) out.push('The weld leg must be more than 0.');
   if (out.length) return out;
   const R = host.section.outer;
   const od = num(shoe.outsideDiameter);
@@ -83,7 +88,7 @@ export function footprintBox(plates) {
 /**
  * The editable features of a pipe shoe on `spec.host`. spec: { host, prefix, station (0–1), azimuth (degrees),
  * shoe } (shoe as in pipeShoeProblems). Returns { features, attachment, host, intent: 'external', pad, plates,
- * overlap }: `attachment` is the shoe body (standing on the pad when there is one), `plates` the plate feature ids in
+ * overlap, weld }: `weld` the weld interface's id (null without a weld leg), `attachment` is the shoe body (standing on the pad when there is one), `plates` the plate feature ids in
  * the shoe's plate order. Throws a plain Error with every problem when it cannot be built.
  */
 export function pipeShoeAssembly(spec, features, values) {
@@ -134,6 +139,7 @@ export function pipeShoeAssembly(spec, features, values) {
   const placement = { station, azimuth, offset: -overlap, inclination: 0, roll: 0 };
   const placed = add('placed', 'place-on-surface', placement, [centred, spec.host]);
   let attachment = add('attachment', 'trim-exterior', {}, [placed, spec.host]);
+  const weld = num(shoe.weldLeg) > 0 ? add('weld', 'weld-interface', { intent: 'external', weldType: 'fillet', size: num(shoe.weldLeg), tolerance: 0.001 }, [attachment, spec.host]) : null;
 
   let pad = null;
   if (shoe.pad) {
@@ -152,5 +158,5 @@ export function pipeShoeAssembly(spec, features, values) {
     const cutter = add('pad-cut', 'curved-pad', { bandThickness: tp }, [cutPosition, spec.host]);
     attachment = add('on-pad', 'subtract', {}, [attachment, cutter]);
   }
-  return { features: created, updates: [], attachment, host: spec.host, intent: 'external', pad, plates: ids, overlap };
+  return { features: created, updates: [], attachment, host: spec.host, intent: 'external', pad, plates: ids, overlap, weld };
 }

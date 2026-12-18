@@ -78,6 +78,10 @@ for (const type of Object.keys(SHOE_TYPES)) {
     const placed = byId.get('S-placed');
     assert.deepEqual(placed.params, { station: 0.5, azimuth: 180, offset: -overlap, inclination: 0, roll: 0 }, `${type}: placed underneath, the overlap inside`);
     assert.equal(byId.get('S-attachment').op, 'trim-exterior');
+    // The weld (5c2): a fillet of the shoe's weld leg, the plates' trim to the pipe.
+    const weld = byId.get('S-weld');
+    assert.deepEqual(weld && { op: weld.op, params: weld.params, inputs: weld.inputs }, { op: 'weld-interface', params: { intent: 'external', weldType: 'fillet', size: shoe.weldLeg, tolerance: 0.001 }, inputs: ['S-attachment', 'pipe'] }, `${type}: the weld, a fillet of the weld leg`);
+    assert.equal(r.weld, 'S-weld');
     if (padOn) {
       const chord = 2 * R * Math.sin(300 / (2 * R));
       const pf = JSON.parse(byId.get('S-pad-footprint').params.points);
@@ -129,4 +133,4 @@ for (const type of Object.keys(SHOE_TYPES)) {
   const first = pipeShoeAssembly(spec, host, values);
   refuse(spec, /already exists: S-plate-1/u, 'a prefix in use', [...host, ...first.features], values);
 }
-console.log(`PASS shoe-3d-recipe: ${built} shoes (arrangements A–K, with and without a pad) built as the calculator's plates, footprint, height, overlap and pad, each evaluating cleanly; refusals in plain words`);
+console.log(`PASS shoe-3d-recipe: ${built} shoes (arrangements A–K, with and without a pad) built as the calculator's plates, footprint, height, overlap, pad and weld, each evaluating cleanly; refusals in plain words`);

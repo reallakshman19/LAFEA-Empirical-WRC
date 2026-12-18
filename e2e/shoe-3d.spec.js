@@ -27,8 +27,8 @@ test('the Pipe shoe tab\'s shoe is built in the modeller: one body per plate, on
   await page.getByRole('button', { name: 'Create editable assembly' }).click();
   await expect(page.locator('#assembly-tools [role="status"]')).toContainText('Created');
 
-  // Type E is three plates (a web, two gussets), joined twice; then placed, trimmed, the pad, the plates on it.
-  for (const id of ['shoe-plate-1', 'shoe-plate-2', 'shoe-plate-3', 'shoe-plates-3', 'shoe-placed', 'shoe-attachment', 'shoe-reinforcement', 'shoe-pad-cut', 'shoe-on-pad']) {
+  // Type E is three plates (a web, two gussets), joined twice; then placed, trimmed, welded (5c2), the pad, the plates on it.
+  for (const id of ['shoe-plate-1', 'shoe-plate-2', 'shoe-plate-3', 'shoe-plates-3', 'shoe-placed', 'shoe-attachment', 'shoe-weld', 'shoe-reinforcement', 'shoe-pad-cut', 'shoe-on-pad']) {
     await expect(page.locator(`[data-feature="${id}"]`)).toHaveCount(1);
   }
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state', 'ready', { timeout: 90000 });

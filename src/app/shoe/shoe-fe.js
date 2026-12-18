@@ -48,6 +48,7 @@ export const SHOE_FE_LEVELS = Object.freeze([
 export const SHOE_FE_LIMITS = Object.freeze([
   'Linear elastic thin shells (CST + DKT triangles); no weld bead: the toe is placed at the plate face plus the weld leg.',
   'The pad is one shell with the pipe (their thicknesses added), as Kellogg takes it: no gap and no pad-edge weld of its own.',
+  'A toe is read only when both read points lie on its own wall: a plate toe too near the pad\'s edge (closer than 1.0·T) is not read.',
   'The shoe base is rigid; the loads go in at the weld group\'s centroid at base height.',
   'The pipe is clamped at both ends; its beam bending there is taken away by beam theory (and shown).',
   'No pressure: compare with Kellogg\'s stresses without their pressure term.',
@@ -580,6 +581,8 @@ function hotSpotStations(fe) {
   const push = (place, plate, edge, x, s, dir) => {
     const th = thick(x - dir[0] * 1e-6, s - dir[1] * 1e-6);
     const pts = [0.4, 1.0].map((f) => [x + dir[0] * f * th, s + dir[1] * f * th]);
+    // Both read points on the wall the toe is on (IIW): a toe whose 1.0·T point would cross the pad's edge is not read.
+    if (!pts.every(([px, ps]) => thick(px, ps) === th)) return;
     if (place === 'shoe' && !pts.every(([px, ps]) => clear(px, ps, 0)) ) return;
     if (place === 'shoe' && !boxes.every((bx, k) => k === plate || clearOf(bx, pts, th))) return;
     out.push({ place, plate, edge, toe: [x, s], dir, T: th, points: pts });
@@ -654,7 +657,7 @@ function readStation(fe, field, beam, st) {
   const point = (x, s, r) => [x, r * Math.sin(s / Rm), r * Math.cos(s / Rm)];
   const hs = (a, b) => 1.67 * a - 0.67 * b;
   // The hot spot proper is the stress across the toe line: along the pipe (x) when read along it, else around (h).
-  const res = { place: st.place, plate: st.plate, edge: st.edge, toe: st.toe, T: st.T, across: st.dir[0] !== 0 ? 'x' : 'h' };
+  const res = { place: st.place, plate: st.plate, edge: st.edge, toe: st.toe, T: st.T, across: st.dir[0] !== 0 ? 'x' : 'h', points: st.points };
   for (const [sf, r] of [['out', Rm + st.T / 2], ['in', Rm - st.T / 2]]) {
     const bx = st.points.map(([x, s]) => beam.stress(...point(x, s, r)));
     const total = { x: hs(values[0][sf].x, values[1][sf].x), h: hs(values[0][sf].h, values[1][sf].h), xh: hs(values[0][sf].xh, values[1][sf].xh) };

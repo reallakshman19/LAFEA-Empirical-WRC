@@ -4,8 +4,9 @@
  * exact, scripts/shoe-open-in-modeller-check.mjs).
  *
  * What travels, both ways: the pipe's outside diameter and wall; each plate's kind, plan position, length and
- * thickness; the shoe's height; the pad (on or off, its length, width and thickness). Nothing else: the loads,
- * materials, criteria and weld leg stay on the tab. When the plates that come back are not the arrangement's, the
+ * thickness; the shoe's height; the pad (on or off, its length, width and thickness); the weld leg (the weld
+ * feature's size, batch 5c2; a model without the weld feature leaves the tab's leg as it is). Nothing else: the
+ * loads, materials and criteria stay on the tab. When the plates that come back are not the arrangement's, the
  * shoe becomes its own plates, as an edit on the tab's plan view makes it.
  *
  * Exact: the plates, the pad's length and thickness, and the pipe come back bit for bit. Two numbers are read
@@ -85,7 +86,7 @@ function rectangle(points) {
 
 /**
  * The shoe in a model, as the tab takes it: { outsideDiameter, wall, plates: [{ kind, x, y, length, thickness }],
- * height, pad: null | { length, width, thickness } }. `hint` (the tab's plates) settles the kind of a square plate.
+ * height, pad: null | { length, width, thickness }, weldLeg (undefined without a weld feature) }. `hint` (the tab's plates) settles the kind of a square plate.
  * Throws a plain Error naming every problem when the model is no longer a shoe the tab can take.
  */
 export function readShoe(features, prefix = SHOE_PREFIX, { hint = [] } = {}) {
@@ -133,8 +134,14 @@ export function readShoe(features, prefix = SHOE_PREFIX, { hint = [] } = {}) {
       else pad = { length: footprint.along, width: clean(2 * R * Math.asin(footprint.around / (2 * R))), thickness };
     }
   }
+  let weldLeg;
+  const weld = get('weld');
+  if (weld) {
+    if (weld.op !== 'weld-interface' || !(num(weld.params.size) > 0)) problems.push(`The weld (${prefix}-weld) is not a weld interface with a size more than 0.`);
+    else weldLeg = num(weld.params.size);
+  }
   if (problems.length) throw new Error(problems.join(' '));
-  return { outsideDiameter: 2 * R, wall: num(section.params.thickness), plates, height, pad };
+  return { outsideDiameter: 2 * R, wall: num(section.params.thickness), plates, height, pad, weldLeg };
 }
 
 const PLATE_KEYS = ['kind', 'x', 'y', 'length', 'thickness'];
@@ -150,6 +157,7 @@ export function mergeShoe(rawCase, read) {
   setIf(next.pipe, 'outsideDiameter', read.outsideDiameter);
   setIf(next.pipe, 'wall', read.wall);
   setIf(next.shoe, 'height', read.height);
+  if (read.weldLeg !== undefined) setIf(next.shoe, 'weldLeg', read.weldLeg);
   if (read.pad) {
     next.pad.on = true;
     setIf(next.pad, 'length', read.pad.length);
@@ -176,6 +184,7 @@ export function shoeChanges(rawBefore, rawAfter) {
   diff('Pipe outside diameter, mm', a.pipe.outsideDiameter, b.pipe.outsideDiameter);
   diff('Pipe wall, mm', a.pipe.wall, b.pipe.wall);
   diff('Shoe height, mm', a.shoe.height, b.shoe.height);
+  diff('Weld leg, mm', a.shoe.weldLeg, b.shoe.weldLeg);
   diff('Pad', a.pad.on ? 'on' : 'off', b.pad.on ? 'on' : 'off');
   if (b.pad.on) for (const [k, label] of [['length', 'Pad length, mm'], ['width', 'Pad width, mm'], ['thickness', 'Pad thickness, mm']]) diff(label, a.pad[k], b.pad[k]);
   const pa = shoePlates(a.shoe);

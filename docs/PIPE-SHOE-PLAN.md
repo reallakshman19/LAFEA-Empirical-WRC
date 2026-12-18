@@ -316,6 +316,21 @@ Each batch ends with something checked and usable. Batches 4 and 5 depend on the
     nothing stiffens it, matches the uniform beam to 1 %);
   - hot spots are read only on the straight run of each toe, clear of plate corners and of other plates' toes (both
     singular in a shell model), and across the toe (the IIW quantity), not along it.
+- **5c2 built** (HANDOVER §3.3zz6): the Pipe shoe tab's "Shell FE cross-check" (loaded when opened, solved in a Web
+  Worker, a coarse mesh then a finer one) and the weld in the modeller.
+  - Kellogg's directions checked on its pages: SL is the stress in the longitudinal direction (p. 1, its pressure part
+    PR/2T) and SC the circumferential one (p. 2, PR/T), so SL sits beside the FE's hot spot along the pipe and SC
+    beside the one around it.
+  - Like for like: the FE has Kellogg's walls (less mill tolerance and corrosion), Kellogg loses its pressure term,
+    signs are disregarded in both, the FE value is the larger surface with the pipe's beam stress taken away.
+  - The weld: one weld interface in the shoe's model, a fillet of the tab's weld leg joining the plates to the pipe
+    (the modeller's convention for any attachment); the weld leg now travels both ways with the shoe. The pad's own
+    edge weld is not a modeller feature (its weld op takes a trimmed attachment and a pipe).
+  - A third finding (within the owner's picks): a plate toe closer to the pad's edge than 1.0·T is not read, as IIW
+    needs both read points on the toe's own wall (on the 24" standard shoe the gussets' outer toes are 13 mm from the
+    pad's ends).
+  - SHOE-B5-AC2: the FE runs on the 10", 24" and 48" standard shoes; FE ÷ Kellogg is reported (HANDOVER §3.3zz6) and
+    held, unfitted. SHOE-B5-AC3: the tab's numbers are checked unchanged.
 
 ### Batch 6: the job screen and report (one or two PRs)
 

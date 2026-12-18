@@ -24,8 +24,8 @@ test('the shoe goes to the modeller and back: an edit there is the same shoe on 
   // The modeller: the tab's pipe with the shoe half way along, underneath; the address no longer asks to open it.
   await expect(page).toHaveURL(/\/modeller\.html$/);
   await expect(page.locator('#model-status')).toContainText("The Pipe shoe tab's shoe opened on its pipe");
-  await expect(page.locator('#feature-count')).toHaveText('21 / 21 features');
-  for (const id of ['pipe-section', 'pipe', 'shoe-plate-1', 'shoe-centred', 'shoe-placed', 'shoe-reinforcement', 'shoe-on-pad']) {
+  await expect(page.locator('#feature-count')).toHaveText('22 / 22 features');
+  for (const id of ['pipe-section', 'pipe', 'shoe-plate-1', 'shoe-centred', 'shoe-placed', 'shoe-weld', 'shoe-reinforcement', 'shoe-on-pad']) {
     await expect(page.locator(`[data-feature="${id}"]`)).toHaveCount(1);
   }
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state', 'ready', { timeout: 90000 });
