@@ -44,7 +44,7 @@ assert.ok(rel(blast.allowable, Math.min(2 * c.materials.Sc, KELLOGG_TOTAL_LIMIT_
 assert.ok(rel(r.cases.find((x) => x.kind === 'SUSTAINED').allowable, Math.min(2 * c.materials.Sh, KELLOGG_TOTAL_LIMIT_MPA)), 'Sustain: 2·Sh, at most the limit');
 assert.ok(rel(c.materials.shoeS, valueAt('A283 Gr.C', 300).MPa), 'the shoe at the design temperature');
 assert.ok(c.source, 'the case remembers where it came from');
-assert.match(c.source.label, /Local-stress table: NPS 10 CS, with pad, 19\.6 bar g, 300 °C/u);
+assert.match(c.source.label, /Local-stress table \(older\): NPS 10 CS, with pad, 19\.6 bar g, 300 °C/u);
 assert.ok(c.source.sources['pipe.wall'] && c.source.sources['materials.shoeS'], 'where each field came from');
 
 // 2. The weld table.

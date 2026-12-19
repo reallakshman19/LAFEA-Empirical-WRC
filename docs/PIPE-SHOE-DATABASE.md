@@ -80,11 +80,21 @@ with 0, as the workbook does, and named in a note: their pass is for pressure al
 
 | Id | In the workbook | In the app |
 |---|---|---|
-| D2 | Its two shoe tables disagree: for the 26 sizes in both, most dimensions differ, and the loads range from 0.07× to 11×. So it checks local stress and the weld on different shoes. Its "Standard / High" switch on the weld sheet feeds no formula. | Both tables are kept exactly, named after their sheets, and the lookup sets a shoe up from either. The owner settles which is current. |
+| D2 | Its two shoe tables disagree: for the 26 sizes in both, most dimensions differ, and the loads range from 0.07× to 11×. So it checks local stress and the weld on different shoes. Its "Standard / High" switch on the weld sheet feeds no formula. | Both tables are kept exactly, named after their sheets, and the lookup sets a shoe up from either. **Settled by the owner, 2026-12-19: the weld table is the standard**, for the pipe and the weld alike. It is the default; the other is named "(older)" and its shoes say so. Only the older one has the other classes and NPS 0.5 to 1. |
 | D3 | The SS hot allowable at 200 and 400 °C is 316L's, while its own row "A312 TP316/316L" holds 316's, which are higher (about 111 against 91 MPa at 400 °C). CRA's value matches no row. CS and SDSS equal their rows; DSS is 0.03 % off. | At the workbook's temperatures, the workbook's value. For SS and CRA at other temperatures there is no value, and the app asks you to type Sh: never less conservative than the workbook, and no invented data. Send the B31.3 316L row to fill SS everywhere. |
 | D4 | The weld check uses a fixed shoe temperature (CS 206 °C, SS 450 °C), not the design temperature. The fillet sits on the pipe, so on a hotter pipe this is unconservative. | The shoe is checked at the design temperature, or at a shoe temperature you set and justify, and the source says so. This shows what the workbook hid: A283 Gr.C, the CS shoe plate, has no tabulated allowable above 750 °F (399 °C), so at 400 °C you are asked for it. The private check proves the workbook's SH at its own fixed temperature. |
 | D5 | Sh uses the 400 °C value at every temperature except exactly 200 °C, which is unconservative above 400 °C. | Interpolates the grade's row at the design temperature, and refuses outside the table or at a blank. At 400 °C this equals the workbook for CS. |
 | D6 | The weld sheet interpolates allowables between whole hundreds of °F, skipping the 50 °F columns. | Interpolates between neighbouring columns. It is equal for CS (A283 Gr.C at 206 °C); the SS shoe (A387 at 450 °C) differs, and the private check proves the workbook's way gives its number. |
+
+**What the two tables look like when run (2026-12-19, 19.6 bar g, 200 °C, with a pad).** Not used by the app:
+
+- The older table's CS loads land almost on Kellogg's limit (0.9 to 1.12 of it at all but the two smallest sizes), and its sideways loads are always 0.3 of
+  the vertical one. They look like a table of allowable loads. The workbook does not say so.
+- In the weld table, NPS 24 keeps the shoe of NPS 20 and 22 but takes the loads of the large sizes (sideways 100 against 12 kN),
+  so it fails for CS (1.59) and SS (2.52), well above its neighbours. It may be a slip in the table: check it against the shoe
+  drawing.
+- The weld table's height column is 100 or 150 mm for CS NPS 1.5 to 6, but the weld sheet bends every shoe at 200 mm. The app fills in
+  200 mm, the safe side, and says so.
 
 ## 5. Proof
 

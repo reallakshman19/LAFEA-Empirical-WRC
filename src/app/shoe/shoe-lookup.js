@@ -8,13 +8,18 @@
  *    holds 316L's, CRA no row's) gets no Sh elsewhere: the reason says to type it (D3).
  *  - The weld check's shoe allowable is the support material at the design temperature: the fillet sits on the pipe,
  *    so the workbook's fixed shoe temperature (CS 206 °C, SS 450 °C) is unconservative on a hotter pipe (D4).
+ *  - The workbook has two tables of standard shoes that disagree (D2). The weld sheet's is the standard, for the pipe and
+ *    the weld alike (the owner, 2026-12-19). The other stays, marked older, for the classes and sizes only it has.
  * The owner's rule (2026-12-17): the workbook is not followed where it is technically wrong.
  * Pure: no DOM.
  */
 import { KSI_TO_MPA, SHOE_DB } from './shoe-db.js';
 import { KELLOGG_TOTAL_LIMIT_MPA } from './shoe-case.js';
 
-export const SHOE_TABLES = Object.freeze({ localStress: SHOE_DB.shoeTables.localStress.label, weld: SHOE_DB.shoeTables.weld.label });
+/** The table a standard shoe is taken from unless another is chosen (D2, settled by the owner 2026-12-19). */
+export const STANDARD_TABLE = 'weld';
+/** The tables' names wherever a shoe says which it came from, the standard first. */
+export const SHOE_TABLES = Object.freeze({ weld: SHOE_DB.shoeTables.weld.label, localStress: `${SHOE_DB.shoeTables.localStress.label} (older)` });
 export const WORKBOOK_CRITERIA_LABEL = 'Shoe workbook rules';
 const AGREE = 1e-3;
 
@@ -130,6 +135,14 @@ export function tableSizes(table, cls) {
 /** The classes a table offers. */
 export const tableClasses = (table) => Object.keys(table === 'weld' ? SHOE_DB.weldClassGrade : SHOE_DB.classGrade);
 
+/** What to say of a shoe from the older table: the standard differs, or does not have it. Null for the standard. */
+export function olderTableNote(table, cls, nps) {
+  if (table === STANDARD_TABLE) return null;
+  const name = SHOE_DB.shoeTables[STANDARD_TABLE].label;
+  if (tableClasses(STANDARD_TABLE).includes(cls) && tableSizes(STANDARD_TABLE, cls).includes(Number(nps))) return `This shoe is from the older table. The standard for NPS ${nps} ${cls} is in the ${name}, and it differs (D2).`;
+  return `This shoe is from the older table: the standard, the ${name}, has no NPS ${nps} ${cls} (D2).`;
+}
+
 /** The arrangement (local stress) or shoe section (weld) the workbook picks for an NPS. */
 export function ruleType(rules, nps) {
   for (const r of rules) {
@@ -158,7 +171,7 @@ export const workbookCriteria = () => ({
  * from (a path such as "pipe.wall" → words). The weld table's shoe is the weld sheet's own section
  * (`weldSection`: type and d, b1, b2), which the caller turns into plates.
  */
-export function standardShoe({ table = 'localStress', cls, nps, pad = true, pressure, tempC, shoeTempC = '' } = {}) {
+export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pressure, tempC, shoeTempC = '' } = {}) {
   const problems = []; const notes = []; const sources = {};
   const db = SHOE_DB;
   const t = db.shoeTables[table];
@@ -221,11 +234,15 @@ export function standardShoe({ table = 'localStress', cls, nps, pad = true, pres
     weldSection = { type, d: col('W'), b1: col('WT'), b2: col('H') };
     shoe = { type: type === 'A' ? 'A' : 'E', webLength: col('W'), gussetLength: col('H'), plateThickness: col('WT'), height: db.rules.weldLeverArm, weldLeg: db.rules.weldLeg };
     sources.shoe = `${t.label}, NPS ${n}: weld sheet section ${type}, lever arm ${db.rules.weldLeverArm} mm`;
+    // The weld sheet bends every shoe at one lever arm, whatever height its own table gives.
+    if (col('L') !== db.rules.weldLeverArm) notes.push(`The table gives this shoe a height of ${col('L')} mm; ${db.rules.weldLeverArm} mm is filled in, the weld sheet's lever arm for every size, which is ${col('L') < db.rules.weldLeverArm ? 'on the safe side' : 'NOT on the safe side'}. Put in the real height if you know it.`);
   } else {
     const type = ruleType(db.rules.localArrangement, n);
     shoe = { type, webLength: col('W'), gussetLength: col('H'), plateThickness: col('WT'), height: col('L'), weldLeg: db.rules.weldLeg };
     sources.shoe = `${t.label}, NPS ${n}: arrangement ${type} by the NPS rule`;
   }
+  const older = olderTableNote(table, cls, n);
+  if (older) notes.push(older);
   sources['criteria.cap'] = 'Kellogg 3810 Table B note 1: no allowable above 30,000 psi (K2; the workbook has no limit)';
   const fields = { pipe, pad: padFields, pressure: Number(pressure), materials, shoe, criteria: workbookCriteria(), cases };
   return {
