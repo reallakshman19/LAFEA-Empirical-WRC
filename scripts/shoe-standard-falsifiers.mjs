@@ -29,7 +29,13 @@ export const FALSIFIERS = [
   { name: 'the case count not watched', covers: ['SHOE-STD-AC3'],
     mutations: [{ file: CASE, find: '  out.cases = (c.cases ?? []).length;\n', replace: '' }] },
   { name: 'allowables only ignore the shoe temperature', covers: ['SHOE-STD-AC1'],
-    mutations: [{ file: STD, find: 'const s = valueAt(shoeGrade, ownShoe ? Number(shoeTempC) : T);', replace: 'const s = valueAt(shoeGrade, T);' }] },
+    mutations: [{ file: STD, find: 'const s = allowableAt(shoeGrade, ownShoe ? Number(shoeTempC) : T, stainless);', replace: 'const s = allowableAt(shoeGrade, T, stainless);' }] },
+  { name: 'allowables only ignore the stainless choice for Sc', covers: ['SHOE-STD-AC1'],
+    mutations: [{ file: STD, find: 'const sc = coldAllowable(grade, stainless);', replace: 'const sc = coldAllowable(grade);' }] },
+  { name: 'the stainless choice not in the source line', covers: ['SHOE-STD-AC1'],
+    mutations: [{ file: STD, find: "${choice.stainless ? `, ${choice.stainless} values` : ''}", replace: '' }] },
+  { name: 'an old stainless note left behind', covers: ['SHOE-STD-AC1'],
+    mutations: [{ file: STD, find: '|^Stainless: /u', replace: '/u' }] },
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

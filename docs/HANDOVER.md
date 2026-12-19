@@ -1752,6 +1752,17 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz15 Pipe shoes: stainless is 316L or 316, by choice (D3 settled)
+
+- The owner, 2026-12-19: configurable, 316L by default. "Stainless values" in the "From the database" form shows when the pipe
+  or the shoe is 316/316L; the choice is kept with the case and named in its source line.
+- One set for Sc, Sh and the plate (`STAINLESS`, `stainlessAt`, `allowableAt` in `shoe-lookup.js`). The workbook mixed 316L's Sh with
+  316's Sc, which is too high for a 316L pipe in every limit that uses Sc.
+- 316L: only the values at 200 and 400 °C are on file. Elsewhere the next hotter one is used, the safe side; above 400 °C it is
+  typed. 316: its row, up to 800 °F. Detail in `docs/PIPE-SHOE-DATABASE.md`, D3.
+- `WORKBOOK_STAINLESS` reproduces the mixture for the two private checks against the workbook. It is never offered.
+- Saved cases keep their numbers. Wanted: B31.3 Table A-1's TP316L row. Open: D4, D5.
+
 ### 3.3zz14 Pipe shoes: the weld table is the standard (D2 settled)
 
 - The owner, 2026-12-19: of the workbook's two shoe tables, the weld sheet's is the standard. `STANDARD_TABLE` in
