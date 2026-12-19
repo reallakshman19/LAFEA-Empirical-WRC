@@ -13,6 +13,7 @@
  * Pure: no DOM.
  */
 import { pressureAt } from './wrc-pressure.js';
+import { highestIntensity } from './wrc-maximum-curves.js';
 
 export const WRC_LOAD_DIRECTIONS = Object.freeze({
   AS_ENTERED: 'As entered (default)',
@@ -56,14 +57,25 @@ function pointStates(r) {
         if (name.endsWith('mem')) load[`${family}Mem`] += values[i];
       }
     }
-    return { byLoad, surface };
+    return { byLoad, surface, raised: raisedStates(r.maximum, i) };
   });
 }
 
 /**
+ * With a sphere's maximum curves (wrc-maximum-curves.js), what each raised value adds at point `i`, per load: like a
+ * component it is proportional to its load, sign included. Whether it is used is decided for each combination.
+ */
+function raisedStates(maximum, i) {
+  if (!maximum) return null;
+  return [['circ', 'tangential'], ['long', 'radial']].flatMap(([family, name]) => Object.entries(maximum.deltas[name])
+    .map(([component, values]) => ({ family, load: loadOf(component), membrane: component.endsWith('mem'), value: values[i] })));
+}
+
+/**
  * The sign combination that governs a calculated result `r` (one location, loads as entered). Returns
- * { signs, reversed, criterion, stressIntensity, highest }: `signs` is +1 (as entered) or −1 (reversed) per load,
- * `reversed` the loads turned round, `stressIntensity` the governing combination's, `highest` the highest of any.
+ * { signs, reversed, criterion, score, stressIntensity, highest }: `signs` is +1 (as entered) or −1 (reversed) per load,
+ * `reversed` the loads turned round, `score` the governing combination's value of the criterion, `stressIntensity` its
+ * stress intensity, `highest` the highest stress intensity of any.
  * The criterion is the highest ratio of the code-check items that depend on the loads (RATIO), or the highest stress
  * intensity with no allowable (INTENSITY). A tie goes to the higher stress intensity, then the fewest loads reversed.
  */
@@ -81,7 +93,7 @@ export function worstDirections(r) {
   for (const reversed of combinations) {
     let total = 0;
     let membrane = 0;
-    for (const { byLoad, surface } of points) {
+    for (const { byLoad, surface, raised } of points) {
       const s = { circ: 0, long: 0, circMem: 0, longMem: 0, shear: 0 };
       for (const k of active) {
         const sign = reversed.includes(k) ? -1 : 1;
@@ -89,6 +101,11 @@ export function worstDirections(r) {
       }
       total = Math.max(total, tresca(s.circ + surface.circumferential, s.long + surface.longitudinal, s.shear));
       membrane = Math.max(membrane, tresca(s.circMem + membranePressure.circumferential, s.longMem + membranePressure.longitudinal, s.shear));
+      if (raised) {
+        const add = (family, membraneOnly) => raised.filter((d) => d.family === family && (d.membrane || !membraneOnly)).map((d) => (reversed.includes(d.load) ? -d.value : d.value));
+        total = Math.max(total, highestIntensity(s.circ + surface.circumferential, add('circ', false), s.long + surface.longitudinal, add('long', false), s.shear).value);
+        membrane = Math.max(membrane, highestIntensity(s.circMem + membranePressure.circumferential, add('circ', true), s.longMem + membranePressure.longitudinal, add('long', true), s.shear).value);
+      }
     }
     const score = items.length ? Math.max(...items.map((i) => (i.id === 'PL' ? membrane : total) / i.limit)) : total;
     highest = Math.max(highest, total);
@@ -101,6 +118,7 @@ export function worstDirections(r) {
     signs: Object.fromEntries(LOAD_KEYS.map((k) => [k, best.reversed.includes(k) ? -1 : 1])),
     reversed: best.reversed,
     criterion: items.length ? 'RATIO' : 'INTENSITY',
+    score: best.score,
     stressIntensity: best.stressIntensity,
     highest,
   };

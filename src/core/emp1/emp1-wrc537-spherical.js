@@ -161,6 +161,59 @@ export function readEmp1Wrc537SphOrdinates(selection, U, loads) {
 }
 
 /**
+ * Where a dashed "maximum" curve starts, when that is not its printed start. Four are drawn from U ≈ 0.055 only (the
+ * others from 0.05). Below that the printed fits of SP-1 My(max) and SM-7 Mx(max) are unusable: their denominators pass
+ * through zero at U = 0.0519 and 0.0502.
+ */
+export const EMP1_WRC537_SPH_MAX_START = deepFreeze({ 'SP-1 My': 0.055, 'SP-2 My': 0.055, 'SP-4 Mx': 0.056, 'SM-7 Mx': 0.055 });
+
+/** The U range of a figure's dashed "maximum" curve for a component, [low, high], or null when it has none. */
+export function emp1Wrc537SphMaximumRange(figure, component) {
+  const curve = EMP1_WRC537_SPH_FIGURES[figure]?.curves[`${component}(max)`];
+  return curve ? [EMP1_WRC537_SPH_MAX_START[`${figure} ${component}`] ?? curve.U[0], curve.U[1]] : null;
+}
+
+/**
+ * WRC 537 §3.5.2: some stresses peak slightly away from the attachment; the charts show that as a dashed curve, and the
+ * designer may use the maximum for a conservative result. From a read of the regular curves (`read`, from
+ * readEmp1Wrc537SphOrdinates or a held read) and the same selection and U: each chart's value becomes that of its
+ * maximum curve where one is drawn at U and is higher, with the chart's own weight. Returns
+ *  - ordinates: as read.ordinates, each raised or equal, never lower;
+ *  - raised: [{ load, component, regular, value, figures }] for the values that rise;
+ *  - outside: [{ load, component, figure, range, above }], the maximum curves not drawn at U (the regular value is
+ *    kept). `above` is how far the maximum curve stands above the regular one at its end nearest U: about 0 where the two
+ *    meet (the peak has moved to the attachment), more where the drawing stops short of that. Null when the regular curve
+ *    is not drawn there.
+ */
+export function raiseEmp1Wrc537SphOrdinates(read, U) {
+  const ordinates = { P: { ...read.ordinates.P }, M: { ...read.ordinates.M } };
+  const raised = [];
+  const outside = [];
+  for (const { load, component, value: regular, parts } of read.provenance) {
+    let value = 0;
+    const figures = [];
+    for (const part of parts) {
+      const range = emp1Wrc537SphMaximumRange(part.figure, component);
+      let y = part.value;
+      if (range && U >= range[0] - 1e-12 && U <= range[1] + 1e-12) {
+        const maximum = emp1Wrc537SphCurveValue(part.figure, `${component}(max)`, U);
+        if (maximum > y) { y = maximum; figures.push(part.figure); }
+      } else if (range) {
+        const end = U < range[0] ? range[0] : range[1];
+        const [low, high] = emp1Wrc537SphCurveRange(part.figure, component);
+        const above = end >= low && end <= high ? emp1Wrc537SphCurveValue(part.figure, `${component}(max)`, end) / emp1Wrc537SphCurveValue(part.figure, component, end) - 1 : null;
+        outside.push({ load, component, figure: part.figure, range, above });
+      }
+      value += part.weight * y;
+    }
+    if (!figures.length) continue;
+    ordinates[load][component] = value;
+    raised.push({ load, component, regular, value, figures });
+  }
+  return deepFreeze({ ordinates, raised, outside });
+}
+
+/**
  * The eight-point stresses (WRC 537 Tables 2 and 3). Input:
  *   geometry { Rm, T, shape: 'ROUND' | 'SQUARE', r0 (round) or c1 (square) }
  *   loads    { P, V1, V2, M1, M2, MT } in N and N·mm

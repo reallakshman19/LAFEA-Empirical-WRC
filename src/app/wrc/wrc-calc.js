@@ -44,6 +44,7 @@ export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
 export { WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_CURVE_END_TEXT, curveEndMode } from './wrc-curve-end.js';
+export { WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 
 /**
  * A length (mm) or stress (MPa) in the case's display units, for reasons and warnings. `lengthIn(v, 1, input)`
@@ -157,6 +158,8 @@ export const DEFAULT_CASE = Object.freeze({
   curveEnd: 'REFUSE',
   // AS_ENTERED (each load's sign, the default) or WORST (every direction is tried; wrc-directions.js).
   loadDirections: 'AS_ENTERED',
+  // Spheres and heads: REGULAR (the default) or MAXIMUM, the dashed curves of §3.5.2 (wrc-maximum-curves.js).
+  maximumCurves: 'REGULAR',
   designPressure: 0,
   // Step E2: THIN (thin-shell membrane, the default) or LAME (thick wall, at each surface).
   pressureStressMethod: 'THIN',

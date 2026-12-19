@@ -83,6 +83,32 @@ test('load directions, any shell: as entered by default, the worst of every dire
   await expect(notes).toContainText('Vl reversed from the loads entered');
 });
 
+test('the maximum curves of §3.5.2 on a sphere: off by default, raised on choice, named in the notes and the report', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const group = calc.locator('[data-role="maximum-curves"]');
+  const choice = calc.locator('[data-k="maximumCurves"]');
+  const governing = calc.locator('.wrc__gov strong');
+  await calc.locator('[data-act="example"]').selectOption('TRUNNION_10IN');
+  await expect(group).toBeHidden(); // a cylinder has no such curves
+  await calc.locator('[data-act="example"]').selectOption('SPHERE_NOZZLE');
+  await expect(group).toBeVisible();
+  await expect(choice).toHaveValue('REGULAR');
+  await calc.locator('[data-k="attachmentOutsideDiameter"]').fill('120');
+  await expect(governing).toContainText('185.12');
+  await choice.selectOption('MAXIMUM');
+  await expect(governing).toContainText('188.09');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('Maximum curves (WRC 537 §3.5.2)');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('Raised here:');
+  const [download] = await Promise.all([page.waitForEvent('download'), calc.locator('[data-act="download"]').click()]);
+  const report = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  expect(report).toContain('data-role="report-maximum-curves"');
+  expect(report).toContain('data-role="report-raised"');
+  await page.reload();
+  await expect(choice).toHaveValue('MAXIMUM'); // kept with the case
+  await choice.selectOption('REGULAR');
+  await expect(governing).toContainText('185.12');
+});
+
 test('an ellipsoidal head: the radius worked out from the head (ASME VIII-2 4.3.7.1), used in one step, undone in one', async ({ page }) => {
   const calc = page.locator('[data-empirical-subview="WRC"]');
   const helper = calc.locator('[data-role="head-radius"]');
