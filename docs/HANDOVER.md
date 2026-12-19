@@ -1848,3 +1848,16 @@ downloads 1.9 MB before WRC appears.
 - **Approval:** ask before starting a new phase. Keep plain language in the docs and the UI.
 - **Copyright:** do not commit the WRC 537 bulletin or CAESAR training PDFs. They are git-ignored on
   purpose.
+
+### 3.3zz12 The pipe trunnion (2026-12-19)
+
+- `src/app/trunnion/`: `trunnion-kellogg.js` (Kellogg on a round weld line, reusing `shoe-kellogg.js`; the trunnion's
+  own stress), `trunnion-case.js` (the case, each input's source, WRC 537 via the calculator), `trunnion-fe.js` (pipe and
+  tube shells on the saddle weld line, rigid joints and cap, six unit cases, IIW hot spots, EPRI k),
+  `trunnion-compare.js`, `trunnion-panel.js` (lazy, `trunnion-lazy.js`; FE in `trunnion-worker.js`).
+- `shoe-fe.js`: `groupTransform` is exported for the trunnion model; nothing else changed there.
+- Checks: `wrc-pipe-trunnion-kellogg-check` (the CRF workbook: line loads and trunnion stress exact; its conventions W1–W4 written
+  out reproduce its 16 results), `wrc-pipe-trunnion-fe-check` (equilibrium; EPRI TR-110162 flexibility 16 of 18 within the
+  pre-set 15 %, E5 a recorded miss; beside the nozzle model at β 0.32; mesh study; about 1¾ min), `wrc-pipe-trunnion-compare-check`.
+  Browser: `e2e/trunnion-calculator.spec.js`. Record: docs/PIPE-TRUNNION.md.
+

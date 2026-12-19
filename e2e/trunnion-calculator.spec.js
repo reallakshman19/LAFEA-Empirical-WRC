@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+
+// The Pipe trunnion tab (src/app/trunnion/): loaded the first time it is shown; the CRF workbook's example
+// (d/D 0.74, past WRC 537's β 0.5) with each input's source; Kellogg at the weld and the pad's edge and the trunnion's
+// stress; WRC 537 refused with its reason; both limit lists; the shell FE on one coarse mesh beside Kellogg, following
+// new loads without a new run, and out of date after a new geometry.
+test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and the shell FE', async ({ page }) => {
+  test.setTimeout(240000);
+  const requests = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await expect(page.locator('[data-empirical-subview="WRC"] [data-act="example"]')).toBeVisible();
+  expect(requests.some((u) => /trunnion-panel/u.test(u)), 'the trunnion screen is not part of the first load').toBe(false);
+
+  await page.locator('#empirical-tab-TRUNNION').click();
+  const tab = page.locator('[data-empirical-subview="TRUNNION"]');
+  await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
+  await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: Example (CRF trunnion workbook)');
+  const kellogg = tab.locator('[data-role="kellogg-table"] tbody tr');
+  await expect(kellogg).toHaveCount(3);
+  await expect(kellogg.nth(0)).toContainText('107.9'); // fL at the weld, the workbook's
+  await expect(kellogg.nth(2)).toContainText('21.0'); // the trunnion's own stress, the workbook's
+  await expect(tab.locator('[data-role="wrc-refused"]')).toContainText('β');
+  await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(6);
+  await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(6);
+
+  // A typed value says so, and the verdict follows the input.
+  await tab.locator('[data-tk="pipe.outsideDiameter"]').fill('273.05');
+  await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: Typed');
+
+  // The shell FE, one coarse mesh.
+  await tab.locator('[data-act="reset"]').click();
+  await tab.getByLabel('Then a finer mesh, with each number\'s change').uncheck();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="trunnion-fe-table"] tbody tr')).toHaveCount(4);
+  await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
+  await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
+
+  // New loads re-use the run (the unit cases do not depend on them); a new geometry says the run is out of date.
+  const before = await tab.locator('[data-role="trunnion-fe-table"] tbody tr').first().innerText();
+  await tab.locator('[data-tk="loads.FA"]').fill('40000');
+  await expect(tab.locator('[data-role="trunnion-fe-table"] tbody tr').first()).not.toHaveText(before);
+  await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeHidden();
+  await tab.locator('[data-tk="trunnion.arm"]').fill('400');
+  await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
+});
