@@ -260,5 +260,23 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   assert.ok(existsSync('docs/PIPE-TRUNNION.md'), 'the record the status page names exists');
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-19: pipe trunnions/u.test(d)), 'the go-ahead recorded');
 }
+// Bare pipe on a bearing (2026-12-19): the tab's facts match their sources.
+{
+  const row = STATUS_TODAY.find((t) => t.area === 'Bare pipe on a bearing');
+  assert.equal(row?.state, 'USABLE');
+  const { BARE_PIPE_FE_LIMITS } = await import('../src/app/barepipe/barepipe-fe.js');
+  const { BARE_PIPE_HAND_LIMITS, ringConstant } = await import('../src/app/barepipe/barepipe-hand.js');
+  const { DEFAULT_BARE_PIPE_CASE, runBarePipeCase } = await import('../src/app/barepipe/barepipe-case.js');
+  const run = runBarePipeCase(DEFAULT_BARE_PIPE_CASE);
+  assert.match(row.text, new RegExp(`${ringConstant(0.3).toFixed(4)} at ν 0.3`, 'u'));
+  assert.ok(row.text.includes(`gives ${run.shell.governing.intensity.toFixed(1)} MPa against the workbook's ${run.hand.S.toFixed(1)}`), 'the example as the tab computes it');
+  const fe = readFileSync('scripts/wrc-bare-pipe-fe-check.mjs', 'utf8');
+  for (const [said, frozen] of [['−2.2 %', "frozen(out[2].b, -0.0218"], ['−8.7 %', "frozen(e, -0.0867"], ['−15.6 %', "frozen(bx, -0.156"]]) {
+    assert.ok(row.text.includes(said) && fe.includes(frozen), `the FE result ${said} as scripts/wrc-bare-pipe-fe-check.mjs freezes it`);
+  }
+  assert.ok(BARE_PIPE_FE_LIMITS.length > 0 && BARE_PIPE_HAND_LIMITS.length > 0, 'limits listed on the tab');
+  assert.ok(existsSync('docs/BARE-PIPE.md'), 'the record the status page names exists');
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-19: bare pipe on a bearing/u.test(d)), 'the go-ahead recorded');
+}
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);
