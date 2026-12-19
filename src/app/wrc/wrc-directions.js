@@ -76,14 +76,15 @@ function raisedStates(maximum, i) {
  * { signs, reversed, criterion, score, stressIntensity, highest }: `signs` is +1 (as entered) or −1 (reversed) per load,
  * `reversed` the loads turned round, `score` the governing combination's value of the criterion, `stressIntensity` its
  * stress intensity, `highest` the highest stress intensity of any.
- * The criterion is the highest ratio of the code-check items that depend on the loads (RATIO), or the highest stress
+ * The criterion is the highest ratio of the code-check items that depend on the directions (RATIO), or the highest stress
  * intensity with no allowable (INTENSITY). A tie goes to the higher stress intensity, then the fewest loads reversed.
  */
 export function worstDirections(r) {
   const points = pointStates(r);
   const active = LOAD_KEYS.filter((k) => r.loadsBase[k] !== 0);
-  // Pm comes from the pressure alone: it is the same in every direction and must not hide the items that differ.
-  const items = (r.codeCheck?.items ?? []).filter((i) => i.id !== 'PM');
+  // Pm comes from the pressure alone, and the highest shear around the attachment (wrc-shear-check.js) does not change
+  // when a load turns: both are the same in every direction and must not hide the items that differ.
+  const items = (r.codeCheck?.items ?? []).filter((i) => i.id !== 'PM' && i.id !== 'SHEAR');
   const membranePressure = r.pressureStress;
   const combinations = [...Array(2 ** active.length).keys()]
     .map((n) => active.filter((_, bit) => (n >> bit) & 1))

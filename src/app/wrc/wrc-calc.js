@@ -34,6 +34,7 @@ import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
+import { shearFactorProblem, shearNote, withShearItem } from './wrc-shear-check.js';
 
 export {
   ELLIPSOIDAL_K_RANGE, WRC_SHELL_TYPES, WRC_SPHERE_LOAD_NAMES, ellipsoidalHeadRadius, headRadiusFromInput, headRadiusNotes,
@@ -44,6 +45,7 @@ export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
 export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
 export { WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_CURVE_END_TEXT, curveEndMode } from './wrc-curve-end.js';
+export { DEFAULT_SHEAR_FACTOR, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, shearCheckOn, shearFactor } from './wrc-shear-check.js';
 export { WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 
 /**
@@ -173,6 +175,9 @@ export const DEFAULT_CASE = Object.freeze({
   bendingClass: 'Q',
   // Step E4: the factor on the sustained limits for load cases of type OCCASIONAL (shared by the shell).
   occasionalFactor: 1.2,
+  // OFF (the default) or ON: the shear alone against shearFactor·S (wrc-shear-check.js).
+  shearCheck: 'OFF',
+  shearFactor: 0.6,
 });
 
 /** Reference cases, each with independently known answers (see scripts/wrc-calculator-check.mjs). */
@@ -389,6 +394,8 @@ function calculateWrc537One(input) {
   if (!Number.isFinite(pressure)) reasons.push(reason('INPUT', 'Design pressure must be a number (use 0 if none).'));
   const kProblem = occasionalFactorProblem(input);
   if (kProblem) reasons.push(reason('INPUT', kProblem, 'Enter the occasional factor under Allowables (1.2 is the usual value).'));
+  const shearProblem = shearFactorProblem(input);
+  if (shearProblem) reasons.push(reason('INPUT', shearProblem, 'Enter the shear limit factor under Allowables (0.6 to 0.8 is usual).'));
 
   // Step E5: past the end of a curve, refuse (the default) or read the curve at its last plotted point.
   // `read` is the geometry the curves are read at: γ held within the rows; β is held where it is read.
@@ -490,7 +497,8 @@ function calculateWrc537One(input) {
           : 'This is common practice, not part of WRC 537. The extra pressure stress at the edge of the opening is not included: check it with the code nozzle rules or FE.'));
   }
   warnings.push(...scfWarnings(scf, { fmt, len: (mm, d) => lengthIn(mm, d, input), lengthUnit: units(input).length }));
-  const codeCheck = buildCodeCheck(rows, governing, { pressure, g, input });
+  const codeCheck = buildCodeCheck(rows, governing, { pressure, g, input, shear: evaluated.components.shear });
+  warnings.push(...shearNote(codeCheck, (mpa) => `${stressIn(mpa, 2, input)} ${units(input).stress}`));
   if (gammaClass.tier === WRC_TIER.INTERPOLATED) {
     warnings.push(`γ ${fmt(g.gamma, 2)} lies between tabulated rows γ = ${gammaClass.lower} and ${gammaClass.upper}. `
       + `Curve values were blended (${coordinate === 'LINEAR_GAMMA' ? 'linear in γ' : 'log γ'}).`);
@@ -777,7 +785,7 @@ function rectangularWarnings(rect, loads) {
  *  - PL+Pb   (total, all points)                      <= 1.5 S, when load bending is treated as primary
  * Returns null when no allowable S has been entered.
  */
-function buildCodeCheck(rows, governing, { pressure, g, input }) {
+function buildCodeCheck(rows, governing, { pressure, g, input, shear }) {
   const S = num(input.allowableS);
   if (!(S > 0)) return null;
   const SpsIn = num(input.allowableSps);
@@ -787,10 +795,10 @@ function buildCodeCheck(rows, governing, { pressure, g, input }) {
   // Step E4: the load type of this case picks the limits; with none they are the ones above.
   const loadType = loadTypeOf(input);
   const k = occasionalFactor(input);
-  const items = codeCheckItems({
+  const items = withShearItem(codeCheckItems({
     S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k,
     pm: Math.abs(pressure) * g.Rm / g.T, pmLabel: 'Pm, general primary membrane (pressure only)',
-  });
+  }), { input, shear, rectangular: g.rectangular, S, loadType, k });
   const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
   return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}) };
 }

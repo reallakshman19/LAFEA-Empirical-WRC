@@ -9,6 +9,7 @@ import {
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput } from './wrc-sphere-calc.js';
+import { shearCheckOn, shearFactor } from './wrc-shear-check.js';
 import { WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode, turnedLoads } from './wrc-directions.js';
 
@@ -175,6 +176,13 @@ function typedRows(batch, i) {
   return `
 <tr><td colspan="4">Load types: ${types.map((t) => `${esc(WRC_LOAD_TYPES[t])}, ${esc(WRC_LOAD_TYPE_TEXT[t])}`).join('; ')}.</td></tr>${types.includes('OCCASIONAL') ? `
 <tr><td>Occasional factor on the sustained limits</td><td>k</td><td class="n">${fmt(i.occasionalFactor === '' || i.occasionalFactor == null ? 1.2 : Number(i.occasionalFactor), 2)}</td><td>—</td></tr>` : ''}`;
+}
+
+/** The shear check's limit, when it is on (wrc-shear-check.js). */
+export function shearRow(i) {
+  if (!shearCheckOn(i) || !(Number(i.allowableS) > 0)) return '';
+  return `
+<tr data-role="report-shear-check"><td colspan="4">Shear stress checked on its own: the highest around the attachment against ${esc(String(shearFactor(i)))} S (times k for an occasional case; not for an operating case). Common practice, not a WRC 537 rule.</td></tr>`;
 }
 
 function checkTable(locations, padded) {
@@ -370,7 +378,7 @@ ${loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-loa
 ` : ''}${sphere && maximumCurvesMode(i) === 'MAXIMUM' ? `<tr><td colspan="4" data-role="report-maximum-curves">${esc(WRC_MAXIMUM_CURVES_TEXT)}</td></tr>
 ` : ''}${curveEndMode(i) === 'HOLD' ? `<tr><td colspan="4" data-role="report-curve-end">Past the end of a curve: held at the last plotted point (judgement). A value past a curve's plotted range is read at its last plotted point; each such read is listed with the curves and in the notes (step E5).</td></tr>
 ` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
-<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}` : ''}
+<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}${shearRow(i)}` : ''}
 </table>
 ${sphere ? '' : `<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>`}
 
