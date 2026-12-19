@@ -23,6 +23,7 @@ import './app.css';
 import '../lafea-app/app.css';
 import { mountWrcCalculator } from './wrc/wrc-panel.js';
 import { mountShoeLazy } from './shoe/shoe-lazy.js';
+import { mountTrunnionLazy } from './trunnion/trunnion-lazy.js';
 import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
@@ -342,6 +343,9 @@ export function mountEmpiricalView(host) {
   // Decision 25: the pipe-shoe calculator (Kellogg local stress, weld, WRC 537 as a second opinion).
   const shoeHost = doc.createElement('div');
   shoeHost.dataset.empiricalSubview = 'SHOE';
+  // The pipe trunnion: Kellogg and WRC 537 hand checks, and a shell FE that also covers trunnions past WRC 537's β 0.5.
+  const trunnionHost = doc.createElement('div');
+  trunnionHost.dataset.empiricalSubview = 'TRUNNION';
   // The workflow panel: the "Technical details" switch, then the EMP.1 workbench (mounted on first use).
   const workflowPanel = doc.createElement('div');
   workflowPanel.dataset.empiricalSubview = 'WORKFLOW';
@@ -350,15 +354,17 @@ export function mountEmpiricalView(host) {
   techBar.append(createTechSwitch(doc));
   const workflowHost = doc.createElement('div');
   workflowPanel.append(techBar, workflowHost);
-  host.replaceChildren(tabs, calcHost, shoeHost, workflowPanel);
+  host.replaceChildren(tabs, calcHost, shoeHost, trunnionHost, workflowPanel);
 
   const calculator = mountWrcCalculator(calcHost);
   // The pipe shoe's screen loads the first time its tab is shown (shoe-lazy.js), so it is not in the first load.
   const shoe = mountShoeLazy(shoeHost);
+  const trunnion = mountTrunnionLazy(trunnionHost);
   let workflow = null;
   const subviews = [
     { id: 'WRC', label: 'WRC 537 calculator', panel: calcHost },
     { id: 'SHOE', label: 'Pipe shoe', panel: shoeHost },
+    { id: 'TRUNNION', label: 'Pipe trunnion', panel: trunnionHost },
     { id: 'WORKFLOW', label: 'Full EMP.1 workflow (advanced)', panel: workflowPanel },
   ];
   const buttons = subviews.map((sub) => {
@@ -384,6 +390,7 @@ export function mountEmpiricalView(host) {
     subviews.forEach((sub) => { sub.panel.hidden = sub !== target; });
     markSelectedTab(buttons, buttons[subviews.indexOf(target)]);
     if (target.id === 'SHOE') shoe.load().catch(() => { /* the tab shows the error and a retry */ });
+    if (target.id === 'TRUNNION') trunnion.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'WORKFLOW') {
       workflow ??= deferLafeaMount(workflowHost,
         ({ LafeaStandaloneController }) => new LafeaStandaloneController(workflowHost, { ...options }).init());
@@ -401,6 +408,7 @@ export function mountEmpiricalView(host) {
     show,
     calculator,
     shoe,
+    trunnion,
     /** The EMP.1 workbench controller, or null until the advanced sub-tab has loaded and mounted. */
     getWorkflowController: () => workflow?.getInstance() ?? null,
     /** Resolves with the EMP.1 workbench controller (opens nothing by itself). */
@@ -410,6 +418,7 @@ export function mountEmpiricalView(host) {
       workflow?.destroy();
       calculator.destroy();
       shoe.destroy();
+      trunnion.destroy();
       host.replaceChildren();
     },
   });

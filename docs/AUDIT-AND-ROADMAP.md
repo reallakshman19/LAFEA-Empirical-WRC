@@ -80,6 +80,11 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-19: pipe trunnion.** A Pipe trunnion sub-tab: Kellogg at the trunnion and the pad's edge, the trunnion's own
+stress, WRC 537 where it applies, and a shell FE of the pipe and trunnion tube on their saddle weld line that also covers
+trunnions past β 0.5. Checks: `trunnion-kellogg-check` 8/8, `trunnion-fe-check` 4/4 (EPRI TR-110162 flexibility 16 of
+18 within the pre-set 15 %; E5 at d/D 0.34 misses by 32 to 37 %), `trunnion-compare-check` 2/2. docs/PIPE-TRUNNION.md.
+
 **2026-11-25: WRC cleared first.** The new WRC 537 calculator
 (`src/app/wrc/`) is now the default Empirical sub-tab. It closes these findings:
 

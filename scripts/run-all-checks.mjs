@@ -49,6 +49,9 @@ const SCRIPT_TIMEOUT = {
   // run the quick part (about 20 s) once each.
   'shoe-fe-compare-check.mjs': 900000,
   'shoe-fe-compare-falsifiers.mjs': 1200000,
+  // The pipe trunnion's shell FE: six EPRI benchmark trunnions, the nozzle-model comparison and a three-level mesh
+  // study, about 1¾ minutes alone.
+  'trunnion-fe-check.mjs': 900000,
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
   // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
   // busy full gate (both timed out there while passing alone).
