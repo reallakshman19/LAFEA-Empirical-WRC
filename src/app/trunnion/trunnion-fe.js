@@ -35,6 +35,11 @@
  *  - the cap's rotation, for the local flexibility (EPRI TR-110162's k);
  *  - force and moment equilibrium, and strain energy against the work done.
  * Limits: TRUNNION_FE_LIMITS. Pure; no DOM. Units: mm, N, MPa.
+ *
+ * Options for the branch connection (src/app/branch/branch-fe.js), each off by default so the trunnion tab is unchanged:
+ * `open` (a hollow tube over a hole: nothing inside the weld line), `runEnds: 'one'` (only the end at x = 0 clamped,
+ * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm). Every
+ * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side.
  */
 import { BASE_LIMITATIONS, CANONICAL_UNITS, DOFS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../../core/local-shell/index.js';
 import { buildShellElementEvidence } from '../../core/local-shell/element.js';
@@ -84,10 +89,12 @@ export function trunnionFeGeometry(input) {
   const pad = input.pad && num(input.pad.width) > 0 && num(input.pad.thickness) > 0 ? { width: num(input.pad.width), thickness: num(input.pad.thickness) } : null;
   const Rm = (OD - T) / 2;
   const ro = d / 2;
-  const solid = !(tw0 > 0);
+  // An open branch (src/app/branch): a hollow tube on a hole in the pipe; nothing inside the weld line.
+  const open = input.open === true;
+  const solid = !open && !(tw0 > 0);
   const rt = solid ? ro : ro - tw0 / 2;
   const tw = solid ? ro / 2 : tw0;
-  return { OD, Ro: OD / 2, T, Rm, d, ro, rt, tw, solid, H, pad, Tpad: pad ? T + pad.thickness : T };
+  return { OD, Ro: OD / 2, T, Rm, d, ro, rt, tw, solid, open, H, pad, Tpad: pad ? T + pad.thickness : T, runEnds: input.runEnds === 'one' ? 'one' : 'both' };
 }
 
 /** Problems that stop the model, as sentences. */
@@ -96,6 +103,7 @@ export function trunnionFeProblems(input) {
   const out = [];
   if (!(g.OD > 0) || !(g.T > 0) || g.T >= g.OD / 2) out.push('The pipe needs an outside diameter and a corroded wall more than 0, the wall less than half the diameter.');
   if (!(g.d > 0)) out.push('Enter the trunnion outside diameter.');
+  if (g.open && !(num(input.trunnionWall) > 0)) out.push('An open branch needs its wall thickness.');
   if (!g.solid && !(g.tw < g.ro)) out.push('The trunnion wall must be less than half its diameter.');
   if (!(g.H > 0)) out.push('The trunnion length from the pipe surface to the load must be more than 0 for the FE model.');
   if (out.length) return out;
@@ -134,6 +142,9 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   const xc = L / 2;
 
   // Grid lines (s periodic over the full circumference, x over the length), as the nozzle model.
+  // Optional caps on the element length (mm): along the pipe away from the patch, and along the tube. The defaults are
+  // the trunnion tab's (0.5·Rm, and the tube in lv.tubeLevels steps); the branch model passes finer ones (see branch-fe.js).
+  const runStep = Number.isFinite(input.runStep) && input.runStep > 0 ? Math.min(input.runStep, 0.5 * Rm) : 0.5 * Rm;
   const patchLine = (center) => Array.from({ length: n + 1 }, (_, k) => center - a + (2 * a * k) / n);
   const h0 = (2 * a) / n;
   const grow = (start, end) => {
@@ -144,7 +155,7 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
     while (Math.abs(end - pos) > step * 1.5) {
       pos += dir * step;
       out.push(pos);
-      step = Math.min(step * lv.growth, 0.5 * Rm);
+      step = Math.min(step * lv.growth, runStep);
     }
     return out;
   };
@@ -201,13 +212,14 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
     }));
   }
   // Plug rings inside the weld line: the trunnion's cross-section circle at fractions of rt, projected on the pipe.
-  const plugRings = Math.max(3, Math.round(lv.n / 4));
+  // An open branch has none: the pipe has a hole there.
+  const plugRings = g.open ? 0 : Math.max(3, Math.round(lv.n / 4));
   const plugIds = [ringIds[0]];
   for (let k = 1; k <= plugRings; k += 1) {
     const f = 1 - k / (plugRings + 1);
     plugIds.push(phis.map((phi, q) => { const [s, x] = saddlePoint(Rm, f * rt, phi); return pipeNode(`I:${k}:${q}`, s, xc + x); }));
   }
-  const centre = pipeNode('CENTRE', 0, xc);
+  const centre = g.open ? null : pipeNode('CENTRE', 0, xc);
 
   const elements = [];
   const tri = (elementId, ids, part, thickness) => {
@@ -238,13 +250,14 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
     for (let q = 0; q < m; q += 1) quad(`PQ:${k}:${q}`, [plugIds[k + 1][q], plugIds[k][q], plugIds[k][(q + 1) % m], plugIds[k + 1][(q + 1) % m]], 'pipe', plugThickness);
   }
   const innermost = plugIds.at(-1);
-  for (let q = 0; q < m; q += 1) tri(`PC:${q}`, [centre, innermost[q], innermost[(q + 1) % m]], 'pipe', plugThickness);
+  if (centre) for (let q = 0; q < m; q += 1) tri(`PC:${q}`, [centre, innermost[q], innermost[(q + 1) % m]], 'pipe', plugThickness);
 
   // The trunnion tube: columns at the same φ as the weld line, levels from its foot to the end (fine at the foot).
   const zTop = g.Ro + H;
   const foot = edge.map(([s]) => Rm * Math.cos(s / Rm));
   const longest = zTop - Math.min(...foot);
-  const levels = [0, ...gradedPoints(0, longest, fine, Math.max(fine, longest / lv.tubeLevels), lv.growth), longest].map((v) => v / longest);
+  const tubeStep = Number.isFinite(input.tubeStep) && input.tubeStep > 0 ? Math.min(input.tubeStep, longest / lv.tubeLevels) : longest / lv.tubeLevels;
+  const levels = [0, ...gradedPoints(0, longest, fine, Math.max(fine, tubeStep), lv.growth), longest].map((v) => v / longest);
   const tubeId = (q, j) => `T:${q}:${j}`;
   phis.forEach((phi, q) => {
     const director = [Math.sin(phi), Math.cos(phi), 0];
@@ -265,10 +278,15 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   for (const [p, q] of groups.slice(0, m)) {
     if (Math.hypot(...sub(nodes[p].position, nodes[q].position)) > 1e-6 * g.OD) throw new Error('The trunnion foot does not meet the pipe at a mesh node.');
   }
-  const fixed = nodes.filter((node) => node.nodeId.startsWith('G:') && (Math.abs(node.position[0]) < 1e-9 || Math.abs(node.position[0] - L) < 1e-9)).map((node) => node.nodeId);
+  // Both pipe ends clamped (default), or (runEnds 'one', the EPRI TR-110996 load cases 1–3) only the end at x = 0.
+  const fixed = nodes.filter((node) => node.nodeId.startsWith('G:') && (Math.abs(node.position[0]) < 1e-9 || (g.runEnds === 'both' && Math.abs(node.position[0] - L) < 1e-9))).map((node) => node.nodeId);
+  const capGroup = groups.length - 1;
+  // With one end clamped, the other (x = L) is free but its section stays round and plane (a rigid ring), as a run end
+  // that can carry the run-end loads of TR-110996's cases 4–6 must be.
+  if (g.runEnds === 'one') groups.push(nodes.flatMap((node, i) => (node.nodeId.startsWith('G:') && Math.abs(node.position[0] - L) < 1e-9 ? [i] : [])));
   return {
     input, level, nodes, elements, groups, fixed, index,
-    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, load: [xc, 0, zTop], capGroup: groups.length - 1, ringCount: ringIds.length },
+    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
 }
 
@@ -358,21 +376,47 @@ export function solveTrunnionFe(input, options = {}) {
       stress.set(e.elementId, value);
     }
     const beam = beamFromSections(g, stress);
+    const junction = junctionPeaks(evidence, dofIndex, u, name);
     cases[name] = {
       equilibrium: { force: add(applied.force, totals.force), moment: add(applied.moment, totals.moment), appliedForce: applied.force, appliedMoment: applied.moment },
       energy, work,
       cap: { translation: q.slice(capStart, capStart + 3), rotation: q.slice(capStart + 3, capStart + 6) },
       points: readPoints(g, stress, beam),
       beamSections: beam.sides,
+      junction,
     };
   }
   return {
     level: fe.level, solver: solve.evidence,
     mesh: { nodes: nodes.length, elements: elements.length, unknowns: transform.size, aroundTrunnion: g.m, pipeLength: g.L },
-    geometry: { Rm: g.Rm, T: g.T, Tpad: g.Tpad, rt: g.rt, ro: g.ro, tw: g.tw, solid: g.solid, H: g.H, L: g.L, a: g.a, toeWeld: g.toeWeld, toePad: g.toePad, beta: (0.875 * g.ro) / g.Rm, dOverD: g.d / g.OD },
+    geometry: { Rm: g.Rm, T: g.T, Tpad: g.Tpad, rt: g.rt, ro: g.ro, tw: g.tw, solid: g.solid, open: g.open, runEnds: g.runEnds, OD: g.OD, d: g.d, H: g.H, L: g.L, a: g.a, toeWeld: g.toeWeld, toePad: g.toePad, beta: (0.875 * g.ro) / g.Rm, dOverD: g.d / g.OD },
     units: { force: 'per 1 kN (FA, FL, FC)', moment: 'per 1 kN·m (ML, MC, MT)', stress: 'MPa' },
     cases, limits: [...TRUNNION_FE_LIMITS],
   };
+}
+
+/**
+ * The largest stress intensity (Tresca, at either surface, element average) in the elements that touch the weld line:
+ * the pipe's first ring and the tube's first level. Total stress, nothing taken away: what EPRI TR-110996 reads at the
+ * juncture for its stress indices C.
+ */
+function junctionPeaks(evidence, dofIndex, u, loadCaseId) {
+  const out = {};
+  for (const [part, prefix] of [['pipe', 'RQ:0:'], ['tube', 'TQ:']]) {
+    let best = { stressIntensity: 0, elementId: null, surface: null };
+    for (const e of evidence) {
+      if (!e.elementId.startsWith(prefix)) continue;
+      if (part === 'tube' && !/^TQ:\d+:0:/u.test(e.elementId)) continue;
+      const r = recoverElement(e, { dofIndex }, u, { loadCaseId });
+      for (const surface of ['TOP', 'BOTTOM']) {
+        const s = averageSurface(r, surface);
+        const si = tresca(s.sigmaX, s.sigmaY, s.tauXY);
+        if (si > best.stressIntensity) best = { stressIntensity: si, elementId: e.elementId, surface: surface === 'TOP' ? 'outside' : 'inside' };
+      }
+    }
+    out[part] = best;
+  }
+  return out;
 }
 
 function centroid(ids, positions) {
