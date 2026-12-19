@@ -1,0 +1,136 @@
+# Pipe trunnion (dummy leg): hand checks and shell FE
+
+Started 2026-12-19 on the owner's go-ahead ("ok next", the second candidate in the hand-check-and-FE survey). The
+Empirical view's **Pipe trunnion** sub-tab. Code in `src/app/trunnion/`; checks `scripts/wrc-pipe-trunnion-*-check.mjs`;
+browser test `e2e/trunnion-calculator.spec.js`.
+
+## Why here
+
+This repo already had the three pieces: the WRC 537 round-attachment calculator (trunnions included), the shell FE
+cross-check of a round attachment, and Kellogg's line-load equations checked page by page for the pipe shoe
+(docs/PIPE-SHOE-PLAN.md §9). The gaps were:
+
+- WRC 537 stops at β = 0.875·ro/Rm = 0.5, and so did the FE cross-check (its route is blocked when WRC 537 refuses a
+  round attachment). A 6 in trunnion on an 8 in pipe is past it.
+- The FE cross-check's attachment is a rigid plug whose edge is a circle on the unrolled shell. A trunnion meets the
+  pipe on a saddle: around the pipe its weld line reaches Rm·asin(r/Rm), 5 % beyond r at β 0.5 and 24 % at r = 0.9·Rm.
+- No Kellogg check for a round weld line.
+
+## The hand checks (`trunnion-kellogg.js`, `trunnion-case.js`)
+
+Kellogg, *Design Manual, Piping Mechanical*, Subject 3810, pages 1 to 7, the same equations as the shoe
+(`kelloggStresses`, including the shoe's choice K3 on combining fL and fC), on a round weld line of radius r taken as a
+ring of lines: fL = ML/(π r²), fC = MC/(π r²), fA = FA/(2π r). Checked at the trunnion's weld (bending wall = pipe +
+pad, pressure wall = pipe) and at the pad's edge (pipe alone). Pressure P·R/2T along and P·R/T around on the pipe wall.
+The pipe allowable is factor × Sh (1.5, the CRF workbook's value), held to Kellogg Table B's 30,000 psi (206.84 MPa)
+when that box is ticked (the default). The trunnion's own stress is √(ML² + MC²)/Z + |FA|/A against Sh, as the CRF
+workbook takes it. Torsion is not in the line-load method: it is shown and noted, not used.
+
+WRC 537 for the same trunnion: the calculator itself, the pipe wall less mill tolerance, every load direction tried
+(worst shown), with pressure. Refused past β 0.5 (and γ outside 5 to 300) with the calculator's reason.
+
+### Against the owner's CRF trunnion workbook
+
+"Pipe Trunnion Calculation, Rev A" (CRF-4-1, Extended calc2), its example: trunnion 168.275 × 10.97 on a
+228.7 × 35.2 pipe, 3 mm corrosion, 12.5 % mill tolerance, pad 88 × 13, P 58.4 MPa, Sh 137.93 MPa, FA = FC = FL = 10 kN
+at arms 300 and 240 mm. The tab's starting case is this example with one arm (300 mm; FL 8 kN gives its ML of
+2,400 N·m). Its formulas were read back from its cached results (the .xls holds no readable formulas here):
+
+- **Exact (1e-9):** the line loads at the trunnion and the pad's edge, the walls, and the trunnion's own stress
+  (21.03 MPa).
+- **The workbook's own conventions** reproduce all 16 of its results and its 3 verdicts (scripts/wrc-pipe-trunnion-kellogg-check.mjs 2b):
+  - **W1, pressure:** Lamé, the hoop stress at the inside surface; at the trunnion the outside radius is taken as the
+    pipe's plus half the pad. The app uses Kellogg's thin-wall P·R/T on the pipe wall: 240.2 MPa against the
+    workbook's 181.4 at the trunnion here (a thick wall, Rm/T 3.6), so the app is higher.
+  - **W2, the circumferential line load:** 1.5·(√(fL² + fC²) + fA); Kellogg's is √(fL² + (1.5·fC)²) + 1.5·fA, never
+    higher. The app follows Kellogg (13.8 against 12.4 MPa bending at the trunnion here).
+  - **W3, the pad's edge:** the workbook bends on pipe + pad there too; Kellogg p. 1 takes the pipe alone beyond the
+    pad. The app follows Kellogg: its bending at the pad's edge is 1.6 times the workbook's here.
+  - **W4:** the workbook adds pressure to the hoop row only; the app checks SL with P·R/2T as well.
+- With the app's (Kellogg's) rules the example fails at the trunnion (SC 252.6 against 206.84 MPa); the workbook
+  passes it there (195.2) and fails it at the pad's edge (218.7). The difference is W1, the thick-wall pressure term.
+
+## The shell FE (`trunnion-fe.js`)
+
+The pipe and the trunnion tube as thin shells (CST + DKT, the LAFEA.4 shell core; the shared solver unchanged):
+
+- the pipe clamped at both ends; a polar patch round the trunnion whose first ring is the true intersection of the two
+  mid-surfaces (s = Rm·asin(rt·cos φ/Rm), x = rt·sin φ), rings by offset along the shell (fine at the toes, the toes
+  exact), blended into the structured grid of the rest of the pipe;
+- the pad as one shell with the pipe out to its edge; a hollow trunnion on the pipe wall, a solid one as a stiff tube
+  with a near-rigid plug under it;
+- the tube's foot and the pipe's first ring joined by exact rigid links (the shoe model's `groupTransform`), the tube's
+  end a rigid cap where six unit cases go in (FA, FL, FC at the end; ML, MC, MT on the cap), one factorisation
+  (nested dissection, as the shoe);
+- read: the IIW hot spot (from 0.4·t and 1.0·t beyond the toe) at the four WRC axis points, outside and inside, at the
+  weld toe and the pad's edge, with the pipe's own beam stress (from the model's section forces away from the trunnion)
+  taken away; the cap's rotations for the flexibility.
+
+Limits (on the tab, numbered): thin shells, no weld bead, pad one with the pipe, solid trunnion as a stiff tube, the
+trunnion's mid radius at most 0.95 of the pipe's mean radius, no pressure.
+
+### Benchmark: EPRI TR-110162 flexibility
+
+EPRI TR-110162 (1998), *Stress Indices for Straight Pipe with Trunnion Attachments*, section 7: regression equations
+for the local flexibility factor k (eq. 6-4: k = (φ_FE − φ_beam)·E·It/(M·do)) from 22 shell FE models, D/T 19–49,
+d/D 0.34–0.85, d/t 9–49, standard deviation about 2 to 3 % against its own FE. Its models: a 10.00 in pipe, 19.5 in
+from the junction to each end. The table values are not reproduced here (copyright); the regression equations are.
+
+Six trunnions on that pipe (both ends clamped, arm 14 in, mesh level 1). **Criterion set before the run:** each k
+within 15 % of the regression.
+
+| Case | D/T | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI | k torsion FE / EPRI |
+|---|---|---|---|---|---|---|
+| E1 | 39 | 0.44 | 18 | 4.50 / 5.09 (−11.5 %) | 18.2 / 19.2 (−5.1 %) | 0.605 / 0.657 (−7.9 %) |
+| E2 | 26.4 | 0.66 | 22.7 | 2.33 / 2.58 (−9.8 %) | 8.60 / 8.79 (−2.1 %) | 0.606 / 0.641 (−5.4 %) |
+| E3 | 19 | 0.81 | 23.8 | 1.42 / 1.61 (−11.8 %) | 4.15 / 4.36 (−4.7 %) | 0.567 / 0.595 (−4.8 %) |
+| E4 | 39 | 0.77 | 15 | 5.49 / 6.03 (−8.9 %) | 23.3 / 24.1 (−3.1 %) | 1.251 / 1.289 (−3.0 %) |
+| E5 | 26.4 | 0.34 | 15.2 | 2.13 / 3.36 (**−36.6 %, miss**) | 6.27 / 9.17 (**−31.7 %, miss**) | 0.366 / 0.424 (−13.5 %) |
+| E6 | 39 | 0.64 | 14.3 | 5.93 / 6.18 (−4.0 %) | 26.3 / 25.6 (+2.8 %) | 1.063 / 1.095 (−2.9 %) |
+
+**16 of 18 within 15 %.** E5, the smallest trunnion at the regression's lower end, misses in-plane and out-of-plane;
+the finest mesh gives the same (−35.9 %, −31.1 %), so it is not the mesh. It is reported as a miss.
+All four trunnions past β 0.5 (E2, E3, E4, E6) pass. The model is a little stiffer than the regression throughout.
+
+**Looking into E5 (2026-12-19, after the criterion was applied; nothing refitted).** On the same pipe (D/T 26.4) the
+gap grows steadily as the trunnion gets smaller, and hardly depends on anything else:
+
+| Trunnion on the D/T 26.4 pipe | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI |
+|---|---|---|---|---|
+| 6.625 × 0.28 in (E2) | 0.66 | 22.7 | −10 % | −2 % |
+| 5.5 × 0.216 in | 0.55 | 24.5 | −14 % | −7 % |
+| 4.5 × 0.216 in | 0.44 | 19.8 | −22 % | −16 % |
+| 3.5 × 0.216 in (E5) | 0.34 | 15.2 | −37 % | −32 % |
+| 3.5 × 0.14 in | 0.35 | 24.0 | −38 % | −34 % |
+| 3.5 × 0.30 in | 0.33 | 10.7 | −38 % | −32 % |
+
+- Not the arm: 7, 14 and 21 in give −33, −37 and −44 % in-plane. A shorter arm narrows it, because k is the small
+  difference between the FE rotation and the trunnion's beam rotation (the FE rotation is only 1.5 times the beam's
+  for E5, against about 2 for E2), so a small error in either moves k a lot when the trunnion is small.
+- Not the pipe length: 60 in instead of 39 gives −35 %.
+- Not d/t: at d/D 0.34 the miss is the same for d/t 11, 15 and 24.
+- So it follows d/D. EPRI's in-plane regression gives d/D almost no weight (exponent 0.058); this model's k falls as
+  the trunnion gets smaller. Without EPRI's table rows (copyright, not read here) it can't be said which is right at
+  small d/D. At these sizes WRC 537 applies (β 0.3 to 0.4), and the FE's stresses there agree with the nozzle model.
+- What it means for use: the FE's flexibility is benchmarked for d/D 0.44 and above (within 15 % at D/T 39, within
+  22 % at D/T 26). The FE's stresses, which the tab uses, are what the nozzle-model comparison and the mesh study
+  check.
+
+### Beside the nozzle cross-check
+
+At β 0.32 (a solid 4 in trunnion on a 12 in pipe, the same pipe length), where the saddle hardly differs from the
+circle, against the existing rigid-plug model: the same signs at every point, 1.8 to 10.9 % apart (the two read their
+points differently: extrapolation to the edge against the IIW hot spot). Frozen in the check.
+
+### Mesh study
+
+On the tab's example (β 0.73 on the FE's wall): from level 1 to level 2 the flexibilities move under 3 % and the
+governing hot spots under 10 % (10,604 / 17,600 / 36,122 unknowns; about 4, 8 and 20 s in Node).
+
+## Not done yet
+
+- A published worked example of Kellogg's trunnion pages (3810 pp. 12–13): the owner's private copy has them; the
+  app uses pages 1 to 7 only, as the shoe does.
+- Several load cases and a load table (the shoe has them); a sketch; the project file and report.
+- E5's miss against EPRI: it follows d/D (above). EPRI's own table rows for d/D near 0.34, or another published
+  flexibility source for small trunnions, would settle which side is off.

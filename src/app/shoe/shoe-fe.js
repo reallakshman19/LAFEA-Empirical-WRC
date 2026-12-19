@@ -308,7 +308,7 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
 }
 
 /** The reduced system: each rigid group 6 unknowns (3 translations, 3 rotations), each free node 5, fixed none. */
-function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0, 0] })) {
+export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0, 0] })) {
   const fixed = new Set(fixedIds);
   const groupOf = new Map();
   groups.forEach((g, gi) => g.forEach((i) => groupOf.set(i, gi)));

@@ -456,6 +456,20 @@ Undo and Redo (Ctrl+Z, Ctrl+Y) step back one edit at a time.
 **Print report** and **Download report** give a calculation report with every number on the screen and its method
 label. Use Save as PDF in the print dialog for a PDF.
 
+## Pipe trunnion calculator
+
+Empirical tab → **Pipe trunnion** (loaded when first opened). One trunnion (dummy leg) on a pipe, one load case; each
+input shows where its value came from (the CRF trunnion workbook's example, or typed).
+
+- **Hand checks:** Kellogg's line-load method on the round weld line at the trunnion and at the pad's edge (the shoe's
+  Kellogg equations), the trunnion's own bending plus axial stress, and WRC 537 for the same trunnion where it applies
+  (refused with its reason past β 0.5). The limits of each are listed on the tab.
+- **Shell FE, on request:** the pipe and the trunnion tube as shells on their true saddle-shaped weld line, for any
+  trunnion up to 0.95 of the pipe's mean radius, so it covers trunnions WRC 537 refuses. Beside Kellogg (no pressure),
+  and beside WRC 537's eight points. A cross-check: no hand number changes.
+- **Benchmarks:** the CRF workbook's line loads and trunnion stress exactly; EPRI TR-110162's flexibility regression,
+  16 of 18 values within the 15 % set beforehand (one small trunnion misses). See [docs/PIPE-TRUNNION.md](docs/PIPE-TRUNNION.md).
+
 ## Run
 
 ```powershell

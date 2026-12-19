@@ -1,0 +1,529 @@
+/**
+ * Pipe trunnion (dummy leg), the FE cross-check: a shell model of the pipe and the trunnion tube welded to it, for any
+ * trunnion up to nearly the pipe's size. Beside the hand checks, never changing them (decision 7: FE and empirical
+ * apart). Solved with the LAFEA.4 shell core (CST + DKT triangles, 5 DOF per node); the shared solver is not changed.
+ *
+ * Why a model of its own: the nozzle cross-check (lafea/nozzle-shell.js) puts a rigid round plug on the shell, its
+ * edge a circle on the unrolled shell. That is fine up to WRC 537's β 0.5. A larger trunnion meets the pipe on a saddle:
+ * around the pipe its weld line reaches Rm·asin(r/Rm), not r (5 % more at β 0.5, 24 % at r = 0.9·Rm), and the tube
+ * itself is flexible. Here both are modelled.
+ *
+ * The model (x along the pipe, z the trunnion's axis, radial to the pipe at the top; y = x × z... around the pipe):
+ *  - the pipe: a cylindrical shell of mean radius Rm = (OD − T)/2, T the corroded wall, clamped at both ends;
+ *    on the unrolled shell (s = Rm·θ, x) a polar patch around the trunnion inside a square of half-size a, and a graded
+ *    structured grid over the rest of the full circumference and length (as the nozzle model);
+ *  - the patch's first ring is the true intersection of the trunnion's mid-surface (radius rt) with the pipe's:
+ *    s = Rm·asin(rt·cos φ / Rm), x = rt·sin φ. Rings grow from it by offsets (fine at the weld), then blend to the square;
+ *  - the pad (optional): the pipe shell made one shell of the pipe's and the pad's thickness, as Kellogg takes it, out
+ *    to the pad's edge, which is the trunnion's outside surface plus the pad width, measured along the shell;
+ *  - inside the weld line: the pipe wall (and pad) for a hollow trunnion; a near-rigid plug for a solid one;
+ *  - the trunnion: a cylindrical shell of mid radius rt and wall tw from the intersection up to its end, the load point,
+ *    `arm` above the pipe's outside surface; a solid trunnion is a tube of wall ro/2 (stiff; the plug carries it);
+ *  - joints: the tube's foot nodes and the pipe's first-ring nodes are the same points, joined by exact rigid links
+ *    (three translations and three rotations shared; no springs, no drilling stiffness). The tube's end ring is one
+ *    rigid cap, where the loads go in.
+ * Six unit cases share one factorisation: FA (along the trunnion, away from the pipe), FL (along the pipe), FC (around
+ * it), each 1 kN at the end; and ML (about the circumferential axis, bending along the pipe), MC (about the pipe axis)
+ * and MT (about the trunnion axis), each 1 kN·m on the cap.
+ *
+ * What it gives, per unit case:
+ *  - the hot-spot stress on the pipe at the four WRC axis points (A, B along the pipe, C, D around it), outside and
+ *    inside, at the trunnion weld toe and at the pad's edge: the IIW extrapolation from 0.4·t and 1.0·t beyond the toe
+ *    (t the shell's thickness there) of the element stresses along the axis; the toe at the trunnion's outside surface
+ *    (no weld leg modelled); each with the pipe's own beam stress taken away, the beam stress read from the FE's own
+ *    section forces far from the trunnion (as the shoe model does), so what is left is what Kellogg and WRC 537 compute;
+ *  - the cap's rotation, for the local flexibility (EPRI TR-110162's k);
+ *  - force and moment equilibrium, and strain energy against the work done.
+ * Limits: TRUNNION_FE_LIMITS. Pure; no DOM. Units: mm, N, MPa.
+ */
+import { BASE_LIMITATIONS, CANONICAL_UNITS, DOFS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../../core/local-shell/index.js';
+import { buildShellElementEvidence } from '../../core/local-shell/element.js';
+import { recoverElement } from '../../core/local-shell/recovery.js';
+import { generalizedTotals } from '../../core/local-shell/loads.js';
+import { expandOffset, reduceElement } from '../../core/local-shell/offset-coupling.js';
+import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js';
+import { qualificationProfile } from '../lafea/nozzle-shell.js';
+import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
+import { gradedPoints, groupTransform, tresca } from '../shoe/shoe-fe.js';
+
+export const TRUNNION_FE_E = 200000;
+export const TRUNNION_FE_NU = 0.3;
+/** Mesh levels for the mesh study: grid divisions per patch side (4n nodes round each ring), the finest ring step as
+ * a share of the thinnest wall, and the element growth. */
+export const TRUNNION_FE_LEVELS = Object.freeze([
+  Object.freeze({ n: 12, fine: 0.5, growth: 1.35, tubeLevels: 10 }),
+  Object.freeze({ n: 16, fine: 0.35, growth: 1.3, tubeLevels: 14 }),
+  Object.freeze({ n: 24, fine: 0.25, growth: 1.25, tubeLevels: 18 }),
+]);
+/** The largest trunnion the model takes: its mid radius at most this share of the pipe's mean radius. */
+export const TRUNNION_FE_MAX_RATIO = 0.95;
+export const TRUNNION_FE_LIMITS = Object.freeze([
+  'Linear elastic thin shells (CST + DKT triangles). No weld bead: the toe is placed at the trunnion\'s outside surface.',
+  'The pad is one shell with the pipe (their thicknesses added), as Kellogg takes it: no gap and no pad-edge weld of its own.',
+  'A solid trunnion is a stiff tube with a near-rigid plug in the pipe under it; a hollow one is its own tube on the pipe wall.',
+  'The pipe is clamped at both ends; its beam bending is read from the model\'s own section forces away from the trunnion and taken away.',
+  `The trunnion's mid radius must be at most ${TRUNNION_FE_MAX_RATIO} of the pipe's mean radius: an equal-size trunnion is not modelled.`,
+  'No pressure in the FE: compare with the hand checks\' stresses without their pressure term.',
+]);
+
+const UNIT_FORCE = 1000; // N
+const UNIT_MOMENT = 1e6; // N·mm
+const add = (a, b) => a.map((v, i) => v + b[i]);
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+
+/** The model's geometry from the inputs (mm): pipe OD, corroded wall T, trunnion OD and wall (0: solid), arm, pad. */
+export function trunnionFeGeometry(input) {
+  const OD = num(input.pipeOutsideDiameter);
+  const T = num(input.pipeWall);
+  const d = num(input.trunnionOutsideDiameter);
+  const tw0 = num(input.trunnionWall) || 0;
+  const H = num(input.arm);
+  const pad = input.pad && num(input.pad.width) > 0 && num(input.pad.thickness) > 0 ? { width: num(input.pad.width), thickness: num(input.pad.thickness) } : null;
+  const Rm = (OD - T) / 2;
+  const ro = d / 2;
+  const solid = !(tw0 > 0);
+  const rt = solid ? ro : ro - tw0 / 2;
+  const tw = solid ? ro / 2 : tw0;
+  return { OD, Ro: OD / 2, T, Rm, d, ro, rt, tw, solid, H, pad, Tpad: pad ? T + pad.thickness : T };
+}
+
+/** Problems that stop the model, as sentences. */
+export function trunnionFeProblems(input) {
+  const g = trunnionFeGeometry(input);
+  const out = [];
+  if (!(g.OD > 0) || !(g.T > 0) || g.T >= g.OD / 2) out.push('The pipe needs an outside diameter and a corroded wall more than 0, the wall less than half the diameter.');
+  if (!(g.d > 0)) out.push('Enter the trunnion outside diameter.');
+  if (!g.solid && !(g.tw < g.ro)) out.push('The trunnion wall must be less than half its diameter.');
+  if (!(g.H > 0)) out.push('The trunnion length from the pipe surface to the load must be more than 0 for the FE model.');
+  if (out.length) return out;
+  if (!(g.rt <= TRUNNION_FE_MAX_RATIO * g.Rm)) out.push(`The trunnion is too large for this model: its mid radius ${g.rt.toFixed(1)} mm is more than ${TRUNNION_FE_MAX_RATIO} of the pipe's mean radius ${g.Rm.toFixed(1)} mm.`);
+  return out;
+}
+
+/** Mid-surface intersection on the unrolled pipe, at angle φ round the trunnion: [s, x − xc]. */
+export function saddlePoint(Rm, r, phi) {
+  return [Rm * Math.asin((r * Math.cos(phi)) / Rm), r * Math.sin(phi)];
+}
+
+/** The mesh and everything the solve and the reading need. */
+export function buildTrunnionFe(input, { level = 1 } = {}) {
+  const problems = trunnionFeProblems(input);
+  if (problems.length) throw new Error(problems.join(' '));
+  const lv = TRUNNION_FE_LEVELS[level];
+  if (!lv) throw new Error(`Mesh level ${level} is not one of 0 to ${TRUNNION_FE_LEVELS.length - 1}.`);
+  const g = trunnionFeGeometry(input);
+  const { Rm, T, rt, ro, tw, solid, H, pad, Tpad } = g;
+  const tMin = Math.min(T, solid ? T : tw);
+  const fine = lv.fine * tMin;
+  const n = lv.n;
+  const m = 4 * n;
+  // The toe offsets from the mid-surface weld line (along the shell): the trunnion's outside surface, the pad's edge.
+  const toeWeld = ro - rt;
+  const toePad = pad ? toeWeld + pad.width : null;
+  // The zone of offset rings: past the last toe by 1.5 times its wall, so the IIW points (0.4·t, 1.0·t) lie inside it.
+  const zoneEnd = pad ? toePad + 1.5 * T : toeWeld + 1.5 * Tpad;
+  const sEdge = Rm * Math.asin(Math.min(1, rt / Rm));
+  const reach = Math.max(sEdge, rt) + zoneEnd;
+  const a = Math.min(0.85 * Math.PI * Rm, Math.max(2.5 * rt, 1.5 * reach));
+  if (!(a > 1.15 * reach)) throw new Error('The pad reaches too far round the pipe for this model: make it narrower.');
+  const Lmin = 2 * a + g.OD;
+  const L = Number.isFinite(input.pipeLength) && input.pipeLength >= Lmin ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
+  const xc = L / 2;
+
+  // Grid lines (s periodic over the full circumference, x over the length), as the nozzle model.
+  const patchLine = (center) => Array.from({ length: n + 1 }, (_, k) => center - a + (2 * a * k) / n);
+  const h0 = (2 * a) / n;
+  const grow = (start, end) => {
+    const out = [];
+    let step = h0 * lv.growth;
+    let pos = start;
+    const dir = Math.sign(end - start);
+    while (Math.abs(end - pos) > step * 1.5) {
+      pos += dir * step;
+      out.push(pos);
+      step = Math.min(step * lv.growth, 0.5 * Rm);
+    }
+    return out;
+  };
+  const sPatch = patchLine(0);
+  const sLines = [-Math.PI * Rm, ...grow(-a, -Math.PI * Rm).reverse(), ...sPatch, ...grow(a, Math.PI * Rm)];
+  const xPatch = patchLine(xc);
+  const xLines = [0, ...grow(xc - a, 0).reverse(), ...xPatch, ...grow(xc + a, L), L];
+
+  const nodes = [];
+  const index = new Map();
+  const put = (nodeId, position, director, b1, part) => {
+    index.set(nodeId, nodes.length);
+    nodes.push({ nodeId, position, director, rotationBasis1: b1, rotationBasis2: cross(director, b1), sourceReference: part });
+    return nodeId;
+  };
+  const pipeNode = (id, s, x) => {
+    const th = s / Rm;
+    return put(id, [x, Rm * Math.sin(th), Rm * Math.cos(th)], [0, Math.sin(th), Math.cos(th)], [1, 0, 0], 'pipe');
+  };
+  const ns = sLines.length;
+  const gridId = (i, j) => `G:${(i + ns) % ns}:${j}`;
+  const iPatch0 = sLines.indexOf(sPatch[0]);
+  const jPatch0 = xLines.indexOf(xPatch[0]);
+  const insidePatch = (i, j) => i > iPatch0 && i < iPatch0 + n && j > jPatch0 && j < jPatch0 + n;
+  for (let i = 0; i < ns; i += 1) for (let j = 0; j < xLines.length; j += 1) if (!insidePatch(i, j)) pipeNode(gridId(i, j), sLines[i], xLines[j]);
+
+  const square = [];
+  for (let k = 0; k < n; k += 1) square.push([iPatch0 + k, jPatch0]);
+  for (let k = 0; k < n; k += 1) square.push([iPatch0 + n, jPatch0 + k]);
+  for (let k = 0; k < n; k += 1) square.push([iPatch0 + n - k, jPatch0 + n]);
+  for (let k = 0; k < n; k += 1) square.push([iPatch0, jPatch0 + n - k]);
+  // φ of each column: the square node's angle in (s, x); the weld line point at that φ.
+  const phis = square.map(([i, j]) => Math.atan2(xLines[j] - xc, sLines[i]));
+  const edge = phis.map((phi) => saddlePoint(Rm, rt, phi));
+  const unit = edge.map(([s, x]) => { const l = Math.hypot(s, x); return [s / l, x / l]; });
+
+  // Offset rings: 0 at the weld line, fine at the toes, the toes exact, out to zoneEnd; then blended to the square.
+  const keyOffsets = [0, toeWeld, ...(pad ? [toePad] : []), zoneEnd].filter((v, k, arr) => arr.indexOf(v) === k).sort((p, q) => p - q);
+  const offsets = [];
+  for (let k = 0; k < keyOffsets.length - 1; k += 1) {
+    offsets.push(keyOffsets[k], ...gradedPoints(keyOffsets[k], keyOffsets[k + 1], fine, Math.max(fine, 0.5 * T), lv.growth));
+  }
+  offsets.push(zoneEnd);
+  const ringIds = offsets.map((d, k) => edge.map(([s, x], q) => pipeNode(`R:${k}:${q}`, s + d * unit[q][0], xc + x + d * unit[q][1])));
+  const blendRings = Math.max(4, Math.round(lv.n / 2));
+  const last = offsets.length - 1;
+  for (let k = 1; k <= blendRings; k += 1) {
+    if (k === blendRings) { ringIds.push(square.map(([i, j]) => gridId(i, j))); continue; }
+    const t = (k / blendRings) ** 1.4;
+    ringIds.push(square.map(([i, j], q) => {
+      const s0 = edge[q][0] + zoneEnd * unit[q][0];
+      const x0 = xc + edge[q][1] + zoneEnd * unit[q][1];
+      return pipeNode(`B:${k}:${q}`, s0 + t * (sLines[i] - s0), x0 + t * (xLines[j] - x0));
+    }));
+  }
+  // Plug rings inside the weld line: the trunnion's cross-section circle at fractions of rt, projected on the pipe.
+  const plugRings = Math.max(3, Math.round(lv.n / 4));
+  const plugIds = [ringIds[0]];
+  for (let k = 1; k <= plugRings; k += 1) {
+    const f = 1 - k / (plugRings + 1);
+    plugIds.push(phis.map((phi, q) => { const [s, x] = saddlePoint(Rm, f * rt, phi); return pipeNode(`I:${k}:${q}`, s, xc + x); }));
+  }
+  const centre = pipeNode('CENTRE', 0, xc);
+
+  const elements = [];
+  const tri = (elementId, ids, part, thickness) => {
+    const [p, q, r] = ids.map((id) => nodes[index.get(id)]);
+    const normal = cross(sub(q.position, p.position), sub(r.position, p.position));
+    const d = add(add(p.director, q.director), r.director);
+    elements.push({ elementId, nodeIds: dot(normal, d) > 0 ? ids : [ids[0], ids[2], ids[1]], materialId: 'steel', thickness, sourceReference: part });
+  };
+  const quad = (id, q4, part, thickness) => { tri(`${id}:a`, [q4[0], q4[1], q4[2]], part, thickness); tri(`${id}:b`, [q4[0], q4[2], q4[3]], part, thickness); };
+  for (let i = 0; i < ns; i += 1) {
+    for (let j = 0; j < xLines.length - 1; j += 1) {
+      if (i >= iPatch0 && i < iPatch0 + n && j >= jPatch0 && j < jPatch0 + n) continue;
+      quad(`Q:${i}:${j}`, [gridId(i, j), gridId(i + 1, j), gridId(i + 1, j + 1), gridId(i, j + 1)], 'pipe', T);
+    }
+  }
+  // Ring quads: between ring k and k+1. Thickness: with the pad (pipe + pad) up to the pad's edge, the pipe beyond.
+  const ringOffset = (k) => (k <= last ? offsets[k] : Infinity);
+  for (let k = 0; k < ringIds.length - 1; k += 1) {
+    const mid = (ringOffset(k) + ringOffset(k + 1)) / 2;
+    const th = pad && mid < toePad ? Tpad : T;
+    for (let q = 0; q < m; q += 1) {
+      const q1 = (q + 1) % m;
+      quad(`RQ:${k}:${q}`, [ringIds[k][q], ringIds[k + 1][q], ringIds[k + 1][q1], ringIds[k][q1]], 'pipe', th);
+    }
+  }
+  const plugThickness = solid ? 20 * Tpad : Tpad;
+  for (let k = 0; k < plugIds.length - 1; k += 1) {
+    for (let q = 0; q < m; q += 1) quad(`PQ:${k}:${q}`, [plugIds[k + 1][q], plugIds[k][q], plugIds[k][(q + 1) % m], plugIds[k + 1][(q + 1) % m]], 'pipe', plugThickness);
+  }
+  const innermost = plugIds.at(-1);
+  for (let q = 0; q < m; q += 1) tri(`PC:${q}`, [centre, innermost[q], innermost[(q + 1) % m]], 'pipe', plugThickness);
+
+  // The trunnion tube: columns at the same φ as the weld line, levels from its foot to the end (fine at the foot).
+  const zTop = g.Ro + H;
+  const foot = edge.map(([s]) => Rm * Math.cos(s / Rm));
+  const longest = zTop - Math.min(...foot);
+  const levels = [0, ...gradedPoints(0, longest, fine, Math.max(fine, longest / lv.tubeLevels), lv.growth), longest].map((v) => v / longest);
+  const tubeId = (q, j) => `T:${q}:${j}`;
+  phis.forEach((phi, q) => {
+    const director = [Math.sin(phi), Math.cos(phi), 0];
+    const [s, x] = edge[q];
+    const y = Rm * Math.sin(s / Rm);
+    for (const [j, u] of levels.entries()) put(tubeId(q, j), [xc + x, y, foot[q] + (zTop - foot[q]) * u], director, [0, 0, 1], 'trunnion');
+  });
+  for (let q = 0; q < m; q += 1) {
+    const q1 = (q + 1) % m;
+    for (let j = 0; j < levels.length - 1; j += 1) quad(`TQ:${q}:${j}`, [tubeId(q, j), tubeId(q1, j), tubeId(q1, j + 1), tubeId(q, j + 1)], 'trunnion', tw);
+  }
+
+  // Joints: the tube's foot with the pipe's first ring (same points), and the cap (the tube's end ring).
+  const groups = [];
+  for (let q = 0; q < m; q += 1) groups.push([index.get(ringIds[0][q]), index.get(tubeId(q, 0))]);
+  const cap = phis.map((_, q) => index.get(tubeId(q, levels.length - 1)));
+  groups.push(cap);
+  for (const [p, q] of groups.slice(0, m)) {
+    if (Math.hypot(...sub(nodes[p].position, nodes[q].position)) > 1e-6 * g.OD) throw new Error('The trunnion foot does not meet the pipe at a mesh node.');
+  }
+  const fixed = nodes.filter((node) => node.nodeId.startsWith('G:') && (Math.abs(node.position[0]) < 1e-9 || Math.abs(node.position[0] - L) < 1e-9)).map((node) => node.nodeId);
+  return {
+    input, level, nodes, elements, groups, fixed, index,
+    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, load: [xc, 0, zTop], capGroup: groups.length - 1, ringCount: ringIds.length },
+  };
+}
+
+/** Solves the six unit cases and reads the hot spots, the cap rotations and the checks. */
+export function solveTrunnionFe(input, options = {}) {
+  const fe = buildTrunnionFe(input, options);
+  const { nodes, elements, groups, fixed, geometry: g } = fe;
+  const source = {
+    schema: MODEL_SCHEMA, modelIdentity: 'PIPE_TRUNNION_SHELL', modelVersion: '1', sourceAncestry: ['pipe-trunnion/1'], units: { ...CANONICAL_UNITS }, formulation: FORMULATION,
+    nodes, elements, materials: [{ materialId: 'steel', elasticModulus: options.elasticModulus ?? TRUNNION_FE_E, poissonRatio: options.poissonRatio ?? TRUNNION_FE_NU, sourceReference: 'steel' }],
+    constraints: fixed.flatMap((nodeId) => DOFS.map((dof) => ({ constraintId: `${nodeId}-${dof}`, nodeId, dof, value: 0, sourceReference: 'clamped pipe end' }))),
+    loadCases: [{ loadCaseId: 'unit', sourceReference: 'unit', pressureLoads: [], nodalLoads: [] }],
+    resultRequests: { ...RESULT_REQUEST, stressSurfaces: [...RESULT_REQUEST.stressSurfaces] }, qualificationProfile: qualificationProfile(), limitations: [...BASE_LIMITATIONS],
+  };
+  const model = createCanonicalLocalShellModel(source);
+  const evidence = buildShellElementEvidence(model);
+  const mNodes = model.nodes;
+  const nodeAt = new Map(mNodes.map((node, i) => [node.nodeId, i]));
+  const mGroups = groups.map((grp) => grp.map((i) => nodeAt.get(nodes[i].nodeId)));
+  const capIndex = g.capGroup;
+  const place = (members, gi) => {
+    const p = members[0].position;
+    const s = g.Rm * Math.atan2(p[1], p[2]);
+    // Tube nodes sit above the patch: placed on it, pushed out by their height, so the ordering still cuts sensibly.
+    const lift = members[0].nodeId.startsWith('T:') ? Math.max(0, p[2] - g.Rm) : 0;
+    const out = lift ? [p[0] + lift * Math.sign(p[0] - g.xc || 1), s + lift * Math.sign(s || 1)] : [p[0], s];
+    return { at: out, last: gi === capIndex || members.some((x) => x.nodeId.startsWith('G:0:')) };
+  };
+  const transform = groupTransform(mNodes, mGroups, fixed, place);
+  const dofIndex = new Map(mNodes.flatMap((node, i) => DOFS.map((dof, j) => [`${node.nodeId}:${dof}`, 5 * i + j])));
+  const contributions = evidence.map((e) => reduceElement(transform, e.globalDofOrdering.map((d) => dofIndex.get(d)), e.globalStiffness)).filter((c) => c.indices.length);
+  const K = assembleSparseSymmetric(transform.size, contributions);
+  const diagonal = K.rows.map((row, i) => row.get(i) ?? 0);
+  if (diagonal.some((v) => !(v > 0))) throw new Error('The trunnion model has a part that nothing holds (a zero stiffness).');
+  const sc = diagonal.map((v) => 1 / Math.sqrt(v));
+  const scaled = K.rows.map((row, i) => new Map([...row].map(([j, v]) => [j, v * sc[i] * sc[j]])));
+  const solve = factorNestedDissection(K.size, scaled, transform.blocks);
+  const capStart = transform.start.get(capIndex);
+  const capRef = transform.ref[capIndex];
+  const unitCases = {
+    FA: { F: [0, 0, UNIT_FORCE], M: [0, 0, 0] },
+    FL: { F: [UNIT_FORCE, 0, 0], M: [0, 0, 0] },
+    FC: { F: [0, UNIT_FORCE, 0], M: [0, 0, 0] },
+    ML: { F: [0, 0, 0], M: [0, UNIT_MOMENT, 0] },
+    MC: { F: [0, 0, 0], M: [UNIT_MOMENT, 0, 0] },
+    MT: { F: [0, 0, 0], M: [0, 0, UNIT_MOMENT] },
+  };
+  const positions = new Map(mNodes.map((node) => [node.nodeId, node.position]));
+  const elementNodes = new Map(model.elements.map((e) => [e.elementId, e.nodeIds]));
+  const pipeEvidence = evidence.filter((e) => e.elementId.startsWith('RQ:') || e.elementId.startsWith('Q:'));
+  const fixedSet = new Set(fixed);
+  const cases = {};
+  for (const [name, { F, M: M0 }] of Object.entries(unitCases)) {
+    const f = Array(transform.size).fill(0);
+    const M = add(M0, cross(sub(g.load, capRef), F));
+    for (let j = 0; j < 3; j += 1) { f[capStart + j] += F[j]; f[capStart + 3 + j] += M[j]; }
+    const q = solve(f.map((v, i) => v * sc[i])).map((v, i) => v * sc[i]);
+    const u = expandOffset(transform, q);
+    const full = Array(u.length).fill(0);
+    let energy = 0;
+    for (const e of evidence) {
+      const ids = e.globalDofOrdering.map((d) => dofIndex.get(d));
+      for (let i = 0; i < ids.length; i += 1) {
+        let s = 0;
+        for (let k = 0; k < ids.length; k += 1) s += e.globalStiffness[i][k] * u[ids[k]];
+        full[ids[i]] += s;
+        energy += 0.5 * u[ids[i]] * s;
+      }
+    }
+    const support = full.map((v, i) => (fixedSet.has(mNodes[Math.floor(i / 5)].nodeId) ? v : 0));
+    const totals = generalizedTotals(mNodes, support);
+    const applied = { force: F, moment: add(M0, cross(g.load, F)) };
+    const work = 0.5 * q.reduce((s, v, i) => s + v * f[i], 0);
+    const stress = new Map();
+    for (const e of pipeEvidence) {
+      const r = recoverElement(e, { dofIndex }, u, { loadCaseId: name });
+      const c = centroid(elementNodes.get(e.elementId), positions);
+      const th = Math.atan2(c[1], c[2]);
+      const hoop = [0, Math.cos(th), -Math.sin(th)];
+      const value = { c };
+      for (const [key, surface] of [['out', 'TOP'], ['in', 'BOTTOM']]) {
+        const s = averageSurface(r, surface);
+        const [la, lb] = inPlane([1, 0, 0], e.localFrame);
+        const [ca, cb] = inPlane(hoop, e.localFrame);
+        value[key] = { x: project(s, la, lb), h: project(s, ca, cb), xh: la * ca * s.sigmaX + lb * cb * s.sigmaY + (la * cb + lb * ca) * s.tauXY };
+      }
+      stress.set(e.elementId, value);
+    }
+    const beam = beamFromSections(g, stress);
+    cases[name] = {
+      equilibrium: { force: add(applied.force, totals.force), moment: add(applied.moment, totals.moment), appliedForce: applied.force, appliedMoment: applied.moment },
+      energy, work,
+      cap: { translation: q.slice(capStart, capStart + 3), rotation: q.slice(capStart + 3, capStart + 6) },
+      points: readPoints(g, stress, beam),
+      beamSections: beam.sides,
+    };
+  }
+  return {
+    level: fe.level, solver: solve.evidence,
+    mesh: { nodes: nodes.length, elements: elements.length, unknowns: transform.size, aroundTrunnion: g.m, pipeLength: g.L },
+    geometry: { Rm: g.Rm, T: g.T, Tpad: g.Tpad, rt: g.rt, ro: g.ro, tw: g.tw, solid: g.solid, H: g.H, L: g.L, a: g.a, toeWeld: g.toeWeld, toePad: g.toePad, beta: (0.875 * g.ro) / g.Rm, dOverD: g.d / g.OD },
+    units: { force: 'per 1 kN (FA, FL, FC)', moment: 'per 1 kN·m (ML, MC, MT)', stress: 'MPa' },
+    cases, limits: [...TRUNNION_FE_LIMITS],
+  };
+}
+
+function centroid(ids, positions) {
+  return [0, 1, 2].map((k) => ids.reduce((s, id) => s + positions.get(id)[k], 0) / ids.length);
+}
+function averageSurface(r, surface) {
+  const sum = { sigmaX: 0, sigmaY: 0, tauXY: 0 };
+  for (const p of r.integrationPoints) {
+    const s = p.surfaces.find((row) => row.surface === surface).combinedStress;
+    sum.sigmaX += s.sigmaX; sum.sigmaY += s.sigmaY; sum.tauXY += s.tauXY;
+  }
+  const k = r.integrationPoints.length;
+  return { sigmaX: sum.sigmaX / k, sigmaY: sum.sigmaY / k, tauXY: sum.tauXY / k };
+}
+function inPlane(v, frame) {
+  const a = dot(v, frame.ex);
+  const b = dot(v, frame.ey);
+  const l = Math.hypot(a, b);
+  return [a / l, b / l];
+}
+const project = (s, a, b) => a * a * s.sigmaX + b * b * s.sigmaY + 2 * a * b * s.tauXY;
+
+/**
+ * The pipe's section forces (N, My, Mz) from the FE stresses on rings of grid elements at four stations, two each side
+ * well away from the trunnion, and the beam stress at any point by a straight line through each side's two.
+ */
+function beamFromSections(g, stress) {
+  const { xLines, sLines, L, xc, a, Rm, T } = g;
+  const ns = sLines.length;
+  const left = xc - a;
+  const right = xc + a;
+  const column = (x) => { let j = 0; while (j < xLines.length - 2 && xLines[j + 1] < x) j += 1; return j; };
+  const ring = (j) => {
+    let N = 0; let My = 0; let Mz = 0;
+    for (let i = 0; i < ns; i += 1) {
+      const s0 = sLines[i];
+      const s1 = i + 1 < ns ? sLines[i + 1] : Math.PI * Rm;
+      const ds = s1 - s0;
+      for (const half of ['a', 'b']) {
+        const v = stress.get(`Q:${i}:${j}:${half}`);
+        if (!v) continue;
+        const sx = (v.out.x + v.in.x) / 2;
+        const f = (sx * T * ds) / 2; // two triangles share the cell
+        N += f; My += f * v.c[2]; Mz -= f * v.c[1];
+      }
+    }
+    return { x: (xLines[j] + xLines[j + 1]) / 2, N, My, Mz };
+  };
+  const sides = { left: [ring(column(left / 3)), ring(column((2 * left) / 3))], right: [ring(column(right + (L - right) / 3)), ring(column(right + (2 * (L - right)) / 3))] };
+  const line = ([r1, r2], k, x) => r1[k] + ((r2[k] - r1[k]) * (x - r1.x)) / (r2.x - r1.x);
+  const A = 2 * Math.PI * Rm * T;
+  const I = Math.PI * Rm ** 3 * T;
+  const stressAt = (x, y, z) => {
+    const side = x < xc ? sides.left : sides.right;
+    return line(side, 'N', x) / A + (z * line(side, 'My', x) - y * line(side, 'Mz', x)) / I;
+  };
+  return { stress: stressAt, sides };
+}
+
+/**
+ * The hot spots at the four WRC axis points: A (−x) and B (+x) along the pipe, C (−s) and D (+s) around it, outside
+ * ('u') and inside ('l'), at the weld toe and (with a pad) at the pad's edge. Along each axis, the ring elements that
+ * straddle it give a value at each ring's mid-offset; the IIW points 0.4·t and 1.0·t beyond the toe are read by a
+ * straight line between neighbours, and extrapolated to the toe.
+ */
+function readPoints(g, stress, beam) {
+  const { phis, m, offsets, toeWeld, toePad, T, Tpad, pad } = g;
+  const axes = { A: -Math.PI / 2, B: Math.PI / 2, C: Math.PI, D: 0 };
+  const places = [{ id: 'WELD', toe: toeWeld, t: pad ? Tpad : T }];
+  if (pad) places.push({ id: 'PAD_EDGE', toe: toePad, t: T });
+  const out = [];
+  for (const [label, angle] of Object.entries(axes)) {
+    const gap = (b) => Math.abs(Math.atan2(Math.sin(b - angle), Math.cos(b - angle)));
+    const q = phis.reduce((best, b, k) => (gap(b) < gap(phis[best]) ? k : best), 0);
+    const cols = [(q - 1 + m) % m, q];
+    const row = (k) => {
+      const ids = cols.flatMap((c) => ['a', 'b'].map((h) => `RQ:${k}:${c}:${h}`));
+      const acc = { d: (offsets[k] + offsets[k + 1]) / 2, out: { x: 0, h: 0, xh: 0, bx: 0 }, in: { x: 0, h: 0, xh: 0, bx: 0 } };
+      for (const id of ids) {
+        const v = stress.get(id);
+        for (const sf of ['out', 'in']) {
+          acc[sf].x += v[sf].x / ids.length; acc[sf].h += v[sf].h / ids.length; acc[sf].xh += v[sf].xh / ids.length;
+          acc[sf].bx += beam.stress(v.c[0], v.c[1], v.c[2]) / ids.length;
+        }
+      }
+      return acc;
+    };
+    const rows = [];
+    for (let k = 0; k < offsets.length - 1; k += 1) rows.push(row(k));
+    for (const p of places) {
+      const at = (d, sf, key) => {
+        let k = 0;
+        while (k < rows.length - 2 && rows[k + 1].d < d) k += 1;
+        const r1 = rows[k]; const r2 = rows[k + 1];
+        return r1[sf][key] + ((r2[sf][key] - r1[sf][key]) * (d - r1.d)) / (r2.d - r1.d);
+      };
+      const hot = (sf, key) => {
+        const v04 = at(p.toe + 0.4 * p.t, sf, key);
+        const v10 = at(p.toe + 1.0 * p.t, sf, key);
+        return 1.67 * v04 - 0.67 * v10;
+      };
+      for (const [suffix, sf] of [['u', 'out'], ['l', 'in']]) {
+        const beamX = hot(sf, 'bx');
+        const x = hot(sf, 'x');
+        const h = hot(sf, 'h');
+        const xh = (label === 'C' || label === 'D' ? -1 : 1) * hot(sf, 'xh');
+        const lx = x - beamX;
+        out.push({ place: p.id, location: `${label}${suffix}`, longitudinal: lx, circumferential: h, shear: xh, beamLongitudinal: beamX, totalLongitudinal: x, stressIntensity: tresca(lx, h, xh) });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Local flexibility k of the trunnion junction, as EPRI TR-110162 defines it (eq. 6-4): k = (φ_fea − φ_beam)·E·It / (M·do),
+ * do the trunnion's outside diameter and It = π/4·(ro⁴ − ri⁴) its moment of inertia. φ_beam is the rotation of the same
+ * pipe and trunnion as beams (a rigid link from the pipe's axis to its surface, no spring): the trunnion from the pipe's
+ * outside surface to the cap, and the pipe a clamped–clamped beam of length L loaded at its middle. Shell section
+ * properties (thin wall) are used for the beams, as the shell model has them.
+ */
+export function trunnionFlexibility(result, { elasticModulus = TRUNNION_FE_E, poissonRatio = TRUNNION_FE_NU } = {}) {
+  const g = result.geometry;
+  const E = elasticModulus;
+  const G = E / (2 * (1 + poissonRatio));
+  const Ip = Math.PI * g.Rm ** 3 * g.T;
+  const Itb = Math.PI * g.rt ** 3 * g.tw; // the tube's thin-wall inertia (as modelled)
+  const ri = g.ro - (g.solid ? g.ro : g.tw);
+  const ItEpri = (Math.PI / 4) * (g.ro ** 4 - ri ** 4);
+  const M = UNIT_MOMENT;
+  const H = g.H;
+  const L = g.L;
+  const beam = {
+    inPlane: (M * H) / (E * Itb) + (M * L) / (16 * E * Ip),
+    outOfPlane: (M * H) / (E * Itb) + (M * L) / (4 * G * 2 * Ip),
+    torsion: (M * H) / (G * 2 * Itb) + (M * L) / (16 * E * Ip),
+  };
+  const fea = { inPlane: result.cases.ML.cap.rotation[1], outOfPlane: result.cases.MC.cap.rotation[0], torsion: result.cases.MT.cap.rotation[2] };
+  const k = Object.fromEntries(Object.keys(beam).map((key) => [key, ((fea[key] - beam[key]) * E * ItEpri) / (M * 2 * g.ro)]));
+  return { k, fea, beam, ItEpri };
+}
+
+/** EPRI TR-110162 section 7 regression equations for k (D/T 19–49, d/D 0.34–0.85, d/t 9–49). */
+export function epriFlexibility({ D, T, d, t }) {
+  const DT = D / T;
+  const dD = d / D;
+  const dt = d / t;
+  return {
+    inPlane: 0.34 * DT ** 1.351 * dD ** 0.058 * dt ** -0.76,
+    outOfPlane: 0.321 * (1.47 * dD - dD ** 2.45) * DT ** 1.86 * dD ** -0.14 * dt ** -0.75,
+    torsion: 0.56 * DT ** 0.75 * dD ** 0.998 * dt ** -0.61,
+    inRange: DT >= 19 && DT <= 49 && dD >= 0.34 && dD <= 0.85 && dt >= 9 && dt <= 49,
+  };
+}

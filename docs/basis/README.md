@@ -6,7 +6,7 @@ on the owner's PC: `.gitignore` leaves out everything in this folder except this
 | File in this folder | What it is | Used for |
 | --- | --- | --- |
 | `WRC537_2013.pdf` | WRC Bulletin 537 (2013), 194 pages | Every WRC 537 stress: cylinders (§4), spheres and heads (§3), and Kn and Kb (Appendix B) |
-| `WRC537_Hemisphere_Nozzle_Guide.pdf` | "Engineering Practices with WRC 537 Hemispherical Nozzle Evaluations", 20 pages | The worked sphere example and the options in HANDOVER §3.3zz7 to §3.3zz12 |
+| `WRC537_Hemisphere_Nozzle_Guide.pdf` | "Engineering Practices with WRC 537 Hemispherical Nozzle Evaluations", 20 pages | The worked sphere example and the options in HANDOVER §3.3zz7 to §3.3zz11, and §3.3zz13 |
 | `CAUx_2017_WRC01f.pdf` | "Exploring WRC Modules in CAESAR II" (2017), 41 slides | The CAESAR II benchmark (`docs/emp1/EMP1_CAUX_2017_WRC01F_PP24_31_BENCHMARK.md`) |
 | `kellogg-3810/page-01.png` to `page-13.png` | Kellogg, Subject 3810, 13 pages | The pipe shoe's local stress (HANDOVER §3.3zz2) |
 

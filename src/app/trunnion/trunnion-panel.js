@@ -1,0 +1,211 @@
+/**
+ * The Pipe trunnion tab (Empirical view): one trunnion on a pipe, one load case.
+ *
+ *  - Inputs, each with where its value came from (the CRF workbook's example, or typed).
+ *  - Hand checks: Kellogg at the trunnion weld and at the pad's edge, and the trunnion's own stress
+ *    (trunnion-kellogg.js); WRC 537 for the same trunnion where it applies (β up to 0.5, γ 5 to 300), with its reason
+ *    where it does not.
+ *  - The limits of each method, numbered, on the page; the verdict says which checks it rests on.
+ *  - The shell FE (trunnion-fe.js), run on request in a Web Worker, a coarse mesh then a finer one, beside Kellogg (no
+ *    pressure) and beside WRC 537. A cross-check: no hand number changes. Past β 0.5 it is the only shell-stress check.
+ * The case is kept in this browser. Lengths mm, forces N, moments N·m, pressure and stresses MPa.
+ */
+import '../shoe/shoe.css';
+import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
+import { DEFAULT_TRUNNION_CASE, SOURCE_WORDS, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase } from './trunnion-case.js';
+import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
+import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
+import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
+const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+function set(obj, path, value) {
+  const keys = path.split('.');
+  let o = obj;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys.at(-1)] = value;
+}
+const store = {
+  get() { try { const v = globalThis.localStorage?.getItem(TRUNNION_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(value) { try { globalThis.localStorage?.setItem(TRUNNION_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
+};
+
+function fieldHtml([path, label, unit, help]) {
+  const id = `trunnion-${path.replace(/\./gu, '-')}`;
+  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-tk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
+    <p class="wrc__fieldhelp trunnion__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
+}
+
+/** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
+export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
+  const startWorker = makeWorker ?? (() => new Worker(new URL('./trunnion-worker.js', import.meta.url), { type: 'module' }));
+  host.classList.add('wrc', 'trunnion');
+  host.innerHTML = `
+    <h1 class="ui-sr-only">Pipe trunnion: local stress, hand checks and shell FE</h1>
+    <div class="wrc__bar"><strong>Pipe trunnion (dummy leg)</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__body">
+      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Trunnion inputs">
+        <fieldset class="wrc__group"><legend>Pipe</legend>${TRUNNION_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Trunnion</legend>${TRUNNION_FIELDS.trunnion.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Pad</legend>
+          <label class="wrc__helptoggle"><input type="checkbox" data-tk="pad.on"> The trunnion sits on a pad</label>
+          <div data-role="pad-fields">${TRUNNION_FIELDS.pad.map(fieldHtml).join('')}</div>
+        </fieldset>
+        <fieldset class="wrc__group"><legend>Pressure and allowable</legend>${TRUNNION_FIELDS.design.map(fieldHtml).join('')}
+          <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.cap"> Hold the pipe allowable to Kellogg's 30,000 psi (${KELLOGG_ALLOWABLE_CAP} MPa)</label>
+          <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.thermal"> Thermal case (Kellogg drops the 1.5 on fC)</label>
+        </fieldset>
+        <fieldset class="wrc__group"><legend>Loads at the trunnion's end</legend>${TRUNNION_FIELDS.loads.map(fieldHtml).join('')}</fieldset>
+      </form>
+      <div class="wrc__results" aria-live="polite">
+        <div data-slot="verdict"></div>
+        <h2 class="wrc__h3">Hand checks</h2>
+        <div data-slot="hand"></div>
+        <h2 class="wrc__h3">WRC 537 for the same trunnion</h2>
+        <div data-slot="wrc"></div>
+        <details class="wrc__limits" open><summary>Limits of the hand checks</summary><ol data-role="hand-limits">${TRUNNION_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Shell FE cross-check</h2>
+        <p class="wrc__help">The pipe and the trunnion tube as thin shells, joined on their true (saddle-shaped) weld line, the pipe clamped at both ends, the loads on a rigid cap at the trunnion's end. Beside Kellogg (without its pressure term, signs disregarded as Kellogg does): the IIW hot-spot stress at the weld toe and the pad's edge, along and around the pipe, the larger of outside and inside, with the pipe's own beam stress taken away. A cross-check, not a verdict: no number above changes. It runs for any trunnion up to ${TRUNNION_FE_MAX_RATIO} of the pipe's mean radius (its mid radius), so it also covers trunnions WRC 537 refuses (β above 0.5).</p>
+        <div class="shoe__actions">
+          <button type="button" data-act="feRun">Run the shell FE</button>
+          <button type="button" data-act="feStop" hidden>Stop</button>
+          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with each number's change</label>
+        </div>
+        <div data-role="trunnion-fe-status" aria-live="polite"></div>
+        <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
+        <div data-slot="fe-results"></div>
+        <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+      </div>
+    </div>`;
+  const $ = (sel) => host.querySelector(sel);
+  let state = normalizeTrunnionCase(store.get() ?? DEFAULT_TRUNNION_CASE);
+  let result = null;
+  let run = null;
+  let tick = null;
+
+  function fill() {
+    for (const input of host.querySelectorAll('[data-tk]')) {
+      const v = get(state, input.dataset.tk);
+      if (input.type === 'checkbox') input.checked = !!v;
+      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
+    }
+    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+  }
+
+  function render() {
+    result = runTrunnionCase(state);
+    const { kellogg: k, wrc, allowable, size, sources } = result;
+    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
+    // Verdict: Kellogg and the trunnion; WRC 537 where it applies. The FE is a cross-check and never in it.
+    const thick = size.Rm / size.T < 5;
+    if (!k.ok) {
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="trunnion-verdict">Not calculated: ${k.reasons.map(esc).join(' ')}</div>`;
+    } else {
+      const wrcGov = wrc.ok ? wrc.governing : null;
+      const wrcWords = wrc.ok ? `WRC 537 governing stress intensity ${f1(wrcGov.stressIntensity)} MPa at ${esc(wrcGov.location)} (screening, see its code check)` : 'WRC 537 does not apply (see below)';
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict ${k.pass ? 'shoe__verdict--ok' : 'shoe__verdict--bad'}" data-role="trunnion-verdict"><strong>${k.pass ? 'Passes' : 'Fails'}</strong> Kellogg and the trunnion check: worst ratio ${f2(k.worst.ratio)} (${esc(k.worst.place === 'TRUNNION' ? 'the trunnion' : k.places.find((p) => p.id === k.worst.place)?.label)}, ${esc(k.worst.stress)}). ${wrcWords}. d/D ${f2(size.dOverD)}, β ${f2(size.beta)}.${thick ? ' <strong>The pipe wall is thick (Rm/T below 5):</strong> Kellogg\'s thin-wall pressure stress and the thin-shell FE are both rough here.' : ''}</div>`;
+    }
+    if (k.ok) {
+      $('[data-slot="hand"]').innerHTML = `
+        <table class="wrc__table" data-role="kellogg-table"><thead><tr><th>Where</th><th>r</th><th>t (bending)</th><th>T (pressure)</th><th>fL</th><th>fC</th><th>fA</th><th>SL</th><th>SC</th><th>Allowable</th><th>Ratio</th></tr></thead><tbody>
+        ${k.places.map((p) => `<tr><td>${esc(p.label)}</td><td>${f1(p.r)}</td><td>${f2(p.t)}</td><td>${f2(p.T)}</td><td>${f1(p.lineLoads.fL)}</td><td>${f1(p.lineLoads.fC)}</td><td>${f1(p.lineLoads.fA)}</td><td>${f1(p.SL)}</td><td>${f1(p.SC)}</td><td>${f1(allowable.value)}</td><td>${f2(Math.max(p.ratioSL, p.ratioSC))}</td></tr>`).join('')}
+        <tr><td>The trunnion at the pipe (bending + axial)</td><td colspan="6">ML ${f1(k.moments.ML / 1000)} N·m, MC ${f1(k.moments.MC / 1000)} N·m, FA ${f1(k.moments.FA)} N; Z ${f1(k.trunnion.Z)} mm³</td><td colspan="2">${f1(k.trunnion.S)}</td><td>${f1(k.trunnion.allowable)}</td><td>${f2(k.trunnion.ratio)}</td></tr>
+        </tbody></table>
+        <p class="wrc__help">Kellogg line loads (N/mm) on the round weld line: fL = ML / (π r²), fC = MC / (π r²), fA = FA / (2π r). SL = 1.17 (fL + 1.5 fA) √R / t^1.5 + P R / 2T; SC = 1.17 (√(fL² + (1.5 fC)²) + 1.5 fA) √R / t^1.5 + P R / T; R = ${f1(k.R)} mm the pipe's outside radius. Pipe allowable ${f1(allowable.raw)} MPa (factor × Sh)${allowable.capped ? `, held to ${KELLOGG_ALLOWABLE_CAP} MPa (Kellogg Table B)` : ''}; trunnion allowable Sh. MPa.</p>
+        ${k.notes.map((n) => `<p class="wrc__help"><strong>Note:</strong> ${esc(n)}</p>`).join('')}`;
+    } else $('[data-slot="hand"]').innerHTML = '';
+    $('[data-slot="wrc"]').innerHTML = wrc.ok
+      ? `<table class="wrc__table" data-role="wrc-table"><thead><tr><th>Point</th><th>Around</th><th>Along</th><th>Shear</th><th>Stress intensity</th></tr></thead><tbody>${wrc.rows.map((r) => `<tr><td>${esc(r.location)}</td><td>${f1(r.circumferential)}</td><td>${f1(r.longitudinal)}</td><td>${f1(r.shear)}</td><td>${f1(r.stressIntensity)}</td></tr>`).join('')}</tbody></table>
+         <p class="wrc__help">The WRC 537 calculator on the same pipe and trunnion (wall less mill tolerance and corrosion), every direction of the loads tried, the worst shown; with pressure (thin shell), Kn = Kb = 1. At the trunnion ${state.pad.on ? '(the pad edge is checked in the WRC 537 tab)' : ''}. MPa.</p>`
+      : `<p class="wrc__help" data-role="wrc-refused"><strong>WRC 537 does not cover this trunnion:</strong> ${(wrc.reasons ?? []).map((r) => esc(r.text)).join(' ')} Kellogg and the shell FE still apply.</p>`;
+    $('[data-role="trunnion-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
+    renderFe();
+  }
+
+  const runKey = () => JSON.stringify(feTrunnionInput(state));
+  const setStatus = (text) => { $('[data-role="trunnion-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
+
+  function renderFe() {
+    const running = run?.status === 'running';
+    $('[data-act="feRun"]').disabled = running;
+    $('[data-act="feStop"]').hidden = !running;
+    const out = $('[data-slot="fe-results"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const secs = Math.round((Date.now() - run.started) / 1000);
+    if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
+    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else setStatus(`Done in ${secs} s.`);
+    if (!run.results.length) { out.innerHTML = ''; return; }
+    // The unit cases do not depend on the loads: while the geometry is the run's, the FE follows the loads as typed.
+    const now = run.key === runKey() ? state : run.state;
+    const cmp = trunnionFeComparison(now, runTrunnionCase(now).kellogg, run.results);
+    const last = run.results.at(-1);
+    const two = run.results.length > 1;
+    out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
+      <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th>${two ? '<th>Change with the mesh</th>' : ''}<th>Read at</th></tr></thead><tbody>
+      ${cmp.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${two ? `<td>${Number.isFinite(r.change) ? `${(r.change * 100).toFixed(1)} %` : '—'}</td>` : ''}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="wrc__help">With signs, at the weld (beside WRC 537's 8 points; no pressure): the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}.</p>
+      <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th></tr></thead><tbody>
+      ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td></tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  function stop(status = 'stopped') {
+    clearInterval(tick);
+    if (run?.worker) { run.worker.terminate(); run.worker = null; }
+    if (run && run.status === 'running') run.status = status;
+    renderFe();
+  }
+
+  function start() {
+    const problems = feCompareProblems(state);
+    if (problems.length) { stop(); run = null; renderFe(); setStatus(`The shell FE needs: ${problems.map(esc).join(' ')}`); return; }
+    if (run?.worker) run.worker.terminate();
+    let w;
+    try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
+    const input = feTrunnionInput(state);
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    const mine = run;
+    const next = () => w.postMessage({ input, level: mine.levels[mine.results.length] });
+    w.onmessage = (event) => {
+      if (run !== mine) return;
+      if (!event.data.ok) { mine.status = 'error'; mine.error = event.data.error; stop('error'); return; }
+      mine.results.push(event.data.result);
+      if (mine.results.length < mine.levels.length) { next(); renderFe(); return; }
+      mine.status = 'done';
+      stop('done');
+    };
+    w.onerror = (event) => { if (run !== mine) return; mine.status = 'error'; mine.error = event.message || 'the background solver failed'; stop('error'); };
+    clearInterval(tick);
+    tick = setInterval(() => { if (run?.status === 'running') renderFe(); }, 1000);
+    next();
+    renderFe();
+  }
+
+  host.addEventListener('input', (event) => {
+    const el = event.target.closest('[data-tk]');
+    if (!el) return;
+    set(state, el.dataset.tk, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    store.set(state);
+    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+    render();
+  });
+  host.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'feRun') start();
+    else if (act === 'feStop') stop();
+    else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
+  });
+  fill();
+  render();
+  return {
+    getCase: () => structuredClone(state),
+    setCase(c) { state = normalizeTrunnionCase(c); store.set(state); fill(); render(); },
+    getResult: () => result,
+    destroy() { stop(); host.replaceChildren(); },
+  };
+}

@@ -247,5 +247,18 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   assert.equal(typeof thicknessToPass, 'function', 'the thickness search the status page names exists');
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /allowable loads: .* \(step L2\)/u);
 }
+// Pipe trunnion (2026-12-19): the tab's facts match their sources.
+{
+  const row = STATUS_TODAY.find((t) => t.area === 'Pipe trunnion');
+  assert.equal(row?.state, 'USABLE');
+  const { TRUNNION_FE_MAX_RATIO, TRUNNION_FE_LIMITS } = await import('../src/app/trunnion/trunnion-fe.js');
+  const { TRUNNION_HAND_LIMITS } = await import('../src/app/trunnion/trunnion-kellogg.js');
+  assert.match(row.text, new RegExp(`up to ${TRUNNION_FE_MAX_RATIO} of the pipe`, 'u'));
+  assert.match(row.text, /16 of 18 values within the 15 %/u, 'the EPRI result as scripts/wrc-pipe-trunnion-fe-check.mjs asserts it');
+  assert.ok(readFileSync('scripts/wrc-pipe-trunnion-fe-check.mjs', 'utf8').includes("assert.equal(pass, 16, '16 of 18 within the pre-set 15 %')"));
+  assert.ok(TRUNNION_FE_LIMITS.length > 0 && TRUNNION_HAND_LIMITS.length > 0, 'limits listed on the tab');
+  assert.ok(existsSync('docs/PIPE-TRUNNION.md'), 'the record the status page names exists');
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-19: pipe trunnions/u.test(d)), 'the go-ahead recorded');
+}
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);
