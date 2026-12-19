@@ -62,9 +62,9 @@ test('a standard shoe fills in from the database, shows where it came from and w
   expect((await caseOf(page)).cases.length).toBe(before.cases.length);
 });
 
-test('the source is kept in this browser, and stainless at 300 °C asks for Sh (D3)', async ({ page }) => {
+test('the source is kept in this browser, and stainless 316L above 400 °C asks for Sh (D3)', async ({ page }) => {
   const shoe = shoeOf(page);
-  const db = await fill(shoe, { cls: 'SS' });
+  const db = await fill(shoe, { cls: 'SS', tempC: '450' });
   await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Type Sh');
   await expect(shoe.locator('[data-sk="materials.Sh"]')).toHaveValue('');
   await expect(shoe.locator('.shoe__notes').first()).toContainText('D3');
@@ -172,6 +172,41 @@ test('the weld table is the standard: picked first, filled by default; the older
   await page.locator('#empirical-tab-SHOE').click();
   await db.locator('summary').click();
   await expect(table).toHaveValue('localStress');
+});
+
+test('stainless: 316L by default, 316 by choice; only shown where it matters', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const db = await fill(shoe, { table: 'weld', cls: 'CS', tempC: '300' });
+  const row = db.locator('[data-role="shoe-stainless"]');
+  await expect(row).toBeHidden();
+  await db.locator('[data-std="cls"]').selectOption('SS');
+  await expect(row).toBeVisible();
+  const choice = row.locator('[data-std="stainless"]');
+  await expect(choice).toHaveValue('316L');
+  await expect(choice.locator('option')).toHaveCount(2);
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  const source = shoe.locator('[data-role="shoe-source"]');
+  await expect(source).toContainText('300 °C, 316L values');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('the next hotter one is used: the safe side');
+  const low = (await caseOf(page)).materials;
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(5); // it runs: nothing is left to type
+
+  await choice.selectOption('316');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(source).toContainText('300 °C, 316 values');
+  const high = (await caseOf(page)).materials;
+  expect(Number(high.Sc)).toBeGreaterThan(1.2 * Number(low.Sc));
+  expect(Number(high.Sh)).toBeGreaterThan(1.2 * Number(low.Sh));
+  // The choice is kept with the case.
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await db.locator('summary').click();
+  await expect(choice).toHaveValue('316');
+  // A stainless pipe grade picked for the allowables alone shows the choice on a carbon steel shoe too.
+  await db.locator('[data-std="cls"]').selectOption('CS');
+  await expect(row).toBeHidden();
+  await db.locator('[data-std="grade"]').selectOption('A312 TP316/316L');
+  await expect(row).toBeVisible();
 });
 
 test('Kellogg 3810: the workbook rules hold each allowable to 30,000 psi, and the pressure is on the pipe\'s own wall', async ({ page }) => {
