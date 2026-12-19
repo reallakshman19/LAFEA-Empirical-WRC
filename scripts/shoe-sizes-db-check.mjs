@@ -115,7 +115,7 @@ assert.ok(html.indexOf('report-titleblock') < html.indexOf('report-verdict'), 't
 assert.ok(html.includes('<div>Prepared by: A. Engineer / date</div>') && html.includes('<div>Checked by / date</div>') && !html.includes('Approved by'), 'sign-off');
 assert.ok(!buildShoeReportHtml(job).includes('report-titleblock'), 'no title block when none is given');
 const sources = /<table data-role="report-sources">(.*?)<\/table>/su.exec(html)?.[1] ?? '';
-assert.ok(/From the database: Local-stress table: NPS 10 CS/u.test(html), 'the report says where the shoe came from');
+assert.ok(/From the database: Local-stress table \(older\): NPS 10 CS/u.test(html), 'the report says where the shoe came from');
 assert.ok(html.includes('Changed since: Height to the load line 200 → 250'), 'and what has changed since');
 assert.ok(/<tr class="gov"><td>The shoe \(arrangement, plates, height, weld leg\)<\/td><td>[^<]*NPS 10[^<]*<\/td><td>changed since<\/td>/u.test(sources), 'the shoe row is marked changed');
 assert.ok(/<tr><td>Mill tolerance<\/td><td>rule: NPS up to 24<\/td><td>as filled<\/td><\/tr>/u.test(sources), 'the mill tolerance\'s rule');

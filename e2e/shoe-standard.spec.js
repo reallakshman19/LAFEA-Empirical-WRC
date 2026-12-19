@@ -30,7 +30,7 @@ test('a standard shoe fills in from the database, shows where it came from and w
   const shoe = shoeOf(page);
   const before = await caseOf(page);
   const db = await fill(shoe);
-  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Local-stress table: NPS 10 CS, with pad, 19.6 bar g, 300 °C');
+  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Local-stress table (older): NPS 10 CS, with pad, 19.6 bar g, 300 °C');
 
   // The case is exactly what the database lookup gives, and the calculator runs it.
   const expected = await page.evaluate(async () => {
@@ -47,7 +47,7 @@ test('a standard shoe fills in from the database, shows where it came from and w
   await expect(shoe.locator('[data-case-result]')).toHaveCount(5);
   await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('Shoe workbook rules');
   const source = shoe.locator('[data-role="shoe-source"]');
-  await expect(source).toContainText('From the database: Local-stress table: NPS 10 CS');
+  await expect(source).toContainText('From the database: Local-stress table (older): NPS 10 CS');
   await expect(source).toContainText('Nothing changed since.');
 
   // An edit shows as a change with its old and new value.
@@ -136,7 +136,7 @@ test('every standard size fills the sizes table with each size\'s loads in one u
   const html = readFileSync(await download.path(), 'utf8');
   expect(html).toContain('<th>Calculation no.</th><td>CALC-001</td>');
   expect(html).toContain('Prepared by: A. Engineer / date');
-  expect(html).toContain('From the database: Local-stress table: NPS 10 CS');
+  expect(html).toContain('From the database: Local-stress table (older): NPS 10 CS');
   expect(html).toContain('data-role="report-sizes"');
 
   // The title block and the sizes survive a reload (saved with the case).
@@ -146,6 +146,33 @@ test('every standard size fills the sizes table with each size\'s loads in one u
   expect((await caseOf(page)).sizes).toHaveLength(29);
 });
 
+
+test('the weld table is the standard: picked first, filled by default; the older table says it is older', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const db = shoe.locator('[data-role="shoe-standard"]');
+  await db.locator('summary').click();
+  const table = db.locator('[data-std="table"]');
+  await expect(table).toHaveValue('weld');
+  await expect(table.locator('option')).toHaveText([/^Weld table/u, 'Local-stress table (older)']);
+  await expect(db.locator('[data-std="cls"] option')).toHaveText(['CS', 'SS']);
+  await expect(db.locator('[data-role="shoe-table-help"]')).toContainText('The weld table is the standard shoe');
+  await db.locator('[data-std="nps"]').selectOption('6');
+  await db.locator('[data-std="pressure"]').fill('19.6');
+  await db.locator('[data-std="tempC"]').fill('200');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(shoe.locator('[data-role="shoe-source"]')).toContainText('From the database: Weld table');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('a height of 150 mm; 200 mm is filled in');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(5);
+  expect((await caseOf(page)).shoe.plates).toHaveLength(3);
+
+  // A class only the older table has; a case saved from that table opens on it again.
+  await fill(shoe, { nps: '10', tempC: '200' });
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('This shoe is from the older table. The standard for NPS 10 CS');
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await db.locator('summary').click();
+  await expect(table).toHaveValue('localStress');
+});
 
 test('Kellogg 3810: the workbook rules hold each allowable to 30,000 psi, and the pressure is on the pipe\'s own wall', async ({ page }) => {
   const shoe = shoeOf(page);

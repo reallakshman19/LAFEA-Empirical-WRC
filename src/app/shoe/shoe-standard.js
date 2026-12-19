@@ -9,7 +9,7 @@
 import { SHOE_DB } from './shoe-db.js';
 import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
-  SHOE_TABLES, coldAllowable, gradesOf, hotAllowable, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt,
+  SHOE_TABLES, STANDARD_TABLE, coldAllowable, gradesOf, hotAllowable, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt,
 } from './shoe-lookup.js';
 import { weldSectionPreset } from './shoe-weld.js';
 
@@ -126,7 +126,7 @@ const options = (list, selected) => list.map((v) => `<option value="${esc(v)}"${
 export function mountStandardPicker(slot, api) {
   const prev = api.getState().source?.choice ?? {};
   const ui = {
-    table: prev.table in SHOE_TABLES ? prev.table : 'localStress',
+    table: prev.table in SHOE_TABLES ? prev.table : STANDARD_TABLE,
     cls: prev.cls ?? 'CS',
     nps: prev.nps ?? 10,
     pad: prev.pad ?? true,
@@ -148,6 +148,9 @@ export function mountStandardPicker(slot, api) {
     slot.innerHTML = `
       <p class="wrc__fieldhelp">The retired shoe workbook's tables and rules (where they are technically right): the pipe, pad,
         shoe, allowables, the workbook's criteria and its five load cases with the table's loads. One undo takes it back.</p>
+      <p class="wrc__fieldhelp" data-role="shoe-table-help">The weld table is the standard shoe, for the pipe and the weld. It has CS and SS,
+        NPS ${tableSizes(STANDARD_TABLE, 'CS')[0]} and up; other classes and smaller sizes are only in the older table. The tables' loads are not your
+        line's: put your own in the load cases.</p>
       <div class="wrc__units shoe__std">
         <label>Table <select data-std="table">${Object.entries(SHOE_TABLES).map(([k, l]) => `<option value="${k}"${k === ui.table ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <label>Class <select data-std="cls">${options(classes, ui.cls)}</select></label>

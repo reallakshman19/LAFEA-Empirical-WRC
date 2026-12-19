@@ -1752,6 +1752,16 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz14 Pipe shoes: the weld table is the standard (D2 settled)
+
+- The owner, 2026-12-19: of the workbook's two shoe tables, the weld sheet's is the standard. `STANDARD_TABLE` in
+  `shoe-lookup.js` is the default of `standardShoe()` and of the "From the database" form, for the pipe and the weld alike.
+- The local-stress table stays, named "(older)" in the list, the source line, the size rows and the report, and a note with
+  each of its shoes (`olderTableNote`). It is the only one with DSS, SDSS, CRA and NPS below 1.5.
+- Saved cases keep the table and numbers they were filled with.
+- A table height that is not the weld sheet's 200 mm lever arm (CS NPS 1.5 to 6) is said.
+- NPS 24 of the weld table looks like a slip (small shoe, large-pipe loads): `docs/PIPE-SHOE-DATABASE.md` §4. Open: D3 to D5.
+
 ### 3.3zz13 The attachment's side of the weld fillet (WRC 537 Appendix B §B.4)
 
 - With Kn and Kb "From fillet radius" (step E3), the calculator now also gives the stress at the other end of the fillet, in

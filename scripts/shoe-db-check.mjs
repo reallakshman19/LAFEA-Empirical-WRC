@@ -10,11 +10,13 @@
  *     do not (D3), so the lookup refuses them away from their own temperatures.
  *  5. The lookups by hand: the interpolation, its refusals, the rules (arrangement, section, corrosion allowance,
  *     mill tolerance, support material), the loads (the "axial" force is W, N → kN), the criteria and the five cases.
+ *  6. The weld table is the standard (D2): the default, listed first; a shoe from the older one says so, and whether the
+ *     standard has that size; a table height that is not the weld sheet's lever arm is said.
  */
 import assert from 'node:assert/strict';
 import { KSI_TO_MPA, SHOE_DB } from '../src/app/shoe/shoe-db.js';
 import {
-  coldAllowable, hotAllowable, millToleranceFor, standardShoe, supportMaterial, tableSizes, valueAt, valueAtHundreds,
+  SHOE_TABLES, STANDARD_TABLE, coldAllowable, hotAllowable, millToleranceFor, olderTableNote, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt, valueAtHundreds,
 } from '../src/app/shoe/shoe-lookup.js';
 
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -139,4 +141,35 @@ assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true,
 assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 11, pad: true, pressure: 1, tempC: 400 }).ok, false, 'no NPS 11');
 assert.equal(standardShoe({ table: 'weld', cls: 'DSS', nps: 10, pad: true, pressure: 1, tempC: 400 }).ok, false, 'the weld table is CS and SS');
 
-console.log(`PASS shoe-db: tables whole; ${ods} ODs equal the published ones; pad widths, the workbook's own hot allowables (CS, SDSS, DSS; SS and CRA refused, D3) and every lookup rule as computed by hand`);
+// 6. The standard table (D2).
+assert.equal(STANDARD_TABLE, 'weld');
+assert.equal(Object.keys(SHOE_TABLES)[0], 'weld', 'the standard is listed first');
+assert.ok(/older/u.test(SHOE_TABLES.localStress) && !/older/u.test(SHOE_TABLES.weld), 'the other table is called older wherever it is named');
+for (const cls of ['CS', 'SS']) {
+  for (const nps of tableSizes('weld', cls)) {
+    const at = { cls, nps, pad: true, pressure: 10, tempC: 200 };
+    const std = standardShoe(at);
+    assert.deepEqual(std, standardShoe({ ...at, table: 'weld' }), `${cls} ${nps}: with no table named, the standard one`);
+    const t = row('weld', cls, nps);
+    assert.deepEqual([std.weldSection.d, std.weldSection.b1, std.weldSection.b2], [t.W, t.WT, t.H], `${cls} ${nps}: its dimensions`);
+    assert.ok(!std.notes.some((n) => /older table/u.test(n)), `${cls} ${nps}: not called older`);
+    // The lever arm is 200 mm for every size; five small CS shoes are lower, which makes it the safe side.
+    assert.equal(std.fields.shoe.height, 200);
+    assert.equal(std.notes.some((n) => n.includes(`height of ${t.L} mm; 200 mm is filled in`) && /on the safe side/u.test(n) && !/NOT/u.test(n)), t.L < 200, `${cls} ${nps}: the height note`);
+  }
+}
+assert.deepEqual(tableSizes('weld', 'CS').filter((nps) => row('weld', 'CS', nps).L !== 200), [1.5, 2, 3, 4, 6]);
+const olderNotes = { has: 0, hasNot: 0 };
+for (const cls of tableClasses('localStress')) {
+  for (const nps of tableSizes('localStress', cls)) {
+    const notes = standardShoe({ table: 'localStress', cls, nps, pad: true, pressure: 10, tempC: 200 }).notes.filter((n) => /older table/u.test(n));
+    assert.equal(notes.length, 1, `${cls} ${nps}: said once`);
+    const standardHasIt = ['CS', 'SS'].includes(cls) && nps >= 1.5;
+    assert.match(notes[0], standardHasIt ? /The standard for NPS .* is in the Weld table.*it differs/u : /the standard, the Weld table.*has no NPS/u, `${cls} ${nps}`);
+    olderNotes[standardHasIt ? 'has' : 'hasNot'] += 1;
+  }
+}
+assert.ok(olderNotes.has === 52 && olderNotes.hasNot > 50, JSON.stringify(olderNotes));
+assert.equal(olderTableNote('weld', 'CS', 10), null);
+
+console.log(`PASS shoe-db: tables whole; ${ods} ODs equal the published ones; pad widths, the workbook's own hot allowables (CS, SDSS, DSS; SS and CRA refused, D3) and every lookup rule as computed by hand; the weld table is the standard and the other says it is older (D2)`);

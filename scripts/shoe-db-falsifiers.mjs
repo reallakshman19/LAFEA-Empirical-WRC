@@ -35,6 +35,16 @@ export const FALSIFIERS = [
     mutations: [{ file: LOOKUP, find: 'const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T);', replace: 'const support = supportMaterial(cls, n);' }] },
   { name: 'SS given a corrosion allowance', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: DB, find: 'corrosionAllowance: { CS: 1, other: 0 },', replace: 'corrosionAllowance: { CS: 1, other: 1 },' }] },
+  { name: 'the older table is the default again', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'standardShoe({ table = STANDARD_TABLE,', replace: "standardShoe({ table = 'localStress'," }] },
+  { name: 'the older table not called older', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: '.label} (older)`', replace: '.label}`' }] },
+  { name: 'a shoe from the older table does not say so', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: '  if (older) notes.push(older);\n', replace: '' }] },
+  { name: 'a size the standard does not have is called a difference', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'tableClasses(STANDARD_TABLE).includes(cls) && tableSizes(STANDARD_TABLE, cls).includes(Number(nps))', replace: 'true' }] },
+  { name: 'a lower shoe not said', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "if (col('L') !== db.rules.weldLeverArm) notes.push(", replace: "if (false) notes.push(" }] },
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
