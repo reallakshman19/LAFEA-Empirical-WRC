@@ -129,4 +129,4 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
   ok('4. mesh study on the example (β 0.73): k within 3 %, hot spots within 10 % from level 1 to 2');
 }
 
-console.log(`trunnion-fe-check: ${checks} checks passed`);
+console.log(`wrc-pipe-trunnion-fe-check: ${checks} checks passed`);

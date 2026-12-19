@@ -1856,8 +1856,8 @@ downloads 1.9 MB before WRC appears.
   tube shells on the saddle weld line, rigid joints and cap, six unit cases, IIW hot spots, EPRI k),
   `trunnion-compare.js`, `trunnion-panel.js` (lazy, `trunnion-lazy.js`; FE in `trunnion-worker.js`).
 - `shoe-fe.js`: `groupTransform` is exported for the trunnion model; nothing else changed there.
-- Checks: `trunnion-kellogg-check` (the CRF workbook: line loads and trunnion stress exact; its conventions W1–W4 written
-  out reproduce its 16 results), `trunnion-fe-check` (equilibrium; EPRI TR-110162 flexibility 16 of 18 within the
-  pre-set 15 %, E5 a recorded miss; beside the nozzle model at β 0.32; mesh study; about 1¾ min), `trunnion-compare-check`.
+- Checks: `wrc-pipe-trunnion-kellogg-check` (the CRF workbook: line loads and trunnion stress exact; its conventions W1–W4 written
+  out reproduce its 16 results), `wrc-pipe-trunnion-fe-check` (equilibrium; EPRI TR-110162 flexibility 16 of 18 within the
+  pre-set 15 %, E5 a recorded miss; beside the nozzle model at β 0.32; mesh study; about 1¾ min), `wrc-pipe-trunnion-compare-check`.
   Browser: `e2e/trunnion-calculator.spec.js`. Record: docs/PIPE-TRUNNION.md.
 

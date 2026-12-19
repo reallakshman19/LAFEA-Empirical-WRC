@@ -1,7 +1,7 @@
 # Pipe trunnion (dummy leg): hand checks and shell FE
 
 Started 2026-12-19 on the owner's go-ahead ("ok next", the second candidate in the hand-check-and-FE survey). The
-Empirical view's **Pipe trunnion** sub-tab. Code in `src/app/trunnion/`; checks `scripts/trunnion-*-check.mjs`;
+Empirical view's **Pipe trunnion** sub-tab. Code in `src/app/trunnion/`; checks `scripts/wrc-pipe-trunnion-*-check.mjs`;
 browser test `e2e/trunnion-calculator.spec.js`.
 
 ## Why here
@@ -38,7 +38,7 @@ at arms 300 and 240 mm. The tab's starting case is this example with one arm (30
 
 - **Exact (1e-9):** the line loads at the trunnion and the pad's edge, the walls, and the trunnion's own stress
   (21.03 MPa).
-- **The workbook's own conventions** reproduce all 16 of its results and its 3 verdicts (scripts/trunnion-kellogg-check.mjs 2b):
+- **The workbook's own conventions** reproduce all 16 of its results and its 3 verdicts (scripts/wrc-pipe-trunnion-kellogg-check.mjs 2b):
   - **W1, pressure:** Lamé, the hoop stress at the inside surface; at the trunnion the outside radius is taken as the
     pipe's plus half the pad. The app uses Kellogg's thin-wall P·R/T on the pipe wall: 240.2 MPa against the
     workbook's 181.4 at the trunnion here (a thick wall, Rm/T 3.6), so the app is higher.

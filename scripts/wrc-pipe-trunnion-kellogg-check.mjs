@@ -161,4 +161,4 @@ const ex = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE);
   ok('4. WRC 537 beside it: refused past β 0.5 with its reason, calculated within it');
 }
 
-console.log(`trunnion-kellogg-check: ${checks} checks passed`);
+console.log(`wrc-pipe-trunnion-kellogg-check: ${checks} checks passed`);

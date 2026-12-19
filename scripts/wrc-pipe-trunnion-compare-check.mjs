@@ -47,4 +47,4 @@ const i = r0.cases.FA.points.findIndex((p) => p.place === 'WELD' && p.location =
 close(comb.rows[i].signed.longitudinal, 10 * r0.cases.FA.points[i].longitudinal + 8 * r0.cases.FL.points[i].longitudinal + 10 * r0.cases.FC.points[i].longitudinal, 'with signs at Au');
 assert.ok(cmp.points.length === 8 && cmp.points.every((p) => p.place === 'WELD'), 'the 8 points at the weld');
 console.log('PASS 2. Kellogg less pressure beside the FE hot spots; signs kept for the 8 points; nothing on the tab changes');
-console.log('trunnion-compare-check: 2 checks passed');
+console.log('wrc-pipe-trunnion-compare-check: 2 checks passed');
