@@ -89,8 +89,32 @@ within 15 % of the regression.
 | E6 | 39 | 0.64 | 14.3 | 5.93 / 6.18 (−4.0 %) | 26.3 / 25.6 (+2.8 %) | 1.063 / 1.095 (−2.9 %) |
 
 **16 of 18 within 15 %.** E5, the smallest trunnion at the regression's lower end, misses in-plane and out-of-plane;
-the finest mesh gives the same (−35.9 %, −31.1 %), so it is not the mesh. Not explained yet; it is reported as a miss.
+the finest mesh gives the same (−35.9 %, −31.1 %), so it is not the mesh. It is reported as a miss.
 All four trunnions past β 0.5 (E2, E3, E4, E6) pass. The model is a little stiffer than the regression throughout.
+
+**Looking into E5 (2026-12-19, after the criterion was applied; nothing refitted).** On the same pipe (D/T 26.4) the
+gap grows steadily as the trunnion gets smaller, and hardly depends on anything else:
+
+| Trunnion on the D/T 26.4 pipe | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI |
+|---|---|---|---|---|
+| 6.625 × 0.28 in (E2) | 0.66 | 22.7 | −10 % | −2 % |
+| 5.5 × 0.216 in | 0.55 | 24.5 | −14 % | −7 % |
+| 4.5 × 0.216 in | 0.44 | 19.8 | −22 % | −16 % |
+| 3.5 × 0.216 in (E5) | 0.34 | 15.2 | −37 % | −32 % |
+| 3.5 × 0.14 in | 0.35 | 24.0 | −38 % | −34 % |
+| 3.5 × 0.30 in | 0.33 | 10.7 | −38 % | −32 % |
+
+- Not the arm: 7, 14 and 21 in give −33, −37 and −44 % in-plane. A shorter arm narrows it, because k is the small
+  difference between the FE rotation and the trunnion's beam rotation (the FE rotation is only 1.5 times the beam's
+  for E5, against about 2 for E2), so a small error in either moves k a lot when the trunnion is small.
+- Not the pipe length: 60 in instead of 39 gives −35 %.
+- Not d/t: at d/D 0.34 the miss is the same for d/t 11, 15 and 24.
+- So it follows d/D. EPRI's in-plane regression gives d/D almost no weight (exponent 0.058); this model's k falls as
+  the trunnion gets smaller. Without EPRI's table rows (copyright, not read here) it can't be said which is right at
+  small d/D. At these sizes WRC 537 applies (β 0.3 to 0.4), and the FE's stresses there agree with the nozzle model.
+- What it means for use: the FE's flexibility is benchmarked for d/D 0.44 and above (within 15 % at D/T 39, within
+  22 % at D/T 26). The FE's stresses, which the tab uses, are what the nozzle-model comparison and the mesh study
+  check.
 
 ### Beside the nozzle cross-check
 
@@ -108,4 +132,5 @@ governing hot spots under 10 % (10,604 / 17,600 / 36,122 unknowns; about 4, 8 an
 - A published worked example of Kellogg's trunnion pages (3810 pp. 12–13): the owner's private copy has them; the
   app uses pages 1 to 7 only, as the shoe does.
 - Several load cases and a load table (the shoe has them); a sketch; the project file and report.
-- E5's miss against EPRI.
+- E5's miss against EPRI: it follows d/D (above). EPRI's own table rows for d/D near 0.34, or another published
+  flexibility source for small trunnions, would settle which side is off.
