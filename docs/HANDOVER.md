@@ -1881,3 +1881,14 @@ downloads 1.9 MB before WRC appears.
   pre-set 15 %, E5 a recorded miss; beside the nozzle model at β 0.32; mesh study; about 1¾ min), `wrc-pipe-trunnion-compare-check`.
   Browser: `e2e/trunnion-calculator.spec.js`. Record: docs/PIPE-TRUNNION.md.
 
+### 3.3zz13 Bare pipe on a bearing (2026-12-19)
+
+- `src/app/barepipe/`: `barepipe-hand.js` (the CRF workbook's S = 1.17·f·√R / t^1.5 ≤ 0.67·Sh and its table; the ring
+  constant; Kellogg's 1.5 for comparison), `barepipe-series.js` (Bijlaard's double series with Morley's equation; the
+  beam stress; the long-cylinder band), `barepipe-fe.js` (the pipe as CST + DKT shells, diaphragm ends, a graded
+  structured grid with an odd number of lines round the pipe, the bearing as nodal pressure), `barepipe-case.js`,
+  `barepipe-panel.js` (lazy, `barepipe-lazy.js`; FE in `barepipe-worker.js`).
+- The shell core is unchanged. Found in it: a zero-stiffness mode on an even number of columns round a free cylinder,
+  hoop elements must be under about 0.3·√(R·t), and the triangle split matters (docs/BARE-PIPE.md).
+- Checks: `wrc-bare-pipe-hand-check`, `wrc-bare-pipe-series-check`, `wrc-bare-pipe-fe-check` (about 1¾ min). Browser:
+  `e2e/bare-pipe.spec.js`. Record: docs/BARE-PIPE.md.

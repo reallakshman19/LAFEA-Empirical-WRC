@@ -80,6 +80,11 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-19: bare pipe on a bearing.** A Bare pipe on a bearing sub-tab: the CRF workbook's check (exact), Bijlaard's
+shell-theory series and a shell FE. Checks: `wrc-bare-pipe-hand-check` 5/5, `wrc-bare-pipe-series-check` 4/4 (pinched cylinder
++0.06 %, band +0.14 %), `wrc-bare-pipe-fe-check` 5/5 (band −2.2 % pass; pinched cylinder −8.7 % and patch bending along the pipe
+−15.6 % recorded misses). docs/BARE-PIPE.md.
+
 **2026-12-19: pipe trunnion.** A Pipe trunnion sub-tab: Kellogg at the trunnion and the pad's edge, the trunnion's own
 stress, WRC 537 where it applies, and a shell FE of the pipe and trunnion tube on their saddle weld line that also covers
 trunnions past β 0.5. Checks: `wrc-pipe-trunnion-kellogg-check` 8/8, `wrc-pipe-trunnion-fe-check` 4/4 (EPRI TR-110162 flexibility 16 of

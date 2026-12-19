@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+
+// The Bare pipe tab (src/app/barepipe/): loaded the first time it is shown; the CRF workbook's example with each
+// input's source; the workbook check (S 8.16 MPa, passes) and the Kellogg line; shell theory beside it (53.3 MPa);
+// the three limit lists; the table button; the shell FE on one coarse mesh, and out of date after a new input.
+test('the bare pipe tab: sources, hand check, shell theory, limits and the shell FE', async ({ page }) => {
+  test.setTimeout(240000);
+  const requests = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await expect(page.locator('[data-empirical-subview="WRC"] [data-act="example"]')).toBeVisible();
+  expect(requests.some((u) => /barepipe-panel/u.test(u)), 'the bare pipe screen is not part of the first load').toBe(false);
+
+  await page.locator('#empirical-tab-BAREPIPE').click();
+  const tab = page.locator('[data-empirical-subview="BAREPIPE"]');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Passes');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('8.16');
+  await expect(tab.locator('[data-source="pipe.outsideRadius"]')).toHaveText('Source: Example (CRF bare pipe workbook)');
+  const hand = tab.locator('[data-role="hand-table"] tbody tr');
+  await expect(hand).toHaveCount(2);
+  await expect(hand.nth(0)).toContainText('8.16');
+  await expect(hand.nth(1)).toContainText('12.24');
+  await expect(tab.locator('[data-role="shell-table"] tbody tr').first()).toContainText('53.3');
+  await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(6);
+  await expect(tab.locator('[data-role="shell-limits"] li')).toHaveCount(4);
+  await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(6);
+
+  // The table button: a 12 in pipe takes R and W from the workbook's table.
+  await tab.locator('[data-bp="pipe.nps"]').fill('12');
+  await tab.locator('[data-act="table"]').click();
+  await expect(tab.locator('[data-bp="pipe.outsideRadius"]')).toHaveValue('161.9');
+  await expect(tab.locator('[data-source="bearing.width"]')).toHaveText('Source: The CRF workbook\'s table for this size');
+
+  // The shell FE, one coarse mesh, on the example.
+  await tab.locator('[data-act="reset"]').click();
+  await tab.getByLabel('Then a finer mesh, with the change').uncheck();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr')).toHaveCount(1);
+  await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr').first()).toContainText('50.8');
+  await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden();
+  await tab.locator('[data-bp="bearing.length"]').fill('120');
+  await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeVisible();
+});
