@@ -51,3 +51,33 @@ test('a load type sets the code-check limits per case, is kept, and is in the re
   await calc.locator('.wrc__cases button[data-case="0"]').click();
   await expect(calc.locator('[data-casetype]')).toHaveValue('OCCASIONAL');
 });
+
+test('the shear on its own: off by default, its own row and limit on choice, in the note, the report and the file', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const check = calc.locator('[data-slot="check"]');
+  await calc.locator('[data-act="example"]').selectOption('TRUNNION_10IN');
+  await calc.locator('[data-k="allowableS"]').fill('100');
+  await calc.locator('[data-load="Vc"]').fill('200000');
+  await calc.locator('[data-load="Vl"]').fill('200000');
+  await expect(calc.locator('[data-k="shearCheck"]')).toHaveValue('OFF');
+  await expect(calc.locator('[data-k="shearFactor"]')).toBeHidden();
+  await expect(check.locator('tbody tr')).toHaveCount(3);
+  await expect(check.locator('h3')).toContainText('PASS');
+
+  await calc.locator('[data-k="shearCheck"]').selectOption('ON');
+  await expect(calc.locator('[data-k="shearFactor"]')).toHaveValue('0.6');
+  await expect(check.locator('tbody tr')).toHaveCount(4);
+  await expect(check).toContainText('τ, shear alone (highest around the attachment)');
+  await expect(check).toContainText('0.6 S');
+  await expect(check.locator('h3')).toContainText('PASS');
+  await expect(calc.locator('ul.wrc__notes')).toContainText('the two shear forces peak together between the eight points');
+  await calc.locator('[data-k="shearFactor"]').fill('0.5');
+  await expect(check.locator('h3')).toContainText('FAIL');
+
+  const [download] = await Promise.all([page.waitForEvent('download'), calc.locator('[data-act="download"]').click()]);
+  const report = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  expect(report).toContain('data-role="report-shear-check"');
+  await page.reload();
+  await expect(calc.locator('[data-k="shearCheck"]')).toHaveValue('ON');
+  await expect(calc.locator('[data-k="shearFactor"]')).toHaveValue('0.5');
+});

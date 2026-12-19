@@ -1733,6 +1733,25 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-maximum-curves-check.mjs` (brute force over every choice of raised values at 864 points, and over
   the 64 sign combinations in 96 cases) and 23 falsifiers; `e2e/wrc-sphere.spec.js` gains the choice.
 
+### 3.3zz11 The shear stress on its own in the code check (a choice, off by default, any shell)
+
+- The shear was always part of the stress intensity but had no limit of its own. New under Allowables, "Shear stress":
+  "Not checked on its own" (the default) or "Checked on its own", with the limit as a share of S: 0.6, the strict end of
+  the usual 0.6 to 0.8 (the walkthrough of §3.3zz7); editable, above 0 and at most 1. Keys `shearCheck` and `shearFactor`, shared
+  by the shell; `src/app/wrc/wrc-shear-check.js`. Common practice, not a WRC 537 rule, and the screen and report say so.
+- **The value is the highest shear anywhere around the attachment, not at the eight points.** On a round attachment
+  WRC 537 eqs. 19, 48 and 49 vary as sin θ and cos θ, so both shear forces together reach their resultant between the
+  points: √(V1² + V2²)/(π·r0·T), plus the torsion. The eight points hold each force alone and can be 1/√2 of it. On a
+  square or rectangular footprint each face carries one force, so the points hold the peak. The walkthrough reads the
+  points: 243.70 psi; the app gives 254.93 psi, and a note names both values whenever they differ.
+- **Limits by load type:** factor·S; k·factor·S occasional; no item for an operating case (secondary range only).
+- **When it decides:** PL ≤ 1.5·S already keeps the shear at the points to 0.75·S, so with one shear force the new item is at
+  most 1.25 times stricter than PL; with two, up to 1.77 times, because the stress intensities are read at the points only.
+- Kn, Kb, the pressure and the maximum curves do not touch it. Reversing a load does not change it, so "Worst of every
+  direction" ranks without it, like Pm. The allowable loads include it (proportional to the loads, so still exact).
+- Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
+  falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

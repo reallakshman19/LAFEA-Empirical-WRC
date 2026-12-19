@@ -4,7 +4,8 @@
  * Why a search is exact here: the WRC 537 stresses at each point are linear in the loads, and the pressure stress
  * does not change with them. So at each point the stress state is affine in a factor k on the loads, and its
  * Tresca stress intensity (σ3 = 0 at the surface) is max(σ1, 0) − min(σ2, 0), a convex function of k. The code
- * check's values are maxima of such intensities over the points and the locations, or the pressure-only Pm, so the
+ * check's values are maxima of such intensities over the points and the locations, the pressure-only Pm, or the shear
+ * alone (the length of the shear force plus the torsion, proportional to k), so the
  * check's worst ratio is convex in k as well; so is its largest over every sign combination of the loads (the "worst of
  * every direction" option), a maximum of such ratios. The k that pass therefore form one interval around 0 (when the
  * pressure alone passes), and bisection finds its end.

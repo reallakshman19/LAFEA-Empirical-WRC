@@ -14,7 +14,7 @@ import { gapLabel, ruleText, spacingSentence, vesselChecks, vesselMessages } fro
 import { buildUnrolledHtml, unrolledLayout } from './vessel-unrolled.js';
 import { usesGlobal } from './vessel-axes.js';
 import { overlapMessages, stressMap, stressMapNote } from './vessel-stressmap.js';
-import { REPORT_STYLE, SIGN_HTML, attachmentReportParts, generatedLine, limitationsHtml, reportDocument } from './wrc-report.js';
+import { REPORT_STYLE, SIGN_HTML, attachmentReportParts, generatedLine, limitationsHtml, reportDocument, shearRow } from './wrc-report.js';
 import { lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 import { vesselFeChapterHtml } from './vessel-fe-report.js';
 
@@ -107,7 +107,7 @@ ${sphere ? `<tr><td>Shell</td><td>—</td><td class="n">${esc(WRC_SHELL_TYPES[fi
 <tr><td>Cylinder length between heads or stiffeners</td><td>L</td><td class="n">${Number(first.cylinderLength) > 0 ? L(Number(first.cylinderLength), 0) : 'not given'}</td><td>${u.length}</td></tr>`}
 <tr><td>Design pressure (internal +)</td><td>p</td><td class="n">${S(Number(first.designPressure) || 0, 3)}</td><td>${u.stress}</td></tr>
 ${first.pressureStressMethod === 'LAME' ? '<tr><td colspan="4">Pressure stress: thick wall (Lamé), at each surface. The radial stress (−p at the inside surface) is not added; PL and Pm use the thin-shell membrane stress.</td></tr>\n' : ''}${loadDirectionsMode(first) === 'WORST' ? `<tr><td colspan="4">${esc(`${WRC_LOAD_DIRECTIONS_TEXT} ${WRC_LOAD_DIRECTIONS_FE_TEXT}`)}</td></tr>\n` : ''}${sphere && maximumCurvesMode(first) === 'MAXIMUM' ? `<tr><td colspan="4">${esc(WRC_MAXIMUM_CURVES_TEXT)}</td></tr>\n` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(first.allowableS), 2)} / ${Number(first.allowableSps) > 0 ? S(Number(first.allowableSps), 2) : `${S(3 * Number(first.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
-<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[first.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>` : '<tr><td colspan="4">No allowable stress entered: stresses only, no code check.</td></tr>'}
+<tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[first.bendingClass] ?? WRC_BENDING_CLASS.Q)}</td></tr>${shearRow(first)}` : '<tr><td colspan="4">No allowable stress entered: stresses only, no code check.</td></tr>'}
 </table>`;
 
   // 2. Every attachment's governing result.
