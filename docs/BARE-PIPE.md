@@ -70,7 +70,7 @@ Even with these, the FE reads low against shell theory on local loads, and conve
 
 ## Benchmarks
 
-Criteria written before any benchmark run (2026-12-19, about 16:20 Muscat), unchanged after:
+Criteria written before any benchmark run (2026-12-19, about 15:48 Muscat, in the working notes), unchanged after:
 
 | Case | Source | Compared | Criterion | Result |
 |---|---|---|---|---|
