@@ -20,3 +20,7 @@ validation/**/*.pdf
 validation/*.xlsx
 validation/*.xlsm
 validation/*.xls
+
+# The basis documents are third-party copyright: kept on the owner's PC, never committed. Only the list of them is.
+docs/basis/*
+!docs/basis/README.md

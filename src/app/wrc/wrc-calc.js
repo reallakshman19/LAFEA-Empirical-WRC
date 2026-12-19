@@ -32,6 +32,7 @@ import { WRC_SPHERE_LOAD_NAMES, calculateWrc537Sphere, deriveSphereGeometry, isS
 import { directionsNote, loadDirectionsMode, turnedLoads, worstDirections } from './wrc-directions.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
+import { attachmentSide, attachmentSideException } from './wrc-attachment-side.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 import { shearFactorProblem, shearNote, withShearItem } from './wrc-shear-check.js';
@@ -886,7 +887,8 @@ export function wrcTierText(r) {
 
 /**
  * One attachment, one load case: the shell is checked at every location from wrcLocationInputs.
- * `governing` and `codeCheck` are the worst over the locations; each location keeps its full result.
+ * `governing` and `codeCheck` are the worst over the locations; each location keeps its full result. With Kn and Kb from the
+ * fillet radius, `attachmentSide` is the stress in the attachment at the fillet (wrc-attachment-side.js).
  */
 export function calculateWrcAttachment(input) {
   const padded = hasPad(input);
@@ -925,7 +927,13 @@ export function calculateWrcAttachment(input) {
       };
     }
   }
-  return { input: structuredCloneSafe(input), padded, pad, locations, ok, tier: ok ? tier : WRC_TIER.BLOCKED, reasons, warnings, governing, codeCheck };
+  // Kn and Kb from the fillet radius: also the stress on the attachment's side of it (Appendix B §B.4), on its own.
+  const side = ok ? attachmentSide(input, loadsToBase(input)) : null;
+  const notes = warnings.map((w) => w.replace(/(tresses in the trunnion and its weld are not calculated)\.$/u, `$1${attachmentSideException(side)}.`));
+  return {
+    input: structuredCloneSafe(input), padded, pad, locations, ok, tier: ok ? tier : WRC_TIER.BLOCKED, reasons, warnings: notes, governing, codeCheck,
+    ...(side ? { attachmentSide: side } : {}),
+  };
 }
 
 /**
