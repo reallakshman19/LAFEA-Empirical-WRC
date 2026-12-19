@@ -9,6 +9,7 @@ import {
   curveEndMode, deriveWrcGeometry, fmt, isHeadShell, isSphereShell, isTrunnion, wrcTierText,
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput } from './wrc-sphere-calc.js';
+import { ATTACHMENT_SIDE_TITLE, attachmentSideException, attachmentSideNotes } from './wrc-attachment-side.js';
 import { shearCheckOn, shearFactor } from './wrc-shear-check.js';
 import { WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode, turnedLoads } from './wrc-directions.js';
@@ -178,6 +179,22 @@ function typedRows(batch, i) {
 <tr><td>Occasional factor on the sustained limits</td><td>k</td><td class="n">${fmt(i.occasionalFactor === '' || i.occasionalFactor == null ? 1.2 : Number(i.occasionalFactor), 2)}</td><td>—</td></tr>` : ''}`;
 }
 
+/** Appendix B §B.4: the stress in the attachment at the weld fillet, for one load case (wrc-attachment-side.js). */
+function attachmentSideSection(a, trunnion) {
+  if (!a) return '';
+  const noun = trunnion ? 'trunnion' : 'nozzle';
+  const unit = esc(u.stress);
+  const rows = a.status === 'RECTANGULAR' ? '' : `<table><tr><th>Item</th><th>Symbol</th><th class="n">Value</th><th>Unit</th></tr>
+<tr><td>Factors from Figure B-2 at 2r/d = ${fmt(a.abscissa, 3)} (d = ${L(a.d, 2)} ${u.length})</td><td>K<sub>n</sub> / K<sub>b</sub></td><td class="n">${fmt(a.Kn, 3)} / ${fmt(a.Kb, 3)}</td><td>—</td></tr>${a.status === 'OK' ? `
+<tr><td>Axial stress in the ${noun}</td><td>P/A</td><td class="n">${S(a.axial, 3)}</td><td>${unit}</td></tr>
+<tr><td>Bending stress in the ${noun}, resultant of both moments</td><td>M/Z</td><td class="n">${S(a.bending, 3)}</td><td>${unit}</td></tr>
+<tr><td><b>Peak stress at the fillet</b></td><td>K<sub>n</sub>·P/A + K<sub>b</sub>·M/Z</td><td class="n"><b>${S(a.peak, 3)}</b></td><td>${unit}</td></tr>` : ''}
+</table>`;
+  return `
+<div data-role="report-attachment-side"><h4>${ATTACHMENT_SIDE_TITLE}</h4>
+${rows}<p class="muted">${attachmentSideNotes(a, { fmt, noun }).map(esc).join(' ')}</p></div>`;
+}
+
 /** The shear check's limit, when it is on (wrc-shear-check.js). */
 export function shearRow(i) {
   if (!shearCheckOn(i) || !(Number(i.allowableS) > 0)) return '';
@@ -261,7 +278,7 @@ function sphereCurveSection(l, padded) {
 function sphereLimitations(i, padded, trunnion, allowable, first) {
   const g = first.geometry ?? {};
   return [
-    `Host ${isHeadShell(i) ? 'head' : 'spherical shell'} stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only, at the eight points of WRC 537 Table 1. Stresses in the ${trunnion ? 'trunnion' : 'attachment or nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated (§3.5.1).`,
+    `Host ${isHeadShell(i) ? 'head' : 'spherical shell'} stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only, at the eight points of WRC 537 Table 1. Stresses in the ${trunnion ? 'trunnion' : 'attachment or nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated (§3.5.1)${attachmentSideException(first.attachmentSide)}.`,
     padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge, read on the rigid charts). WRC 537 has no pad rule; this is common practice.' : '',
     isHeadShell(i) ? esc(WRC_HEAD_TEXT[i.shellType]) : '',
     g.kind === 'HOLLOW' && !g.rectangular ? 'Nozzle charts exist only for γ 5, 15 and 50 and some τ values; between them the curve values are interpolated (engineering judgement, not a WRC rule). Outside the charts the case is not calculated.' : '',
@@ -308,7 +325,7 @@ ${locationTable(l.result, l.id === r.governing.locationId)}${spreadLine(l.result
     return `${head}
 ${tables}
 <p><b>Governing: ${r.governing.location}${padded ? `, ${esc(r.governing.label.toLowerCase())}` : ''}, stress intensity ${S(r.governing.stressIntensity, 3)} ${u.stress}.</b> This is the maximum over the eight WRC points${padded ? ' at each location' : ''} only, not a guaranteed shell maximum.</p>
-${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'PASS' : 'FAIL'}</b>.${loadTypeLine(r)}</p>` : ''}`;
+${cc ? `${checkTable(r.locations, padded)}<p>Code check for this case: <b class="${cc.pass ? 'pass' : 'fail'}">${cc.pass ? 'PASS' : 'FAIL'}</b>.${loadTypeLine(r)}</p>` : ''}${attachmentSideSection(r.attachmentSide, trunnion)}`;
   }).join('\n');
 
   // The directions note of each case and location is the table under the loads, not a line in the notes.
@@ -411,7 +428,7 @@ ${warnings.length ? `<h2>Notes</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>
 
   if (sphere) return { title: i.title, head, body, limitations: sphereLimitations(i, padded, trunnion, allowable, first), units: u };
   const limitations = [
-    `Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated.`,
+    `Host cylindrical shell stress at the attachment juncture${padded ? ' and at the pad edge' : ''} only. Stresses in the ${trunnion ? 'trunnion' : 'attachment, nozzle'}${padded ? ', pad or pad welds' : ' or its weld'} are not calculated${attachmentSideException(first.attachmentSide)}.`,
     padded ? 'The pad is checked with the two-location method (shell + pad at the attachment, shell alone at the pad edge). WRC 537 has no pad rule; this is common practice, and it assumes the pad is fully welded and acts with the shell.' : '',
     g0.rectangular ? 'Rectangular attachment: WRC 537 gives no method for torsion M<sub>T</sub> (§4.3.4), so torsion is not accepted. Tables 6–8 hold approximately for 0.25 ≤ β<sub>1</sub>/β<sub>2</sub> ≤ 4; factors between the printed rows are interpolated (engineering judgement). Torsion and footprints outside that range can be run with the shell FE model alone, which models the footprint as a stiff plate; its corner values depend on the mesh. Stresses in the lug, its welds or its pad are not calculated.' : '',
     `${i.pressureStressMethod === 'LAME' ? 'Pressure adds the thick-wall (Lamé) stress at each surface (the radial stress is not added; PL and Pm use the thin-shell membrane stress).' : 'Pressure adds the thin-shell membrane stress only.'} ${trunnion ? 'A trunnion does not open the shell; the local stress from it restraining the shell\'s pressure growth is not included.' : 'The extra pressure stress at the edge of the opening is not included.'}`,

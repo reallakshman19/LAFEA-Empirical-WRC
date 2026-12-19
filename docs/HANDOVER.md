@@ -1752,6 +1752,26 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz12 The attachment's side of the weld fillet (WRC 537 Appendix B §B.4)
+
+- With Kn and Kb "From fillet radius" (step E3), the calculator now also gives the stress at the other end of the fillet, in
+  the attachment itself: peak = Kn·|P|/A + Kb·M/Z, M the resultant of both moments, with the factors taken on the
+  attachment's outside diameter (h = dn, §B.2). `src/app/wrc/wrc-attachment-side.js`, `attachmentSide` on an attachment's result;
+  a block under the code check and one for each load case in the report. Nothing to switch on, and no other number changes.
+- **Not the walkthrough's shortcut.** The guide of §3.3zz7 suggests the higher of the shell's and the nozzle's factors on the
+  shell stresses. §B.3.1 gives the shell its own factors, and §B.4 puts the attachment's on the attachment's own P/A and
+  M·c/I stress, so that is what the app does. Its two factors are met: 4.9307 and 4.5621.
+- **Where no stress is given, with the reason:** a thin wall, because §B.4 says the method "would not be proper" for a thin,
+  flexible nozzle (no number there; rm/t above 10 is used, judgement), so most standard pipe is told so; a hollow one with no wall
+  entered; a lug, whose footprint includes the weld legs. Thicker hollow ones carry the caution.
+- The wall thickness box, for spheres only until now, also shows on a cylinder when the factors come from the fillet. It is
+  used for nothing else there.
+- A peak stress for a fatigue check: no limit, not in the code check. Torsion, shear and pressure are not part of §B.4.
+- Proof: `scripts/wrc-attachment-side-check.mjs` (the section summed over fibres) and 22 falsifiers;
+  `e2e/wrc-appendix-b-scf.spec.js` gains it.
+- The bulletin, the guide and the other basis documents are now in `docs/basis/` on the owner's PC, ignored by git; only the
+  list, `docs/basis/README.md`, is committed.
+
 ### 3.4 CI and Pages
 
 - **`ci.yml`:**

@@ -15,6 +15,7 @@ import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } 
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { createHistory } from '../sketch/history.js';
 import { parseLoadsTable, pasteSummary, planLoadsPaste } from './loads-paste.js';
+import { ATTACHMENT_SIDE_TITLE, attachmentSideException, attachmentSideNotes } from './wrc-attachment-side.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, loadDirectionsMode } from './wrc-directions.js';
 import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allowable-loads.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
@@ -73,8 +74,8 @@ const FIELDS = [
     help: 'On a cylinder WRC 537 gives a solid bar and a pipe of the same diameter the same shell stress. On a sphere a solid bar is read on the rigid charts and a pipe on the nozzle charts.' },
   { group: 'Attachment', key: 'attachmentOutsideDiameter', label: 'Outside diameter at shell', kind: 'length', only: 'ROUND TRUNNION',
     help: 'Where it meets the shell. On a cylinder WRC 537 needs β = 0.875·r0/Rm from 0.05 to 0.5; on a sphere U = r0/√(Rm·T) within the range of the charts.' },
-  { group: 'Attachment', key: 'attachmentThickness', label: 'Wall thickness at shell (t)', kind: 'length', only: 'ROUND TRUNNION', shell: SPHERES,
-    help: 'Nozzle or pipe-trunnion wall, corroded if it corrodes. The sphere nozzle charts need γ = rm/t and τ = T/t. Not used for a solid trunnion.' },
+  { group: 'Attachment', key: 'attachmentThickness', label: 'Wall thickness at shell (t)', kind: 'length', only: 'ROUND TRUNNION', shell: SPHERES, orWhen: 'scfMethod APPENDIX_B',
+    help: 'Nozzle or pipe-trunnion wall, corroded if it corrodes. The sphere nozzle charts need γ = rm/t and τ = T/t. On a cylinder it is used only for the stress in the attachment itself, when Kn and Kb come from the fillet radius. Not used for a solid trunnion.' },
   { group: 'Attachment', key: 'attachmentLength', label: 'Length along the shell (2·c2)', kind: 'length', only: 'RECTANGULAR',
     help: 'Footprint length along the cylinder axis. On a sphere the footprint must be square.' },
   { group: 'Attachment', key: 'attachmentWidth', label: 'Width around the shell (2·c1)', kind: 'length', only: 'RECTANGULAR',
@@ -338,6 +339,7 @@ export function mountWrcCalculator(host) {
         <div data-slot="status"></div>
         <div data-slot="table"></div>
         <div data-slot="check"></div>
+        <div data-slot="attachmentSide"></div>
         <details class="wrc__limits" data-role="allowable-loads">
           <summary>Allowable loads and what to change</summary>
           <p class="wrc__help" id="wrc-help-limits">${LIMITS_HELP}</p>
@@ -369,7 +371,7 @@ export function mountWrcCalculator(host) {
     if (f.select) control = `<select data-k="${f.key}" ${described}>${Object.entries(f.select).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     else if (f.text) control = `<input data-k="${f.key}" type="text" maxlength="40" ${described}>`;
     else control = `<input data-k="${f.key}" type="number" step="any"${f.signed ? '' : ' min="0"'} inputmode="decimal" ${described}><em${f.kind ? ` data-unit-kind="${f.kind}"` : ''}>${f.unit ?? ''}</em>`;
-    return `<div class="wrc__field"${f.only ? ` data-only="${f.only}"` : ''}${f.shell ? ` data-shell="${f.shell}"` : ''}${f.when ? ` data-when="${f.when}"` : ''}>
+    return `<div class="wrc__field"${f.only ? ` data-only="${f.only}"` : ''}${f.shell ? ` data-shell="${f.shell}"` : ''}${f.when ? ` data-when="${f.when}"` : ''}${f.orWhen ? ` data-or-when="${f.orWhen}"` : ''}>
       <label class="wrc__row"><span>${f.label}${f.optional ? ' <small>(optional)</small>' : ''}</span>${control}</label>
       <p class="wrc__fieldhelp" id="wrc-help-${f.key}">${f.help}</p></div>`;
   };
@@ -564,7 +566,9 @@ export function mountWrcCalculator(host) {
     const sphere = isSphereShell(state);
     for (const row of host.querySelectorAll('.wrc__field')) {
       const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
-      const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType);
+      // `orWhen`: shown on other shells too while that select holds one of the values (the wall, for Appendix B §B.4).
+      const [orKey, ...orValues] = (row.dataset.orWhen ?? '').split(' ');
+      const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType) || orValues.includes(String(state[orKey] ?? ''));
       // `when`: "key value…", shown only while that select holds one of the values (step E3).
       const [whenKey, ...whenValues] = (row.dataset.when ?? '').split(' ');
       const whenOk = !row.dataset.when || whenValues.includes(String(state[whenKey] ?? ''));
@@ -605,6 +609,7 @@ export function mountWrcCalculator(host) {
 
     renderEnvelope();
     renderCheck();
+    renderAttachmentSide();
     renderLimitsStale();
     renderFe();
     const tierClass = { SOURCE_QUALIFIED: 'ok', TABULATED_ROW: 'ok', INTERPOLATED: 'warn', HELD: 'warn', BLOCKED: 'bad' }[result.tier];
@@ -633,7 +638,7 @@ export function mountWrcCalculator(host) {
     }
     $('[data-slot="notes"]').innerHTML = `
       ${result.warnings.length ? `<ul class="wrc__notes">${result.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
-      <p class="wrc__help">Only stress in the shell at the attachment${hasPad(state) ? ' and at the pad edge' : ''} is calculated, not in the ${attachmentNoun(state)}${hasPad(state) ? ', pad or its welds' : ' or its weld'}. ${state.pressureStressMethod === 'LAME' ? 'Pressure adds the thick-wall (Lamé) stress at each surface.' : 'Pressure adds the thin-shell membrane stress only.'}</p>`;
+      <p class="wrc__help">Only stress in the shell at the attachment${hasPad(state) ? ' and at the pad edge' : ''} is calculated, not in the ${attachmentNoun(state)}${hasPad(state) ? ', pad or its welds' : ' or its weld'}${attachmentSideException(result.attachmentSide)}. ${state.pressureStressMethod === 'LAME' ? 'Pressure adds the thick-wall (Lamé) stress at each surface.' : 'Pressure adds the thin-shell membrane stress only.'}</p>`;
     renderSummary(result.ok ? tierClass : 'bad');
     restoreCaseFocus(savedFocus);
     saveVessel(vessel);
@@ -1201,6 +1206,21 @@ export function mountWrcCalculator(host) {
       svg.addEventListener('pointerdown', read);
       svg.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') readout.textContent = idle; });
     }
+  }
+
+  /** Appendix B §B.4: the stress in the attachment at the weld fillet, when Kn and Kb come from its radius. */
+  function renderAttachmentSide() {
+    const slot = $('[data-slot="attachmentSide"]');
+    const a = result.ok ? result.attachmentSide : null;
+    if (!a) { slot.innerHTML = ''; return; }
+    const noun = attachmentNoun(state);
+    const notes = attachmentSideNotes(a, { fmt, noun }).map((t) => `<p class="wrc__help">${escapeHtml(t)}</p>`).join('');
+    const row = (label, value, unit = '') => `<tr><td>${label}</td><td>${value}</td><td>${unit}</td></tr>`;
+    const table = a.status === 'RECTANGULAR' ? '' : `<table class="wrc__table"><tbody>
+      ${row('Kn / Kb, from 2r/d', `${fmt(a.Kn, 3)} / ${fmt(a.Kb, 3)}`, `2r/d = ${fmt(a.abscissa, 3)}`)}
+      ${a.status === 'OK' ? `${row('P/A, axial', S(a.axial, 2), U().stress)}${row('M/Z, bending (both moments)', S(a.bending, 2), U().stress)}
+      ${row('<b>Peak at the fillet, Kn·P/A + Kb·M/Z</b>', `<b data-role="attachment-side-peak">${S(a.peak, 2)}</b>`, U().stress)}` : ''}</tbody></table>`;
+    slot.innerHTML = `<section data-role="attachment-side" data-status="${a.status}"><h3 class="wrc__h">${ATTACHMENT_SIDE_TITLE}: the ${noun}</h3>${table}${notes}</section>`;
   }
 
   function renderCheck() {
