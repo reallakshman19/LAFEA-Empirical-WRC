@@ -4,8 +4,8 @@
  * Why a search is exact here: the WRC 537 stresses at each point are linear in the loads, and the pressure stress
  * does not change with them. So at each point the stress state is affine in a factor k on the loads, and its
  * Tresca stress intensity (σ3 = 0 at the surface) is max(σ1, 0) − min(σ2, 0), a convex function of k. The code
- * check's values are maxima of such intensities over the points and the locations, the pressure-only Pm, or the shear
- * alone (the length of the shear force plus the torsion, proportional to k), so the
+ * check's values are maxima of such intensities over the points and the locations, the same over the attachment's own
+ * wall, the pressure-only Pm, or the shear alone (the length of the shear force plus the torsion, proportional to k), so the
  * check's worst ratio is convex in k as well; so is its largest over every sign combination of the loads (the "worst of
  * every direction" option), a maximum of such ratios. The k that pass therefore form one interval around 0 (when the
  * pressure alone passes), and bisection finds its end.
@@ -103,7 +103,8 @@ export const thicknessStep = (input) => (unitSystem(input).id === 'US' ? 25.4 / 
  * load case of every input passes the code check. `inputs` is one attachment's input (with its loadCases) or a
  * list of them: the shell is shared, so its thickness is checked on every attachment. Returns { status, value? }:
  * PASSES (already passes), FOUND (`value`), NONE (not within the steps), BLOCKED (WRC 537 does not cover an
- * attachment there before all pass: `value` is where), NO_CHECK (no allowable S).
+ * attachment there before all pass: `value` is where), NO_CHECK (no allowable S), WALL (an attachment's
+ * own wall fails its check, which no shell or pad thickness changes).
  */
 export function thicknessToPass(inputs, field, { step, steps = 200 } = {}) {
   const list = Array.isArray(inputs) ? inputs : [inputs];
@@ -113,6 +114,7 @@ export function thicknessToPass(inputs, field, { step, steps = 200 } = {}) {
       const batch = calculateWrc537Cases({ ...input, [field]: value });
       if (!batch.allCalculated) return 'BLOCKED';
       if (!batch.codeCheck) return 'NO_CHECK';
+      if (batch.cases.some((c) => c.result.codeCheck?.wall?.pass === false)) return 'WALL';
       pass &&= batch.codeCheck.pass;
     }
     return pass ? 'PASS' : 'FAIL';
@@ -121,7 +123,7 @@ export function thicknessToPass(inputs, field, { step, steps = 200 } = {}) {
   const now = Number(list[0]?.[field]);
   if (!(now > 0)) return { status: 'NONE' };
   const first = verdict(now);
-  if (first === 'NO_CHECK') return { status: 'NO_CHECK' };
+  if (first === 'NO_CHECK' || first === 'WALL') return { status: first };
   if (first === 'PASS') return { status: 'PASSES' };
   if (first === 'BLOCKED') return { status: 'BLOCKED', value: now };
   const start = Math.floor(now / grid + 1e-9) * grid;

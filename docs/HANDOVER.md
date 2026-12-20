@@ -1752,6 +1752,25 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz17 The strength of the nozzle's or trunnion's own wall (off by default)
+
+- Enter "Allowable of the nozzle or trunnion" (an attachment input, `nozzleAllowable`) and the attachment's own wall is checked
+  where it meets the shell: `src/app/wrc/wrc-nozzle-wall.js`, `nozzleWall` on an attachment's result. Not a WRC 537 rule (§3.5.1
+  only warns of it) but the ordinary section check: ±M/Z − P/A, the highest section shear plus torsion, all at one point (the
+  safe side), and in a nozzle the pressure: hoop, −p/2 through the wall, and its end pull both with and without, because the
+  loads entered may or may not hold it. Tresca.
+- **Limit: S of the attachment, k·S for an occasional case.** No 1.5·S for bending and no secondary range for an operating
+  case: judgement, the strict side.
+- **One verdict.** The wall is a row of the code check and counts in its PASS or FAIL, so the list of attachments, the load
+  cases, the CSV and the vessel report follow. The shell's stresses do not change. Asked for without a usable wall thickness,
+  the attachment is not calculated, with the reason, so an unmade check never sits beside a PASS. With no S for the shell
+  there is no code check at all, and the block says so.
+- The limits search covers it. No shell or pad thickness mends a failing wall, so `thicknessToPass` answers `WALL`.
+- Not for lugs (the footprint holds the weld legs). Not included, and said: the local bending at the joint itself (FE), stress
+  concentration, buckling, the weld.
+- Proof: `scripts/wrc-nozzle-wall-check.mjs` (sections summed, Tresca by turning a cut plane, the stress walked round the wall, a
+  hand sheet) and 38 falsifiers; `e2e/wrc-nozzle-wall.spec.js`.
+
 ### 3.3zz16 Pipe shoes: the plate of a stainless pipe's shoe is a choice (D7)
 
 - The workbook disagrees with itself: its material table gives an SS shoe A240 316/316L plate, its weld check A283 Gr.C (A387 from
