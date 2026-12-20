@@ -485,6 +485,18 @@ pipe size, or typed).
   a pad. It reads low against shell theory (2 to 16 % on the benchmarks; two of the criteria set beforehand missed).
   A cross-check: no hand number changes. See [docs/BARE-PIPE.md](docs/BARE-PIPE.md).
 
+## Branch connection calculator
+
+Empirical tab → **Branch connection** (loaded when first opened). One welded-on branch on a run pipe; each input
+shows where its value came from (the CRF branch reinforcement workbook's example, or typed).
+
+- **Hand check (the verdict):** ASME B31.3 304.3.3 area replacement for internal pressure, as the CRF workbook
+  computes it, every step shown, with the 304.3.1 limits. The workbook's example matches its cached values exactly.
+- **Factors:** B31.3 Table D300 (fabricated tee) and EPRI TR-110996's i and k equations for unreinforced branches.
+- **Shell FE, on request:** the trunnion model with the hole open; the branch's local flexibility k and stress index C
+  (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), C is mostly within the 25 % set
+  beforehand but this FE's k is about 17 % low (stiffer), more for small branches. See [docs/BRANCH.md](docs/BRANCH.md).
+
 ## Run
 
 ```powershell

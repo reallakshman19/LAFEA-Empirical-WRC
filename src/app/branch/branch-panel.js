@@ -1,0 +1,214 @@
+/**
+ * The Branch connection tab (Empirical view): one welded-on branch on a run pipe.
+ *
+ *  - Inputs, each with where its value came from (the CRF workbook's example, or typed).
+ *  - Hand check: B31.3 304.3.3 reinforcement for internal pressure, every intermediate shown (branch-reinforcement.js),
+ *    with B31.3 304.3.1's limits; the verdict rests on it alone.
+ *  - Stress intensification and flexibility factors by published equations (branch-sif.js): B31.3 Table D300 and
+ *    EPRI TR-110996.
+ *  - The shell FE (branch-fe.js), on request in a Web Worker, a coarse mesh then a finer one: the branch's local
+ *    flexibility k and stress index C, beside the equations. A cross-check: no hand number changes.
+ * The case is kept in this browser. Lengths mm, pressure and stresses MPa.
+ */
+import '../shoe/shoe.css';
+import { BRANCH_CASE_KEY } from './branch-lazy.js';
+import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, SOURCE_WORDS, normalizeBranchCase, runBranchCase } from './branch-case.js';
+import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
+import { BRANCH_SIF_LIMITS } from './branch-sif.js';
+import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems } from './branch-fe-spec.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
+const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
+const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+function set(obj, path, value) {
+  const keys = path.split('.');
+  let o = obj;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys.at(-1)] = value;
+}
+const store = {
+  get() { try { const v = globalThis.localStorage?.getItem(BRANCH_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(value) { try { globalThis.localStorage?.setItem(BRANCH_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
+};
+
+function fieldHtml([path, label, unit, help]) {
+  const id = `branch-${path.replace(/\./gu, '-')}`;
+  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-bk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
+    <p class="wrc__fieldhelp branch__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
+}
+
+/** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
+export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
+  const startWorker = makeWorker ?? (() => new Worker(new URL('./branch-worker.js', import.meta.url), { type: 'module' }));
+  host.classList.add('wrc', 'branch');
+  host.innerHTML = `
+    <h1 class="ui-sr-only">Branch connection: reinforcement, stress intensification and shell FE</h1>
+    <div class="wrc__bar"><strong>Branch connection (welded-on branch)</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__body">
+      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Branch inputs">
+        <fieldset class="wrc__group"><legend>Design</legend>${BRANCH_FIELDS.design.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Run pipe (header)</legend>${BRANCH_FIELDS.run.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Branch pipe</legend>${BRANCH_FIELDS.branch.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Reinforcing pad</legend>
+          <label class="wrc__helptoggle"><input type="checkbox" data-bk="pad.on"> The branch has a reinforcing pad</label>
+          <div data-role="pad-fields">${BRANCH_FIELDS.pad.map(fieldHtml).join('')}</div>
+        </fieldset>
+      </form>
+      <div class="wrc__results" aria-live="polite">
+        <div data-slot="verdict"></div>
+        <h2 class="wrc__h3">Reinforcement for internal pressure (B31.3 304.3.3)</h2>
+        <div data-slot="hand"></div>
+        <details class="wrc__limits" open><summary>Limits of the reinforcement check</summary><ol data-role="hand-limits">${BRANCH_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Stress intensification (i) and flexibility (k) factors</h2>
+        <div data-slot="sif"></div>
+        <details class="wrc__limits"><summary>Limits of the factors</summary><ol data-role="sif-limits">${BRANCH_SIF_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Shell FE cross-check</h2>
+        <p class="wrc__help">The run and the branch as thin shells joined on their true (saddle-shaped) intersection, the run's hole open, the run clamped at both ends, moments on a rigid ring at the branch's end. It gives the branch's local flexibility k and the stress index C (largest stress intensity at the junction ÷ M/Z of the branch), and i ≈ C/2, beside the equations above. A cross-check: no number above changes. It runs for a square branch whose mean radius is at most ${BRANCH_FE_MAX_RATIO} of the run's.</p>
+        <div class="shoe__actions">
+          <button type="button" data-act="feRun">Run the shell FE</button>
+          <button type="button" data-act="feStop" hidden>Stop</button>
+          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with each number's change</label>
+        </div>
+        <div data-role="branch-fe-status" aria-live="polite"></div>
+        <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
+        <div data-slot="fe-results"></div>
+        <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+      </div>
+    </div>`;
+  const $ = (sel) => host.querySelector(sel);
+  let state = normalizeBranchCase(store.get() ?? DEFAULT_BRANCH_CASE);
+  let result = null;
+  let run = null;
+  let tick = null;
+
+  function fill() {
+    for (const input of host.querySelectorAll('[data-bk]')) {
+      const v = get(state, input.dataset.bk);
+      if (input.type === 'checkbox') input.checked = !!v;
+      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
+    }
+    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+  }
+
+  function render() {
+    result = runBranchCase(state);
+    const { reinforcement: r, d300, epri, sources } = result;
+    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
+    if (!r.ok) {
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="branch-verdict">Not calculated: ${r.reasons.map(esc).join(' ')}</div>`;
+      $('[data-slot="hand"]').innerHTML = '';
+    } else {
+      const range = r.inRange ? '' : ` <strong>Outside B31.3 304.3.1:</strong> ${r.applicability.map(esc).join(' ')}`;
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict ${r.adequate ? 'shoe__verdict--ok' : 'shoe__verdict--bad'}" data-role="branch-verdict"><strong>${r.adequate ? 'Adequate' : 'Not adequate'}</strong> for internal pressure: reinforcement available ${f1(r.available)} mm² against ${f1(r.required)} mm² required (ratio ${f3(r.ratio)}).${range}</div>`;
+      const a = r.areas;
+      $('[data-slot="hand"]').innerHTML = `
+        <table class="wrc__table" data-role="branch-steps"><thead><tr><th>Step</th><th>Value</th><th>How</th></tr></thead><tbody>
+        <tr><td>th, run pressure thickness</td><td>${f3(r.th)} mm</td><td>P·Dh / 2(Sh·Eh·Wh + P·Yh)</td></tr>
+        <tr><td>tb, branch pressure thickness</td><td>${f3(r.tb)} mm</td><td>P·Db / 2(Sb·Eb·Wb + P·Yb)</td></tr>
+        <tr><td>Th, Tb, Tr, minimum walls</td><td>${f3(r.Th)}, ${f3(r.Tb)}, ${f3(r.Tr)} mm</td><td>nominal × (1 − mill tolerance); the pad with the run's</td></tr>
+        <tr><td>L4, zone height</td><td>${f3(r.L4)} mm</td><td>min(2.5(Th − c), 2.5(Tb − c) + Tr)</td></tr>
+        <tr><td>d1, hole length in the run</td><td>${f2(r.d1)} mm</td><td>(Db − 2(Tb − c)) / sin β</td></tr>
+        <tr><td>d2, zone half-width</td><td>${f2(r.d2)} mm</td><td>max(d1, (Tb − c) + (Th − c) + d1/2), at most Dh</td></tr>
+        <tr><td>A1, required</td><td>${f2(a.A1)} mm²</td><td>th·d1·(2 − sin β)</td></tr>
+        <tr><td>A2, run's spare wall</td><td>${f2(a.A2)} mm²</td><td>(2d2 − d1)(Th − th − c)</td></tr>
+        <tr><td>A3, branch's spare wall</td><td>${f2(a.A3)} mm²</td><td>2·L4·(Tb − tb − c) / sin β${a.A3 < a.A3full ? ', × Sb/Sh' : ''}</td></tr>
+        <tr><td>A4, pad and welds</td><td>${f2(a.A4)} mm²</td><td>pad ${f2(a.padArea)} + branch fillet ${f2(a.branchWeld)} + pad fillet ${f2(a.padWeld)} (throats ${f2(r.tc)} and ${f2(r.tr)} mm)</td></tr>
+        <tr><td>A2 + A3 + A4, available</td><td>${f2(r.available)} mm²</td><td>adequate when at least A1</td></tr>
+        </tbody></table>
+        ${r.notes.map((n) => `<p class="wrc__help"><strong>Note:</strong> ${esc(n)}</p>`).join('')}`;
+    }
+    $('[data-slot="sif"]').innerHTML = d300 && epri ? `
+      <table class="wrc__table" data-role="branch-sif"><thead><tr><th>Source</th><th>i in-plane</th><th>i out-of-plane</th><th>i torsion</th><th>k in-plane</th><th>k out-of-plane</th><th>k torsion</th></tr></thead><tbody>
+      <tr><td>B31.3 Table D300, fabricated tee (${esc(d300.form)}, h ${f3(d300.h)})</td><td>${f2(d300.inPlane)}</td><td>${f2(d300.outOfPlane)}</td><td>—</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>EPRI TR-110996, branch end${state.pad.on ? ' (for an unreinforced branch: the pad is not in it)' : ''}</td><td>${f2(epri.i.branch.inPlane)}</td><td>${f2(epri.i.branch.outOfPlane)}</td><td>${f2(epri.i.branch.torsion)}</td><td>${f2(epri.k.inPlane)}</td><td>${f2(epri.k.outOfPlane)}</td><td>${f2(epri.k.torsion)}</td></tr>
+      <tr><td>EPRI TR-110996, run ends</td><td>${f2(epri.i.run.inPlane)}</td><td>${f2(epri.i.run.outOfPlane)}</td><td>${f2(epri.i.run.torsion)}</td><td colspan="3">small below d/D 0.5</td></tr>
+      </tbody></table>
+      <p class="wrc__help">k is the number of branch outside diameters of extra branch length that gives the junction's own rotation, at the run's outside surface. R/T ${f1(epri.ratios.RT)}, r/t ${f1(epri.ratios.rt)}, r/R ${f2(epri.ratios.rR)}, t/T ${f2(epri.ratios.tT)} (mean radii, walls less corrosion).${epri.inRange ? '' : ` <strong>Outside the EPRI equations' FE range:</strong> ${epri.outside.map(esc).join('; ')}.`}</p>` : '<p class="wrc__help">Enter both pipes\' diameters and walls.</p>';
+    $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
+    renderFe();
+  }
+
+  const runKey = () => JSON.stringify(branchFeSpec(state));
+  const setStatus = (text) => { $('[data-role="branch-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
+
+  function renderFe() {
+    const running = run?.status === 'running';
+    $('[data-act="feRun"]').disabled = running;
+    $('[data-act="feStop"]').hidden = !running;
+    const out = $('[data-slot="fe-results"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const secs = Math.round((Date.now() - run.started) / 1000);
+    if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
+    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else setStatus(`Done in ${secs} s.`);
+    if (!run.results.length) { out.innerHTML = ''; return; }
+    const last = run.results.at(-1);
+    const prev = run.results.length > 1 ? run.results.at(-2) : null;
+    const epri = runBranchCase(run.state).epri;
+    const keys = [['inPlane', 'In-plane'], ['outOfPlane', 'Out-of-plane'], ['torsion', 'Torsion']];
+    const change = (a, b) => (b && Number.isFinite(a) && Math.abs(b) > 1e-9 ? `${((a / b - 1) * 100).toFixed(1)} %` : '—');
+    out.innerHTML = `<p class="wrc__help" data-role="branch-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Run ${f1(last.geometry.L)} mm long, branch ${f1(last.geometry.H)} mm from the run's surface to its end.</p>
+      <table class="wrc__table" data-role="branch-fe-table"><thead><tr><th>Moment on the branch</th><th>k, shell FE</th><th>k, EPRI eq.</th><th>C, shell FE</th><th>i ≈ C/2</th><th>i, EPRI eq.</th><th>Peak at</th>${prev ? '<th>Change of k, C with the mesh</th>' : ''}</tr></thead><tbody>
+      ${keys.map(([k, label]) => `<tr><td>${label}</td><td>${f2(last.branch.k[k])}</td><td>${f2(epri?.k[k])}</td><td>${f2(last.branch.C[k])}</td><td>${f2(last.branch.i[k])}</td><td>${f2(epri?.i.branch[k])}</td><td>${esc(last.branch.where[k].side)} side, ${esc(last.branch.where[k].surface)}</td>${prev ? `<td>${change(last.branch.k[k], prev.branch.k[k])}, ${change(last.branch.C[k], prev.branch.C[k])}</td>` : ''}</tr>`).join('')}
+      </tbody></table>
+      <p class="wrc__help">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's k is within 15 % for most branches above d/D 0.4 and low for small branches; see the Status page's benchmarks and docs/BRANCH.md.</p>`;
+  }
+
+  function stop(status = 'stopped') {
+    clearInterval(tick);
+    if (run?.worker) { run.worker.terminate(); run.worker = null; }
+    if (run && run.status === 'running') run.status = status;
+    renderFe();
+  }
+
+  function start() {
+    const problems = branchFeProblems(state);
+    if (problems.length) { stop(); run = null; renderFe(); setStatus(`The shell FE needs: ${problems.map(esc).join(' ')}`); return; }
+    if (run?.worker) run.worker.terminate();
+    let w;
+    try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
+    const spec = branchFeSpec(state);
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    const mine = run;
+    const next = () => w.postMessage({ spec, level: mine.levels[mine.results.length] });
+    w.onmessage = (event) => {
+      if (run !== mine) return;
+      if (!event.data.ok) { mine.status = 'error'; mine.error = event.data.error; stop('error'); return; }
+      mine.results.push(event.data.result);
+      if (mine.results.length < mine.levels.length) { next(); renderFe(); return; }
+      mine.status = 'done';
+      stop('done');
+    };
+    w.onerror = (event) => { if (run !== mine) return; mine.status = 'error'; mine.error = event.message || 'the background solver failed'; stop('error'); };
+    clearInterval(tick);
+    tick = setInterval(() => { if (run?.status === 'running') renderFe(); }, 1000);
+    next();
+    renderFe();
+  }
+
+  host.addEventListener('input', (event) => {
+    const el = event.target.closest('[data-bk]');
+    if (!el) return;
+    set(state, el.dataset.bk, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    store.set(state);
+    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+    render();
+  });
+  host.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'feRun') start();
+    else if (act === 'feStop') stop();
+    else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
+  });
+  fill();
+  render();
+  return {
+    getCase: () => structuredClone(state),
+    setCase(c) { state = normalizeBranchCase(c); store.set(state); fill(); render(); },
+    getResult: () => result,
+    destroy() { stop(); host.replaceChildren(); },
+  };
+}
