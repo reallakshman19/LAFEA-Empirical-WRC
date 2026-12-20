@@ -26,6 +26,7 @@ import { mountShoeLazy } from './shoe/shoe-lazy.js';
 import { mountTrunnionLazy } from './trunnion/trunnion-lazy.js';
 import { mountBarePipeLazy } from './barepipe/barepipe-lazy.js';
 import { mountBranchLazy } from './branch/branch-lazy.js';
+import { mountSkirtLazy } from './skirt/skirt-lazy.js';
 import { mountStatusView } from './status/status-panel.js';
 import { markSelectedTab, wireTabKeys } from './ui-tabs.js';
 import { createTechSwitch } from './lafea/tech-details.js';
@@ -354,6 +355,9 @@ export function mountEmpiricalView(host) {
   // The branch connection: B31.3 304.3.3 reinforcement, published i and k factors, and a shell FE of the intersection.
   const branchHost = doc.createElement('div');
   branchHost.dataset.empiricalSubview = 'BRANCH';
+  // The vessel skirt: the CRF workbook's temperature chart, fin and shell theory, and an axisymmetric FE of the junction.
+  const skirtHost = doc.createElement('div');
+  skirtHost.dataset.empiricalSubview = 'SKIRT';
   // The workflow panel: the "Technical details" switch, then the EMP.1 workbench (mounted on first use).
   const workflowPanel = doc.createElement('div');
   workflowPanel.dataset.empiricalSubview = 'WORKFLOW';
@@ -362,7 +366,7 @@ export function mountEmpiricalView(host) {
   techBar.append(createTechSwitch(doc));
   const workflowHost = doc.createElement('div');
   workflowPanel.append(techBar, workflowHost);
-  host.replaceChildren(tabs, calcHost, shoeHost, trunnionHost, barePipeHost, branchHost, workflowPanel);
+  host.replaceChildren(tabs, calcHost, shoeHost, trunnionHost, barePipeHost, branchHost, skirtHost, workflowPanel);
 
   const calculator = mountWrcCalculator(calcHost);
   // The pipe shoe's screen loads the first time its tab is shown (shoe-lazy.js), so it is not in the first load.
@@ -370,6 +374,7 @@ export function mountEmpiricalView(host) {
   const trunnion = mountTrunnionLazy(trunnionHost);
   const barePipe = mountBarePipeLazy(barePipeHost);
   const branch = mountBranchLazy(branchHost);
+  const skirt = mountSkirtLazy(skirtHost);
   let workflow = null;
   const subviews = [
     { id: 'WRC', label: 'WRC 537 calculator', panel: calcHost },
@@ -377,6 +382,7 @@ export function mountEmpiricalView(host) {
     { id: 'TRUNNION', label: 'Pipe trunnion', panel: trunnionHost },
     { id: 'BAREPIPE', label: 'Bare pipe on a bearing', panel: barePipeHost },
     { id: 'BRANCH', label: 'Branch connection', panel: branchHost },
+    { id: 'SKIRT', label: 'Vessel skirt', panel: skirtHost },
     { id: 'WORKFLOW', label: 'Full EMP.1 workflow (advanced)', panel: workflowPanel },
   ];
   const buttons = subviews.map((sub) => {
@@ -405,6 +411,7 @@ export function mountEmpiricalView(host) {
     if (target.id === 'TRUNNION') trunnion.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'BAREPIPE') barePipe.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'BRANCH') branch.load().catch(() => { /* the tab shows the error and a retry */ });
+    if (target.id === 'SKIRT') skirt.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'WORKFLOW') {
       workflow ??= deferLafeaMount(workflowHost,
         ({ LafeaStandaloneController }) => new LafeaStandaloneController(workflowHost, { ...options }).init());
@@ -425,6 +432,7 @@ export function mountEmpiricalView(host) {
     trunnion,
     barePipe,
     branch,
+    skirt,
     /** The EMP.1 workbench controller, or null until the advanced sub-tab has loaded and mounted. */
     getWorkflowController: () => workflow?.getInstance() ?? null,
     /** Resolves with the EMP.1 workbench controller (opens nothing by itself). */
@@ -437,6 +445,7 @@ export function mountEmpiricalView(host) {
       trunnion.destroy();
       barePipe.destroy();
       branch.destroy();
+      skirt.destroy();
       host.replaceChildren();
     },
   });

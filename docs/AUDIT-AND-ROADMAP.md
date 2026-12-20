@@ -80,6 +80,11 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-20: vessel skirt.** A Vessel skirt sub-tab: the CRF workbook's skirt temperature and growth (exact), fin
+theory (what its chart is, c = 0.444), shell theory at the skirt's top, and an axisymmetric FE with heat conduction (new
+Q8 heat and thermoelastic code). Checks: `wrc-skirt-hand-check` 7/7, `wrc-skirt-fe-check` 7/7 (conduction, fin, thin-shell
+theory pass; thick-cylinder σr peak 3.5 % against 3 % a recorded miss). docs/SKIRT.md.
+
 **2026-12-19: bare pipe on a bearing.** A Bare pipe on a bearing sub-tab: the CRF workbook's check (exact), Bijlaard's
 shell-theory series and a shell FE. Checks: `wrc-bare-pipe-hand-check` 5/5, `wrc-bare-pipe-series-check` 4/4 (pinched cylinder
 +0.06 %, band +0.14 %), `wrc-bare-pipe-fe-check` 5/5 (band −2.2 % pass; pinched cylinder −8.7 % and patch bending along the pipe

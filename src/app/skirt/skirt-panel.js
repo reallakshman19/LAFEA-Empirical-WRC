@@ -1,0 +1,278 @@
+/**
+ * The Vessel skirt tab (Empirical view): the skirt's temperature, its growth, and the thermal stress where it meets
+ * the vessel.
+ *
+ *  - Inputs, each with where its value came from (the CRF workbook's sample, the workbook's K, a placeholder, an
+ *    example value the workbook does not give, or typed).
+ *  - The hand checks (skirt-hand.js): the workbook's chart method (exact), fin theory (what the chart is), and the
+ *    shell-theory estimate of the bending at the skirt's top with a rigid vessel.
+ *  - The axisymmetric FE (skirt-fe.js), on request in a Web Worker, a coarse mesh then a finer one: heat conduction,
+ *    then the thermal stress of the skirt, the shell's bottom and the 2:1 head. A cross-check: no hand number changes.
+ * The case is kept in this browser. Lengths mm, temperatures °C, stresses MPa.
+ */
+import '../shoe/shoe.css';
+import { SKIRT_CASE_KEY } from './skirt-lazy.js';
+import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, SOURCE_WORDS, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withInsulation } from './skirt-case.js';
+import { INSULATION_WORDS, SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
+import { SKIRT_FE_LIMITS, skirtFeSpec } from './skirt-fe.js';
+
+export const SHELL_ESTIMATE_LIMITS = Object.freeze([
+  'Thin-shell theory for a long cylinder (Timoshenko), the skirt\'s temperature from the fin profile, uniform through its wall.',
+  'The vessel is rigid at the skirt\'s top: no rotation, and its radial growth at the top temperature. The real shell and head rotate and give way, so the FE is lower (about half on the example).',
+]);
+
+/** Where the method, K and the 3·S screen come from, as found (2026-12-20). docs/SKIRT.md section 7. */
+export const SKIRT_BASIS = Object.freeze([
+  'Skirt temperature: a skirt heated at its top and losing heat from its faces is a fin (any heat-transfer text; also the approach suggested on the Eng-Tips forum, thread 199156). The workbook\'s chart is the fin\'s average to RMS 0.0065.',
+  'Published profiles: a 1963 paper, "Temperature Gradients in Skirt Supports of Hot Vessels" (ASME, Journal of Engineering for Industry 85(2), p. 219), treats bare, fireproofed and insulated skirts of three thicknesses; it is behind a paywall, so no comparison was made. Its three cases match the workbook\'s three K values, which suggests it as the chart\'s origin; that is not confirmed.',
+  'K = 1, 1.7, 2.7: no source found. One online calculator uses the same three insulation choices and K·h/√t, with no source; an online article gives K 1.0 (fire brick) and 1.6 (bare) with a different formula whose units are not stated. In fin terms K stands for √(h_c/k): with steel at about 45 W/m·K, K = 1, 1.7 and 2.7 mean a film of about 2.4, 7 and 18 W/m²·K over both faces, plausible for insulated, fireproofed and bare (an inference, not a source).',
+  'The 3·S screen: thermal stress is secondary, never primary (ASME, Criteria of the Code for Design by Analysis in Sections III and VIII Division 2, 1969); primary plus secondary stress is held to 3·S so the junction shakes down (the same document; Moss, Pressure Vessel Design Manual, Table 1-1, 3·S below 2·Fy). ASME VIII-2 Part 5 uses S_PS, the larger of 3·S and 2·Sy, with conditions; that text was not re-read here. Add the primary stresses at the same place for a real check.',
+]);
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
+const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
+const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
+const pct = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)} %` : '—');
+const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+function set(obj, path, value) {
+  const keys = path.split('.');
+  let o = obj;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys.at(-1)] = value;
+}
+const store = {
+  get() { try { const v = globalThis.localStorage?.getItem(SKIRT_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(value) { try { globalThis.localStorage?.setItem(SKIRT_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
+};
+
+function fieldHtml([path, label, unit, help]) {
+  const id = `skirt-${path.replace(/\./gu, '-')}`;
+  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-sk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
+    <p class="wrc__fieldhelp skirt__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
+}
+
+/** The temperature down the skirt: fin theory, the workbook's average, and the FE when it has run. SVG. */
+function profileSvg(hand, fe) {
+  const W = 420; const H = 220; const L = 48; const R = 12; const T = 12; const B = 34;
+  const h = hand.case.skirt.height;
+  const Ta = hand.case.design.ambientC;
+  const T0 = hand.case.design.topC;
+  const x = (d) => L + ((W - L - R) * d) / h;
+  const y = (t) => T + ((H - T - B) * (T0 - t)) / (T0 - Ta);
+  const fin = Array.from({ length: 51 }, (_, i) => { const d = (h * i) / 50; return `${x(d).toFixed(1)},${y(Ta + finFraction(hand.fin.m, h, d) * (T0 - Ta)).toFixed(1)}`; }).join(' ');
+  const feLine = fe ? fe.profile.filter((_, i) => i % 4 === 0).map((p) => `${x(p.x).toFixed(1)},${y(p.tempC).toFixed(1)}`).join(' ') : '';
+  const wbY = y(hand.workbook.meanC);
+  return `<svg class="skirt__profile" data-role="skirt-profile" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperature down the skirt" width="100%" style="max-width:${W}px">
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+    <text x="${L - 6}" y="${T + 4}" text-anchor="end" font-size="10" fill="currentColor">${f1(T0)}</text>
+    <text x="${L - 6}" y="${H - B}" text-anchor="end" font-size="10" fill="currentColor">${f1(Ta)}</text>
+    <text x="${L}" y="${H - B + 14}" font-size="10" fill="currentColor">top</text>
+    <text x="${W - R}" y="${H - B + 14}" text-anchor="end" font-size="10" fill="currentColor">base, ${f1(h)} mm</text>
+    <text x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="currentColor">depth below the skirt's top · °C</text>
+    <line x1="${L}" x2="${W - R}" y1="${wbY.toFixed(1)}" y2="${wbY.toFixed(1)}" stroke="#b26b00" stroke-dasharray="5 3"/>
+    <polyline points="${fin}" fill="none" stroke="#2563eb" stroke-width="2"/>
+    ${feLine ? `<polyline points="${feLine}" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="2 2"/>` : ''}
+    </svg>
+    <p class="wrc__help">Blue: fin theory. Dashed orange line: the workbook's average T' (${f1(hand.workbook.meanC)} °C).${fe ? ' Red dots: the FE at mid-wall.' : ''}</p>`;
+}
+
+/** The junction region coloured by temperature (FE). SVG. */
+function junctionSvg(fe) {
+  const d = fe.drawing;
+  const g = fe.geometry;
+  const span = Math.max(8 * Math.max(g.Rso - g.Ri, g.w), 120);
+  const r0 = g.Ri - span * 0.4; const r1 = g.Rso + span * 0.25; const z0 = -g.w - span * 0.9; const z1 = span * 0.5;
+  const W = 300; const H = (W * (z1 - z0)) / (r1 - r0);
+  const px = (r) => ((r - r0) / (r1 - r0)) * W;
+  const py = (z) => ((z1 - z) / (z1 - z0)) * H;
+  const tMin = Math.min(...d.T); const tMax = Math.max(...d.T);
+  const colour = (t) => { const s = (t - tMin) / Math.max(tMax - tMin, 1e-9); return `hsl(${(240 - 240 * s).toFixed(0)} 80% 50%)`; };
+  const polys = d.elements.map((ids) => {
+    const xs = ids.map((i) => d.r[i]); const zs = ids.map((i) => d.z[i]);
+    if (Math.max(...xs) < r0 || Math.min(...xs) > r1 || Math.max(...zs) < z0 || Math.min(...zs) > z1) return '';
+    const t = ids.reduce((a, i) => a + d.T[i], 0) / 4;
+    return `<polygon points="${ids.map((i) => `${px(d.r[i]).toFixed(1)},${py(d.z[i]).toFixed(1)}`).join(' ')}" fill="${colour(t)}" stroke="#0003" stroke-width="0.3"/>`;
+  }).join('');
+  return `<svg data-role="skirt-junction" viewBox="0 0 ${W} ${H.toFixed(0)}" width="100%" style="max-width:${W}px" role="img" aria-label="Temperature at the junction, FE"><defs><clipPath id="skirt-clip"><rect width="${W}" height="${H.toFixed(0)}"/></clipPath></defs><g clip-path="url(#skirt-clip)">${polys}</g></svg>
+    <p class="wrc__help">The junction in section (vessel axis to the left), coloured from ${f1(tMin)} °C (blue) to ${f1(tMax)} °C (red). Shell above, 2:1 head curving away to the left, skirt below.</p>`;
+}
+
+/** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
+export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
+  const startWorker = makeWorker ?? (() => new Worker(new URL('./skirt-worker.js', import.meta.url), { type: 'module' }));
+  host.classList.add('wrc', 'skirt');
+  host.innerHTML = `
+    <h1 class="ui-sr-only">Vessel skirt: temperature, growth and junction stress, hand checks and axisymmetric FE</h1>
+    <div class="wrc__bar"><strong>Vessel skirt temperature and junction stress</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__body">
+      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Vessel skirt inputs">
+        <fieldset class="wrc__group"><legend>Temperatures</legend>${SKIRT_FIELDS.design.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Skirt</legend>
+          <label class="wrc__row"><span>Insulation</span><select data-sk-insulation aria-label="Insulation">${Object.entries(INSULATION_WORDS).map(([k, w]) => `<option value="${k}">${esc(w)}</option>`).join('')}<option value="TYPED">K typed below</option></select><em></em></label>
+          ${SKIRT_FIELDS.skirt.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Material</legend>${SKIRT_FIELDS.material.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Vessel and attachment (FE)</legend>${SKIRT_FIELDS.vessel.map(fieldHtml).join('')}</fieldset>
+      </form>
+      <div class="wrc__results" aria-live="polite">
+        <div data-slot="verdict"></div>
+        <h2 class="wrc__h3">Hand check (CRF workbook) and fin theory</h2>
+        <div data-slot="hand"></div>
+        <div data-slot="profile"></div>
+        <details class="wrc__limits" open><summary>Limits of the hand check</summary><ol data-role="hand-limits">${SKIRT_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Shell theory at the skirt's top</h2>
+        <div data-slot="shell"></div>
+        <details class="wrc__limits"><summary>Limits of the shell estimate</summary><ol data-role="shell-limits">${SHELL_ESTIMATE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Axisymmetric FE: temperature and thermal stress</h2>
+        <p class="wrc__help">The skirt, the bottom of the shell and the 2:1 head as solids of revolution. Heat first (the vessel's inside at T, the skirt's faces losing heat to the air with the film from K), then the thermal stress from that temperature, the base held vertically. A cross-check, not a verdict: no number above changes.</p>
+        <div class="shoe__actions">
+          <button type="button" data-act="feRun">Run the FE</button>
+          <button type="button" data-act="feStop" hidden>Stop</button>
+          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with the change</label>
+        </div>
+        <div data-role="skirt-fe-status" aria-live="polite"></div>
+        <div data-role="skirt-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
+        <div data-slot="fe-results"></div>
+        <details class="wrc__limits"><summary>Limits of the FE</summary><ol data-role="fe-limits">${SKIRT_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <details class="wrc__limits"><summary>Where the method, K and the 3·S screen come from</summary><ol data-role="skirt-basis">${SKIRT_BASIS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+      </div>
+    </div>`;
+  const $ = (sel) => host.querySelector(sel);
+  let state = normalizeSkirtCase(store.get() ?? DEFAULT_SKIRT_CASE);
+  let result = null;
+  let run = null;
+  let tick = null;
+
+  function fill() {
+    for (const input of host.querySelectorAll('[data-sk]')) {
+      const v = get(state, input.dataset.sk);
+      if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
+    }
+    $('[data-sk-insulation]').value = state.skirt.insulation;
+  }
+
+  function render() {
+    result = runSkirtCase(state);
+    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[result.sources[el.dataset.source]] ?? '—'}`;
+    if (!result.ok) {
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="skirt-verdict">Not calculated: ${result.reasons.map(esc).join(' ')}</div>`;
+      $('[data-slot="hand"]').innerHTML = '';
+      $('[data-slot="profile"]').innerHTML = '';
+      $('[data-slot="shell"]').innerHTML = '';
+    } else {
+      const { workbook: w, fin, shell } = result;
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--ok" data-role="skirt-verdict">The skirt's average temperature is <strong>${f1(w.meanC)} °C</strong> by the workbook (fin theory ${f1(fin.meanC)} °C), so it grows <strong>${f3(w.growthMm)} mm</strong> over its ${f1(result.case.skirt.height)} mm.${shell ? ` With a rigid vessel, shell theory puts the axial bending at its top at up to ${f1(shell.topBending)} MPa${shell.screen ? `, ${f2(shell.screen.ratio)} × 3·S (thermal range only)` : ''}.` : ''}${w.beyondChart ? ' K·h/√t is past the end of the workbook\'s chart, so F is held at its last value.' : ''}</div>`;
+      $('[data-slot="hand"]').innerHTML = `
+        <table class="wrc__table" data-role="skirt-hand-table"><thead><tr><th>Method</th><th>K·h/√t</th><th>F</th><th>Average T'</th><th>Growth</th></tr></thead><tbody>
+        <tr><td>The workbook (its chart, F rounded to 3 decimals)</td><td>${f2(w.chartParameter)}</td><td>${f4(w.F)}</td><td>${f2(w.meanC)} °C</td><td>${f3(w.growthMm)} mm</td></tr>
+        <tr><td>Fin theory: F = tanh(mh)/mh, mh = 0.444·K·h/√t</td><td>${f2(w.chartParameter)}</td><td>${f4(fin.F)}</td><td>${f2(fin.meanC)} °C</td><td>${f3(fin.growthMm)} mm</td></tr>
+        </tbody></table>
+        <p class="wrc__help">K·h/√t with h in ft and t in in, as the workbook's chart. T' = Ta + F·(T − Ta); growth = h·α·(T' − Ta). Fin: θ(x)/θ0 = cosh(m(h − x))/cosh(mh), m = ${f4(fin.m * 1000)} per metre; it is the chart to within 0.03 in F (RMS 0.0065). ΔT = ${f1(w.deltaF)} °F, ΔT' = ${f2(w.deltaPrimeF)} °F.</p>`;
+      $('[data-slot="profile"]').innerHTML = profileSvg(result, run?.results.at(-1) ?? null);
+      $('[data-slot="shell"]').innerHTML = shell
+        ? `<table class="wrc__table" data-role="skirt-shell-table"><thead><tr><th>At the skirt's top</th><th>MPa</th></tr></thead><tbody>
+          <tr><td>Axial bending, outside surface (rigid vessel)</td><td>${f1(shell.topBending)}</td></tr>
+          <tr><td>Hoop (Poisson part of the bending)</td><td>${f1(shell.topHoop)}</td></tr>
+          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against 3·S = ${f1(shell.screen.limit)} (thermal range only)</td><td>${f2(shell.screen.ratio)} × 3·S: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
+          <p class="wrc__help">Mean radius ${f1(shell.radius)} mm; β = ${f4(shell.beta)} /mm, so the bending dies out within about ${f1(Math.PI / shell.beta)} mm.${shell.semiInfinite ? '' : ' The skirt is short (β·h below 3): the long-cylinder formula is rough.'}</p>`
+        : `<p class="wrc__help" data-role="skirt-shell-refused">${result.shellReasons.map(esc).join(' ')}</p>`;
+    }
+    $('[data-role="skirt-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
+    renderFe();
+  }
+
+  const runKey = () => JSON.stringify(feSkirtInput(state));
+  const setStatus = (text) => { $('[data-role="skirt-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
+
+  function renderFe() {
+    const running = run?.status === 'running';
+    $('[data-act="feRun"]').disabled = running;
+    $('[data-act="feStop"]').hidden = !running;
+    const out = $('[data-slot="fe-results"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const secs = Math.round((Date.now() - run.started) / 1000);
+    if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
+    else if (run.status === 'error') setStatus(`The FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else setStatus(`Done in ${secs} s.`);
+    if (!run.results.length) { out.innerHTML = ''; return; }
+    const hand = runSkirtCase(run.state);
+    if (!hand.ok) { out.innerHTML = ''; return; }
+    const c = skirtFeComparison(run.results, hand);
+    const many = run.results.length > 1;
+    out.innerHTML = `<p class="wrc__help" data-role="skirt-fe-mesh">Mesh: ${run.results.map((x) => `${x.elements.toLocaleString('en')} elements (${x.geometry.nT} through each wall)`).join(', then ')}. Heat balance ${c.last.heat.balance.toExponential(1)}. MPa, °C, mm.</p>
+      <table class="wrc__table" data-role="skirt-fe-table"><thead><tr><th>Result</th><th>FE</th><th>Workbook</th><th>Fin theory</th>${many ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
+      <tr><td>Skirt's top, mid-wall</td><td>${f1(c.skirtTopC)} °C</td><td>${f1(hand.case.design.topC)} °C (assumed)</td><td>${f1(hand.case.design.topC)} °C (assumed)</td>${many ? '<td>—</td>' : ''}</tr>
+      <tr><td>F (average fraction of T − Ta)</td><td>${f4(c.F.fe)}</td><td>${f4(c.F.workbook)}</td><td>${f4(c.F.fin)}</td>${many ? '<td>—</td>' : ''}</tr>
+      <tr><td>Average temperature T'</td><td>${f2(c.meanC.fe)} °C</td><td>${f2(c.meanC.workbook)} °C</td><td>${f2(c.meanC.fin)} °C</td>${many ? '<td>—</td>' : ''}</tr>
+      <tr><td>Growth of the skirt</td><td>${f3(c.growth.fe)} mm</td><td>${f3(c.growth.workbook)} mm</td><td>${f3(c.growth.fin)} mm</td>${many ? '<td>—</td>' : ''}</tr>
+      </tbody></table>
+      <table class="wrc__table" data-role="skirt-fe-stress"><thead><tr><th>Thermal stress in the skirt</th><th>FE</th><th>Shell estimate (rigid vessel)</th>${many ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
+      <tr><td>Axial bending, linearised across the wall at the skirt's top</td><td>${f1(c.top.axialBending)}</td><td>${f1(c.shellTopBending)}</td>${many ? `<td>${pct(c.top.change)}</td>` : ''}</tr>
+      <tr><td>Membrane + bending stress intensity, half a wall below the top</td><td>${f1(c.half.mb)}</td><td>—</td>${many ? `<td>${pct(c.half.change)}</td>` : ''}</tr>
+      <tr><td>Highest stress intensity in the skirt (at a sharp corner: grows with the mesh)</td><td>${f1(c.peak.skirt)}</td><td>—</td>${many ? `<td>${pct(c.peakChange)}</td>` : ''}</tr>
+      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ 3·S (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${many ? '<td>—</td>' : ''}</tr>` : ''}
+      <tr><td>Highest in the shell, ring, head</td><td>${f1(c.peak.shell)}, ${f1(c.peak.ring)}, ${f1(c.peak.head)}</td><td>—</td>${many ? '<td>—</td>' : ''}</tr>
+      </tbody></table>
+      <p class="wrc__help">Thermal (secondary) stress only. The linearised numbers are the ones to compare with a range limit; the corner peak is not converged by nature. FE ÷ shell estimate at the top: ${f2(c.top.axialBending / c.shellTopBending)}.</p>
+      ${junctionSvg(c.last)}`;
+  }
+
+  function stop(status = 'stopped') {
+    clearInterval(tick);
+    if (run?.worker) { run.worker.terminate(); run.worker = null; }
+    if (run && run.status === 'running') run.status = status;
+    renderFe();
+  }
+
+  function start() {
+    const input = feSkirtInput(state);
+    try { skirtFeSpec(input); } catch (error) { stop(); run = null; renderFe(); setStatus(`The FE needs: ${esc(error.message)}`); return; }
+    if (run?.worker) run.worker.terminate();
+    let w;
+    try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    const mine = run;
+    const next = () => w.postMessage({ input, level: mine.levels[mine.results.length] });
+    w.onmessage = (event) => {
+      if (run !== mine) return;
+      if (!event.data.ok) { mine.status = 'error'; mine.error = event.data.error; stop('error'); return; }
+      mine.results.push(event.data.result);
+      if (mine.results.length < mine.levels.length) { next(); renderFe(); return; }
+      mine.status = 'done';
+      stop('done');
+      render();
+    };
+    w.onerror = (event) => { if (run !== mine) return; mine.status = 'error'; mine.error = event.message || 'the background solver failed'; stop('error'); };
+    clearInterval(tick);
+    tick = setInterval(() => { if (run?.status === 'running') renderFe(); }, 1000);
+    next();
+    renderFe();
+  }
+
+  host.addEventListener('input', (event) => {
+    const sel = event.target.closest('[data-sk-insulation]');
+    if (sel) { state = withInsulation(state, sel.value); store.set(state); fill(); render(); return; }
+    const el = event.target.closest('[data-sk]');
+    if (!el) return;
+    set(state, el.dataset.sk, el.value === '' ? '' : Number(el.value));
+    if (el.dataset.sk === 'skirt.K') { state.skirt.insulation = 'TYPED'; $('[data-sk-insulation]').value = 'TYPED'; }
+    store.set(state);
+    render();
+  });
+  host.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'feRun') start();
+    else if (act === 'feStop') stop();
+    else if (act === 'reset') { state = normalizeSkirtCase(DEFAULT_SKIRT_CASE); store.set(state); fill(); render(); }
+  });
+  fill();
+  render();
+  return {
+    getCase: () => structuredClone(state),
+    setCase(c) { state = normalizeSkirtCase(c); store.set(state); fill(); render(); },
+    getResult: () => result,
+    destroy() { stop(); host.replaceChildren(); },
+  };
+}

@@ -1941,3 +1941,16 @@ downloads 1.9 MB before WRC appears.
   hoop elements must be under about 0.3·√(R·t), and the triangle split matters (docs/BARE-PIPE.md).
 - Checks: `wrc-bare-pipe-hand-check`, `wrc-bare-pipe-series-check`, `wrc-bare-pipe-fe-check` (about 1¾ min). Browser:
   `e2e/bare-pipe.spec.js`. Record: docs/BARE-PIPE.md.
+
+### 3.3zz14 Vessel skirt (2026-12-20)
+
+- `src/app/skirt/`: `skirt-hand.js` (the CRF workbook's chart method, its digitised table kept as it is; fin theory,
+  c = 0.444; the long-cylinder shell estimate at the skirt's top), `skirt-axi.js` (new: axisymmetric Q8 for steady heat
+  conduction with convection, and linear thermoelasticity; LAFEA's envelope Cholesky), `skirt-fe.js` (shell bottom,
+  attachment ring, 2:1 head and skirt as Q8 blocks joined by position; linearised sections), `skirt-bench.js` (T1 to T4
+  models and closed forms), `skirt-case.js`, `skirt-panel.js` (lazy, `skirt-lazy.js`; FE in `skirt-worker.js`).
+- No upstream solver changed. The workbook's expansion table (a code table) is not in the repo: α is typed.
+- An optional allowable S screens the thermal range against 3·S (`RANGE_FACTOR`); the sources found are `SKIRT_BASIS` on
+  the tab and docs/SKIRT.md section 7.
+- Checks: `wrc-skirt-hand-check` (W1 exact), `wrc-skirt-fe-check` (about 1 s; T3 σr peak a recorded miss). Browser:
+  `e2e/skirt-calculator.spec.js`. Record: docs/SKIRT.md.
