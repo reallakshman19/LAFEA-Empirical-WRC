@@ -464,13 +464,14 @@ export function solveExtPressureFe(spec, options = {}) {
 /**
  * The buckling pressure of the pipe: the one-lobe model solved for n lobes, starting at Donnell's n and stepping to
  * fewer or more lobes while the pressure falls, so the lowest is a true minimum over n (each solve also holds 2n,
- * 3n …). options: level, elasticModulus, poissonRatio, onStep (called with each solve). Returns the lowest solve with
+ * 3n …). options: level, elasticModulus, poissonRatio, startLobes (instead of Donnell's n; for the checks),
+ * onStep (called with each solve). Returns the lowest solve with
  * `tried`: [{ lobes, pressure }] for every n solved.
  */
 export function findBucklingPressure(spec, options = {}) {
   const E = options.elasticModulus ?? EXT_PRESSURE_FE_E;
   const nu = options.poissonRatio ?? EXT_PRESSURE_FE_NU;
-  const start = donnellPressure({ Rm: spec.Rm, t: spec.t, L: spec.L, E, nu, endLoad: spec.endLoad }).n;
+  const start = options.startLobes ?? donnellPressure({ Rm: spec.Rm, t: spec.t, L: spec.L, E, nu, endLoad: spec.endLoad }).n;
   const done = new Map();
   const at = (n) => {
     if (!done.has(n)) {
