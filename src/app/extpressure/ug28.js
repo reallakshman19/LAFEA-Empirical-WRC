@@ -3,19 +3,32 @@
 // Units: any consistent set (the tab uses mm and MPa); A is a strain, B is a stress in the table's unit.
 
 import { TABLE_G, MATERIAL_TABLES } from './ug28-tables.js';
+import { CS2_TABLE, TABLE_G_HIGH } from './ug28-tables-more.js';
+
+/** The material tables in hand for factor B: HA-5 (PR 105) and CS-2 (II-D 2019). */
+export const MATERIAL_CHARTS = Object.freeze({ ...MATERIAL_TABLES, 'CS-2': CS2_TABLE });
+
+/**
+ * Table G rows in use: Do/t 4 to 125 from ug28-tables.js (2023), Do/t 150 to 1000 from ug28-tables-more.js (2015 and
+ * 2019; its Do/t 150 row is whole, where the 2023 one in hand is partial). Each { doT, rows: [[L/Do, A]], gaps, tail }.
+ */
+export const TABLE_G_ROWS = Object.freeze([
+  ...TABLE_G.filter((r) => !r.partial).map((r) => ({ doT: r.doT, rows: r.rows, gaps: [], tail: false })),
+  ...TABLE_G_HIGH.map((r) => ({ doT: r.doT, rows: r.rows.map(([L, A]) => [L, A]), gaps: r.gaps, tail: r.tail })),
+]);
 
 export const UG28_LIMITS = Object.freeze({
   minLOverDo: 0.05,
   maxLOverDo: 50,
   maxA: 0.1,
   minDoT: 10, // UG-28(c)(2), for Do/t below 10, is a different procedure and is not done here
-  tableMaxDoT: 125, // the last whole Table G row in hand
+  tableMaxDoT: 1000, // the last Table G row in hand (with gaps: see TABLE_G_ROWS)
   theoryMaxDoT: 1000, // the chart's own last line
 });
 
 const ln = Math.log;
 
-/** Shown with every factor A taken from the recomputed Figure G (the owner's choice, 2026-12-20). */
+/** Was shown with every factor A above Do/t 125 before the rows to 1000 came in (PR 105); kept for its record. */
 export const UG28_RECOMPUTED_WARNING = 'Warning: factor A here is recomputed from Figure G\'s buckling formula (von Mises), not read from Table G, which is in hand only up to Do/t 125. Against Table G it agrees within 0.5 % for long cylinders and within 3 % in all but one cell; it missed the pre-set 6 % by one short-pipe cell (6.4 % high at Do/t 50, L/Do 0.088). Check A against Figure G itself for a design decision.';
 
 /** Interpolate y at x on log x and log y between sorted points [[x, y], ...]; extrapolate from the end pair. */
@@ -31,19 +44,40 @@ export function logLogInterp(points, x) {
   return Math.exp(ln(y1) + f * (ln(y2) - ln(y1)));
 }
 
-/** A from one Table G row at L/Do: inside the row, log-log; short of its first L/Do the line runs off the top of the chart. */
-function rowA(row, lOverDo) {
+/** Shown with every factor A that falls in a gap of the Table G rows in hand, or past where a row stops. */
+export const UG28_FILLED_WARNING = 'Warning: factor A here is not read from Table G: the rows in hand have no value at this L/Do (a gap in the excerpt, or past where the row stops). It is the recomputed Figure G (von Mises\'s buckling formula) anchored to the nearest Table G values on each side. Tried where the table is known, the anchored fill kept within 3 % (check G3); check A against Figure G itself for a design decision.';
+
+/**
+ * A from one Table G row at L/Do: { A, filled }. Inside the row, log-log; short of its first L/Do the line runs off
+ * the top of the chart (capped at 0.1 by the caller). In a gap, or past a row that stops before L/Do 50 (tail), the
+ * recomputed Figure G times the ratio table ÷ recomputed at the gap's ends, that ratio linear in log L/Do (past a
+ * tail: the ratio at the last point). A row that runs to 50 and stops there: flat after (the long-cylinder value).
+ */
+export function rowFactorA(row, lOverDo) {
   const pts = row.rows;
-  if (lOverDo >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
-  return logLogInterp(pts, lOverDo); // short of the first L/Do this runs on past the chart's top; capped at 0.1 below
+  const last = pts[pts.length - 1];
+  const ratioAt = ([x, a]) => a / figureGTheoryA(row.doT, x);
+  if (lOverDo > last[0]) {
+    if (!row.tail) return { A: last[1], filled: false };
+    return { A: figureGTheoryA(row.doT, lOverDo) * ratioAt(last), filled: true };
+  }
+  for (const [lo, hi] of row.gaps ?? []) {
+    if (lOverDo > lo && lOverDo < hi) {
+      const p1 = pts.find((p) => p[0] === lo);
+      const p2 = pts.find((p) => p[0] === hi);
+      const f = (ln(lOverDo) - ln(lo)) / (ln(hi) - ln(lo));
+      const r = Math.exp(ln(ratioAt(p1)) + f * (ln(ratioAt(p2)) - ln(ratioAt(p1))));
+      return { A: figureGTheoryA(row.doT, lOverDo) * r, filled: true };
+    }
+  }
+  return { A: logLogInterp(pts, lOverDo), filled: false };
 }
 
 /**
- * Factor A for a cylinder by Figure G.
- * Inside Table G's whole rows (Do/t 10 to 125): the table, log-interpolated between rows of Do/t.
- * Beyond (Do/t over 125, to 1000): refused unless the caller asks with allowTheory. Check U8 (theory against
- * Table G) missed its pre-set 6 % by one cell; the owner chose to use the recomputed Figure G there with a warning
- * (2026-12-20), so the tab asks for it and the result carries UG28_RECOMPUTED_WARNING.
+ * Factor A for a cylinder by Figure G, from Table G (Do/t 10 to 1000), log-interpolated between rows of Do/t.
+ * Where a row in hand has no value (a gap, or past where it stops) the anchored recomputed Figure G is used, but only
+ * if the caller asks with allowTheory (the tab does, the owner's choice of 2026-12-20); the result then carries
+ * UG28_FILLED_WARNING. Otherwise such a point is refused.
  */
 export function factorAShell(doT, lOverDo, { allowTheory = false } = {}) {
   const notes = [];
@@ -63,23 +97,27 @@ export function factorAShell(doT, lOverDo, { allowTheory = false } = {}) {
   }
   let A;
   let source;
-  const whole = TABLE_G.filter((r) => !r.partial);
-  if (doT <= UG28_LIMITS.tableMaxDoT) {
-    const k = whole.findIndex((r) => r.doT >= doT);
-    if (whole[k].doT === doT) A = rowA(whole[k], L);
-    else {
-      const lo = whole[k - 1];
-      const hi = whole[k];
-      const f = (ln(doT) - ln(lo.doT)) / (ln(hi.doT) - ln(lo.doT));
-      A = Math.exp(ln(rowA(lo, L)) + f * (ln(rowA(hi, L)) - ln(rowA(lo, L))));
-    }
-    source = 'Table G';
+  const whole = TABLE_G_ROWS;
+  const k = whole.findIndex((r) => r.doT >= doT);
+  let filled;
+  if (whole[k].doT === doT) {
+    const a = rowFactorA(whole[k], L);
+    A = a.A;
+    filled = a.filled;
   } else {
-    if (!allowTheory) throw new Error(`Do/t = ${doT.toFixed(1)} is beyond the Table G rows in hand (up to 125).`);
-    A = figureGTheoryA(doT, L);
-    source = 'Figure G recomputed from its buckling formula (beyond Table G in hand)';
-    notes.push(UG28_RECOMPUTED_WARNING);
+    const lo = whole[k - 1];
+    const hi = whole[k];
+    const f = (ln(doT) - ln(lo.doT)) / (ln(hi.doT) - ln(lo.doT));
+    const aLo = rowFactorA(lo, L);
+    const aHi = rowFactorA(hi, L);
+    A = Math.exp(ln(aLo.A) + f * (ln(aHi.A) - ln(aLo.A)));
+    filled = aLo.filled || aHi.filled;
   }
+  if (filled) {
+    if (!allowTheory) throw new Error(`Do/t ${doT.toFixed(1)}, L/Do ${L.toFixed(3)}: the Table G rows in hand have no value here (a gap or the row's end).`);
+    source = 'Figure G recomputed, anchored to Table G (no tabulated value here)';
+    notes.push(UG28_FILLED_WARNING);
+  } else source = 'Table G';
   if (A > UG28_LIMITS.maxA) {
     A = UG28_LIMITS.maxA;
     notes.push('A above 0.1: 0.1 used.');
@@ -112,15 +150,16 @@ export function figureGTheoryA(doT, lOverDo, nu = 0.3) {
 
 /** Factor B from a material table at temperature T and factor A. Returns { B, elastic, E } . */
 export function factorB(chartKey, T, A, { elasticModulus } = {}) {
-  const chart = MATERIAL_TABLES[chartKey];
+  const chart = MATERIAL_CHARTS[chartKey];
   if (!chart) throw new Error(`No material table "${chartKey}" in hand.`);
   const temps = chart.temps;
+  if (chart.firstCurveUpTo && T < temps[0].t) T = temps[0].t; // the chart's top curve reads "up to" its temperature
   if (!(T >= temps[0].t && T <= temps[temps.length - 1].t)) {
-    throw new Error(`${T} °C is outside the ${chartKey} temperatures in hand (${temps[0].t} to ${temps[temps.length - 1].t} °C).`);
+    throw new Error(`${T} °C is outside the ${chartKey} temperatures in hand (${chart.firstCurveUpTo ? 'up to' : temps[0].t + ' to'} ${temps[temps.length - 1].t} °C).`);
   }
   const atTemp = (row) => {
     const pts = row.rows;
-    const Eline = (2 * pts[0][1]) / pts[0][0];
+    const Eline = row.E > 0 ? row.E : (2 * pts[0][1]) / pts[0][0]; // a table that gives E (CS-2) uses it
     if (A < pts[0][0]) return { B: (A * Eline) / 2, left: true, Eline };
     if (A >= pts[pts.length - 1][0]) return { B: pts[pts.length - 1][1], left: false, Eline };
     return { B: logLogInterp(pts, A), left: false, Eline };
@@ -141,7 +180,9 @@ export function factorB(chartKey, T, A, { elasticModulus } = {}) {
   const bl = atTemp(lo);
   const bh = atTemp(hi);
   const Etable = bl.Eline + f * (bh.Eline - bl.Eline);
-  const E = elasticModulus > 0 ? elasticModulus : Etable;
+  // A table that gives E at each curve (CS-2): that E, as the code takes E from the material chart. Otherwise the E
+  // given, else the one the table's first point implies.
+  const E = temps[0].E > 0 ? Etable : elasticModulus > 0 ? elasticModulus : Etable;
   const firstA = lo.rows[0][0] + f * (hi.rows[0][0] - lo.rows[0][0]);
   if (A < firstA) {
     // Left of the material line: the code uses E directly (Pa = 2AE/3(Do/t), or 0.0625E/(Ro/t)² for heads).
