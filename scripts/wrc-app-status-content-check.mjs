@@ -285,7 +285,7 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   const { SKIRT_HAND_LIMITS, FIN_CHART_CONSTANT, workbookSkirt, toC } = await import('../src/app/skirt/skirt-hand.js');
   const { SKIRT_FE_LIMITS } = await import('../src/app/skirt/skirt-fe.js');
   const wb = workbookSkirt({ ambientC: 25, topC: 80, K: 1, heightMm: 3250, thicknessMm: 18, expansion: { table: [[toC(70), 0], [toC(100), 0.23 / 1200]] } });
-  assert.ok(row.text.includes(`T\' ${wb.meanC.toFixed(1)} °C, growth ${wb.growthMm.toFixed(4)} mm`), 'the sample as the hand check computes it');
+  assert.ok(row.text.includes(`T' ${wb.meanC.toFixed(1)} °C, growth ${wb.growthMm.toFixed(4)} mm`), 'the sample as the hand check computes it');
   assert.ok(row.text.includes(`mh = ${FIN_CHART_CONSTANT}·K·h/√t`), 'the fin constant');
   const fe = readFileSync('scripts/wrc-skirt-fe-check.mjs', 'utf8');
   for (const [said, frozen] of [['3.5 % against 3 %', "frozen(r.radialPeak, 0.0348"], ['20.8 MPa', "frozen(l1.sections[0].axial.bending, 20.8132"]]) {
