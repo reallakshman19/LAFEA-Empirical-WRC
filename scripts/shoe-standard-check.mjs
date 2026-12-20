@@ -13,8 +13,8 @@
 import assert from 'node:assert/strict';
 import { CASE_KINDS, DEFAULT_SHOE_CASE, KELLOGG_TOTAL_LIMIT_MPA, isCapped, normalizeShoeCase, runShoeCase, sourceChanges } from '../src/app/shoe/shoe-case.js';
 import { kindOf } from '../src/app/shoe/shoe-loads.js';
-import { standardShoe, valueAt } from '../src/app/shoe/shoe-lookup.js';
-import { allowablesFrom, applyAllowables, applyStandardShoe, weldTablePlates } from '../src/app/shoe/shoe-standard.js';
+import { allowableAt, standardShoe, valueAt } from '../src/app/shoe/shoe-lookup.js';
+import { allowablesFrom, applyAllowables, applyStandardShoe, standardSizes, weldTablePlates } from '../src/app/shoe/shoe-standard.js';
 
 const rel = (a, b, r = 1e-12) => Math.abs(a - b) <= r * Math.max(1, Math.abs(b));
 const start = normalizeShoeCase({ ...DEFAULT_SHOE_CASE, title: 'Rack 3 shoes', supports: [{ tag: 'S-1', cases: [] }], sizes: [{ label: 'NPS 8' }] });
@@ -44,7 +44,7 @@ assert.ok(rel(blast.allowable, Math.min(2 * c.materials.Sc, KELLOGG_TOTAL_LIMIT_
 assert.ok(rel(r.cases.find((x) => x.kind === 'SUSTAINED').allowable, Math.min(2 * c.materials.Sh, KELLOGG_TOTAL_LIMIT_MPA)), 'Sustain: 2·Sh, at most the limit');
 assert.ok(rel(c.materials.shoeS, valueAt('A283 Gr.C', 300).MPa), 'the shoe at the design temperature');
 assert.ok(c.source, 'the case remembers where it came from');
-assert.match(c.source.label, /Local-stress table: NPS 10 CS, with pad, 19\.6 bar g, 300 °C/u);
+assert.match(c.source.label, /Local-stress table \(older\): NPS 10 CS, with pad, 19\.6 bar g, 300 °C/u);
 assert.ok(c.source.sources['pipe.wall'] && c.source.sources['materials.shoeS'], 'where each field came from');
 
 // 2. The weld table.
@@ -79,7 +79,27 @@ assert.deepEqual(sourceChanges(normalizeShoeCase({})), []);
 const al = allowablesFrom({ grade: 'A106 Gr.B', tempC: 300, shoeGrade: 'A283 Gr.C' });
 assert.ok(rel(al.materials.Sh, valueAt('A106 Gr.B', 300).MPa) && rel(al.materials.shoeS, valueAt('A283 Gr.C', 300).MPa));
 const ss = allowablesFrom({ grade: 'A312 TP316/316L', tempC: 300, shoeGrade: 'A240 TP316/316L' });
-assert.ok(ss.materials.Sc > 0 && ss.materials.Sh === undefined && ss.notes.some((n) => /D3/u.test(n)), 'SS at 300 °C: Sh refused (D3)');
+assert.ok(ss.materials.Sc > ss.materials.Sh && ss.materials.shoeS === ss.materials.Sh && ss.notes.some((n) => /^Stainless: 316L/u.test(n)), 'SS at 300 °C: 316L throughout, and said (D3)');
+const ss316 = allowablesFrom({ grade: 'A312 TP316/316L', tempC: 300, shoeGrade: 'A240 TP316/316L', stainless: '316' });
+for (const k of ['Sc', 'Sh', 'shoeS']) assert.ok(ss316.materials[k] > 1.1 * ss.materials[k], `316 is higher: ${k}`);
+assert.ok(!al.notes.some((n) => /^Stainless/u.test(n)), 'carbon steel says nothing about stainless');
+const hot = allowablesFrom({ grade: 'A312 TP316/316L', tempC: 450, shoeGrade: 'A240 TP316/316L' });
+assert.ok(hot.materials.Sh === undefined && hot.materials.shoeS === undefined && hot.notes.some((n) => /above 400 °C/u.test(n)), 'above the hottest 316L value: type it');
+// Changing the choice leaves one stainless note, the new one.
+const both = applyAllowables(applyAllowables(c, ss, 'x'), ss316, 'x');
+assert.deepEqual(both.source.notes.filter((n) => /^Stainless/u.test(n)).map((n) => n.slice(0, 15)), ['Stainless: 316 ']);
+const ssShoe = applyStandardShoe(start, standardShoe({ cls: 'SS', nps: 10, pad: true, pressure: 10, tempC: 300, stainless: '316' }));
+assert.match(ssShoe.source.label, /, 316 values, stainless plate$/u);
+assert.equal(normalizeShoeCase(JSON.parse(JSON.stringify(ssShoe))).source.choice.stainless, '316', 'a saved case keeps the choice');
+assert.doesNotMatch(c.source.label, /values|plate/u, 'a carbon steel shoe does not name it');
+const ssCarbon = applyStandardShoe(start, standardShoe({ cls: 'SS', nps: 10, pad: true, pressure: 10, tempC: 300, plate: 'CARBON' }));
+assert.match(ssCarbon.source.label, /, 316L values, carbon steel plate$/u);
+assert.equal(normalizeShoeCase(JSON.parse(JSON.stringify(ssCarbon))).source.choice.plate, 'CARBON', 'a saved case keeps the plate');
+// Every standard size follows the plate chosen.
+for (const [plate, grade] of [['STAINLESS', 'A240 TP316/316L'], ['CARBON', 'A283 Gr.C']]) {
+  const many = standardSizes({ table: 'weld', cls: 'SS', nps: 10, pad: true, pressure: 10, tempC: 300, plate }).sizes;
+  assert.ok(many.length === 26 && many.filter((x) => rel(Number(x.shoeS), allowableAt(grade, 300).MPa)).length >= 25, `${plate}: the sizes' shoe allowable`);
+}
 const own = allowablesFrom({ grade: 'A106 Gr.B', tempC: 400, shoeGrade: 'A283 Gr.C', shoeTempC: 206 });
 assert.ok(rel(own.materials.shoeS, valueAt('A283 Gr.C', 206).MPa) && /you set/u.test(own.sources['materials.shoeS']));
 const withA = applyAllowables(c, own, 'x');

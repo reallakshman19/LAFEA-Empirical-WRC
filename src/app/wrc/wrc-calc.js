@@ -32,7 +32,8 @@ import { WRC_SPHERE_LOAD_NAMES, calculateWrc537Sphere, deriveSphereGeometry, isS
 import { directionsNote, loadDirectionsMode, turnedLoads, worstDirections } from './wrc-directions.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
-import { attachmentSide, attachmentSideException } from './wrc-attachment-side.js';
+import { attachmentSide } from './wrc-attachment-side.js';
+import { attachmentExceptions, nozzleWall, nozzleWallProblem, withWall } from './wrc-nozzle-wall.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 import { shearFactorProblem, shearNote, withShearItem } from './wrc-shear-check.js';
@@ -173,6 +174,8 @@ export const DEFAULT_CASE = Object.freeze({
   Kb: 1,
   allowableS: '',
   allowableSps: '',
+  // The nozzle's or trunnion's own allowable: its wall is checked too (wrc-nozzle-wall.js). Blank leaves that out.
+  nozzleAllowable: '',
   bendingClass: 'Q',
   // Step E4: the factor on the sustained limits for load cases of type OCCASIONAL (shared by the shell).
   occasionalFactor: 1.2,
@@ -888,7 +891,8 @@ export function wrcTierText(r) {
 /**
  * One attachment, one load case: the shell is checked at every location from wrcLocationInputs.
  * `governing` and `codeCheck` are the worst over the locations; each location keeps its full result. With Kn and Kb from the
- * fillet radius, `attachmentSide` is the stress in the attachment at the fillet (wrc-attachment-side.js).
+ * fillet radius, `attachmentSide` is the stress in the attachment at the fillet (wrc-attachment-side.js). With an allowable
+ * of its own, `nozzleWall` is the check of the attachment's wall, which then counts in `codeCheck` (wrc-nozzle-wall.js).
  */
 export function calculateWrcAttachment(input) {
   const padded = hasPad(input);
@@ -898,7 +902,8 @@ export function calculateWrcAttachment(input) {
   } else if (padded) {
     pad = { rectangular: false, outsideDiameter: num(input.padOutsideDiameter), thickness: num(input.padThickness), width: (num(input.padOutsideDiameter) - num(input.attachmentOutsideDiameter)) / 2 };
   }
-  const invalid = padReasons(input);
+  const wallProblem = nozzleWallProblem(input);
+  const invalid = [...padReasons(input), ...(wallProblem ? [reason('WALL', wallProblem, 'Enter it, or leave the attachment\'s own allowable blank for no check of its wall.')] : [])];
   if (invalid.length) {
     return {
       input: structuredCloneSafe(input), padded, pad, locations: [], ok: false, tier: WRC_TIER.BLOCKED,
@@ -929,10 +934,14 @@ export function calculateWrcAttachment(input) {
   }
   // Kn and Kb from the fillet radius: also the stress on the attachment's side of it (Appendix B §B.4), on its own.
   const side = ok ? attachmentSide(input, loadsToBase(input)) : null;
-  const notes = warnings.map((w) => w.replace(/(tresses in the trunnion and its weld are not calculated)\.$/u, `$1${attachmentSideException(side)}.`));
+  const wall = ok ? nozzleWall(input, loadsToBase(input)) : null;
+  codeCheck = withWall(codeCheck, wall);
+  const notes = warnings.map((w) => w.replace(/(tresses in the trunnion and its weld are not calculated)\.$/u, `$1${attachmentExceptions(side, wall)}.`)
+    .replace(/(§3\.5\.1: )only the shell is checked\./u, wall?.status === 'OK' ? '$1the WRC 537 stresses are in the shell only.' : '$&'));
   return {
     input: structuredCloneSafe(input), padded, pad, locations, ok, tier: ok ? tier : WRC_TIER.BLOCKED, reasons, warnings: notes, governing, codeCheck,
     ...(side ? { attachmentSide: side } : {}),
+    ...(wall ? { nozzleWall: wall } : {}),
   };
 }
 
@@ -1004,7 +1013,7 @@ export function wrcFeReference(input) {
   }
   // The FE cross-check stands for the WRC 537 curves as plotted: no curve is held at its end (step E5). It runs the
   // loads as entered, so its WRC 537 side does too.
-  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '', curveEnd: 'REFUSE', loadDirections: 'AS_ENTERED' });
+  const attachment = calculateWrcAttachment({ ...input, designPressure: 0, scfMethod: 'TYPED', Kn: 1, Kb: 1, allowableS: '', nozzleAllowable: '', curveEnd: 'REFUSE', loadDirections: 'AS_ENTERED' });
   const location = attachment.locations.find((l) => l.id === 'PAD_EDGE') ?? attachment.locations[0];
   if (!location) return { ok: false, feMode: WRC_FE_MODE.BLOCKED, reasons: attachment.reasons, feLocation: null };
   const r = location.result;
