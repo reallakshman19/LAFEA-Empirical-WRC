@@ -1752,6 +1752,15 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz16 Pipe shoes: the plate of a stainless pipe's shoe is a choice (D7)
+
+- The workbook disagrees with itself: its material table gives an SS shoe A240 316/316L plate, its weld check A283 Gr.C (A387 from
+  450 °C). The owner, 2026-12-19: configurable. Stainless is the default, as proposed to them: 316L is the lower one at 300 °C (91 against 107 MPa).
+- "Shoe plate" in the "From the database" form, for class SS only (`SHOE_PLATES`, `supportMaterial(cls, nps, tempC, plate)`). It is kept
+  with the case and named in its source line; carbon steel also gets a note. The plate's allowable follows the stainless choice (D3).
+- D4 and D5 stay as built (the shoe at the design temperature, Sh interpolated); the owner was told on 2026-12-19. DSS, SDSS and CRA still
+  follow the workbook's carbon steel rule: the database has no allowables for their own plates.
+
 ### 3.3zz15 Pipe shoes: stainless is 316L or 316, by choice (D3 settled)
 
 - The owner, 2026-12-19: configurable, 316L by default. "Stainless values" in the "From the database" form shows when the pipe

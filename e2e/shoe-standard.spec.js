@@ -202,9 +202,21 @@ test('stainless: 316L by default, 316 by choice; only shown where it matters', a
   await page.locator('#empirical-tab-SHOE').click();
   await db.locator('summary').click();
   await expect(choice).toHaveValue('316');
+  // The plate of an SS shoe: stainless by default, carbon steel by choice, said and kept in the source line.
+  const plate = db.locator('[data-std="plate"]');
+  await expect(plate).toHaveValue('STAINLESS');
+  await expect(db.locator('[data-std="shoeGrade"]')).toHaveValue('A240 TP316/316L');
+  const stainlessS = Number((await caseOf(page)).materials.shoeS);
+  await plate.selectOption('CARBON');
+  await expect(db.locator('[data-std="shoeGrade"]')).toHaveValue('A283 Gr.C');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(source).toContainText('316 values, carbon steel plate');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('A283 Gr.C on a stainless pipe');
+  expect(Number((await caseOf(page)).materials.shoeS)).not.toBe(stainlessS);
   // A stainless pipe grade picked for the allowables alone shows the choice on a carbon steel shoe too.
   await db.locator('[data-std="cls"]').selectOption('CS');
   await expect(row).toBeHidden();
+  await expect(plate).toHaveCount(0);
   await db.locator('[data-std="grade"]').selectOption('A312 TP316/316L');
   await expect(row).toBeVisible();
 });

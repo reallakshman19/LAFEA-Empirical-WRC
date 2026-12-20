@@ -32,7 +32,7 @@ export const FALSIFIERS = [
   { name: 'small SS shoes not of the material table', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: LOOKUP, find: 'if (rule.smallUpToNps !== undefined && nps <= rule.smallUpToNps) {', replace: 'if (false) {' }] },
   { name: 'the shoe back at the workbook\'s fixed temperature', covers: ['SHOE-DB-AC3'],
-    mutations: [{ file: LOOKUP, find: 'const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T);', replace: 'const support = supportMaterial(cls, n);' }] },
+    mutations: [{ file: LOOKUP, find: 'const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T, plate);', replace: 'const support = supportMaterial(cls, n, undefined, plate);' }] },
   { name: 'SS given a corrosion allowance', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: DB, find: 'corrosionAllowance: { CS: 1, other: 0 },', replace: 'corrosionAllowance: { CS: 1, other: 1 },' }] },
   { name: 'the older table is the default again', covers: ['SHOE-DB-AC3'],
@@ -59,6 +59,14 @@ export const FALSIFIERS = [
     mutations: [{ file: LOOKUP, find: 'const ROW_316_TO_F = 800;', replace: 'const ROW_316_TO_F = 900;' }] },
   { name: 'the stainless values not said', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: LOOKUP, find: 'if (usesStainless && stainlessNote(stainless))', replace: 'if (false)' }] },
+  { name: 'carbon steel plate the default', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "export const DEFAULT_PLATE = 'STAINLESS';", replace: "export const DEFAULT_PLATE = 'CARBON';" }] },
+  { name: 'the plate choice ignored', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "if (hasPlateChoice(cls) && plate === 'STAINLESS')", replace: 'if (hasPlateChoice(cls))' }] },
+  { name: 'every class but CS given the choice', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: "export const hasPlateChoice = (cls) => cls === 'SS';", replace: "export const hasPlateChoice = (cls) => cls === 'SS' || cls === 'DSS';" }, { file: LOOKUP, find: 'SHOE_DB.classes.find((c) => c.code === cls).shoe', replace: "SHOE_DB.classes.find((c) => c.code === 'SS').shoe" }] },
+  { name: 'carbon steel on stainless not said', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'if (hasPlateChoice(cls) && !isStainless(support.grade)) notes.push(', replace: 'if (false) notes.push(' }] },
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

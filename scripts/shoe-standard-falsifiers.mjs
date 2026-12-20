@@ -34,6 +34,8 @@ export const FALSIFIERS = [
     mutations: [{ file: STD, find: 'const sc = coldAllowable(grade, stainless);', replace: 'const sc = coldAllowable(grade);' }] },
   { name: 'the stainless choice not in the source line', covers: ['SHOE-STD-AC1'],
     mutations: [{ file: STD, find: "${choice.stainless ? `, ${choice.stainless} values` : ''}", replace: '' }] },
+  { name: 'the plate not in the source line', covers: ['SHOE-STD-AC1'],
+    mutations: [{ file: STD, find: "${choice.plate === 'CARBON' ? 'carbon steel' : 'stainless'} plate", replace: '' }] },
   { name: 'an old stainless note left behind', covers: ['SHOE-STD-AC1'],
     mutations: [{ file: STD, find: '|^Stainless: /u', replace: '/u' }] },
 ];
