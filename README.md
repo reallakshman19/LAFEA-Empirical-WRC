@@ -497,6 +497,20 @@ shows where its value came from (the CRF branch reinforcement workbook's example
   (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), C is mostly within the 25 % set
   beforehand but this FE's k is about 17 % low (stiffer), more for small branches. See [docs/BRANCH.md](docs/BRANCH.md).
 
+## Vessel skirt
+
+Empirical tab → **Vessel skirt** (loaded when first opened). A vessel's support skirt: its temperature, its growth, and
+the thermal stress where it meets the vessel; each input shows where its value came from (the CRF vessel skirt
+workbook's sample, an example value it does not give, a placeholder, or typed).
+
+- **Hand check:** the CRF workbook's average skirt temperature from its chart of F against K·h/√t, and the skirt's
+  growth; its sample matches exactly. The chart is fin theory, F = tanh(mh)/mh with mh = 0.444·K·h/√t (RMS 0.0065).
+- **Shell theory:** the bending at the skirt's top with a rigid vessel (an upper estimate).
+- **Axisymmetric FE, on request:** heat conduction, then thermal stress, of the skirt, the shell's bottom and the 2:1
+  head (new Q8 heat and thermoelastic code; no upstream solver changed). Benchmarks set beforehand: conduction, the
+  fin and thin-shell theory pass; the radial stress peak in a thick cylinder misses (3.5 % against 3 %). See
+  [docs/SKIRT.md](docs/SKIRT.md).
+
 ## Run
 
 ```powershell

@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+
+// The Vessel skirt tab (src/app/skirt/): loaded the first time it is shown; the CRF workbook's sample with each input's
+// source; the workbook line (T' 34.90 °C, growth 0.370 mm) and fin theory beside it; the shell estimate (38.2 MPa);
+// the three limit lists; the insulation choice; the FE on the two meshes (axial bending at the top 20.8 MPa), and out
+// of date after a new input.
+test('the vessel skirt tab: sources, hand check, fin and shell theory, limits and the FE', async ({ page }) => {
+  test.setTimeout(120000);
+  const requests = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await expect(page.locator('[data-empirical-subview="WRC"] [data-act="example"]')).toBeVisible();
+  expect(requests.some((u) => /skirt-panel/u.test(u)), 'the skirt screen is not part of the first load').toBe(false);
+
+  await page.locator('#empirical-tab-SKIRT').click();
+  const tab = page.locator('[data-empirical-subview="SKIRT"]');
+  await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('34.9 °C');
+  await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('0.370 mm');
+  await expect(tab.locator('[data-source="skirt.height"]')).toHaveText('Source: Example (CRF vessel skirt workbook)');
+  await expect(tab.locator('[data-source="vessel.insideRadius"]')).toHaveText('Source: Example value (not in the workbook)');
+  await expect(tab.locator('[data-source="material.E"]')).toHaveText('Source: Placeholder (not from a code table)');
+  const hand = tab.locator('[data-role="skirt-hand-table"] tbody tr');
+  await expect(hand).toHaveCount(2);
+  await expect(hand.nth(0)).toContainText('0.1800');
+  await expect(hand.nth(0)).toContainText('34.90');
+  await expect(hand.nth(1)).toContainText('0.1778');
+  await expect(tab.locator('[data-role="skirt-shell-table"] tbody tr').first()).toContainText('38.2');
+  await expect(tab.locator('[data-role="skirt-profile"]')).toBeVisible();
+  await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(6);
+  await expect(tab.locator('[data-role="shell-limits"] li')).toHaveCount(2);
+  await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(5);
+
+  // The insulation choice sets K; a bare 3,250 mm skirt is past the chart's end (K·h/√t 34.2), so F is held at 0.0623.
+  await tab.getByLabel('Insulation', { exact: true }).selectOption('BARE');
+  await expect(tab.locator('[data-sk="skirt.K"]')).toHaveValue('2.7');
+  await expect(tab.locator('[data-source="skirt.K"]')).toHaveText('Source: The workbook\'s K for this insulation');
+  await expect(tab.locator('[data-role="skirt-hand-table"] tbody tr').nth(0)).toContainText('0.0623');
+  await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('past the end of the workbook\'s chart');
+
+  // The FE, both meshes, on the sample.
+  await tab.locator('[data-act="reset"]').click();
+  await tab.getByRole('button', { name: 'Run the FE' }).click();
+  await expect(tab.locator('[data-role="skirt-fe-status"]')).toContainText('Done in', { timeout: 60000 });
+  await expect(tab.locator('[data-role="skirt-fe-table"] tbody tr')).toHaveCount(4);
+  await expect(tab.locator('[data-role="skirt-fe-table"] tbody tr').nth(1)).toContainText('0.1723');
+  await expect(tab.locator('[data-role="skirt-fe-stress"] tbody tr').first()).toContainText('20.8');
+  await expect(tab.locator('[data-role="skirt-junction"]')).toBeVisible();
+  await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden();
+  await tab.locator('[data-sk="skirt.height"]').fill('3000');
+  await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeVisible();
+});
