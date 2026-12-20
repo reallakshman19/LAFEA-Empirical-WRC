@@ -26,7 +26,7 @@ export const UG28_CHARTS = Object.freeze([
 
 export const UG28_LIMIT_NOTES = Object.freeze([
   'The chart method of ASME VIII-1 UG-28(c)(1) for Do/t of 10 or more, and UG-28(d) / UG-33 for spheres and heads. Do/t below 10 (UG-28(c)(2)), cones, stiffening rings (UG-29) and the knuckle checks of UG-33 are not done.',
-  `Factor A: ${UG28_TABLE_SOURCE.tableG}. Do/t above 125 is refused: the rest of Table G is not in hand, and Figure G recomputed from its buckling formula missed its pre-set check by one cell (6.4 % against 6 %).`,
+  `Factor A: ${UG28_TABLE_SOURCE.tableG}. For Do/t above 125 (to 1000) the rest of Table G is not in hand: A is recomputed from Figure G's buckling formula, with a warning on the result. That curve missed its pre-set check by one short-pipe cell (6.4 % against 6 %); using it was the owner's choice (2026-12-20).`,
   `Factor B: ${UG28_TABLE_SOURCE.ha5}. Other material tables (CS-1, CS-2 and the rest) are not in hand: type B from your chart.`,
   UG28_TABLE_SOURCE.note,
   'L is the length between lines of support as UG-28(b) defines it (rings, flanges, or a third of each head\'s depth added at a head). The tab uses the length between the rings as typed.',
@@ -56,10 +56,10 @@ export function runUg28Case(c) {
   // The pipe between the rings.
   try {
     if (typedB && !(B > 0)) {
-      const fa = factorAShell(Do / t, L / Do);
+      const fa = factorAShell(Do / t, L / Do, { allowTheory: true });
       const elasticPa = (2 * fa.A * E) / (3 * (Do / t));
       out.shell = { needsB: true, doT: Do / t, lOverDo: L / Do, ...fa, elasticPa };
-    } else out.shell = ug28Shell({ Do, t, L, ...common, B: typedB ? B : undefined });
+    } else out.shell = ug28Shell({ Do, t, L, ...common, B: typedB ? B : undefined, allowTheory: true });
   } catch (error) {
     out.shell = { error: error.message, doT: Do / t, lOverDo: L / Do };
   }

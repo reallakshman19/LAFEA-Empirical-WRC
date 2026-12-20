@@ -164,20 +164,23 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
       ? ug28Row('Do/t', f2(part.doT)) + ug28Row('L/Do (used)', `${f3(part.lOverDo)}${part.lOverDoUsed !== undefined && Math.abs(part.lOverDoUsed - part.lOverDo) > 1e-12 ? ` (${f3(part.lOverDoUsed)} used)` : ''}`)
       : ug28Row('Ro/t', f2(part.roT));
     const aRow = ug28Row('Factor A', `${sci(part.A)}${part.source ? ` (${esc(part.source)})` : what === 'head' ? ' (0.125 / (Ro/t))' : ''}`);
+    const warnings = (part.notes ?? []).filter((n) => n.startsWith('Warning'));
+    const otherNotes = (part.notes ?? []).filter((n) => !n.startsWith('Warning'));
+    const warn = warnings.length ? `<p class="shoe__verdict shoe__verdict--bad" data-role="ug28-${what}-warning">${warnings.map(esc).join(' ')}</p>` : '';
     if (part.needsB) {
-      return `<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}</tbody></table>
+      return `${warn}<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}</tbody></table>
         <p class="wrc__help" data-role="ug28-${what}-needs-b"><strong>Factor B is needed:</strong> read it off your material's chart at A = ${sci(part.A)} and type it in, or pick a material table in hand. Only if A is left of your material's line does the elastic rule apply: Pa = ${f4(part.elasticPa)} MPa (${what === 'shell' ? '2AE / 3(Do/t)' : '0.0625E / (Ro/t)²'}, E as typed).</p>`;
     }
     const ok = Number.isFinite(P) && P > 0 ? part.Pa >= P : null;
     const bRow = part.elastic
       ? ug28Row('Factor B', `left of the material line: the elastic rule, E = ${Math.round(part.E).toLocaleString('en')} MPa`)
       : ug28Row('Factor B', `${f2(part.B)} MPa`);
-    return `<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}${bRow}
+    return `${warn}<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}${bRow}
       ${ug28Row('Allowable external pressure Pa', `<strong>${f4(part.Pa)} MPa</strong>`)}
       ${Number.isFinite(P) && P > 0 ? ug28Row('Design external pressure P', `${f4(P)} MPa`) : ''}
       </tbody></table>
       ${ok === null ? '' : `<p class="shoe__verdict${ok ? '' : ' shoe__verdict--bad'}" data-role="ug28-${what}-verdict">${what === 'shell' ? 'Pipe' : 'Head or sphere'}: Pa ${f4(part.Pa)} MPa ${ok ? 'is at least' : 'is below'} P ${f4(P)} MPa (Pa/P ${f2(part.Pa / P)}): ${ok ? 'acceptable by UG-28' : 'not acceptable by UG-28'}.</p>`}
-      ${part.notes?.length ? `<p class="wrc__help">${part.notes.map(esc).join(' ')}</p>` : ''}`;
+      ${otherNotes.length ? `<p class="wrc__help">${otherNotes.map(esc).join(' ')}</p>` : ''}`;
   }
 
   function renderUg28() {

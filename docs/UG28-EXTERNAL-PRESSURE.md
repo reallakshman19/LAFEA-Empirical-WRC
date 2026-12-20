@@ -19,7 +19,7 @@ repo on that judgement, which is the owner's, not the agent's. Only numbers are 
 
 Where Table G stops (Do/t above 125, and above 150 for all L/Do), factor A is computed from the elastic buckling
 theory that Figure G is drawn from, but only if check U8 below passes. If U8 fails, the tab refuses Do/t outside the
-table and says so.
+table and says so. (Written before the run. U8 missed; see Results for what the owner then chose.)
 
 ## The method
 
@@ -85,9 +85,11 @@ Falsifiers (each a deliberate bug the checks must catch) are in `scripts/wrc-ug2
 2. Second run, the number of lobes taken as continuous (judgement: the chart's curves are smooth through those
    changes): every cell within 3 % except one, 6.4 % at Do/t 50, L/Do 0.088, where A is 0.093, at the top edge of
    the chart.
-3. As set beforehand, U8 is a miss and Do/t above 125 is refused on the tab. The recomputed curve (continuous lobes)
-   stays in the code, off by default, held by the check where it stands. Whether to accept it beyond Do/t 125, where
-   its long-cylinder and mid-chart agreement is what matters, is the owner's call.
+3. As set beforehand, U8 is a miss, and at first Do/t above 125 was refused on the tab. The recomputed curve
+   (continuous lobes) is held by the check where it stands; the miss is not re-scored.
+4. **The owner's decision, 2026-12-20:** "Use recomputed, show warning". The tab now takes factor A for Do/t above
+   125 (to 1000) from the recomputed Figure G, and every such result carries a warning that A is recomputed from the
+   buckling formula, not read from Table G, with the 6.4 % miss named. The module itself still refuses unless asked.
 
 Falsifiers: 16, all killed (`scripts/wrc-ug28-falsifiers.mjs`). A one-digit typo in either table is caught by the
 tables' digests, taken after the second check against the page.

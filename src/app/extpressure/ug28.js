@@ -15,6 +15,9 @@ export const UG28_LIMITS = Object.freeze({
 
 const ln = Math.log;
 
+/** Shown with every factor A taken from the recomputed Figure G (the owner's choice, 2026-12-20). */
+export const UG28_RECOMPUTED_WARNING = 'Warning: factor A here is recomputed from Figure G\'s buckling formula (von Mises), not read from Table G, which is in hand only up to Do/t 125. Against Table G it agrees within 0.5 % for long cylinders and within 3 % in all but one cell; it missed the pre-set 6 % by one short-pipe cell (6.4 % high at Do/t 50, L/Do 0.088). Check A against Figure G itself for a design decision.';
+
 /** Interpolate y at x on log x and log y between sorted points [[x, y], ...]; extrapolate from the end pair. */
 export function logLogInterp(points, x) {
   const n = points.length;
@@ -38,8 +41,9 @@ function rowA(row, lOverDo) {
 /**
  * Factor A for a cylinder by Figure G.
  * Inside Table G's whole rows (Do/t 10 to 125): the table, log-interpolated between rows of Do/t.
- * Beyond (Do/t over 125): refused by default. Check U8 (theory against Table G) missed its pre-set 6 % by one cell,
- * so the recomputed Figure G (figureGTheoryA) is used there only when the caller asks for it with allowTheory.
+ * Beyond (Do/t over 125, to 1000): refused unless the caller asks with allowTheory. Check U8 (theory against
+ * Table G) missed its pre-set 6 % by one cell; the owner chose to use the recomputed Figure G there with a warning
+ * (2026-12-20), so the tab asks for it and the result carries UG28_RECOMPUTED_WARNING.
  */
 export function factorAShell(doT, lOverDo, { allowTheory = false } = {}) {
   const notes = [];
@@ -74,6 +78,7 @@ export function factorAShell(doT, lOverDo, { allowTheory = false } = {}) {
     if (!allowTheory) throw new Error(`Do/t = ${doT.toFixed(1)} is beyond the Table G rows in hand (up to 125).`);
     A = figureGTheoryA(doT, L);
     source = 'Figure G recomputed from its buckling formula (beyond Table G in hand)';
+    notes.push(UG28_RECOMPUTED_WARNING);
   }
   if (A > UG28_LIMITS.maxA) {
     A = UG28_LIMITS.maxA;
@@ -146,9 +151,9 @@ export function factorB(chartKey, T, A, { elasticModulus } = {}) {
 }
 
 /** UG-28(c)(1): cylinder. */
-export function ug28Shell({ Do, t, L, chart, T, elasticModulus, B: givenB, A: givenA }) {
+export function ug28Shell({ Do, t, L, chart, T, elasticModulus, B: givenB, A: givenA, allowTheory = false }) {
   const doT = Do / t;
-  const fa = givenA > 0 ? { A: givenA, lOverDoUsed: L / Do, source: 'A typed in', notes: [] } : factorAShell(doT, L / Do);
+  const fa = givenA > 0 ? { A: givenA, lOverDoUsed: L / Do, source: 'A typed in', notes: [] } : factorAShell(doT, L / Do, { allowTheory });
   let B;
   let elastic = false;
   let E = elasticModulus;

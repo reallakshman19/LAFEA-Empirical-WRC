@@ -44,7 +44,8 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
 });
 
 // The UG-28 code check on the same tab, apart from the FE: factor A from Table G at once; B asked for until typed or
-// a material table in hand is picked; Pa against P; a head when typed in; Do/t beyond Table G refused with the reason.
+// a material table in hand is picked; Pa against P; a head when typed in; Do/t beyond Table G from the recomputed
+// Figure G, with a warning.
 test('the pipe external pressure tab: the UG-28 code check by the chart method', async ({ page }) => {
   await page.goto('/index.html#EMPIRICAL');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
@@ -72,6 +73,8 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(head).toContainText('128.55 MPa'); // B, HA-5 at 45 °C (Bentley: 129.3957)
   await expect(head).toContainText('1.4332 MPa'); // Pa (Bentley: 1.4427)
 
+  // Do/t above 125: the recomputed Figure G, with its warning (the owner's choice, 2026-12-20).
   await tab.locator('[data-ep="pipe.wall"]').fill('3');
-  await expect(tab.locator('[data-role="ug28-shell-error"]')).toContainText('beyond the Table G rows in hand');
+  await expect(tab.locator('[data-role="ug28-shell-warning"]')).toContainText('not read from Table G');
+  await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('Figure G recomputed');
 });

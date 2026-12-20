@@ -24,6 +24,8 @@ export const FALSIFIERS = [
   one('a Table G row read without its first point', UG, 'function rowA(row, lOverDo) {\n  const pts = row.rows;', 'function rowA(row, lOverDo) {\n  const pts = row.rows.slice(1);'),
   one('Do/t below 10 let through', UG, 'if (doT < UG28_LIMITS.minDoT) {', 'if (false) {'),
   one('beyond Table G allowed by default', UG, '{ allowTheory = false } = {}', '{ allowTheory = true } = {}'),
+  one('the warning left off the recomputed Figure G', UG, '    notes.push(UG28_RECOMPUTED_WARNING);\n', ''),
+  one('the tab not using the recomputed Figure G above 125', 'src/app/extpressure/ug28-case.js', 'factorAShell(Do / t, L / Do, { allowTheory: true })', 'factorAShell(Do / t, L / Do)'),
   one('the recomputed Figure G with whole numbers of lobes', UG, 'for (let n = 2; n <= 400; n += 0.01) {', 'for (let n = 2; n <= 400; n += 1) {'),
   one('the recomputed Figure G with R the mean radius', UG, 'const tR = 2 / doT; // t / R with R = Do/2', 'const tR = 2 / (doT - 1);'),
 ];

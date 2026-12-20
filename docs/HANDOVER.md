@@ -1766,8 +1766,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Benchmarks set first (docs/UG28-EXTERNAL-PRESSURE.md): COMPRESS 2021 E4.4.1, E4.4.3 to E4.4.5; Bentley's head
   (B 0.7 % under theirs, inside the 1.5 % set knowing it); engtool's default. **U8 missed**: Figure G recomputed from
   von Mises's formula is within 0.5 % for long cylinders and 3 % for all but one cell, 6.4 % at Do/t 50, L/Do 0.088,
-  against the 6 % set. So Do/t above 125 is refused, not computed. Whether to accept the recomputed curve there is
-  the owner's call.
+  against the 6 % set. The owner then chose (2026-12-20) to use the recomputed curve for Do/t 125 to 1000 on the
+  tab, with a warning on every such result; the module refuses unless asked (`allowTheory`).
 - Proof: `scripts/wrc-ug28-check.mjs` (digests of both tables, so a changed cell fails), 16 falsifiers,
   the second test in `e2e/ext-pressure.spec.js`.
 - Not done: Do/t below 10 (UG-28(c)(2)), CS-1, CS-2 and the other material tables (not in hand; B typed in), the
