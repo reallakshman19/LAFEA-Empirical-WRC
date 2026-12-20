@@ -36,7 +36,7 @@ let localCases = 0; let localValues = 0; const outlineOnly = {}; const named = {
 for (const run of data.localStress) {
   const c = run.cells; const x = run.inputs;
   const where = `${x.material} NPS ${x.nps} pad ${x.pad} ${x.loadCase}`;
-  const std = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, shoeTempC: fixedShoeT(x.material), stainless: WORKBOOK_STAINLESS });
+  const std = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, shoeTempC: fixedShoeT(x.material), stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
   const filled = applyStandardShoe(blank, std);
   const one = { ...filled, cases: filled.cases.filter((lc) => lc.name.toLowerCase() === String(x.loadCase).toLowerCase()) };
   assert.equal(one.cases.length, 1, `${where}: its load case`);
@@ -90,7 +90,7 @@ let weldCases = 0; let weldValues = 0; let typeB = 0; let atWorkbookSH = 0;
 for (const run of data.weld) {
   const c = run.cells; const x = run.inputs;
   const where = `weld ${x.shoeLoad} ${x.material} NPS ${x.nps}`;
-  const std = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, shoeTempC: fixedShoeT(x.material), stainless: WORKBOOK_STAINLESS });
+  const std = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, shoeTempC: fixedShoeT(x.material), stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
   const filled = applyStandardShoe(blank, std);
   const r = runShoeCase({ ...filled, cases: filled.cases.slice(0, 1) });
   assert.ok(r.ok, `${where}: ${r.problems}`);

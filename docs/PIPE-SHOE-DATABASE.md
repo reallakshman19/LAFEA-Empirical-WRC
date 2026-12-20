@@ -62,7 +62,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 | Shoe section (weld) | NPS up to 4: section A (one web); otherwise B (web with end gussets) |
 | Sc | The class's pipe grade in the "−20 to 100 °F" column × 6.894757; SS by the stainless choice (D3) |
 | Sh | At 200 or 400 °C, the workbook's own class value. Otherwise the grade's row, interpolated between neighbouring columns (see D3, D5). |
-| Shoe allowable | The support material at the design temperature (D4): CS → A283 Gr.C; SS → A387 Gr.11 Cl.1 from 450 °C, else A283 Gr.C, except NPS up to 1.5, which takes the material table's line-stop plate grade |
+| Shoe allowable | The support material at the design temperature (D4): CS → A283 Gr.C; SS → A240 316/316L, or by choice (D7) A387 Gr.11 Cl.1 from 450 °C, else A283 Gr.C, except NPS up to 1.5, which takes the material table's line-stop plate grade |
 | Load cases | Five: Sustain, Thermal, Hydrotest, Occasional and Blast. Each gets the table's three loads and the design pressure. |
 | Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc; each at most 206.84 MPa (30,000 psi: Kellogg 3810 Table B note 1, which the workbook leaves out; K2 in `docs/PIPE-SHOE-PLAN.md` §9) |
 | Weld leg | 6 mm |
@@ -85,6 +85,7 @@ with 0, as the workbook does, and named in a note: their pass is for pressure al
 | D4 | The weld check uses a fixed shoe temperature (CS 206 °C, SS 450 °C), not the design temperature. The fillet sits on the pipe, so on a hotter pipe this is unconservative. | The shoe is checked at the design temperature, or at a shoe temperature you set and justify, and the source says so. This shows what the workbook hid: A283 Gr.C, the CS shoe plate, has no tabulated allowable above 750 °F (399 °C), so at 400 °C you are asked for it. The private check proves the workbook's SH at its own fixed temperature. |
 | D5 | Sh uses the 400 °C value at every temperature except exactly 200 °C, which is unconservative above 400 °C. | Interpolates the grade's row at the design temperature, and refuses outside the table or at a blank. At 400 °C this equals the workbook for CS. |
 | D6 | The weld sheet interpolates allowables between whole hundreds of °F, skipping the 50 °F columns. | Interpolates between neighbouring columns. It is equal for CS (A283 Gr.C at 206 °C); the SS shoe (A387 at 450 °C) differs, and the private check proves the workbook's way gives its number. |
+| D7 | Its material table gives an SS shoe A240 316/316L plate; its weld check takes A283 Gr.C, or A387 Gr.11 from 450 °C. | **A choice, settled by the owner 2026-12-19:** stainless plate by default, by the 316L or 316 choice (D3), or carbon steel by the weld check's rule, with a note. DSS, SDSS and CRA follow the weld check's rule: there is no allowable on file for their own plates. |
 
 **What the two tables look like when run (2026-12-19, 19.6 bar g, 200 °C, with a pad).** Not used by the app:
 

@@ -9,7 +9,7 @@
 import { SHOE_DB } from './shoe-db.js';
 import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
-  DEFAULT_STAINLESS, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, coldAllowable, gradesOf, hotAllowable, isStainless, stainlessNote, standardShoe,
+  DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, coldAllowable, gradesOf, hasPlateChoice, hotAllowable, isStainless, stainlessNote, standardShoe,
   supportMaterial, tableClasses, tableSizes,
 } from './shoe-lookup.js';
 import { weldSectionPreset } from './shoe-weld.js';
@@ -25,7 +25,7 @@ export function weldTablePlates({ type, d, b1, b2 }) {
 /** A label for what was chosen. */
 export function standardLabel(choice) {
   const own = choice.shoeTempC === '' || choice.shoeTempC === undefined ? '' : `, shoe at ${choice.shoeTempC} °C`;
-  return `${SHOE_TABLES[choice.table]}: NPS ${choice.nps} ${choice.cls}, ${choice.pad ? 'with' : 'without'} pad, ${choice.pressure} bar g, ${choice.tempC} °C${own}${choice.stainless ? `, ${choice.stainless} values` : ''}`;
+  return `${SHOE_TABLES[choice.table]}: NPS ${choice.nps} ${choice.cls}, ${choice.pad ? 'with' : 'without'} pad, ${choice.pressure} bar g, ${choice.tempC} °C${own}${choice.stainless ? `, ${choice.stainless} values` : ''}${choice.plate ? `, ${choice.plate === 'CARBON' ? 'carbon steel' : 'stainless'} plate` : ''}`;
 }
 
 /**
@@ -50,7 +50,7 @@ export function applyStandardShoe(state, std) {
  * size, the arrangement or the weld sheet's plates, the mill tolerance, the shoe allowable and the table's loads), so a
  * size row checks exactly as filling that NPS by hand. What does not change with the NPS (the class's allowables, the
  * pressure, the criteria, the load cases' names and kinds, the pad on or off) is the shoe's own.
- * `choice`: { table, cls, pad, pressure, tempC, shoeTempC, stainless, nps } (nps: the size the shoe itself is filled with).
+ * `choice`: { table, cls, pad, pressure, tempC, shoeTempC, stainless, plate, nps } (nps: the size the shoe itself is filled with).
  * Returns { sizes, notes }: a size the database cannot set up is left out, with a note.
  */
 export function standardSizes(choice) {
@@ -137,6 +137,7 @@ export function mountStandardPicker(slot, api) {
     tempC: prev.tempC ?? '',
     shoeTempC: prev.shoeTempC ?? '',
     stainless: prev.stainless in STAINLESS ? prev.stainless : DEFAULT_STAINLESS,
+    plate: prev.plate in SHOE_PLATES ? prev.plate : DEFAULT_PLATE,
   };
   const allGrades = gradesOf('allowables');
 
@@ -148,7 +149,7 @@ export function mountStandardPicker(slot, api) {
     const pipeGrade = (ui.table === 'weld' ? SHOE_DB.weldClassGrade : SHOE_DB.classGrade)[ui.cls];
     const T = Number(ui.tempC);
     const shoeT = String(ui.shoeTempC).trim() === '' ? T : Number(ui.shoeTempC);
-    const shoeGrade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(shoeT) ? shoeT : undefined).grade;
+    const shoeGrade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(shoeT) ? shoeT : undefined, ui.plate).grade;
     const stainless = isStainless(ui.grade ?? pipeGrade) || isStainless(ui.shoeGrade ?? shoeGrade);
     slot.innerHTML = `
       <p class="wrc__fieldhelp">The retired shoe workbook's tables and rules (where they are technically right): the pipe, pad,
@@ -167,6 +168,7 @@ export function mountStandardPicker(slot, api) {
       </div>
       <div class="wrc__units shoe__std" data-role="shoe-stainless"${stainless ? '' : ' hidden'}>
         <label>Stainless values <select data-std="stainless">${Object.entries(STAINLESS).map(([k, l]) => `<option value="${k}"${k === ui.stainless ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        ${hasPlateChoice(ui.cls) ? `<label>Shoe plate <select data-std="plate">${Object.entries(SHOE_PLATES).map(([k, l]) => `<option value="${k}"${k === ui.plate ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
       </div>
       <p class="wrc__fieldhelp">Shoe temperature: blank checks the shoe and its weld at the design temperature (the fillet sits on the pipe). Set a lower one only where you can justify it.</p>
       <div class="shoe__actions"><button type="button" data-std-act="fill">Fill the whole shoe</button>
@@ -191,10 +193,11 @@ export function mountStandardPicker(slot, api) {
     if (!k) return;
     readUi();
     if (k === 'table' || k === 'cls' || k === 'nps') { delete ui.grade; delete ui.shoeGrade; draw(); }
+    if (k === 'plate') { delete ui.shoeGrade; draw(); }
     if (k === 'tempC' || k === 'shoeTempC') {
       // No redraw here: a typed temperature commits as focus moves, often onto a button, which must still get its click.
       const T = Number(String(ui.shoeTempC).trim() === '' ? ui.tempC : ui.shoeTempC);
-      const grade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(T) ? T : undefined).grade;
+      const grade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(T) ? T : undefined, ui.plate).grade;
       const select = slot.querySelector('[data-std="shoeGrade"]');
       if (select && select.dataset.chosen !== 'yes') { select.value = grade; ui.shoeGrade = grade; }
     }
@@ -207,14 +210,14 @@ export function mountStandardPicker(slot, api) {
     if (!act) return;
     readUi();
     if (act === 'fill') {
-      const std = standardShoe({ table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless });
+      const std = standardShoe({ table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless, plate: ui.plate });
       if (!std.fields) { draw(problemsHtml(std.problems)); return; }
       if (std.problems.length) { draw(problemsHtml(std.problems)); return; }
       api.apply(applyStandardShoe(api.getState(), std));
       draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}.${std.notes.length ? ' Look at:' : ''}</p>${notesHtml(std.notes)}`);
     }
     if (act === 'sizes') {
-      const choice = { table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless };
+      const choice = { table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless, plate: ui.plate };
       const std = standardShoe(choice);
       if (!std.fields || std.problems.length) { draw(problemsHtml(std.problems)); return; }
       const all = standardSizes(choice);
