@@ -95,11 +95,29 @@ the ring). The bending at the top is about half the rigid-vessel estimate becaus
 
 Listed on the tab (`SKIRT_HAND_LIMITS`, `SHELL_ESTIMATE_LIMITS`, `SKIRT_FE_LIMITS`). In short: no openings, no hot box,
 no fluid film, one film coefficient, constant properties, thermal stress only (no pressure, weight, wind or earthquake),
-no code check, and no code data (α, E and the conductivity ratio are typed or come from K).
+a 3·S screen only when you enter S, and no code data (α, E and the conductivity ratio are typed or come from K).
 
-## 6. Open for the owner
+## 6. The optional 3·S screen
 
-- Benchmarks against published skirt temperature profiles (Jawad and Farr, Weil and Murphy, Bednar) were not done: I
-  could not reach those books here. The chart-to-fin fit and the closed forms stand in for them.
-- Where the workbook's K values (1, 1.7, 2.7) come from is not stated on it.
-- Whether to add a code allowable (for example 3·S for the thermal range) needs your choice of code and table.
+The workbook has no allowable. On the owner's request (2026-12-20) the tab takes an optional allowable S and screens the
+thermal stress range against 3·S: the FE's larger linearised membrane + bending intensity at the skirt's top and half a
+wall below, and the rigid-vessel shell estimate. Thermal stress alone; for a real check add the primary stresses at the
+same place. On the sample with S 138 MPa: FE 0.043 × 3·S, shell estimate 0.092 × 3·S. Basis in section 7.
+
+## 7. Basis found on the web (2026-12-20, on the owner's request)
+
+| Point | What was found | Source |
+|---|---|---|
+| Published skirt temperature profiles | A 1963 paper treats the temperature gradient in skirts of hot vessels: bare, fireproofed and insulated skirts of three thicknesses, with a steady-state formula. Paywalled; its numbers were not read, so **no comparison was made**. Its three cases match the workbook's three K values, which suggests it as the chart's origin (an inference). Jawad and Farr's and Bednar's books were not reachable. | "Temperature Gradients in Skirt Supports of Hot Vessels", ASME *Journal of Engineering for Industry* 85(2), p. 219 (1963): [abstract page](https://asmedigitalcollection.asme.org/manufacturingscience/article-abstract/85/2/219/393565/Temperature-Gradients-in-Skirt-Supports-of-Hot) |
+| The method is a fin | A forum answer treats the skirt as a 1-D fin, n = √(h·P / k·A), "any heat transfer book" | [Eng-Tips thread 199156](https://www.eng-tips.com/threads/heat-loss-of-the-vessel-skirt.199156/) |
+| K = 1, 1.7, 2.7 | **No source found.** An online calculator uses the same three insulation choices ("Fully Insulated", "Fireback Insulation", "No Insulation") and K·h/t^0.5 with a correction factor, no source. An article gives F = 83.6 / (K·h/t^0.5 + 15.5) with K 1.0 (fire brick) and 1.6 (bare), units not stated, attributed by its author to "ASCE or UBC" and by a reader to "Kellogg's book"; with ft and in it gives F above 1 on the sample, so it is not the workbook's chart. | [piping-designer.com calculator](https://www.piping-designer.com/calcs/avgskirttemp.htm); [whatispiping.com](https://whatispiping.com/column-piping/) |
+| What K means (inference) | In fin terms K stands for √(h_c/k). With steel at about 45 W/m·K, K = 1, 1.7, 2.7 mean a film over both faces of about 2.4, 7.0 and 17.7 W/m²·K: plausible for insulated, fireproofed and bare. | This record (sections 2 and 4) |
+| Thermal stress is secondary; 3·S | "Thermal stresses are never classed as primary stresses"; primary-plus-secondary limits "assure shakedown to elastic action after a few repetitions of the loading". | ASME, *Criteria of the ASME Boiler and Pressure Vessel Code for Design by Analysis in Sections III and VIII, Division 2* (1969), [MIT OCW copy](https://ocw.mit.edu/courses/22-314j-structural-mechanics-in-nuclear-power-technology-fall-2006/c764fcd4b915ae3cdf368fcbafa1edba_asme_boiler.pdf) |
+| 3·S in practice | Table 1-1: Pm + Pb + Qm + Qb ≤ 3·S_E (below 2·Fy); thermal stresses never primary | *Pressure Vessel Design Manual*, chapter 1, publisher's sample chapter: [booksite.elsevier.com](https://booksite.elsevier.com/samplechapters/9780750677400/9780750677400.PDF) |
+| Current VIII-2 | Part 5 holds the primary-plus-secondary range to S_PS, the larger of 3·S and 2·Sy, with conditions. From the code as known; the paywalled text was not re-read here, so the tab uses 3·S only. | ASME BPVC Section VIII Division 2, 5.5.6.1 |
+
+## 8. Open for the owner
+
+- Published skirt temperature profiles: the 1963 ASME paper (section 7) is the lead; a copy would allow a comparison.
+- Where the workbook's K values (1, 1.7, 2.7) come from: not found on the web; the 1963 paper is the likely origin.
+- The 3·S screen is optional and thermal only; whether to use S_PS (2·Sy) or add primary stresses needs your choice.

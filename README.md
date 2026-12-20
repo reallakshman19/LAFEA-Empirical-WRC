@@ -505,7 +505,8 @@ workbook's sample, an example value it does not give, a placeholder, or typed).
 
 - **Hand check:** the CRF workbook's average skirt temperature from its chart of F against K·h/√t, and the skirt's
   growth; its sample matches exactly. The chart is fin theory, F = tanh(mh)/mh with mh = 0.444·K·h/√t (RMS 0.0065).
-- **Shell theory:** the bending at the skirt's top with a rigid vessel (an upper estimate).
+- **Shell theory:** the bending at the skirt's top with a rigid vessel (an upper estimate). An optional allowable S
+  screens the thermal range against 3·S; the sources found for the method, K and 3·S are listed on the tab.
 - **Axisymmetric FE, on request:** heat conduction, then thermal stress, of the skirt, the shell's bottom and the 2:1
   head (new Q8 heat and thermoelastic code; no upstream solver changed). Benchmarks set beforehand: conduction, the
   fin and thin-shell theory pass; the radial stress peak in a thick cylinder misses (3.5 % against 3 %). See

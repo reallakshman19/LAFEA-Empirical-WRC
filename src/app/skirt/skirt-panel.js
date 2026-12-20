@@ -21,6 +21,14 @@ export const SHELL_ESTIMATE_LIMITS = Object.freeze([
   'The vessel is rigid at the skirt\'s top: no rotation, and its radial growth at the top temperature. The real shell and head rotate and give way, so the FE is lower (about half on the example).',
 ]);
 
+/** Where the method, K and the 3·S screen come from, as found (2026-12-20). docs/SKIRT.md section 7. */
+export const SKIRT_BASIS = Object.freeze([
+  'Skirt temperature: a skirt heated at its top and losing heat from its faces is a fin (any heat-transfer text; also the approach suggested on the Eng-Tips forum, thread 199156). The workbook\'s chart is the fin\'s average to RMS 0.0065.',
+  'Published profiles: a 1963 paper, "Temperature Gradients in Skirt Supports of Hot Vessels" (ASME, Journal of Engineering for Industry 85(2), p. 219), treats bare, fireproofed and insulated skirts of three thicknesses; it is behind a paywall, so no comparison was made. Its three cases match the workbook\'s three K values, which suggests it as the chart\'s origin; that is not confirmed.',
+  'K = 1, 1.7, 2.7: no source found. One online calculator uses the same three insulation choices and K·h/√t, with no source; an online article gives K 1.0 (fire brick) and 1.6 (bare) with a different formula whose units are not stated. In fin terms K stands for √(h_c/k): with steel at about 45 W/m·K, K = 1, 1.7 and 2.7 mean a film of about 2.4, 7 and 18 W/m²·K over both faces, plausible for insulated, fireproofed and bare (an inference, not a source).',
+  'The 3·S screen: thermal stress is secondary, never primary (ASME, Criteria of the Code for Design by Analysis in Sections III and VIII Division 2, 1969); primary plus secondary stress is held to 3·S so the junction shakes down (the same document; Moss, Pressure Vessel Design Manual, Table 1-1, 3·S below 2·Fy). ASME VIII-2 Part 5 uses S_PS, the larger of 3·S and 2·Sy, with conditions; that text was not re-read here. Add the primary stresses at the same place for a real check.',
+]);
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -127,6 +135,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="skirt-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the FE</summary><ol data-role="fe-limits">${SKIRT_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <details class="wrc__limits"><summary>Where the method, K and the 3·S screen come from</summary><ol data-role="skirt-basis">${SKIRT_BASIS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
@@ -153,7 +162,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       $('[data-slot="shell"]').innerHTML = '';
     } else {
       const { workbook: w, fin, shell } = result;
-      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--ok" data-role="skirt-verdict">The skirt's average temperature is <strong>${f1(w.meanC)} °C</strong> by the workbook (fin theory ${f1(fin.meanC)} °C), so it grows <strong>${f3(w.growthMm)} mm</strong> over its ${f1(result.case.skirt.height)} mm.${shell ? ` With a rigid vessel, shell theory puts the axial bending at its top at up to ${f1(shell.topBending)} MPa.` : ''}${w.beyondChart ? ' K·h/√t is past the end of the workbook\'s chart, so F is held at its last value.' : ''}</div>`;
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--ok" data-role="skirt-verdict">The skirt's average temperature is <strong>${f1(w.meanC)} °C</strong> by the workbook (fin theory ${f1(fin.meanC)} °C), so it grows <strong>${f3(w.growthMm)} mm</strong> over its ${f1(result.case.skirt.height)} mm.${shell ? ` With a rigid vessel, shell theory puts the axial bending at its top at up to ${f1(shell.topBending)} MPa${shell.screen ? `, ${f2(shell.screen.ratio)} × 3·S (thermal range only)` : ''}.` : ''}${w.beyondChart ? ' K·h/√t is past the end of the workbook\'s chart, so F is held at its last value.' : ''}</div>`;
       $('[data-slot="hand"]').innerHTML = `
         <table class="wrc__table" data-role="skirt-hand-table"><thead><tr><th>Method</th><th>K·h/√t</th><th>F</th><th>Average T'</th><th>Growth</th></tr></thead><tbody>
         <tr><td>The workbook (its chart, F rounded to 3 decimals)</td><td>${f2(w.chartParameter)}</td><td>${f4(w.F)}</td><td>${f2(w.meanC)} °C</td><td>${f3(w.growthMm)} mm</td></tr>
@@ -164,7 +173,8 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       $('[data-slot="shell"]').innerHTML = shell
         ? `<table class="wrc__table" data-role="skirt-shell-table"><thead><tr><th>At the skirt's top</th><th>MPa</th></tr></thead><tbody>
           <tr><td>Axial bending, outside surface (rigid vessel)</td><td>${f1(shell.topBending)}</td></tr>
-          <tr><td>Hoop (Poisson part of the bending)</td><td>${f1(shell.topHoop)}</td></tr></tbody></table>
+          <tr><td>Hoop (Poisson part of the bending)</td><td>${f1(shell.topHoop)}</td></tr>
+          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against 3·S = ${f1(shell.screen.limit)} (thermal range only)</td><td>${f2(shell.screen.ratio)} × 3·S: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
           <p class="wrc__help">Mean radius ${f1(shell.radius)} mm; β = ${f4(shell.beta)} /mm, so the bending dies out within about ${f1(Math.PI / shell.beta)} mm.${shell.semiInfinite ? '' : ' The skirt is short (β·h below 3): the long-cylinder formula is rough.'}</p>`
         : `<p class="wrc__help" data-role="skirt-shell-refused">${result.shellReasons.map(esc).join(' ')}</p>`;
     }
@@ -202,6 +212,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       <tr><td>Axial bending, linearised across the wall at the skirt's top</td><td>${f1(c.top.axialBending)}</td><td>${f1(c.shellTopBending)}</td>${many ? `<td>${pct(c.top.change)}</td>` : ''}</tr>
       <tr><td>Membrane + bending stress intensity, half a wall below the top</td><td>${f1(c.half.mb)}</td><td>—</td>${many ? `<td>${pct(c.half.change)}</td>` : ''}</tr>
       <tr><td>Highest stress intensity in the skirt (at a sharp corner: grows with the mesh)</td><td>${f1(c.peak.skirt)}</td><td>—</td>${many ? `<td>${pct(c.peakChange)}</td>` : ''}</tr>
+      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ 3·S (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${many ? '<td>—</td>' : ''}</tr>` : ''}
       <tr><td>Highest in the shell, ring, head</td><td>${f1(c.peak.shell)}, ${f1(c.peak.ring)}, ${f1(c.peak.head)}</td><td>—</td>${many ? '<td>—</td>' : ''}</tr>
       </tbody></table>
       <p class="wrc__help">Thermal (secondary) stress only. The linearised numbers are the ones to compare with a range limit; the corner peak is not converged by nature. FE ÷ shell estimate at the top: ${f2(c.top.axialBending / c.shellTopBending)}.</p>

@@ -19,7 +19,7 @@ export const WORKBOOK_CS_ALPHA = 0.23 / 1200 / ((100 - 70) / 1.8);
 export const DEFAULT_SKIRT_CASE = Object.freeze({
   version: SKIRT_CASE_VERSION,
   title: 'Vessel skirt',
-  design: Object.freeze({ topC: 80, ambientC: 25 }),
+  design: Object.freeze({ topC: 80, ambientC: 25, S: '' }),
   skirt: Object.freeze({ height: 3250, wall: 18, insulation: 'INSULATED', K: 1 }),
   material: Object.freeze({ alpha: WORKBOOK_CS_ALPHA, E: 200000, nu: 0.3 }),
   vessel: Object.freeze({ insideRadius: 1000, shellWall: 18, headWall: 18, skirtInsideRadius: 1018, junctionDepth: 18 }),
@@ -30,6 +30,7 @@ export const SKIRT_FIELDS = Object.freeze({
   design: [
     ['design.topC', 'Temperature at the top of the skirt T', '°C', 'The workbook takes the vessel\'s design temperature. The FE holds the vessel\'s inside at this temperature.'],
     ['design.ambientC', 'Ambient (installation) temperature Ta', '°C', 'Stress-free temperature, and the air round the skirt.'],
+    ['design.S', 'Allowable stress S at temperature (optional)', 'MPa', 'For a screen of the thermal stress range against 3·S, the usual primary-plus-secondary limit (see the sources on the tab). The workbook has no allowable; leave blank for no screen.'],
   ],
   skirt: [
     ['skirt.height', 'Skirt height h', 'mm', 'From the top of the skirt (the weld) to the base.'],
@@ -61,7 +62,7 @@ export const SOURCE_WORDS = Object.freeze({
 });
 
 const DEFAULT_SOURCE = Object.freeze({
-  'design.topC': 'example', 'design.ambientC': 'example', 'skirt.height': 'example', 'skirt.wall': 'example', 'skirt.K': 'example',
+  'design.topC': 'example', 'design.ambientC': 'example', 'design.S': 'typed', 'skirt.height': 'example', 'skirt.wall': 'example', 'skirt.K': 'example',
   'material.alpha': 'workbookTable', 'material.E': 'placeholder', 'material.nu': 'placeholder',
   'vessel.insideRadius': 'assumed', 'vessel.shellWall': 'assumed', 'vessel.headWall': 'assumed', 'vessel.skirtInsideRadius': 'assumed', 'vessel.junctionDepth': 'assumed',
 });
@@ -123,7 +124,7 @@ export function runSkirtCase(raw) {
   const v = {
     ambientC: num(c.design.ambientC), topC: num(c.design.topC), K: num(c.skirt.K), heightMm: num(c.skirt.height),
     thicknessMm: num(c.skirt.wall), alpha: num(c.material.alpha), E: num(c.material.E), nu: num(c.material.nu),
-    Ri: num(c.vessel.insideRadius), Rsi: num(c.vessel.skirtInsideRadius),
+    Ri: num(c.vessel.insideRadius), Rsi: num(c.vessel.skirtInsideRadius), S: num(c.design.S),
   };
   const reasons = [];
   if (!Number.isFinite(v.topC) || !Number.isFinite(v.ambientC)) reasons.push('Enter both temperatures.');
@@ -145,7 +146,16 @@ export function runSkirtCase(raw) {
     const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alpha, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });
     shell = { radius, beta: s.beta, topBending: s.topBending, topHoop: s.topHoop, semiInfinite: s.semiInfinite };
   }
-  return { ok: true, reasons: [], sources, case: c, workbook, fin, shell, shellReasons };
+  const rangeLimit = v.S > 0 ? RANGE_FACTOR * v.S : NaN;
+  if (shell && Number.isFinite(rangeLimit)) shell.screen = screen(Math.abs(shell.topBending), rangeLimit);
+  return { ok: true, reasons: [], sources, case: c, workbook, fin, shell, shellReasons, rangeLimit };
+}
+
+/** The primary-plus-secondary range limit used for the screen: 3·S. */
+export const RANGE_FACTOR = 3;
+/** Thermal range against 3·S: { value, limit, ratio, pass }. */
+export function screen(value, limit) {
+  return { value, limit, ratio: value / limit, pass: value <= limit };
 }
 
 /** FE against the hand numbers: { rows } for the page and the record. */
@@ -166,5 +176,7 @@ export function skirtFeComparison(results, hand) {
     shellTopBending: last.shellTheory.topBending,
     peak: last.peak,
     peakChange: change(last.peak.skirt, prev?.peak.skirt),
+    // The thermal range screen: the larger linearised membrane + bending intensity at the skirt's top and half a wall below.
+    screen: Number.isFinite(hand.rangeLimit) ? screen(Math.max(top.membranePlusBending, half.membranePlusBending), hand.rangeLimit) : null,
   };
 }

@@ -1950,5 +1950,7 @@ downloads 1.9 MB before WRC appears.
   attachment ring, 2:1 head and skirt as Q8 blocks joined by position; linearised sections), `skirt-bench.js` (T1 to T4
   models and closed forms), `skirt-case.js`, `skirt-panel.js` (lazy, `skirt-lazy.js`; FE in `skirt-worker.js`).
 - No upstream solver changed. The workbook's expansion table (a code table) is not in the repo: α is typed.
+- An optional allowable S screens the thermal range against 3·S (`RANGE_FACTOR`); the sources found are `SKIRT_BASIS` on
+  the tab and docs/SKIRT.md section 7.
 - Checks: `wrc-skirt-hand-check` (W1 exact), `wrc-skirt-fe-check` (about 1 s; T3 σr peak a recorded miss). Browser:
   `e2e/skirt-calculator.spec.js`. Record: docs/SKIRT.md.

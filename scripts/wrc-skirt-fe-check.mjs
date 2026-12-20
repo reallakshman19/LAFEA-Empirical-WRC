@@ -55,7 +55,7 @@ const p = (v) => `${(v * 100).toFixed(2)} %`;
   // The closed form itself: σr free at both faces, σz = σr + σθ.
   assert.ok(Math.abs(r.values.exIn.sr) < 1e-9 && Math.abs(r.values.exOut.sr) < 1e-9);
   if (r.radialPeak > 0.03) {
-    misses.push(`T3 σr peak ${p(r.radialPeak)} against 3 % (8 Q8 through a wall twice the bore's radius)`);
+    misses.push(`T3 σr peak ${p(r.radialPeak)} against 3 % (8 Q8 through a wall as thick as the bore's radius)`);
     frozen(r.radialPeak, 0.0348, 0.002, 'T3 σr peak, recorded miss');
   }
   ok(`3 T3 thick cylinder: σθ ${p(r.hoopInner)} / ${p(r.hoopOuter)}, σz ${p(r.axialInner)} / ${p(r.axialOuter)} (tolerance 2 %); σr peak ${p(r.radialPeak)}${r.radialPeak > 0.03 ? ' MISS (recorded)' : ''}`);
@@ -100,7 +100,11 @@ const results = [0, 1].map((level) => solveSkirtFe(spec, { level }));
   const ratio = c.top.axialBending / c.shellTopBending;
   assert.ok(ratio > 0.4 && ratio < 0.65, `"about half" of the rigid-vessel estimate: ${ratio}`);
   assert.ok(c.F.fe < c.F.fin && c.F.fin < c.F.workbook, 'FE below fin below workbook on the sample');
-  ok(`6 J1 the sample (comparison, frozen): skirt top ${l1.skirtTopC.toFixed(2)} °C, F ${l1.F.toFixed(4)} (fin ${c.F.fin.toFixed(4)}, workbook ${c.F.workbook.toFixed(4)}), growth ${l1.growthMm.toFixed(3)} mm (workbook ${c.growth.workbook.toFixed(3)}); axial bending at the top ${l1.sections[0].axial.bending.toFixed(1)} MPa = ${ratio.toFixed(2)} × the rigid-vessel estimate ${c.shellTopBending.toFixed(1)}; mesh change ${p(c.top.change)}; corner peak ${l0.peak.skirt.toFixed(1)} → ${l1.peak.skirt.toFixed(1)}`);
+  const withS = skirtFeComparison(results, runSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { ...DEFAULT_SKIRT_CASE.design, S: 138 } }));
+  frozen(withS.screen.value, Math.max(l1.sections[0].membranePlusBending, l1.sections[1].membranePlusBending), 1e-12, 'screen takes the larger section');
+  frozen(withS.screen.ratio, withS.screen.value / 414, 1e-12, 'screen ÷ 3·S');
+  assert.equal(c.screen, null, 'no screen without S');
+  ok(`6 J1 the sample (comparison, frozen): skirt top ${l1.skirtTopC.toFixed(2)} °C, F ${l1.F.toFixed(4)} (fin ${c.F.fin.toFixed(4)}, workbook ${c.F.workbook.toFixed(4)}), growth ${l1.growthMm.toFixed(3)} mm (workbook ${c.growth.workbook.toFixed(3)}); axial bending at the top ${l1.sections[0].axial.bending.toFixed(1)} MPa = ${ratio.toFixed(2)} × the rigid-vessel estimate ${c.shellTopBending.toFixed(1)}; mesh change ${p(c.top.change)}; corner peak ${l0.peak.skirt.toFixed(1)} → ${l1.peak.skirt.toFixed(1)}; with S 138 MPa the thermal range is ${withS.screen.ratio.toFixed(3)} × 3·S`);
 }
 
 // 7. Refusals and the mesh.

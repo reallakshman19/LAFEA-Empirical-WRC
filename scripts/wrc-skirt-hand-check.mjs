@@ -9,12 +9,13 @@
  *  4. Fin profile: its average is tanh(mh)/mh.
  *  5. Shell theory: the end conditions, the differential equation, and the limit of a flat temperature.
  *  6. The case: sources, the starting case's numbers, the insulation choice, refusals.
+ *  7. The optional thermal range screen against 3·S: none when S is blank.
  */
 import assert from 'node:assert/strict';
 import {
   FIN_CHART_CONSTANT, WORKBOOK_F_TABLE, finFraction, finMean, finSkirt, shellSkirt, toC, workbookF, workbookSkirt,
 } from '../src/app/skirt/skirt-hand.js';
-import { DEFAULT_SKIRT_CASE, WORKBOOK_CS_ALPHA, inputSources, normalizeSkirtCase, runSkirtCase, withInsulation } from '../src/app/skirt/skirt-case.js';
+import { DEFAULT_SKIRT_CASE, RANGE_FACTOR, WORKBOOK_CS_ALPHA, inputSources, normalizeSkirtCase, runSkirtCase, withInsulation } from '../src/app/skirt/skirt-case.js';
 
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
@@ -138,4 +139,19 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
   ok('6 the case: sources, T\' 34.9 °C, growth 0.3700 mm with the mean coefficient, shell estimate 38.2 MPa, insulation, refusals');
 }
 
-console.log(`vessel skirt hand check: ${checks}/6 PASS`);
+// 7. The 3·S screen.
+{
+  const none = runSkirtCase(DEFAULT_SKIRT_CASE);
+  assert.ok(Number.isNaN(none.rangeLimit) && !none.shell.screen, 'no screen without S');
+  assert.equal(inputSources(normalizeSkirtCase(DEFAULT_SKIRT_CASE))['design.S'], 'blank');
+  const r = runSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { ...DEFAULT_SKIRT_CASE.design, S: 138 } });
+  assert.equal(RANGE_FACTOR, 3);
+  rel(r.rangeLimit, 414, 1e-12, '3·S');
+  rel(r.shell.screen.ratio, 38.24501550410229 / 414, 1e-9, 'shell estimate ÷ 3·S');
+  assert.equal(r.shell.screen.pass, true);
+  const hot = runSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { topC: 400, ambientC: 25, S: 20 } });
+  assert.equal(hot.shell.screen.pass, false, 'a hot skirt with a low S fails the screen');
+  ok(`7 the 3·S screen: none when S is blank; S 138 MPa gives 3·S 414 and the shell estimate at ${r.shell.screen.ratio.toFixed(3)} of it`);
+}
+
+console.log(`vessel skirt hand check: ${checks}/7 PASS`);
