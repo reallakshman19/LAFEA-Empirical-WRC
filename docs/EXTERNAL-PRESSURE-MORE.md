@@ -90,3 +90,39 @@ Notes on the tolerances:
 The coordinator's reading of it found: the cone summary gives an FE factor of 5.8 where its FE page gives 2.56; a term
 "US" looks copied wrong; a ring weld spacing is negative. Its dimpled jacket page shows C = 3 in the formula and 2.2 in
 the worked line. None of these are used here.
+
+## Results, 2026-12-20 (first run of the code; nothing moved)
+
+| # | Result | Verdict |
+|---|---|---|
+| G1 | Do/t 150, L/Do 0.05 to 0.4: 8 of 8 equal (2015 and 2023) | pass |
+| G2 | every row falls; at the same L/Do a larger Do/t has the smaller A (4 to 1000); long-cylinder ends within 0.18 % of 1.1/(Do/t)² | pass |
+| G3 | anchored fill, worst 0.43 % (Do/t 600 past L/Do 4); each trial: gap 2–12 at 150 −0.34 %, 2–14 at 300 +0.20 %, 0.1–0.4 at 600 +0.08 %, 1–8.4 at 600 −0.35 %, 0.09–0.7 at 1000 +0.17 %, past 16 at 150 −0.21 %, past 4 at 600 +0.43 % | pass (3 %) |
+| G4 | Figure G recomputed, not anchored, against every new cell: worst per row 0.3 to 0.5 % (worst −0.5 % at Do/t 800, L/Do 5). For the record, a plain log-log line across the same gaps would have missed by up to 7.8 % | report |
+| G5 | every new point returns its value; fills carry the warning and are refused unless asked | pass |
+| C1 | CS-2 rises then is flat, falls with temperature, E falls | pass |
+| C2 | 4 customary points: A equal, B within 0.22 % | pass |
+| C3 | listed points exact; below 150 °C the top curve; above 480 °C refused | pass |
+| J1 | F 27,525 psi; P′ 262.1 psi; half-pipe t 0.0032 in; R 23.812 in | pass |
+| J2 | S′ 2,850; F 24,675; P′ 235.0 psi; shell t 0.0836 in; half-pipe t within rounding | pass |
+| J3 | weld leg 0.2658 in (0.266) | pass |
+| S1 | largest pitch 6.016 in; load 1,080 lb; stress 5,500 psi | pass |
+| S2 | t from p and back | pass |
+
+What these results change:
+- **Table G now covers Do/t 10 to 1000.** The recomputed Figure G is used only in the gaps of the excerpts in hand,
+  and past where rows 250 to 1000 stop. U8 (PR 105) is unchanged: its 6.4 % miss was at Do/t 50, inside the 2023
+  table, where the formula is no longer used.
+- **The formula fits the high Do/t rows closely** (G4, within 0.5 %), so its 6.4 % miss is a short, thick-pipe effect.
+  Anchoring the fill makes the gap values meet the table at both ends.
+- **CS-2's first points.** A·E/2 at each curve's first A differs from the tabulated B by −1.5 to +4.9 % (the table
+  rounds B to 1.72 MPa, 250 psi, at every temperature). Left of the line the code's own rule with the table's E is
+  used, so B can step by that much where A crosses a curve's first point. Reported, not corrected.
+
+Falsifiers: `scripts/wrc-ug28-tables-more-falsifiers.mjs` 15 of 15 killed; `scripts/wrc-jacket-stays-falsifiers.mjs`
+15 of 15 killed. One of the latter (P′ written as F·K/11,025, which equals F/K only at K = 105) survived the first
+run; the check gained an assertion that twice K gives half P′. That is a stronger check, not a moved tolerance.
+
+PR 105's own check (`scripts/wrc-ug28-check.mjs`) changed where the new data changes what it asserted: Do/t 200 is no
+longer refused (it is in the table now), CS-2 is no longer "not in hand", and the tab's thin-wall example now falls in
+the Do/t 200 row's gap and carries the new warning. Its benchmarks U1 to U9 and their tolerances are unchanged.

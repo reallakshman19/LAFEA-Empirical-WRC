@@ -1752,6 +1752,26 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz20 External pressure, more: Table G to Do/t 1000, CS-2, half-pipe jackets, stayed plates (2026-12-20)
+
+- `src/app/extpressure/ug28-tables-more.js`: Table G for Do/t 150 to 1000 (140 cells; II-D metric 2015 and 2019, each
+  cell keeping its source) and Table CS-2 metric (2019; 150 to 480 °C, 47 points, E per curve), as the owner supplied
+  them in CSV with sources and a gaps list. Customary CS-2 points are kept for a cross-check only.
+- `ug28.js`: Table G now runs to Do/t 1000 (`TABLE_G_ROWS`). Where a row has no value (the owner's gaps; past where
+  rows 250 to 1000 stop) A is the recomputed Figure G anchored to the table at the gap's ends (`rowFactorA`), with
+  `UG28_FILLED_WARNING`; refused unless `allowTheory`. CS-2 is offered for factor B (`MATERIAL_CHARTS`); its top
+  curve is used below 150 °C ("up to 150 °C", the agent's reading of the chart's label); left of a curve its own E.
+- `jacket-stays.js`, `jacket-stays-case.js`: Appendix EE half-pipe jacket (P' = F/K, K typed from the chart) and UG-47
+  stayed plate with the UG-50 stay stress, with their own inputs in a fold on the Pipe external pressure tab.
+- Benchmarks set first (docs/EXTERNAL-PRESSURE-MORE.md), all passed on the first run: the gap fill within 0.43 % on
+  held-back points; Figure G recomputed within 0.5 % of every new cell; the public external pressure example's jacket
+  (262 and 235 psi) and stayed plate (6.016 in, 1,080 lb, 5,500 psi). U8 of 3.3zz19 is unchanged.
+- Proof: `scripts/wrc-ug28-tables-more-check.mjs` (15 falsifiers), `scripts/wrc-jacket-stays-check.mjs`
+  (15 falsifiers; one survived first and the check gained a "twice K, half P'" assertion), `e2e/ext-pressure-more.spec.js`.
+- Not done: Appendix 1-8 cone junctions under external pressure (no public source for the code's equations; waits on
+  the owner's pages); the EE K charts (typed); HA-1 (so the example's 304 shells and heads are not benchmarked);
+  Appendix 17 dimpled assemblies; UW-19 welded stays.
+
 ### 3.3zz19 UG-28 / UG-33 external pressure by the chart method, from tables (2026-12-20)
 
 - `src/app/extpressure/ug28-tables.js` (Table G, Do/t 4 to 125 whole and 150 in part, 240 cells; HA-5 at 20, 205 and
