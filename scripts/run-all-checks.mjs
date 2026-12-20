@@ -56,6 +56,10 @@ const SCRIPT_TIMEOUT = {
   'wrc-bare-pipe-fe-check.mjs': 900000,
   // The branch connection's shell FE: six EPRI TR-110996 models and the checks of the model, about 35 s alone.
   'wrc-branch-fe-check.mjs': 900000,
+  // The pipe's buckling under external pressure: six benchmarks on the fine mesh, about 75 s alone; its falsifiers run
+  // the quick part (about 25 s) once each, 14 of them.
+  'wrc-ext-pressure-fe-check.mjs': 900000,
+  'wrc-ext-pressure-fe-falsifiers.mjs': 1800000,
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
   // The lug shell-FE checks took about 70 s alone when set; by 2026-12-16 about 140 s alone, and over 5 min inside a
   // busy full gate (both timed out there while passing alone).
