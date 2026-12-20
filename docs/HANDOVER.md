@@ -1752,6 +1752,55 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz17 The strength of the nozzle's or trunnion's own wall (off by default)
+
+- Enter "Allowable of the nozzle or trunnion" (an attachment input, `nozzleAllowable`) and the attachment's own wall is checked
+  where it meets the shell: `src/app/wrc/wrc-nozzle-wall.js`, `nozzleWall` on an attachment's result. Not a WRC 537 rule (§3.5.1
+  only warns of it) but the ordinary section check: ±M/Z − P/A, the highest section shear plus torsion, all at one point (the
+  safe side), and in a nozzle the pressure: hoop, −p/2 through the wall, and its end pull both with and without, because the
+  loads entered may or may not hold it. Tresca.
+- **Limit: S of the attachment, k·S for an occasional case.** No 1.5·S for bending and no secondary range for an operating
+  case: judgement, the strict side.
+- **One verdict.** The wall is a row of the code check and counts in its PASS or FAIL, so the list of attachments, the load
+  cases, the CSV and the vessel report follow. The shell's stresses do not change. Asked for without a usable wall thickness,
+  the attachment is not calculated, with the reason, so an unmade check never sits beside a PASS. With no S for the shell
+  there is no code check at all, and the block says so.
+- The limits search covers it. No shell or pad thickness mends a failing wall, so `thicknessToPass` answers `WALL`.
+- Not for lugs (the footprint holds the weld legs). Not included, and said: the local bending at the joint itself (FE), stress
+  concentration, buckling, the weld.
+- Proof: `scripts/wrc-nozzle-wall-check.mjs` (sections summed, Tresca by turning a cut plane, the stress walked round the wall, a
+  hand sheet) and 38 falsifiers; `e2e/wrc-nozzle-wall.spec.js`.
+
+### 3.3zz16 Pipe shoes: the plate of a stainless pipe's shoe is a choice (D7)
+
+- The workbook disagrees with itself: its material table gives an SS shoe A240 316/316L plate, its weld check A283 Gr.C (A387 from
+  450 °C). The owner, 2026-12-19: configurable. Stainless is the default, as proposed to them: 316L is the lower one at 300 °C (91 against 107 MPa).
+- "Shoe plate" in the "From the database" form, for class SS only (`SHOE_PLATES`, `supportMaterial(cls, nps, tempC, plate)`). It is kept
+  with the case and named in its source line; carbon steel also gets a note. The plate's allowable follows the stainless choice (D3).
+- D4 and D5 stay as built (the shoe at the design temperature, Sh interpolated); the owner was told on 2026-12-19. DSS, SDSS and CRA still
+  follow the workbook's carbon steel rule: the database has no allowables for their own plates.
+
+### 3.3zz15 Pipe shoes: stainless is 316L or 316, by choice (D3 settled)
+
+- The owner, 2026-12-19: configurable, 316L by default. "Stainless values" in the "From the database" form shows when the pipe
+  or the shoe is 316/316L; the choice is kept with the case and named in its source line.
+- One set for Sc, Sh and the plate (`STAINLESS`, `stainlessAt`, `allowableAt` in `shoe-lookup.js`). The workbook mixed 316L's Sh with
+  316's Sc, which is too high for a 316L pipe in every limit that uses Sc.
+- 316L: only the values at 200 and 400 °C are on file. Elsewhere the next hotter one is used, the safe side; above 400 °C it is
+  typed. 316: its row, up to 800 °F. Detail in `docs/PIPE-SHOE-DATABASE.md`, D3.
+- `WORKBOOK_STAINLESS` reproduces the mixture for the two private checks against the workbook. It is never offered.
+- Saved cases keep their numbers. Wanted: B31.3 Table A-1's TP316L row. Open: D4, D5.
+
+### 3.3zz14 Pipe shoes: the weld table is the standard (D2 settled)
+
+- The owner, 2026-12-19: of the workbook's two shoe tables, the weld sheet's is the standard. `STANDARD_TABLE` in
+  `shoe-lookup.js` is the default of `standardShoe()` and of the "From the database" form, for the pipe and the weld alike.
+- The local-stress table stays, named "(older)" in the list, the source line, the size rows and the report, and a note with
+  each of its shoes (`olderTableNote`). It is the only one with DSS, SDSS, CRA and NPS below 1.5.
+- Saved cases keep the table and numbers they were filled with.
+- A table height that is not the weld sheet's 200 mm lever arm (CS NPS 1.5 to 6) is said.
+- NPS 24 of the weld table looks like a slip (small shoe, large-pipe loads): `docs/PIPE-SHOE-DATABASE.md` §4. Open: D3 to D5.
+
 ### 3.3zz13 The attachment's side of the weld fillet (WRC 537 Appendix B §B.4)
 
 - With Kn and Kb "From fillet radius" (step E3), the calculator now also gives the stress at the other end of the fillet, in

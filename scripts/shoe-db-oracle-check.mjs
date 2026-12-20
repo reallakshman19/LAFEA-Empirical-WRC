@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { requireShoeOracle } from './lib/private-benchmarks.mjs';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
-import { standardShoe, supportMaterial, valueAt, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
+import { WORKBOOK_STAINLESS, standardShoe, supportMaterial, valueAt, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
 
 const data = requireShoeOracle();
 const same = (a, b, rel = 1e-9) => Math.abs(Number(a) - Number(b)) <= rel * Math.max(1, Math.abs(Number(b)));
@@ -57,7 +57,7 @@ const kindOf = Object.fromEntries(SHOE_DB.rules.loadCases.map(([name, kind]) => 
 let local = 0; let lookups = 0;
 for (const run of data.localStress) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC });
+  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
   const where = `${x.material} NPS ${x.nps} pad ${x.pad} ${x.loadCase}`;
   assert.ok(s.ok, `${where}: ${s.problems}`);
   const f = s.fields;
@@ -82,7 +82,7 @@ for (const run of data.localStress) {
 let weld = 0; let weldLookups = 0; let hundreds = 0;
 for (const run of data.weld) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400 });
+  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
   const where = `weld ${x.shoeLoad} ${x.material} NPS ${x.nps}`;
   assert.ok(s.weldSection, `${where}: ${s.problems}`);
   const w = s.weldSection; const f = s.fields;
@@ -90,7 +90,7 @@ for (const run of data.weld) {
     ['WL', f.cases[0].WL * 1000, c.K34], ['WC', f.cases[0].WC * 1000, c.K35], ['E', f.shoe.height, c.K27], ['h', f.shoe.weldLeg, c.K31]];
   for (const [what, app, wb] of pairs) { assert.ok(same(app, wb), `${where}: ${what} ${app} vs the workbook's`); weldLookups += 1; }
   assert.equal(w.type, c.K26, `${where}: section`);
-  const sup = supportMaterial(x.material, x.nps);
+  const sup = supportMaterial(x.material, x.nps, undefined, 'CARBON');
   assert.equal(sup.grade, c.K41, `${where}: support material`);
   assert.ok(same(sup.temperatureC, c.K40), `${where}: shoe temperature`);
   // The app checks the shoe at the design temperature (D4); at the workbook's fixed shoe temperature it gives its SH.

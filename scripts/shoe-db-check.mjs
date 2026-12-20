@@ -10,11 +10,17 @@
  *     do not (D3), so the lookup refuses them away from their own temperatures.
  *  5. The lookups by hand: the interpolation, its refusals, the rules (arrangement, section, corrosion allowance,
  *     mill tolerance, support material), the loads (the "axial" force is W, N → kN), the criteria and the five cases.
+ *  8. The plate of an SS shoe (D7): the material table's stainless plate by default at every size and temperature;
+ *     carbon steel by the workbook's weld rule when chosen, and said; no other class changes.
+ *  7. The stainless choice (D3): 316L by default and never above the value on file at the same or a hotter temperature;
+ *     316 by its row, up to 800 °F; every standard SS shoe uses one set for Sc, Sh and the plate; no other class changes.
+ *  6. The weld table is the standard (D2): the default, listed first; a shoe from the older one says so, and whether the
+ *     standard has that size; a table height that is not the weld sheet's lever arm is said.
  */
 import assert from 'node:assert/strict';
 import { KSI_TO_MPA, SHOE_DB } from '../src/app/shoe/shoe-db.js';
 import {
-  coldAllowable, hotAllowable, millToleranceFor, standardShoe, supportMaterial, tableSizes, valueAt, valueAtHundreds,
+  DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, WORKBOOK_STAINLESS, allowableAt, coldAllowable, hotAllowable, millToleranceFor, olderTableNote, standardShoe, supportMaterial, tableClasses, tableSizes, valueAt, valueAtHundreds,
 } from '../src/app/shoe/shoe-lookup.js';
 
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -88,16 +94,17 @@ assert.ok(rel(coldAllowable('A106 Gr.B').MPa, 20 * KSI_TO_MPA), 'Sc of A106 Gr.B
 assert.equal(hotAllowable('CS', 400).MPa, own.MPa.CS[1], 'CS at 400 °C: the workbook\'s own');
 assert.ok(rel(hotAllowable('CS', 300).MPa, rowAt('CS', 300)), 'CS at 300 °C: the row');
 assert.equal(hotAllowable('SS', 400).MPa, own.MPa.SS[1], 'SS at 400 °C: the workbook\'s own');
-assert.equal(hotAllowable('SS', 300).ok, false, 'SS at 300 °C: type it (D3)');
-assert.match(hotAllowable('SS', 300).problem, /D3/u);
+assert.equal(hotAllowable('SS', 300, WORKBOOK_STAINLESS).ok, false, 'the workbook has no SS value of its own at 300 °C');
+assert.equal(hotAllowable('CRA', 300).ok, false, 'CRA at 300 °C: type it (D3)');
+assert.match(hotAllowable('CRA', 300).problem, /D3/u);
 assert.deepEqual(millToleranceFor(24), { value: 12.5, unit: '%' });
 assert.deepEqual(millToleranceFor(26), { value: 0.3, unit: 'mm' });
 assert.deepEqual(supportMaterial('CS', 10), { grade: 'A283 Gr.C', temperatureC: 206 });
-assert.deepEqual(supportMaterial('SS', 10), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
-assert.deepEqual(supportMaterial('SS', 1.5), { grade: 'A240 TP316/316L', temperatureC: 450 });
+assert.deepEqual(supportMaterial('SS', 10, undefined, 'CARBON'), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
+assert.deepEqual(supportMaterial('SS', 1.5, undefined, 'CARBON'), { grade: 'A240 TP316/316L', temperatureC: 450 });
 assert.deepEqual(supportMaterial('CS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'the design temperature (D4)');
-assert.deepEqual(supportMaterial('SS', 10, 400), { grade: 'A283 Gr.C', temperatureC: 400 }, 'below 450 °C the rule picks A283 Gr.C');
-assert.deepEqual(supportMaterial('SS', 10, 450), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
+assert.deepEqual(supportMaterial('SS', 10, 400, 'CARBON'), { grade: 'A283 Gr.C', temperatureC: 400 }, 'below 450 °C the rule picks A283 Gr.C');
+assert.deepEqual(supportMaterial('SS', 10, 450, 'CARBON'), { grade: 'A387 Gr.11 Cl.1', temperatureC: 450 });
 assert.deepEqual(tableSizes('weld', 'CS').slice(0, 2), [1.5, 2]);
 
 const row = (table, cls, nps) => {
@@ -132,11 +139,114 @@ assert.equal(standardShoe({ table: 'localStress', cls: 'SS', nps: 10, pad: false
 assert.equal(standardShoe({ table: 'weld', cls: 'CS', nps: 4, pad: true, pressure: 1, tempC: 100 }).weldSection.type, 'A');
 assert.equal(standardShoe({ table: 'weld', cls: 'CS', nps: 6, pad: true, pressure: 1, tempC: 100 }).weldSection.type, 'B');
 const ss300 = standardShoe({ table: 'localStress', cls: 'SS', nps: 10, pad: true, pressure: 1, tempC: 300 });
-assert.ok(ss300.ok && ss300.fields.materials.Sh === '' && ss300.notes.some((n) => /D3/u.test(n)), 'SS at 300 °C leaves Sh to type');
+assert.ok(ss300.ok && ss300.fields.materials.Sh === own.MPa.SS[1] && /316L at 400 °C, the safe side at 300 °C/u.test(ss300.sources['materials.Sh']), 'SS at 300 °C: the 400 °C value');
 const blankLoads = standardShoe({ table: 'localStress', cls: 'CS', nps: 0.5, pad: false, pressure: 1, tempC: 100 });
 assert.ok(blankLoads.fields.cases[0].W === 0 && blankLoads.notes.some((n) => /taken as 0/u.test(n)), 'a blank load is 0, said');
 assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 10, pad: true, pressure: '', tempC: 400 }).ok, false, 'no pressure');
 assert.equal(standardShoe({ table: 'localStress', cls: 'CS', nps: 11, pad: true, pressure: 1, tempC: 400 }).ok, false, 'no NPS 11');
 assert.equal(standardShoe({ table: 'weld', cls: 'DSS', nps: 10, pad: true, pressure: 1, tempC: 400 }).ok, false, 'the weld table is CS and SS');
 
-console.log(`PASS shoe-db: tables whole; ${ods} ODs equal the published ones; pad widths, the workbook's own hot allowables (CS, SDSS, DSS; SS and CRA refused, D3) and every lookup rule as computed by hand`);
+// 6. The standard table (D2).
+assert.equal(STANDARD_TABLE, 'weld');
+assert.equal(Object.keys(SHOE_TABLES)[0], 'weld', 'the standard is listed first');
+assert.ok(/older/u.test(SHOE_TABLES.localStress) && !/older/u.test(SHOE_TABLES.weld), 'the other table is called older wherever it is named');
+for (const cls of ['CS', 'SS']) {
+  for (const nps of tableSizes('weld', cls)) {
+    const at = { cls, nps, pad: true, pressure: 10, tempC: 200 };
+    const std = standardShoe(at);
+    assert.deepEqual(std, standardShoe({ ...at, table: 'weld' }), `${cls} ${nps}: with no table named, the standard one`);
+    const t = row('weld', cls, nps);
+    assert.deepEqual([std.weldSection.d, std.weldSection.b1, std.weldSection.b2], [t.W, t.WT, t.H], `${cls} ${nps}: its dimensions`);
+    assert.ok(!std.notes.some((n) => /older table/u.test(n)), `${cls} ${nps}: not called older`);
+    // The lever arm is 200 mm for every size; five small CS shoes are lower, which makes it the safe side.
+    assert.equal(std.fields.shoe.height, 200);
+    assert.equal(std.notes.some((n) => n.includes(`height of ${t.L} mm; 200 mm is filled in`) && /on the safe side/u.test(n) && !/NOT/u.test(n)), t.L < 200, `${cls} ${nps}: the height note`);
+  }
+}
+assert.deepEqual(tableSizes('weld', 'CS').filter((nps) => row('weld', 'CS', nps).L !== 200), [1.5, 2, 3, 4, 6]);
+const olderNotes = { has: 0, hasNot: 0 };
+for (const cls of tableClasses('localStress')) {
+  for (const nps of tableSizes('localStress', cls)) {
+    const notes = standardShoe({ table: 'localStress', cls, nps, pad: true, pressure: 10, tempC: 200 }).notes.filter((n) => /older table/u.test(n));
+    assert.equal(notes.length, 1, `${cls} ${nps}: said once`);
+    const standardHasIt = ['CS', 'SS'].includes(cls) && nps >= 1.5;
+    assert.match(notes[0], standardHasIt ? /The standard for NPS .* is in the Weld table.*it differs/u : /the standard, the Weld table.*has no NPS/u, `${cls} ${nps}`);
+    olderNotes[standardHasIt ? 'has' : 'hasNot'] += 1;
+  }
+}
+assert.ok(olderNotes.has === 52 && olderNotes.hasNot > 50, JSON.stringify(olderNotes));
+assert.equal(olderTableNote('weld', 'CS', 10), null);
+
+// 7. The stainless choice (D3).
+assert.equal(DEFAULT_STAINLESS, '316L');
+assert.deepEqual(Object.keys(STAINLESS).sort(), ['316', '316L'], 'the workbook\'s mixture is not offered');
+const PIPE = 'A312 TP316/316L'; const PLATE = 'A240 TP316/316L';
+const [at200, at400] = own.MPa.SS;
+for (const [T, want] of [[-20, at200], [20, at200], [199, at200], [200, at200], [200.1, at400], [300, at400], [400, at400]]) {
+  for (const g of [PIPE, PLATE]) assert.equal(allowableAt(g, T).MPa, want, `316L at ${T} °C`);
+  assert.equal(hotAllowable('SS', T).MPa, want, `Sh, 316L at ${T} °C`);
+  assert.ok(want < valueAt(PIPE, T).MPa, `316L is below 316 at ${T} °C`);
+}
+assert.equal(coldAllowable(PIPE).MPa, at200, 'Sc of 316L: the 200 °C value, the coldest on file');
+assert.ok(rel(coldAllowable(PIPE, '316').MPa, 20 * KSI_TO_MPA), 'Sc of 316');
+for (const T of [400.5, 450, 800]) assert.match(hotAllowable('SS', T).problem, /^Type Sh: .*above 400 °C/u, `316L at ${T} °C: type it`);
+for (const T of [20, 200, 300, 400, 426]) assert.equal(hotAllowable('SS', T, '316').MPa, valueAt(PIPE, T).MPa, `316 at ${T} °C: its row`);
+const pastRow = valueAt(PIPE, 482.2).MPa;
+assert.ok(pastRow > valueAt(PIPE, 454.5).MPa, 'the row rises from 850 to 900 °F, which no allowable does');
+for (const T of [428, 455, 480]) assert.match(hotAllowable('SS', T, '316').problem, /above 427 °C/u, `316 at ${T} °C: type it`);
+for (const T of [-40, NaN]) for (const s of ['316L', '316']) assert.equal(allowableAt(PIPE, T, s).ok, false, `${s} at ${T}`);
+for (const table of ['weld', 'localStress']) {
+  for (const cls of tableClasses(table)) {
+    for (const nps of tableSizes(table, cls)) {
+      const of = (stainless) => standardShoe({ table, cls, nps, pad: true, pressure: 10, tempC: 300, ...(stainless ? { stainless } : {}) });
+      const [d, l, s] = [of(), of('316L'), of('316')];
+      assert.deepEqual(d, l, '316L unless chosen');
+      const stainlessNotes = (x) => x.notes.filter((n) => /^Stainless: /u.test(n)).length;
+      if (cls === 'SS') {
+        assert.deepEqual([d.fields.materials.Sc, d.fields.materials.Sh, d.choice.stainless], [at200, at400, '316L'], `${table} SS ${nps}`);
+        assert.deepEqual([s.fields.materials.Sc, s.fields.materials.Sh, s.choice.stainless], [coldAllowable(PIPE, '316').MPa, valueAt(PIPE, 300).MPa, '316'], `${table} SS ${nps}, 316`);
+        if (d.support.grade === PLATE) assert.deepEqual([d.fields.materials.shoeS, s.fields.materials.shoeS], [at400, valueAt(PLATE, 300).MPa], `${table} SS ${nps}: the plate too`);
+        assert.deepEqual([stainlessNotes(d), stainlessNotes(s)], [1, 1], 'said once');
+      } else {
+        assert.equal(d.support.grade === PLATE, false);
+        assert.deepEqual({ ...s, choice: 0 }, { ...d, choice: 0 }, `${table} ${cls} ${nps}: no change`);
+        assert.deepEqual([stainlessNotes(d), d.choice.stainless], [0, '']);
+      }
+    }
+  }
+}
+assert.equal(standardShoe({ cls: 'SS', nps: 1.5, pad: true, pressure: 1, tempC: 100 }).support.grade, PLATE, 'the small SS shoe is of the plate');
+assert.match(standardShoe({ cls: 'SS', nps: 10, pad: true, pressure: 1, tempC: 100, stainless: '304' }).problems[0], /316L or 316|316 or 316L/u);
+
+// 8. The plate of an SS shoe (D7).
+assert.equal(DEFAULT_PLATE, 'STAINLESS');
+assert.deepEqual(Object.keys(SHOE_PLATES), ['STAINLESS', 'CARBON']);
+for (const table of ['weld', 'localStress']) {
+  for (const cls of tableClasses(table)) {
+    for (const nps of tableSizes(table, cls)) {
+      for (const tempC of [100, 300, 400, 450]) {
+        const at = { table, cls, nps, pad: true, pressure: 10, tempC };
+        const [d, s, c] = [standardShoe(at), standardShoe({ ...at, plate: 'STAINLESS' }), standardShoe({ ...at, plate: 'CARBON' })];
+        const where = `${table} ${cls} ${nps} at ${tempC} °C`;
+        assert.deepEqual(d, s, `${where}: stainless unless chosen`);
+        const said = (x) => x.notes.filter((n) => /^Shoe plate: /u.test(n)).length;
+        if (cls === 'SS') {
+          assert.equal(d.support.grade, PLATE, where);
+          const want = allowableAt(PLATE, tempC);
+          assert.equal(d.fields.materials.shoeS, want.ok ? want.MPa : '', `${where}: the plate's allowable, by the stainless choice`);
+          const rule = nps <= 1.5 ? PLATE : tempC >= 450 ? 'A387 Gr.11 Cl.1' : 'A283 Gr.C';
+          assert.equal(c.support.grade, rule, `${where}: the workbook's weld rule`);
+          assert.deepEqual([said(d), said(c), d.choice.plate, c.choice.plate], [0, rule === PLATE ? 0 : 1, 'STAINLESS', 'CARBON'], `${where}: said`);
+          assert.deepEqual({ ...c.fields, materials: 0 }, { ...d.fields, materials: 0 }, `${where}: the plate changes only its allowable`);
+        } else {
+          assert.deepEqual(c, d, `${where}: no change`);
+          assert.deepEqual([said(d), d.choice.plate], [0, '']);
+        }
+      }
+    }
+  }
+}
+assert.ok(allowableAt('A283 Gr.C', 300).MPa > 1.15 * allowableAt(PLATE, 300).MPa, 'carbon steel is the higher one at 300 °C, so stainless is the safe default');
+assert.match(standardShoe({ cls: 'SS', nps: 10, pad: true, pressure: 1, tempC: 100, plate: 'x' }).problems[0], /shoe plate/u);
+
+console.log(`PASS shoe-db: tables whole; ${ods} ODs equal the published ones; pad widths, the workbook's own hot allowables (CS, SDSS, DSS; SS and CRA refused, D3) and every lookup rule as computed by hand; the weld table is the standard and the other says it is older (D2); stainless is 316L or 316 throughout, 316L by default and never above its value on file (D3); an SS shoe's plate is stainless unless carbon steel is chosen (D7)`);

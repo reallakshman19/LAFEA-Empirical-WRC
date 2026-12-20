@@ -30,7 +30,7 @@ test('a standard shoe fills in from the database, shows where it came from and w
   const shoe = shoeOf(page);
   const before = await caseOf(page);
   const db = await fill(shoe);
-  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Local-stress table: NPS 10 CS, with pad, 19.6 bar g, 300 °C');
+  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Local-stress table (older): NPS 10 CS, with pad, 19.6 bar g, 300 °C');
 
   // The case is exactly what the database lookup gives, and the calculator runs it.
   const expected = await page.evaluate(async () => {
@@ -47,7 +47,7 @@ test('a standard shoe fills in from the database, shows where it came from and w
   await expect(shoe.locator('[data-case-result]')).toHaveCount(5);
   await expect(shoe.locator('[data-slot="criteriaNote"]')).toContainText('Shoe workbook rules');
   const source = shoe.locator('[data-role="shoe-source"]');
-  await expect(source).toContainText('From the database: Local-stress table: NPS 10 CS');
+  await expect(source).toContainText('From the database: Local-stress table (older): NPS 10 CS');
   await expect(source).toContainText('Nothing changed since.');
 
   // An edit shows as a change with its old and new value.
@@ -62,9 +62,9 @@ test('a standard shoe fills in from the database, shows where it came from and w
   expect((await caseOf(page)).cases.length).toBe(before.cases.length);
 });
 
-test('the source is kept in this browser, and stainless at 300 °C asks for Sh (D3)', async ({ page }) => {
+test('the source is kept in this browser, and stainless 316L above 400 °C asks for Sh (D3)', async ({ page }) => {
   const shoe = shoeOf(page);
-  const db = await fill(shoe, { cls: 'SS' });
+  const db = await fill(shoe, { cls: 'SS', tempC: '450' });
   await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Type Sh');
   await expect(shoe.locator('[data-sk="materials.Sh"]')).toHaveValue('');
   await expect(shoe.locator('.shoe__notes').first()).toContainText('D3');
@@ -136,7 +136,7 @@ test('every standard size fills the sizes table with each size\'s loads in one u
   const html = readFileSync(await download.path(), 'utf8');
   expect(html).toContain('<th>Calculation no.</th><td>CALC-001</td>');
   expect(html).toContain('Prepared by: A. Engineer / date');
-  expect(html).toContain('From the database: Local-stress table: NPS 10 CS');
+  expect(html).toContain('From the database: Local-stress table (older): NPS 10 CS');
   expect(html).toContain('data-role="report-sizes"');
 
   // The title block and the sizes survive a reload (saved with the case).
@@ -146,6 +146,80 @@ test('every standard size fills the sizes table with each size\'s loads in one u
   expect((await caseOf(page)).sizes).toHaveLength(29);
 });
 
+
+test('the weld table is the standard: picked first, filled by default; the older table says it is older', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const db = shoe.locator('[data-role="shoe-standard"]');
+  await db.locator('summary').click();
+  const table = db.locator('[data-std="table"]');
+  await expect(table).toHaveValue('weld');
+  await expect(table.locator('option')).toHaveText([/^Weld table/u, 'Local-stress table (older)']);
+  await expect(db.locator('[data-std="cls"] option')).toHaveText(['CS', 'SS']);
+  await expect(db.locator('[data-role="shoe-table-help"]')).toContainText('The weld table is the standard shoe');
+  await db.locator('[data-std="nps"]').selectOption('6');
+  await db.locator('[data-std="pressure"]').fill('19.6');
+  await db.locator('[data-std="tempC"]').fill('200');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(shoe.locator('[data-role="shoe-source"]')).toContainText('From the database: Weld table');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('a height of 150 mm; 200 mm is filled in');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(5);
+  expect((await caseOf(page)).shoe.plates).toHaveLength(3);
+
+  // A class only the older table has; a case saved from that table opens on it again.
+  await fill(shoe, { nps: '10', tempC: '200' });
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('This shoe is from the older table. The standard for NPS 10 CS');
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await db.locator('summary').click();
+  await expect(table).toHaveValue('localStress');
+});
+
+test('stainless: 316L by default, 316 by choice; only shown where it matters', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const db = await fill(shoe, { table: 'weld', cls: 'CS', tempC: '300' });
+  const row = db.locator('[data-role="shoe-stainless"]');
+  await expect(row).toBeHidden();
+  await db.locator('[data-std="cls"]').selectOption('SS');
+  await expect(row).toBeVisible();
+  const choice = row.locator('[data-std="stainless"]');
+  await expect(choice).toHaveValue('316L');
+  await expect(choice.locator('option')).toHaveCount(2);
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  const source = shoe.locator('[data-role="shoe-source"]');
+  await expect(source).toContainText('300 °C, 316L values');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('the next hotter one is used: the safe side');
+  const low = (await caseOf(page)).materials;
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(5); // it runs: nothing is left to type
+
+  await choice.selectOption('316');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(source).toContainText('300 °C, 316 values');
+  const high = (await caseOf(page)).materials;
+  expect(Number(high.Sc)).toBeGreaterThan(1.2 * Number(low.Sc));
+  expect(Number(high.Sh)).toBeGreaterThan(1.2 * Number(low.Sh));
+  // The choice is kept with the case.
+  await page.reload();
+  await page.locator('#empirical-tab-SHOE').click();
+  await db.locator('summary').click();
+  await expect(choice).toHaveValue('316');
+  // The plate of an SS shoe: stainless by default, carbon steel by choice, said and kept in the source line.
+  const plate = db.locator('[data-std="plate"]');
+  await expect(plate).toHaveValue('STAINLESS');
+  await expect(db.locator('[data-std="shoeGrade"]')).toHaveValue('A240 TP316/316L');
+  const stainlessS = Number((await caseOf(page)).materials.shoeS);
+  await plate.selectOption('CARBON');
+  await expect(db.locator('[data-std="shoeGrade"]')).toHaveValue('A283 Gr.C');
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(source).toContainText('316 values, carbon steel plate');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('A283 Gr.C on a stainless pipe');
+  expect(Number((await caseOf(page)).materials.shoeS)).not.toBe(stainlessS);
+  // A stainless pipe grade picked for the allowables alone shows the choice on a carbon steel shoe too.
+  await db.locator('[data-std="cls"]').selectOption('CS');
+  await expect(row).toBeHidden();
+  await expect(plate).toHaveCount(0);
+  await db.locator('[data-std="grade"]').selectOption('A312 TP316/316L');
+  await expect(row).toBeVisible();
+});
 
 test('Kellogg 3810: the workbook rules hold each allowable to 30,000 psi, and the pressure is on the pipe\'s own wall', async ({ page }) => {
   const shoe = shoeOf(page);
