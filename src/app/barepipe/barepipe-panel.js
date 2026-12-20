@@ -13,21 +13,15 @@
  */
 import '../shoe/shoe.css';
 import { BARE_PIPE_CASE_KEY } from './barepipe-lazy.js';
-import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, SOURCE_WORDS, barePipeFeComparison, feBarePipeInput, normalizeBarePipeCase, runBarePipeCase, withTableValues } from './barepipe-case.js';
-import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR, WORKBOOK_CONSTANT, tableRow } from './barepipe-hand.js';
+import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, SOURCE_WORDS, feBarePipeInput, normalizeBarePipeCase, runBarePipeCase, withTableValues } from './barepipe-case.js';
+import { BARE_PIPE_HAND_LIMITS, tableRow } from './barepipe-hand.js';
 import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS, barePipeFeProblems } from './barepipe-fe.js';
+import { SHELL_THEORY_LIMITS, barePipeFeHtml, barePipeHandHtml, barePipeShellHtml, barePipeVerdictHtml, buildBarePipeReportHtml } from './barepipe-report.js';
+import { REPORT_BUTTONS_HTML, appVersion, reportAction, slug } from '../report-parts/report-buttons.js';
 
-export const SHELL_THEORY_LIMITS = Object.freeze([
-  'Thin-shell theory (Morley\'s form of Donnell\'s equation), linear elastic, steel E 200,000 MPa and Poisson\'s ratio 0.3: the method behind WRC 107\'s radial-load curves (Bijlaard), here summed directly for the bearing\'s own size.',
-  `The same pipe as the FE: the wall less tolerance and corrosion, mean radius, ends held round ${BARE_PIPE_FE_SIDE_DIAMETERS} outside diameters from the bearing; the pipe's beam bending between them taken away.`,
-  'An even pressure on the footprint; one wall all round, so not used with a pad.',
-  'Checked against published values: the pinched cylinder (within 0.1 %), a load all round a long pipe (0.2 %), and WRC 537\'s curves for a square patch (1 to 3 % round the pipe, 4 to 5 % along it, on a pipe 8 radii long). docs/BARE-PIPE.md.',
-]);
+export { SHELL_THEORY_LIMITS };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
-const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
-const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 function set(obj, path, value) {
   const keys = path.split('.');
@@ -52,7 +46,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   host.classList.add('wrc', 'barepipe');
   host.innerHTML = `
     <h1 class="ui-sr-only">Bare pipe on a bearing: local stress, hand check, shell theory and shell FE</h1>
-    <div class="wrc__bar"><strong>Bare pipe on a bearing (shell indentation)</strong><span class="wrc__spacer"></span><button type="button" data-act="table">Fill R and W from the table for this size</button><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__bar"><strong>Bare pipe on a bearing (shell indentation)</strong><label class="wrc__title">Title <input data-bp="title" type="text" maxlength="120"></label><span class="wrc__spacer"></span>${REPORT_BUTTONS_HTML}<button type="button" data-act="table">Fill R and W from the table for this size</button><button type="button" data-act="reset">Start again from the example</button></div>
     <div class="wrc__body">
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Bare pipe inputs">
         <fieldset class="wrc__group"><legend>Pipe</legend>${BARE_PIPE_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
@@ -102,29 +96,11 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
 
   function render() {
     result = runBarePipeCase(state);
-    const { hand: h, shell, sources } = result;
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
-    if (!h.ok) {
-      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict">Not calculated: ${h.reasons.map(esc).join(' ')}</div>`;
-      $('[data-slot="hand"]').innerHTML = '';
-    } else {
-      const shellWords = shell.ok
-        ? ` Shell theory gives ${f1(shell.governing.intensity)} MPa at the ${shell.governing.id === 'CENTRE' ? 'bearing\'s centre' : 'bearing\'s end'} (${f1(shell.governing.intensity / h.S)} times S), mostly bending round the pipe, which the workbook's formula does not include.`
-        : '';
-      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict ${h.pass ? 'shoe__verdict--ok' : 'shoe__verdict--bad'}" data-role="barepipe-verdict"><strong>${h.pass ? 'Passes' : 'Fails'}</strong> the workbook check: S ${f2(h.S)} MPa against ${WORKBOOK_ALLOWABLE_FACTOR} × Sh = ${f2(h.allowable)} MPa (ratio ${f2(h.ratio)}).${shellWords}</div>`;
-      $('[data-slot="hand"]').innerHTML = `
-        <table class="wrc__table" data-role="hand-table"><thead><tr><th>Line</th><th>t</th><th>f</th><th>S</th><th>Allowable</th><th>Ratio</th></tr></thead><tbody>
-        <tr><td>The workbook: S = ${WORKBOOK_CONSTANT} f √R / t^1.5</td><td>${f2(h.t)}</td><td>${f3(h.f)}</td><td>${f2(h.S)}</td><td>${f2(h.allowable)}</td><td>${f2(h.ratio)}</td></tr>
-        <tr><td>With Kellogg's ${KELLOGG_RADIAL_FACTOR} on a radial line load (comparison only)</td><td>${f2(h.t)}</td><td>${f3(h.f)}</td><td>${f2(h.kellogg.S)}</td><td>${f2(h.allowable)}</td><td>${f2(h.kellogg.ratio)}</td></tr>
-        </tbody></table>
-        <p class="wrc__help">f = F / 2(L + W), N/mm; t = wall less tolerance and corrosion, plus the pad less its tolerance (mm); R = ${f2(h.R)} mm the outside radius. ${WORKBOOK_CONSTANT} is the long-cylinder ring-load constant 1.5 / [3(1 − ν²)]^¼ = ${f3(h.ringConstant)} at ν 0.3 (Kellogg 3810 p. 1). MPa.</p>`;
-    }
-    $('[data-slot="shell"]').innerHTML = shell.ok
-      ? `<table class="wrc__table" data-role="shell-table"><thead><tr><th>Where</th><th>Round, outside</th><th>Along, outside</th><th>Round, inside</th><th>Along, inside</th><th>Stress intensity</th><th>Deflection</th></tr></thead><tbody>
-        ${shell.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${f1(r.out.h)}</td><td>${f1(r.out.x)}</td><td>${f1(r.in.h)}</td><td>${f1(r.in.x)}</td><td>${f1(r.intensity)}</td><td>${f3(r.deflection)} mm</td></tr>`).join('')}
-        </tbody></table>
-        <p class="wrc__help">Bijlaard's double series, ${shell.terms.m} × ${shell.terms.n} terms, on the pipe the FE uses (mean radius ${f1(shell.spec.Rm)} mm, wall ${f2(shell.spec.T)} mm, ${f1(shell.spec.Lp)} mm long). Signs: + tension. Not a code check: the workbook's limit is for its own S.${h.ok ? ` Stress intensity ÷ workbook S: ${f2(shell.governing.intensity / h.S)}.` : ''} MPa.</p>`
-      : `<p class="wrc__help" data-role="shell-refused">${(shell.reasons ?? []).map(esc).join(' ')}</p>`;
+    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[result.sources[el.dataset.source]] ?? '—'}`;
+    // The same pieces make the report (barepipe-report.js).
+    $('[data-slot="verdict"]').innerHTML = barePipeVerdictHtml(result);
+    $('[data-slot="hand"]').innerHTML = barePipeHandHtml(result);
+    $('[data-slot="shell"]').innerHTML = barePipeShellHtml(result);
     $('[data-role="barepipe-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
   }
@@ -144,22 +120,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
-    const r = runBarePipeCase(run.state);
-    const cmp = barePipeFeComparison(run.results, r.hand, r.shell);
-    const last = run.results.at(-1);
-    const p = cmp.peak;
-    const where = `${f1(p.along)} mm along and ${f1(p.around)} mm round the pipe from the bearing's centre, ${p.surface}${p.onPad ? ', on the pad' : ''}`;
-    const pb = cmp.peakBeyondPad;
-    out.innerHTML = `<p class="wrc__help" data-role="barepipe-fe-mesh">Mesh: ${run.results.map((x) => `${x.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.Lp)} mm long, mean radius ${f1(last.geometry.Rm)} mm, wall ${f2(last.geometry.T)} mm. MPa.</p>
-      <table class="wrc__table" data-role="barepipe-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ workbook S</th><th>÷ shell theory</th>${run.results.length > 1 ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
-      <tr><td>Highest stress intensity (${esc(where)})</td><td>${f1(p.intensity)}</td><td>${f2(cmp.overWorkbook)}</td><td>${f2(cmp.overSeries)}</td>${run.results.length > 1 ? `<td>${Number.isFinite(cmp.change) ? `${(cmp.change * 100).toFixed(1)} %` : '—'}</td>` : ''}</tr>
-      ${pb ? `<tr><td>Highest beyond the pad (${f1(pb.along)} mm along, ${f1(pb.around)} mm round, ${pb.surface})</td><td>${f1(pb.intensity)}</td><td>—</td><td>—</td>${run.results.length > 1 ? '<td>—</td>' : ''}</tr>` : ''}
-      </tbody></table>
-      <table class="wrc__table" data-role="barepipe-fe-centre"><thead><tr><th>At the bearing's centre</th><th>Round</th><th>Along (beam taken away)</th></tr></thead><tbody>
-      <tr><td>Outside</td><td>${f1(cmp.centre.out.h)}</td><td>${f1(cmp.centre.out.x)}</td></tr>
-      <tr><td>Inside</td><td>${f1(cmp.centre.in.h)}</td><td>${f1(cmp.centre.in.x)}</td></tr>
-      </tbody></table>
-      <p class="wrc__help">At the highest point: membrane round ${f1(p.membrane.h)}, along ${f1(p.membrane.x)}; bending round ${f1(p.bending.h)}, along ${f1(p.bending.x)}. Deflection under the bearing ${f3(cmp.centre.inwardDeflection)} mm. On the benchmarks this FE reads 2 to 16 % below shell theory (docs/BARE-PIPE.md); the workbook's limit, ${f2(cmp.allowable)} MPa, is for its own S.</p>`;
+    out.innerHTML = barePipeFeHtml(run.state, run.results);
   }
 
   function stop(status = 'stopped') {
@@ -197,7 +158,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bp]');
     if (!el) return;
-    set(state, el.dataset.bp, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    set(state, el.dataset.bp, el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value.slice(0, 120) : el.value === '' ? '' : Number(el.value));
     store.set(state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
     $('[data-act="table"]').disabled = !tableRow(state.pipe.nps);
@@ -207,7 +168,11 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
-    else if (act === 'table') { state = withTableValues(state); store.set(state); fill(); render(); }
+    else if (act === 'printReport' || act === 'downloadReport') {
+      // The FE goes in only when it was run on these inputs.
+      const feResults = run?.results.length && run.key === runKey() ? run.results : null;
+      reportAction(host.ownerDocument, act, buildBarePipeReportHtml(state, { feResults, appVersion: appVersion() }), `${slug(state.title, 'bare-pipe')}-bare-pipe-report.html`);
+    } else if (act === 'table') { state = withTableValues(state); store.set(state); fill(); render(); }
     else if (act === 'reset') { state = normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE); store.set(state); fill(); render(); }
   });
   fill();
