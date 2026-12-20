@@ -39,3 +39,31 @@ large (about 1/n² high), which is why B2 to B4 are cases with many lobes, and w
 
 Also checked, as for every FE in this repo: the static step's reactions against the applied load, and the buckling
 mode's Rayleigh quotient against λ.
+
+**Added after B1 to B5 were in, its tolerance set before its own run:** B6, the pressure's load stiffness. B1 again
+with K_G alone (the pressure keeps its direction as the wall moves): ring theory gives 4D/Rm³ for a load that keeps
+its direction (Timoshenko and Gere, the ring under a uniform load of constant direction), a third above Bresse.
+Pass when within 3 % of 4D/Rm³. This shows the load stiffness K_L is what brings the FE down to Bresse.
+
+## Results, 2026-12-20 (the default mesh, level 1, one-lobe model)
+
+| # | FE, MPa | Reference, MPa | FE ÷ reference | n (FE / reference) | Verdict |
+|---|---|---|---|---|---|
+| B1 | 0.4479 | Bresse 0.4396 | +1.9 % | 2 / 2 | pass (3 %) |
+| B2 | 2.181 | Donnell 2.119 | +2.9 % | 8 / 8 | pass (5 %) |
+| B3 | 5.761 | Donnell 5.713 | +0.8 % | 5 / 5 | pass (5 %) |
+| B4 | 2.022 | Donnell 1.968 | +2.7 % | 8 / 8 | pass (5 %) |
+| B5 | coarse 5.787, fine 5.761 | | 0.45 % apart | 5 / 5 | pass (3 %) |
+| B6 | 0.5967 (K_G alone) | 4D/Rm³ 0.5861 | +1.8 % | 2 | pass (3 %) |
+
+Every run: t = 10 mm, Rm = Rm/t × 10. The static step's hoop stress at mid-length is within 0.5 % of p·Rm/t; energy
+equals work to 1e-13; the mode's Rayleigh quotient equals λ to 1e-11. Every case buckles in one half-wave along.
+
+**How the model got there (judgement, recorded):** the first run used the whole ring with 8 lines a lobe and read
+21 % above Donnell on B3. Refining round the pipe brought it down steadily (16 lines a lobe +5 %, 32 +1.3 %, 48 +0.9 %,
+extrapolated +0.6 %): the flat triangles are stiff when the wall bends into lobes. So the model takes one lobe,
+θ from 0 to 2π/n, its last line of nodes tied to its first turned by 2π/n (cyclic symmetry, exact for a perfect round
+pipe), with 33 or 49 lines across it, and searches n: it starts at Donnell's n and steps to fewer or more lobes while
+the pressure falls, then solves one more each side. Donnell's n is only where the search starts; the answer is the
+FE's own minimum. A half-lobe with planes of symmetry was tried first and failed: the shell core's triangles then
+have a free mode (the same one an even number of lines round the whole ring has).
