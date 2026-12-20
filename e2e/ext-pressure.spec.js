@@ -42,3 +42,36 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await tab.locator('[data-ep="rings.spacing"]').fill('2500');
   await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeVisible();
 });
+
+// The UG-28 code check on the same tab, apart from the FE: factor A from Table G at once; B asked for until typed or
+// a material table in hand is picked; Pa against P; a head when typed in; Do/t beyond Table G refused with the reason.
+test('the pipe external pressure tab: the UG-28 code check by the chart method', async ({ page }) => {
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await page.locator('#empirical-tab-EXTPRESSURE').click();
+  const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
+  const shell = tab.locator('[data-role="ug28-shell-table"]');
+  await expect(shell).toContainText('2.574e-4'); // A, Table G, Do/t 96.06, L/Do 4.918
+  await expect(shell).toContainText('Table G');
+  await expect(tab.locator('[data-role="ug28-shell-needs-b"]')).toContainText('Factor B is needed');
+  await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(5);
+  await expect(tab.locator('[data-role="ug28-limits"]')).toContainText('the owner judged the numeric data public domain');
+
+  await tab.locator('[data-ep="ug28.B"]').fill('50');
+  await expect(tab.locator('[data-source="ug28.B"]')).toHaveText('Source: Typed');
+  await expect(shell).toContainText('0.6940 MPa'); // 4·50 / 3(610/6.35)
+  await expect(tab.locator('[data-role="ug28-shell-verdict"]')).toContainText('acceptable by UG-28');
+
+  await tab.locator('[data-ep="ug28.chart"]').selectOption('HA-5');
+  await tab.locator('[data-ep="ug28.temperature"]').fill('45');
+  await tab.locator('[data-ep="ug28.headRo"]').fill('448.45');
+  await tab.locator('[data-ep="ug28.headT"]').fill('5');
+  const head = tab.locator('[data-role="ug28-head-table"]');
+  await expect(head).toContainText('1.394e-3'); // A = 0.125 / 89.69 (Bentley KB0048623)
+  await expect(head).toContainText('128.55 MPa'); // B, HA-5 at 45 °C (Bentley: 129.3957)
+  await expect(head).toContainText('1.4332 MPa'); // Pa (Bentley: 1.4427)
+
+  await tab.locator('[data-ep="pipe.wall"]').fill('3');
+  await expect(tab.locator('[data-role="ug28-shell-error"]')).toContainText('beyond the Table G rows in hand');
+});

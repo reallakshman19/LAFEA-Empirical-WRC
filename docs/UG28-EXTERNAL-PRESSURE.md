@@ -64,6 +64,30 @@ Notes on the tolerances:
 
 Falsifiers (each a deliberate bug the checks must catch) are in `scripts/wrc-ug28-falsifiers.mjs`.
 
-## Results
+## Results, 2026-12-20
 
-To be filled in after the first run.
+| # | Result | Reference | Verdict |
+|---|---|---|---|
+| U1 | 240 Table G cells and 33 HA-5 rows; every row falls or rises as on the page; at the same L/Do a thinner wall has the smaller A | the page | pass |
+| U2 | every listed point returns its value | the table | pass |
+| U3 | A = 0.00018839 | COMPRESS 0.000192 | pass, −1.9 % (3 %) |
+| U4 | Pa = 39.918 psi | 39.92 psi | pass |
+| U5 | A 0.004547, 0.000861, 0.001542; Pa 580.53, 55.754, 171.80 psi | COMPRESS, the same | pass (0.1 %) |
+| U6 | A 0.0013937; B 128.547 MPa; Pa 1.4332 MPa | Bentley 0.001394; 129.3957; 1.4427 | pass, B and Pa −0.66 % (1.5 %) |
+| U7 | Pa 52.083 psi | engtool 52.083 | pass |
+| U8 | long cylinders within 0.48 %; worst cell **6.4 %** (Do/t 50, L/Do 0.088: 0.0989 computed, 0.0930 in the table) | Table G | **miss** (6 %) |
+| U9 | the limits | | pass |
+
+**U8, the miss, recorded as it happened.**
+1. First run, von Mises's formula with whole numbers of lobes (as written above): within 0.5 % for long cylinders,
+   but up to 22 % high where the lowest lobe number changes (for example Do/t 60, L/Do 4: 0.000787 against 0.000645).
+   The table has no such cusps.
+2. Second run, the number of lobes taken as continuous (judgement: the chart's curves are smooth through those
+   changes): every cell within 3 % except one, 6.4 % at Do/t 50, L/Do 0.088, where A is 0.093, at the top edge of
+   the chart.
+3. As set beforehand, U8 is a miss and Do/t above 125 is refused on the tab. The recomputed curve (continuous lobes)
+   stays in the code, off by default, held by the check where it stands. Whether to accept it beyond Do/t 125, where
+   its long-cylinder and mid-chart agreement is what matters, is the owner's call.
+
+Falsifiers: 16, all killed (`scripts/wrc-ug28-falsifiers.mjs`). A one-digit typo in either table is caught by the
+tables' digests, taken after the second check against the page.
