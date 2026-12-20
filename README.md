@@ -470,6 +470,21 @@ input shows where its value came from (the CRF trunnion workbook's example, or t
 - **Benchmarks:** the CRF workbook's line loads and trunnion stress exactly; EPRI TR-110162's flexibility regression,
   16 of 18 values within the 15 % set beforehand (one small trunnion misses). See [docs/PIPE-TRUNNION.md](docs/PIPE-TRUNNION.md).
 
+## Bare pipe on a bearing
+
+Empirical tab → **Bare pipe on a bearing** (loaded when first opened). A bare pipe resting on a support (shell
+indentation), one load; each input shows where its value came from (the CRF bare pipe workbook's example, its table by
+pipe size, or typed).
+
+- **Hand check:** the workbook's S = 1.17·f·√R / t^1.5 ≤ 0.67·Sh, f = F / 2(L + W), its example exactly; Kellogg's
+  1.5 on a radial line load beside it for comparison. 1.17 is the long-cylinder ring-load constant (1.1669 at ν 0.3).
+- **Shell theory:** Bijlaard's double series for the same bearing, in a fraction of a second (within 0.1 % of the
+  published pinched-cylinder value). On the workbook's example it gives 53.3 MPa against the workbook's 8.2: the
+  formula leaves out the bending round the pipe.
+- **Shell FE, on request:** the pipe as shells, the bearing as a pressure on its footprint; the only shell answer with
+  a pad. It reads low against shell theory (2 to 16 % on the benchmarks; two of the criteria set beforehand missed).
+  A cross-check: no hand number changes. See [docs/BARE-PIPE.md](docs/BARE-PIPE.md).
+
 ## Branch connection calculator
 
 Empirical tab → **Branch connection** (loaded when first opened). One welded-on branch on a run pipe; each input

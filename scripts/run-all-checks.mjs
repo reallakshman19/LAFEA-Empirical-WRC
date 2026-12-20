@@ -52,6 +52,8 @@ const SCRIPT_TIMEOUT = {
   // The pipe trunnion's shell FE: six EPRI benchmark trunnions, the nozzle-model comparison and a three-level mesh
   // study, about 1¾ minutes alone.
   'wrc-pipe-trunnion-fe-check.mjs': 900000,
+  // The bare pipe's shell FE: three benchmarks and the workbook example on two meshes, about 1¾ minutes alone.
+  'wrc-bare-pipe-fe-check.mjs': 900000,
   // The branch connection's shell FE: six EPRI TR-110996 models and the checks of the model, about 35 s alone.
   'wrc-branch-fe-check.mjs': 900000,
   'lafea-b02d-v2-governing-response-check.mjs': 600000,
