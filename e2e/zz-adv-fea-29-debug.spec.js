@@ -67,3 +67,48 @@ test('debug: lafea.html stages', async ({ page }) => {
   const r = await page.evaluate(() => [...document.querySelectorAll('.lafea-workbench__stages [data-stage-id]')].map((n) => `${n.dataset.stageId}|${n.textContent.trim().slice(0, 60)}`));
   out('LAFEA_STAGES', r);
 });
+
+test('debug: A17 refine result', async ({ page }) => {
+  await mountStage17(page);
+  const r = await page.evaluate(() => {
+    const { controller } = globalThis.__A17__;
+    const before = controller.selectRetainedAnalysisMeshEvidenceV2();
+    const firstId = before.mesh.elements[0].elementId;
+    let ret; let thrown = null;
+    try { ret = controller.refineAnalysisMesh({ commandId: 'D-REFINE', targetType: 'ELEMENT', targetIds: [firstId],
+      targetElementLength: 12.5, lengthUnit: 'mm', reason: 'debug' }); } catch (e) { thrown = String(e?.code ?? e?.message ?? e); }
+    const st = controller.getState();
+    let globalRet = null; let globalThrown = null;
+    return { elementCount: before.mesh.elements.length, firstId, thrown, retType: ret === null ? 'null' : typeof ret,
+      retKeys: ret && typeof ret === 'object' ? Object.keys(ret) : null, changed: ret?.changed ?? null,
+      status: st.status, diagnostics: (st.diagnostics ?? []).slice(0, 3).map((d) => d.code ?? d),
+      after: controller.selectRetainedAnalysisMeshEvidenceV2()?.meshHash === before.meshHash ? 'SAME' : 'CHANGED',
+      hasStudy: typeof controller.runContinuumConvergenceStudy };
+  });
+  out('A17_REFINE', r);
+  await destroyStage17(page);
+});
+
+test('debug: EMP.1 review step and C step texts', async ({ page }) => {
+  await page.goto('/e2e/fixtures/lafea-guided-workbench.html');
+  await page.evaluate(async () => {
+    const { LafeaWorkbenchController } = await import('/src/workspace/lafea-workbench-controller.js');
+    const controller = new LafeaWorkbenchController(document.querySelector('#lafea-guided-browser-host'), { analyticalOnly: true });
+    controller.init(); globalThis.__D__ = controller;
+  });
+  const wb = page.locator('[data-role="lafea-workbench"]');
+  await wb.locator('[data-role="emp1-load-complete-qualification-sample"]').click();
+  await wb.locator('[data-role="emp1-workflow"]').getByRole('button', { name: /^7 Review & export/u }).click();
+  await page.waitForTimeout(800);
+  const t = async (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].map((n) => n.textContent.replace(/\s+/gu, ' ').trim().slice(0, 1500)), sel);
+  out('EMP1_REVIEW_SUMMARY', await t('[data-role="emp1-product-execution-summary"]'));
+  await wb.locator('[data-role="emp1-backing-step"][data-emp1-step="C"]').click();
+  await page.waitForTimeout(800);
+  out('EMP1_C_CONFIG', await t('[data-role="emp1-c-run-configuration"]'));
+  out('EMP1_C_PROD', await t('[data-role="emp1-c-production-authority"]'));
+  out('EMP1_C_RUN', await page.evaluate(() => [...document.querySelectorAll('[data-role="emp1-run-c"]')].map((n) => `${n.textContent}|${n.disabled}|${n.dataset.cState}`)));
+  await wb.locator('[data-role="emp1-backing-step"][data-emp1-step="B"]').click();
+  await page.waitForTimeout(500);
+  out('EMP1_B', await page.evaluate(() => ({ backing: document.querySelector('[data-role="lafea-analytical-calc"]')?.dataset.backingStageId,
+    h1: document.querySelector('[data-role="lafea-workbench"] h1')?.textContent, scope: document.querySelector('[data-role="lafea-analytical-scope-boundary"]')?.textContent })));
+});

@@ -9,7 +9,9 @@ test('standalone LAFEA entry boots without combined, LFEA, demo, or generic benc
   const workbench = page.locator('[data-role="lafea-workbench"]');
   await expect(appRoot).toHaveCount(1);
   await expect(workbench).toHaveCount(1);
-  await expect(workbench.locator('.lafea-workbench__stages [data-stage-id]')).toHaveCount(6);
+  // The analytical stages LAFEA.1 and LAFEA.2 are one EMP.1 product button now; the FEA stages are LAFEA.3 to LAFEA.6.
+  await expect(workbench.locator('.lafea-workbench__stages [data-stage-id]')).toHaveCount(4);
+  await expect(workbench.locator('.lafea-workbench__stages [data-method="ANALYTICAL"]')).toHaveCount(1);
   await expect(workbench.locator('[data-lafea-tab="ANALYTICAL_CALC"]')).toHaveCount(1);
 
   const analytical = workbench.locator('[data-role="lafea-analytical-calc"]');
@@ -26,7 +28,8 @@ test('standalone LAFEA entry boots without combined, LFEA, demo, or generic benc
     'does not calculate WRC 107/537 local-attachment stress',
   );
 
-  await workbench.locator('.lafea-workbench__stages [data-stage-id="LAFEA.2"]').click();
+  // LAFEA.2 is reached through the EMP.1 workflow's backing step B (section screening).
+  await workbench.locator('[data-role="emp1-backing-step"][data-emp1-step="B"]').click();
   await expect(analytical).toHaveAttribute('data-backing-stage-id', 'LAFEA.2');
   await expect(workbench.locator('h1')).toContainText('LAFEA.2');
   await expect(workbench.locator('[data-guided-target="viewport"]')).toHaveCount(0);
