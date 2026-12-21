@@ -6,15 +6,18 @@
  * theory) take the wall less corrosion and mill tolerance, and the mean radius (OD − t)/2.
  */
 import { bressePressure, donnellPressure } from './extpressure-theory.js';
+import { UG28_DEFAULTS } from './ug28-case.js';
 import { EXT_PRESSURE_FE_E, EXT_PRESSURE_FE_NU, extPressureFeProblems, extPressureFeSpec } from './extpressure-fe.js';
 
 export const EXT_PRESSURE_CASE_VERSION = 1;
+
 export const DEFAULT_EXT_PRESSURE_CASE = Object.freeze({
   version: EXT_PRESSURE_CASE_VERSION,
   title: 'Pipe under external pressure',
   pipe: Object.freeze({ outsideDiameter: 610, wall: 6.35, corrosionAllowance: 0, millTolerance: 0 }),
   rings: Object.freeze({ spacing: 3000, endLoad: true }),
   material: Object.freeze({ E: EXT_PRESSURE_FE_E, nu: EXT_PRESSURE_FE_NU }),
+  ug28: UG28_DEFAULTS,
 });
 
 /** Every input: [path, label, unit, help]. */
@@ -47,6 +50,7 @@ export function normalizeExtPressureCase(raw = {}) {
     pipe: { ...d.pipe, ...(r.pipe ?? {}) },
     rings: { ...d.rings, ...(r.rings ?? {}) },
     material: { ...d.material, ...(r.material ?? {}) },
+    ug28: { ...d.ug28, ...(r.ug28 ?? {}) },
   };
 }
 

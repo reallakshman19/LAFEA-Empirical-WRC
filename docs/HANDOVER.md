@@ -1752,6 +1752,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz19 UG-28 / UG-33 external pressure by the chart method, from tables (2026-12-20)
+
+- `src/app/extpressure/ug28-tables.js` (Table G, Do/t 4 to 125 whole and 150 in part, 240 cells; HA-5 at 20, 205 and
+  345 °C; ASME II-D metric 2023, typed in by hand from the public Bentley article KB0048623 and checked twice against
+  it), `ug28.js` (factor A on logarithms of L/Do, Do/t and A; B on logarithms within a temperature and linear between
+  temperatures; UG-28(c)(1) shells and UG-28(d)/UG-33 heads, the elastic rule left of the material line),
+  `ug28-case.js` (the tab's case; takes nothing from the FE modules). Shown on the Pipe external pressure tab under its
+  own heading, apart from the theory and the FE; no ratio between them is shown.
+- **Copyright.** ASME marks II-D as copyrighted. The owner judged the numeric data public domain and asked for the
+  tables (2026-12-20). Only numbers are in the repo. If that judgement changes, delete `ug28-tables.js` and the tab
+  falls back to B typed in (Table G would need another source).
+- Benchmarks set first (docs/UG28-EXTERNAL-PRESSURE.md): COMPRESS 2021 E4.4.1, E4.4.3 to E4.4.5; Bentley's head
+  (B 0.7 % under theirs, inside the 1.5 % set knowing it); engtool's default. **U8 missed**: Figure G recomputed from
+  von Mises's formula is within 0.5 % for long cylinders and 3 % for all but one cell, 6.4 % at Do/t 50, L/Do 0.088,
+  against the 6 % set. The owner then chose (2026-12-20) to use the recomputed curve for Do/t 125 to 1000 on the
+  tab, with a warning on every such result; the module refuses unless asked (`allowTheory`).
+- Proof: `scripts/wrc-ug28-check.mjs` (digests of both tables, so a changed cell fails), 16 falsifiers,
+  the second test in `e2e/ext-pressure.spec.js`.
+- Not done: Do/t below 10 (UG-28(c)(2)), CS-1, CS-2 and the other material tables (not in hand; B typed in), the
+  UG-33.1 Ko table (Ko typed in through Ro), cones, stiffening rings (UG-29), a report.
+
 ### 3.3zz18 Pipe under external pressure: linear buckling by shell FE (2026-12-20)
 
 - `src/app/extpressure/`: `extpressure-theory.js` (Bresse's long tube; Donnell's equation, simply supported, lateral

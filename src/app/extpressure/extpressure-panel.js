@@ -4,7 +4,10 @@
  *
  *  - Inputs, each with where its value came from (the example, or typed).
  *  - Classical theory (extpressure-theory.js), shown at once: Bresse's long tube and Donnell's equation with its
- *    number of lobes. Theory, not a code check: ASME VIII-1 UG-28 needs the ASME II-D charts, not held here.
+ *    number of lobes. Theory, not a code check.
+ *  - The ASME VIII-1 UG-28 code check by the chart method (ug28-case.js, docs/UG28-EXTERNAL-PRESSURE.md): factor A
+ *    from Table G, factor B from a material table in hand (HA-5) or typed, the allowable pressure Pa against P.
+ *    Empirical: it never reads the FE, and the FE never reads it.
  *  - The shell FE (extpressure-fe.js), run on request in a Web Worker, a coarse mesh then a finer one: a linear
  *    buckling analysis giving the elastic buckling pressure, the lobes round the pipe and the half-waves along it,
  *    beside the theory. The FE changes no theory number.
@@ -14,6 +17,7 @@ import '../shoe/shoe.css';
 import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
+import { UG28_CHARTS, UG28_DEFAULTS, UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -25,6 +29,8 @@ export const THEORY_LIMITS = Object.freeze([
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
+const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
+const sci = (v) => (Number.isFinite(v) ? v.toExponential(3) : '—');
 const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} %` : '—');
 const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 function set(obj, path, value) {
@@ -80,12 +86,19 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
           <label class="wrc__helptoggle"><input type="checkbox" data-ep="rings.endLoad"> Closed ends: the end thrust is carried along the pipe (hydrostatic)</label>
         </fieldset>
         <fieldset class="wrc__group"><legend>Material</legend>${EXT_PRESSURE_FIELDS.material.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>UG-28 code check</legend>
+          <label class="wrc__row"><span>Material table for factor B</span><select id="extpressure-ug28-chart" data-ep="ug28.chart">${UG28_CHARTS.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}</select></label>
+          ${UG28_FIELDS.map(fieldHtml).join('')}
+        </fieldset>
       </form>
       <div class="wrc__results" aria-live="polite">
         <div data-slot="summary"></div>
         <h2 class="wrc__h3">Classical theory (not FE)</h2>
         <div data-slot="theory"></div>
         <details class="wrc__limits" open><summary>Limits of the theory</summary><ol data-role="theory-limits">${THEORY_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">ASME VIII-1 UG-28 code check (chart method; not the theory, not the FE)</h2>
+        <div data-slot="ug28"></div>
+        <details class="wrc__limits"><summary>Limits and sources of the UG-28 check</summary><ol data-role="ug28-limits">${UG28_LIMIT_NOTES.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <h2 class="wrc__h3">Linear buckling by shell FE</h2>
         <p class="wrc__help">The pipe between the rings as thin shells, each ring holding it round, under a uniform external pressure that stays normal to the wall. First the stress before buckling, then the pressure at which the stiffness is lost (a linear buckling analysis). One lobe is modelled and repeated round the pipe; the number of lobes is searched for the lowest pressure. The theory above is not changed by it.</p>
         <div class="shoe__actions">
@@ -109,19 +122,29 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     for (const input of host.querySelectorAll('[data-ep]')) {
       const v = get(state, input.dataset.ep);
       if (input.type === 'checkbox') input.checked = !!v;
+      else if (input.tagName === 'SELECT') input.value = v ?? '';
       else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
     }
   }
 
   function render() {
     result = runExtPressureCase(state);
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[result.sources[el.dataset.source]] ?? '—'}`;
+    for (const el of host.querySelectorAll('[data-source]')) {
+      const path = el.dataset.source;
+      let src = result.sources[path];
+      if (src === undefined && path.startsWith('ug28.')) {
+        const v = get(state, path);
+        src = v === '' || v == null ? 'blank' : String(v) === String(UG28_DEFAULTS[path.slice(5)]) ? 'example' : 'typed';
+      }
+      el.textContent = `Source: ${SOURCE_WORDS[src] ?? '—'}`;
+    }
+    renderUg28();
     if (!result.ok) {
       $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-summary">Not calculated: ${result.problems.map(esc).join(' ')}</div>`;
       $('[data-slot="theory"]').innerHTML = '';
     } else {
       const { spec, bresse, donnell } = result;
-      $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict" data-role="extpressure-summary">Classical theory puts the elastic buckling pressure at <strong>${f3(donnell.p)} MPa</strong> (Donnell, ${donnell.n} lobes); a long tube buckles at ${f3(bresse)} MPa (Bresse). ${donnell.n < 4 ? ' Donnell\'s equation is rough for so few lobes (see its limits).' : ''} Run the shell FE for its own value. This is the pressure a perfect pipe buckles at, not an allowable: no code check is made.</div>`;
+      $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict" data-role="extpressure-summary">Classical theory puts the elastic buckling pressure at <strong>${f3(donnell.p)} MPa</strong> (Donnell, ${donnell.n} lobes); a long tube buckles at ${f3(bresse)} MPa (Bresse). ${donnell.n < 4 ? ' Donnell\'s equation is rough for so few lobes (see its limits).' : ''} Run the shell FE for its own value. This is the pressure a perfect pipe buckles at, not an allowable: the UG-28 allowable is below.</div>`;
       $('[data-slot="theory"]').innerHTML = `
         <table class="wrc__table" data-role="theory-table"><thead><tr><th>Method</th><th>Buckling pressure</th><th>Lobes n</th></tr></thead><tbody>
         <tr><td>Donnell's equation, simply supported, one half-wave along</td><td>${f3(donnell.p)} MPa</td><td>${donnell.n}</td></tr>
@@ -131,6 +154,41 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     }
     $('[data-role="extpressure-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
+  }
+
+  function ug28Row(label, value) { return `<tr><td>${esc(label)}</td><td>${value}</td></tr>`; }
+
+  function ug28Block(part, what, P) {
+    if (part.error) return `<p class="shoe__verdict shoe__verdict--bad" data-role="ug28-${what}-error">${esc(part.error)}</p>`;
+    const geo = what === 'shell'
+      ? ug28Row('Do/t', f2(part.doT)) + ug28Row('L/Do (used)', `${f3(part.lOverDo)}${part.lOverDoUsed !== undefined && Math.abs(part.lOverDoUsed - part.lOverDo) > 1e-12 ? ` (${f3(part.lOverDoUsed)} used)` : ''}`)
+      : ug28Row('Ro/t', f2(part.roT));
+    const aRow = ug28Row('Factor A', `${sci(part.A)}${part.source ? ` (${esc(part.source)})` : what === 'head' ? ' (0.125 / (Ro/t))' : ''}`);
+    const warnings = (part.notes ?? []).filter((n) => n.startsWith('Warning'));
+    const otherNotes = (part.notes ?? []).filter((n) => !n.startsWith('Warning'));
+    const warn = warnings.length ? `<p class="shoe__verdict shoe__verdict--bad" data-role="ug28-${what}-warning">${warnings.map(esc).join(' ')}</p>` : '';
+    if (part.needsB) {
+      return `${warn}<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}</tbody></table>
+        <p class="wrc__help" data-role="ug28-${what}-needs-b"><strong>Factor B is needed:</strong> read it off your material's chart at A = ${sci(part.A)} and type it in, or pick a material table in hand. Only if A is left of your material's line does the elastic rule apply: Pa = ${f4(part.elasticPa)} MPa (${what === 'shell' ? '2AE / 3(Do/t)' : '0.0625E / (Ro/t)²'}, E as typed).</p>`;
+    }
+    const ok = Number.isFinite(P) && P > 0 ? part.Pa >= P : null;
+    const bRow = part.elastic
+      ? ug28Row('Factor B', `left of the material line: the elastic rule, E = ${Math.round(part.E).toLocaleString('en')} MPa`)
+      : ug28Row('Factor B', `${f2(part.B)} MPa`);
+    return `${warn}<table class="wrc__table" data-role="ug28-${what}-table"><tbody>${geo}${aRow}${bRow}
+      ${ug28Row('Allowable external pressure Pa', `<strong>${f4(part.Pa)} MPa</strong>`)}
+      ${Number.isFinite(P) && P > 0 ? ug28Row('Design external pressure P', `${f4(P)} MPa`) : ''}
+      </tbody></table>
+      ${ok === null ? '' : `<p class="shoe__verdict${ok ? '' : ' shoe__verdict--bad'}" data-role="ug28-${what}-verdict">${what === 'shell' ? 'Pipe' : 'Head or sphere'}: Pa ${f4(part.Pa)} MPa ${ok ? 'is at least' : 'is below'} P ${f4(P)} MPa (Pa/P ${f2(part.Pa / P)}): ${ok ? 'acceptable by UG-28' : 'not acceptable by UG-28'}.</p>`}
+      ${otherNotes.length ? `<p class="wrc__help">${otherNotes.map(esc).join(' ')}</p>` : ''}`;
+  }
+
+  function renderUg28() {
+    const slot = $('[data-slot="ug28"]');
+    const u = runUg28Case(state);
+    if (!u.ok) { slot.innerHTML = `<p class="wrc__help" data-role="ug28-problems">Not checked: ${u.problems.map(esc).join(' ')}</p>`; return; }
+    slot.innerHTML = `<h3 class="wrc__h3">The pipe between the rings (UG-28(c)(1))</h3>${ug28Block(u.shell, 'shell', u.P)}
+      ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${ug28Block(u.head, 'head', u.P)}` : ''}`;
   }
 
   const feInput = () => ({ input: feExtPressureInput(state), E: Number(state.material.E), nu: Number(state.material.nu) });
@@ -197,7 +255,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-ep]');
     if (!el) return;
-    set(state, el.dataset.ep, el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value.slice(0, 120) : el.value === '' ? '' : Number(el.value));
+    set(state, el.dataset.ep, el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : el.type === 'text' ? el.value.slice(0, 120) : el.value === '' ? '' : Number(el.value));
     store.set(state);
     render();
   });
