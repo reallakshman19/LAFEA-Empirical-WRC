@@ -9,11 +9,14 @@
  *  - The limits of each method, numbered, on the page.
  *  - The shell FE (barepipe-fe.js), run on request in a Web Worker, a coarse mesh then a finer one. A cross-check: no
  *    hand number changes. It is the only answer with a pad.
- * The case is kept in this browser. Lengths mm, forces N, stresses MPa.
+ *  - Roadmap R5.2 (docs/BARE-PIPE-RECORD.md): "Input required" names a blank input; the sketch (barepipe-sketch.js);
+ *    the validation record with its benchmark cases, to print or download (barepipe-record.js, loaded on first use).
+ * The case is kept in this browser and saved in the project file. Lengths mm, forces N, stresses MPa.
  */
 import '../shoe/shoe.css';
 import { BARE_PIPE_CASE_KEY } from './barepipe-lazy.js';
 import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, SOURCE_WORDS, barePipeFeComparison, feBarePipeInput, normalizeBarePipeCase, runBarePipeCase, withTableValues } from './barepipe-case.js';
+import { barePipeSketchSvg } from './barepipe-sketch.js';
 import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR, WORKBOOK_CONSTANT, tableRow } from './barepipe-hand.js';
 import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS, barePipeFeProblems } from './barepipe-fe.js';
 
@@ -52,7 +55,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   host.classList.add('wrc', 'barepipe');
   host.innerHTML = `
     <h1 class="ui-sr-only">Bare pipe on a bearing: local stress, hand check, shell theory and shell FE</h1>
-    <div class="wrc__bar"><strong>Bare pipe on a bearing (shell indentation)</strong><span class="wrc__spacer"></span><button type="button" data-act="table">Fill R and W from the table for this size</button><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__bar"><strong>Bare pipe on a bearing (shell indentation)</strong><span class="wrc__spacer"></span><button type="button" data-act="printRecord">Print record</button><button type="button" data-act="downloadRecord">Download record</button><button type="button" data-act="table">Fill R and W from the table for this size</button><button type="button" data-act="reset">Start again from the example</button></div>
     <div class="wrc__body">
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Bare pipe inputs">
         <fieldset class="wrc__group"><legend>Pipe</legend>${BARE_PIPE_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
@@ -65,6 +68,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       </form>
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <details class="wrc__limits" open><summary>Sketch (not to scale)</summary><div data-slot="sketch"></div></details>
         <h2 class="wrc__h3">Hand check (CRF workbook)</h2>
         <div data-slot="hand"></div>
         <details class="wrc__limits" open><summary>Limits of the hand check</summary><ol data-role="hand-limits">${BARE_PIPE_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
@@ -104,7 +108,11 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     result = runBarePipeCase(state);
     const { hand: h, shell, sources } = result;
     for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
-    if (!h.ok) {
+    $('[data-slot="sketch"]').innerHTML = barePipeSketchSvg(state);
+    if (result.status === 'INPUT_REQUIRED') {
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict"><strong>Input required:</strong> ${result.missing.map(esc).join(', ')}. Nothing is filled in for you.</div>`;
+      $('[data-slot="hand"]').innerHTML = '';
+    } else if (!h.ok) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict">Not calculated: ${h.reasons.map(esc).join(' ')}</div>`;
       $('[data-slot="hand"]').innerHTML = '';
     } else {
@@ -208,8 +216,25 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'table') { state = withTableValues(state); store.set(state); fill(); render(); }
+    else if (act === 'printRecord' || act === 'downloadRecord') openRecord(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE); store.set(state); fill(); render(); }
   });
+  /** The record: the code loads on first use; a print window opens inside the click so a popup blocker allows it. */
+  function openRecord(print) {
+    const doc = host.ownerDocument;
+    const win = print ? doc.defaultView.open('', '_blank') : null;
+    const name = `${(state.title || 'bare-pipe').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '') || 'bare-pipe'}-bare-pipe-record.html`;
+    import('./barepipe-record.js').then(({ buildBarePipeRecordHtml }) => {
+      const html = buildBarePipeRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' });
+      if (win) { win.document.open(); win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 250); return; }
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const a = doc.createElement('a');
+      a.href = url; a.download = name;
+      doc.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
   fill();
   render();
   return {

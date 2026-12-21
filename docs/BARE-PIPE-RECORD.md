@@ -31,3 +31,17 @@ the project file dropping the section. Each must make its check fail.
 - A published worked example of a bare pipe on a support with a stress result (none opened yet), and the sources of
   0.67·Sh and the bearing width table (owner's open items from PR 96).
 - Pointing 3D_Converters' placeholder at this result (R5.4).
+
+## Results (first run, 2026-12-21, after the criteria above)
+
+- B1: the workbook's f, S and 0.67·Sh within 1e-9. B2: the series gives 1.82593e-5 against 1.8248e-5 (+0.06 %, within
+  the 3 % criterion). B3 to B6 pass; falsifiers F1 to F4 each fail as they should. No tolerance was changed.
+- The suite is thin: one workbook case and one published shell case. No published worked example of a bare pipe on a
+  support with a stress result has been opened yet.
+- Not run here: lint, build, the browser test (no installed packages in this workspace). CI runs them.
+
+## Where things are
+
+- `src/app/barepipe/barepipe-sketch.js`, `barepipe-file.js`, `barepipe-suite-cases.js`, `barepipe-suite.js`,
+  `barepipe-record.js`; `src/app/project/suite-judge.js` (the one pass rule, shared with the trunnion's suite).
+- `scripts/wrc-bare-pipe-suite-check.mjs`: B1 to B6 and the falsifiers.

@@ -10,9 +10,9 @@
 import { buildProject, projectFileName, readProject, samePlate } from './project-file.js';
 import { readStoredPlate, writeStoredPlate } from './plate-store.js';
 
-export const OPEN_CONFIRM_TEXT = 'Opening a project replaces the vessel, the pipe shoe, the pipe trunnion and the plate inputs on this page. Continue?';
+export const OPEN_CONFIRM_TEXT = 'Opening a project replaces the vessel, the pipe shoe, the pipe trunnion, the bare pipe and the plate inputs on this page. Continue?';
 
-export function createProjectActions({ doc, getCalculator, getLafea, getShoe = () => null, getTrunnion = () => null, appVersion = '' }) {
+export function createProjectActions({ doc, getCalculator, getLafea, getShoe = () => null, getTrunnion = () => null, getBarePipe = () => null, appVersion = '' }) {
   const lafeaLoaded = () => Boolean(getLafea()?.isLoaded?.());
 
   async function currentPlate() {
@@ -25,7 +25,7 @@ export function createProjectActions({ doc, getCalculator, getLafea, getShoe = (
 
   /** The project for the current inputs (a plain object, ready for JSON). */
   async function snapshot() {
-    return buildProject({ vessel: getCalculator().getVessel(), plate: await currentPlate(), shoe: getShoe()?.getCase() ?? null, trunnion: getTrunnion()?.getCase() ?? null, appVersion });
+    return buildProject({ vessel: getCalculator().getVessel(), plate: await currentPlate(), shoe: getShoe()?.getCase() ?? null, trunnion: getTrunnion()?.getCase() ?? null, barePipe: getBarePipe()?.getCase() ?? null, appVersion });
   }
 
   /** Apply a parsed file (project, vessel or case). Returns what was read. */
@@ -36,6 +36,7 @@ export function createProjectActions({ doc, getCalculator, getLafea, getShoe = (
     getCalculator().setVessel(read.vessel);
     if (read.shoe) getShoe()?.setCase(read.shoe);
     if (read.trunnion) getTrunnion()?.setCase(read.trunnion);
+    if (read.barePipe) getBarePipe()?.setCase(read.barePipe);
     if (read.hasPlateSection) {
       if (lafeaLoaded()) (await getLafea().whenReady()).setPlateInput(read.plate);
       else writeStoredPlate(read.plate);
@@ -92,7 +93,7 @@ export function createProjectActions({ doc, getCalculator, getLafea, getShoe = (
   <button type="button" data-project-act="save">Save project</button>
   <button type="button" data-project-act="report">Print project report</button>
   <button type="button" data-project-act="csv">Export tables (CSV)</button>
-  <p class="app-project__note">One file for everything: the vessel (WRC), the pipe shoe, the pipe trunnion and the plate (LAFEA), inputs only. Opens vessel and case files too.</p>
+  <p class="app-project__note">One file for everything: the vessel (WRC), the pipe shoe, the pipe trunnion, the bare pipe and the plate (LAFEA), inputs only. Opens vessel and case files too.</p>
   <input type="file" accept=".json,application/json" data-project-file hidden>
 </div>`;
     const fileInput = menu.querySelector('[data-project-file]');
