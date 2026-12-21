@@ -14,7 +14,7 @@ test('standalone LAFEA entry boots without combined, LFEA, demo, or generic benc
   await expect(workbench.locator('.lafea-workbench__stages [data-method="ANALYTICAL"]')).toHaveCount(1);
   // The old ANALYTICAL_CALC tab and the LAFEA.1/LAFEA.2 stage buttons were replaced upstream by the EMP.1 workflow
   // (covered by the emp1-* specs). What this entry must still guarantee: no demo, no generic benchmark, import and run present.
-  await expect(workbench.locator('[data-role="lafea-import"]')).toBeVisible();
+  await expect(workbench.locator('[data-role="lafea-import"]')).toHaveCount(1); // a file input, hidden behind its label
   await expect(workbench.locator('[data-role="lafea-run"]')).toBeVisible();
   await expect(workbench.locator('[data-role="lafea-mock"]')).toHaveCount(0);
   await expect(workbench.locator('[data-role="lafea-benchmark"]')).toHaveCount(0);
