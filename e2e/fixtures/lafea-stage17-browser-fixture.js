@@ -95,6 +95,19 @@ export function evaluateHistoryEnergyConvergence(controller, runIds, meshSizes) 
   });
 }
 
+/** Three-level study on a probe inside the triangle, off every mesh line of the 25 / 12.5 / 6.25 mm ladder. */
+export function convergenceStudyRequest() {
+  return {
+    schema: 'lafea-continuum-convergence-study-request/v1', studyId: 'a17-golden',
+    probe: {
+      schema: 'lafea-continuum-physical-probe/v1', probeId: 'a17-golden/probe', physicalCoordinate: { x: 30.3, y: 20.7 },
+      coordinateFrame: 'GLOBAL_XY', loadCaseId: 'L1', quantityId: 'DISPLACEMENT_Y', representation: 'PHYSICAL_POINT_DIRECT',
+      recoveryMethod: 'ELEMENT_SHAPE_INTERPOLATION', units: 'mm', singularityClassification: 'NOT_APPLICABLE',
+    },
+    levels: [{ levelId: 'COARSE', h: 25 }, { levelId: 'MEDIUM', h: 12.5 }, { levelId: 'FINE', h: 6.25 }],
+  };
+}
+
 export function retainVerificationDiagnostic(controller, evidence) {
   const stage = controller.getState().stages['LAFEA.3'];
   if (evidence.status !== 'BLOCKED') return null;

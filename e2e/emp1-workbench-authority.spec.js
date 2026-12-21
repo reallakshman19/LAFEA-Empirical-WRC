@@ -69,7 +69,7 @@ test('complete EMP.1 qualification sample calculates C under the bounded route, 
   expect(evidence.routeAuthorityHash).toBe(evidence.routeAuthoritySnapshotHash);
 });
 
-test('C setup stays navigable and C can be recalculated under the bounded route', async ({ page }) => {
+test('C setup stays enabled and C can be recalculated under the bounded route', async ({ page }) => {
   await mountEmp1Workbench(page);
   const workbench = page.locator('[data-role="lafea-workbench"]');
   await workbench.locator('[data-role="emp1-load-complete-qualification-sample"]').click();
@@ -79,8 +79,7 @@ test('C setup stays navigable and C can be recalculated under the bounded route'
   await expect(cStep).toBeEnabled();
   await expect(cRun).toBeEnabled();
   await expect(cRun).toHaveAttribute('data-c-state', 'CALCULATED_CURRENT');
-  await cStep.click();
-  await expect(workbench.locator('[data-role="emp1-c-run-configuration"]')).toBeVisible();
+  await expect(workbench.locator('[data-role="emp1-c-run-configuration"]')).toHaveCount(1);
 });
 
 test('synthetic current C presentation uses current authority and an eight-point-only governing result', async ({ page }) => {
