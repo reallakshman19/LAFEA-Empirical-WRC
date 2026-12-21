@@ -19,8 +19,13 @@ const sourceAuthority=deriveIndependentWrc537Table5Authority({
   wrcMarkdown:sourceText,cauxMarkdown:cauxText,reviewedInterpretation,
 });
 const frozenPath=resolve(root,'validation/emp1/wrc537-2013/gamma5-full-table5-oracle-v1.json');
+// The frozen oracle must be present: a missing or unreadable file used to pass silently as a "candidate".
+// Set EMP1_FULL_TABLE5_ALLOW_CANDIDATE=1 only to produce a new candidate on purpose.
 let frozen=null;
-try{frozen=JSON.parse(await readFile(frozenPath,'utf8'));}catch{}
+try{frozen=JSON.parse(await readFile(frozenPath,'utf8'));}catch(error){
+  if(process.env.EMP1_FULL_TABLE5_ALLOW_CANDIDATE!=='1')throw new Error(`full Table5 frozen oracle missing or unreadable: ${frozenPath} (${error.message})`);
+}
+assert.ok(frozen?.semanticHash||process.env.EMP1_FULL_TABLE5_ALLOW_CANDIDATE==='1','full Table5 frozen oracle has no semanticHash');
 
 const sourceSha='698fcdc3e676e3bc6bbf710bc28ea8b666ac9511a81a0067a5d01088ae4c27b2';
 const gamma=5;

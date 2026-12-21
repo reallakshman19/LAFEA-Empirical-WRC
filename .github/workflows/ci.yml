@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -37,7 +37,7 @@ jobs:
         # The B01 route checks need python3, which ubuntu-latest has (they are SKIPPED where it is missing).
       - name: Upload check summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: checks-summary
           path: reports/checks-summary.json
@@ -46,8 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -64,14 +64,14 @@ jobs:
       - name: App browser tests (WRC calculator, sketch and canvas, LAFEA example and plate form, status page)
         run: npx playwright test e2e/wrc-calculator.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js e2e/app-project.spec.js e2e/wrc-units-help.spec.js e2e/lafea-workbench-ui.spec.js e2e/wrc-sketch.spec.js e2e/wrc-undo.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-3d.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-vessel-report.spec.js e2e/wrc-vessel-methods.spec.js e2e/wrc-vessel-stressmap.spec.js e2e/wrc-vessel-probe.spec.js e2e/wrc-vessel-fe.spec.js e2e/wrc-vessel-fe-map.spec.js e2e/wrc-vessel-fe-report.spec.js e2e/wrc-sphere.spec.js e2e/wrc-lame-pressure.spec.js e2e/wrc-appendix-b-scf.spec.js e2e/wrc-nozzle-wall.spec.js e2e/wrc-load-types.spec.js e2e/wrc-curve-end.spec.js e2e/lafea-modeller*.spec.js e2e/wrc-loads-paste.spec.js e2e/wrc-allowable-loads.spec.js e2e/shoe-calculator.spec.js e2e/shoe-plan-edit.spec.js e2e/shoe-loads.spec.js e2e/shoe-supports.spec.js e2e/shoe-standard.spec.js e2e/shoe-lazy.spec.js e2e/shoe-3d.spec.js e2e/shoe-open-in-modeller.spec.js e2e/shoe-fe.spec.js e2e/shoe-sizes.spec.js e2e/shoe-report.spec.js e2e/trunnion-calculator.spec.js e2e/bare-pipe.spec.js e2e/branch-calculator.spec.js e2e/skirt-calculator.spec.js e2e/ext-pressure.spec.js
       - name: Checkout exact external producer for actual browser download
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: reallakshman19/GLB-PCF-2.5-Editor
           ref: 309cd344b2b408218bb58d010f6aa23e0cb8d3cb
           path: .producer-upstream
           persist-credentials: false
       - name: Checkout producer catalogue authority
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: reallakshman19/PipeComponentData
           ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
@@ -85,14 +85,14 @@ jobs:
           LAFEA_PRODUCER_DIR="$PWD/.producer-upstream" LAFEA_PRODUCER_THREE="$RUNNER_TEMP/producer-render/node_modules/three" npx playwright test e2e/cross-app-lafea.spec.js
       - name: Preserve real producer JSON downloads
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: producer-json-downloads
           path: ${{ runner.temp }}/cm-lafea-downloads/
           if-no-files-found: warn
       - name: Upload Playwright report
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-results
           path: test-results/
@@ -104,8 +104,8 @@ jobs:
     timeout-minutes: 40
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -137,8 +137,8 @@ jobs:
     timeout-minutes: 45
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
