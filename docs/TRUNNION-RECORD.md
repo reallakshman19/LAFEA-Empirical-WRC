@@ -1,0 +1,45 @@
+# Pipe trunnion: validation record, project file, weld check and sketch (roadmap R5.1)
+
+Roadmap phase R5 moves the three local stress calcs that 3D_Converters lists as placeholders
+(`SUPPORT.TRUNNION.LOCAL_STRESS`, `PIPE.SHELL_INDENTATION`, `SUPPORT.WELDED_SHOE.CHECK`) to this app, which already
+has their engines. R5.1 is the trunnion. It adds what 3D_Converters' validation record standard asks for, around the
+hand checks of `docs/PIPE-TRUNNION.md`:
+
+- a per-case **record** to print or save as PDF: the inputs with a sketch, each calculation step with its source,
+  and each benchmark result against its source;
+- the trunnion in the **project file**, so a case can be saved and opened again;
+- a **validation suite**: benchmark cases as data, each expected value copied from an independent source;
+- a **sketch** of the trunnion on the pipe with the case's dimensions;
+- the **weld at the pipe**, a ring of fillet weld, because the owner's TRN-001 hand calcs (VR-01 to VR-03) check it.
+
+Owner decisions (2026-12-21, "Go with your picks"): build here, not in 3D_Converters; WRC 537 between γ 5, 15 and 50
+blended linearly as the WRC calculator already does, with the shell FE beside it. The Kellogg form for the pipe wall
+is still the owner's to choose; until then the check keeps the form it has (Kellogg 3810 pp. 1 to 7).
+
+## Criteria, set before any run (2026-12-21)
+
+Expected values come only from the sources named, at their printed precision. A tolerance covers the printed
+rounding (half a unit in the last printed digit, relative where stated) and is not widened after a run. Misses are
+reported as misses.
+
+| Id | What | Source of the expected value | Pass when |
+|---|---|---|---|
+| T1 | Weld ring section: throat a, area A, I, Z, J for VR-01, VR-02, VR-03 | TRN-001 VR-01 to VR-03 hand calcs, sections 4.1 to 4.6 (printed to 6 to 9 decimals) | within half a unit of the last printed digit |
+| T2 | Weld ring screening load R_screen, bending, shear and combined, CS and SS, for the three | the same, sections 5 and 6 (9 decimals, kN) | within 5e-9 kN |
+| T3 | Weld ring stresses at R_screen: σb, τ, σeq for the three, CS and SS | the same, section 7 (6 decimals, MPa) | within 5e-7 MPa |
+| T4 | Trunnion member: A, I, Z and the bending stress, 114.3 × 6.02 tube, 10 kN at 300 mm | elbow trunnion benchmark R01, "Independent arithmetic reference" (6 decimals) | within half a unit of the last printed digit |
+| T5 | Trunnion member stress of the CRF Rev A workbook example | the workbook's cached result, 21.028 MPa (3 decimals) | within 5e-4 MPa |
+| T6 | Kellogg line loads at the trunnion and at the pad's edge, Rev A example | the workbook's cached results, as already used in `wrc-pipe-trunnion-kellogg-check` | within 1e-9 relative |
+| T7 | Project file: a trunnion case saved and opened is the same case; a project without a trunnion section leaves the tab alone; a broken section is refused in plain words | by construction | every field equal; refusal message names the trunnion |
+| T8 | A blank required input stops the check with "Input required" and names the input; nothing is filled in silently | by construction | for every required input of the pipe check and the weld check |
+| T9 | Sketch: the pipe, the trunnion, the pad (only when on), the arm and the load arrows, each dimension labelled with the case's value | by construction | labels equal the inputs; no pad drawn without one |
+| T10 | Record: every input, the sketch, each step with its source, every suite case with expected, result, difference and verdict; the same case gives the same record | by construction | all present; two builds byte-identical with a fixed date |
+
+Each check has falsifiers: a wrong throat (s instead of s/√2), the ring's I with r² instead of r³, the record built
+without the sketch, the project file dropping the trunnion. Each must make its check fail.
+
+## Not in R5.1
+
+- Calc_22020 (the second CRF trunnion workbook) as a benchmark case: it waits on the owner's choice of Kellogg form.
+- The pipe's local stress at the elbow trunnion (benchmark R01 has no stress result; WRC 537 does not apply to an elbow).
+- Pointing 3D_Converters' placeholder at this result (R5.4).
