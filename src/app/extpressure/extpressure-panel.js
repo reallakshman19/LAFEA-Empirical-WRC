@@ -8,8 +8,8 @@
  *  - The ASME VIII-1 UG-28 code check by the chart method (ug28-case.js, docs/UG28-EXTERNAL-PRESSURE.md): factor A
  *    from Table G, factor B from a material table in hand (HA-5) or typed, the allowable pressure Pa against P.
  *    Empirical: it never reads the FE, and the FE never reads it.
- *  - Two more code checks with their own inputs (jacket-stays-case.js, docs/EXTERNAL-PRESSURE-MORE.md): a half-pipe
- *    jacket (Appendix EE) and a stayed flat plate (UG-47). Empirical, apart from the pipe above and the FE.
+ *  - A stayed flat plate code check with its own inputs (stayed-plate-case.js, UG-47; docs/EXTERNAL-PRESSURE-MORE.md).
+ *    Empirical, apart from the pipe above and the FE.
  *  - The shell FE (extpressure-fe.js), run on request in a Web Worker, a coarse mesh then a finer one: a linear
  *    buckling analysis giving the elastic buckling pressure, the lobes round the pipe and the half-waves along it,
  *    beside the theory. The FE changes no theory number.
@@ -20,7 +20,7 @@ import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
 import { UG28_CHARTS, UG28_DEFAULTS, UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
-import { JACKET_DEFAULTS, JACKET_FIELDS, JACKET_STAYS_LIMITS, STAYS_DEFAULTS, STAYS_FIELDS, runJacketStays } from './jacket-stays-case.js';
+import { STAYS_DEFAULTS, STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -102,13 +102,11 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         <h2 class="wrc__h3">ASME VIII-1 UG-28 code check (chart method; not the theory, not the FE)</h2>
         <div data-slot="ug28"></div>
         <details class="wrc__limits"><summary>Limits and sources of the UG-28 check</summary><ol data-role="ug28-limits">${UG28_LIMIT_NOTES.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-        <h2 class="wrc__h3">Half-pipe jacket and stayed plate code checks (their own inputs; not the pipe above, not the FE)</h2>
-        <details class="wrc__group" data-role="jacket-stays"><summary>ASME VIII-1 Appendix EE half-pipe jacket and UG-47 stayed plate</summary>
-          <div class="wrc__inputs" role="group" aria-label="Half-pipe jacket inputs"><fieldset class="wrc__group"><legend>Half-pipe jacket (Appendix EE)</legend>${JACKET_FIELDS.map(fieldHtml).join('')}</fieldset></div>
-          <div data-slot="jacket"></div>
+        <h2 class="wrc__h3">Stayed plate code check (its own inputs; not the pipe above, not the FE)</h2>
+        <details class="wrc__group" data-role="stayed-plate"><summary>ASME VIII-1 UG-47 stayed flat plate</summary>
           <div class="wrc__inputs" role="group" aria-label="Stayed plate inputs"><fieldset class="wrc__group"><legend>Stayed flat plate (UG-47, UG-50)</legend>${STAYS_FIELDS.map(fieldHtml).join('')}</fieldset></div>
           <div data-slot="stays"></div>
-          <details class="wrc__limits"><summary>Limits and sources of these two checks</summary><ol data-role="jacket-stays-limits">${JACKET_STAYS_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
+          <details class="wrc__limits"><summary>Limits and sources of this check</summary><ol data-role="stays-limits">${STAYS_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
         </details>
         <h2 class="wrc__h3">Linear buckling by shell FE</h2>
         <p class="wrc__help">The pipe between the rings as thin shells, each ring holding it round, under a uniform external pressure that stays normal to the wall. First the stress before buckling, then the pressure at which the stiffness is lost (a linear buckling analysis). One lobe is modelled and repeated round the pipe; the number of lobes is searched for the lowest pressure. The theory above is not changed by it.</p>
@@ -143,7 +141,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     for (const el of host.querySelectorAll('[data-source]')) {
       const path = el.dataset.source;
       let src = result.sources[path];
-      const own = { ug28: UG28_DEFAULTS, jacket: JACKET_DEFAULTS, stays: STAYS_DEFAULTS }[path.split('.')[0]];
+      const own = { ug28: UG28_DEFAULTS, stays: STAYS_DEFAULTS }[path.split('.')[0]];
       if (src === undefined && own) {
         const v = get(state, path);
         src = v === '' || v == null ? 'blank' : String(v) === String(own[path.split('.')[1]]) ? 'example' : 'typed';
@@ -151,7 +149,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
       el.textContent = `Source: ${SOURCE_WORDS[src] ?? '—'}`;
     }
     renderUg28();
-    renderJacketStays();
+    renderStayedPlate();
     if (!result.ok) {
       $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-summary">Not calculated: ${result.problems.map(esc).join(' ')}</div>`;
       $('[data-slot="theory"]').innerHTML = '';
@@ -208,25 +206,8 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     return ok === null ? '' : `<p class="shoe__verdict${ok ? '' : ' shoe__verdict--bad'}" data-role="${role}">${text}</p>`;
   }
 
-  function renderJacketStays() {
-    const r = runJacketStays(state);
-    const j = r.jacket;
-    $('[data-slot="jacket"]').innerHTML = !j.ok
-      ? `<p class="wrc__help" data-role="jacket-problems">Not checked: ${j.problems.map(esc).join(' ')}</p>`
-      : `<table class="wrc__table" data-role="jacket-table"><tbody>
-        ${ug28Row('Shell inside radius R', `${f2(j.R)} mm`)}
-        ${ug28Row('Longitudinal tensile stress in the shell S′', `${f2(j.Sprime)} MPa`)}
-        ${ug28Row('F = 1.5·S − S′, not above 1.5·S', `${f2(j.F)} MPa`)}
-        ${ug28Row('Allowable jacket pressure P′ = F / K', j.needsK ? 'needs K' : `<strong>${f4(j.Pallow)} MPa</strong>`)}
-        ${ug28Row('Half-pipe wall needed, P₁·r / (0.85·S − 0.6·P₁)', `${f3(j.pipeT)} mm`)}
-        ${j.shellOk === null ? '' : ug28Row('Shell wall the vessel pressure needs, P·R / (S·E − 0.6·P)', `${f3(j.shellT)} mm`)}
-        ${ug28Row('Fillet weld leg, the example sheet\'s rule (1.414 × the thinner wall)', `${f3(j.wsMin)} mm`)}
-        </tbody></table>
-        ${j.needsK ? '<p class="wrc__help" data-role="jacket-needs-k"><strong>Factor K is needed:</strong> read it off Figure EE-1, EE-2 or EE-3 for your pipe size, shell diameter and shell wall, and type it in.</p>' : verdict('jacket-verdict', j.jacketOk, `Jacket pressure P₁ ${f4(j.P1)} MPa ${j.jacketOk ? 'is within' : 'is above'} P′ ${f4(j.Pallow)} MPa: ${j.jacketOk ? 'acceptable' : 'not acceptable'} by Appendix EE.`)}
-        ${verdict('jacket-pipe-verdict', j.pipeOk, `Half-pipe wall ${j.pipeOk ? 'is at least' : 'is below'} the ${f3(j.pipeT)} mm needed.`)}
-        ${verdict('jacket-shell-verdict', j.shellOk, `Shell wall ${j.shellOk ? 'is at least' : 'is below'} the ${f3(j.shellT)} mm the vessel pressure needs.`)}
-        ${verdict('jacket-weld-verdict', j.weldOk, `Fillet weld leg ${j.weldOk ? 'is at least' : 'is below'} ${f3(j.wsMin)} mm by the example sheet's rule.`)}`;
-    const s = r.stays;
+  function renderStayedPlate() {
+    const s = runStayedPlate(state);
     $('[data-slot="stays"]').innerHTML = !s.ok
       ? `<p class="wrc__help" data-role="stays-problems">Not checked: ${s.problems.map(esc).join(' ')}</p>`
       : `<table class="wrc__table" data-role="stays-table"><tbody>

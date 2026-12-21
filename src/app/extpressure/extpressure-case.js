@@ -7,7 +7,7 @@
  */
 import { bressePressure, donnellPressure } from './extpressure-theory.js';
 import { UG28_DEFAULTS } from './ug28-case.js';
-import { JACKET_DEFAULTS, STAYS_DEFAULTS } from './jacket-stays-case.js';
+import { STAYS_DEFAULTS } from './stayed-plate-case.js';
 import { EXT_PRESSURE_FE_E, EXT_PRESSURE_FE_NU, extPressureFeProblems, extPressureFeSpec } from './extpressure-fe.js';
 
 export const EXT_PRESSURE_CASE_VERSION = 1;
@@ -19,7 +19,6 @@ export const DEFAULT_EXT_PRESSURE_CASE = Object.freeze({
   rings: Object.freeze({ spacing: 3000, endLoad: true }),
   material: Object.freeze({ E: EXT_PRESSURE_FE_E, nu: EXT_PRESSURE_FE_NU }),
   ug28: UG28_DEFAULTS,
-  jacket: JACKET_DEFAULTS,
   stays: STAYS_DEFAULTS,
 });
 
@@ -54,7 +53,6 @@ export function normalizeExtPressureCase(raw = {}) {
     rings: { ...d.rings, ...(r.rings ?? {}) },
     material: { ...d.material, ...(r.material ?? {}) },
     ug28: { ...d.ug28, ...(r.ug28 ?? {}) },
-    jacket: { ...d.jacket, ...(r.jacket ?? {}) },
     stays: { ...d.stays, ...(r.stays ?? {}) },
   };
 }

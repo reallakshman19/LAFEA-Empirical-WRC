@@ -1,4 +1,4 @@
-# External pressure, more data and more checks: CS-2, Table G to Do/t 1000, half-pipe jackets, stayed plates
+# External pressure, more data and more checks: CS-2, Table G to Do/t 1000, stayed plates
 
 Started 2026-12-20 on the owner's instruction ("implement these", with the CS-2 and Table G data below). Builds on
 `UG28-EXTERNAL-PRESSURE.md` (PR 105). Everything here is an empirical (code) calculation. None of it reads the FE
@@ -13,7 +13,6 @@ buckling result of `EXTERNAL-PRESSURE.md`, and the FE reads none of it.
 | Table G, Do/t 150, 200, 250, 300, 400, 500, 600, 800 and 1000 | Scribd uploads of II-D (metric) excerpts (S6: 2015; S7: 2019; the owner notes the two agree on every row they share) | II-D Metric 2015 and 2019, per row | the owner's CSV, each row keeping its edition |
 | Gaps in those rows | the owner's gaps list | | Do/t 200 between L/Do 2 and 12; 250 above 14; 400 between 0.08 and 0.4; 500 between 1 and 12; 800 between 0.10 and 0.6 |
 | HA-1 (304 stainless) | not supplied | | not shipped: the PDF's 304 shells and heads can't be benchmarked (a gap, not invented) |
-| Appendix EE factor K (Figures EE-1 to EE-3) | not supplied | | typed in by the user, labelled as read from the chart |
 
 **Copyright, and whose call it was.** ASME marks Section II Part D as copyrighted. The owner has judged the numeric
 table data to be public domain and supplied it (2026-12-20), as for PR 105. The numbers are in the repo on that
@@ -40,15 +39,9 @@ B = A·E/2 with that curve's own E from the table (the code's rule Pa = 2AE / 3(
 is used: II-D labels its top curve "up to 150 °C" (300 °F). That label is the agent's reading of the chart, not in the
 supplied data; confirm it. Above 480 °C: refused.
 
-**Half-pipe jacket, ASME VIII-1 Appendix EE (the PDF's 2007 edition).**
-- Allowable jacket pressure P′ = F / K, with F = 1.5·S − S′ but not more than 1.5·S. S is the shell's allowable stress;
-  S′ the longitudinal tensile stress in the shell from the vessel's internal pressure, P·R / (2t) with R the shell's
-  inside radius (as the PDF), plus any other axial tensile stress the user types; S′ below 0 is taken as 0.
-- K: typed in, read from Figure EE-1, EE-2 or EE-3 (NPS 2, 3, 4) for the vessel diameter and shell thickness.
-- Half-pipe wall: t = P₁·r / (0.85·Sₚ − 0.6·P₁), r the half-pipe's inside radius.
-- Shell wall for the vessel's internal pressure: P·R / (S·E − 0.6·P), shown for information.
-- Fillet weld: the PDF's rule, leg at least 1.414 times the thinner of shell and half-pipe (a throat of that
-  thickness). Labelled as the benchmark sheet's rule; check it against Figure EE-4 for the job.
+**Half-pipe jacket, Appendix EE: dropped.** It was built and passed J1 to J3 below, then taken out on the owner's
+word ("ignore this calc", 2026-12-20, in reply to the request for the EE factor K charts). The criteria and results
+stay here as the record.
 
 **Stayed flat plates, UG-47(a) and UG-50.**
 - Required plate t = p·√(P / (S·C)), or the largest pitch p = t·√(S·C / P). p is the maximum pitch as UG-47
@@ -103,9 +96,9 @@ the worked line. None of these are used here.
 | C1 | CS-2 rises then is flat, falls with temperature, E falls | pass |
 | C2 | 4 customary points: A equal, B within 0.22 % | pass |
 | C3 | listed points exact; below 150 °C the top curve; above 480 °C refused | pass |
-| J1 | F 27,525 psi; P′ 262.1 psi; half-pipe t 0.0032 in; R 23.812 in | pass |
-| J2 | S′ 2,850; F 24,675; P′ 235.0 psi; shell t 0.0836 in; half-pipe t within rounding | pass |
-| J3 | weld leg 0.2658 in (0.266) | pass |
+| J1 | F 27,525 psi; P′ 262.1 psi; half-pipe t 0.0032 in; R 23.812 in | pass (check since dropped) |
+| J2 | S′ 2,850; F 24,675; P′ 235.0 psi; shell t 0.0836 in; half-pipe t within rounding | pass (check since dropped) |
+| J3 | weld leg 0.2658 in (0.266) | pass (check since dropped) |
 | S1 | largest pitch 6.016 in; load 1,080 lb; stress 5,500 psi | pass |
 | S2 | t from p and back | pass |
 
@@ -119,9 +112,10 @@ What these results change:
   rounds B to 1.72 MPa, 250 psi, at every temperature). Left of the line the code's own rule with the table's E is
   used, so B can step by that much where A crosses a curve's first point. Reported, not corrected.
 
-Falsifiers: `scripts/wrc-ug28-tables-more-falsifiers.mjs` 15 of 15 killed; `scripts/wrc-jacket-stays-falsifiers.mjs`
-15 of 15 killed. One of the latter (P′ written as F·K/11,025, which equals F/K only at K = 105) survived the first
-run; the check gained an assertion that twice K gives half P′. That is a stronger check, not a moved tolerance.
+Falsifiers: `scripts/wrc-ug28-tables-more-falsifiers.mjs` 15 of 15 killed; `scripts/wrc-stayed-plate-falsifiers.mjs`
+6 of 6 killed. While the jacket check was in, one of its falsifiers (P′ written as F·K/11,025, which equals F/K only
+at K = 105) survived the first run, and the check gained a "twice K, half P′" assertion; that check has since gone
+with the jacket.
 
 PR 105's own check (`scripts/wrc-ug28-check.mjs`) changed where the new data changes what it asserted: Do/t 200 is no
 longer refused (it is in the table now), CS-2 is no longer "not in hand", and the tab's thin-wall example now falls in
