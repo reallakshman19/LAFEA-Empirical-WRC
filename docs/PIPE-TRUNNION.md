@@ -131,6 +131,9 @@ governing hot spots under 10 % (10,604 / 17,600 / 36,122 unknowns; about 4, 8 an
 
 - A published worked example of Kellogg's trunnion pages (3810 pp. 12–13): the owner's private copy has them; the
   app uses pages 1 to 7 only, as the shoe does.
-- Several load cases and a load table (the shoe has them); a sketch; the project file and report.
+- Several load cases and a load table (the shoe has them).
+- Done in roadmap R5.1 (docs/TRUNNION-RECORD.md): the sketch, the trunnion in the project file, the weld at the pipe
+  (TRN-001 VR-01 to VR-03), "Input required" for a blank input, and the validation record with its benchmark cases
+  (`scripts/wrc-pipe-trunnion-suite-check.mjs`).
 - E5's miss against EPRI: it follows d/D (above). EPRI's own table rows for d/D near 0.34, or another published
   flexibility source for small trunnions, would settle which side is off.

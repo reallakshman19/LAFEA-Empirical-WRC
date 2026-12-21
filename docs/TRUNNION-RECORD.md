@@ -43,3 +43,20 @@ without the sketch, the project file dropping the trunnion. Each must make its c
 - Calc_22020 (the second CRF trunnion workbook) as a benchmark case: it waits on the owner's choice of Kellogg form.
 - The pipe's local stress at the elbow trunnion (benchmark R01 has no stress result; WRC 537 does not apply to an elbow).
 - Pointing 3D_Converters' placeholder at this result (R5.4).
+
+## Results (first run, 2026-12-21, after the criteria above)
+
+- T1 to T6: all 6 cases and all 63 values pass on the first run (VR-01 to VR-03 weld rings, CS and SS; elbow R01
+  member; Rev A member stress and line loads). No tolerance was changed.
+- T7 to T10 pass. Falsifiers F1 to F5 each fail as they should.
+- Not run here: lint, build, the browser test (no installed packages in this workspace). CI runs them.
+
+## Where things are
+
+- `src/app/trunnion/trunnion-weld.js`: the weld ring.
+- `src/app/trunnion/trunnion-sketch.js`: the sketch.
+- `src/app/trunnion/trunnion-suite-cases.js`, `trunnion-suite.js`: the benchmark cases and their runner, in the
+  layout of 3D_Converters' validation suites (id, label, source, inputs, checks with expected, tolerance and unit).
+- `src/app/trunnion/trunnion-record.js`: the record (Print record, Download record on the tab).
+- `src/app/trunnion/trunnion-file.js`: the project file's trunnion section.
+- `scripts/wrc-pipe-trunnion-suite-check.mjs`: T1 to T10 and the falsifiers.
