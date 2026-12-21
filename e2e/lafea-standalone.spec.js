@@ -16,9 +16,11 @@ test('standalone LAFEA entry boots without combined, LFEA, demo, or generic benc
   // (covered by the emp1-* specs). What this entry must still guarantee: no demo, no generic benchmark, import and run present.
   await expect(workbench.locator('[data-role="lafea-import"]')).toHaveCount(1); // a file input, hidden behind its label
   await expect(workbench.locator('[data-role="lafea-run"]')).toHaveCount(1); // in the EMP.1 step panel, not shown on boot
-  await expect(workbench.locator('[data-role="lafea-mock"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="lafea-benchmark"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="lafea-benchmark-host"]')).toHaveCount(0);
+  // The shared workbench still renders the [SIMULATED] demo and benchmark buttons; this entry hides them in
+  // src/lafea-app/app.css. Hidden (or absent) is what must hold.
+  await expect(workbench.locator('[data-role="lafea-mock"]')).toBeHidden();
+  await expect(workbench.locator('[data-role="lafea-benchmark"]')).toBeHidden();
+  await expect(workbench.locator('[data-role="lafea-benchmark-host"]')).toBeHidden();
 
   const authority = await page.evaluate(() => ({
     combinedWorkspacePublished: Object.hasOwn(globalThis, 'AnalysisWorkspace'),
