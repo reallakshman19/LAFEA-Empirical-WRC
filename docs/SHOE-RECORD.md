@@ -62,3 +62,21 @@ app's own value. Each must make its check fail.
 
 - A published worked example of a pipe shoe with a stress result (none found).
 - Pointing 3D_Converters' placeholder at this result (R5.4).
+
+## Results (first run, 2026-12-21, after the criteria above)
+
+- S1 to S6: 6 cases, 34 values, all within their tolerances on the first run. No tolerance was changed.
+- S7: the CRF workbook's 9 cached stresses and its allowable follow exactly from the shared line loads with its own
+  conventions X1 to X5; the app and the workbook agree on SL at the pad's edge (106.84 MPa) and differ around the pipe.
+- On Kellogg 3810, the CRF example does not pass at the shoe: SC 221.28 MPa against 1.5 × Sh = 206.85 MPa (ratio
+  1.07), where the workbook reports 102.52 MPa. The difference is X1 to X3: the pressure stress P·R/T (164.6 MPa) on
+  the pipe's own wall, which the workbook leaves out at the shoe, and fL in the resultant.
+- S8 to S10 pass; falsifiers F1 to F6 each fail as they should.
+- Not run here: lint, build, the browser test (no installed packages in this workspace). CI runs them.
+
+## Where things are
+
+- `src/app/shoe/shoe-required.js` (Input required), `shoe-sketch.js`, `shoe-suite-cases.js`, `shoe-suite.js`,
+  `shoe-record.js`; "Print record" and "Download record" on the Pipe shoe tab (`shoe-panel.js`).
+- `src/app/project/suite-judge.js`: the one pass rule, shared with the other suites.
+- `scripts/shoe-record-suite-check.mjs`: S1 to S10 and the falsifiers; `e2e/shoe-record.spec.js`.
