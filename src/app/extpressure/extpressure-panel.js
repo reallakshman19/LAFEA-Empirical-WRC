@@ -1,0 +1,218 @@
+/**
+ * The Pipe external pressure tab (Empirical view): a plain pipe between rings that hold it round, under external
+ * pressure. docs/EXTERNAL-PRESSURE.md.
+ *
+ *  - Inputs, each with where its value came from (the example, or typed).
+ *  - Classical theory (extpressure-theory.js), shown at once: Bresse's long tube and Donnell's equation with its
+ *    number of lobes. Theory, not a code check: ASME VIII-1 UG-28 needs the ASME II-D charts, not held here.
+ *  - The shell FE (extpressure-fe.js), run on request in a Web Worker, a coarse mesh then a finer one: a linear
+ *    buckling analysis giving the elastic buckling pressure, the lobes round the pipe and the half-waves along it,
+ *    beside the theory. The FE changes no theory number.
+ * The case is kept in this browser. Lengths mm, pressure and stresses MPa.
+ */
+import '../shoe/shoe.css';
+import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
+import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
+import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
+
+export const THEORY_LIMITS = Object.freeze([
+  'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
+  'Bresse: a long tube, buckling into two lobes, the rings too far apart to help. It is the lower limit as the rings move apart.',
+  'Donnell\'s equation: the ends simply supported (held round, free to turn), one half-wave along the pipe, a membrane stress before buckling. It reads about 1/n² high, so it is good for many lobes and a third high for two (Batdorf, NACA TN 1341, 1947).',
+  'With "closed ends" the end thrust p·π·Rm² is carried along the pipe (hydrostatic pressure); without it, pressure on the wall only (lateral).',
+]);
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
+const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
+const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} %` : '—');
+const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+function set(obj, path, value) {
+  const keys = path.split('.');
+  let o = obj;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys.at(-1)] = value;
+}
+const store = {
+  get() { try { const v = globalThis.localStorage?.getItem(EXT_PRESSURE_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(value) { try { globalThis.localStorage?.setItem(EXT_PRESSURE_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
+};
+
+function fieldHtml([path, label, unit, help]) {
+  const id = `extpressure-${path.replace(/\./gu, '-')}`;
+  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-ep="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
+    <p class="wrc__fieldhelp extpressure__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
+}
+
+/** The buckled ring, drawn from the FE's one lobe repeated round the pipe (movement exaggerated). SVG. */
+export function modeSvg(result) {
+  const n = result.modelLobes;
+  const ring = result.mode.ring;
+  const k = ring.length;
+  const top = Math.max(...ring.map(Math.abs)) || 1;
+  const size = 220; const c = size / 2; const r0 = 80; const amp = 18;
+  const pts = [];
+  for (let lobe = 0; lobe < n; lobe += 1) {
+    for (let i = 0; i < k; i += 1) {
+      const th = (2 * Math.PI * (lobe * k + i)) / (n * k);
+      const r = r0 + (amp * ring[i]) / top;
+      pts.push(`${(c + r * Math.sin(th)).toFixed(1)},${(c - r * Math.cos(th)).toFixed(1)}`);
+    }
+  }
+  return `<svg data-role="extpressure-mode" viewBox="0 0 ${size} ${size}" width="100%" style="max-width:${size}px" role="img" aria-label="Buckled shape round the pipe, ${result.lobes} lobes">
+    <circle cx="${c}" cy="${c}" r="${r0}" fill="none" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="3 3"/>
+    <polygon points="${pts.join(' ')}" fill="none" stroke="#2563eb" stroke-width="2"/>
+    </svg>
+    <p class="wrc__help">The buckled shape round the pipe where it moves most (movement exaggerated; dashed: the round pipe).</p>`;
+}
+
+/** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
+export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
+  const startWorker = makeWorker ?? (() => new Worker(new URL('./extpressure-worker.js', import.meta.url), { type: 'module' }));
+  host.classList.add('wrc', 'extpressure');
+  host.innerHTML = `
+    <h1 class="ui-sr-only">Pipe under external pressure: classical buckling theory and linear buckling by shell FE</h1>
+    <div class="wrc__bar"><strong>Pipe under external pressure (buckling)</strong><label class="wrc__title">Title <input data-ep="title" type="text" maxlength="120"></label><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__body">
+      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="External pressure inputs">
+        <fieldset class="wrc__group"><legend>Pipe</legend>${EXT_PRESSURE_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Rings and ends</legend>${EXT_PRESSURE_FIELDS.rings.map(fieldHtml).join('')}
+          <label class="wrc__helptoggle"><input type="checkbox" data-ep="rings.endLoad"> Closed ends: the end thrust is carried along the pipe (hydrostatic)</label>
+        </fieldset>
+        <fieldset class="wrc__group"><legend>Material</legend>${EXT_PRESSURE_FIELDS.material.map(fieldHtml).join('')}</fieldset>
+      </form>
+      <div class="wrc__results" aria-live="polite">
+        <div data-slot="summary"></div>
+        <h2 class="wrc__h3">Classical theory (not FE)</h2>
+        <div data-slot="theory"></div>
+        <details class="wrc__limits" open><summary>Limits of the theory</summary><ol data-role="theory-limits">${THEORY_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Linear buckling by shell FE</h2>
+        <p class="wrc__help">The pipe between the rings as thin shells, each ring holding it round, under a uniform external pressure that stays normal to the wall. First the stress before buckling, then the pressure at which the stiffness is lost (a linear buckling analysis). One lobe is modelled and repeated round the pipe; the number of lobes is searched for the lowest pressure. The theory above is not changed by it.</p>
+        <div class="shoe__actions">
+          <button type="button" data-act="feRun">Run the shell FE</button>
+          <button type="button" data-act="feStop" hidden>Stop</button>
+          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with the change</label>
+        </div>
+        <div data-role="extpressure-fe-status" aria-live="polite"></div>
+        <div data-role="extpressure-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
+        <div data-slot="fe-results"></div>
+        <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${EXT_PRESSURE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+      </div>
+    </div>`;
+  const $ = (sel) => host.querySelector(sel);
+  let state = normalizeExtPressureCase(store.get() ?? DEFAULT_EXT_PRESSURE_CASE);
+  let result = null;
+  let run = null;
+  let tick = null;
+
+  function fill() {
+    for (const input of host.querySelectorAll('[data-ep]')) {
+      const v = get(state, input.dataset.ep);
+      if (input.type === 'checkbox') input.checked = !!v;
+      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
+    }
+  }
+
+  function render() {
+    result = runExtPressureCase(state);
+    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[result.sources[el.dataset.source]] ?? '—'}`;
+    if (!result.ok) {
+      $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-summary">Not calculated: ${result.problems.map(esc).join(' ')}</div>`;
+      $('[data-slot="theory"]').innerHTML = '';
+    } else {
+      const { spec, bresse, donnell } = result;
+      $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict" data-role="extpressure-summary">Classical theory puts the elastic buckling pressure at <strong>${f3(donnell.p)} MPa</strong> (Donnell, ${donnell.n} lobes); a long tube buckles at ${f3(bresse)} MPa (Bresse). ${donnell.n < 4 ? ' Donnell\'s equation is rough for so few lobes (see its limits).' : ''} Run the shell FE for its own value. This is the pressure a perfect pipe buckles at, not an allowable: no code check is made.</div>`;
+      $('[data-slot="theory"]').innerHTML = `
+        <table class="wrc__table" data-role="theory-table"><thead><tr><th>Method</th><th>Buckling pressure</th><th>Lobes n</th></tr></thead><tbody>
+        <tr><td>Donnell's equation, simply supported, one half-wave along</td><td>${f3(donnell.p)} MPa</td><td>${donnell.n}</td></tr>
+        <tr><td>Bresse, long tube: 3D/Rm³</td><td>${f3(bresse)} MPa</td><td>2</td></tr>
+        </tbody></table>
+        <p class="wrc__help">Wall used t = ${f3(spec.t)} mm (nominal less mill tolerance and corrosion); mean radius Rm = ${f2(spec.Rm)} mm; L/Rm ${f2(spec.L / spec.Rm)}, Rm/t ${f2(spec.Rm / spec.t)}. D = E·t³/12(1 − ν²).${spec.endLoad ? ' With the end thrust (hydrostatic).' : ' Pressure on the wall only (lateral).'}</p>`;
+    }
+    $('[data-role="extpressure-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
+    renderFe();
+  }
+
+  const feInput = () => ({ input: feExtPressureInput(state), E: Number(state.material.E), nu: Number(state.material.nu) });
+  const runKey = () => JSON.stringify(feInput());
+  const setStatus = (text) => { $('[data-role="extpressure-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
+
+  function renderFe() {
+    const running = run?.status === 'running';
+    $('[data-act="feRun"]').disabled = running;
+    $('[data-act="feStop"]').hidden = !running;
+    const out = $('[data-slot="fe-results"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const secs = Math.round((Date.now() - run.started) / 1000);
+    if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
+    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else setStatus(`Done in ${secs} s.`);
+    if (!run.results.length) { out.innerHTML = ''; return; }
+    const theory = runExtPressureCase(run.state);
+    const last = run.results.at(-1);
+    const prev = run.results.length > 1 ? run.results.at(-2) : null;
+    const ch = last.checks;
+    out.innerHTML = `<table class="wrc__table" data-role="extpressure-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ Donnell</th><th>÷ Bresse</th>${prev ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
+      <tr><td>Elastic buckling pressure</td><td>${f3(last.pressure)} MPa</td><td>${theory.ok ? f3(last.pressure / theory.donnell.p) : '—'}</td><td>${theory.ok ? f3(last.pressure / theory.bresse) : '—'}</td>${prev ? `<td>${pct(last.pressure / prev.pressure - 1)}</td>` : ''}</tr>
+      <tr><td>Lobes round the pipe n</td><td>${last.lobes}</td><td>${theory.ok ? theory.donnell.n : '—'}</td><td>2</td>${prev ? `<td>${prev.lobes}</td>` : ''}</tr>
+      <tr><td>Half-waves along the pipe</td><td>${last.halfWaves}</td><td>1</td><td>—</td>${prev ? `<td>${prev.halfWaves}</td>` : ''}</tr>
+      </tbody></table>
+      <p class="wrc__help" data-role="extpressure-fe-tried">Lobes tried (pressure, MPa): ${last.tried.map((x) => `${x.lobes}: ${f3(x.pressure)}`).join('; ')}. Mesh: ${run.results.map((x) => `${x.mesh.around} lines round one lobe, ${x.mesh.along} along, ${x.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}.</p>
+      <p class="wrc__help" data-role="extpressure-fe-checks">Checks: hoop stress before buckling at mid-length ${f2(ch.hoopStressMid * last.pressure)} MPa against p·Rm/t ${f2(ch.hoopStressTheory * last.pressure)} MPa at the buckling pressure; strain energy against work ${ch.energyError.toExponential(1)}; the mode's Rayleigh quotient against λ ${ch.rayleighError.toExponential(1)}. On the benchmarks set beforehand this FE reads 0.8 to 2.9 % above Donnell and 1.9 % above Bresse (docs/EXTERNAL-PRESSURE.md).</p>
+      ${modeSvg(last)}`;
+  }
+
+  function stop(status = 'stopped') {
+    clearInterval(tick);
+    if (run?.worker) { run.worker.terminate(); run.worker = null; }
+    if (run && run.status === 'running') run.status = status;
+    renderFe();
+  }
+
+  function start() {
+    if (!result?.ok) { stop(); run = null; renderFe(); setStatus(`The shell FE needs: ${result.problems.map(esc).join(' ')}`); return; }
+    if (run?.worker) run.worker.terminate();
+    let w;
+    try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
+    const message = feInput();
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    const mine = run;
+    const next = () => w.postMessage({ ...message, level: mine.levels[mine.results.length] });
+    w.onmessage = (event) => {
+      if (run !== mine) return;
+      if (!event.data.ok) { mine.status = 'error'; mine.error = event.data.error; stop('error'); return; }
+      mine.results.push(event.data.result);
+      if (mine.results.length < mine.levels.length) { next(); renderFe(); return; }
+      mine.status = 'done';
+      stop('done');
+    };
+    w.onerror = (event) => { if (run !== mine) return; mine.status = 'error'; mine.error = event.message || 'the background solver failed'; stop('error'); };
+    clearInterval(tick);
+    tick = setInterval(() => { if (run?.status === 'running') renderFe(); }, 1000);
+    next();
+    renderFe();
+  }
+
+  host.addEventListener('input', (event) => {
+    const el = event.target.closest('[data-ep]');
+    if (!el) return;
+    set(state, el.dataset.ep, el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value.slice(0, 120) : el.value === '' ? '' : Number(el.value));
+    store.set(state);
+    render();
+  });
+  host.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'feRun') start();
+    else if (act === 'feStop') stop();
+    else if (act === 'reset') { state = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE); store.set(state); fill(); render(); }
+  });
+  fill();
+  render();
+  return {
+    getCase: () => structuredClone(state),
+    setCase(c) { state = normalizeExtPressureCase(c); store.set(state); fill(); render(); },
+    getResult: () => result,
+    destroy() { stop(); host.replaceChildren(); },
+  };
+}

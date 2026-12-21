@@ -1752,6 +1752,27 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz18 Pipe under external pressure: linear buckling by shell FE (2026-12-20)
+
+- `src/app/extpressure/`: `extpressure-theory.js` (Bresse's long tube; Donnell's equation, simply supported, lateral
+  or with the closed ends' thrust), `extpressure-fe.js` (new: a linear buckling analysis on the LAFEA shell core, the
+  shared solver unchanged: a static step at 1 MPa, then K φ = λ G φ with G = −(K_G + K_L), K_G each triangle's
+  geometric stiffness from its membrane forces, K_L the follower pressure's load stiffness made symmetric; subspace
+  iteration on the nested-dissection factor), `extpressure-case.js`, `extpressure-panel.js` (lazy,
+  `extpressure-lazy.js`; FE in `extpressure-worker.js`). Its own sub-tab, "Pipe external pressure".
+- The model is one lobe, θ from 0 to 2π/n, its last line of nodes tied to its first turned by 2π/n (cyclic symmetry,
+  exact for a perfect round pipe), 33 or 49 lines across it; n is searched from Donnell's n while the pressure falls.
+  Why: on the whole ring the flat triangles need about 48 lines a lobe (8 lines a lobe read 20 % high). A half lobe
+  with planes of symmetry has a free mode in the shell core, as an even number of lines round a whole ring does.
+- What is judgement: the follower load (the classical tube results assume it; without it a long tube reads a third
+  high, B6); ends held round and free to turn (simply supported); no code check (UG-28 needs the ASME II-D charts).
+- Proof: `scripts/wrc-ext-pressure-fe-check.mjs` (B1 to B6 set before the first run and all passed; the theory
+  against Donnell written in wavenumbers; the static hoop stress, energy and Rayleigh quotient; one lobe against the
+  whole ring; the search from a poor start), 14 falsifiers in its quick part; `e2e/ext-pressure.spec.js`.
+  Record: docs/EXTERNAL-PRESSURE.md.
+- Not done: UG-28 (needs the charts), stiffener rings of finite stiffness, out-of-roundness or collapse (nonlinear),
+  a report and the project file.
+
 ### 3.3zz17 The strength of the nozzle's or trunnion's own wall (off by default)
 
 - Enter "Allowable of the nozzle or trunnion" (an attachment input, `nozzleAllowable`) and the attachment's own wall is checked
