@@ -131,6 +131,8 @@ jobs:
             echo "::endgroup::"
             echo "PROBE_RESULT $r $f"
           done
+      - name: Debug facts behind the failures
+        run: npx playwright test e2e/zz-adv-fea-29-debug.spec.js --retries=0 --reporter=list 2>&1 | grep -E "DEBUG_|passed|failed|Error" || true
 
   # TEMPORARY (ADV/FEA-29): whole-tree lint, the KNOWN checks that check:all skips (except the two SLOW ones) and the
   # numeric qualification scripts nothing runs. Reports only; removed before this PR is marked ready.
