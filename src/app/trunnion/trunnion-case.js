@@ -8,6 +8,7 @@
  */
 import { KELLOGG_ALLOWABLE_CAP, kelloggTrunnionCheck, trunnionBeta } from './trunnion-kellogg.js';
 import { DEFAULT_CASE, calculateWrc537 } from '../wrc/wrc-calc.js';
+import { weldCheck } from './trunnion-weld.js';
 
 export const TRUNNION_CASE_VERSION = 1;
 export const DEFAULT_TRUNNION_CASE = Object.freeze({
@@ -18,6 +19,8 @@ export const DEFAULT_TRUNNION_CASE = Object.freeze({
   pad: Object.freeze({ on: true, width: 88, thickness: 13, millTolerance: Object.freeze({ value: 0, unit: '%' }) }),
   design: Object.freeze({ pressure: 58.4, Sh: 137.93, factor: 1.5, cap: true, thermal: false }),
   loads: Object.freeze({ FA: 10000, FL: 8000, FC: 10000, ML: 0, MC: 0, MT: 0 }),
+  // The weld at the pipe: checked only when a leg is typed; its limits have no default (the app holds none).
+  weld: Object.freeze({ leg: '', normal: '', shear: '', equivalent: '' }),
 });
 
 /** Every input: [path, label, unit, help]. */
@@ -50,7 +53,27 @@ export const TRUNNION_FIELDS = Object.freeze({
     ['loads.MC', 'Extra MC at the pipe', 'N·m', 'Added to FC × length (bends the trunnion around the pipe).'],
     ['loads.MT', 'MT about the trunnion', 'N·m', 'Torsion: used by WRC 537 and the FE, not by Kellogg.'],
   ],
+  weld: [
+    ['weld.leg', 'Fillet weld leg', 'mm', 'A ring of equal-leg fillet weld round the trunnion at the pipe. Leave blank to skip the weld check.'],
+    ['weld.normal', 'Weld normal stress limit', 'MPa', 'Your weld code\'s or project\'s value: the app holds no weld allowable.'],
+    ['weld.shear', 'Weld shear stress limit', 'MPa', ''],
+    ['weld.equivalent', 'Weld combined stress limit', 'MPa', 'For √(σ² + 3τ²).'],
+  ],
 });
+
+/** Inputs the pipe check cannot run without ('Input required' when blank); the pad's only with a pad. */
+const OPTIONAL_GROUPS = new Set(['weld']);
+export function missingInputs(c) {
+  const out = [];
+  for (const [group, fields] of Object.entries(TRUNNION_FIELDS)) {
+    if (OPTIONAL_GROUPS.has(group) || (group === 'pad' && !c.pad?.on)) continue;
+    for (const [path, label] of fields) {
+      const v = get(c, path);
+      if (v === '' || v == null) out.push(label);
+    }
+  }
+  return out;
+}
 
 const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
@@ -67,8 +90,10 @@ export function normalizeTrunnionCase(raw = {}) {
     pad: { ...d.pad, ...(r.pad ?? {}), millTolerance: { ...d.pad.millTolerance, ...(r.pad?.millTolerance ?? {}) } },
     design: { ...d.design, ...(r.design ?? {}) },
     loads: { ...d.loads, ...(r.loads ?? {}) },
+    weld: { ...d.weld, ...(r.weld ?? {}) },
   };
 }
+
 
 /** Where each input came from: 'example' (still the starting case's value), 'typed' (changed), or 'blank'. */
 export function inputSources(c) {
@@ -76,7 +101,8 @@ export function inputSources(c) {
   for (const fields of Object.values(TRUNNION_FIELDS)) {
     for (const [path] of fields) {
       const v = get(c, path);
-      out[path] = v === '' || v == null ? 'blank' : Number(v) === Number(get(DEFAULT_TRUNNION_CASE, path)) ? 'example' : 'typed';
+      const d = get(DEFAULT_TRUNNION_CASE, path);
+      out[path] = v === '' || v == null ? 'blank' : d !== '' && Number(v) === Number(d) ? 'example' : 'typed';
     }
   }
   return out;
@@ -146,9 +172,17 @@ export function wrcForTrunnion(c) {
 /** Everything the screen shows from the hand checks. */
 export function runTrunnionCase(raw) {
   const c = normalizeTrunnionCase(raw);
-  const kellogg = kelloggTrunnionCheck(kelloggInput(c));
+  const missing = missingInputs(c);
   const size = trunnionBeta(c.pipe, c.trunnion);
+  if (missing.length) {
+    const reasons = [`Input required: ${missing.join(', ')}.`];
+    return { case: c, sources: inputSources(c), status: 'INPUT_REQUIRED', missing, allowable: pipeAllowable(c.design), kellogg: { ok: false, reasons }, wrc: { ok: false, reasons: reasons.map((text) => ({ text })) }, weld: { asked: false }, size };
+  }
+  const kellogg = kelloggTrunnionCheck(kelloggInput(c));
   let wrc;
   try { wrc = wrcForTrunnion(c); } catch (error) { wrc = { ok: false, reasons: [{ text: String(error?.message ?? error) }] }; }
-  return { case: c, sources: inputSources(c), allowable: pipeAllowable(c.design), kellogg, wrc, size };
+  const moments = kellogg.ok ? kellogg.moments : null;
+  const weld = moments ? weldCheck({ weld: c.weld, trunnionDiameter: c.trunnion.outsideDiameter, moments, loads: c.loads }) : { asked: false };
+  const status = weld.asked && weld.missing?.length ? 'INPUT_REQUIRED' : kellogg.ok ? 'CALCULATED' : 'NOT_CALCULATED';
+  return { case: c, sources: inputSources(c), status, missing: weld.missing ?? [], allowable: pipeAllowable(c.design), kellogg, wrc, weld, size };
 }

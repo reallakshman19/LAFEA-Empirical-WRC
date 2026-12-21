@@ -226,6 +226,7 @@ export function mountApp(root) {
     getCalculator: () => ensureMounted('EMPIRICAL').calculator,
     getLafea: () => controllers.get('LAFEA') ?? null,
     getShoe: () => ensureMounted('EMPIRICAL').shoe,
+    getTrunnion: () => ensureMounted('EMPIRICAL').trunnion,
     appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
   });
   const modellerLink = doc.createElement('a');
