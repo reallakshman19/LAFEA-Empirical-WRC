@@ -99,7 +99,7 @@ console.log(JSON.stringify({
 }, null, 2));
 
 function parseHashLine(line) {
-  const match = /^([0-9a-f]{64})  (.+)$/u.exec(line);
+  const match = /^([0-9a-f]{64}) {2}(.+)$/u.exec(line);
   if (!match) fail(`LAFEA_EVIDENCE_HASH_LINE_INVALID:${line}`);
   return { hash: match[1], relative: match[2] };
 }

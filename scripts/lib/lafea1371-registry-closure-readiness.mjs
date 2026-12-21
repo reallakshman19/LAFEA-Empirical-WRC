@@ -153,7 +153,7 @@ function locateLafea3WordingSourceSpans(source) {
   assert.notEqual(end, -1, 'registry source is missing the LAFEA.4 boundary after LAFEA.3');
   const block = source.slice(start, end);
 
-  const topRegex = /\n    limitation: '((?:\\.|[^'\\])*)',/u;
+  const topRegex = /\n {4}limitation: '((?:\\.|[^'\\])*)',/u;
   const topMatch = topRegex.exec(block);
   assert.ok(topMatch, 'LAFEA.3 source block is missing a canonical top-level limitation literal');
 
@@ -162,7 +162,7 @@ function locateLafea3WordingSourceSpans(source) {
   const limitationsEnd = block.indexOf('\n    ],', limitationsStart);
   assert.notEqual(limitationsEnd, -1, 'LAFEA.3 source block limitations array is unterminated');
   const limitationsBlock = block.slice(limitationsStart, limitationsEnd);
-  const literalRegex = /\n      '((?:\\.|[^'\\])*)',?/gu;
+  const literalRegex = /\n {6}'((?:\\.|[^'\\])*)',?/gu;
   const literals = [...limitationsBlock.matchAll(literalRegex)];
   assert.equal(literals.length, 2,
     'LAFEA.3 source block must retain exactly two canonical limitation string literals');
