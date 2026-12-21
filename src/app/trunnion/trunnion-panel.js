@@ -8,7 +8,11 @@
  *  - The limits of each method, numbered, on the page; the verdict says which checks it rests on.
  *  - The shell FE (trunnion-fe.js), run on request in a Web Worker, a coarse mesh then a finer one, beside Kellogg (no
  *    pressure) and beside WRC 537. A cross-check: no hand number changes. Past β 0.5 it is the only shell-stress check.
- * The case is kept in this browser. Lengths mm, forces N, moments N·m, pressure and stresses MPa.
+ *  - Roadmap R5.1 (docs/TRUNNION-RECORD.md): a blank required input says "Input required" and names it; the weld at
+ *    the pipe (trunnion-weld.js) when a leg is typed; the sketch (trunnion-sketch.js); the validation record, every
+ *    step with its source and the benchmark cases, to print or download (trunnion-record.js, loaded on first use).
+ * The case is kept in this browser and saved in the project file. Lengths mm, forces N, moments N·m, pressure and
+ * stresses MPa.
  */
 import '../shoe/shoe.css';
 import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
@@ -16,6 +20,7 @@ import { DEFAULT_TRUNNION_CASE, SOURCE_WORDS, TRUNNION_FIELDS, normalizeTrunnion
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
 import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
+import { trunnionSketchSvg } from './trunnion-sketch.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -38,13 +43,26 @@ function fieldHtml([path, label, unit, help]) {
     <p class="wrc__fieldhelp trunnion__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
 }
 
+/** The weld check's result on the tab. */
+function weldHtml(w) {
+  if (!w.asked) return '<p class="wrc__help" data-role="trunnion-weld">Not checked: type a fillet weld leg (and its three limits) to check the ring of weld at the pipe.</p>';
+  if (!w.ok) return `<p class="wrc__help" data-role="trunnion-weld"><strong>${w.missing.length ? 'Input required:' : 'Not checked:'}</strong> ${esc(w.missing.length ? w.missing.join(', ') : (w.reasons ?? []).join(' '))}.</p>`;
+  const r = w.ring;
+  return `<table class="wrc__table" data-role="trunnion-weld"><thead><tr><th>Stress</th><th>Value</th><th>Limit</th><th>Ratio</th></tr></thead><tbody>
+    <tr><td>Normal σ = M/Z + |FA|/A</td><td>${f1(w.stresses.normal)}</td><td>${f1(w.stresses.normal / w.ratios.normal)}</td><td>${f2(w.ratios.normal)}</td></tr>
+    <tr><td>Shear τ = V/A + |MT| r/J</td><td>${f1(w.stresses.shear)}</td><td>${f1(w.stresses.shear / w.ratios.shear)}</td><td>${f2(w.ratios.shear)}</td></tr>
+    <tr><td>Combined √(σ² + 3τ²)</td><td>${f1(w.stresses.equivalent)}</td><td>${f1(w.stresses.equivalent / w.ratios.equivalent)}</td><td>${f2(w.ratios.equivalent)}</td></tr>
+    </tbody></table>
+    <p class="wrc__help">A ring of fillet weld on the trunnion's outside diameter (${f1(r.Dw)} mm), throat a = s/√2 = ${f2(r.a)} mm: A ${f1(r.A)} mm², Z ${f1(r.Z)} mm³ (the owner's TRN-001 hand calcs). M ${f1(w.M / 1000)} N·m, V ${f1(w.V)} N. ${w.pass ? 'Passes' : '<strong>Fails</strong>'} against the limits typed. MPa.</p>`;
+}
+
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./trunnion-worker.js', import.meta.url), { type: 'module' }));
   host.classList.add('wrc', 'trunnion');
   host.innerHTML = `
     <h1 class="ui-sr-only">Pipe trunnion: local stress, hand checks and shell FE</h1>
-    <div class="wrc__bar"><strong>Pipe trunnion (dummy leg)</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    <div class="wrc__bar"><strong>Pipe trunnion (dummy leg)</strong><span class="wrc__spacer"></span><button type="button" data-act="printRecord">Print record</button><button type="button" data-act="downloadRecord">Download record</button><button type="button" data-act="reset">Start again from the example</button></div>
     <div class="wrc__body">
       <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Trunnion inputs">
         <fieldset class="wrc__group"><legend>Pipe</legend>${TRUNNION_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
@@ -58,11 +76,15 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
           <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.thermal"> Thermal case (Kellogg drops the 1.5 on fC)</label>
         </fieldset>
         <fieldset class="wrc__group"><legend>Loads at the trunnion's end</legend>${TRUNNION_FIELDS.loads.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Weld at the pipe (optional)</legend>${TRUNNION_FIELDS.weld.map(fieldHtml).join('')}</fieldset>
       </form>
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <details class="wrc__limits" open><summary>Sketch (not to scale)</summary><div data-slot="sketch"></div></details>
         <h2 class="wrc__h3">Hand checks</h2>
         <div data-slot="hand"></div>
+        <h2 class="wrc__h3">Weld at the pipe</h2>
+        <div data-slot="weld"></div>
         <h2 class="wrc__h3">WRC 537 for the same trunnion</h2>
         <div data-slot="wrc"></div>
         <details class="wrc__limits" open><summary>Limits of the hand checks</summary><ol data-role="hand-limits">${TRUNNION_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
@@ -100,7 +122,11 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
     // Verdict: Kellogg and the trunnion; WRC 537 where it applies. The FE is a cross-check and never in it.
     const thick = size.Rm / size.T < 5;
-    if (!k.ok) {
+    $('[data-slot="sketch"]').innerHTML = trunnionSketchSvg(state);
+    $('[data-slot="weld"]').innerHTML = weldHtml(result.weld);
+    if (result.status === 'INPUT_REQUIRED' && !k.ok) {
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="trunnion-verdict"><strong>Input required:</strong> ${result.missing.map(esc).join(', ')}. Nothing is filled in for you.</div>`;
+    } else if (!k.ok) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="trunnion-verdict">Not calculated: ${k.reasons.map(esc).join(' ')}</div>`;
     } else {
       const wrcGov = wrc.ok ? wrc.governing : null;
@@ -198,8 +224,25 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
+    else if (act === 'printRecord' || act === 'downloadRecord') openRecord(act === 'printRecord');
     else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
   });
+  /** The record: the code loads on first use; a print window opens inside the click so a popup blocker allows it. */
+  function openRecord(print) {
+    const doc = host.ownerDocument;
+    const win = print ? doc.defaultView.open('', '_blank') : null;
+    const name = `${(state.title || 'trunnion').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '') || 'trunnion'}-trunnion-record.html`;
+    import('./trunnion-record.js').then(({ buildTrunnionRecordHtml }) => {
+      const html = buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' });
+      if (win) { win.document.open(); win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 250); return; }
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const a = doc.createElement('a');
+      a.href = url; a.download = name; a.dataset.role = 'trunnion-record-download';
+      doc.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
   fill();
   render();
   return {
