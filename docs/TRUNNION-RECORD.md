@@ -35,12 +35,17 @@ reported as misses.
 | T9 | Sketch: the pipe, the trunnion, the pad (only when on), the arm and the load arrows, each dimension labelled with the case's value | by construction | labels equal the inputs; no pad drawn without one |
 | T10 | Record: every input, the sketch, each step with its source, every suite case with expected, result, difference and verdict; the same case gives the same record | by construction | all present; two builds byte-identical with a fixed date |
 
+| T11 | The owner's second CRF trunnion workbook (Enhanced stress report sample; Kellogg, *Design of Piping Systems*), its example: line loads, the shared 1.17 bending term along the pipe (with pressure off), and the trunnion's bending stress | its cached results, full precision | within 1e-9 relative |
+| T12 | The same workbook's own conventions, written out in the check, reproduce all of its results; each place it differs from Kellogg 3810 is named in docs/PIPE-TRUNNION.md | its cached results | within 1e-9 relative |
+
+T11 and T12 were added on 2026-12-21 after the owner chose Kellogg 3810's printed pages as the method ("Kellogg 3810
+pages"), before they were run; the workbook is a benchmark, not the method.
+
 Each check has falsifiers: a wrong throat (s instead of s/√2), the ring's I with r² instead of r³, the record built
 without the sketch, the project file dropping the trunnion. Each must make its check fail.
 
 ## Not in R5.1
 
-- Calc_22020 (the second CRF trunnion workbook) as a benchmark case: it waits on the owner's choice of Kellogg form.
 - The pipe's local stress at the elbow trunnion (benchmark R01 has no stress result; WRC 537 does not apply to an elbow).
 - Pointing 3D_Converters' placeholder at this result (R5.4).
 
