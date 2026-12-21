@@ -53,7 +53,7 @@ test('complete EMP.1 qualification sample reaches prepared C and remains fail-cl
   await expect(cRun).toBeDisabled();
   await expect(cRun).toHaveAttribute('data-c-state', 'ROUTE_SUSPENDED');
 
-  const cStep = workbench.locator('[data-role="emp1-step"][data-emp1-step="C"]');
+  const cStep = workbench.locator('[data-role="emp1-backing-step"][data-emp1-step="C"]');
   await expect(cStep).toBeEnabled();
   await expect(cStep).toContainText('PREPARED · ROUTE SUSPENDED');
 
@@ -119,7 +119,7 @@ test('C setup stays navigable while production C remains disabled', async ({ pag
   const workbench = page.locator('[data-role="lafea-workbench"]');
   await workbench.locator('[data-role="emp1-load-complete-qualification-sample"]').click();
 
-  const cStep = workbench.locator('[data-role="emp1-step"][data-emp1-step="C"]');
+  const cStep = workbench.locator('[data-role="emp1-backing-step"][data-emp1-step="C"]');
   const cRun = workbench.locator('[data-role="emp1-run-c"]');
   await expect(cStep).toBeEnabled();
   await expect(cRun).toBeDisabled();
@@ -195,8 +195,10 @@ test('synthetic current C presentation uses current authority and an eight-point
   expect(result.domainText).toContain('Interpolation allowedNO');
   expect(result.domainText).toContain('Cross-variant fallback allowedNO');
   expect(result.resultText).toContain('Eight-location shell stress trace');
-  expect(result.resultText).toContain('72.67281564');
-  expect(result.governingText).toContain('Governing among eight evaluated WRC pointsAu · stress intensity 72.67281564');
+  // Shown values are rounded; the exact value is kept in the full-precision table (see emp1-stress-units-presentation).
+  expect(result.resultText).toContain('Full-precision retained stress values');
+  expect(result.resultText).toContain('72.6728156');
+  expect(result.governingText).toContain('Governing among eight evaluated WRC pointsAu · stress intensity 72.67');
   expect(result.governingText).toContain('Continuous/global shell maximumNOT CLAIMED');
   expect(result.governingText).toContain('Nozzle / attachment-wall stressNOT CALCULATED');
   expect(result.governingText).toContain('Code complianceNOT ESTABLISHED BY THIS WRC RESULT');
