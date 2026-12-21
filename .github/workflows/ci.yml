@@ -131,3 +131,18 @@ jobs:
             echo "::endgroup::"
             echo "PROBE_RESULT $r $f"
           done
+
+  # TEMPORARY (ADV/FEA-29): whole-tree lint, the KNOWN checks that check:all skips (except the two SLOW ones) and the
+  # numeric qualification scripts nothing runs. Reports only; removed before this PR is marked ready.
+  checks-unlisted-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash tools/ci-probe-adv-fea-29.sh
