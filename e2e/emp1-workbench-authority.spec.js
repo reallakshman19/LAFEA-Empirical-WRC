@@ -21,100 +21,55 @@ test('EMP.1 C starts source-incomplete with no result', async ({ page }) => {
     .toHaveAttribute('data-c-state', 'SOURCE_INCOMPLETE');
 });
 
-test('complete EMP.1 qualification sample reaches prepared C and remains fail-closed', async ({ page }) => {
+// Rewritten 2026-12-21 (ADV/FEA-29). These two tests were written while the gamma-5 zero-dP route was suspended
+// pending requalification, and asserted a prepared-but-blocked C. Upstream then requalified and authorized that
+// bounded route (validation/emp1/wrc537-2013/gamma5-zero-dp-route-qualification-v2.json), so the sample now calculates
+// C. What must still hold is checked here: the result is current and method-qualified, but it is not code
+// compliance and not released.
+test('complete EMP.1 qualification sample calculates C under the bounded route, without code compliance or release', async ({ page }) => {
   await mountEmp1Workbench(page);
   const workbench = page.locator('[data-role="lafea-workbench"]');
   const sample = workbench.locator('[data-role="emp1-load-complete-qualification-sample"]');
   await expect(sample).toBeVisible();
   await sample.click();
 
-  // The transaction summary is retained evidence under the split-console IA.
-  // Enter Review & Evidence before asserting the same fail-closed authority data.
   const workflow = workbench.locator('[data-role="emp1-workflow"]');
   await workflow.getByRole('button', { name: /^7 Review & export/u }).click();
   const summary = workbench.locator('[data-role="emp1-product-execution-summary"]');
   await expect(summary).toBeVisible();
-  await expect(summary).toContainText('A 1 · B 1 · prepare C 1 · production C 0');
-  await expect(summary.getByRole('row').filter({ hasText: 'C current/reportable result' }))
-    .toContainText('NO');
-  await expect(summary.getByRole('row').filter({ hasText: 'C retained numerical evidence' }))
-    .toContainText('NO');
+  await expect(summary).toHaveAttribute('data-c-state', 'CALCULATED_CURRENT');
 
   const professional = summary.locator('[data-role="emp1-professional-status"]');
   await expect(professional).toBeVisible();
-  await expect(professional.getByRole('row').filter({ hasText: 'CALCULATED' })).toContainText('NO');
-  await expect(professional.getByRole('row').filter({ hasText: 'METHOD QUALIFIED' })).toContainText('NO');
+  await expect(professional.getByRole('row').filter({ hasText: 'CALCULATED' })).toContainText('YES');
+  await expect(professional.getByRole('row').filter({ hasText: 'METHOD QUALIFIED' })).toContainText('YES');
   await expect(professional.getByRole('row').filter({ hasText: 'CODE COMPLIANT' })).toContainText('NO');
   await expect(professional.getByRole('row').filter({ hasText: 'RELEASED' })).toContainText('NO');
-  await expect(professional.locator('[data-role="emp1-professional-unsupported-domain"]'))
-    .toContainText('WRC GAMMA5 ROUTE REQUALIFICATION REQUIRED AFTER SOURCE AUTHORITY CLOSURE');
-
-  const cRun = workbench.locator('[data-role="emp1-run-c"]');
-  await expect(cRun).toBeDisabled();
-  await expect(cRun).toHaveAttribute('data-c-state', 'ROUTE_SUSPENDED');
-
-  const cStep = workbench.locator('[data-role="emp1-backing-step"][data-emp1-step="C"]');
-  await expect(cStep).toBeEnabled();
-  await expect(cStep).toContainText('PREPARED · ROUTE SUSPENDED');
-
-  const runConfiguration = workbench.locator('[data-role="emp1-c-run-configuration"]');
-  await expect(runConfiguration).toHaveAttribute('data-c-state', 'ROUTE_SUSPENDED');
-  await expect(runConfiguration).toHaveAttribute('data-production-authority', 'SUSPENDED');
-
-  const blocker = workbench.locator('[data-role="emp1-c-blocker"]');
-  await expect(blocker).toHaveAttribute('data-qualification-state', 'ROUTE_SUSPENDED');
-  await expect(blocker.locator(
-    '[data-blocker-code="WRC_GAMMA5_ROUTE_REQUALIFICATION_REQUIRED_AFTER_SOURCE_AUTHORITY_CLOSURE"]',
-  )).toHaveCount(1);
-
-  await expect(workbench.locator('[data-role="emp1-c-result-evidence"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="emp1-c-eight-point-governing"]')).toHaveCount(0);
-  await expect(summary.getByRole('row').filter({ hasText: 'C production route executed' }))
-    .toContainText('NO');
-  await expect(summary.getByRole('row').filter({ hasText: 'Code compliance produced' }))
-    .toContainText('NO');
-  await expect(summary.getByRole('row').filter({ hasText: 'Release qualified' }))
-    .toContainText('NO');
-
-  const authorityEvidence = summary.locator('[data-role="emp1-c-authority-evidence"]');
-  await expect(authorityEvidence).toHaveCount(1);
-  await expect(authorityEvidence).toHaveAttribute('data-current-result-available', 'false');
-  await expect(authorityEvidence.getByRole('row').filter({ hasText: 'Current production use authorized' }))
-    .toContainText('NO');
+  await expect(summary).toContainText('It is not approved for final use.');
+  await expect(summary).toContainText('EMP1.C.WRC537.CYLINDRICAL.ORIGINAL.GAMMA5.ZERO_DP');
+  await expect(summary).toContainText('Interpolation allowedNO');
+  await expect(summary).toContainText('Cross-variant fallback allowedNO');
 
   const evidence = await page.evaluate(() => {
     const execution = globalThis.__EMP1_AUTHORITY_BROWSER__.controller.getEmp1Execution();
     return {
-      status: execution?.status ?? null,
-      invocations: execution?.invocations ?? null,
-      prepared: execution?.authority?.boundedLocalRoutePrepared ?? null,
       executed: execution?.authority?.boundedLocalRouteExecuted ?? null,
       stressesPresent: execution?.result?.localCorrelation?.stresses != null,
       codeComplianceProduced: execution?.authority?.codeComplianceProduced ?? null,
       releaseQualified: execution?.authority?.releaseQualified ?? null,
       routeAuthorityHash: execution?.authority?.routeAuthorityHash ?? null,
       routeAuthoritySnapshotHash: execution?.authority?.routeAuthoritySnapshot?.semanticHash ?? null,
-      blockedEvidenceAuthorityHash: execution?.result?.localCorrelation?.routeAuthorityHash ?? null,
     };
   });
-  expect(evidence.status).toBe('PREPARED_C_BLOCKED');
-  expect(evidence.invocations).toEqual({
-    loadTransfer: 1,
-    sectionScreening: 1,
-    localPreparation: 1,
-    localCorrelation: 0,
-  });
-  expect(evidence.prepared).toBe(true);
-  expect(evidence.executed).toBe(false);
-  expect(evidence.stressesPresent).toBe(false);
+  expect(evidence.executed).toBe(true);
+  expect(evidence.stressesPresent).toBe(true);
   expect(evidence.codeComplianceProduced).toBe(false);
   expect(evidence.releaseQualified).toBe(false);
   expect(evidence.routeAuthorityHash).toEqual(expect.any(String));
   expect(evidence.routeAuthorityHash).toBe(evidence.routeAuthoritySnapshotHash);
-  expect(evidence.blockedEvidenceAuthorityHash).toBe(evidence.routeAuthorityHash);
 });
 
-test('C setup stays navigable while production C remains disabled', async ({ page }) => {
+test('C setup stays navigable and C can be recalculated under the bounded route', async ({ page }) => {
   await mountEmp1Workbench(page);
   const workbench = page.locator('[data-role="lafea-workbench"]');
   await workbench.locator('[data-role="emp1-load-complete-qualification-sample"]').click();
@@ -122,11 +77,10 @@ test('C setup stays navigable while production C remains disabled', async ({ pag
   const cStep = workbench.locator('[data-role="emp1-backing-step"][data-emp1-step="C"]');
   const cRun = workbench.locator('[data-role="emp1-run-c"]');
   await expect(cStep).toBeEnabled();
-  await expect(cRun).toBeDisabled();
+  await expect(cRun).toBeEnabled();
+  await expect(cRun).toHaveAttribute('data-c-state', 'CALCULATED_CURRENT');
   await cStep.click();
   await expect(workbench.locator('[data-role="emp1-c-run-configuration"]')).toBeVisible();
-  await expect(workbench.locator('[data-role="emp1-c-production-authority"]'))
-    .toContainText('C production execution suspended');
 });
 
 test('synthetic current C presentation uses current authority and an eight-point-only governing result', async ({ page }) => {

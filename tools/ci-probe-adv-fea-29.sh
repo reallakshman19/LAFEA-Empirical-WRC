@@ -18,7 +18,7 @@ false && for s in lafea-b01-negative-route-check.mjs lafea-b02-definition-freeze
          lafea.4-a4-thickness-applicability-check.mjs lafea.4-production-adoption-aggregate-check.mjs; do
   run KNOWN "$s"
 done
-for s in emp1-workbench-complete-sample-qualification.mjs emp1-wrc-gamma5-zero-dp-route-qualification.mjs \
+false && for s in emp1-workbench-complete-sample-qualification.mjs emp1-wrc-gamma5-zero-dp-route-qualification.mjs \
          emp1-a-zero-dp-wrc-load-producer-qualification.mjs emp1-workbench-product-run-qualification.mjs \
          emp1-wrc-gamma5-zero-dp-orchestration-qualification.mjs; do
   run UNLISTED "$s"

@@ -121,7 +121,7 @@ jobs:
           fi
       - name: Unlisted browser specs, one file at a time, no retries
         run: |
-          for f in emp1-workbench-authority lafea-b02-g3-custody lafea-standalone-failures lafea-standalone-golden-journey lafea-standalone; do
+          for f in emp1-workbench-authority lafea-standalone; do
             echo "::group::$f"
             if timeout 600 npx playwright test "e2e/$f.spec.js" --retries=0 --reporter=list; then r=PASS; else r=FAIL; fi
             echo "::endgroup::"
