@@ -96,3 +96,38 @@ jobs:
         with:
           name: playwright-results
           path: test-results/
+
+  # TEMPORARY (ADV/FEA-29, roadmap step 0.3): runs the 18 browser spec files that no workflow runs, once each with no
+  # retries, so their real state is in the log. Reports only; removed before this PR is marked ready.
+  e2e-unlisted-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install and launch actual Chromium
+        run: |
+          npx playwright install chromium
+          launch='import {chromium} from "playwright"; const b=await chromium.launch({channel:"chromium"}); await b.close();'
+          if ! node --input-type=module -e "$launch"; then
+            sudo apt-get -o Acquire::Retries=3 update
+            npx playwright install-deps chromium
+            node --input-type=module -e "$launch"
+          fi
+      - name: Unlisted browser specs, one file at a time, no retries
+        run: |
+          for f in emp1-analytical-layout emp1-benchmark-evidence emp1-governing-result-headline emp1-issue1743-ui-remediation \
+                   emp1-out-of-domain-refusal emp1-presentation-coherence emp1-professional-release emp1-professional-walkthrough-evidence \
+                   emp1-professional-workflow emp1-qualification-sample-orchestration emp1-section-check-advances \
+                   emp1-stress-units-presentation emp1-workbench-authority lafea-1-pressure-radius-recovery lafea-b02-g3-custody \
+                   lafea-standalone-failures lafea-standalone-golden-journey lafea-standalone; do
+            echo "::group::$f"
+            if timeout 600 npx playwright test "e2e/$f.spec.js" --retries=0 --reporter=list; then r=PASS; else r=FAIL; fi
+            echo "::endgroup::"
+            echo "PROBE_RESULT $r $f"
+          done
