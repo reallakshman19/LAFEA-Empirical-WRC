@@ -10,6 +10,10 @@
  *    benchmark R01's independent arithmetic and the CRF Rev A workbook's cached result.
  *  - LINE_LOADS: Kellogg's line loads on the round weld line and at the pad's edge, against the CRF Rev A workbook's
  *    cached results (its full precision).
+ *  - KELLOGG_ALONG: the line loads and the 1.17 bending term along the pipe, SL = 1.17 (fL + 1.5 fA) √R / t^1.5 with
+ *    pressure off, which Kellogg 3810 and the owner's second CRF trunnion workbook share; against that workbook's
+ *    cached results. Where the workbook differs from Kellogg 3810 (the method the owner chose) is in
+ *    docs/PIPE-TRUNNION.md, and its own conventions are checked in scripts/wrc-pipe-trunnion-suite-check.mjs (T12).
  * The layout (id, label, source, inputs, checks with expected, tolerance and unit) is the one 3D_Converters' validation
  * suites use, so R5.4 can load these cases there. Pure data.
  */
@@ -90,6 +94,29 @@ export const TRUNNION_SUITE_CASES = Object.freeze([
       { key: 'pad.fA', label: 'fA at the pad\'s edge', unit: 'N/mm', expected: 9.24580309879575, tolerance: 1e-9, relative: true },
       { key: 'pad.fL', label: 'fL at the pad\'s edge', unit: 'N/mm', expected: 25.78163089054948, tolerance: 1e-9, relative: true },
       { key: 'pad.fC', label: 'fC at the pad\'s edge', unit: 'N/mm', expected: 32.22703861318685, tolerance: 1e-9, relative: true },
+    ].map(Object.freeze)),
+  }),
+  Object.freeze({
+    id: 'CRF-B-ALONG',
+    kind: 'KELLOGG_ALONG',
+    label: 'Kellogg line loads and bending along the pipe, 16 in trunnion on a 20 in pipe with a 12.7 mm pad (second CRF workbook example)',
+    source: 'Owner\'s second CRF trunnion workbook (Enhanced stress report sample; Kellogg, Design of Piping Systems), its example (cached results)',
+    inputs: Object.freeze({ R: 254, t: 25.4, r: 203.2, loads: Object.freeze({ ML: 30464000, MC: 6272000, FA: 7500 }) }),
+    checks: Object.freeze([
+      { key: 'fL', label: 'fL = ML/(π r²)', unit: 'N/mm', expected: 234.84950372540823, tolerance: 1e-9, relative: true },
+      { key: 'fC', label: 'fC = MC/(π r²)', unit: 'N/mm', expected: 48.35136841405463, tolerance: 1e-9, relative: true },
+      { key: 'fA', label: 'fA = FA/(2π r)', unit: 'N/mm', expected: 5.874321226324877, tolerance: 1e-9, relative: true },
+      { key: 'SLbending', label: 'SL bending, 1.17 (fL + 1.5 fA) √R / t^1.5 (the workbook\'s SL + SA)', unit: 'MPa', expected: 35.49262672553466, tolerance: 1e-9, relative: true },
+    ].map(Object.freeze)),
+  }),
+  Object.freeze({
+    id: 'CRF-B-MEMBER',
+    kind: 'MEMBER',
+    label: 'Trunnion bending stress, 406.4 × 12.7, ML 30,464 N·m, MC 6,272 N·m (second CRF workbook example)',
+    source: 'Owner\'s second CRF trunnion workbook (Enhanced stress report sample), its example (cached result; bending only, no axial term)',
+    inputs: Object.freeze({ outsideDiameter: 406.4, wall: 12.7, arm: 0, loads: Object.freeze({ FA: 7500, FL: 0, FC: 0, ML: 30464000, MC: 6272000 }) }),
+    checks: Object.freeze([
+      { key: 'bending', label: 'Trunnion bending √(ML² + MC²)/Z', unit: 'MPa', expected: 20.745012522937575, tolerance: 1e-9, relative: true },
     ].map(Object.freeze)),
   }),
 ]);

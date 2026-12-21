@@ -6,6 +6,7 @@
 import { TRUNNION_SUITE_CASES } from './trunnion-suite-cases.js';
 import { circleLineLoads, junctionMoments, trunnionSection } from './trunnion-kellogg.js';
 import { weldRing, weldRingStresses, weldScreeningLoad } from './trunnion-weld.js';
+import { kelloggStresses } from '../shoe/shoe-kellogg.js';
 
 /** The app's values for a weld-ring case, keyed as its checks. */
 function weldRingActual(inputs) {
@@ -38,7 +39,12 @@ function lineLoadsActual(inputs) {
   return out;
 }
 
-const ACTUAL = Object.freeze({ WELD_RING: weldRingActual, MEMBER: memberActual, LINE_LOADS: lineLoadsActual });
+function kelloggAlongActual(inputs) {
+  const f = circleLineLoads(inputs.r, inputs.loads);
+  return { ...f, SLbending: kelloggStresses(f, { t: inputs.t, R: inputs.R, P: 0 }).SL };
+}
+
+const ACTUAL = Object.freeze({ WELD_RING: weldRingActual, MEMBER: memberActual, LINE_LOADS: lineLoadsActual, KELLOGG_ALONG: kelloggAlongActual });
 
 /** One check's verdict: the difference against the tolerance (relative when the check says so). */
 export function judge(check, actual) {

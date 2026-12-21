@@ -53,6 +53,9 @@ without the sketch, the project file dropping the trunnion. Each must make its c
 
 - T1 to T6: all 6 cases and all 63 values pass on the first run (VR-01 to VR-03 weld rings, CS and SS; elbow R01
   member; Rev A member stress and line loads). No tolerance was changed.
+- T11, T12 (second CRF workbook, after the owner's choice of Kellogg 3810): both cases (5 values) and its 9 results
+  through its own conventions pass on the first run. The differences are named in docs/PIPE-TRUNNION.md (X1 to X5).
+  The suite now has 8 cases, 68 values.
 - T7 to T10 pass. Falsifiers F1 to F5 each fail as they should.
 - Not run here: lint, build, the browser test (no installed packages in this workspace). CI runs them.
 

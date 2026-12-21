@@ -74,6 +74,6 @@ test('the pipe trunnion tab: input required, sketch, weld check and the validati
   const file = await download;
   const html = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   expect(html).toContain('Pipe trunnion: validation record');
-  expect(html).toContain('6 of 6 cases pass');
+  expect(html).toContain('8 of 8 cases pass');
   expect(html).toContain('data-role="trunnion-sketch"');
 });
