@@ -65,3 +65,21 @@ test('Print report opens the report in a new window', async ({ page }) => {
   await expect(popup.locator('[data-role="report-verdict"]')).toContainText('PASS');
   await expect(popup.locator('table[data-role="report-kellogg"]')).toHaveCount(3);
 });
+
+// Roadmap R5.3 (docs/SHOE-RECORD.md): Input required names a blank input; the validation record to download, with
+// its sketch and its benchmark cases.
+test('Input required names a blank input, and the validation record downloads with its sketch and benchmark cases', async ({ page }) => {
+  const shoe = shoeOf(page);
+  await shoe.locator('[data-sk="pipe.wall"]').fill('');
+  await expect(shoe.locator('[data-role="shoe-problems"]')).toContainText('Input required: The pipe wall.');
+  await shoe.locator('[data-sk="pipe.wall"]').fill('9.27');
+  await expect(shoe.locator('[data-role="shoe-problems"]')).toHaveCount(0);
+
+  const download = page.waitForEvent('download');
+  await shoe.getByRole('button', { name: 'Download record' }).click();
+  const html = readFileSync(await (await download).path(), 'utf8');
+  expect(html).toContain('Pipe shoe: validation record');
+  expect(html).toContain('6 of 6 cases pass');
+  expect(html).toContain('data-role="shoe-sketch"');
+  expect(html).toContain('Kellogg 3810 Table A');
+});
