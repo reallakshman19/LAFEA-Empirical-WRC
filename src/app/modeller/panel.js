@@ -39,6 +39,7 @@ import {mountShoeLink} from './pipe-shoe-link-ui.js';
 import {storedShoeCase} from '../shoe/shoe-lazy.js';
 import {trunnionModel} from './trunnion-link.js';
 import {mountTrunnionLink,storedTrunnionCase} from './trunnion-link-ui.js';
+import {mountMethodRouter} from './method-router-view.js';
 
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
@@ -285,6 +286,8 @@ function renderWrcScreens(screens){
     });
   }
 }
+// Roadmap 2.2: which method checks each attachment, and why.
+const methodRouter=mountMethodRouter(q('.model-results__grid'),{select:id=>select(id)});
 let assemblyEditor,shoeLink,trunnionLink,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
@@ -327,7 +330,7 @@ function update(message = '') {
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
-  trunnionLink?.refresh();
+  trunnionLink?.refresh();methodRouter.render(documentModel,currentAnalytic);
   navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(acceptedPageSize));}renderFeatureTree();
   summary.replaceChildren();
   for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
