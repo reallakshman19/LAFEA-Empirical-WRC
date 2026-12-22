@@ -39,6 +39,7 @@ test('the reports carry the FE comparison, with its limits, apart from the WRC 5
   expect(report).toContain('<tr data-fe-run="1:0" data-fe-state="done"><td>N2</td>');
   expect(report).toContain('data-role="fe-report-map"');
   expect(report).toContain('<div data-fe-detail="1:0">');
+  expect(report).toContain('data-role="stress-categories"');
   // The WRC 537 part of the report is as it was before the FE run.
   const head = (html) => html.slice(html.indexOf('<h2>1. Shell</h2>'), html.indexOf('<h2>Limitations'));
   const chapter = report.match(/<section class="fe-chapter" data-role="vessel-fe-chapter">[\s\S]*?<\/section>\n/u)[0];
@@ -50,6 +51,7 @@ test('the reports carry the FE comparison, with its limits, apart from the WRC 5
   const partB = project.slice(project.indexOf('data-project-part="B"'));
   expect(partB).toContain('<h2>B.1. Shell FE for every attachment (finite elements, a comparison)</h2>');
   expect(partB).toContain('<tr data-fe-run="1:0" data-fe-state="done"><td>N2</td>');
+  expect(partB).toContain('data-role="stress-categories"');
   expect(partA).not.toContain('vessel-fe-chapter');
   expect(partA).not.toContain('Shell FE');
 });

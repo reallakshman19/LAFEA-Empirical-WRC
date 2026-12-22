@@ -7,7 +7,8 @@
  *  B5 B3 on the coarse and the fine mesh, within 3 % of each other;
  *  B6 B1 with the geometric stiffness alone (no follower load) against 4D/Rm³, 3 %.
  * Also: one half-wave along in every case; the static step's hoop stress at mid-length within 1 % of p·Rm/t; energy
- * equal to work; the mode's Rayleigh quotient equal to λ; one lobe tied round (cyclic) against the whole ring on the
+ * equal to work; the mode's Rayleigh quotient equal to λ; the closed ends' thrust p·π·Rm² on the whole ring; the
+ * buckled shape a smooth wave of its own number of lobes round the pipe and half-waves along it; one lobe tied round (cyclic) against the whole ring on the
  * same lines per lobe (1 %); the lobe search finding n = 5 on B3 from a start of 9 lobes.
  *
  * EXT_PRESSURE_QUICK=1 (the falsifiers): B1, B3, B4 and B6 on the coarse mesh, the search, no whole ring; same
@@ -33,6 +34,17 @@ function common(name, r) {
   assert.equal(r.halfWaves, 1, `${name}: one half-wave along`);
   within(r.checks.hoopStressMid, r.checks.hoopStressTheory, 0.01, `${name}: hoop stress before buckling`);
   assert.ok(r.checks.energyError < 1e-8, `${name}: energy equals work (${r.checks.energyError})`);
+  if (r.geometry.endLoad) within(r.checks.endThrust, r.checks.endThrustTheory, 1e-9, `${name}: the closed ends' thrust on the whole ring`);
+  // The shape that is drawn: round the pipe one wave of the lobes read, along it half a sine, and nothing else.
+  const k = r.mode.ring.length;
+  const span = r.model === 'ring' ? 2 * Math.PI : (2 * Math.PI) / r.modelLobes;
+  let [c, s, all] = [0, 0, 0];
+  r.mode.ring.forEach((w, i) => { const th = (span * i) / k; c += w * Math.cos(r.lobes * th); s += w * Math.sin(r.lobes * th); all += w * w; });
+  const round = ((c * c + s * s) * 2) / (k * all);
+  assert.ok(round > 0.99, `${name}: the shape round the pipe is a wave of ${r.lobes} lobes (${(round * 100).toFixed(1)} % of it)`);
+  const top = Math.max(...r.mode.along.map(Math.abs));
+  const jumps = r.mode.along.slice(1).filter((w, i) => Math.abs(w - r.mode.along[i]) > 0.5 * top).length;
+  assert.equal(jumps, 0, `${name}: the shape along the pipe has no jumps`);
   assert.ok(r.checks.rayleighError < 1e-6, `${name}: Rayleigh quotient equals λ (${r.checks.rayleighError})`);
 }
 
