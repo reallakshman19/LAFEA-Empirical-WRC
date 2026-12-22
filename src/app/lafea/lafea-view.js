@@ -11,6 +11,7 @@
  * (resultReady).
  */
 import './workbench.css';
+import '../convergence/convergence.css';
 import { LafeaStandaloneController } from '../../lafea-app/standalone-controller.js';
 import { createTechSwitch } from './tech-details.js';
 import {
@@ -38,6 +39,9 @@ import {
   UNIT_SYSTEMS, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
 } from '../wrc/wrc-units.js';
 import { readStoredPlate, writeStoredPlate } from '../project/plate-store.js';
+import { convergenceHtml } from '../convergence/convergence-view.js';
+import { plateKtConvergence, platePointConvergence } from '../convergence/plate-series.js';
+import { changeWords, verdictChip } from '../convergence/verdict-chip.js';
 
 const STAGE = 'LAFEA.3';
 // One help-text choice for the whole app: the WRC calculator's "Help text" box uses the same key.
@@ -436,16 +440,21 @@ export function mountLafeaView(host, options = {}) {
           ? ` The three values agree within ${fmt(spread * 100, 3)}%: the result here is effectively the same on every mesh, so the study cannot show a trend. Pick a displacement, or a point where the stress changes (near a hole or a support).`
           : ' The value goes up and down between meshes. Try a point a little further from edges and corners, or a smaller mesh size.')
         : '';
+      const pointStudy = platePointConvergence(levels.map((l) => ({ ...l, text: `${L(l.h)} ${u.length}` })), {
+        name: quantity.label, isStress, unit: shownUnit, digits: isStress ? (u.id === 'SI' ? 2 : 0) : 5, factor: 1 / (isStress ? u.mpaPer : u.mmPer),
+      });
       resultSlot.innerHTML = `
         <table class="app-plate__levels"><thead><tr><th>Mesh size h</th><th>${esc(quantity.label)} (${shownUnit})</th></tr></thead>
           <tbody>${levels.map((l) => `<tr><td>${L(l.h)} ${u.length}</td><td>${valueText(l.value)}</td></tr>`).join('')}</tbody></table>
+        <p class="app-plate__cv" data-role="plate-convergence">${verdictChip(pointStudy.items[0].judged)} <small>${changeWords(pointStudy.items[0].judged)}</small></p>
         <p data-role="plate-formulation">${esc(PLATE_FORMULATIONS[summary.formulation])}.</p>
         <p><b>Convergence ${passed ? 'passed' : 'not passed'}</b> (${esc(summary.classification ?? '—')}). ${summary.resultReady ? 'Results are published in the workbench.' : 'Results are not publishable yet.'}
           ${esc(describeProbe(built))}. Took ${fmt(summary.seconds, 0)} s.${esc(oscillatoryNote)}</p>
         ${summary.sigmaZ ? `<p data-role="plate-sigma-z"><b>σz = ν(σx + σy) = ${S(summary.sigmaZ.value)} ${u.stress}</b> ${summary.sigmaZ.atPeak ? 'at the hole-edge peak point' : 'near the plate centre'} (x = ${L(summary.sigmaZ.x)}, y = ${L(summary.sigmaZ.y)} ${u.length}), on the finest mesh. Plane strain holds the length, so this stress acts along it; plane stress has σz = 0.</p>` : ''}
-        ${kt !== null ? `<p class="app-plate__kt"><b>Kt = σmax / σnominal = ${S(peakFine)} / ${S(built.nominalStress)} ${u.stress} = ${fmt(kt, 3)}</b>
+        ${kt !== null ? `<p class="app-plate__kt"><b>Kt = σmax / σnominal = ${S(peakFine)} / ${S(built.nominalStress)} ${u.stress} = ${fmt(kt, 3)}</b> ${verdictChip(undefined)}
           ${ref ? ` · reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)} (finite-width plate in tension, gross section; 3.0 for an infinite plate), so FE is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' · no reference value: the loading is not uniaxial tension.'}</p>
-          <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. This study meshes the hole edge in 15° segments on every level, so it checks the displacement, not the peak; "Certify Kt" runs a study on the peak itself.</p>` : ''}`;
+          <p class="app-plate__note">σmax is the maximum principal stress just inside the hole edge, 90° from the load, on the finest mesh (h = ${L(levels.at(-1).h)} ${u.length})${peakCoarse !== null ? `; on the coarsest mesh it was ${S(peakCoarse)} ${u.stress}, ${fmt(Math.abs(peakFine - peakCoarse) / peakFine * 100, 1)}% different` : ''}. This study meshes the hole edge in 15° segments on every level, so it checks the displacement, not the peak; "Certify Kt" runs a study on the peak itself.</p>` : ''}
+        ${convergenceHtml(pointStudy, { shown: 2 })}`;
       lastPlate = { input: normalizePlateInput(built.input), summary };
       setStatus(`Plate: convergence ${passed ? 'passed' : 'not passed'} (${summary.classification}). `
         + `${quantity.label} at the result point: ${valueText(fine)} ${shownUnit}${kt !== null ? `; Kt = ${fmt(kt, 3)}` : ''}. `
@@ -519,15 +528,18 @@ export function mountLafeaView(host, options = {}) {
         ktDifferencePercent: ref ? (fine.kt - ref.ktGross) / ref.ktGross * 100 : null,
         seconds: (Date.now() - started) / 1000,
       };
+      const ktStudy = plateKtConvergence(levels.map((l) => ({ h: l.h, kt: l.kt, text: `${L(l.h)} ${u.length}` })));
       const verdict = certified
         ? `<b>Kt = ${fmt(fine.kt, 3)}, certified by the convergence study</b> (${esc(summary.classification)}): the peak stress at the hole edge settles as the mesh is refined.`
-        : `<b>Kt not certified: the convergence study did not pass</b> (${esc(summary.classification ?? '—')}). The peak went up and down between meshes, so no Kt is certified; the values above are what each mesh gave. A stress read at one point moves by about 0.5% with small mesh changes, which can hide the trend; an averaged reading is planned.`;
+        : `<b>Kt not certified: the convergence study did not pass</b> (${esc(summary.classification ?? '—')}). ${summary.classification === 'DIVERGENT' ? 'The peak changed by more on the finest mesh than on the one before' : 'The peak went up and down between meshes'}, so no Kt is certified; the values above are what each mesh gave. A stress read at one point moves by about 0.5% with small mesh changes, which can hide the trend; an averaged reading is planned.`;
       slot.innerHTML = `
         <table class="app-plate__levels" data-role="kt-levels"><thead><tr><th>Mesh size h</th><th>Hole-edge segment</th><th>σmax (${u.stress})</th><th>Kt</th></tr></thead>
           <tbody>${levels.map((l) => `<tr><td>${L(l.h)} ${u.length}</td><td>${fmt(l.arcDegrees, 3)}°${l.adjusted ? ' *' : ''}</td><td>${S(l.peak)}</td><td>${fmt(l.kt, 3)}</td></tr>`).join('')}</tbody></table>
+        <p class="app-plate__cv" data-role="kt-convergence">${verdictChip(ktStudy.items[0].judged)} <small>${changeWords(ktStudy.items[0].judged)}</small></p>
         <p class="app-plate__kt" data-role="kt-verdict" data-kt-status="${certified ? 'CERTIFIED' : 'NOT_CERTIFIED'}">${verdict}
           ${ref ? ` Reference ${fmt(ref.ktGross, 3)} for d/W = ${fmt(ref.dOverW, 3)}; the finest mesh is ${fmt(Math.abs(summary.ktDifferencePercent), 1)}% ${summary.ktDifferencePercent >= 0 ? 'above' : 'below'}.` : ' No reference value: the loading is not uniaxial tension.'}</p>
-        <p class="app-plate__note">The study reads the maximum principal stress just inside the hole edge, 90° from the load, on three meshes. Its coarsest mesh is no larger than the hole, and each mesh cuts the hole edge into finer segments${adjusted ? ` (* segment adjusted from the planned ${KT_ARC_DEGREES_AT_H_EQUAL_D}° × h / d so the mesh passes its quality check)` : ''}. Took ${fmt(summary.seconds, 0)} s. The workbench now holds this study, so its results follow this verdict.</p>`;
+        <p class="app-plate__note">The study reads the maximum principal stress just inside the hole edge, 90° from the load, on three meshes. Its coarsest mesh is no larger than the hole, and each mesh cuts the hole edge into finer segments${adjusted ? ` (* segment adjusted from the planned ${KT_ARC_DEGREES_AT_H_EQUAL_D}° × h / d so the mesh passes its quality check)` : ''}. Took ${fmt(summary.seconds, 0)} s. The workbench now holds this study, so its results follow this verdict.</p>
+        ${convergenceHtml(ktStudy, { shown: 2 })}`;
       lastKt = { input: normalizePlateInput(built.input), summary };
       setStatus(certified ? `Kt = ${fmt(fine.kt, 3)}, certified by the convergence study.` : `Kt not certified: the study did not pass (${summary.classification}).`, certified ? 'ok' : 'warn');
       return summary;

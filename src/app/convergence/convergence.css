@@ -1,0 +1,30 @@
+/* Roadmap 1.1: the convergence verdict beside each FE number, and the plots under a tab's FE results. */
+.cv-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-control); color: var(--ui-text); font-size: 11px; line-height: 17px; white-space: nowrap; }
+.cv-chip i { font-style: normal; font-weight: 700; }
+.cv-chip[data-verdict="PASS"] { border-color: var(--ui-ok); }
+.cv-chip[data-verdict="PASS"] i { color: var(--ui-ok-text); }
+.cv-chip[data-verdict="NOT_CONVERGED"] { border-color: var(--ui-warn); }
+.cv-chip[data-verdict="NOT_CONVERGED"] i { color: var(--ui-warn-text); }
+.cv-chip[data-verdict="SINGULAR"] { border-color: var(--ui-bad); }
+.cv-chip[data-verdict="SINGULAR"] i { color: var(--ui-bad-text); }
+.cv-cell { white-space: nowrap; }
+.cv-cell small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 11px; }
+.cv { margin: 10px 0; }
+.cv > summary { cursor: pointer; }
+.cv__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 8px 0; }
+.cv__plot { margin: 0; padding: 8px 10px 6px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-lg); background: var(--ui-panel); min-width: 0; }
+.cv__plot figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 44px; font-size: 12px; line-height: 1.3; color: var(--ui-text); }
+.cv__plot svg { display: block; width: 100%; height: auto; }
+.cv__plot text { fill: var(--ui-muted); font-size: 10px; font-family: var(--ui-font); font-variant-numeric: tabular-nums; }
+.cv__plot text.cv__value { fill: var(--ui-text); }
+.cv__grid-line { stroke: var(--ui-line); stroke-width: 1; }
+.cv__band { fill: var(--ui-muted); opacity: 0.14; }
+.cv__limit { stroke: var(--ui-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.cv__line { fill: none; stroke: var(--ui-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cv__dot { fill: var(--ui-accent); stroke: var(--ui-panel); stroke-width: 2; }
+.cv__dot--shown { fill: var(--ui-panel); stroke: var(--ui-accent); stroke-width: 2; }
+.cv__hit { fill: transparent; }
+.cv__key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; padding: 0; list-style: none; color: var(--ui-muted); font-size: 12px; }
+.cv__key svg { vertical-align: middle; margin-right: 5px; }
+.cv__tablewrap { max-width: 100%; overflow-x: auto; }
+.cv__tablewrap td:last-child { white-space: normal; min-width: 220px; }

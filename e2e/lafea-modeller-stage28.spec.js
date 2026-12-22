@@ -109,20 +109,20 @@ test('13 export after region reassignment retains stable engineering ID',async({
  await open(page,[...base,...split(250),region('pressure','low')]);await ready(page);await select(page,'pressure');await field(page,'Target body').selectOption('rejoin');await apply(page);await ready(page);
  const out=await save(page,'Export engineering model');expect(out.regionReferences.find(r=>r.id==='pressure').inputs).toEqual(['rejoin','host']);expect(out.source.features.filter(f=>f.id==='pressure')).toHaveLength(1);
   const bound=out.regionOwnership.find(r=>r.id==='pressure');expect(bound).toMatchObject({target:'rejoin',root:'host',role:'inner',state:'mapped',sourceRevision:out.revision,representation:'display-tessellation-association'});expect(bound.nativeAreaMm2).toBeCloseTo(2*Math.PI*90*500,3);expect(bound.displayFaces.length).toBe(bound.nativeFaceCount);expect(bound.displayFaces.every(f=>f.surface==='CYLINDRE'&&f.triangleCount>0&&Number.isInteger(f.triangleStart))).toBe(true);expect(JSON.stringify(out.source)).not.toContain('nativeFaceIds');
-  await field(page,'Native root').selectOption('other');await apply(page);await expect(page.locator('[data-region="pressure"]')).toHaveAttribute('data-state','unresolved',{timeout:90000});const wrong=await save(page,'Export engineering model');expect(wrong.regionOwnership.find(r=>r.id==='pressure')).toMatchObject({state:'unresolved',displayFaces:[]});
+  await field(page,'Host shell').selectOption('other');await apply(page);await expect(page.locator('[data-region="pressure"]')).toHaveAttribute('data-state','unresolved',{timeout:90000});const wrong=await save(page,'Export engineering model');expect(wrong.regionOwnership.find(r=>r.id==='pressure')).toMatchObject({state:'unresolved',displayFaces:[]});
 });
 test('14 explicit tab recovery opt out preserves saved export, not stale session',async({page})=>{
  await open(page,boxes,9);await ready(page);const model=await save(page);await field(page,'Recover committed edits in this tab').uncheck();await page.reload();
  await expect(field(page,'Recover committed edits in this tab')).not.toBeChecked();await expect(page.locator('[data-feature="box"]')).toHaveCount(0);await open(page,model.features,model.revision);await ready(page);expect(await volume(page,'box')).toBeCloseTo(6000,5);
 });
 test('15 wrong native root cannot claim coincident geometry',async({page})=>{
- await open(page,[...base,region('pressure','host')]);await ready(page);await select(page,'pressure');await field(page,'Native root').selectOption('other');await apply(page);
+ await open(page,[...base,region('pressure','host')]);await ready(page);await select(page,'pressure');await field(page,'Host shell').selectOption('other');await apply(page);
  const row=page.locator('[data-region="pressure"]');await expect(row).toHaveAttribute('data-state','unresolved',{timeout:90000});await click(page,'Undo');await expect(row).toHaveAttribute('data-state','resolved',{timeout:90000});
 });
 test('16 excessive support tolerance is advisory and reversible',async({page})=>{
- await open(page,[...base,region('pressure','host')]);await ready(page);await select(page,'pressure');await field(page,'Region tolerance (mm)').fill('20');await apply(page);
+ await open(page,[...base,region('pressure','host')]);await ready(page);await select(page,'pressure');await field(page,'Surface tolerance (mm)').fill('20');await apply(page);
  const row=page.locator('[data-region="pressure"]');await expect(row).toHaveAttribute('data-state','unresolved',{timeout:90000});expect((await save(page)).features.find(f=>f.id==='pressure').params.tolerance).toBe(20);
- await select(page,'pressure');await field(page,'Region tolerance (mm)').fill('.001');await apply(page);await expect(row).toHaveAttribute('data-state','resolved',{timeout:90000});
+ await select(page,'pressure');await field(page,'Surface tolerance (mm)').fill('.001');await apply(page);await expect(row).toHaveAttribute('data-state','resolved',{timeout:90000});
 });
 test('17 lost surface stays unresolved after save and reopen',async({page})=>{
  const features=[...base,F('bore95','solid-cylinder',{radius:95,length:500}),F('removed','subtract',{},['host','bore95']),region('pressure','removed')];

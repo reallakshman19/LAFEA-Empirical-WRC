@@ -5,11 +5,11 @@
 import './ui-kit.css';
 import { esc } from './fields.js';
 
-/** The title, one line on the method and units, and the actions ([{ act, label }]: buttons with data-act). */
+/** The title, one line on the method and units, and the actions ([{ act, label, title }]: buttons with data-act; title optional). */
 export function headerHtml({ title, basis, actions = [] }) {
   return `<header class="wrc__bar kit__header">
     <div class="kit__heading"><h1 class="kit__title">${esc(title)}</h1><p class="kit__basis">${esc(basis)}</p></div>
-    <span class="wrc__spacer"></span>${actions.map((a) => `<button type="button" data-act="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
+    <span class="wrc__spacer"></span>${actions.map((a) => `<button type="button" data-act="${esc(a.act)}"${a.title ? ` title="${esc(a.title)}"` : ''}>${esc(a.label)}</button>`).join('')}
   </header>`;
 }
 
