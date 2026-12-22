@@ -269,7 +269,7 @@ export function solveBarePipeFe(spec, options = {}) {
     resultRequests: { ...RESULT_REQUEST, stressSurfaces: [...RESULT_REQUEST.stressSurfaces] }, qualificationProfile: qualificationProfile(), limitations: [...BASE_LIMITATIONS],
   };
   const model = createCanonicalLocalShellModel(source);
-  const evidence = buildShellElementEvidence(model);
+  const evidence = buildShellElementEvidence(model, options.normalRotation ? { normalRotation: options.normalRotation } : {});
   const mNodes = model.nodes;
   const meta = new Map(nodes.map((n) => [n.nodeId, n]));
   // The reduced unknowns: every DOF but the diaphragms' UY, UZ at both ends and UX at one end node.
