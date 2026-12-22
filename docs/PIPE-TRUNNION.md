@@ -166,6 +166,13 @@ What it changed (level 1, EPRI's 10 in pipe; "old" is the earlier default, repro
   E5's torsion would be −20 % against EPRI. Recorded, not chased here.
 - The tab's example (β 0.73): in-plane k at levels 0, 1, 2 is 0.305, 0.303, 0.299 (was 0.285, 0.294, 0.297), so the
   three levels now agree within 2 % (was 4 %). Unknowns 12,284 / 19,200 / 37,082 (was 10,604 / 17,600 / 36,122).
+- Against CalculiX (tools/calculix, the trunnion case): every k moves towards CalculiX or stays. The example's in-plane
+  k goes from −33.5 % to −31.6 %, out-of-plane from −27.1 % to −26.0 %, E1 in-plane from −13.7 % to −12.9 %; the hot
+  spots move under 0.2 points. The two example values moved past the gate's 1 point, so the trunnion entries in
+  `tools/calculix/recorded-misses.json` and the trunnion rows of the results page were re-recorded from the app with
+  the new default (CalculiX's own numbers unchanged). E1 in-plane over the three meshes is now 4.538, 4.542, 4.569 (was
+  4.452, 4.501, 4.547; CalculiX 5.216): the app is still stiffer, which the shell core handover
+  (tools/calculix/HANDOVER-SHELL-CORE.md) puts down mostly to the shell core, not the tube mesh.
 
 ### Beside the nozzle cross-check
 
