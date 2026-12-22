@@ -17,6 +17,7 @@ export const FALSIFIERS = [
   one('a pad that is not drawn turned off on the tab', LINK, "l.trim.params.tabPad === 'not-drawn' ? undefined : null", 'null'),
   one('the pad\'s width taken from the centre line', LINK, 'width: clean(num(padSection.params.outerRadius) - radius)', 'width: clean(num(padSection.params.outerRadius))'),
   one('a pad taken away in the modeller left on', LINK, 'else if (read.pad === null) next.pad.on = false;', ''),
+  one('a pad with no clear owner dropped without a word', LINK, "const problems = l.warnings.filter((w) => !(deleted && w.startsWith('Stored pad')));", 'const problems = [];'),
   one('an inclined trunnion taken as square', LINK, 'if (num(placement.params.inclination) !== 0)', 'if (false)'),
   one('the FE run on the tab\'s sizes, not the model\'s', FE, 'const c = mergeTrunnion(tabCase, read);', 'const c = mergeTrunnion(tabCase, readTrunnion(features, id)) && tabCase;'),
   one('a blank load run as if it were filled in', FE, 'if (missing.length) return', 'if (false) return'),
