@@ -8,8 +8,8 @@
  * Fails when:
  *  - the first-load JS is over the limit;
  *  - the LAFEA standalone controller is in the first load (it must stay a lazy chunk);
- *  - the pipe-shoe screen (src/app/shoe/shoe-panel.js) is not its own lazy chunk, or is in the first load (it loads
- *    when its tab is first shown, shoe-lazy.js);
+ *  - the pipe-shoe screen (src/app/shoe/shoe-panel.js) or the WRC 537 one (src/app/wrc/wrc-panel.js) is not its own
+ *    lazy chunk, or is in the first load (each loads when its tab is first shown, shoe-lazy.js and wrc-lazy.js);
  *  - dist/index.html does not load the entry chunk the manifest names.
  */
 import { readFileSync, statSync } from 'node:fs';
@@ -67,7 +67,7 @@ for (const row of rows) {
 }
 
 // Lazy screens: each must be its own chunk (a dynamic entry), and not reached from the entry by static imports.
-for (const [source, words] of [['src/app/shoe/shoe-panel.js', 'The pipe-shoe screen']]) {
+for (const [source, words] of [['src/app/shoe/shoe-panel.js', 'The pipe-shoe screen'], ['src/app/wrc/wrc-panel.js', 'The WRC 537 screen']]) {
   // Vite keys a lazy chunk by its source path, or (when it also shares code) as "_<name>-<hash>.js" with `name` set.
   const name = source.split('/').pop().replace(/\.js$/u, '');
   const chunk = manifest[source] ?? Object.values(manifest).find((c) => c.name === name && c.file.endsWith('.js'));
@@ -88,4 +88,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   process.exit(1);
 }
-console.log('PASS: first-load JS is within the limit, and LAFEA and the pipe-shoe screen are lazy-loaded.');
+console.log('PASS: first-load JS is within the limit, and LAFEA, the pipe-shoe screen and the WRC 537 screen are lazy-loaded.');

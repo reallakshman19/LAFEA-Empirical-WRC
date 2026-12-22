@@ -251,3 +251,37 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(calc.locator('.wrc__fetable tbody .cv-chip[data-verdict="NOT_JUDGED"]')).toHaveCount(0);
   await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
 });
+
+test('the calculator loads when its tab is first shown; a project saved or opened before then uses the saved vessel', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  const loaded = () => requests.some((url) => /wrc-panel/u.test(url));
+  await page.goto('/index.html#STATUS');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'SHOE'); });
+  await page.reload();
+  const od = () => page.evaluate(async () => (await window.LafeaEmpApp.project.snapshot()).wrc.vessel.shell.shellOutsideDiameter);
+  expect(await od(), 'the starting vessel').toBe(1000);
+  await page.evaluate(async () => {
+    const project = await window.LafeaEmpApp.project.snapshot();
+    project.wrc.vessel.shell.shellOutsideDiameter = 1234;
+    await window.LafeaEmpApp.project.apply(project);
+  });
+  expect(await od(), 'the opened vessel, before the screen has loaded').toBe(1234);
+  expect(loaded(), 'neither saving nor opening a project loads the screen').toBe(false);
+
+  await page.goto('/index.html#EMPIRICAL');
+  await page.locator('#empirical-tab-WRC').click();
+  await expect(page.locator('[data-empirical-subview="WRC"] [data-k="shellOutsideDiameter"]')).toHaveValue('1234');
+  await expect(page.locator('[data-role="wrc-loading"]')).toHaveCount(0);
+  expect(loaded()).toBe(true);
+});
+
+test('a calculator that cannot be fetched says so, and Try again loads it', async ({ page }) => {
+  await page.route(/wrc-panel/u, (route) => route.abort());
+  await page.reload();
+  const tab = page.locator('[data-empirical-subview="WRC"]');
+  await expect(tab.getByRole('alert')).toContainText('Could not load the WRC 537 calculator');
+  await page.unroute(/wrc-panel/u);
+  await tab.getByRole('button', { name: 'Try again' }).click();
+  await expect(tab.locator('[data-k="shellOutsideDiameter"]')).toHaveValue('1000');
+});

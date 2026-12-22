@@ -1,8 +1,8 @@
 /**
  * WRC 537 calculator panel: plain inputs → live results, report, save/open.
  */
-import './wrc.css';
 import '../convergence/convergence.css';
+import { saveVessel, storedVessel } from './wrc-lazy.js';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
@@ -42,8 +42,6 @@ import {
 } from './wrc-units.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 
-const STORAGE_KEY = 'lafea-emp-app/wrc-case'; // before canvas A2: one case, read once and kept as a fallback
-const VESSEL_KEY = 'lafea-emp-app/wrc-vessel';
 const HELP_KEY = 'lafea-emp-app/wrc-help';
 
 /**
@@ -156,11 +154,12 @@ const SHORT_LOCATION = Object.freeze({ ATTACHMENT: '', JUNCTION: 'shell + pad', 
 const TIER_SHORT = Object.freeze({ SOURCE_QUALIFIED: 'γ = 5 row', TABULATED_ROW: 'tabulated γ row', INTERPOLATED: 'interpolated γ', HELD: 'held at a curve end' });
 const SPHERE_TIER_SHORT = Object.freeze({ TABULATED_ROW: 'WRC 537 sphere chart', INTERPOLATED: 'between sphere charts', HELD: 'held at a curve end' });
 
-export function mountWrcCalculator(host) {
+/** Mounts the calculator in `host`, on `start` (the saved vessel). wrc.css is loaded by main.js: the other calculator tabs use it too. */
+export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}) {
   const doc = host.ownerDocument;
   // The vessel (canvas A2) holds every attachment; `state` is the active one as the calculator's case, which
   // the form edits. sync() writes it back into the vessel.
-  let vessel = loadSavedVessel() ?? vesselFromCase(loadSaved() ?? DEFAULT_CASE);
+  let vessel = start;
   let state = caseFor(vessel);
   let check = null;
   let checks = null; // canvas A4: spacing and range checks on the layout (vessel-checks.js)
@@ -1873,18 +1872,3 @@ function ratioCell(item) {
 }
 function slug(text) { return (String(text || 'wrc-case').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wrc-case').slice(0, 60); }
 function escapeHtml(text) { return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function loadSaved() {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? normalizeCase(parsed) : null;
-  } catch { return null; }
-}
-function loadSavedVessel() {
-  try {
-    const raw = globalThis.localStorage?.getItem(VESSEL_KEY);
-    return raw ? normalizeVessel(JSON.parse(raw)) : null;
-  } catch { return null; }
-}
-function saveVessel(v) { try { globalThis.localStorage?.setItem(VESSEL_KEY, JSON.stringify(v)); } catch { /* storage optional */ } }

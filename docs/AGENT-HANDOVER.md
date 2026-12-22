@@ -65,6 +65,7 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 | `src/app/wrc/wrc-calc.js` | **The WRC 537 calculation.** `calculateWrc537` (one location), `calculateWrcAttachment` (adds pad locations), `calculateWrc537Cases` (load cases, envelope, governing), `classifyGamma`, `buildCodeCheck`, `wrcFeReference`, `DEFAULT_CASE`, `WRC_COORDINATES`, `EXAMPLE_CASES`, `WRC_GAMMA_GRID`. Pure functions; no DOM. |
 | `src/app/wrc/wrc537-rectangular.js` | WRC 537 Tables 6–8 and the rectangular-attachment term factors (lugs). |
 | `src/app/wrc/wrc-panel.js` | The whole WRC UI: form, load-case tabs, vessel table, canvas controls, FE section, save/open, `sync()`. The biggest file (76 kB). |
+| `src/app/wrc/wrc-lazy.js` | Loads the WRC screen when its tab is first shown; until then a project saves and opens the vessel kept in the browser. |
 | `src/app/wrc/wrc-units.js` | SI ⇄ US conversion. **Internal units are always mm, N, N·mm and MPa**; only display converts. |
 | `src/app/wrc/wrc-report.js` | The per-attachment HTML report (`attachmentReportParts`, `reportDocument`, `REPORT_STYLE`). |
 | `src/app/wrc/vessel-model.js` | The vessel model: shell keys, attachments, `caseFor(vessel, i)`, `normalizeCase`, `EXAMPLE_VESSELS`. |
