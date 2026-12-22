@@ -1,0 +1,10 @@
+/* Roadmap 1.2: the stress category section under a tab's FE results. */
+.sc { margin: 14px 0; }
+.sc__wrap { max-width: 100%; overflow-x: auto; }
+.sc__required { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--ui-warn); border-radius: var(--ui-radius-lg); font-size: 12px; }
+.sc__used { white-space: nowrap; }
+.sc__bar { display: inline-block; width: 90px; height: 8px; margin-right: 6px; border: 1px solid var(--ui-line); border-radius: 4px; background: var(--ui-control); overflow: hidden; vertical-align: middle; }
+.sc__bar i { display: block; height: 100%; background: var(--ui-ok); }
+.sc__bar i[data-pass="false"] { background: var(--ui-bad); }
+.sc__bar i[data-pass="open"] { background: var(--ui-warn); }
+.sc__open { color: var(--ui-warn); }

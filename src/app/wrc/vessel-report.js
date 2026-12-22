@@ -81,7 +81,7 @@ export function buildVesselReportHtml(vessel, options = {}) {
 }
 
 /** The vessel report's page title, body HTML and style, for embedding (Phase 6: the project report). */
-export function vesselReportContent(vessel, { generatedAt = new Date(), appVersion = '', fe = null, feResults = null } = {}) {
+export function vesselReportContent(vessel, { generatedAt = new Date(), appVersion = '', fe = null, feResults = null, feCategories } = {}) {
   const check = checkVessel(vessel);
   const cases = check.rows.map((r) => r.input);
   const checks = vesselChecks(cases, check.rows.map((r) => r.batch));
@@ -160,7 +160,7 @@ ${messages.length ? `<h3>Checks on the layout</h3>
 
   // Phase 7.3: the FE for every attachment, in a chapter after the attachments and apart from them. It includes
   // the single cross-check's run, so that run is then not repeated in its attachment's section.
-  const feChapter = feResults ? vesselFeChapterHtml(vessel, feResults, { number: String(4 + n), map }) : null;
+  const feChapter = feResults ? vesselFeChapterHtml(vessel, feResults, { number: String(4 + n), map, categories: feCategories }) : null;
 
   // 4…: each attachment's full report.
   const limitations = new Set();
