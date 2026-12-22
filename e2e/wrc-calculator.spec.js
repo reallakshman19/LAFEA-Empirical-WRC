@@ -243,7 +243,8 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await calc.locator('[data-k="allowableS"]').fill('138');
   await expect(categories).toHaveAttribute('data-status', 'CALCULATED');
   await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(3);
-  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('2.16');
+  // 2.23 with the shell core's DISPLACEMENT rule (2026-12-22): the FE maximum the table shows; 2.16 before.
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('2.23');
   await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('414.00 3 S');
   await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('Within');
 
