@@ -19,7 +19,7 @@ export const FALSIFIERS = [
   one('read a full wall away', FE, 'const at = { pipe: g.tw / 2, tube: g.T / 2 };', 'const at = { pipe: g.tw, tube: g.T };'),
   one('the mesh row before the point, not the point', FE, 'const v = (key) => a[key] + share * (b[key] - a[key]);', 'const v = (key) => a[key];'),
   one('only the outside surface', FE, "        for (const surface of ['TOP', 'BOTTOM']) {\n          const [a, b]", "        for (const surface of ['TOP']) {\n          const [a, b]"),
-  one('a reading with a pad, for which the report has no point', FE, 'if (!g.open || g.pad) return null;', 'if (!g.open) return null;'),
+  one('a reading with a pad, for which the report has no point', FE, 'if (!g.open || g.pad || g.weld) return null;', 'if (!g.open || g.weld) return null;'),
   one('the smaller side', BRANCH, 'const at = tube.stressIntensity >= pipe.stressIntensity ? tube : pipe;', 'const at = tube.stressIntensity >= pipe.stressIntensity ? pipe : tube;'),
 ];
 

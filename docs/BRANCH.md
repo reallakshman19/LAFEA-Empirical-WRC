@@ -58,6 +58,37 @@ caps), and a `junction` reading (largest stress intensity in the elements touchi
 
 Both changes were made after the first comparison; each rests on a test that does not use EPRI's numbers.
 
+### The weld leg, as the stiff case (2026-12-23, roadmap 1.3)
+
+The two shells are joined at one line: the joint that gives most. A fillet weld ties them over its legs. Two options of
+the trunnion and branch FE, both off by default, bound that (owner, 2026-12-22: the rigid leg is the stiff case of a
+sensitivity; the weld-line joint stays the default):
+
+- `weldLeg` (mm) puts both toes on the mesh: the leg along the pipe from the trunnion's outside surface, and up the
+  trunnion from the outside surface of the pipe or pad. Hot spots and C are then read outside the toes.
+- `weldLink: 'RIGID'` also ties every node between the toes, column by column, as one rigid piece.
+
+There is no factor in it: the leg is an input. A real weld is steel, not rigid, so it lies between the two. Leg equal to the
+branch's wall (an example, not a code size), three of EPRI's geometries, support 'one', mesh level 1; k in-plane /
+out-of-plane / torsion:
+
+| Model | Shell core rule | Joined at the weld line | Rigid weld leg | Change |
+|---|---|---|---|---|
+| 11 | today's default | 9.00 / 52.5 / 1.11 | 7.30 / 44.3 / 1.05 | -19 / -16 / -6 % |
+| 13 | today's default | 4.50 / 15.7 / 0.99 | 2.99 / 11.0 / 0.81 | -33 / -30 / -18 % |
+| 33 | today's default | 3.91 / 10.3 / 0.24 | 2.84 / 8.24 / 0.16 | -27 / -20 / -35 % |
+| 11 | repaired (option) | 9.78 / 57.1 / 1.17 | 7.99 / 48.1 / 1.10 | -18 / -16 / -6 % |
+| 13 | repaired (option) | 4.89 / 17.1 / 1.04 | 3.24 / 11.7 / 0.85 | -34 / -32 / -18 % |
+| 33 | repaired (option) | 4.77 / 13.8 / 0.26 | 3.30 / 9.93 / 0.18 | -31 / -28 / -32 % |
+
+Putting the toes on the mesh without tying them moves k by about 2 % at most. **The rigid leg is not the way to EPRI's k**: EPRI's
+models have no weld leg, our k is already low against them, and the rigid leg lowers it further. No published result with a
+modelled weld leg was found to compare with, so this is guarded by the mechanics only: the toes' places, k can only fall,
+equilibrium and energy (`scripts/wrc-weld-link-check.mjs` and its falsifiers).
+
+Simplified: the leg up the trunnion is measured along its axis from half the wall above the mid-surface, the same all round,
+though at a large d/D the pipe's surface meets the trunnion at a slant.
+
 ## 4. Benchmark: EPRI TR-110996's own FE
 
 Criteria written before the first comparison (2026-12-19 17:11 Muscat): k in-plane and out-of-plane within 15 %,

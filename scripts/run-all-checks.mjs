@@ -60,6 +60,8 @@ const SCRIPT_TIMEOUT = {
   // run the quick part (about 8 s) once each.
   'wrc-branch-peak-check.mjs': 900000,
   'wrc-branch-peak-falsifiers.mjs': 900000,
+  // The weld-aware joint: eight coarse solves, about 25 s alone; its falsifiers run the quick part once each.
+  'wrc-weld-link-falsifiers.mjs': 900000,
   // The pipe's buckling under external pressure: six benchmarks on the fine mesh, about 75 s alone; its falsifiers run
   // the quick part (about 25 s) once each, 14 of them.
   'wrc-ext-pressure-fe-check.mjs': 900000,
