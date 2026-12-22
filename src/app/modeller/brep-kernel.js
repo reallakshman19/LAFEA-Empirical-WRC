@@ -60,6 +60,8 @@ export function createKernelSession() {
           current.set(id,entry);
           // Physical CAD remains available when display tessellation fails.
           try{if (entry.meshKey!==meshKey) {
+            // OCCT keeps a mesh it already has when only the angle step changes, so drop it first.
+            if(entry.meshKey!==null)oc.BRepTools.Clean(entry.shape.wrapped,true);
             const mesh=entry.shape.mesh({tolerance,angularTolerance});
             if (!mesh.vertices.length || !mesh.triangles.length) throw new Error('Kernel returned empty tessellation');
             let mapping;

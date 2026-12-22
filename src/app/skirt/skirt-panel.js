@@ -12,6 +12,10 @@
  * The case is kept in this browser. Lengths mm, temperatures °C, stresses MPa.
  */
 import '../shoe/shoe.css';
+import '../convergence/convergence.css';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
+import { skirtConvergence } from '../convergence/skirt-series.js';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
 import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feMissingInputs, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
 import { SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
@@ -38,7 +42,6 @@ const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
-const pct = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)} %` : '—');
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(SKIRT_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(SKIRT_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
@@ -125,7 +128,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
         <div class="shoe__actions">
           <button type="button" data-act="feRun">Run the FE</button>
           <button type="button" data-act="feStop" hidden>Stop</button>
-          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with the change</label>
+          <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
         <div data-role="skirt-fe-status" aria-live="polite"></div>
         <div data-role="skirt-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
@@ -186,29 +189,32 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
     const hand = runSkirtCase(run.state);
     if (!hand.ok) { out.innerHTML = ''; return; }
-    const c = skirtFeComparison(run.results, hand);
-    const many = run.results.length > 1;
+    const c = skirtFeComparison(shownResults(run.results), hand);
+    const judging = running && run.levels.length > 2;
+    const study = skirtConvergence(run.results);
+    const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
     out.innerHTML = `<p class="wrc__help" data-role="skirt-fe-mesh">Mesh: ${run.results.map((x) => `${x.elements.toLocaleString('en')} elements (${x.geometry.nT} through each wall)`).join(', then ')}. Heat balance ${c.last.heat.balance.toExponential(1)}. MPa, °C, mm.</p>
-      <table class="wrc__table" data-role="skirt-fe-table"><thead><tr><th>Result</th><th>FE</th><th>Workbook</th><th>Fin theory</th>${many ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
-      <tr><td>Skirt's top, mid-wall</td><td>${f1(c.skirtTopC)} °C</td><td>${f1(hand.case.design.topC)} °C (assumed)</td><td>${f1(hand.case.design.topC)} °C (assumed)</td>${many ? '<td>—</td>' : ''}</tr>
-      <tr><td>F (average fraction of T − Ta)</td><td>${f4(c.F.fe)}</td><td>${f4(c.F.workbook)}</td><td>${f4(c.F.fin)}</td>${many ? '<td>—</td>' : ''}</tr>
-      <tr><td>Average temperature T'</td><td>${f2(c.meanC.fe)} °C</td><td>${f2(c.meanC.workbook)} °C</td><td>${f2(c.meanC.fin)} °C</td>${many ? '<td>—</td>' : ''}</tr>
-      <tr><td>Growth of the skirt</td><td>${f3(c.growth.fe)} mm</td><td>${f3(c.growth.workbook)} mm</td><td>${f3(c.growth.fin)} mm</td>${many ? '<td>—</td>' : ''}</tr>
+      <table class="wrc__table" data-role="skirt-fe-table"><thead><tr><th>Result</th><th>FE</th><th>Workbook</th><th>Fin theory</th><th>Convergence</th></tr></thead><tbody>
+      <tr><td>Skirt's top, mid-wall</td><td>${f1(c.skirtTopC)} °C</td><td>${f1(hand.case.design.topC)} °C (assumed)</td><td>${f1(hand.case.design.topC)} °C (assumed)</td>${verdict('top-c')}</tr>
+      <tr><td>F (average fraction of T − Ta)</td><td>${f4(c.F.fe)}</td><td>${f4(c.F.workbook)}</td><td>${f4(c.F.fin)}</td>${verdict('F')}</tr>
+      <tr><td>Average temperature T'</td><td>${f2(c.meanC.fe)} °C</td><td>${f2(c.meanC.workbook)} °C</td><td>${f2(c.meanC.fin)} °C</td>${verdict('mean-c')}</tr>
+      <tr><td>Growth of the skirt</td><td>${f3(c.growth.fe)} mm</td><td>${f3(c.growth.workbook)} mm</td><td>${f3(c.growth.fin)} mm</td>${verdict('growth')}</tr>
       </tbody></table>
-      <table class="wrc__table" data-role="skirt-fe-stress"><thead><tr><th>Thermal stress in the skirt</th><th>FE</th><th>Shell estimate (rigid vessel)</th>${many ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
-      <tr><td>Axial bending, linearised across the wall at the skirt's top</td><td>${f1(c.top.axialBending)}</td><td>${f1(c.shellTopBending)}</td>${many ? `<td>${pct(c.top.change)}</td>` : ''}</tr>
-      <tr><td>Membrane + bending stress intensity, half a wall below the top</td><td>${f1(c.half.mb)}</td><td>—</td>${many ? `<td>${pct(c.half.change)}</td>` : ''}</tr>
-      <tr><td>Highest stress intensity in the skirt (at a sharp corner: grows with the mesh)</td><td>${f1(c.peak.skirt)}</td><td>—</td>${many ? `<td>${pct(c.peakChange)}</td>` : ''}</tr>
-      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ 3·S (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${many ? '<td>—</td>' : ''}</tr>` : ''}
-      <tr><td>Highest in the shell, ring, head</td><td>${f1(c.peak.shell)}, ${f1(c.peak.ring)}, ${f1(c.peak.head)}</td><td>—</td>${many ? '<td>—</td>' : ''}</tr>
+      <table class="wrc__table" data-role="skirt-fe-stress"><thead><tr><th>Thermal stress in the skirt</th><th>FE</th><th>Shell estimate (rigid vessel)</th><th>Convergence</th></tr></thead><tbody>
+      <tr><td>Axial bending, linearised across the wall at the skirt's top</td><td>${f1(c.top.axialBending)}</td><td>${f1(c.shellTopBending)}</td>${verdict('top-bending')}</tr>
+      <tr><td>Membrane + bending stress intensity, half a wall below the top</td><td>${f1(c.half.mb)}</td><td>—</td>${verdict('half')}</tr>
+      <tr><td>Highest stress intensity in the skirt (at a sharp corner: grows with the mesh)</td><td>${f1(c.peak.skirt)}</td><td>—</td>${verdict('peak-skirt')}</tr>
+      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ 3·S (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${verdict('screen')}</tr>` : ''}
+      ${[['shell', c.peak.shell], ['ring', c.peak.ring], ['head', c.peak.head]].map(([part, v]) => `<tr><td>Highest in the ${part}</td><td>${f1(v)}</td><td>—</td>${verdict(`peak-${part}`)}</tr>`).join('')}
       </tbody></table>
       <p class="wrc__help">Thermal (secondary) stress only. The linearised numbers are the ones to compare with a range limit; the corner peak is not converged by nature. FE ÷ shell estimate at the top: ${f2(c.top.axialBending / c.shellTopBending)}.</p>
+      ${convergenceHtml(study, { judging })}
       ${junctionSvg(c.last)}`;
   }
 
@@ -226,7 +232,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     if (run?.worker) run.worker.terminate();
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
-    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ input, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {

@@ -18,6 +18,7 @@ import { buildUnrolledHtml, unrolledLayout } from './vessel-unrolled.js';
 import { stressMap } from './vessel-stressmap.js';
 import { feChapterHtml } from './wrc-report.js';
 import { stressText, unitSystem } from './wrc-units.js';
+import { verdictWords } from '../convergence/verdict-chip.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -81,13 +82,13 @@ export function vesselFeChapterHtml(vessel, results, { number = 'B.1', map } = {
       return `<tr data-fe-run="${run.index}:${run.caseIndex}" data-fe-state="done"><td>${name(run.index)}</td><td>${esc(run.caseName)}</td>`
         + `<td class="n">${c.wrcSI === null ? '<small>FE only</small>' : `${S(c.wrcSI)} <small>${c.wrcLocation}</small>`}</td>`
         + `<td class="n">${S(c.feSI)} <small>${c.feLocation}</small></td><td class="n">${c.ratio === null ? '—' : fmt(c.ratio, 2)}</td>`
-        + `<td><small>${result.mesh?.dofs ?? '?'} DOF</small></td></tr>`;
+        + `<td>${esc(verdictWords(result.convergence?.items[0].judged))}</td><td><small>${result.mesh?.dofs ?? '?'} DOF</small></td></tr>`;
     }),
-    ...unsolved.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="none"><td>${name(r.index)}</td><td>${esc(r.caseName)}</td><td colspan="4" class="muted">not solved in this session</td></tr>`),
-    ...skipped.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="skipped"><td>${name(r.index)}</td><td>${esc(r.caseName)}</td><td colspan="4"><span class="warn">cannot be run: ${esc(r.reason)}</span></td></tr>`),
+    ...unsolved.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="none"><td>${name(r.index)}</td><td>${esc(r.caseName)}</td><td colspan="5" class="muted">not solved in this session</td></tr>`),
+    ...skipped.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="skipped"><td>${name(r.index)}</td><td>${esc(r.caseName)}</td><td colspan="5"><span class="warn">cannot be run: ${esc(r.reason)}</span></td></tr>`),
   ].join('\n');
   const table = `<table data-role="vessel-fe-report-table">
-<tr><th>Attachment</th><th>Load case</th><th class="n">WRC 537 SI (${u.stress})</th><th class="n">Shell FE SI (${u.stress})</th><th class="n">FE / WRC</th><th>Model</th></tr>
+<tr><th>Attachment</th><th>Load case</th><th class="n">WRC 537 SI (${u.stress})</th><th class="n">Shell FE SI (${u.stress})</th><th class="n">FE / WRC</th><th>Convergence</th><th>Model</th></tr>
 ${rows}
 </table>
 <div class="muted">The highest stress intensity of the 8 WRC points in each load case, without pressure or K<sub>n</sub>/K<sub>b</sub>, at the pad edge where there is a pad. "FE only": WRC 537 has no result for this attachment, so the FE stands alone.</div>`;

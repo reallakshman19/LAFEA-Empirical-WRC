@@ -73,7 +73,7 @@ await ok('the queue solves in order with progress; nothing changed means nothing
   assert.deepEqual(first.runs.map((r) => r.status), [FE_RUN_STATUS.SOLVED, FE_RUN_STATUS.SOLVED, FE_RUN_STATUS.SOLVED]);
   assert.deepEqual(solved, runs.map((r) => r.reference.loadsBase.P));
   assert.deepEqual(progress, [[0, 3, true], [1, 3, false], [1, 3, true], [2, 3, false], [2, 3, true], [3, 3, false]]);
-  assert.equal(estimateFeSeconds(runs, new Map()), 45 + 45 + 120);
+  assert.equal(estimateFeSeconds(runs, new Map()), 170 + 170 + 450, 'three meshes a run since roadmap 1.1');
   assert.equal(estimateFeSeconds(runs, queue.cache), 0);
   const second = await queue.run(runs);
   assert.equal(solved.length, 3, 'nothing solved the second time');
@@ -108,6 +108,28 @@ await ok('cancel stops the run in progress and the rest; a failure is reported a
   assert.deepEqual(mixed.runs.map((r) => r.status), [FE_RUN_STATUS.SOLVED, FE_RUN_STATUS.SOLVED, FE_RUN_STATUS.ERROR]);
   assert.equal(mixed.runs[2].error, 'LUG model refused');
   assert.equal(failing.cache.size, 2, 'a failure is not kept');
+});
+
+await ok('cancelled while its convergence is judged: the number stays, and the next run judges it', async () => {
+  const runs = vesselFeRuns(example()).runs.slice(0, 1);
+  const cache = new Map();
+  let queue;
+  queue = createFeQueue({
+    cache,
+    solve: (reference, { signal }) => new Promise((resolve, reject) => {
+      cache.set(runs[0].key, { ...fakeResult(1), convergence: null }); // the panel keeps the shown mesh's result at once
+      signal.addEventListener('abort', () => reject(new Error('Cancelled.')), { once: true });
+      setTimeout(() => queue.cancel(), 5);
+    }),
+  });
+  const out = await queue.run(runs);
+  assert.deepEqual(out.runs.map((r) => r.status), [FE_RUN_STATUS.SOLVED]);
+  assert.equal(cache.get(runs[0].key).convergence, null);
+  let calls = 0;
+  const again = createFeQueue({ cache, solve: async () => { calls += 1; return { ...fakeResult(1), convergence: { items: [] } }; } });
+  assert.equal((await again.run(runs)).runs[0].status, FE_RUN_STATUS.SOLVED);
+  assert.equal((await again.run(runs)).runs[0].status, FE_RUN_STATUS.CACHED);
+  assert.equal(calls, 1, 'judged once, then kept');
 });
 
 await ok('no empirical number changes: WRC 537 results are identical before and after a queue run', async () => {

@@ -15,13 +15,13 @@ export function wrcScreenOperation(p,inputs){
  */
 export function buildWrcScreen(load,host,placement,source,intent,settings){
   const unresolved=reason=>({state:'unavailable',reason});
-  if(load?.state!=='mapped'||!load.wrc||host?.kind!=='annular-sweep'||host.path.kind!=='line-path'||placement?.inclination!==0)return unresolved('Existing WRC coordinate bridge is radial cylinder only; retain local loads for other methods');
+  if(load?.state!=='mapped'||!load.wrc||host?.kind!=='annular-sweep'||host.path.kind!=='line-path'||placement?.inclination!==0)return unresolved('WRC 537 is offered here only for an attachment square to a straight pipe. Use another method for this one; its loads are kept.');
   let outer,inner;
   const rectangle=alignedFootprint(rectangularDimensions(source),placement);
   if(source?.kind==='annular-sweep'&&source.path.kind==='line-path')({outer,inner}=source.section);
   else if(source?.op==='solid-cylinder'){outer=source.params.radius;inner=0;}
   else if(rectangle&&intent==='external'){outer=inner=0;}
-  else return unresolved('Round or axis-aligned radial rectangular attachment required; retain other geometries for appropriate methods');
+  else return unresolved('WRC 537 needs a round attachment, or a rectangle in line with the pipe. Use another method for this shape.');
   if(intent==='penetrating'&&inner<=0)return unresolved('Penetrating nozzle needs a hollow attachment');
   if(settings.corrosionAllowance>=host.section.outer-host.section.inner)return unresolved('Corrosion allowance consumes host wall');
   if(intent==='penetrating'&&settings.designPressure>0&&settings.thrustBasis==='not-applicable')return unresolved('Specify whether entered nozzle resultants include pressure thrust');
@@ -31,7 +31,7 @@ export function buildWrcScreen(load,host,placement,source,intent,settings){
     cylinderLength:host.path.length,attachmentStation:placement.station*host.path.length,attachmentAngle:placement.azimuth,axes:{up:'Z',axis:'+Z',zero:'+X'},units:'SI',forceUnit:'N',momentUnit:'N·mm',
     loads:{...load.wrc},coordinate:settings.coordinate,curveEnd:'REFUSE',designPressure:settings.designPressure,
     pressureStressMethod:settings.pressureStressMethod,scfMethod:'TYPED',Kn:settings.Kn,Kb:settings.Kb};
-  return {state:'ready',input,thrustBasis:settings.thrustBasis,warning:'Screening at nominal junction; no automatic pressure thrust, no structural weld verification or code acceptance. '+(settings.thrustBasis==='excluded'?'Entered loads exclude pressure thrust; user must assess missing thrust separately. ':'')+'Legacy FE reference is external-load-only, not this BRep mesh.'};
+  return {state:'ready',input,thrustBasis:settings.thrustBasis,warning:'Loads act at the junction on the pipe surface; pressure thrust is not added. '+(settings.thrustBasis==='excluded'?'The entered loads exclude pressure thrust: assess it separately. ':'')+'Weld strength and code limits are not checked here.'};
 }
 export function wrcScreenPlan(document,values){
   const features=new Map(document.features.map(f=>[f.id,f]));

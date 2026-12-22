@@ -37,7 +37,11 @@ test('FE for the selected attachment: progress, result next to WRC 537, no WRC n
   await expect(table.nth(0)).toContainText('58.64');
   await expect(table.nth(0)).toContainText('73.83');
   await expect(table.nth(0)).toContainText('1.26');
-  await expect(box.locator('[data-slot="vfeStatus"]')).toContainText('All 1 runs are solved');
+  // The number comes first; the two meshes that judge it follow (roadmap 1.1).
+  await expect(table.nth(0).locator('.cv-cell')).toContainText('Judging');
+  await expect(box.locator('[data-slot="vfeStatus"]')).toContainText('All 1 runs are solved', { timeout: 200_000 });
+  await expect(table.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', /^(PASS|NOT_CONVERGED)$/u);
+  await expect(table.nth(0)).toContainText('73.83'); // unchanged by them
   await expect(box.locator('[data-act="runVesselFe"]')).toBeVisible();
   expect(await calc.locator('.wrc__vessel').innerText()).toBe(wrcBefore);
 
