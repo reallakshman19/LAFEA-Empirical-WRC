@@ -18,12 +18,14 @@ async function openTab(page, value) {
 test('a trunnion past WRC 537 goes to the modeller, is solved there by its tab\'s FE, and comes back', async ({ page }) => {
   test.setTimeout(240000);
   await openTab(page, big);
-  // The tab's own FE on its first mesh, to set beside the modeller's.
+  // The tab's own FE on its three meshes, to set beside the modeller's.
   await expect(page.locator('[data-role="wrc-refused"]')).toContainText('is outside 0.05–0.5');
-  await page.locator('#empirical-panel-TRUNNION [data-fe="finer"]').uncheck();
   await page.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(page.locator('[data-role="trunnion-fe-table"] tbody tr')).toHaveCount(4, { timeout: 90000 });
+  await expect(page.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 120000 });
   const onTab = await page.locator('[data-role="trunnion-fe-table"] tbody tr td:nth-child(3)').allTextContents();
+  const verdictsOnTab = await page.locator('[data-role="trunnion-fe-table"] tbody td.cv-cell').allTextContents();
+  const summaryOnTab = await page.locator('#empirical-panel-TRUNNION [data-role="convergence-summary"]').textContent();
   await page.getByRole('button', { name: 'Open in modeller' }).click();
 
   await expect(page).toHaveURL(/\/modeller\.html$/);
@@ -36,9 +38,18 @@ test('a trunnion past WRC 537 goes to the modeller, is solved there by its tab\'
   await group.getByRole('button', { name: 'Run the trunnion shell FE' }).click();
   const results = page.locator('[data-role="trunnion-link-results"]');
   await expect(results.locator('[data-role="trunnion-link-wrc"]')).toContainText('WRC 537 does not cover this trunnion: β', { timeout: 90000 });
-  await group.getByRole('button', { name: 'Stop' }).click();
-  await expect(group.getByRole('status')).toContainText('Stopped after mesh 1');
+  await expect(group.getByRole('status')).toHaveText('Shell FE done.', { timeout: 120000 });
   expect(await results.locator('td[data-fe]').allTextContents(), 'the same numbers as on the tab').toEqual(onTab);
+  expect(await results.locator('[data-role="trunnion-link-table"] td.cv-cell').allTextContents(), 'the same verdicts').toEqual(verdictsOnTab);
+  await expect(results.locator('[data-role="convergence-summary"]')).toHaveText(summaryOnTab);
+  await expect(results.locator('[data-convergence-plot]')).toHaveCount(12);
+
+  // Stopped part way, it says so and judges nothing.
+  await group.getByRole('button', { name: 'Run the trunnion shell FE' }).click();
+  await expect(results.locator('td[data-fe]')).toHaveCount(4, { timeout: 90000 });
+  await group.getByRole('button', { name: 'Stop' }).click();
+  await expect(group.getByRole('status')).toContainText('Stopped after mesh 1: the numbers below are from mesh 1, and their convergence is not judged');
+  await expect(results).toContainText('Convergence is not judged: it needs all three meshes');
 
   // An edit clears the results it no longer belongs to, and goes back to the tab, which can put its case back.
   await page.locator('[data-feature="trunnion-section"]').click();
