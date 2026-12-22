@@ -120,3 +120,62 @@ with the jacket.
 PR 105's own check (`scripts/wrc-ug28-check.mjs`) changed where the new data changes what it asserted: Do/t 200 is no
 longer refused (it is in the table now), CS-2 is no longer "not in hand", and the tab's thin-wall example now falls in
 the Do/t 200 row's gap and carries the new warning. Its benchmarks U1 to U9 and their tolerances are unchanged.
+
+# Part 2: cone-to-cylinder junction under external pressure, Appendix 1-8 (2026-12-22)
+
+Started 2026-12-22 on the owner's "do one by one" (this task first). The equations, Table 1-8.1 and the worked example
+come from the owner's package of public excerpts (2026-12-21, kept outside the repo), which lists its sources: ASME
+VIII-1 Mandatory Appendix 1 excerpts (2001, 2004, 2010-2011a, 2017, 2023), the code's Nonmandatory Appendix L example,
+a Bentley AutoPIPE Vessel (Microprotol) verification manual that reruns that example, and PV Elite reports. Only
+numbers and equations are used; no text, page or PDF is committed. The owner's public-domain judgement covers the
+table's numbers, as for Part 1.
+
+## The method (as the package gives it; judgement marked)
+
+With R_L, R_s the outside radii (the example uses D/2 of the outside diameters), α the half-apex angle, P the external
+pressure, f₁ and f₂ the axial line loads other than pressure, added to the pressure term as the package gives it (the example's are positive; the sign convention is the code's, and the package does not spell it out: the tab says so), k ≥ 1 (1 unless
+a ring of another material is used):
+
+**Large end, area.** Q_L = P·R_L/2 + f₁. Δ from Table 1-8.1 at P/(S_s·E₁), linear between rows (60° from 0.35 on).
+If Δ < α: A_rL = (k·Q_L·R_L·tan α / (S_s·E₁))·[1 − ¼·((P·R_L − Q_L)/Q_L)·(Δ/α)];
+A_eL = 0.55·[√(D_L·t_s)·(t_s − t) + √(D_L·t_c / cos α)·(t_c − t_r)]. Acceptable when A_eL ≥ A_rL (or a ring makes
+up the difference, typed as its area). If Δ ≥ α no added area is needed.
+
+**Large end, line of support.** M = −R_L·tan α/2 + L_L/2 + (R_L² − R_s²)/(3·R_L·tan α); F_L = P·M + f₁·tan α;
+A_TL = L_L·t_s/2 + L_c·t_c/2 + A_s; B = ¾·F_L·D_L / A_TL; A from the material chart at that B (the elastic line
+A = 2B/E left of the curve); I_s = A·D_L²·A_TL / 14 (ring alone), I′_s = A·D_L²·A_TL / 10.9 (ring with the shell and
+cone). Acceptable when the I (or I′) typed in is at least that.
+
+**Small end.** Q_s = P·R_s/2 + f₂; A_rs = k·Q_s·R_s·tan α / (S_s·E₁) (no Δ reduction);
+A_es = 0.55·√(D_s·t_s)·[(t_s − t) + (t_c − t_r)/cos α]. Line of support: F_s = P·N + f₂·tan α, B = ¾·F_s·D_s / A_Ts,
+then A, I_s and I′_s with D_s and A_Ts.
+- **Judgement, two small-end terms the package does not give:** N = R_s·tan α/2 + L_s/2 + (R_L² − R_s²)/(6·R_s·tan α)
+  and A_Ts = L_s·t_s/2 + L_c·t_c/2 + A_s, by symmetry with the large end. Before this doc was written they were worked by
+  hand against the Appendix L example's published F_s = 7,745 lb/in and A_Ts = 108.139 in² (with t_s = 0.375 in, which
+  the example's published A_es = 0.765 in² implies). K2 below tests them; it is not a blind test.
+- **Not done:** the code's rule when F_L or F_s is negative (the package's clause is cut off): such a case is stopped
+  with that reason, not passed. Half-apex angles above 60° (Table 1-8.1's range). Minimum cylinder lengths next to the
+  junction (not in the package). The cone wall itself, UG-33(f): no source for its effective length and thickness was
+  found; the external pressure PDF's cone page uses a simplified length and HA-1, so it can't check the code's method.
+- t and t_r (required cylinder and cone thickness at the junction) and the available I or I′ are typed in, as the
+  code leaves them to the designer.
+
+## Benchmarks, set 2026-12-22 before the first run of the code
+
+Tolerances are fixed here. A miss is recorded as a miss.
+
+| # | Case | Reference | Pass when |
+|---|---|---|---|
+| K1 | Appendix L example, large end (as the Bentley manual reruns it, VIII-1 2010-2011a): D_L 202.5, D_s 50.75 in, α 29.98°, L_L 250, L_c 150.522, t_s = t_c 1.25 in, P 50 psi, S_s 17,500 psi, E₁ 0.85, f₁ 249.901 lb/in, k 1, no ring | Q_L 2,781.151 lb/in; Δ 5.91°; A_rL 10.48 in²; F_L 7,675.12 lb/in; A_TL 250.327 in²; B 4,656.55 psi | Q_L, F_L, A_TL, B within 0.1 %; Δ within 0.01°; A_rL within 0.5 % (printed to 4 figures) |
+| K2 | The same example, small end: L_s 75 in, t_s 0.375, t 0.325, t_c 1.25, t_r 1.017 in, f₂ 62.518 lb/in, E₁ 1.0 (the example's A_rs implies it) | Q_s 696.893 lb/in; A_rs 0.583; A_es 0.765 in²; F_s 7,745 lb/in (the code's own example, 4 figures); A_Ts 108.139 in²; B 2,726.46 psi | Q_s, A_Ts, B within 0.1 %; F_s within 0.1 %; A_rs and A_es within 0.5 % |
+| K3 | K1's line of support with the manual's A 0.000368 typed in | I′_s 346.49 in⁴; with the example's I′ 64.39 in⁴ the junction fails | I′_s within 0.2 %; verdict FAIL |
+| K4 | K1 with A from CS-2 at 650 °F (343.3 °C) and B 4,656.55 psi (32.106 MPa), the app's own chart reading | the manual's A 0.000368 (a chart reading, 2010 edition, customary chart) | within 5 % |
+| K5 | Table 1-8.1 | its rows | each row exact; linear between; 60° from 0.35 on |
+| K6 | A from B, then B from that A (CS-2, every curve, and between curves) | the B given | within 1e-9 relative |
+| K7 | K2's line of support: I′_s against the example's I′ 1.17 in⁴ | the example says the small end fails (ring required) | verdict FAIL |
+
+Notes:
+- K4: the manual reads A off the 2010 customary chart; the app interpolates the 2019 metric table between its 260 and
+  370 °C curves. 5 % is about one line's width on the chart's log scale, as for U8.
+- K1 and K2 come from one worked example in two tellings (the code's and the manual's); the PV Elite and COMPRESS
+  reports in the package give too few inputs to rerun, so they are not used.
