@@ -41,6 +41,7 @@ import {
   UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
 } from './wrc-units.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
+import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 
 const STORAGE_KEY = 'lafea-emp-app/wrc-case'; // before canvas A2: one case, read once and kept as a fallback
 const VESSEL_KEY = 'lafea-emp-app/wrc-vessel';
@@ -222,6 +223,7 @@ export function mountWrcCalculator(host) {
       <button type="button" data-act="download">Download report</button>
       <input type="file" accept=".json,application/json" data-act="file" hidden>
     </div>
+    <div data-slot="modellerNote" hidden></div>
     <section class="wrc__canvas" aria-labelledby="wrc-canvas-heading">
       <h2 class="wrc__canvas-h" id="wrc-canvas-heading">Vessel</h2>
       <div class="wrc__atts" role="group" aria-label="Attachments on this shell" aria-describedby="wrc-help-attachments" data-slot="attachments"></div>
@@ -755,7 +757,8 @@ export function mountWrcCalculator(host) {
     $('[data-slot="attachments"]').innerHTML = `${vessel.attachments.map((a, i) => `
       <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}"${checks.flags[i] ? ` data-flag="${checks.flags[i]}"` : ''}>${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small>${checks.flags[i] ? ` <em class="wrc__attflag">${flagWord[checks.flags[i]]}</em>` : ''}</button>`).join('')}
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
-      ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}`;
+      ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}
+      ${!sphere && isRectangular(state) ? '<button type="button" data-act="openModeller" title="Build the selected lug in 3D on its shell in the Local modeller, and run its shell FE there. It replaces the model there; Undo there brings that model back.">Open in modeller</button>' : ''}`;
     const otherIndexes = vessel.attachments.map((_, i) => i).filter((i) => i !== vessel.active);
     const sketchHtml = sphere ? '' : buildVesselSketchHtml(state, { others: otherCases(), otherIndexes, interactive: true });
     if (sketchUi) sketchUi.draw(sketchHtml); else $('[data-slot="sketch"]').innerHTML = sketchHtml;
@@ -1516,6 +1519,8 @@ export function mountWrcCalculator(host) {
     if (act === 'limitsRun') { runLimits(); return; }
     if (act === 'pasteClear') { $('[data-paste="text"]').value = ''; renderPastePreview(); $('[data-paste="text"]').focus(); return; }
     if (act === 'runFe') { runFe(); return; }
+    if (act === 'openModeller') { saveVessel(sync()); doc.defaultView.location.assign(`${MODELLER_URL}#wrc-lug`); return; }
+    if (act === 'modellerBack') { $('[data-slot="modellerNote"]').hidden = true; setVessel(arrival.before); return; }
     if (act === 'runVesselFe') { runVesselFe(); return; }
     if (act === 'cancelVesselFe') { feQueue.cancel(); return; }
     if (act === 'vfeOnly') { vfeOnly = event.target.checked; renderVesselFe(); return; }
@@ -1765,6 +1770,13 @@ export function mountWrcCalculator(host) {
     }
   });
 
+  // Roadmap 2.1: the lug sent back from the Local modeller is already in the saved vessel; say what changed.
+  const arrival = takeArrival('wrc-lug');
+  if (arrival) {
+    const box = $('[data-slot="modellerNote"]');
+    box.hidden = false;
+    box.innerHTML = `<p class="wrc__help" data-role="lug-from-modeller"><strong>${escapeHtml(arrival.note)}</strong> <button type="button" data-act="modellerBack">Put the vessel back as it was</button></p>`;
+  }
   writeForm();
   render();
 
