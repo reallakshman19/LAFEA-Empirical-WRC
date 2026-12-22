@@ -79,4 +79,5 @@ app's own value. Each must make its check fail.
 - `src/app/shoe/shoe-required.js` (Input required), `shoe-sketch.js`, `shoe-suite-cases.js`, `shoe-suite.js`,
   `shoe-record.js`; "Print record" and "Download record" on the Pipe shoe tab (`shoe-panel.js`).
 - `src/app/project/suite-judge.js`: the one pass rule, shared with the other suites.
-- `scripts/shoe-record-suite-check.mjs`: S1 to S10 and the falsifiers; `e2e/shoe-record.spec.js`.
+- `scripts/shoe-record-suite-check.mjs`: S1 to S10 and the falsifiers; the browser test is in `e2e/shoe-report.spec.js`
+  (CI runs a fixed list of spec files).
