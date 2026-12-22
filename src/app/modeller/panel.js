@@ -217,11 +217,11 @@ function bindElbowClock(){
 }
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
-  for (const [key,label,choices] of fields[opBox.value] ?? []) {
+  for (const [key,label,choices,rule] of fields[opBox.value] ?? []) {
     const input = document.createElement(Array.isArray(choices)?'select':choices==='text'?'textarea':'input');
     if(Array.isArray(choices)){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
     else if(choices!=='text'){input.type = 'number'; input.step = 'any';}
-    input.required = true; input.name = key;
+    input.required = !rule?.optional; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
   }
@@ -422,7 +422,8 @@ edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=fal
 opBox.addEventListener('change',()=>{rebuildFields(null);viewport?.showDraft([],displaySegments);});
 const draftEngine=createEvaluator(operations);
 function formFeature(){
-  const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
+  // A blank optional box stays out of the feature: Number('') would make it 0.
+  const params=Object.fromEntries(fields[opBox.value].filter(([key,,,rule])=>!rule?.optional||form.elements.namedItem(key).value.trim()!=='').map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
   return {id:idBox.value.trim(),op:opBox.value,params,inputs};
 }

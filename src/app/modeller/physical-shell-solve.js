@@ -15,17 +15,17 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const plus=(a,b)=>a.map((v,i)=>v+b[i]);
 const minus=(a,b)=>a.map((v,i)=>v-b[i]);
 /** External mechanical loads only. Pressure and remote membrane/thrust BCs are separate work. */
-export function solvePhysicalShellMechanical(mesh){
+export function solvePhysicalShellMechanical(mesh,onRecovered){
   if(mesh.schema!=='physical-shell-preparation/1'||mesh.boundary!=='fixed')throw Error('Mechanical patch solve requires explicitly fixed local cut boundary; free patch has rigid modes');
   const source={schema:MODEL_SCHEMA,modelIdentity:'PHYSICAL_LOCAL_SHELL',modelVersion:'1',sourceAncestry:['physical-shell-preparation/1'],units:{...CANONICAL_UNITS},formulation:FORMULATION,
     nodes:mesh.nodes,elements:mesh.elements,materials:mesh.materials.map(m=>({...m,sourceReference:m.materialId})),
     constraints:mesh.cutNodes.flatMap(nodeId=>DOFS.map(dof=>({constraintId:nodeId+'-'+dof,nodeId,dof,value:0,sourceReference:'fixed local cut'}))),
     loadCases:[{loadCaseId:'mechanical',sourceReference:'local-load',pressureLoads:[],nodalLoads:mesh.freeEndForces.map((f,i)=>({loadId:'F'+i,nodeId:f.nodeId,fx:f.force[0],fy:f.force[1],fz:f.force[2],m1:0,m2:0,sourceReference:'free-end wrench'}))}],
     resultRequests:{...RESULT_REQUEST,stressSurfaces:[...RESULT_REQUEST.stressSurfaces]},qualificationProfile:qualificationProfile(),limitations:[...BASE_LIMITATIONS]};
-  return solveOffsetShellCases(createCanonicalLocalShellModel(source),mesh.interfacePairs,mesh.cutNodes,1e-8)[0];
+  return solveOffsetShellCases(createCanonicalLocalShellModel(source),mesh.interfacePairs,mesh.cutNodes,1e-8,onRecovered)[0];
 }
-/** Existing sparse offset formulation; one factorization for all explicit load cases. */
-export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
+/** Existing sparse offset formulation; one factorization for all explicit load cases. onRecovered gets each case's element stresses and frames. */
+export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance,onRecovered){
   const elements=buildShellElementEvidence(model);
   const dofOrdering=model.nodes.flatMap(n=>DOFS.map(d=>n.nodeId+':'+d)),dofIndex=new Map(dofOrdering.map((d,i)=>[d,i]));
   const assembly={dofOrdering,dofIndex};
@@ -55,6 +55,7 @@ export function solveOffsetShellCases(model,interfacePairs,fixedIds,tolerance){
   for(const group of interfaceResultants)group.lineResultants=interfaceLineResultants(model.nodes,group);
   const forceResidual=plus(load.appliedForce,totals.force),momentResidual=plus(load.appliedMomentAboutOrigin,totals.moment);
   const recovered=elements.map(e=>recoverElement(e,assembly,displacement,load));
+  onRecovered?.({recovered,elements});
   const strainEnergy=recovered.reduce((s,e)=>s+e.totalStrainEnergy,0),externalWork=.5*dot(q,f);
   let maximum=null;const facetPeaks=new Map(),byMaterial=new Map(),materialByElement=new Map(model.elements.map(e=>[e.elementId,e.materialId]));
   for(const e of recovered)for(const p of e.integrationPoints)for(const s of p.surfaces){const peak={elementId:e.elementId,point:p.integrationPointId,surface:s.surface,vonMises:s.vonMises},id=materialByElement.get(e.elementId);if(!maximum||s.vonMises>maximum.vonMises)maximum=peak;if(!byMaterial.has(id)||s.vonMises>byMaterial.get(id).vonMises)byMaterial.set(id,peak);if(!facetPeaks.has(e.elementId)||s.vonMises>facetPeaks.get(e.elementId))facetPeaks.set(e.elementId,s.vonMises);}
