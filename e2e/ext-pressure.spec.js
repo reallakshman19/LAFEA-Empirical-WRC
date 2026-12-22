@@ -29,12 +29,15 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await tab.locator('[data-act="reset"]').click();
 
   // The shell FE, one coarse mesh.
-  await tab.getByLabel('Then a finer mesh, with the change').uncheck();
+  await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="extpressure-fe-status"]')).toContainText('Done in', { timeout: 150000 });
   const fe = tab.locator('[data-role="extpressure-fe-table"] tbody tr');
   await expect(fe).toHaveCount(3);
   await expect(fe.nth(0)).toContainText('MPa');
+  // One mesh: the number is shown as not judged, never as converged (roadmap 1.1).
+  await expect(fe.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_JUDGED');
+  await expect(tab.locator('[data-role="convergence-waiting"]')).toContainText('it needs three meshes');
   await expect(tab.locator('[data-role="extpressure-fe-tried"]')).toContainText('Lobes tried');
   await expect(tab.locator('[data-role="extpressure-mode"]')).toBeVisible();
   await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeHidden();

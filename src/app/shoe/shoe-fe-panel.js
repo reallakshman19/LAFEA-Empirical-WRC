@@ -1,10 +1,14 @@
 /**
  * Decision 25, batch 5c2: the Pipe shoe tab's "Shell FE cross-check" section, loaded only when opened (it is not part
  * of the first load). It solves the tab's shoe as thin shells in a Web Worker (shoe-fe-worker.js), a coarse mesh and
- * then (by default) a finer one, and shows Kellogg without its pressure term beside the FE's weld-toe hot spots for
- * each load case (shoe-fe-compare.js), with each FE number's change between the two meshes and the FE's own limits.
+ * then (by default) two finer ones (the second is shown, the third judges convergence, roadmap 1.1), and shows Kellogg without its pressure term beside the FE's weld-toe hot spots for
+ * each load case (shoe-fe-compare.js), with each FE number's convergence verdict and the FE's own limits.
  * A cross-check only: the verdict is the tab's, and no number on it changes.
  */
+import '../convergence/convergence.css';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell, verdictChip } from '../convergence/verdict-chip.js';
+import { shoeConvergence } from '../convergence/shoe-series.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
 
@@ -35,12 +39,12 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     <div class="shoe__actions">
       <button type="button" data-act="feRun">Run the shell FE</button>
       <button type="button" data-act="feStop" hidden>Stop</button>
-      <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with each number's change (about twice as long)</label>
+      <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged (about seven times as long)</label>
     </div>
     <div data-role="shoe-fe-status" aria-live="polite"></div>
     <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe or its loads have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
     <div data-slot="fe-results"></div>
-    <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the change column.</li></ul></details>`;
+    <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>`;
   const $ = (sel) => slot.querySelector(sel);
   let run = null; // { key, shoe, results: [], started, status: 'running' | 'done' | 'stopped' | 'error', error, worker }
   let tick = null;
@@ -55,8 +59,8 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     if (!run) { setStatus(''); $('[data-slot="fe-results"]').innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (run.status === 'running') setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (about a minute a mesh; the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     renderResults();
   }
@@ -64,18 +68,22 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
   function renderResults() {
     const out = $('[data-slot="fe-results"]');
     if (!run?.results.length) { out.innerHTML = ''; return; }
-    const last = run.results.at(-1);
-    const cmp = shoeFeComparison(run.state, run.results);
-    const twoMeshes = run.results.length > 1;
+    const shown = shownResults(run.results);
+    const last = shown.at(-1);
+    const cmp = shoeFeComparison(run.state, shown);
+    const judging = run.status === 'running' && run.levels.length > 2;
+    const study = shoeConvergence(run.state, run.results);
+    const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
     const meshes = run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ');
-    out.innerHTML = `<p class="wrc__help" data-role="shoe-fe-mesh">Mesh: ${meshes}${twoMeshes ? '; the numbers are the finer mesh\'s, with their change from the coarser' : ''}. Pipe ${f1(last.geometry.L)} mm long; MPa.</p>
-      ${cmp.map((lc) => `
+    out.innerHTML = `<p class="wrc__help" data-role="shoe-fe-mesh">Mesh: ${meshes}${run.results.length > 1 ? '; the numbers are mesh 2\'s' : ''}${run.results.length > 2 ? ', and mesh 3 judges them' : ''}. Pipe ${f1(last.geometry.L)} mm long; MPa.</p>
+      ${cmp.map((lc, k) => `
       <h3 class="wrc__h3">${esc(lc.name)}: W ${lc.loads.W}, WL ${lc.loads.WL}, WC ${lc.loads.WC} kN</h3>
       ${lc.problems.length ? `<p class="wrc__help">${lc.problems.map(esc).join(' ')}</p>` : `
-      <table class="wrc__table" data-role="shoe-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th>${twoMeshes ? '<th>Change with the mesh</th>' : ''}<th>Read at</th></tr></thead><tbody>
-      ${lc.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'}</td><td>${f1(r.beam)}</td>${twoMeshes ? `<td>${Number.isFinite(r.change) ? `${(r.change * 100).toFixed(1)} %` : '—'}</td>` : ''}<td>${esc(whereWords(r, run.shoe, last.geometry.L))}</td></tr>`).join('')}
+      <table class="wrc__table" data-role="shoe-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
+      ${lc.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'}</td><td>${f1(r.beam)}</td>${verdict(`${k}-${i}`)}<td>${esc(whereWords(r, run.shoe, last.geometry.L))}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">Corner peak (not used): ${f1(lc.cornerPeak)} MPa.</p>`}`).join('')}`;
+      <p class="wrc__help">Corner peak (not used): ${f1(lc.cornerPeak)} MPa. ${verdictChip(judgedOf(study, `${k}-corner`))}</p>`}`).join('')}
+      ${convergenceHtml(study, { judging })}`;
   }
 
   function stop(status = 'stopped') {
@@ -93,7 +101,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     let w;
     try { w = startWorker(); } catch (error) { run = null; render(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
     const shoe = feShoeFromCase(state);
-    run = { key: runKey(state), state, shoe, levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(state), state, shoe, levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ shoe, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {

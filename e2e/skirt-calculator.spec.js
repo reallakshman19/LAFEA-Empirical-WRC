@@ -41,7 +41,7 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-hand-table"] tbody tr').nth(0)).toContainText('0.0623');
   await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('past the end of the workbook\'s chart');
 
-  // The FE, both meshes, on the sample.
+  // The FE, all three meshes, on the sample.
   await tab.locator('[data-act="reset"]').click();
   // The optional 3·S screen: S 138 MPa gives 3·S 414; the shell estimate is 0.09 of it.
   await tab.locator('[data-sk="design.S"]').fill('138');
@@ -51,6 +51,15 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-fe-table"] tbody tr')).toHaveCount(4);
   await expect(tab.locator('[data-role="skirt-fe-table"] tbody tr').nth(1)).toContainText('0.1723');
   await expect(tab.locator('[data-role="skirt-fe-stress"] tbody tr').first()).toContainText('20.8');
+  // Roadmap 1.1: a verdict beside every number, and its plot. The corner peak is singular; the bending at the skirt's top
+  // moves little on the last mesh but converges too slowly to pass; the growth passes.
+  const chip = (id) => tab.locator(`[data-convergence-plot="${id}"] .cv-chip`);
+  await expect(tab.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(11);
+  await expect(chip('growth')).toHaveAttribute('data-verdict', 'PASS');
+  await expect(chip('top-bending')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  await expect(chip('peak-skirt')).toHaveAttribute('data-verdict', 'SINGULAR');
+  await expect(tab.locator('[data-role="skirt-fe-stress"] .cv-chip[data-verdict="SINGULAR"]').first()).toBeVisible();
+  await expect(tab.locator('[data-role="skirt-fe-table"] .cv-chip')).toHaveCount(4);
   await expect(tab.locator('[data-role="skirt-junction"]')).toBeVisible();
   await expect(tab.locator('[data-role="skirt-fe-screen"]')).toContainText('0.04: within');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden();

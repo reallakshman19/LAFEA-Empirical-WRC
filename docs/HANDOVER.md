@@ -1752,6 +1752,37 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz21 One convergence verdict for every FE number (roadmap 1.1, 2026-12-22)
+
+- `src/core/mesh-convergence/`: `sequence.js` (the core's own classifier, moved out of
+  `lafea-continuum-probe-convergence.js` word for word, and the same classes for meshes whose size ratios differ, by
+  the general order equation of Celik et al. 2008, ASME J. Fluids Eng. 130(7) 078001), `verdict.js`
+  (`judgeConvergence`: PASS, NOT_CONVERGED, SINGULAR or NOT_JUDGED). The limits and the accepted trends are read from
+  `runContinuumConvergenceStudy`'s policy, not typed again.
+- **The rule.** Pass = a publishable trend, the last change within the policy's limit, **and** the grid convergence
+  index (factor 1.25, three meshes) within the same limit. The third condition is new here: the skirt's axial bending
+  moves 1.7 % on its last mesh but has about 10 % left. Oscillating never passes, however small the swing. A peak
+  that keeps growing at a sharp corner (the shoe's corner, the skirt's corners, the attachment's edge) is SINGULAR.
+- `src/app/convergence/`: the chip, the plot and table, and one file per tab saying which numbers are judged and
+  against which limit. Unknowns N give the mesh size as N^(-1/2).
+- **The number shown has not changed.** Every tab shows mesh 2 (`SHOWN_MESHES`), as it did; mesh 3 only judges. The
+  nozzle and lug solve and show their default mesh first, then a coarser and a finer one (12, 16 and 24 patch
+  divisions); if one of those fails, the numbers stay and read "Not judged". New finest levels: the skirt (8 elements
+  through the wall) and the external pressure lobe (73 lines); the other tabs already had three.
+- The buckling pressure is compared at the lobes of the number shown: the example's first mesh finds 3 lobes, the
+  others 2, and a trend through two different modes means nothing.
+- Found, not changed (solver file, for the owner): in `extpressure-fe.js` the mode shape is read in the order the mesh
+  was built, but the model sorts its nodes by name, so the drawn buckled shape is jagged and the lobes and half-waves
+  read from it are of a scrambled shape (the pressure is not affected); and `n.edge` is never set, so the end thrust is
+  doubled on the lobe's seam line (0.04 % on the example's pressure).
+- What it found on the tabs' own examples: the shoe's corner stress and the skirt's peaks are singular; the bare pipe's
+  peak, trunnion point Au and the shoe's SC still move by growing steps on the finest mesh, all within 8 %; the
+  external pressure is about 4 % above its extrapolated value, the unsafe side.
+- Proof: `scripts/lafea-mesh-convergence-check.mjs` with 16 falsifiers (the first three let an oscillating series
+  through), `scripts/lafea-convergence-wiring-check.mjs` (the shown mesh, the failure path, the skirt from solve to
+  plot), `scripts/shoe-fe-check.mjs` part 5b (reproduces 3.3zz5's mesh table to its printed digits and judges every
+  row), and the tabs' browser specs. The plate's Kt study is unchanged.
+
 ### 3.3zz20 External pressure, more: Table G to Do/t 1000, CS-2, stayed plates, cone junctions (2026-12-20, 2026-12-22)
 
 - `src/app/extpressure/ug28-tables-more.js`: Table G for Do/t 150 to 1000 (140 cells; II-D metric 2015 and 2019, each

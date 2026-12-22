@@ -1,0 +1,14 @@
+/* The licence line stays in view at the foot of the Results card while the card scrolls. */
+.model-licence-line { margin:8px 0 0; color:var(--ui-muted); font-size:12px; line-height:1.4; }
+.model-results:has(> .model-licence-line) { padding-bottom:0; }
+.model-results > .model-licence-line { position:sticky; bottom:0; margin:8px -10px 0; padding:4px 10px; background:var(--ui-panel); border-top:1px solid var(--ui-line); box-shadow:0 6px 0 var(--ui-panel); }
+#modeller .model-licence-line button { padding:0; border:0; background:none; color:var(--ui-accent); text-decoration:underline; font-size:12px; }
+#model-licences { width:min(760px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; padding:16px 20px; color:var(--ui-text); background:var(--ui-panel); border:1px solid var(--ui-control-line); border-radius:var(--ui-radius-lg); }
+#model-licences::backdrop { background:rgb(0 0 0 / .6); }
+#model-licences h2 { margin:0 0 10px; font-size:17px; }
+#model-licences h3 { margin:14px 0 4px; font-size:14px; }
+#model-licences :is(p, ul) { margin:0 0 8px; }
+#model-licences ul { padding-left:20px; }
+#model-licences :is(p, li) { overflow-wrap:anywhere; }
+#model-licences pre { max-height:45vh; overflow:auto; margin:6px 0; padding:8px; white-space:pre-wrap; font-size:12px; background:var(--ui-input); border:1px solid var(--ui-line); border-radius:var(--ui-radius); }
+#modeller #model-licences > button { float:right; position:sticky; top:0; margin:0 0 6px 12px; }

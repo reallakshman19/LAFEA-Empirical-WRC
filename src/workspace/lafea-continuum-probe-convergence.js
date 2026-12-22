@@ -1,3 +1,4 @@
+import { classifyConstantRatioSequence } from '../core/mesh-convergence/sequence.js';
 import { canonicalLafeaSha256 } from './lafea-canonical-sha256.js';
 import { LAFEA_CONTINUUM_PHYSICAL_PROBE_EVIDENCE_SCHEMA } from './lafea-continuum-physical-probe.js';
 
@@ -80,7 +81,7 @@ export function evaluateLafeaContinuumProbeConvergence(definitionValue, observat
   }
   const values = rows.map((row) => row.evidence.authoritativeValue);
   const singularExcluded = rows.some((row) => row.evidence.pointwiseAcceptanceEligible === false);
-  const sequence = classifySequence(values, definition);
+  const sequence = classifyConstantRatioSequence(values, definition);
   const base = {
     schema: LAFEA_CONTINUUM_PROBE_CONVERGENCE_EVIDENCE_SCHEMA,
     studyId: definition.studyId,
@@ -209,73 +210,6 @@ function normalizeObservations(value) {
   return deepFreeze({ ...base, semanticHash });
 }
 
-function classifySequence(values, definition) {
-  if (values.every((value) => Math.abs(value) <= definition.nearZeroAbsolute)) {
-    return emptySequence('NEAR_ZERO_SCALE_LIMITED');
-  }
-  const differences = [];
-  for (let index = 0; index < values.length - 1; index += 1) {
-    differences.push(values[index] - values[index + 1]);
-  }
-  if (differences.slice(-2).some((value) => Math.abs(value) <= definition.nearZeroAbsolute)) {
-    return emptySequence('NEAR_ZERO_FINE_DIFFERENCE');
-  }
-  if (differences.some((value, index) => index > 0 && value * differences[index - 1] < 0)) {
-    return emptySequence('OSCILLATORY');
-  }
-  if (Math.abs(differences.at(-1)) >= Math.abs(differences.at(-2))) {
-    return emptySequence('DIVERGENT');
-  }
-  const observedOrders = [];
-  for (let index = 0; index < differences.length - 1; index += 1) {
-    const coarse = Math.abs(differences[index]);
-    const fine = Math.abs(differences[index + 1]);
-    if (!(coarse > 0) || !(fine > 0)) return emptySequence('PRE_ASYMPTOTIC');
-    const order = Math.log(coarse / fine) / Math.log(definition.refinementRatio);
-    if (!Number.isFinite(order) || !(order > 0)) return emptySequence('DIVERGENT');
-    observedOrders.push(order);
-  }
-  const observedOrder = observedOrders.at(-1);
-  let classification = 'MONOTONIC_CONVERGING';
-  if (observedOrders.length > 1) {
-    const minimum = Math.min(...observedOrders);
-    const maximum = Math.max(...observedOrders);
-    const scale = Math.max(Math.abs(observedOrder), 1e-15);
-    classification = (maximum - minimum) / scale > definition.orderStabilityRelativeTolerance
-      ? 'PRE_ASYMPTOTIC' : 'ASYMPTOTIC';
-  }
-  if (classification === 'PRE_ASYMPTOTIC') {
-    return { ...emptySequence(classification), observedOrders, observedOrder };
-  }
-  const fine = values.at(-1);
-  const medium = values.at(-2);
-  const denominator = definition.refinementRatio ** observedOrder - 1;
-  if (!(denominator > 0)) {
-    return { ...emptySequence('PRE_ASYMPTOTIC'), observedOrders, observedOrder };
-  }
-  const correction = (fine - medium) / denominator;
-  const gciFineAbsolute = definition.gciSafetyFactor * Math.abs(fine - medium) / denominator;
-  return {
-    classification,
-    observedOrders,
-    observedOrder,
-    richardsonExtrapolatedValue: fine + correction,
-    gciFineAbsolute,
-    gciFinePercent: Math.abs(fine) > definition.nearZeroAbsolute
-      ? 100 * gciFineAbsolute / Math.abs(fine) : null,
-  };
-}
-
-function emptySequence(classification) {
-  return {
-    classification,
-    observedOrders: [],
-    observedOrder: null,
-    richardsonExtrapolatedValue: null,
-    gciFineAbsolute: null,
-    gciFinePercent: null,
-  };
-}
 function requireProbeEvidence(value) {
   if (!value || value.schema !== LAFEA_CONTINUUM_PHYSICAL_PROBE_EVIDENCE_SCHEMA
     || value.status !== 'PASS' || !Number.isFinite(value.authoritativeValue)
