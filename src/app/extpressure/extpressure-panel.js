@@ -8,6 +8,9 @@
  *  - The ASME VIII-1 UG-28 code check by the chart method (ug28-case.js, docs/UG28-EXTERNAL-PRESSURE.md): factor A
  *    from Table G, factor B from a material table in hand (HA-5) or typed, the allowable pressure Pa against P.
  *    Empirical: it never reads the FE, and the FE never reads it.
+ *  - A stayed flat plate code check with its own inputs (stayed-plate-case.js, UG-47; docs/EXTERNAL-PRESSURE-MORE.md),
+ *    and a cone-to-cylinder junction check (cone-junction-case.js, Appendix 1-8; the same doc, part 2).
+ *    Empirical, apart from the pipe above and the FE.
  *  - The shell FE (extpressure-fe.js), run on request in a Web Worker, a coarse mesh then a finer one: a linear
  *    buckling analysis giving the elastic buckling pressure, the lobes round the pipe and the half-waves along it,
  *    beside the theory. The FE changes no theory number.
@@ -22,6 +25,8 @@ import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
 import { UG28_CHARTS, UG28_DEFAULTS, UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
+import { STAYS_DEFAULTS, STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
+import { CONE_CHARTS, CONE_DEFAULTS, CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -102,6 +107,24 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         <h2 class="wrc__h3">ASME VIII-1 UG-28 code check (chart method; not the theory, not the FE)</h2>
         <div data-slot="ug28"></div>
         <details class="wrc__limits"><summary>Limits and sources of the UG-28 check</summary><ol data-role="ug28-limits">${UG28_LIMIT_NOTES.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">Stayed plate code check (its own inputs; not the pipe above, not the FE)</h2>
+        <details class="wrc__group" data-role="stayed-plate"><summary>ASME VIII-1 UG-47 stayed flat plate</summary>
+          <div class="wrc__inputs" role="group" aria-label="Stayed plate inputs"><fieldset class="wrc__group"><legend>Stayed flat plate (UG-47, UG-50)</legend>${STAYS_FIELDS.map(fieldHtml).join('')}</fieldset></div>
+          <div data-slot="stays"></div>
+          <details class="wrc__limits"><summary>Limits and sources of this check</summary><ol data-role="stays-limits">${STAYS_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
+        </details>
+        <h2 class="wrc__h3">Cone-to-cylinder junction code check (its own inputs; not the pipe above, not the FE)</h2>
+        <details class="wrc__group" data-role="cone-junction"><summary>ASME VIII-1 Appendix 1-8, external pressure: area and line of support at both ends</summary>
+          <div class="wrc__inputs" role="group" aria-label="Cone junction inputs">
+            <fieldset class="wrc__group"><legend>Cone and pressure</legend>
+              <label class="wrc__row"><span>Material table for factor A</span><select id="extpressure-cone-chart" data-ep="cone.chart">${CONE_CHARTS.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}</select></label>
+              ${CONE_FIELDS.common.map(fieldHtml).join('')}</fieldset>
+            <fieldset class="wrc__group"><legend>Large end</legend>${CONE_FIELDS.large.map(fieldHtml).join('')}</fieldset>
+            <fieldset class="wrc__group"><legend>Small end</legend>${CONE_FIELDS.small.map(fieldHtml).join('')}</fieldset>
+          </div>
+          <div data-slot="cone"></div>
+          <details class="wrc__limits"><summary>Limits and sources of this check</summary><ol data-role="cone-limits">${CONE_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
+        </details>
         <h2 class="wrc__h3">Linear buckling by shell FE</h2>
         <p class="wrc__help">The pipe between the rings as thin shells, each ring holding it round, under a uniform external pressure that stays normal to the wall. First the stress before buckling, then the pressure at which the stiffness is lost (a linear buckling analysis). One lobe is modelled and repeated round the pipe; the number of lobes is searched for the lowest pressure. The theory above is not changed by it.</p>
         <div class="shoe__actions">
@@ -135,13 +158,16 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     for (const el of host.querySelectorAll('[data-source]')) {
       const path = el.dataset.source;
       let src = result.sources[path];
-      if (src === undefined && path.startsWith('ug28.')) {
+      const own = { ug28: UG28_DEFAULTS, stays: STAYS_DEFAULTS, cone: CONE_DEFAULTS }[path.split('.')[0]];
+      if (src === undefined && own) {
         const v = get(state, path);
-        src = v === '' || v == null ? 'blank' : String(v) === String(UG28_DEFAULTS[path.slice(5)]) ? 'example' : 'typed';
+        src = v === '' || v == null ? 'blank' : String(v) === String(own[path.split('.')[1]]) ? 'example' : 'typed';
       }
       el.textContent = `Source: ${SOURCE_WORDS[src] ?? '—'}`;
     }
     renderUg28();
+    renderStayedPlate();
+    renderCone();
     if (!result.ok) {
       $('[data-slot="summary"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-summary">Not calculated: ${result.problems.map(esc).join(' ')}</div>`;
       $('[data-slot="theory"]').innerHTML = '';
@@ -192,6 +218,57 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     if (!u.ok) { slot.innerHTML = `<p class="wrc__help" data-role="ug28-problems">Not checked: ${u.problems.map(esc).join(' ')}</p>`; return; }
     slot.innerHTML = `<h3 class="wrc__h3">The pipe between the rings (UG-28(c)(1))</h3>${ug28Block(u.shell, 'shell', u.P)}
       ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${ug28Block(u.head, 'head', u.P)}` : ''}`;
+  }
+
+  function verdict(role, ok, text) {
+    return ok === null ? '' : `<p class="shoe__verdict${ok ? '' : ' shoe__verdict--bad'}" data-role="${role}">${text}</p>`;
+  }
+
+  function renderStayedPlate() {
+    const s = runStayedPlate(state);
+    $('[data-slot="stays"]').innerHTML = !s.ok
+      ? `<p class="wrc__help" data-role="stays-problems">Not checked: ${s.problems.map(esc).join(' ')}</p>`
+      : `<table class="wrc__table" data-role="stays-table"><tbody>
+        ${ug28Row('Plate wall needed, p·√(P / SC)', `${f3(s.tRequired)} mm`)}
+        ${ug28Row('Largest pitch for this plate, t·√(SC / P)', `${f2(s.pMax)} mm`)}
+        ${ug28Row('Load on one stay, P × its area', `${Math.round(s.load).toLocaleString('en')} N`)}
+        ${ug28Row('Stress in the stay', `${f2(s.stress)} MPa`)}
+        </tbody></table>
+        ${verdict('stays-plate-verdict', s.plateOk, `Plate: pitch ${f2(s.p)} mm ${s.plateOk ? 'is within' : 'is above'} the ${f2(s.pMax)} mm this plate allows: ${s.plateOk ? 'acceptable' : 'not acceptable'} by UG-47.`)}
+        ${verdict('stays-stay-verdict', s.stayOk, `Stay: ${f2(s.stress)} MPa ${s.stayOk ? 'is within' : 'is above'} its allowable ${f2(s.Sstay)} MPa.`)}`;
+  }
+
+  function coneEnd(e, name) {
+    const area = !e.needsArea && e.end === 'large'
+      ? `<p class="shoe__verdict" data-role="cone-${e.end}-area-verdict">Area: Δ ${f2(e.delta)}° is at least α, so no added area is needed at the large end (Table 1-8.1 at P/(S_s·E₁) ${f4(e.ratio)}).</p>`
+      : e.areaKnown
+        ? verdict(`cone-${e.end}-area-verdict`, e.areaOk, `Area: available ${f2(e.Ae)} mm²${e.As > 0 ? ` plus the ring's ${f2(e.As)} mm²` : ''} ${e.areaOk ? 'is at least' : 'is below'} the ${f2(e.Ar)} mm² needed: ${e.areaOk ? 'acceptable' : 'not acceptable'} by Appendix 1-8.`)
+        : `<p class="wrc__help" data-role="cone-${e.end}-area-needs">Area: ${f2(e.Ar)} mm² needed. Type the cylinder's and the cone's required walls (t, t_r) to check what is available.</p>`;
+    const rows = [
+      ug28Row('Q = P·R/2 + f', `${f2(e.Q)} N/mm`),
+      e.end === 'large' ? ug28Row('Δ from Table 1-8.1', `${f2(e.delta)}°`) : '',
+      ug28Row('Area needed', `${f2(e.Ar)} mm²`),
+      ug28Row(e.end === 'large' ? 'M' : 'N (judgement, see limits)', `${f2(e.end === 'large' ? e.M : e.N)} mm`),
+      ug28Row('F = P·M (or N) + f·tan α', `${f2(e.F)} N/mm`),
+      ug28Row('Equivalent area A_T', `${f2(e.AT)} mm²`),
+      ug28Row('Factor B = ¾·F·D / A_T', `${f3(e.B)} MPa`),
+      e.stopped ? '' : ug28Row('Factor A (from the material table)', `${sci(e.A)}${e.elastic ? ' (left of the curve: 2B/E)' : ''}`),
+      e.stopped ? '' : ug28Row('Required I, ring alone (A·D²·A_T / 14)', `${Math.round(e.Is).toLocaleString('en')} mm⁴`),
+      e.stopped ? '' : ug28Row('Required I′, ring with shell and cone (/ 10.9)', `${Math.round(e.IsPrime).toLocaleString('en')} mm⁴`),
+    ].join('');
+    const stiff = e.stopped
+      ? `<p class="shoe__verdict shoe__verdict--bad" data-role="cone-${e.end}-stopped">Line of support not checked: ${esc(e.stopped)}</p>`
+      : `${verdict(`cone-${e.end}-ip-verdict`, e.okIp, `Line of support: available I′ ${Math.round(e.availIp).toLocaleString('en')} mm⁴ ${e.okIp ? 'is at least' : 'is below'} the ${Math.round(e.IsPrime).toLocaleString('en')} mm⁴ needed: ${e.okIp ? 'acceptable' : 'not acceptable (a ring or a larger one is needed)'}.`)}
+        ${verdict(`cone-${e.end}-i-verdict`, e.okI, `Ring alone: available I ${Math.round(e.availI).toLocaleString('en')} mm⁴ ${e.okI ? 'is at least' : 'is below'} the ${Math.round(e.Is).toLocaleString('en')} mm⁴ needed.`)}
+        ${e.okI === null && e.okIp === null ? `<p class="wrc__help" data-role="cone-${e.end}-needs-i">Type the available I or I′ to check the line of support.</p>` : ''}`;
+    return `<h3 class="wrc__h3">${name}</h3><table class="wrc__table" data-role="cone-${e.end}-table"><tbody>${rows}</tbody></table>${area}${stiff}`;
+  }
+
+  function renderCone() {
+    const r = runConeJunction(state);
+    $('[data-slot="cone"]').innerHTML = !r.ok
+      ? `<p class="wrc__help" data-role="cone-problems">Not checked: ${r.problems.map(esc).join(' ')}</p>`
+      : coneEnd(r.large, 'Large end') + coneEnd(r.small, 'Small end');
   }
 
   const feInput = () => ({ input: feExtPressureInput(state), E: Number(state.material.E), nu: Number(state.material.nu) });

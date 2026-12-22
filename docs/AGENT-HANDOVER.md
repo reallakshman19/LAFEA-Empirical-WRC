@@ -39,7 +39,7 @@ loads, and the empirical methods solve the local stresses like an FE app would, 
 to check the empirical answer or to go beyond it. See the roadmap stages A–D in `status-content.js` (`ROADMAP`).
 
 - **Repo:** https://github.com/reallakshman19/LAFEA-Empirical-WRC (**public**)
-- **Live app:** https://reallakshman19.github.io/LAFEA-Empirical-WRC/ (deployed by `pages.yml` on every push to `main`)
+- **Live app:** https://reallakshman19.github.io/LAFEA-Empirical-WRC/ (deployed by `pages.yml` after CI passes on `main`)
 - **Stack:** Vite 7, vanilla JS ES modules, `base: './'`, **no runtime npm dependencies on the main page**. The separate modeller page (`modeller.html`, decision 23) bundles `replicad` 0.23.1 and `replicad-opencascadejs` 0.23.0 (OpenCascade as WebAssembly, about 11 MB, loaded by its worker only); see `docs/modelling-tool/THIRD-PARTY-KERNEL.md`. Node 22. Playwright for e2e.
 - **Upstream:** extracted from [reallakshman19/Advanced_Analysis](https://github.com/reallakshman19/Advanced_Analysis)
   at `11eca8e40` (490 modules under `src/core`, `src/workspace`, `src/lafea-app`).

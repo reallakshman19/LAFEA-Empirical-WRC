@@ -30,7 +30,7 @@ export function mountQualifiedLafea3(root, options = {}) {
   const composition = requireLafeaStageComposition('LAFEA.3');
   const source = composition.normalizeDocument(triangleSource());
   const authority = issueLafeaSourceAuthority('LAFEA.3', source, 'A17/BROWSER-GOLDEN');
-  const geometry = triangleGeometry();
+  const geometry = options.square === true ? squareGeometry() : triangleGeometry();
   const domain = sourceEquivalentDomain(authority.sourceHash, geometry, {
     unstable: options.unstable === true,
     includeTemperature: options.includeTemperature === true,
@@ -181,6 +181,23 @@ function triangleGeometry() {
     ],
     segments: [line('S1', 'A', 'B'), line('S2', 'B', 'C'), line('S3', 'C', 'A')],
     loops: [{ loopId: 'OUTER', role: 'OUTER', segmentIds: ['S1', 'S2', 'S3'] }],
+  });
+}
+/**
+ * A 100 mm square with the triangle's A and B corners, for tests that refine one element: local refinement is
+ * qualified only on a four-sided parallelogram domain (lafea-retained-mesh-refinement-grading.js).
+ */
+function squareGeometry() {
+  return createLafeaAnalysisGeometry({
+    schema: LAFEA_ANALYSIS_GEOMETRY_SCHEMA,
+    stageId: 'LAFEA.3', geometryId: 'A17-SQUARE-DOMAIN', coordinateSystemId: 'GLOBAL_XY',
+    lengthUnit: 'mm', orientationPolicy: LAFEA_ANALYSIS_GEOMETRY_ORIENTATION_POLICY,
+    vertices: [
+      { vertexId: 'A', x: 0, y: 0 }, { vertexId: 'B', x: 100, y: 0 },
+      { vertexId: 'C', x: 100, y: 100 }, { vertexId: 'D', x: 0, y: 100 },
+    ],
+    segments: [line('S1', 'A', 'B'), line('S2', 'B', 'C'), line('S3', 'C', 'D'), line('S4', 'D', 'A')],
+    loops: [{ loopId: 'OUTER', role: 'OUTER', segmentIds: ['S1', 'S2', 'S3', 'S4'] }],
   });
 }
 function attachment(attachmentId, kind, targetType, targetId, physicalCaseIds, payload) {

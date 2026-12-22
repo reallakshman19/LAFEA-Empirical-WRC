@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { TABLE_G, MATERIAL_TABLES } from '../src/app/extpressure/ug28-tables.js';
 import { readFileSync } from 'node:fs';
-import { UG28_RECOMPUTED_WARNING, factorAShell, factorB, figureGTheoryA, ug28Head, ug28Shell } from '../src/app/extpressure/ug28.js';
+import { UG28_FILLED_WARNING, UG28_RECOMPUTED_WARNING, factorAShell, factorB, figureGTheoryA, ug28Head, ug28Shell } from '../src/app/extpressure/ug28.js';
 import { runUg28Case } from '../src/app/extpressure/ug28-case.js';
 import { DEFAULT_EXT_PRESSURE_CASE, effectiveWall, normalizeExtPressureCase } from '../src/app/extpressure/extpressure-case.js';
 
@@ -142,8 +142,10 @@ lines.push('U5 three heads');
   // The recorded miss: it must stay where it was found, not grow and not move.
   assert.equal(worstAt, 'Do/t 50, L/Do 0.088', `U8 worst cell moved to ${worstAt}`);
   assert.ok(worst > 0.06 && worst < 0.065, `U8 worst cell ${(worst * 100).toFixed(2)} % (recorded 6.4 %)`);
-  assert.throws(() => factorAShell(200, 2), /beyond the Table G rows/, 'beyond Table G: refused by default');
-  lines.push(`U8 MISS kept: worst ${(worst * 100).toFixed(1)} % at ${worstAt}; long ${(worstLong * 100).toFixed(2)} %; beyond Do/t 125 refused unless asked for`);
+  // Since the rows to Do/t 1000 came in (docs/EXTERNAL-PRESSURE-MORE.md), the recomputed Figure G is used only where a
+  // row in hand has no value, and is refused there unless asked for.
+  assert.throws(() => factorAShell(200, 4), /no value here/u, 'in a gap of Table G: refused by default');
+  lines.push(`U8 MISS kept: worst ${(worst * 100).toFixed(1)} % at ${worstAt}; long ${(worstLong * 100).toFixed(2)} %; a Table G gap refused unless asked for`);
 }
 
 // U9: the limits.
@@ -154,7 +156,7 @@ lines.push('U5 three heads');
   assert.equal(factorAShell(10, 0.05).A, 0.1, 'A above 0.1 taken as 0.1');
   assert.throws(() => factorAShell(8, 2), /UG-28\(c\)\(2\)/, 'Do/t below 10 refused');
   assert.throws(() => factorB('HA-5', 400, 0.001), /outside/, 'a temperature outside HA-5 refused');
-  assert.throws(() => factorB('CS-2', 100, 0.001), /No material table/, 'a chart not in hand refused');
+  assert.throws(() => factorB('CS-1', 100, 0.001), /No material table/, 'a chart not in hand refused');
   // Left of the material line: Pa = 2AE/(3·Do/t) with the E given.
   const r = ug28Shell({ Do: 1000, t: 10, L: 50000, chart: 'HA-5', T: 20, elasticModulus: 195000 });
   assert.equal(r.elastic, true, 'a long thin shell is left of the HA-5 line');
@@ -178,15 +180,18 @@ lines.push('U5 three heads');
   const typed = runUg28Case({ ...c, ug28: { ...c.ug28, B: 50, headRo: 448.45, headT: 5, headB: 129.3957 } });
   assert.ok(Math.abs(typed.shell.Pa - (4 * 50) / (3 * (610 / 6.35))) < 1e-12, 'typed B: Pa = 4B/3(Do/t)');
   assert.ok(Math.abs(typed.head.Pa - 129.3957 / 89.69) < 1e-12, 'typed head B: Pa = B/(Ro/t)');
-  // Do/t above 125 on the tab: the recomputed Figure G, with the warning (the owner's choice, 2026-12-20).
+  // Do/t 203, L/Do 4.9 on the tab: inside the Do/t 200 row's gap (L/Do 2 to 12), so the anchored recomputed Figure G,
+  // with its warning (the owner's choice, 2026-12-20; docs/EXTERNAL-PRESSURE-MORE.md).
   const tall = runUg28Case({ ...c, pipe: { ...c.pipe, wall: 3 } });
-  assert.equal(tall.shell.error, undefined, 'Do/t above 125 on the tab: calculated');
-  assert.ok(Math.abs(tall.shell.A - figureGTheoryA(610 / 3, 3000 / 610)) < 1e-15, 'Do/t above 125: A from the recomputed Figure G');
-  assert.ok(tall.shell.notes.includes(UG28_RECOMPUTED_WARNING), 'Do/t above 125: the warning is on the result');
-  assert.match(UG28_RECOMPUTED_WARNING, /not read from Table G/u);
-  assert.match(UG28_RECOMPUTED_WARNING, /6\.4 %/u);
+  assert.equal(tall.shell.error, undefined, 'a Table G gap on the tab: calculated');
+  assert.ok(tall.shell.notes.includes(UG28_FILLED_WARNING), 'a Table G gap: the warning is on the result');
+  assert.ok(!tall.shell.notes.includes(UG28_RECOMPUTED_WARNING), 'the old above-125 warning is not used now');
+  assert.match(UG28_FILLED_WARNING, /not read from Table G/u);
+  const tabled = runUg28Case({ ...c, pipe: { ...c.pipe, wall: 2 }, rings: { ...c.rings, spacing: 610 } });
+  assert.equal(tabled.shell.source, 'Table G', 'Do/t 305, L/Do 1 on the tab: from Table G, no fill');
+  assert.ok(!tabled.shell.notes.some((n) => n.startsWith('Warning')), 'from Table G: no warning');
   const inTable = runUg28Case({ ...c, ug28: { ...c.ug28, B: 50 } });
-  assert.ok(!inTable.shell.notes.includes(UG28_RECOMPUTED_WARNING), 'inside Table G: no warning');
+  assert.ok(!inTable.shell.notes.includes(UG28_FILLED_WARNING), 'inside Table G: no warning');
   const huge = runUg28Case({ ...c, pipe: { ...c.pipe, outsideDiameter: 20000, wall: 10 } });
   assert.match(huge.shell.error, /above Figure G's last line/u, 'Do/t above 1000: refused');
   lines.push('the tab\'s case');
