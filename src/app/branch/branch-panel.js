@@ -11,6 +11,10 @@
  * The case is kept in this browser. Lengths mm, pressure and stresses MPa.
  */
 import '../shoe/shoe.css';
+import '../convergence/convergence.css';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
+import { branchConvergence } from '../convergence/branch-series.js';
 import { BRANCH_CASE_KEY } from './branch-lazy.js';
 import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, SOURCE_WORDS, normalizeBranchCase, runBranchCase } from './branch-case.js';
 import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
@@ -69,7 +73,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div class="shoe__actions">
           <button type="button" data-act="feRun">Run the shell FE</button>
           <button type="button" data-act="feStop" hidden>Stop</button>
-          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with each number's change</label>
+          <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
         <div data-role="branch-fe-status" aria-live="polite"></div>
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
@@ -141,20 +145,22 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
-    const last = run.results.at(-1);
-    const prev = run.results.length > 1 ? run.results.at(-2) : null;
+    const last = shownResults(run.results).at(-1);
+    const judging = running && run.levels.length > 2;
+    const study = branchConvergence(run.results);
+    const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
     const epri = runBranchCase(run.state).epri;
     const keys = [['inPlane', 'In-plane'], ['outOfPlane', 'Out-of-plane'], ['torsion', 'Torsion']];
-    const change = (a, b) => (b && Number.isFinite(a) && Math.abs(b) > 1e-9 ? `${((a / b - 1) * 100).toFixed(1)} %` : '—');
     out.innerHTML = `<p class="wrc__help" data-role="branch-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Run ${f1(last.geometry.L)} mm long, branch ${f1(last.geometry.H)} mm from the run's surface to its end.</p>
-      <table class="wrc__table" data-role="branch-fe-table"><thead><tr><th>Moment on the branch</th><th>k, shell FE</th><th>k, EPRI eq.</th><th>C, shell FE</th><th>i ≈ C/2</th><th>i, EPRI eq.</th><th>Peak at</th>${prev ? '<th>Change of k, C with the mesh</th>' : ''}</tr></thead><tbody>
-      ${keys.map(([k, label]) => `<tr><td>${label}</td><td>${f2(last.branch.k[k])}</td><td>${f2(epri?.k[k])}</td><td>${f2(last.branch.C[k])}</td><td>${f2(last.branch.i[k])}</td><td>${f2(epri?.i.branch[k])}</td><td>${esc(last.branch.where[k].side)} side, ${esc(last.branch.where[k].surface)}</td>${prev ? `<td>${change(last.branch.k[k], prev.branch.k[k])}, ${change(last.branch.C[k], prev.branch.C[k])}</td>` : ''}</tr>`).join('')}
+      <table class="wrc__table" data-role="branch-fe-table"><thead><tr><th>Moment on the branch</th><th>k, shell FE</th><th>k convergence</th><th>k, EPRI eq.</th><th>C, shell FE</th><th>C convergence</th><th>i ≈ C/2</th><th>i, EPRI eq.</th><th>Peak at</th></tr></thead><tbody>
+      ${keys.map(([k, label]) => `<tr><td>${label}</td><td>${f2(last.branch.k[k])}</td>${verdict(`k-${k}`)}<td>${f2(epri?.k[k])}</td><td>${f2(last.branch.C[k])}</td>${verdict(`C-${k}`)}<td>${f2(last.branch.i[k])}</td><td>${f2(epri?.i.branch[k])}</td><td>${esc(last.branch.where[k].side)} side, ${esc(last.branch.where[k].surface)}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's k is within 15 % for most branches above d/D 0.4 and low for small branches; see the Status page's benchmarks and docs/BRANCH.md.</p>`;
+      <p class="wrc__help">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's k is within 15 % for most branches above d/D 0.4 and low for small branches; see the Status page's benchmarks and docs/BRANCH.md.</p>
+      ${convergenceHtml(study, { judging })}`;
   }
 
   function stop(status = 'stopped') {
@@ -171,7 +177,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
     const spec = branchFeSpec(state);
-    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ spec, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {

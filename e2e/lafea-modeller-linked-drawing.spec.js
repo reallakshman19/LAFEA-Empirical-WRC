@@ -123,10 +123,10 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
   test('live draft isolation, geometry copy and workspace modes '+width+'x'+height,async({page})=>{
     await page.setViewportSize({width,height});await page.goto('/modeller.html');await open(page,await model(page));
     await page.locator('#features button[data-feature="N0-section"]').click();
-    await page.locator('#live-draft').check();
+    await expect(page.locator('#live-draft')).toBeChecked();
     const radius=page.locator('#model-field-outerRadius');await radius.fill('25');
     await expect(page.locator('#canvas')).toHaveAttribute('data-draft-bodies','1');
-    await expect(page.locator('#draft-note')).toContainText('untrimmed analytic draft');
+    await expect(page.locator('#draft-note')).toContainText('Green: preview at the typed size');
     let doc=await save(page);expect(params(doc,'N0-section').outerRadius).toBe(20);
     await radius.press('Escape');await expect(radius).toHaveValue('20');await expect(page.locator('#canvas')).toHaveAttribute('data-draft-bodies','0');
     await radius.fill('25');await page.locator('button[type="submit"]').click();

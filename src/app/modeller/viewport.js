@@ -3,55 +3,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {nativeFaceAt,currentNativeFace} from './face-picking.js';
 import {currentEdge} from './edge-picking.js';
 import {pickScreenEdge} from './screen-edge-pick.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+import {analyticGeometry,sweepMesh} from './display-geometry.js';
 
-/** Display-only tessellation. The exact analytic source is owned by the document. */
 /** A body that failed to rebuild is drawn faded in this colour, from its last good build. */
 const STALE_COLOR=0xd9822b;
-export function sweepMesh(value, segments) {
-  const { section, path } = value;
-  const steps = path.kind === 'line-path' ? 1 : Math.max(2, Math.ceil(segments * path.angle / 360));
-  const vertices = [], indices = [];
-  const ring = segments + 1, surface = (steps + 1) * ring;
-  const curved = path.kind === 'arc-path';
-  for (const radius of [section.outer, section.inner]) {
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      for (let j = 0; j <= segments; j++) {
-        const v = 2 * Math.PI * j / segments;
-        if (path.kind === 'line-path') {
-          vertices.push(radius * Math.cos(v), radius * Math.sin(v), u * path.length);
-        } else {
-          const angle = u * path.angle * Math.PI / 180;
-          const r = path.radius + radius * Math.cos(v);
-          vertices.push(r * Math.cos(angle), r * Math.sin(angle), radius * Math.sin(v));
-        }
-      }
-    }
-  }
-  const quad = (a,b,c,d,reverse) => {
-    indices.push(...(reverse ? [a,c,b,a,d,c] : [a,b,c,a,c,d]));
-  };
-  for (let side = 0; side < 2; side++) {
-    for (let i = 0; i < steps; i++) {
-      for (let j = 0; j < segments; j++) {
-        const a = side * surface + i * ring + j;
-        quad(a,a+1,a+ring+1,a+ring,(side === 1) !== curved);
-      }
-    }
-  }
-  for (const i of [0,steps]) {
-    for (let j = 0; j < segments; j++) {
-      const a = i * ring + j;
-      quad(a,a+1,a+1+surface,a+surface,(i === 0) !== curved);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
@@ -69,19 +27,59 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
   const entries = new Map();
   const draftGroup=new THREE.Group();scene.add(draftGroup);
   function clearDraft(){for(const m of [...draftGroup.children]){draftGroup.remove(m);m.geometry.dispose();m.material.dispose();}host.dataset.draftBodies='0';}
+  const matrixOf=frame=>new THREE.Matrix4().makeBasis(new THREE.Vector3(...frame.x),new THREE.Vector3(...frame.y),new THREE.Vector3(...frame.z)).setPosition(...frame.origin);
   function showDraft(drafts,segments){
     clearDraft();
-    for(const {source,frame,rectangle} of drafts){
-      let geometry;
-      if(source.kind==='annular-sweep')geometry=sweepMesh(source,segments);
-      else if(source.op==='solid-cylinder'){const {radius,length}=source.params;geometry=new THREE.CylinderGeometry(radius,radius,length,segments);geometry.rotateX(Math.PI/2);geometry.translate(0,0,length/2);}
-      else if(rectangle){geometry=new THREE.BoxGeometry(rectangle.length,rectangle.width,rectangle.height);geometry.translate(0,0,rectangle.height/2);}
-      else continue;
+    for(const {source,frame} of drafts){
+      const geometry=analyticGeometry(source,segments);
+      if(!geometry)continue;
       const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x65cdb5,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
-      if(frame){const matrix=new THREE.Matrix4().makeBasis(new THREE.Vector3(...frame.x),new THREE.Vector3(...frame.y),new THREE.Vector3(...frame.z));matrix.setPosition(...frame.origin);mesh.applyMatrix4(matrix);}
+      if(frame)mesh.applyMatrix4(matrixOf(frame));
       draftGroup.add(mesh);
     }
     host.dataset.draftBodies=String(draftGroup.children.length);render();
+  }
+  // Marks: what is selected but is not a finished body (gold), and where an attachment misses its host (red).
+  const MARK_COLOR={selection:0xe9a842,warning:0xff5a4a},markGroups={};
+  for(const layer of Object.keys(MARK_COLOR)){markGroups[layer]=new THREE.Group();scene.add(markGroups[layer]);}
+  function clearMarks(layer){
+    for(const item of [...markGroups[layer].children]){markGroups[layer].remove(item);item.geometry.dispose();item.material.dispose();}
+    host.dataset[layer+'Marks']='';
+  }
+  function markSolid(geometry,color,opacity){
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,side:THREE.DoubleSide}));
+    mesh.renderOrder=5;return mesh;
+  }
+  function markLine(points,color){
+    const line=new Line2(new LineGeometry().setPositions(points.flat()),new LineMaterial({color,linewidth:3,depthTest:false}));
+    line.renderOrder=6;return line;
+  }
+  function markObjects(mark,color,segments){
+    if(mark.type==='line')return [markLine(mark.closed?[...mark.points,mark.points[0]]:mark.points,color)];
+    if(mark.type==='arrow'){
+      const at=t=>mark.from.map((v,i)=>v+mark.direction[i]*mark.length*t),turn=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...mark.direction));
+      const head=t=>{const h=mark.length*.16,cone=markSolid(new THREE.ConeGeometry(h*.38,h,16),color,1);cone.quaternion.copy(turn);cone.position.set(...at(t));return cone;};
+      return [markLine([at(0),at(.9)],color),head(.92),...(mark.double?[head(.76)]:[])];
+    }
+    if(mark.type==='body'){
+      let geometry;
+      if(mark.mesh){geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(mark.mesh.vertices,3));geometry.setIndex(new THREE.BufferAttribute(mark.mesh.triangles,1));}
+      else geometry=analyticGeometry(mark.value,segments);
+      if(!geometry)return [];
+      const mesh=markSolid(geometry,color,.4);mesh.applyMatrix4(matrixOf(mark.frame));return [mesh];
+    }
+    const mesh=entries.get(mark.body)?.value.mesh,groups=mesh?.faceGroups?.filter(g=>mark.faceIds.includes(g.faceId))??[];
+    if(!groups.length)return [];
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(mesh.vertices,3));
+    geometry.setIndex(groups.flatMap(g=>[...mesh.triangles.slice(g.start,g.start+g.count)]));
+    return [markSolid(geometry,color,.55)];
+  }
+  /** `layer` is 'selection' or 'warning'; the marks come from selection-marks.js. */
+  function showMarks(layer,marks,segments){
+    clearMarks(layer);
+    const drawn=[];
+    for(const mark of marks){const items=markObjects(mark,MARK_COLOR[layer],segments);if(items.length){markGroups[layer].add(...items);drawn.push(mark.type);}}
+    host.dataset[layer+'Marks']=drawn.join(' ');render();
   }
   let selected = null, selectedFace=null, edgeOverlay=null,sectionPlane=null,returnedOverlay=null;
   const visibleHit=hit=>!sectionPlane||sectionPlane.distanceToPoint(hit.point)>=0;
@@ -229,10 +227,11 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
         group.add(mesh);
         entries.set(id,{mesh,value,segments});
       }
+      host.dataset.displayTriangles=String([...entries.values()].reduce((sum,e)=>sum+(e.value.mesh?.triangles.length??0)/3,0));
       select(selected,selectedFace);
       if (empty && entries.size) fit();
     },
-    select, fit, highlightEdge,showReturnedMesh,showDraft,
+    select, fit, highlightEdge,showReturnedMesh,showDraft,showMarks,
     section(axis,offset){
       const normals={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
       sectionPlane=normals[axis]&&Number.isFinite(offset)?new THREE.Plane(new THREE.Vector3(...normals[axis]),-offset):null;
@@ -254,7 +253,7 @@ export function mountViewport(host, onSelect,edgeOptions=()=>null) {
     },
     destroy() {
       observer.disconnect();
-      controls.dispose();clearEdge();clearReturned();clearDraft();
+      controls.dispose();clearEdge();clearReturned();clearDraft();clearMarks('selection');clearMarks('warning');
       for (const entry of entries.values()) dispose(entry);
       renderer.dispose();
       renderer.domElement.remove();

@@ -1,0 +1,1325 @@
+{
+  "schema": "app-vs-calculix/1",
+  "date": "2026-12-22",
+  "calculix": "2.21",
+  "limit": 0.03,
+  "elementChecks": [
+    {
+      "id": "NC01-SH-01",
+      "error": 1.1078719047619047e-9,
+      "limit": 0.000001,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-02",
+      "error": 4.655683809523809e-14,
+      "limit": 0.0005,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-03",
+      "error": 2.8621550533215534e-8,
+      "limit": 0.001,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-04",
+      "error": 0.0008080975707153574,
+      "limit": 0.02,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-05",
+      "error": 1.1304804761904761e-14,
+      "limit": 1e-8,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-06",
+      "error": 0.0004747793059404026,
+      "limit": 0.001,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-07",
+      "error": 0,
+      "limit": 0.0001,
+      "ok": true
+    },
+    {
+      "id": "NC01-SH-08",
+      "error": 0.000010074395535930838,
+      "limit": 0.01,
+      "ok": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "cylinder",
+      "title": "Core check: cylinder under a cosine load (exact answer known)",
+      "about": {
+        "compares": "The radial movement of a cylinder held round at both ends, under a pressure that varies as cos(nθ)·sin(πx/L). Thin-shell theory has an exact answer, so this shows which code to believe.",
+        "inputs": [
+          {
+            "label": "Cylinder with 2 waves round: R, t, L",
+            "value": "500, 10, 1000",
+            "unit": "mm",
+            "source": "chosen for this check"
+          },
+          {
+            "label": "Cylinder with 4 waves round: R, t, L",
+            "value": "1000, 10, 1000",
+            "unit": "mm",
+            "source": "chosen for this check"
+          },
+          {
+            "label": "Cylinder with 8 waves round: R, t, L",
+            "value": "1000, 10, 1000",
+            "unit": "mm",
+            "source": "chosen for this check"
+          },
+          {
+            "label": "E, ν",
+            "value": "200000, 0.3",
+            "unit": "MPa, –",
+            "source": "chosen for this check"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "D": 2000,
+          "L": 1000,
+          "t": 10
+        }
+      },
+      "rows": [
+        {
+          "id": "n2",
+          "quantity": "Largest radial movement, 2 waves round, R 500, t 10, L 1000",
+          "unit": "mm",
+          "known": 0.8523646768844543,
+          "knownSource": "Sanders–Koiter thin-shell equations, closed form",
+          "app": 0.8504789164125163,
+          "calculix": 0.8523504654443741,
+          "difference": -0.0021957505835138447,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "n4",
+          "quantity": "Largest radial movement, 4 waves round, R 1000, t 10, L 1000",
+          "unit": "mm",
+          "known": 3.3065565346542494,
+          "knownSource": "Sanders–Koiter thin-shell equations, closed form",
+          "app": 3.192604595137786,
+          "calculix": 3.3000143211650776,
+          "difference": -0.032548260575236077,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "n8",
+          "quantity": "Largest radial movement, 8 waves round, R 1000, t 10, L 1000",
+          "unit": "mm",
+          "known": 7.526030983982928,
+          "knownSource": "Sanders–Koiter thin-shell equations, closed form",
+          "app": 5.723827908118779,
+          "calculix": 7.54324964839061,
+          "difference": -0.2411986643793519,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 8256,
+        "calculix": null
+      }
+    },
+    {
+      "id": "skirt-t1",
+      "title": "Skirt benchmark T1: radial conduction",
+      "about": {
+        "compares": "Heat through the wall of a hollow cylinder, inside 100 °C and outside 0 °C: the mid-wall temperature and the heat flow.",
+        "inputs": [
+          {
+            "label": "Inside and outside radius, thin wall",
+            "value": "500, 520",
+            "unit": "mm",
+            "source": "skirt benchmark T1 (src/app/skirt/skirt-bench.js)"
+          },
+          {
+            "label": "Inside and outside radius, thick wall",
+            "value": "100, 200",
+            "unit": "mm",
+            "source": "skirt benchmark T1 (src/app/skirt/skirt-bench.js)"
+          },
+          {
+            "label": "Length",
+            "value": 50,
+            "unit": "mm",
+            "source": "skirt benchmark T1"
+          },
+          {
+            "label": "Conductivity",
+            "value": 1,
+            "unit": "W/(m·K) unit value",
+            "source": "skirt benchmark T1"
+          }
+        ],
+        "sketch": {
+          "kind": "wall",
+          "a": 100,
+          "b": 200,
+          "L": 50
+        }
+      },
+      "rows": [
+        {
+          "id": "T500",
+          "quantity": "Temperature at mid-wall, thin wall 500/520 mm",
+          "unit": "°C",
+          "known": 49.50977250518715,
+          "knownSource": "Closed form: T = Ti + (To − Ti)·ln(r/a)/ln(b/a), Q = 2π·k·L·ΔT/ln(b/a)",
+          "app": 49.509772505287906,
+          "calculix": 49.50977,
+          "difference": 5.0601889345358586e-8,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "Q500",
+          "quantity": "Heat flow, thin wall 500/520 mm (conductivity 1)",
+          "unit": "W",
+          "known": 801003.4497108469,
+          "knownSource": "Closed form: T = Ti + (To − Ti)·ln(r/a)/ln(b/a), Q = 2π·k·L·ΔT/ln(b/a)",
+          "app": 801003.4497520274,
+          "calculix": 801003.42,
+          "difference": 3.7143446096621346e-8,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "T100",
+          "quantity": "Temperature at mid-wall, thick wall 100/200 mm",
+          "unit": "°C",
+          "known": 41.503749927884385,
+          "knownSource": "Closed form: T = Ti + (To − Ti)·ln(r/a)/ln(b/a), Q = 2π·k·L·ΔT/ln(b/a)",
+          "app": 41.50393907648731,
+          "calculix": 41.50375,
+          "difference": 0.0000045556482803910114,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "Q100",
+          "quantity": "Heat flow, thick wall 100/200 mm (conductivity 1)",
+          "unit": "W",
+          "known": 45323.60141827194,
+          "knownSource": "Closed form: T = Ti + (To − Ti)·ln(r/a)/ln(b/a), Q = 2π·k·L·ΔT/ln(b/a)",
+          "app": 45323.921024961506,
+          "calculix": 45323.604,
+          "difference": 0.000006994698866114035,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 8,
+        "calculix": 30
+      }
+    },
+    {
+      "id": "buckling-b2",
+      "title": "External pressure benchmark B2: buckling between two rings",
+      "about": {
+        "compares": "The outside pressure at which a pipe held round by two rings buckles, and into how many lobes. Compared with the pressure keeping its first direction, as CalculiX has it; the app's page shows its value for a pressure that turns with the wall.",
+        "inputs": [
+          {
+            "label": "Mean radius",
+            "value": 1000,
+            "unit": "mm",
+            "source": "external pressure benchmark B2 (Rm/t 100, L = Rm)"
+          },
+          {
+            "label": "Wall",
+            "value": 10,
+            "unit": "mm",
+            "source": "benchmark B2"
+          },
+          {
+            "label": "Length between rings",
+            "value": 1000,
+            "unit": "mm",
+            "source": "benchmark B2"
+          },
+          {
+            "label": "E, ν",
+            "value": "200000, 0.3",
+            "unit": "MPa, –",
+            "source": "src/app/extpressure/extpressure-fe.js"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "D": 2010,
+          "L": 1000,
+          "t": 10,
+          "load": "outside pressure"
+        }
+      },
+      "rows": [
+        {
+          "id": "pressure",
+          "quantity": "Buckling pressure, load direction fixed",
+          "unit": "MPa",
+          "app": 2.2086794126738414,
+          "calculix": 2.1033403799999997,
+          "difference": 0.05008178118742812,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "lobes",
+          "quantity": "Lobes round the pipe",
+          "unit": "",
+          "whole": true,
+          "app": 8,
+          "calculix": 8,
+          "difference": 0,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 2352,
+        "calculix": 960
+      }
+    },
+    {
+      "id": "nozzle",
+      "title": "Nozzle cross-check: the CAESAR II nozzle (γ 48)",
+      "about": {
+        "compares": "A round, near-rigid attachment on a pipe clamped at both ends, under a push P and moments round (Mc) and along (Ml) the pipe: its movement, and the surface stress at the WRC points each load governs.",
+        "inputs": [
+          {
+            "label": "Pipe outside diameter",
+            "value": 1844,
+            "unit": "mm",
+            "source": "the WRC tab's CAESAR II benchmark case (src/app/wrc/wrc-calc.js)"
+          },
+          {
+            "label": "Pipe wall",
+            "value": 19,
+            "unit": "mm",
+            "source": "the WRC tab's CAESAR II benchmark case (src/app/wrc/wrc-calc.js)"
+          },
+          {
+            "label": "Attachment outside diameter",
+            "value": 323.85,
+            "unit": "mm",
+            "source": "the WRC tab's CAESAR II benchmark case (src/app/wrc/wrc-calc.js)"
+          },
+          {
+            "label": "Pipe length",
+            "value": 6000,
+            "unit": "mm",
+            "source": "the WRC tab's CAESAR II benchmark case (src/app/wrc/wrc-calc.js)"
+          },
+          {
+            "label": "Attachment stiffness",
+            "value": "4 × pipe wall",
+            "unit": "",
+            "source": "scripts/wrc-nozzle-fe-check.mjs"
+          },
+          {
+            "label": "E, ν",
+            "value": "200000, 0.3",
+            "unit": "MPa, –",
+            "source": "src/app/lafea/nozzle-shell.js"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "D": 1844,
+          "L": 6000,
+          "t": 19,
+          "attachment": {
+            "width": 323.85,
+            "height": 461,
+            "label": "OD 323.85"
+          },
+          "load": "P, Mc, Ml"
+        }
+      },
+      "rows": [
+        {
+          "id": "P:move",
+          "quantity": "P 10 kN: the attachment's push at its edge",
+          "unit": "mm",
+          "app": -0.11944842824205647,
+          "calculix": -0.12901923541666657,
+          "difference": -0.07418124238375201,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "P:Cu:circumferential",
+          "quantity": "P 10 kN: circumferential stress at Cu",
+          "unit": "MPa",
+          "app": -21.581869910264697,
+          "calculix": -21.739772849063616,
+          "difference": -0.007263320545951357,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "P:Cu:longitudinal",
+          "quantity": "P 10 kN: longitudinal stress at Cu",
+          "unit": "MPa",
+          "app": -7.0108605876970955,
+          "calculix": -8.299600559131799,
+          "difference": -0.15527734886189692,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "P:Cl:circumferential",
+          "quantity": "P 10 kN: circumferential stress at Cl",
+          "unit": "MPa",
+          "app": 18.23633411372629,
+          "calculix": 17.913387157530767,
+          "difference": 0.018028246325249242,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "P:Cl:longitudinal",
+          "quantity": "P 10 kN: longitudinal stress at Cl",
+          "unit": "MPa",
+          "app": 5.102236891027161,
+          "calculix": 5.992684861603173,
+          "difference": -0.1485891534663143,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Mc:move",
+          "quantity": "Mc 10 kN·m: the attachment's tilt round the pipe",
+          "unit": "mrad",
+          "app": 2.7982215526388012,
+          "calculix": 3.082745912611148,
+          "difference": -0.09229575451171357,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Mc:Cu:circumferential",
+          "quantity": "Mc 10 kN·m: circumferential stress at Cu",
+          "unit": "MPa",
+          "app": -145.61511956451238,
+          "calculix": -151.164021297516,
+          "difference": -0.03670782032241948,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Mc:Cu:longitudinal",
+          "quantity": "Mc 10 kN·m: longitudinal stress at Cu",
+          "unit": "MPa",
+          "app": -47.75212078610923,
+          "calculix": -58.4266074809986,
+          "difference": -0.18269906734463237,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Mc:Cl:circumferential",
+          "quantity": "Mc 10 kN·m: circumferential stress at Cl",
+          "unit": "MPa",
+          "app": 131.71446234728478,
+          "calculix": 134.3608357561421,
+          "difference": -0.019696017771580143,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "Mc:Cl:longitudinal",
+          "quantity": "Mc 10 kN·m: longitudinal stress at Cl",
+          "unit": "MPa",
+          "app": 37.135169531437036,
+          "calculix": 44.901102368543796,
+          "difference": -0.17295639588900857,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Ml:move",
+          "quantity": "Ml 10 kN·m: the attachment's tilt along the pipe",
+          "unit": "mrad",
+          "app": 0.7209905702046235,
+          "calculix": 0.8862640866596124,
+          "difference": -0.18648337323236874,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Ml:Au:circumferential",
+          "quantity": "Ml 10 kN·m: circumferential stress at Au",
+          "unit": "MPa",
+          "app": -22.490064452971637,
+          "calculix": -32.51495376028201,
+          "difference": -0.30831627137529793,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Ml:Au:longitudinal",
+          "quantity": "Ml 10 kN·m: longitudinal stress at Au",
+          "unit": "MPa",
+          "app": -57.988076345710446,
+          "calculix": -70.48157950390224,
+          "difference": -0.1772591256627568,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Ml:Al:circumferential",
+          "quantity": "Ml 10 kN·m: circumferential stress at Al",
+          "unit": "MPa",
+          "app": 8.020432710004426,
+          "calculix": 13.955263117897067,
+          "difference": -0.4252754217354353,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "Ml:Al:longitudinal",
+          "quantity": "Ml 10 kN·m: longitudinal stress at Al",
+          "unit": "MPa",
+          "app": 43.076254924744724,
+          "calculix": 52.36269884556722,
+          "difference": -0.17734845845533886,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 3808,
+        "calculix": 1360
+      }
+    },
+    {
+      "id": "shoe",
+      "title": "Pipe shoe: 10 in type E on its pad",
+      "about": {
+        "compares": "A web between two gussets on a pad, on a pipe clamped at both ends, 1 kN in each direction at the base: the shoe's movement and the hot-spot stress at fixed weld toes.",
+        "inputs": [
+          {
+            "label": "Pipe outside diameter",
+            "value": 273.05,
+            "unit": "mm",
+            "source": "the Shoe tab's starting case (src/app/shoe/shoe-case.js)"
+          },
+          {
+            "label": "Pipe wall",
+            "value": 9.27,
+            "unit": "mm",
+            "source": "scripts/shoe-fe-check.mjs"
+          },
+          {
+            "label": "Web length, thickness",
+            "value": "300, 10",
+            "unit": "mm",
+            "source": "the Shoe tab's starting case (src/app/shoe/shoe-case.js)"
+          },
+          {
+            "label": "Gusset length, thickness",
+            "value": "120, 10",
+            "unit": "mm",
+            "source": "the Shoe tab's starting case (src/app/shoe/shoe-case.js)"
+          },
+          {
+            "label": "Height below the pipe",
+            "value": 200,
+            "unit": "mm",
+            "source": "the Shoe tab's starting case (src/app/shoe/shoe-case.js)"
+          },
+          {
+            "label": "Pad length, width, thickness",
+            "value": "400, 300, 9.27",
+            "unit": "mm",
+            "source": "the Shoe tab's starting case (src/app/shoe/shoe-case.js)"
+          },
+          {
+            "label": "Weld leg",
+            "value": 6,
+            "unit": "mm",
+            "source": "scripts/shoe-fe-check.mjs"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "D": 273.05,
+          "L": 950,
+          "t": 9.27,
+          "attachment": {
+            "width": 300,
+            "height": 200,
+            "label": "web 300",
+            "tall": "200"
+          },
+          "pad": 400,
+          "load": "W, WL, WC",
+          "note": "drawn base up, as modelled"
+        }
+      },
+      "rows": [
+        {
+          "id": "W:move",
+          "quantity": "W 1 kN (towards the pipe): the shoe's movement",
+          "unit": "µm",
+          "app": 2.4869711119694844,
+          "calculix": 2.623172,
+          "difference": -0.05192221022125709,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WL:move",
+          "quantity": "WL 1 kN (along): the shoe's movement",
+          "unit": "µm",
+          "app": 3.360404714257778,
+          "calculix": 3.62577,
+          "difference": -0.07318867047336752,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WC:move",
+          "quantity": "WC 1 kN (across): the shoe's movement",
+          "unit": "µm",
+          "app": 18.18677442098387,
+          "calculix": 19.739150000000002,
+          "difference": -0.07864449983996946,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "W:gussetEnd:out",
+          "quantity": "W 1 kN (towards the pipe): hot spot beyond a gusset's end, outside",
+          "unit": "MPa",
+          "app": -0.6141437513068635,
+          "calculix": -0.6903834354865033,
+          "difference": -0.1104309290472979,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "W:webSide:in",
+          "quantity": "W 1 kN (towards the pipe): hot spot beside the web, mid-length, inside",
+          "unit": "MPa",
+          "app": 0.5818732567425118,
+          "calculix": 0.6048646709782703,
+          "difference": -0.038010840009177094,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "W:padEnd:out",
+          "quantity": "W 1 kN (towards the pipe): hot spot at the pad's end, outside",
+          "unit": "MPa",
+          "app": -0.4785146248166027,
+          "calculix": -0.5800433357970902,
+          "difference": -0.1750364235130255,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WL:padEnd:out",
+          "quantity": "WL 1 kN (along): hot spot at the pad's end, outside",
+          "unit": "MPa",
+          "app": -0.8121159124284207,
+          "calculix": -1.0209437525490288,
+          "difference": -0.2045439228157474,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WC:gussetEnd:out",
+          "quantity": "WC 1 kN (across): hot spot beyond a gusset's end, outside",
+          "unit": "MPa",
+          "app": 2.6447578921292587,
+          "calculix": 3.096794342140933,
+          "difference": -0.14596915392811138,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WC:gussetEnd:in",
+          "quantity": "WC 1 kN (across): hot spot beyond a gusset's end, inside",
+          "unit": "MPa",
+          "app": -1.3172927145085813,
+          "calculix": -1.4987744250296886,
+          "difference": -0.12108674093335448,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WC:webSide:out",
+          "quantity": "WC 1 kN (across): hot spot beside the web, mid-length, outside",
+          "unit": "MPa",
+          "app": 0.2528234433705981,
+          "calculix": 0.34781795358623,
+          "difference": -0.27311560325215123,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "WC:padSide:out",
+          "quantity": "WC 1 kN (across): hot spot at the pad's side, mid-length, outside",
+          "unit": "MPa",
+          "app": 0.9278727900472429,
+          "calculix": 1.1086395160666052,
+          "difference": -0.16305275375778872,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 26544,
+        "calculix": 6648
+      }
+    },
+    {
+      "id": "trunnion",
+      "title": "Trunnion: EPRI TR-110162 cases and the tab's example",
+      "about": {
+        "compares": "A hollow trunnion on a pipe clamped at both ends: how much the joint turns under each moment (EPRI's flexibility k) and, on the tab's example, the hot-spot stress at the weld.",
+        "inputs": [
+          {
+            "label": "E1: pipe wall, trunnion OD, trunnion wall (pipe OD 10.00 in)",
+            "value": "0.25, 4.5, 0.237",
+            "unit": "in",
+            "source": "scripts/wrc-pipe-trunnion-fe-check.mjs, for EPRI TR-110162"
+          },
+          {
+            "label": "E3: pipe wall, trunnion OD, trunnion wall (pipe OD 10.00 in)",
+            "value": "0.5, 8, 0.322",
+            "unit": "in",
+            "source": "scripts/wrc-pipe-trunnion-fe-check.mjs, for EPRI TR-110162"
+          },
+          {
+            "label": "E4: pipe wall, trunnion OD, trunnion wall (pipe OD 10.00 in)",
+            "value": "0.25, 8, 0.5",
+            "unit": "in",
+            "source": "scripts/wrc-pipe-trunnion-fe-check.mjs, for EPRI TR-110162"
+          },
+          {
+            "label": "Example: pipe OD, nominal wall",
+            "value": "228.7, 35.2",
+            "unit": "mm",
+            "source": "the Trunnion tab's starting case"
+          },
+          {
+            "label": "Example: trunnion OD, wall, arm",
+            "value": "168.275, 10.97, 300",
+            "unit": "mm",
+            "source": "the Trunnion tab's starting case"
+          },
+          {
+            "label": "Example: pad width, thickness",
+            "value": "88, 13",
+            "unit": "mm",
+            "source": "the Trunnion tab's starting case"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "name": "E1",
+          "D": 254,
+          "L": 990.6,
+          "t": 6.35,
+          "attachment": {
+            "width": 114.3,
+            "height": 355.6,
+            "label": "OD 114.3",
+            "tall": "arm 355.6"
+          },
+          "load": "ML, MC, MT"
+        }
+      },
+      "rows": [
+        {
+          "id": "E1:inPlane",
+          "quantity": "EPRI E1: in-plane flexibility k",
+          "unit": "",
+          "known": 5.086200929101002,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 4.5009125622396,
+          "calculix": 5.2161760440719025,
+          "difference": -0.13712410696820465,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E1:outOfPlane",
+          "quantity": "EPRI E1: out-of-plane flexibility k",
+          "unit": "",
+          "known": 19.202869235582128,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 18.223611002593262,
+          "calculix": 20.310952493560674,
+          "difference": -0.10276925671650194,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E1:torsion",
+          "quantity": "EPRI E1: torsion flexibility k",
+          "unit": "",
+          "known": 0.6567285789337685,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 0.6045856481457448,
+          "calculix": 0.6388338748788921,
+          "difference": -0.053610536447585844,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E3:inPlane",
+          "quantity": "EPRI E3: in-plane flexibility k",
+          "unit": "",
+          "known": 1.6102501698927136,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 1.419813168402411,
+          "calculix": 1.676137353364832,
+          "difference": -0.15292552513542668,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E3:outOfPlane",
+          "quantity": "EPRI E3: out-of-plane flexibility k",
+          "unit": "",
+          "known": 4.35589545868714,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 4.149036578607796,
+          "calculix": 4.684547782939725,
+          "difference": -0.11431438617878198,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E3:torsion",
+          "quantity": "EPRI E3: torsion flexibility k",
+          "unit": "",
+          "known": 0.595324035729197,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 0.5669079143746272,
+          "calculix": 0.601870483672598,
+          "difference": -0.058089855286855285,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E4:inPlane",
+          "quantity": "EPRI E4: in-plane flexibility k",
+          "unit": "",
+          "known": 6.03349739860219,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 5.493805785438191,
+          "calculix": 6.197986432220394,
+          "difference": -0.11361442211643147,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E4:outOfPlane",
+          "quantity": "EPRI E4: out-of-plane flexibility k",
+          "unit": "",
+          "known": 24.070565300180927,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 23.322188854372364,
+          "calculix": 25.883876323073206,
+          "difference": -0.0989684634838609,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "E4:torsion",
+          "quantity": "EPRI E4: torsion flexibility k",
+          "unit": "",
+          "known": 1.2893040552400348,
+          "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
+          "app": 1.2511188678072378,
+          "calculix": 1.3410261828851473,
+          "difference": -0.06704366866609468,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:inPlane",
+          "quantity": "Example: in-plane flexibility k",
+          "unit": "",
+          "app": 0.29440600248949256,
+          "calculix": 0.44245138783415366,
+          "difference": -0.33460260136002495,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:outOfPlane",
+          "quantity": "Example: out-of-plane flexibility k",
+          "unit": "",
+          "app": 0.42764533698036356,
+          "calculix": 0.5869287677805701,
+          "difference": -0.2713846032841867,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:torsion",
+          "quantity": "Example: torsion flexibility k",
+          "unit": "",
+          "app": 0.28591467211801064,
+          "calculix": 0.31823039648713647,
+          "difference": -0.10154820132159215,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:FA:Cu",
+          "quantity": "Example, FA 1 kN: circumferential hot spot at Cu",
+          "unit": "MPa",
+          "app": 0.02412199888188351,
+          "calculix": 0.029870845878953185,
+          "difference": -0.192456786137425,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:FA:Cl",
+          "quantity": "Example, FA 1 kN: circumferential hot spot at Cl",
+          "unit": "MPa",
+          "app": 0.05421542120617691,
+          "calculix": 0.07180967907385243,
+          "difference": -0.24501234505700498,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:ML:Au",
+          "quantity": "Example, ML 1 kN·m: longitudinal hot spot at Au",
+          "unit": "MPa",
+          "app": 2.204436095754505,
+          "calculix": 2.2879414929062807,
+          "difference": -0.03649804744163365,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:ML:Al",
+          "quantity": "Example, ML 1 kN·m: longitudinal hot spot at Al",
+          "unit": "MPa",
+          "app": -1.189732756085025,
+          "calculix": -1.2335661574539756,
+          "difference": -0.0355338877482021,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:MC:Du",
+          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Du",
+          "unit": "MPa",
+          "app": 2.1576655428786147,
+          "calculix": 2.5838817347997924,
+          "difference": -0.16495189628104334,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "EX:MC:Dl",
+          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Dl",
+          "unit": "MPa",
+          "app": -1.1202485909493356,
+          "calculix": -1.2708018389973919,
+          "difference": -0.11847106561227227,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 6072,
+        "calculix": 2240
+      }
+    },
+    {
+      "id": "branch",
+      "title": "Branch: EPRI TR-110996 models",
+      "about": {
+        "compares": "An unreinforced branch on a run pipe clamped at one end: how much the joint turns under each branch moment (EPRI's flexibility k).",
+        "inputs": [
+          {
+            "label": "Model 8: run OD, run wall, branch OD, branch wall",
+            "value": "10, 0.199, 4.31, 0.1",
+            "unit": "in",
+            "source": "EPRI TR-110996 (src/app/branch/branch-benchmarks.js)"
+          },
+          {
+            "label": "Model 13: run OD, run wall, branch OD, branch wall",
+            "value": "10, 0.29, 5.22, 0.275",
+            "unit": "in",
+            "source": "EPRI TR-110996 (src/app/branch/branch-benchmarks.js)"
+          },
+          {
+            "label": "Model 17: run OD, run wall, branch OD, branch wall",
+            "value": "10, 0.1, 7.5, 0.08",
+            "unit": "in",
+            "source": "EPRI TR-110996 (src/app/branch/branch-benchmarks.js)"
+          },
+          {
+            "label": "Run length, branch length",
+            "value": "39, 14.5",
+            "unit": "in",
+            "source": "EPRI TR-110996"
+          },
+          {
+            "label": "Poisson's ratio",
+            "value": 0.28,
+            "unit": "–",
+            "source": "scripts/wrc-branch-fe-check.mjs"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "name": "model 13",
+          "D": 254,
+          "L": 990.6,
+          "t": 7.4,
+          "attachment": {
+            "width": 132.6,
+            "height": 368.3,
+            "label": "OD 132.6",
+            "tall": "368.3"
+          },
+          "load": "branch moments",
+          "free": true
+        }
+      },
+      "rows": [
+        {
+          "id": "8:inPlane",
+          "quantity": "Model 8: in-plane flexibility k",
+          "unit": "",
+          "known": 5.76,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 4.863741459576995,
+          "calculix": 5.721961540374154,
+          "difference": -0.14998704111196115,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "8:outOfPlane",
+          "quantity": "Model 8: out-of-plane flexibility k",
+          "unit": "",
+          "known": 21.7,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 17.971167447788403,
+          "calculix": 22.03635652373828,
+          "difference": -0.18447646150445618,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "8:torsion",
+          "quantity": "Model 8: torsion flexibility k",
+          "unit": "",
+          "known": 0.686,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 0.5749149365262398,
+          "calculix": 0.6195315539395089,
+          "difference": -0.07201669895513574,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "13:inPlane",
+          "quantity": "Model 13: in-plane flexibility k",
+          "unit": "",
+          "known": 5.18,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 4.494779818160292,
+          "calculix": 5.161843308944354,
+          "difference": -0.12922970552557955,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "13:outOfPlane",
+          "quantity": "Model 13: out-of-plane flexibility k",
+          "unit": "",
+          "known": 17.8,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 15.726290279992103,
+          "calculix": 17.987880055990075,
+          "difference": -0.1257285332656446,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "13:torsion",
+          "quantity": "Model 13: torsion flexibility k",
+          "unit": "",
+          "known": 1.15,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 0.9863993414180682,
+          "calculix": 1.074008617417882,
+          "difference": -0.08157222817303178,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "17:inPlane",
+          "quantity": "Model 17: in-plane flexibility k",
+          "unit": "",
+          "known": 8.08,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 6.978100942616463,
+          "calculix": 8.040142223051514,
+          "difference": -0.13209234998233277,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "17:outOfPlane",
+          "quantity": "Model 17: out-of-plane flexibility k",
+          "unit": "",
+          "known": 36.2,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 31.445911755195862,
+          "calculix": 37.08581934576213,
+          "difference": -0.15207720066755792,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "17:torsion",
+          "quantity": "Model 17: torsion flexibility k",
+          "unit": "",
+          "known": 3.64,
+          "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
+          "app": 3.3250671772348737,
+          "calculix": 3.7138146401839327,
+          "difference": -0.10467605430350868,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 7032,
+        "calculix": 1740
+      }
+    },
+    {
+      "id": "flange",
+      "title": "Flange: weld neck NPS 18 Class 300",
+      "about": {
+        "compares": "The flange ring, hub and pipe stub as a body of revolution, under bolt-up and under operating loads: the ASME hub, ring and bore stresses and the ring's turn. Both codes solve the same mesh.",
+        "inputs": [
+          {
+            "label": "Flange",
+            "value": "WN-RF-NPS18-CL300",
+            "unit": "",
+            "source": "Advanced_Analysis, its pinned ASME B16.5 rows"
+          },
+          {
+            "label": "Pipe bore",
+            "value": "Schedule STD",
+            "unit": "",
+            "source": "Advanced_Analysis, its pinned pipe rows"
+          },
+          {
+            "label": "Test pressure",
+            "value": 1,
+            "unit": "MPa",
+            "source": "flange-axisymmetric-calculix-crosscheck.mjs"
+          },
+          {
+            "label": "Test bolt load",
+            "value": "pressure × area inside the gasket's outside diameter",
+            "unit": "",
+            "source": "flange-axisymmetric-calculix-crosscheck.mjs"
+          }
+        ],
+        "sketch": {
+          "kind": "flange"
+        }
+      },
+      "rows": [
+        {
+          "id": "BOLT_UP:SH large end (sigma_z), outer side",
+          "quantity": "Bolt-up: hub stress SH at its large end, outside",
+          "unit": "MPa",
+          "app": 23.081,
+          "calculix": 23.077,
+          "difference": 0.00017333275555730943,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "BOLT_UP:SR at hub OD (sigma_r), face side",
+          "quantity": "Bolt-up: ring stress SR at the hub, face side",
+          "unit": "MPa",
+          "app": -14.056,
+          "calculix": -14.059,
+          "difference": -0.0002133864428479626,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "BOLT_UP:ST at bore (sigma_theta), face side",
+          "quantity": "Bolt-up: hoop stress ST at the bore, face side",
+          "unit": "MPa",
+          "app": -21.196,
+          "calculix": -21.191,
+          "difference": 0.00023594922372716098,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "BOLT_UP:ring rotation (deg)",
+          "quantity": "Bolt-up: ring rotation",
+          "unit": "°",
+          "app": 0.036067,
+          "calculix": 0.036067,
+          "difference": 0,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "OPERATING:SH large end (sigma_z), outer side",
+          "quantity": "Operating: hub stress SH at its large end, outside",
+          "unit": "MPa",
+          "app": 24.132,
+          "calculix": 24.128,
+          "difference": 0.00016578249336873796,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "OPERATING:SR at hub OD (sigma_r), face side",
+          "quantity": "Operating: ring stress SR at the hub, face side",
+          "unit": "MPa",
+          "app": -13.656,
+          "calculix": -13.659,
+          "difference": -0.00021963540522729197,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "OPERATING:ST at bore (sigma_theta), face side",
+          "quantity": "Operating: hoop stress ST at the bore, face side",
+          "unit": "MPa",
+          "app": -24.365,
+          "calculix": -24.361,
+          "difference": 0.00016419687204960454,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "OPERATING:ring rotation (deg)",
+          "quantity": "Operating: ring rotation",
+          "unit": "°",
+          "app": 0.042466,
+          "calculix": 0.042466,
+          "difference": 0,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": null,
+        "calculix": null
+      }
+    }
+  ]
+}

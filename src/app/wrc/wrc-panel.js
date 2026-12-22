@@ -2,6 +2,7 @@
  * WRC 537 calculator panel: plain inputs → live results, report, save/open.
  */
 import './wrc.css';
+import '../convergence/convergence.css';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
@@ -39,6 +40,7 @@ import {
 import {
   UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
 } from './wrc-units.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
 
 const STORAGE_KEY = 'lafea-emp-app/wrc-case'; // before canvas A2: one case, read once and kept as a fallback
 const VESSEL_KEY = 'lafea-emp-app/wrc-vessel';
@@ -173,6 +175,8 @@ export function mountWrcCalculator(host) {
   // Phase 7.1: FE results by run key for this session, shared by the single cross-check and the vessel queue.
   const feCache = new Map();
   const feErrors = new Map(); // run key → the last error text
+  let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
+  let convergenceView = null; // convergence/convergence-view.js, loaded with the first judged result
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
@@ -352,7 +356,7 @@ export function mountWrcCalculator(host) {
         </details>
         <section class="wrc__fe" data-slot="fe">
           <h3 class="wrc__h">Shell FE cross-check <small>(LAFEA shell solver)</small></h3>
-          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a rigid attachment (round, or a stiff plate the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It takes about 1–2 minutes and runs in the background.</p>
+          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a rigid attachment (round, or a stiff plate the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It runs in the background: the results come in about 1–2 minutes, then a coarser and a finer mesh judge whether each number has converged, in about three times as long again.</p>
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
@@ -971,9 +975,21 @@ export function mountWrcCalculator(host) {
     announce(`${what} started. It takes about 1 to 2 minutes.`);
     // The seconds counter is not announced; the start and the end are.
     const tick = setInterval(() => { if (fe?.status === 'running') renderFe(); }, 1000);
+    let shown = null;
+    /** The judging meshes are done, or failed: the shown numbers stay as they are. */
+    const judged = (result) => {
+      worker.terminate();
+      feJudging = false;
+      feCache.set(runKey, result);
+      if (fe?.key === key) fe = { key, status: 'done', reference, result };
+      renderFe();
+      renderVesselFe();
+      announce(result.convergence ? `${what}: highest FE stress intensity, convergence: ${result.convergence.items[0].judged.word}.` : `${what}: convergence is not judged.`);
+    };
     worker.onmessage = (event) => {
       clearInterval(tick);
-      worker.terminate();
+      if (shown) { judged(event.data.ok ? event.data.result : { ...shown, convergence: null, convergenceError: event.data.error }); return; }
+      if (event.data.partial) { shown = event.data.result; feJudging = true; } else worker.terminate();
       fe = event.data.ok
         ? { key, status: 'done', reference, result: event.data.result }
         : { key, status: 'error', error: feErrorText(event.data.error) };
@@ -986,6 +1002,7 @@ export function mountWrcCalculator(host) {
     };
     worker.onerror = (event) => {
       clearInterval(tick);
+      if (shown) { judged({ ...shown, convergence: null, convergenceError: event.message || 'the background solver failed' }); return; }
       worker.terminate();
       fe = { key, status: 'error', error: event.message || 'The background solver failed.' };
       renderFe();
@@ -1003,7 +1020,16 @@ export function mountWrcCalculator(host) {
       } catch (error) { reject(new Error(`Could not start the background solver: ${error.message}`)); return; }
       const stop = () => { worker.terminate(); reject(new Error('Cancelled.')); };
       signal.addEventListener('abort', stop, { once: true });
+      let shown = null; // solved: shown at once, and kept if a judging mesh fails or the run is cancelled
+      const key = feRunKey(reference);
       worker.onmessage = (event) => {
+        if (event.data.partial) {
+          shown = { ...event.data.result, convergence: null, convergenceError: 'stopped before it was judged' };
+          feCache.set(key, shown);
+          renderVesselFe();
+          return;
+        }
+        if (shown && event.data.ok && fe?.result === shown) fe = { ...fe, result: event.data.result };
         signal.removeEventListener('abort', stop);
         worker.terminate();
         if (event.data.ok) resolve(event.data.result); else reject(new Error(feErrorText(event.data.error)));
@@ -1011,7 +1037,8 @@ export function mountWrcCalculator(host) {
       worker.onerror = (event) => {
         signal.removeEventListener('abort', stop);
         worker.terminate();
-        reject(new Error(event.message || 'The background solver failed.'));
+        if (shown) resolve({ ...shown, convergence: null, convergenceError: event.message || 'the background solver failed' });
+        else reject(new Error(event.message || 'The background solver failed.'));
       };
       worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
     });
@@ -1096,11 +1123,11 @@ export function mountWrcCalculator(host) {
     renderFeMap();
     const box = $('[data-role="vessel-fe"]');
     const running = Boolean(vfe);
-    $('[data-act="runVesselFe"]').disabled = running || fe?.status === 'running';
+    $('[data-act="runVesselFe"]').disabled = running || feJudging || fe?.status === 'running';
     $('[data-act="runVesselFe"]').hidden = running;
     $('[data-act="cancelVesselFe"]').hidden = !running;
     $('[data-act="vfeOnly"]').disabled = running;
-    $('[data-act="runFe"]').disabled = fe?.status === 'running' || running;
+    $('[data-act="runFe"]').disabled = fe?.status === 'running' || feJudging || running;
     if (!box.open && !running) return; // worked out only when shown: it repeats the WRC calculation for every case
     renderVesselStatus();
     const { runs, skipped } = vesselFeRuns(vessel, { only: vfeOnly ? vessel.active : null });
@@ -1112,24 +1139,25 @@ export function mountWrcCalculator(host) {
       if (!result) {
         const error = feErrors.get(r.key);
         const what = solving ? 'solving…' : error ? `<span class="wrc__bad">failed: ${escapeHtml(error)}</span>` : 'not run';
-        return `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="${solving ? 'solving' : error ? 'error' : 'none'}"><td>${name}</td><td>${escapeHtml(r.caseName)}</td><td colspan="4">${what}</td></tr>`;
+        return `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="${solving ? 'solving' : error ? 'error' : 'none'}"><td>${name}</td><td>${escapeHtml(r.caseName)}</td><td colspan="5">${what}</td></tr>`;
       }
       const c = feComparison(r, result);
       return `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="done"><td>${name}</td><td>${escapeHtml(r.caseName)}</td>
         <td>${c.wrcSI === null ? '<small>FE only</small>' : `${S(c.wrcSI, 2)} <small>${c.wrcLocation}</small>`}</td>
         <td><b>${S(c.feSI, 2)}</b> <small>${c.feLocation}</small></td><td>${c.ratio === null ? '—' : fmt(c.ratio, 2)}</td>
+        ${verdictCell(result.convergence?.items[0].judged, { judging: isJudging(result) })}
         <td><small>${result.mesh.dofs} DOF, ${fmt(result.milliseconds / 1000, 0)} s</small></td></tr>`;
     }).join('');
-    const skippedRows = skipped.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="skipped"><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.caseName)}</td><td colspan="4"><span class="wrc__warn">not run: ${escapeHtml(r.reason)}</span></td></tr>`).join('');
+    const skippedRows = skipped.map((r) => `<tr data-fe-run="${r.index}:${r.caseIndex}" data-fe-state="skipped"><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.caseName)}</td><td colspan="5"><span class="wrc__warn">not run: ${escapeHtml(r.reason)}</span></td></tr>`).join('');
     $('[data-slot="vfeTable"]').innerHTML = runs.length || skipped.length ? `<div class="wrc__vessel-wrap"><table class="wrc__table wrc__vfetable" data-role="vessel-fe-table">
-      <thead><tr><th>Attachment</th><th>Load case</th><th>WRC 537 SI (${u.stress})</th><th>Shell FE SI (${u.stress})</th><th>FE / WRC</th><th>Model</th></tr></thead>
+      <thead><tr><th>Attachment</th><th>Load case</th><th>WRC 537 SI (${u.stress})</th><th>Shell FE SI (${u.stress})</th><th>FE / WRC</th><th>Convergence</th><th>Model</th></tr></thead>
       <tbody>${rows}${skippedRows}</tbody>
       <caption>Highest stress intensity of the 8 WRC points, each load case without pressure or Kn/Kb, at the pad edge where there is a pad. FE / WRC is a reason to look closer, not a pass or fail: the FE model is a simplified one (a rigid attachment on a cylinder with clamped ends). Only results solved on the current inputs are shown.</caption></table></div>` : '';
   }
   function renderFe() {
     const slot = $('[data-slot="feResult"]');
     const button = $('[data-act="runFe"]');
-    button.disabled = fe?.status === 'running' || Boolean(vfe);
+    button.disabled = fe?.status === 'running' || feJudging || Boolean(vfe);
     const now = feReference();
     // A result the vessel queue (or an earlier run) solved on exactly these inputs is shown without solving again.
     if ((!fe || (fe.status !== 'running' && fe.key !== feKey())) && now.feMode !== WRC_FE_MODE.BLOCKED && feCache.has(feRunKey(now))) {
@@ -1160,18 +1188,20 @@ export function mountWrcCalculator(host) {
     const u = U();
     const meshText = `Mesh ${r.mesh.nodeCount} nodes, ${r.mesh.dofs} DOF, solved in ${fmt(r.milliseconds / 1000, 0)} s.${r.lengthAssumed ? ` No cylinder length was given, so L = ${L(r.geometry.length, 0)} ${u.length} (8·Rm) was assumed.` : ''}`;
     const padText = ref.feLocation?.id === 'PAD_EDGE' ? ' Compared at the pad edge (shell only).' : '';
+    const judgedAt = (id) => r.convergence?.items.find((item) => item.id === id)?.judged;
+    const verdictAt = (id) => verdictCell(judgedAt(id), { judging: isJudging(r) });
     let table;
     if (ref.feMode === WRC_FE_MODE.FE_ONLY) {
-      table = `<table class="wrc__table wrc__fetable wrc__fetable--only"><thead><tr><th>Point</th><th>σφ circ.</th><th>σx long.</th><th>τ shear</th><th>Shell FE SI</th></tr></thead>
-      <tbody>${r.rows.map((row) => `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(row.feCircumferential, 2)}</td><td>${S(row.feLongitudinal, 2)}</td><td>${S(row.feShear, 2)}</td><td><b>${S(row.fe, 2)}</b></td></tr>`).join('')}</tbody>
+      table = `<table class="wrc__table wrc__fetable wrc__fetable--only"><thead><tr><th>Point</th><th>σφ circ.</th><th>σx long.</th><th>τ shear</th><th>Shell FE SI</th><th>Convergence</th></tr></thead>
+      <tbody>${r.rows.map((row) => `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(row.feCircumferential, 2)}</td><td>${S(row.feLongitudinal, 2)}</td><td>${S(row.feShear, 2)}</td><td><b>${S(row.fe, 2)}</b></td>${verdictAt(`point-${row.location}`)}</tr>`).join('')}</tbody>
       <caption>${u.stress}, all six loads of case "${caseName}", without pressure or Kn/Kb. FE only: WRC 537 has no result for this ${attachmentNoun(state)}.${padText} Highest of the 8 points: FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location}. ${meshText}</caption></table>`;
     } else {
       const wrcGov = ref.governing;
       const ratio = r.feGoverning.fe / wrcGov.stressIntensity;
-      table = `<table class="wrc__table wrc__fetable"><thead><tr><th>Point</th><th>WRC 537 SI</th><th>Shell FE SI</th><th>FE / WRC</th></tr></thead>
+      table = `<table class="wrc__table wrc__fetable"><thead><tr><th>Point</th><th>WRC 537 SI</th><th>Shell FE SI</th><th>Convergence</th><th>FE / WRC</th></tr></thead>
       <tbody>${r.rows.map((row, i) => {
         const w = ref.rows[i].stressIntensity;
-        return `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(w, 2)}</td><td><b>${S(row.fe, 2)}</b></td><td>${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td></tr>`;
+        return `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(w, 2)}</td><td><b>${S(row.fe, 2)}</b></td>${verdictAt(`point-${row.location}`)}<td>${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td></tr>`;
       }).join('')}</tbody>
       <caption>${u.stress}, all six loads of case "${caseName}", without pressure or Kn/Kb.${padText} Governing: WRC ${S(wrcGov.stressIntensity, 2)} at ${wrcGov.location}, FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location} (FE / WRC = ${fmt(ratio, 2)}).
       ${meshText}</caption></table>`;
@@ -1183,10 +1213,27 @@ export function mountWrcCalculator(host) {
       ${stale ? '<p class="wrc__notes">Inputs have changed since this run. Run it again to compare the current case.</p>' : ''}
       ${table}
       ${peak}
+      ${feConvergenceHtml(r, u)}
       ${field ? buildFeContourHtml(field, { caption: FE_CONTOUR_CAPTION, unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0 }) : ''}
       <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE}</p>`;
     const contour = slot.querySelector('.fe-contour');
     if (contour && field) attachContourHover(contour, field, u);
+  }
+
+  /** A result whose number is shown while a coarser and a finer mesh are solved: the single run's, or the vessel queue's. */
+  function isJudging(r) {
+    return r.convergence === undefined ? feJudging : r.convergence === null && Boolean(vfe?.run) && feCache.get(vfe.run.key) === r;
+  }
+
+  /** The plots and reasons behind the verdicts (roadmap 1.1), in the case's units; the drawing code loads on first use. */
+  function feConvergenceHtml(r, u) {
+    if (!r.convergence) return `<p class="wrc__help" data-role="convergence-waiting">${isJudging(r) ? 'Solving a coarser and a finer mesh to judge whether each number has converged…' : `Convergence is not judged${r.convergenceError ? `: a judging mesh could not be solved (${escapeHtml(feErrorText(r.convergenceError))})` : ''}.`}</p>`;
+    if (!convergenceView) {
+      import('../convergence/convergence-view.js').then((view) => { convergenceView = view; renderFe(); });
+      return '';
+    }
+    const items = r.convergence.items.map((item) => ({ ...item, unit: u.stress, factor: 1 / u.mpaPer, digits: u.id === 'SI' ? 2 : 0 }));
+    return convergenceView.convergenceHtml({ ...r.convergence, items });
   }
 
   /** `field` is in display units `u` (feFieldIn), so the pointer position reads straight off it. */

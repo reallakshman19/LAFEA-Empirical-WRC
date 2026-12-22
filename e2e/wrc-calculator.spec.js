@@ -244,4 +244,10 @@ test('shell FE cross-check runs in the background and agrees on the governing po
 
   await calc.locator('[data-load="Ml"]').fill('40000');
   await expect(calc.locator('[data-slot="feResult"]')).toContainText('Inputs have changed');
+
+  // Roadmap 1.1: a coarser and a finer mesh then judge every number, which stays as it is.
+  await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(9, { timeout: 200000 });
+  await expect(calc.locator('.wrc__fetable tbody .cv-chip')).toHaveCount(8);
+  await expect(calc.locator('.wrc__fetable tbody .cv-chip[data-verdict="NOT_JUDGED"]')).toHaveCount(0);
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
 });

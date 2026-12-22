@@ -17,6 +17,10 @@
  * The case is kept in this browser. Lengths mm, pressure and stresses MPa.
  */
 import '../shoe/shoe.css';
+import '../convergence/convergence.css';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
+import { extPressureConvergence } from '../convergence/extpressure-series.js';
 import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
@@ -36,7 +40,6 @@ const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
 const sci = (v) => (Number.isFinite(v) ? v.toExponential(3) : '—');
-const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} %` : '—');
 const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 function set(obj, path, value) {
   const keys = path.split('.');
@@ -127,7 +130,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         <div class="shoe__actions">
           <button type="button" data-act="feRun">Run the shell FE</button>
           <button type="button" data-act="feStop" hidden>Stop</button>
-          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with the change</label>
+          <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
         <div data-role="extpressure-fe-status" aria-live="polite"></div>
         <div data-role="extpressure-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
@@ -280,21 +283,25 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
     const theory = runExtPressureCase(run.state);
-    const last = run.results.at(-1);
-    const prev = run.results.length > 1 ? run.results.at(-2) : null;
+    const shown = shownResults(run.results);
+    const last = shown.at(-1);
+    const judging = running && run.levels.length > 2;
+    const study = extPressureConvergence(run.results);
+    const onEach = (read) => `<td class="cv-cell">${run.results.map(read).join(', ')}<small>on each mesh</small></td>`;
     const ch = last.checks;
-    out.innerHTML = `<table class="wrc__table" data-role="extpressure-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ Donnell</th><th>÷ Bresse</th>${prev ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
-      <tr><td>Elastic buckling pressure</td><td>${f3(last.pressure)} MPa</td><td>${theory.ok ? f3(last.pressure / theory.donnell.p) : '—'}</td><td>${theory.ok ? f3(last.pressure / theory.bresse) : '—'}</td>${prev ? `<td>${pct(last.pressure / prev.pressure - 1)}</td>` : ''}</tr>
-      <tr><td>Lobes round the pipe n</td><td>${last.lobes}</td><td>${theory.ok ? theory.donnell.n : '—'}</td><td>2</td>${prev ? `<td>${prev.lobes}</td>` : ''}</tr>
-      <tr><td>Half-waves along the pipe</td><td>${last.halfWaves}</td><td>1</td><td>—</td>${prev ? `<td>${prev.halfWaves}</td>` : ''}</tr>
+    out.innerHTML = `<table class="wrc__table" data-role="extpressure-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ Donnell</th><th>÷ Bresse</th><th>Convergence</th></tr></thead><tbody>
+      <tr><td>Elastic buckling pressure</td><td>${f3(last.pressure)} MPa</td><td>${theory.ok ? f3(last.pressure / theory.donnell.p) : '—'}</td><td>${theory.ok ? f3(last.pressure / theory.bresse) : '—'}</td>${verdictCell(judgedOf(study, 'pressure'), { judging })}</tr>
+      <tr><td>Lobes round the pipe n</td><td>${last.lobes}</td><td>${theory.ok ? theory.donnell.n : '—'}</td><td>2</td>${onEach((x) => x.lobes)}</tr>
+      <tr><td>Half-waves along the pipe</td><td>${last.halfWaves}</td><td>1</td><td>—</td>${onEach((x) => x.halfWaves)}</tr>
       </tbody></table>
       <p class="wrc__help" data-role="extpressure-fe-tried">Lobes tried (pressure, MPa): ${last.tried.map((x) => `${x.lobes}: ${f3(x.pressure)}`).join('; ')}. Mesh: ${run.results.map((x) => `${x.mesh.around} lines round one lobe, ${x.mesh.along} along, ${x.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}.</p>
       <p class="wrc__help" data-role="extpressure-fe-checks">Checks: hoop stress before buckling at mid-length ${f2(ch.hoopStressMid * last.pressure)} MPa against p·Rm/t ${f2(ch.hoopStressTheory * last.pressure)} MPa at the buckling pressure; strain energy against work ${ch.energyError.toExponential(1)}; the mode's Rayleigh quotient against λ ${ch.rayleighError.toExponential(1)}. On the benchmarks set beforehand this FE reads 0.8 to 2.9 % above Donnell and 1.9 % above Bresse (docs/EXTERNAL-PRESSURE.md).</p>
+      ${convergenceHtml(study, { judging })}
       ${modeSvg(last)}`;
   }
 
@@ -311,7 +318,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
     const message = feInput();
-    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ ...message, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {
