@@ -16,6 +16,8 @@ export const FALSIFIERS = [
   one('a new size keeps the old wall', 'D6', CHOICE, "isBlank(pipe.nps) ? {} : { wall: '' }", '{}'),
   one('a new temperature overwrites an override', 'D6', CHOICE, "(changed === 'temperature' && untouched('S'))", "changed === 'temperature'"),
   one('the old S stays when the table has none', 'D6', CHOICE, "answer.value : '')", "answer.value : 137.9)"),
-  one('an old saved case takes the example\'s choices', 'D7', 'src/app/branch/branch-case.js', "PIPE_CHOICES.map((k) => [k, ''])", '[].map((k) => [k, \'\'])'),
+  one('an old saved case takes the example\'s choices', 'D7', CHOICE, "choices.map((name) => [name, ''])", '[].map((name) => [name, \'\'])'),
+  one('the FE takes a blank corrosion allowance as 0', 'D8', 'src/app/trunnion/trunnion-compare.js', 'missing.length ? [inputRequiredText(missing)] : ', ''),
+  one('the trunnion\'s size fills the pipe', 'D8', 'src/app/trunnion/trunnion-case.js', "pipePaths('trunnion', {", "pipePaths('pipe', {"),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

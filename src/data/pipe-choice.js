@@ -3,7 +3,7 @@
  * what happens to those values when a choice changes. A pipe is { nps, schedule, grade, outsideDiameter, wall, S }.
  * The three choices are optional: a pipe outside the tables is typed. The filled values stay required. Pure: no DOM.
  */
-import { isBlank } from '../app/ui-kit/fields.js';
+import { getPath, isBlank, setPath } from '../app/ui-kit/fields.js';
 import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, pipeWall, pipeWallOptions, scheduleStandard } from './engineering-db.js';
 
 export const PIPE_CHOICES = Object.freeze(['nps', 'schedule', 'grade']);
@@ -59,3 +59,45 @@ export function afterPipeChoice(changed, before, after) {
   if (now.S && (changed === 'grade' || (changed === 'temperature' && untouched('S')))) pipe.S = value(now.S);
   return pipe;
 }
+
+/**
+ * Where a tab keeps a pipe's values: { nps, schedule, grade, outsideDiameter, wall, S }, each a path in its case. A pipe
+ * whose material is not chosen on its own (a trunnion of the pipe's grade) has grade and S left out: { grade: null, S: null }.
+ */
+export function pipePaths(key, overrides = {}) {
+  const paths = Object.fromEntries([...PIPE_CHOICES, 'outsideDiameter', 'wall', 'S'].map((name) => [name, `${key}.${name}`]));
+  return Object.freeze(Object.fromEntries(Object.entries({ ...paths, ...overrides }).filter(([, path]) => path)));
+}
+const pipeAt = (values, paths) => Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, getPath(values, path)]));
+
+/** For fieldStates(): { database, note }, functions of a path, for a tab's pipes. */
+export function pipeSources(values, pipes, temperaturePath) {
+  const given = {};
+  const notes = {};
+  const tempC = getPath(values, temperaturePath);
+  for (const paths of pipes) {
+    const pipe = pipeAt(values, paths);
+    for (const [name, answer] of Object.entries(pipeDatabase(pipe, tempC))) if (answer?.ok && paths[name]) given[paths[name]] = answer;
+    for (const [name, note] of Object.entries(pipeChoiceNotes(pipe, tempC))) if (paths[name]) notes[paths[name]] = note;
+  }
+  return { database: (path) => given[path] ?? null, note: (path) => notes[path] ?? '' };
+}
+
+/** A copy of the case after one input changed, with what a pipe's choice or the temperature fills. */
+export function withPipeInput(before, path, value, pipes, temperaturePath) {
+  const after = structuredClone(before);
+  setPath(after, path, value);
+  for (const paths of pipes) {
+    const changed = path === temperaturePath ? 'temperature' : PIPE_CHOICES.find((name) => paths[name] === path);
+    if (!changed) continue;
+    const pipe = afterPipeChoice(changed, { pipe: pipeAt(before, paths), tempC: getPath(before, temperaturePath) }, { pipe: pipeAt(after, paths), tempC: getPath(after, temperaturePath) });
+    for (const [name, at] of Object.entries(paths)) setPath(after, at, pipe[name]);
+  }
+  return after;
+}
+
+/** The schedule dropdowns' options, which follow each pipe's size: { path: options }. */
+export const pipeSchedules = (values, pipes) => Object.fromEntries(pipes.map((paths) => [paths.schedule, pipeWallOptions(getPath(values, paths.nps))]));
+
+/** A saved pipe from before the database: its choices stay blank, so its typed numbers are not read as overrides. */
+export const savedPipe = (pipe, choices = PIPE_CHOICES) => (pipe ? { ...Object.fromEntries(choices.map((name) => [name, ''])), ...pipe } : {});

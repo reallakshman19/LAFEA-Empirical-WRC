@@ -46,6 +46,11 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeHidden();
   await tab.locator('[data-tk="trunnion.arm"]').fill('400');
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
+
+  // A blank dimension stops the FE by name; it is not taken as 0.
+  await tab.locator('[data-tk="pipe.corrosionAllowance"]').fill('');
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Input required: Corrosion allowance');
 });
 
 // Roadmap R5.1 (docs/TRUNNION-RECORD.md): Input required names a blank input; the sketch; the weld at the pipe
@@ -69,11 +74,30 @@ test('the pipe trunnion tab: input required, sketch, weld check and the validati
   for (const [k, v] of [['normal', '40'], ['shear', '30'], ['equivalent', '45']]) await tab.locator(`[data-tk="weld.${k}"]`).fill(v);
   await expect(tab.locator('table[data-role="trunnion-weld"] tbody tr')).toHaveCount(3);
 
+  // The engineering database: a size and schedule fill the pipe and the trunnion, a material and temperature fill Sh.
+  const pick = (path, value) => tab.locator(`[data-tk="${path}"]`).selectOption(value);
+  await pick('pipe.nps', '10');
+  await expect(tab.locator('[data-tk="pipe.outsideDiameter"]')).toHaveValue('273');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe nominal wall');
+  await pick('pipe.schedule', 'B36.10M:15.09');
+  await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)');
+  await pick('trunnion.nps', '6');
+  await pick('trunnion.schedule', 'B36.10M:7.11');
+  await expect(tab.locator('[data-tk="trunnion.wall"]')).toHaveValue('7.11');
+  await pick('pipe.grade', 'A106 Gr.B');
+  await expect(tab.locator('[data-source="pipe.grade"]')).toHaveText('Give the design temperature to fill S.');
+  await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('INPUT_REQUIRED');
+  await tab.locator('[data-tk="design.temperature"]').fill('200');
+  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.32');
+  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+
   const download = page.waitForEvent('download');
   await tab.getByRole('button', { name: 'Download record' }).click();
   const file = await download;
   const html = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   expect(html).toContain('Pipe trunnion: validation record');
   expect(html).toContain('8 of 8 cases pass');
+  expect(html).toContain('ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)');
   expect(html).toContain('data-role="trunnion-sketch"');
 });

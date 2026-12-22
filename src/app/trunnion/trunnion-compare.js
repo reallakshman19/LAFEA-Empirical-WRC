@@ -12,7 +12,8 @@
  */
 import { lessMillTolerance } from '../shoe/shoe-kellogg.js';
 import { tresca } from '../shoe/shoe-fe.js';
-import { kelloggInput, normalizeTrunnionCase } from './trunnion-case.js';
+import { TRUNNION_FIELDS, kelloggInput, normalizeTrunnionCase } from './trunnion-case.js';
+import { inputRequiredText, missingInputs } from '../ui-kit/fields.js';
 import { trunnionFeProblems } from './trunnion-fe.js';
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
@@ -30,7 +31,12 @@ export function feTrunnionInput(raw) {
   };
 }
 
-export const feCompareProblems = (raw) => trunnionFeProblems(feTrunnionInput(raw));
+/** What stops the FE: a blank dimension, by name (a blank corrosion allowance is not taken as 0), or a shape it cannot mesh. */
+export function feCompareProblems(raw) {
+  const c = normalizeTrunnionCase(raw);
+  const missing = missingInputs([...TRUNNION_FIELDS.pipe, ...TRUNNION_FIELDS.trunnion, ...(c.pad.on ? TRUNNION_FIELDS.pad : [])], c);
+  return missing.length ? [inputRequiredText(missing)] : trunnionFeProblems(feTrunnionInput(c));
+}
 
 /** The case's loads as multiples of the unit cases (forces per 1 kN, moments per 1 kN·m). */
 export function unitFactors(raw) {

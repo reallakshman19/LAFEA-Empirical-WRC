@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict';
 import { circleLineLoads, junctionMoments, kelloggTrunnionCheck, trunnionSection, KELLOGG_ALLOWABLE_CAP } from '../src/app/trunnion/trunnion-kellogg.js';
-import { DEFAULT_TRUNNION_CASE, inputSources, kelloggInput, normalizeTrunnionCase, pipeAllowable, runTrunnionCase } from '../src/app/trunnion/trunnion-case.js';
+import { DEFAULT_TRUNNION_CASE, trunnionFieldStates, kelloggInput, normalizeTrunnionCase, pipeAllowable, runTrunnionCase } from '../src/app/trunnion/trunnion-case.js';
 import { lineLoads, outlineProperties } from '../src/app/shoe/weld-outline.js';
 
 const close = (a, b, what, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${what}: ${a} vs ${b}`);
@@ -141,11 +141,11 @@ const ex = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE);
   refuse({ ...base, allowable: 0 }, 'allowable');
   ok('3b. refusals in plain words');
 
-  const src = inputSources(ex);
-  assert.equal(src['pipe.outsideDiameter'], 'example');
-  const typed = inputSources(normalizeTrunnionCase({ ...ex, pipe: { ...ex.pipe, outsideDiameter: 219.1 } }));
+  const src = (c) => Object.fromEntries(Object.entries(trunnionFieldStates(normalizeTrunnionCase(c))).map(([path, s]) => [path, s.state]));
+  assert.equal(src(ex)['pipe.outsideDiameter'], 'example');
+  const typed = src({ ...ex, pipe: { ...ex.pipe, outsideDiameter: 219.1 } });
   assert.equal(typed['pipe.outsideDiameter'], 'typed'); assert.equal(typed['pipe.wall'], 'example');
-  assert.equal(inputSources(normalizeTrunnionCase({ ...ex, loads: { ...ex.loads, MT: '' } }))['loads.MT'], 'blank');
+  assert.equal(src({ ...ex, loads: { ...ex.loads, MT: '' } })['loads.MT'], 'required');
   ok('3c. each input says where its value came from');
 }
 
