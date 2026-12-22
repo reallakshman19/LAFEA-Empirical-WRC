@@ -18,6 +18,7 @@ import { createDocument, createEvaluator } from '../src/app/modeller/document.js
 import { operations } from '../src/app/modeller/analytic-operations.js';
 import { mergeTrunnion, readTrunnion, trunnionChanges, trunnionModel, trunnionIds } from '../src/app/modeller/trunnion-link.js';
 import { trunnionFePlan, trunnionFeView } from '../src/app/modeller/trunnion-link-fe.js';
+import { trunnionConvergence } from '../src/app/convergence/trunnion-series.js';
 import { MODELLER_SAMPLES } from '../src/app/modeller/samples.js';
 import { SUBVIEW_KEY, arrivalKey, takeArrival } from '../src/app/modeller/tab-arrival.js';
 import { TRUNNION_CASE_KEY } from '../src/app/trunnion/trunnion-lazy.js';
@@ -130,6 +131,21 @@ for (const [name, c, covered] of solved) {
   const k = runTrunnionCase(c).kellogg;
   assert.deepEqual(view.rows.map((r) => r.utilisation), k.places.flatMap((p) => [p.ratioSL, p.ratioSC]), `${name}: Kellogg's own ratios`);
   assert.equal(view.wrc.ok, covered, `${name}: WRC 537 ${covered ? 'covers' : 'refuses'} it`);
+}
+// The mesh shown and the verdicts are the tab's too (roadmap 1.1): three made-up meshes, each number moving by its own share.
+{
+  const c = solved[0][1];
+  const one = solveTrunnionFe(feTrunnionInput(c), { level: 0 });
+  let k = 0;
+  const moved = (v, share) => (typeof v === 'number' ? v * (1 + share * (1 + (k++ % 7) / 7)) : Array.isArray(v) ? v.map((x) => moved(x, share)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([key, x]) => [key, moved(x, share)])) : v);
+  const meshes = [[0.3, 1], [0.1, 4], [0.02, 16]].map(([share, times]) => { k = 0; return { ...one, cases: moved(one.cases, share), mesh: { ...one.mesh, unknowns: one.mesh.unknowns * times } }; });
+  const view = trunnionFeView(c, meshes);
+  const { kellogg } = runTrunnionCase(c);
+  assert.deepEqual(view.rows.map((r) => r.fe), trunnionFeComparison(c, kellogg, [meshes[1]]).rows.map((r) => r.fe), 'the second mesh\'s numbers, as on the tab');
+  assert.notDeepEqual(view.rows.map((r) => r.fe), trunnionFeComparison(c, kellogg, [meshes[2]]).rows.map((r) => r.fe), 'not the finest\'s');
+  assert.deepEqual(view.study, trunnionConvergence(c, kellogg, meshes), 'the tab\'s verdicts');
+  assert.equal(view.study.meshes.length, 3);
+  assert.ok(view.study.items.every((item) => item.judged.verdict !== 'NOT_JUDGED'), 'every number judged');
 }
 const changed = make([323.9, 9.53], [219.1, 8.18, 300], [40, 9.53]);
 assert.equal(trunnionFePlan(edit(trunnionModel(changed).features, 'pipe-section', { thickness: 12 }), 'trunnion-attachment', changed).input.pipeWall, 12 * 0.875 - 3, 'an edited wall reaches the FE, less the tab\'s mill tolerance and corrosion');

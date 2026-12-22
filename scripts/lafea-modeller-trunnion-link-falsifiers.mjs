@@ -21,6 +21,8 @@ export const FALSIFIERS = [
   one('an inclined trunnion taken as square', LINK, 'if (num(placement.params.inclination) !== 0)', 'if (false)'),
   one('the FE run on the tab\'s sizes, not the model\'s', FE, 'const c = mergeTrunnion(tabCase, read);', 'const c = mergeTrunnion(tabCase, readTrunnion(features, id)) && tabCase;'),
   one('a blank load run as if it were filled in', FE, 'if (missing.length) return', 'if (false) return'),
+  one('the finest mesh shown, not the tab\'s', FE, 'trunnionFeComparison(c, kellogg, shownResults(results))', 'trunnionFeComparison(c, kellogg, results)'),
+  one('the verdicts judged on the shown meshes only', FE, 'trunnionConvergence(c, kellogg, results)', 'trunnionConvergence(c, kellogg, shownResults(results))'),
   one('the FE\'s own limit ignored', FE, 'if (problems.length) return', 'if (false) return'),
 ];
 

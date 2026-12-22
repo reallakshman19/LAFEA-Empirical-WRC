@@ -16,9 +16,9 @@ export function createLegacyFeView(summary){
       row.dataset.legacyFe=feature.id;row.dataset.state='pending';summary.append(row);row.append(status,run,stop);
       run.type=stop.type='button';run.textContent='Run shell FE: '+feature.id;stop.textContent='Cancel shell FE: '+feature.id;
       run.disabled=true;stop.disabled=true;
-      status.textContent='Preparing existing cylindrical FE reference…';
+      status.textContent='Preparing the shell FE model…';
       const plan=plans.get(feature.inputs[0]);
-      if(plan?.state!=='ready'){row.dataset.state='unavailable';status.textContent=plan?.reason??'WRC reference unavailable';continue;}
+      if(plan?.state!=='ready'){row.dataset.state='unavailable';status.textContent=plan?.reason??'The WRC 537 result it uses is not available';continue;}
       import('../wrc/wrc-calc.js').then(({wrcFeReference})=>{
         if(epoch!==current||!row.isConnected)return;
         const request=legacyFeRequest(plan,settings,wrcFeReference(plan.input));
@@ -31,7 +31,7 @@ export function createLegacyFeView(summary){
           try{worker=new Worker(new URL('../lafea/nozzle-worker.js',import.meta.url),{type:'module'});}
           catch(error){row.dataset.state='error';status.textContent=error.message;return;}
           active={worker,row};row.dataset.state='running';run.disabled=true;stop.disabled=false;
-          status.textContent='Solving existing shell FE worker. '+request.warning;
+          status.textContent='Solving the shell FE model. '+request.warning;
           const finish=(state,message,result)=>{
             if(epoch!==current||active?.worker!==worker)return;
             worker.terminate();active=null;run.disabled=false;stop.disabled=true;row.dataset.state=state;
@@ -42,7 +42,7 @@ export function createLegacyFeView(summary){
           worker.onmessage=({data})=>{
             const result=data.result;
             if(!data.ok||!Number.isFinite(result?.feGoverning?.fe)||!Number.isFinite(result?.mesh?.dofs)){finish('error',data.error??'Invalid FE result');return;}
-            finish('solved','FE governing '+result.feGoverning.fe.toFixed(3)+' MPa at '+result.feGoverning.location+'; '+result.mesh.dofs+' DOF.',result);
+            finish('solved','Largest stress intensity from FE '+result.feGoverning.fe.toFixed(3)+' MPa at '+result.feGoverning.location+'; '+result.mesh.dofs+' degrees of freedom. One mesh only: convergence is not checked here.',result);
           };
           worker.onerror=e=>finish('error',e.message||'FE worker failed');
           worker.onmessageerror=()=>finish('error','FE worker message could not be decoded');

@@ -28,7 +28,7 @@ test('construct and edit a local hollow pipe then persist the feature document',
   await page.getByRole('button',{name:'section — Annular section'}).click();
   await page.getByLabel('Thickness (mm)').fill('12');
   await page.getByRole('button',{name:'Apply feature'}).click();
-  await expect(page.locator('#model-status')).toContainText('2 evaluated · 1 reused');
+  await expect(page.locator('#model-status')).toHaveAttribute('data-evaluated','2');await expect(page.locator('#model-status')).toHaveAttribute('data-reused','1');
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await expect(page.locator('#model-summary')).toContainText('2,984,513.021');
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save model'}).click()]);
@@ -77,7 +77,7 @@ test('curved elbow and spherical shell use reusable feature operations',async ({
   await page.getByRole('button',{name:'bend — Circular path'}).click();
   await page.getByLabel('Bend radius (mm)').fill('350');
   await apply();
-  await expect(page.locator('#model-status')).toContainText('2 evaluated · 2 reused');
+  await expect(page.locator('#model-status')).toHaveAttribute('data-evaluated','2');await expect(page.locator('#model-status')).toHaveAttribute('data-reused','2');
   await expect(page.locator('#model-status')).not.toContainText('Display error');
 });
 
@@ -116,7 +116,7 @@ test('native face pick identifies the actual box face and clears after regenerat
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   await page.getByRole('button',{name:'Fit',exact:true}).click();
-  await page.getByLabel('Pick native faces').check();
+  await page.getByLabel('Pick faces').check();
   const canvas=page.locator('#canvas canvas'),info=page.locator('#native-face-info');
   await canvas.click();
   await expect(info).toHaveAttribute('data-state','selected');
@@ -133,7 +133,7 @@ test('native face pick identifies the actual box face and clears after regenerat
   await expect(info).toHaveAttribute('data-state','selected');
   const changedArea=Number(await info.getAttribute('data-area'));
   expect([300,450,600].some(a=>Math.abs(a-changedArea)<1e-7)).toBe(true);
-  await page.getByLabel('Pick native faces').uncheck();
+  await page.getByLabel('Pick faces').uncheck();
   await expect(info).toHaveAttribute('data-state','none');
 });
 
@@ -149,7 +149,7 @@ test('custom profile extrusion and native edge inspection in the property editor
   await page.getByRole('button',{name:'Apply feature'}).click();
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   expect(Number(await page.locator('[data-kernel-feature="lug"]').getAttribute('data-volume'))).toBeCloseTo(220,6);
-  const edges=page.getByLabel('Native edge of selected body'),info=page.locator('#native-edge-info');
+  const edges=page.getByLabel('Edge of the selected body'),info=page.locator('#native-edge-info');
   await expect(edges.locator('option')).toHaveCount(19);
   await edges.selectOption({index:1});
   await expect(info).toHaveAttribute('data-state','selected');
@@ -181,7 +181,7 @@ test('editable profile vertices, assembly recipe transaction and engineering exp
   await expect(page.locator('[data-feature="support-attachment"]')).toHaveCount(0);
   await page.getByRole('button',{name:'Redo',exact:true}).click();
   await expect(page.locator('[data-feature="support-attachment"]')).toHaveCount(1);
-  await add('material','engineering-assignment',{'Material identifier (explicit)':'SA-106 B','Engineering thickness (mm)':10},{'Engineering target':'pipe'});
+  await add('material','engineering-assignment',{'Material name':'SA-106 B','Thickness (mm)':10},{'Engineering target':'pipe'});
   await expect(page.locator('[data-engineering-assignment="material"]')).toContainText('SA-106 B');
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export engineering model'}).click()]);
   const stream=await download.createReadStream();let content='';for await(const chunk of stream)content+=chunk.toString();const exported=JSON.parse(content);
@@ -208,12 +208,12 @@ test('native sector, explicit workplane, orthographic edge hit and engineering m
   await add('box','solid-box',{'X length (mm)':20,'Y length (mm)':10,'Z length (mm)':30});
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   await page.getByLabel('Projection',{exact:true}).selectOption('orthographic');await page.getByLabel('Aligned view',{exact:true}).selectOption('front');
-  await page.getByLabel('Pick native edges on canvas').check();
+  await page.getByLabel('Pick edges on the 3-D view').check();
   const canvas=page.locator('#canvas canvas'),rect=await canvas.boundingBox(),half=Math.hypot(20,10,30)/2*1.15*Math.max(1,rect.height/rect.width);
   await canvas.click({position:{x:rect.width/2,y:rect.height/2-15/half*rect.height/2}});
   const info=page.locator('#native-edge-info');await expect(info).toHaveAttribute('data-state','selected');expect(Number(await info.getAttribute('data-length'))).toBeCloseTo(20,7);
   await page.getByRole('button',{name:'New model (clear current)'}).click();await add('sphere','sphere-shell',{'Outer radius (mm)':100,'Thickness (mm)':10});
-  await add('assignment','engineering-assignment',{'Material identifier (explicit)':'SA-106 B','Engineering thickness (mm)':8},{'Engineering target':'sphere'});
+  await add('assignment','engineering-assignment',{'Material name':'SA-106 B','Thickness (mm)':8},{'Engineering target':'sphere'});
   await expect(page.locator('#model-summary')).toContainText('assigned thickness differs from native wall');
 });
 
@@ -222,13 +222,13 @@ test('native planar workplane snapshot and advisory profile checks',async ({page
   const add=async(id,op,params={},refs={})=>{await page.getByRole('button',{name:'New feature'}).click();await page.getByLabel('Feature name').fill(id);await page.getByLabel('Operation').selectOption(op);for(const [name,value] of Object.entries(params))await page.getByLabel(name,{exact:true}).fill(String(value));for(const [name,value] of Object.entries(refs))await page.getByLabel(name,{exact:true}).selectOption(value);await page.getByRole('button',{name:'Apply feature'}).click();};
   await add('box','solid-box',{'X length (mm)':20,'Y length (mm)':10,'Z length (mm)':30});
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
-  await page.getByLabel('Projection',{exact:true}).selectOption('orthographic');await page.getByLabel('Aligned view',{exact:true}).selectOption('top');await page.getByLabel('Pick native faces').check();
+  await page.getByLabel('Projection',{exact:true}).selectOption('orthographic');await page.getByLabel('Aligned view',{exact:true}).selectOption('top');await page.getByLabel('Pick faces').check();
   await page.locator('#canvas canvas').click();
   await expect(page.locator('#native-face-info')).toHaveAttribute('data-state','selected');await page.getByRole('button',{name:'Use planar face as workplane'}).click();
   await expect(page.getByLabel('Operation')).toHaveValue('place-in-frame');expect(Number(await page.getByLabel('Plane origin Z (mm)',{exact:true}).inputValue())).toBeCloseTo(30,7);expect(Math.abs(Number(await page.getByLabel('Plane normal Z',{exact:true}).inputValue()))).toBeCloseTo(1,7);
   await page.getByLabel('Section offset (mm)').fill('15');await page.locator('#section-axis').selectOption('z');await page.locator('#section-axis').selectOption('');
   await add('profile','polygon-extrude',{'Closed XY profile points (JSON, mm)':'[[0,0],[3,0],[3,4],[0,4]]','Extrusion depth (mm)':5});
-  await add('checks','profile-check',{'Constraint checks (JSON; zero-based vertices)':'[{"kind":"distance","a":0,"b":2,"value":6}]','Constraint residual tolerance (mm)':.001},{'Profile body':'profile'});
+  await add('checks','profile-check',{'Constraint checks (JSON; zero-based vertices)':'[{"kind":"distance","a":0,"b":2,"value":6}]','Size tolerance (mm)':.001},{'Profile body':'profile'});
   await expect(page.locator('[data-profile-check="checks"]')).toHaveAttribute('data-state','warning');
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});expect(Number(await page.locator('[data-kernel-feature="profile"]').getAttribute('data-volume'))).toBeCloseTo(60,7);
 });

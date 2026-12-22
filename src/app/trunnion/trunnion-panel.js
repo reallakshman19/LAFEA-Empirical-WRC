@@ -6,7 +6,8 @@
  *    (trunnion-kellogg.js); WRC 537 for the same trunnion where it applies (β up to 0.5, γ 5 to 300), with its reason
  *    where it does not.
  *  - The limits of each method, numbered, on the page; the verdict says which checks it rests on.
- *  - The shell FE (trunnion-fe.js), run on request in a Web Worker, a coarse mesh then a finer one, beside Kellogg (no
+ *  - The shell FE (trunnion-fe.js), run on request in a Web Worker, three meshes (the second shown, the third to
+ *    judge convergence, roadmap 1.1), beside Kellogg (no
  *    pressure) and beside WRC 537. A cross-check: no hand number changes. Past β 0.5 it is the only shell-stress check.
  *  - Roadmap R5.1 (docs/TRUNNION-RECORD.md): a blank required input says "Input required" and names it; the weld at
  *    the pipe (trunnion-weld.js) when a leg is typed; the sketch (trunnion-sketch.js); the validation record, every
@@ -15,6 +16,7 @@
  * stresses MPa.
  */
 import '../shoe/shoe.css';
+import '../convergence/convergence.css';
 import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
 import { DEFAULT_TRUNNION_CASE, SOURCE_WORDS, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase } from './trunnion-case.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
@@ -22,6 +24,9 @@ import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
 import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
+import { trunnionConvergence } from '../convergence/trunnion-series.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -95,7 +100,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div class="shoe__actions">
           <button type="button" data-act="feRun">Run the shell FE</button>
           <button type="button" data-act="feStop" hidden>Stop</button>
-          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with each number's change</label>
+          <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
         <div data-role="trunnion-fe-status" aria-live="polite"></div>
         <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
@@ -163,23 +168,27 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
     // The unit cases do not depend on the loads: while the geometry is the run's, the FE follows the loads as typed.
     const now = run.key === runKey() ? state : run.state;
-    const cmp = trunnionFeComparison(now, runTrunnionCase(now).kellogg, run.results);
-    const last = run.results.at(-1);
-    const two = run.results.length > 1;
+    const kellogg = runTrunnionCase(now).kellogg;
+    const shown = shownResults(run.results);
+    const cmp = trunnionFeComparison(now, kellogg, shown);
+    const last = shown.at(-1);
+    const study = trunnionConvergence(now, kellogg, run.results);
+    const verdict = (id) => verdictCell(judgedOf(study, id), { judging: running && run.levels.length > 2 });
     out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
-      <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th>${two ? '<th>Change with the mesh</th>' : ''}<th>Read at</th></tr></thead><tbody>
-      ${cmp.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${two ? `<td>${Number.isFinite(r.change) ? `${(r.change * 100).toFixed(1)} %` : '—'}</td>` : ''}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
+      <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
+      ${cmp.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${verdict(`row-${i}`)}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
       </tbody></table>
       <p class="wrc__help">With signs, at the weld (beside WRC 537's 8 points; no pressure): the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}.</p>
-      <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th></tr></thead><tbody>
-      ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td></tr>`).join('')}
-      </tbody></table>`;
+      <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th><th>Convergence</th></tr></thead><tbody>
+      ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td>${verdict(`point-${p.location}`)}</tr>`).join('')}
+      </tbody></table>
+      ${convergenceHtml(study, { judging: running && run.levels.length > 2 })}`;
   }
 
   function stop(status = 'stopped') {
@@ -196,7 +205,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
     const input = feTrunnionInput(state);
-    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ input, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {

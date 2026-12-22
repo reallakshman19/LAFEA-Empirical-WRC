@@ -104,7 +104,7 @@ test('place and trim a trunnion through the native property editor',async ({page
   await page.getByLabel('Operation').selectOption('place-on-surface');
   for(const [label,v] of Object.entries({'Host station (0–1)':0.5,'Normal offset (mm)':-25,'Inclination (degrees)':0,'Roll (degrees)':0}))await page.getByLabel(label,{exact:true}).fill(String(v));
   await page.getByLabel('Attachment body',{exact:true}).selectOption('tube');
-  await page.getByLabel('Native shell host',{exact:true}).selectOption('elbow');
+  await page.getByLabel('Host shell',{exact:true}).selectOption('elbow');
   const clock=page.getByLabel('Elbow attachment position',{exact:true});
   const azimuth=page.getByLabel('Azimuth (degrees)',{exact:true});
   await expect(clock).toBeVisible();
@@ -116,7 +116,7 @@ test('place and trim a trunnion through the native property editor',async ({page
   await clock.selectOption({label:'Extrados (outer bend)'});
   await expect(azimuth).toHaveValue('0');
   await page.getByRole('button',{name:'Apply feature'}).click();
-  await add('trunnion','trim-exterior',{}, {'Attachment body':'position','Native shell host':'elbow'});
+  await add('trunnion','trim-exterior',{}, {'Attachment body':'position','Host shell':'elbow'});
   await expect(page.locator('#kernel-status')).toHaveAttribute('data-state','ready',{timeout:60000});
   const actual=await page.locator('[data-kernel-feature="trunnion"]').getAttribute('data-volume');
   expect(Number(actual)).toBeGreaterThan(0);
@@ -153,7 +153,7 @@ test('place and trim a trunnion through the native property editor',async ({page
   expect(footprint).toBeLessThan(Math.PI*(10**2-8**2)*1.05);
   expect(trace).toBeGreaterThan(2*Math.PI*10-0.01);
   expect(trace).toBeLessThan(2*Math.PI*10*1.05);
-  await expect(weld).toContainText('structural coupling not verified');
+  await expect(weld).toContainText('weld strength is not checked');
   await page.getByRole('button',{name:'New feature'}).click();
   await page.getByLabel('Feature name').fill('load');
   await page.getByLabel('Operation').selectOption('local-load');
