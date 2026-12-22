@@ -41,6 +41,7 @@ export const EXT_PRESSURE_FE_NU = 0.3;
 export const EXT_PRESSURE_FE_LEVELS = Object.freeze([
   Object.freeze({ perLobe: 33, around: 65, along: 16, fine: 0.5, growth: 1.4 }),
   Object.freeze({ perLobe: 49, around: 97, along: 24, fine: 0.35, growth: 1.3 }),
+  Object.freeze({ perLobe: 73, around: 145, along: 36, fine: 0.25, growth: 1.2 }),
 ]);
 export const EXT_PRESSURE_FE_LIMITS = Object.freeze([
   'Linear buckling (LBA) of a perfect pipe: no out-of-roundness, no residual stress, no plasticity. Real pipes collapse below this pressure; a code applies its own reduction for that, which this FE does not.',
@@ -83,7 +84,7 @@ function linesAlong(L, fine, count, growth) {
 }
 
 /**
- * The mesh: nodes, triangles and the lines round and along the pipe. options.level 0 or 1. options.lobes n: one
+ * The mesh: nodes, triangles and the lines round and along the pipe. options.level 0, 1 or 2. options.lobes n: one
  * lobe, θ from 0 to 2π/n, its last line of nodes an image of the first, turned by 2π/n (the mode of a perfect round
  * pipe repeats round it, so one lobe repeated n times holds every mode of n lobes, and of 2n, 3n …).
  * options.ring: the whole ring instead, sized for options.lobes (checks only).

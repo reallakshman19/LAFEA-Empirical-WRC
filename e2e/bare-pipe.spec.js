@@ -35,7 +35,7 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
 
   // The shell FE, one coarse mesh, on the example.
   await tab.locator('[data-act="reset"]').click();
-  await tab.getByLabel('Then a finer mesh, with the change').uncheck();
+  await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr')).toHaveCount(1);
