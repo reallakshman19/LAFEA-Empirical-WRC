@@ -15,6 +15,7 @@
  */
 import { createDocument, createEvaluator } from './document.js';
 import { operations } from './analytic-operations.js';
+import { assemblyLinks } from './assembly-links.js';
 import { buildAssembly } from './assembly-recipes.js';
 import { PIPE_IDS, clean } from './pipe-shoe-link.js';
 import { normalizeTrunnionCase } from '../trunnion/trunnion-case.js';
@@ -53,59 +54,42 @@ export function trunnionModel(rawCase) {
   return { features, attachment: recipe.attachment, padDrawn };
 }
 
-/** The prefixes of the round trunnions in a model: a `-placed` solid or tube with its `-attachment` and no bore. */
-export function trunnionPrefixes(features) {
-  const byId = new Map(features.map((f) => [f.id, f]));
-  return features
-    .filter((f) => f.op === 'place-on-surface' && f.id.endsWith('-placed'))
-    .map((f) => f.id.slice(0, -'-placed'.length))
-    .filter((p) => p && byId.get(`${p}-attachment`)?.op === 'trim-exterior' && (byId.has(`${p}-solid`) || byId.has(`${p}-tube`)) && !byId.has(`${p}-bore-tool`));
+/** The round trunnions in a model, by the id of the trimmed attachment: on a pipe, without a bore or a penetrating weld. */
+export function trunnionIds(features) {
+  return assemblyLinks(features)
+    .filter((l) => !l.rectangle && !l.bore && l.host.op === 'sweep-annulus' && !l.welds.some((w) => w.params.intent === 'penetrating'))
+    .map((l) => l.trim.id);
 }
 
 /**
- * The trunnion in a model, as the tab takes it: { outsideDiameter, wall, trunnion: { outsideDiameter, wall, arm },
+ * The trunnion `id` in a model, as the tab takes it: { outsideDiameter, wall, trunnion: { outsideDiameter, wall, arm },
  * pad: null | { width, thickness } | undefined (the tab's pad, not drawn here) }. Throws a plain Error naming every
  * problem when the model is no longer a trunnion the tab can take.
  */
-export function readTrunnion(features, prefix = TRUNNION_PREFIX) {
-  const byId = new Map(features.map((f) => [f.id, f]));
-  const get = (suffix) => byId.get(`${prefix}-${suffix}`);
-  if (!trunnionPrefixes(features).includes(prefix)) throw new Error(`There is no pipe trunnion "${prefix}" in this model: open one from the Pipe trunnion tab, or build one with the assembly tool.`);
-  const placed = get('placed');
-  const host = byId.get(placed.inputs[1]);
-  const pipeSection = byId.get(host?.inputs?.[0]);
-  const pipePath = byId.get(host?.inputs?.[1]);
-  if (host?.op !== 'sweep-annulus' || pipeSection?.op !== 'annulus' || pipePath?.op !== 'line-path') throw new Error('The trunnion is not on a straight pipe made here (an annulus swept along a line): the tab can only take a trunnion on such a pipe.');
-  const problems = [];
-  if (num(placed.params.inclination) !== 0) problems.push(`The trunnion is inclined ${placed.params.inclination}°: the tab's trunnion stands square to the pipe.`);
-  const body = byId.get(placed.inputs[0]);
-  let radius = NaN;
-  let wall = NaN;
-  let length = NaN;
-  if (body?.op === 'solid-cylinder') { radius = num(body.params.radius); wall = 0; length = num(body.params.length); }
-  else {
-    const section = byId.get(body?.inputs?.[0]);
-    const path = byId.get(body?.inputs?.[1]);
-    if (body?.op === 'sweep-annulus' && section?.op === 'annulus' && path?.op === 'line-path') { radius = num(section.params.outerRadius); wall = num(section.params.thickness); length = num(path.params.length); }
-    else problems.push('The trunnion is no longer a round bar or a tube.');
+export function readTrunnion(features, id = `${TRUNNION_PREFIX}-attachment`) {
+  const l = trunnionIds(features).includes(id) ? assemblyLinks(features).find((x) => x.trim.id === id) : null;
+  if (!l) throw new Error(`There is no round trunnion "${id}" on a pipe in this model: open one from the Pipe trunnion tab, or build one with the assembly tool.`);
+  if (l.hostSection?.op !== 'annulus' || l.hostPath?.op !== 'line-path') throw new Error('The trunnion is not on a straight pipe made here (an annulus swept along a line): the tab can only take a trunnion on such a pipe.');
+  const { placement, pad: band, padPlacement, padSection } = l;
+  const problems = [...l.warnings]; // a pad or bore whose owner is unclear is not guessed
+  if (num(placement.params.inclination) !== 0) problems.push(`The trunnion is inclined ${placement.params.inclination}°: the tab's trunnion stands square to the pipe.`);
+  let [radius, wall, length] = [num(l.source.params.radius), 0, num(l.source.params.length)];
+  if (l.section) {
+    [radius, wall, length] = [num(l.section.params.outerRadius), num(l.section.params.thickness), num(l.sourcePath?.params.length)];
+    if (l.sourcePath?.op !== 'line-path') problems.push('The trunnion is not straight.');
   }
-  const arm = clean(length + num(placed.params.offset));
+  const arm = clean(length + num(placement.params.offset));
   if (Number.isFinite(length) && !(arm > 0)) problems.push('The trunnion does not reach out of the pipe.');
 
-  const trim = get('attachment');
-  if (trim.inputs[0] !== placed.id || trim.inputs[1] !== host.id) problems.push(`The trim (${trim.id}) no longer joins this trunnion to its pipe.`);
-  let pad = trim.params.tabPad === 'not-drawn' ? undefined : null;
-  const band = get('reinforcement');
+  let pad = l.trim.params.tabPad === 'not-drawn' ? undefined : null;
   if (band) {
-    const at = byId.get(band.inputs[0]);
-    const ring = byId.get(byId.get(at?.inputs?.[0])?.inputs?.[0]);
-    if (band.op !== 'curved-pad' || ring?.op !== 'annulus') problems.push(`The pad (${band.id}) is no longer a round ring.`);
-    else if (Math.abs(num(ring.params.outerRadius) - num(ring.params.thickness) - radius) > 1e-9) problems.push(`The pad's ring (${ring.id}) does not start at the trunnion: the tab's pad does.`);
-    else if (['station', 'azimuth', 'inclination'].some((k) => num(at.params[k]) !== num(placed.params[k]))) problems.push(`The pad (${at.id}) is not centred on the trunnion: the tab's pad is.`);
-    else pad = { width: clean(num(ring.params.outerRadius) - radius), thickness: num(band.params.bandThickness) };
+    if (padSection?.op !== 'annulus') problems.push(`The pad (${band.id}) is not a round ring.`);
+    else if (Math.abs(num(padSection.params.outerRadius) - num(padSection.params.thickness) - radius) > 1e-9) problems.push(`The pad's ring (${padSection.id}) does not start at the trunnion: the tab's pad does.`);
+    else if (['station', 'azimuth', 'inclination'].some((k) => num(padPlacement.params[k]) !== num(placement.params[k]))) problems.push(`The pad (${padPlacement.id}) is not centred on the trunnion: the tab's pad is.`);
+    else pad = { width: clean(num(padSection.params.outerRadius) - radius), thickness: num(band.params.bandThickness) };
   }
   if (problems.length) throw new Error(problems.join(' '));
-  return { outsideDiameter: 2 * num(pipeSection.params.outerRadius), wall: num(pipeSection.params.thickness), trunnion: { outsideDiameter: 2 * radius, wall, arm }, pad };
+  return { outsideDiameter: 2 * num(l.hostSection.params.outerRadius), wall: num(l.hostSection.params.thickness), trunnion: { outsideDiameter: 2 * radius, wall, arm }, pad };
 }
 
 /** The tab's case with the model's trunnion in it. Only what changed is written, so an unchanged case comes back as it was. */

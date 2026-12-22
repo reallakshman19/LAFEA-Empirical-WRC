@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { createDocument, createEvaluator } from '../src/app/modeller/document.js';
 import { operations } from '../src/app/modeller/analytic-operations.js';
-import { mergeTrunnion, readTrunnion, trunnionChanges, trunnionModel, trunnionPrefixes } from '../src/app/modeller/trunnion-link.js';
+import { mergeTrunnion, readTrunnion, trunnionChanges, trunnionModel, trunnionIds } from '../src/app/modeller/trunnion-link.js';
 import { trunnionFePlan, trunnionFeView } from '../src/app/modeller/trunnion-link-fe.js';
 import { MODELLER_SAMPLES } from '../src/app/modeller/samples.js';
 import { SUBVIEW_KEY, arrivalKey, takeArrival } from '../src/app/modeller/tab-arrival.js';
@@ -83,17 +83,21 @@ assert.deepEqual(trunnionChanges(base, edited).map((r) => `${r.what}: ${r.was} �
   'Length to the load, mm: 300 → 325', 'Pad width, mm: 40 → 45', 'Pad thickness, mm: 9.53 → 12']);
 const noPad = back(base, model.filter((f) => !/pad|reinforcement/u.test(f.id)));
 assert.deepEqual(noPad, { ...base, pad: { ...base.pad, on: false } }, 'a pad taken away in the modeller is off on the tab');
-assert.deepEqual(trunnionPrefixes(MODELLER_SAMPLES[1].features()), [], 'a nozzle with its bore is not a trunnion');
+assert.deepEqual(trunnionIds(MODELLER_SAMPLES[1].features()), [], 'a nozzle with its bore is not a trunnion');
+// A trunnion not made by this link goes to the tab too: the sample's, under its own names.
+const sample = MODELLER_SAMPLES[0].features();
+assert.deepEqual(trunnionIds(sample), ['trunnion']);
+assert.deepEqual(readTrunnion(sample, 'trunnion'), { outsideDiameter: 220, wall: 20, trunnion: { outsideDiameter: 50, wall: 0, arm: 60 }, pad: null });
 
 // 4. Refusals.
 const refuses = (features, pattern) => assert.throws(() => readTrunnion(features), pattern);
-refuses([], /no pipe trunnion "trunnion"/u);
+refuses([], /no round trunnion "trunnion-attachment"/u);
 refuses(edit(model, 'trunnion-placed', { inclination: 10 }), /inclined 10°/u);
 refuses(edit(model, 'trunnion-placed', { offset: -5000 }), /does not reach out of the pipe/u);
 refuses(edit(model, 'trunnion-pad-position', { station: 0.4 }), /not centred on the trunnion/u);
 refuses(edit(model, 'trunnion-pad-section', { thickness: 30 }), /does not start at the trunnion/u);
 refuses(model.map((f) => (f.id === 'pipe-path' ? { ...f, op: 'arc-path' } : f)), /not on a straight pipe/u);
-refuses(model.map((f) => (f.id === 'trunnion-tube' ? { ...f, op: 'solid-box' } : f)), /no longer a round bar or a tube/u);
+refuses(model.map((f) => (f.id === 'trunnion-tube' ? { ...f, op: 'solid-box' } : f)), /no round trunnion/u);
 for (const [c, pattern] of [
   [make([200, 100], [50, 5, 100]), /wall less than half the diameter/u], [make([200, 10], [200, 5, 100]), /smaller than the pipe/u],
   [make([200, 10], [50, 25, 100]), /wall less than half/u], [make([200, 10], [50, 5, 0]), /length to the load/u],
@@ -113,7 +117,7 @@ const solved = [
   ['γ = 5, solid', make([220, 20], [50, 0, 60], null, { loads, pipe: { outsideDiameter: 220, wall: 20, corrosionAllowance: 0, millTolerance: { value: 0, unit: '%' } } }), true],
 ];
 for (const [name, c, covered] of solved) {
-  const plan = trunnionFePlan(trunnionModel(c).features, 'trunnion', c);
+  const plan = trunnionFePlan(trunnionModel(c).features, 'trunnion-attachment', c);
   assert.equal(plan.state, 'READY', name);
   assert.deepEqual(plan.input, feTrunnionInput(c), `${name}: the tab's own FE input`);
   const mine = solveTrunnionFe(plan.input, { level: 0 });
@@ -127,14 +131,14 @@ for (const [name, c, covered] of solved) {
   assert.equal(view.wrc.ok, covered, `${name}: WRC 537 ${covered ? 'covers' : 'refuses'} it`);
 }
 const changed = make([323.9, 9.53], [219.1, 8.18, 300], [40, 9.53]);
-assert.equal(trunnionFePlan(edit(trunnionModel(changed).features, 'pipe-section', { thickness: 12 }), 'trunnion', changed).input.pipeWall, 12 * 0.875 - 3, 'an edited wall reaches the FE, less the tab\'s mill tolerance and corrosion');
+assert.equal(trunnionFePlan(edit(trunnionModel(changed).features, 'pipe-section', { thickness: 12 }), 'trunnion-attachment', changed).input.pipeWall, 12 * 0.875 - 3, 'an edited wall reaches the FE, less the tab\'s mill tolerance and corrosion');
 
 // 6. Blank and out of reach.
 const blank = { ...base, loads: { ...base.loads, FC: '' }, design: { ...base.design, Sh: '' } };
-assert.deepEqual(trunnionFePlan(model, 'trunnion', blank).reasons, ['Allowable Sh', 'FC around the pipe']);
-assert.equal(trunnionFePlan(model, 'trunnion', blank).state, 'INPUT_REQUIRED');
+assert.deepEqual(trunnionFePlan(model, 'trunnion-attachment', blank).reasons, ['Allowable Sh', 'FC around the pipe']);
+assert.equal(trunnionFePlan(model, 'trunnion-attachment', blank).state, 'INPUT_REQUIRED');
 const big = make([300, 10], [295, 5, 200]);
-const bigPlan = trunnionFePlan(trunnionModel(big).features, 'trunnion', big);
+const bigPlan = trunnionFePlan(trunnionModel(big).features, 'trunnion-attachment', big);
 assert.equal(bigPlan.state, 'NOT_AVAILABLE');
 assert.match(bigPlan.reasons.join(' '), /too large for this model/u);
 

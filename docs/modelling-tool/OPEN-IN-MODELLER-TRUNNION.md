@@ -35,6 +35,8 @@ not pass or fail the trunnion.
 
 - The pad is drawn round in plan, with its width right along the pipe. A pad that would reach the side of the pipe (the
   tab's starting example is one) is not drawn. The page says so, and the pad stays on the tab and in the FE.
+- The FE takes its loads, allowables and tolerances from the Pipe trunnion tab. With nothing saved there it asks for them.
+  A load typed in the model is WRC 537's and is not used by this FE.
 - Only a round trunnion square to a straight pipe goes back. Anything else is refused with its reason.
 - The mesh study shows the change between meshes; it does not judge convergence.
 - Not yet linked: the Branch connection tab, and lugs WRC 537 refuses.

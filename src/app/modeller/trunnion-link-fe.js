@@ -14,8 +14,8 @@ export { TRUNNION_FE_LIMITS };
 export const MODEL_FE_LEVELS = Object.freeze([0, 1, 2]);
 
 /** What to run: { state: 'INPUT_REQUIRED' | 'NOT_AVAILABLE' | 'READY', reasons, case, input }. Throws as readTrunnion does. */
-export function trunnionFePlan(features, prefix, tabCase) {
-  const read = readTrunnion(features, prefix);
+export function trunnionFePlan(features, id, tabCase) {
+  const read = readTrunnion(features, id);
   const c = mergeTrunnion(tabCase, read);
   const missing = missingInputs(c);
   if (missing.length) return { state: 'INPUT_REQUIRED', reasons: missing, case: c, input: null };

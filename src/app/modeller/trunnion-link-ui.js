@@ -7,7 +7,7 @@
  *    Kellogg; and whether WRC 537 covers the trunnion, with its reason. Nothing here is a solver.
  */
 import './trunnion-link.css';
-import { mergeTrunnion, readTrunnion, trunnionChanges, trunnionPrefixes } from './trunnion-link.js';
+import { mergeTrunnion, readTrunnion, trunnionChanges, trunnionIds } from './trunnion-link.js';
 import { SUBVIEW_KEY, arrivalKey } from './tab-arrival.js';
 import { TRUNNION_CASE_KEY } from '../trunnion/trunnion-lazy.js';
 import { normalizeTrunnionCase } from '../trunnion/trunnion-case.js';
@@ -25,9 +25,9 @@ export function storedTrunnionCase(storage = globalThis.localStorage) {
 }
 
 /** Writes the trunnion in `features` into the tab's case, with what it changed and the case before. Returns the changes. */
-export function sendTrunnionToTab(features, prefix, storage = globalThis.localStorage) {
+export function sendTrunnionToTab(features, id, storage = globalThis.localStorage) {
   const before = storedTrunnionCase(storage).case;
-  const after = mergeTrunnion(before, readTrunnion(features, prefix));
+  const after = mergeTrunnion(before, readTrunnion(features, id));
   const changes = trunnionChanges(before, after);
   storage.setItem(TRUNNION_CASE_KEY, JSON.stringify(after));
   storage.setItem(arrivalKey('pipe-trunnion'), JSON.stringify({ before, changes }));
@@ -57,14 +57,14 @@ export function meshPlotSvg(rows, unknowns) {
 }
 
 /** The results of a run (trunnionFeView) as HTML. `limits`: the FE's own limits. */
-export function trunnionFeHtml(view, { limits, padFromTab, saved }) {
+export function trunnionFeHtml(view, { limits, padFromTab }) {
   const bar = (u) => `<span class="trunnion-fe__bar ${u > 1 ? 'is-over' : ''}"><span style="width:${Math.min(100, 100 * u).toFixed(1)}%"></span></span> ${f2(u)}`;
   const n = view.unknowns.length;
   const wrc = view.wrc.ok
     ? `WRC 537 covers this trunnion: governing stress intensity ${f1(view.wrc.governing.stressIntensity)} MPa at ${esc(view.wrc.governing.location)}, with pressure, every load direction tried.`
     : `WRC 537 does not cover this trunnion: ${(view.wrc.reasons ?? []).map((r) => esc(r.text)).join(' ')}`;
   return `<h3>Trunnion shell FE (the Pipe trunnion tab's own)</h3><p data-role="trunnion-link-wrc"><strong>${wrc}</strong></p>
-    <p>Loads, allowables, mill tolerance and corrosion: ${saved ? 'the Pipe trunnion tab\'s case' : '<strong>the Pipe trunnion tab\'s starting example (nothing is saved there yet)</strong>'}. The stresses are MPa.${padFromTab ? ' The pad is the tab\'s: it reaches the side of the pipe, so it is not drawn here.' : ''}</p>
+    <p>Loads, allowables, mill tolerance and corrosion: the Pipe trunnion tab's case, not a load typed in this model. The stresses are MPa.${padFromTab ? ' The pad is the tab\'s: it reaches the side of the pipe, so it is not drawn here.' : ''}</p>
     <div class="trunnion-fe__scroll"><table data-role="trunnion-link-table"><thead><tr><th>Where</th><th>Shell FE, no pressure</th><th>Change from the mesh before</th><th>Kellogg, no pressure</th><th>FE ÷ Kellogg</th><th>Kellogg with pressure ÷ allowable ${f1(view.allowable.value)}</th></tr></thead><tbody>
     ${view.rows.map((r) => `<tr><td>${esc(r.label)}</td><td data-fe>${f1(r.fe)}</td><td>${Number.isFinite(r.change) ? `${(100 * r.change).toFixed(1)} %` : '—'}</td><td>${f1(r.kellogg)}</td><td>${f2(r.ratio)}</td><td>${bar(r.utilisation)}</td></tr>`).join('')}
     </tbody></table></div>
@@ -112,11 +112,11 @@ export function mountTrunnionLink(after, { resultsBefore, getDocument, openFromT
   }
   function refresh() {
     const { features } = getDocument();
-    const prefixes = trunnionPrefixes(features);
+    const ids = trunnionIds(features);
     const prior = which.value;
-    which.replaceChildren(...prefixes.map((p) => new Option(p, p)));
-    if (prefixes.includes(prior)) which.value = prior;
-    which.hidden = prefixes.length < 2;
+    which.replaceChildren(...ids.map((p) => new Option(p, p)));
+    if (ids.includes(prior)) which.value = prior;
+    which.hidden = ids.length < 2;
     // A result belongs to the model it was run on.
     if (run) end('Stopped: the model changed.');
     else if (results.childElementCount) say('The model changed since the shell FE ran, so its results were cleared. Run it again.');
@@ -129,6 +129,7 @@ export function mountTrunnionLink(after, { resultsBefore, getDocument, openFromT
     const { features } = getDocument();
     const stored = storedTrunnionCase();
     readTrunnion(features, which.value); // its reasons, before anything loads
+    if (!stored.saved) { say('Input required: the loads, allowables and tolerances are the Pipe trunnion tab\'s, and nothing is saved there yet. Enter them on that tab first.'); return; }
     const mine = { worker: worker(), results: [] };
     run = mine;
     results.replaceChildren();
@@ -149,7 +150,7 @@ export function mountTrunnionLink(after, { resultsBefore, getDocument, openFromT
       if (run !== mine) return;
       if (!data.ok) { end(`The shell FE could not run: ${data.error}`); return; }
       mine.results.push(data.result);
-      results.innerHTML = trunnionFeHtml(fe.trunnionFeView(plan.case, mine.results), { limits: fe.TRUNNION_FE_LIMITS, padFromTab: plan.padFromTab, saved: stored.saved });
+      results.innerHTML = trunnionFeHtml(fe.trunnionFeView(plan.case, mine.results), { limits: fe.TRUNNION_FE_LIMITS, padFromTab: plan.padFromTab });
       if (mine.results.length === 1) results.scrollIntoView({ block: 'nearest' });
       if (mine.results.length < fe.MODEL_FE_LEVELS.length) next();
       else end('Shell FE done.');

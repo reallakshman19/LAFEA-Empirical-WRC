@@ -59,8 +59,13 @@ test('a trunnion past WRC 537 goes to the modeller, is solved there by its tab\'
 test('a pad the modeller cannot draw stays on the tab; a blank load is named, not filled in; Undo keeps the model', async ({ page }) => {
   test.setTimeout(120000);
   await openTab(page, { ...big, pad: { ...big.pad, width: 88 }, loads: { ...big.loads, FL: '' } });
+  // Nothing saved on the tab yet: the FE asks for its loads instead of running the tab's example.
   await page.goto('/modeller.html');
+  await page.evaluate((key) => localStorage.removeItem(key), CASE_KEY);
   await page.getByRole('button', { name: 'Sample: solid trunnion on a pipe' }).click();
+  await page.getByRole('button', { name: 'Run the trunnion shell FE' }).click();
+  await expect(page.locator('[data-role="trunnion-link-status"]')).toContainText('Input required: the loads');
+  await page.evaluate(([key, v]) => localStorage.setItem(key, JSON.stringify(v)), [CASE_KEY, { ...big, pad: { ...big.pad, width: 88 }, loads: { ...big.loads, FL: '' } }]);
   await page.getByRole('button', { name: "Open the Pipe trunnion tab's trunnion" }).click();
   await expect(page.locator('#model-status')).toContainText('Its pad reaches the side of the pipe and is not drawn');
   await expect(page.locator('[data-feature="trunnion-reinforcement"]')).toHaveCount(0);
