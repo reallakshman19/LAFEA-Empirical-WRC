@@ -246,3 +246,29 @@ test('Kellogg 3810: the workbook rules hold each allowable to 30,000 psi, and th
   await expect(atShoe.nth(2)).toHaveText(await atEdge.nth(1).innerText());
   expect(Number(await atShoe.nth(1).innerText())).toBeGreaterThan(Number(await atShoe.nth(2).innerText()));
 });
+
+test('the size, schedule and materials are chosen from the database, an override is marked, and a blank is asked for', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const at = (path) => shoe.locator(`[data-sk="${path}"]`);
+  const source = (path) => shoe.locator(`[data-source="${path}"]`);
+  await expect(shoe.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await at('chosen.nps').selectOption('10');
+  await expect(at('pipe.outsideDiameter')).toHaveValue('273');
+  await expect(shoe.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: The pipe wall.');
+  await at('chosen.schedule').selectOption('B36.10M:9.27');
+  await expect(source('pipe.wall')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 40 / STD)');
+  await at('chosen.tempC').fill('200');
+  await at('chosen.grade').selectOption('A106 Gr.B');
+  await at('chosen.shoeGrade').selectOption('A516 Gr.60');
+  for (const path of ['materials.Sc', 'materials.Sh', 'materials.shoeS']) await expect(source(path)).toContainText('Source: ASME B31.3, 2014, Table A-1');
+  await expect(shoe.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await at('pipe.wall').fill('8');
+  await expect(source('pipe.wall')).toContainText('Override: ASME B36.10M, 2004');
+  await expect(shoe.locator('[data-role="shoe-sketch"]')).toContainText('wall 8 mm');
+
+  // One Undo a step: the wall, then the shoe's material.
+  await shoe.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(at('pipe.wall')).toHaveValue('9.27');
+  await shoe.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(at('chosen.shoeGrade')).toHaveValue('');
+});

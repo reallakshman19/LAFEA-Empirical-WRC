@@ -62,6 +62,12 @@ const num = (v, digits) => String(Number(v.toFixed(digits)));
 /** The pipe grades with a Table A-1 row: [{ value, label }]. */
 export const pipeGradeOptions = () => Object.keys(SHOE_DB.allowables.grades).filter((g) => PIPE_GRADE.test(g)).map((g) => ({ value: g, label: gradeName(g) }));
 
+/** Every grade with a Table A-1 row, the plates first: dropdown groups. */
+export const materialOptions = () => [
+  { label: 'Plate', options: Object.keys(SHOE_DB.allowables.grades).filter((g) => !PIPE_GRADE.test(g)).map((g) => ({ value: g, label: gradeName(g) })) },
+  { label: 'Pipe', options: pipeGradeOptions() },
+];
+
 /** A grade's basic allowable stress (MPa, to 0.01) at a temperature (°C), linear between the table's columns. */
 export function allowableStress(grade, tempC) {
   const { temperaturesF: T, grades } = SHOE_DB.allowables;

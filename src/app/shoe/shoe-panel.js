@@ -25,6 +25,9 @@
  *
  * The workbook's retirement, PR 2: "From the database" (shoe-standard.js, loaded when opened) fills a standard shoe or
  * the allowables from the database; the case then says where it came from and what has changed since.
+ *
+ * The page is the shared kit's (src/app/ui-kit): a header, an input card that names each blank, and the sketch. The
+ * pipe's size, schedule and materials are dropdowns (shoe-inputs.js); every value shows its source.
  */
 import './shoe.css';
 import {
@@ -38,27 +41,26 @@ import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
 import { plateRectangles } from './shoe-weld.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
-import { FIELDS, showValue, sourceLabel } from './shoe-fields.js';
+import { showValue, sourceLabel } from './shoe-fields.js';
+import { formFields, isChoice, shoeFieldStates, shoeSchedules, withShoeInput } from './shoe-inputs.js';
+import { missingShoeInputs } from './shoe-required.js';
+import { shoeSketchSvg } from './shoe-sketch.js';
+import { esc, setPath } from '../ui-kit/fields.js';
+import { fieldHtml, fillControls, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { CASE_KEY, CRITERIA_KEY, FROM_MODELLER_KEY, OPEN_IN_MODELLER_URL, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
 
 export { KELLOGG_LABEL } from './shoe-labels.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const verdict = (ratio) => `<span class="${ratio <= 1 ? 'wrc__ok' : 'wrc__bad'}">${fmt(ratio, 2)} ${ratio <= 1 ? 'pass' : 'FAIL'}</span>`;
 
-const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
-function setPath(obj, path, value) {
-  const keys = path.split('.');
-  const last = keys.pop();
-  keys.reduce((o, k) => o[k], obj)[last] = value;
-}
-
-function fieldHtml([path, label, unit]) {
-  const unitHtml = unit.startsWith('unit:')
-    ? `<select data-sk="${unit.slice(5)}" aria-label="${esc(label)} unit"><option value="%">%</option><option value="mm">mm</option></select>`
-    : `<em>${esc(unit)}</em>`;
-  return `<label class="wrc__row${unit.startsWith('unit:') ? ' shoe__row--unit' : ''}"><span>${esc(label)}</span><input data-sk="${path}" type="number" step="any" inputmode="decimal">${unitHtml}</label>`;
+const CONTROLS = Object.freeze({ prefix: 'shoe', attr: 'data-sk' });
+/** The unit of a mill tolerance is an input too: a second control beside its number. */
+const unitSelect = (path, label) => `<select data-sk="${path.replace('.value', '.unit')}" aria-label="${esc(label)} unit"><option value="%">%</option><option value="mm">mm</option></select>`;
+function rowHtml(field) {
+  const html = fieldHtml(field, CONTROLS);
+  return field[0].endsWith('millTolerance.value') ? html.replace('"wrc__row"', '"wrc__row shoe__row--unit"').replace(/<em>[^<]*<\/em>/u, unitSelect(field[0], field[1])) : html;
 }
 
 /** How the plan is scaled: the centre (cx, cy) and mm → view units (k) that fit the plates and the pad. */
@@ -103,9 +105,14 @@ export function mountShoeCalculator(host) {
   let redrawing = false; // the plan being redrawn: losing focus then does not end an undo step
   const history = createHistory();
 
-  host.classList.add('wrc', 'shoe');
+  const fields = Object.fromEntries(Object.entries(formFields(state)).map(([group, list]) => [group, list.map(rowHtml)]));
+  host.classList.add('wrc', 'kit', 'shoe');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Pipe shoe: local stress and weld check</h1>
+    ${headerHtml({
+    title: 'Pipe shoe: local stress and weld check',
+    basis: 'Kellogg 3810, the weld and the section; WRC 537 beside them. mm, kN, bar g, MPa.',
+    actions: [{ act: 'printReport', label: 'Print report' }, { act: 'downloadReport', label: 'Download report' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }],
+  })}
     <div class="wrc__bar">
       <label class="wrc__title">Title <input data-sk="title" type="text" maxlength="120"></label>
       <label>Start from <select data-act="preset" aria-describedby="shoe-help-preset"><option value="">An arrangement…</option>
@@ -114,34 +121,30 @@ export function mountShoeCalculator(host) {
       <span class="wrc__spacer"></span>
       <button type="button" data-act="undo" title="Undo the last change (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>Undo</button>
       <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
-      <button type="button" data-act="printReport">Print report</button>
-      <button type="button" data-act="downloadReport">Download report</button>
-      <button type="button" data-act="printRecord" title="The validation record: inputs, sketch, each step with its source, and the benchmark cases">Print record</button>
-      <button type="button" data-act="downloadRecord">Download record</button>
       <button type="button" data-act="openModeller" title="Build this shoe in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.">Open in modeller</button>
       <button type="button" data-act="reset">New shoe case</button>
     </div>
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Shoe inputs">
+      ${inputCardHtml({ label: 'Shoe inputs', body: `
         <div class="shoe__source" data-slot="sourceNote" aria-live="polite" hidden></div>
         <div class="shoe__source" data-slot="modellerNote" aria-live="polite" hidden></div>
         <details class="wrc__paste" data-role="shoe-standard"><summary>From the database: a standard shoe, or allowables from a material and temperature</summary>
           <div data-slot="standard"><p class="wrc__fieldhelp">Loading the database…</p></div>
         </details>
-        <fieldset class="wrc__group"><legend>Pipe</legend>${FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
+        <fieldset class="wrc__group"><legend>Pipe</legend>${fields.pipe.join('')}</fieldset>
         <fieldset class="wrc__group"><legend>Pad</legend>
           <label class="wrc__helptoggle"><input type="checkbox" data-sk="pad.on"> The shoe sits on a pad</label>
-          <div data-role="pad-fields">${FIELDS.pad.map(fieldHtml).join('')}</div>
+          <div data-role="pad-fields">${fields.pad.join('')}</div>
           <p class="wrc__fieldhelp">The pad wraps the pipe under the shoe. Kellogg is checked at the shoe (pipe plus pad) and at the pad's edge (pipe alone).</p>
         </fieldset>
-        <fieldset class="wrc__group"><legend>Pressure and allowables</legend>${FIELDS.design.map(fieldHtml).join('')}
+        <fieldset class="wrc__group"><legend>Pressure and allowables</legend>${fields.design.join('')}
           <p class="wrc__fieldhelp">Sc and Sh set each load case's allowable through the criteria below. The shoe material's allowable checks the weld and the shoe's own section.</p>
         </fieldset>
         <fieldset class="wrc__group"><legend>Shoe</legend>
           <label class="wrc__row"><span>Arrangement</span><select data-sk="shoe.type">${Object.entries(SHOE_PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}</select></label>
           <p class="wrc__fieldhelp" data-role="custom-note" hidden><strong>The shoe's own plates</strong>, edited on the plan. Choose an arrangement above to start again from one.</p>
-          <div data-role="arrangement-fields">${FIELDS.shoe.slice(0, 3).map(fieldHtml).join('')}</div>
-          ${FIELDS.shoe.slice(3).map(fieldHtml).join('')}
+          <div data-role="arrangement-fields">${fields.shoe.slice(0, 3).join('')}</div>
+          ${fields.shoe.slice(3).join('')}
           <div data-slot="plan"></div>
           <p class="wrc__fieldhelp" id="shoe-help-plan">Drag a plate to move it (it snaps to ${SNAP_MM} mm; hold Alt to move freely), or focus it and use the arrow keys (Shift: 1 mm). Delete takes it away. Double-click or Enter types its size below. Editing a plate makes these the shoe's own plates.</p>
           <div class="shoe__plates" data-slot="plates"></div>
@@ -187,7 +190,9 @@ export function mountShoeCalculator(host) {
           <div class="wrc__units shoe__std">${Object.entries(REPORT_FIELDS).map(([k, l]) => `<label>${esc(l)} <input data-sk="report.${k}" type="text" maxlength="120"></label>`).join('')}</div>
           <p class="wrc__fieldhelp">Printed at the top of the report, and saved with the project.</p>
         </details>
-      </form>
+      ` })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; the plan is to scale, the end view is not' })}
       <section class="wrc__results" aria-labelledby="shoe-results-heading">
         <h2 class="wrc__h" id="shoe-results-heading" tabindex="-1">Results</h2>
         <div data-slot="summary" aria-live="polite"></div>
@@ -231,17 +236,20 @@ export function mountShoeCalculator(host) {
         </details>
         <div data-slot="detail"></div>
       </section>
+      </div>
     </div>`;
 
   const $ = (sel) => host.querySelector(sel);
   const $$ = (sel) => [...host.querySelectorAll(sel)];
 
+  /** The form's own inputs, less the plates, criteria and load cases; the schedules follow the size. */
+  function fillInputs() {
+    for (const [path, options] of Object.entries(shoeSchedules(state))) setOptions(host, CONTROLS.attr, path, options);
+    fillControls(host, CONTROLS.attr, state);
+  }
+
   function fillForm() {
-    for (const el of $$('[data-sk]')) {
-      const v = getPath(state, el.dataset.sk);
-      if (el.type === 'checkbox') el.checked = v === true;
-      else el.value = v ?? '';
-    }
+    fillInputs();
     for (const el of $$('[data-crit]')) {
       const [kind, key] = el.dataset.crit.split('.');
       el.value = state.criteria.rules[kind][key];
@@ -308,12 +316,6 @@ export function mountShoeCalculator(host) {
     }
   }
 
-  function readValue(el) {
-    if (el.type === 'checkbox') return el.checked;
-    if (el.type === 'number') return el.value === '' ? '' : Number(el.value);
-    return el.value;
-  }
-
   function update() {
     state = normalizeShoeCase(state);
     store.set(CASE_KEY, state);
@@ -334,6 +336,10 @@ export function mountShoeCalculator(host) {
     renderPlan();
     if (!$('[data-slot="plates"]').contains(host.ownerDocument.activeElement)) renderPlates();
     renderSource();
+    const states = shoeFieldStates(state);
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missingShoeInputs(state), states));
+    $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state);
     $('[data-act="undo"]').disabled = !history.canUndo;
     $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
@@ -566,24 +572,24 @@ export function mountShoeCalculator(host) {
     const key = el.dataset.sk ?? el.dataset.crit ?? el.dataset.case ?? el.dataset.plate ?? (el.hasAttribute('data-crit-cap') ? 'criteria.cap' : undefined);
     if (key !== undefined) remember(`field:${key}`);
     if (el.dataset.sk) {
-      setPath(state, el.dataset.sk, readValue(el));
+      if (isChoice(el.dataset.sk)) { state = withShoeInput(state, el.dataset.sk, readControl(el)); fillInputs(); } else setPath(state, el.dataset.sk, readControl(el));
       if (el.dataset.sk === 'shoe.type') { state.shoe.plates = null; selectedPlate = null; renderPlates(); }
     } else if (el.dataset.plate) {
       const [id, k] = splitPlateKey(el.dataset.plate);
       ensureCustom();
-      state.shoe.plates = updatePlate(state.shoe.plates, id, { [k]: readValue(el) });
+      state.shoe.plates = updatePlate(state.shoe.plates, id, { [k]: readControl(el) });
       selectedPlate = id;
       if (k === 'kind' || k === 'faces') renderPlates();
     } else if (el.hasAttribute('data-crit-cap')) {
-      state.criteria.cap = readValue(el);
+      state.criteria.cap = readControl(el);
       if (state.criteria.example) state.criteria = { ...state.criteria, example: false, label: 'Criteria for this case' };
     } else if (el.dataset.crit) {
       const [kind, key] = el.dataset.crit.split('.');
-      state.criteria.rules[kind][key] = readValue(el);
+      state.criteria.rules[kind][key] = readControl(el);
       if (state.criteria.example) state.criteria = { ...state.criteria, example: false, label: 'Criteria for this case' };
     } else if (el.dataset.case) {
       const [i, key] = el.dataset.case.split('.');
-      state.cases[Number(i)][key] = readValue(el);
+      state.cases[Number(i)][key] = readControl(el);
     } else return;
     update();
   });
@@ -828,7 +834,7 @@ export function mountShoeCalculator(host) {
       doc.removeEventListener('pointermove', onDragMove);
       doc.removeEventListener('pointerup', onDragEnd);
       doc.removeEventListener('pointercancel', onDragEnd);
-      host.replaceChildren(); host.classList.remove('wrc', 'shoe');
+      host.replaceChildren(); host.classList.remove('wrc', 'kit', 'shoe');
     },
   });
 }
