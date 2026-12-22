@@ -179,3 +179,19 @@ Notes:
   370 °C curves. 5 % is about one line's width on the chart's log scale, as for U8.
 - K1 and K2 come from one worked example in two tellings (the code's and the manual's); the PV Elite and COMPRESS
   reports in the package give too few inputs to rerun, so they are not used.
+
+## Results, part 2, 2026-12-22 (first run of the code; nothing moved)
+
+| # | Result | Verdict |
+|---|---|---|
+| K1 | Q_L 2,781.151; Δ 5.908°; A_rL 10.479 in²; F_L 7,675.39 lb/in (+0.003 %); A_TL 250.326 in²; B 4,656.72 psi (+0.004 %) | pass |
+| K2 | Q_s 696.893; A_rs 0.5829; A_es 0.7654 in²; F_s 7,746.5 lb/in (+0.02 %); A_Ts 108.139 in²; B 2,726.58 psi (+0.004 %) | pass |
+| K3 | I′_s 346.56 in⁴ (346.49, +0.02 %); fails with the example's I′ 64.39 | pass |
+| K4 | A from CS-2 at 343 °C: 3.780e-4 against the example's chart reading 3.68e-4, +2.7 % | pass (5 %) |
+| K5 | Table 1-8.1 rows exact, linear between, 60° from 0.35 | pass |
+| K6 | A from B and back within 1e-9 on every CS-2 curve and between; above the chart refused; left of it 2B/E | pass |
+| K7 | small end I′_s 5.68 in⁴ with the app's A, above the example's 1.17: fails, as the example says | pass |
+
+The small-end N and A_Ts (judgement) give the example's F_s within 0.02 % and its A_Ts exactly. Falsifiers:
+`scripts/wrc-cone-junction-falsifiers.mjs` 17 of 17 killed (one crashed on the first run because the check read a
+result before asserting the case ran; the check now asserts that first).

@@ -191,6 +191,27 @@ export function factorB(chartKey, T, A, { elasticModulus } = {}) {
   return { B: bl.B + f * (bh.B - bl.B), elastic: false, E, Etable };
 }
 
+/**
+ * Factor A from factor B on a material table at temperature T: the inverse of factorB, for the code's steps that
+ * start from B (rings, Appendix 1-8). Found on log A between 1e-7 and 0.1 (factorB rises with A, then is flat).
+ * Returns { A, elastic, E } or { error } when B is above the chart's top at T (the section is too small).
+ */
+export function factorAFromB(chartKey, T, B) {
+  if (!(B > 0)) throw new Error('Factor B must be positive.');
+  const at = (A) => factorB(chartKey, T, A).B;
+  let lo = Math.log(1e-7);
+  let hi = Math.log(0.1);
+  if (at(Math.exp(hi)) < B) return { error: `Factor B ${B.toPrecision(4)} is above the top of the ${chartKey} curve at ${T} °C: the section is too small.` };
+  for (let i = 0; i < 200; i += 1) {
+    const mid = 0.5 * (lo + hi);
+    if (at(Math.exp(mid)) < B) lo = mid;
+    else hi = mid;
+  }
+  const A = Math.exp(hi);
+  const fb = factorB(chartKey, T, A);
+  return { A, elastic: fb.elastic, E: fb.E };
+}
+
 /** UG-28(c)(1): cylinder. */
 export function ug28Shell({ Do, t, L, chart, T, elasticModulus, B: givenB, A: givenA, allowTheory = false }) {
   const doT = Do / t;

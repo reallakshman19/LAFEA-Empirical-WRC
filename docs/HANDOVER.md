@@ -1752,7 +1752,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
-### 3.3zz20 External pressure, more: Table G to Do/t 1000, CS-2, stayed plates (2026-12-20)
+### 3.3zz20 External pressure, more: Table G to Do/t 1000, CS-2, stayed plates, cone junctions (2026-12-20, 2026-12-22)
 
 - `src/app/extpressure/ug28-tables-more.js`: Table G for Do/t 150 to 1000 (140 cells; II-D metric 2015 and 2019, each
   cell keeping its source) and Table CS-2 metric (2019; 150 to 480 °C, 47 points, E per curve), as the owner supplied
@@ -1769,8 +1769,14 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   plate (6.016 in, 1,080 lb, 5,500 psi). U8 of 3.3zz19 is unchanged.
 - Proof: `scripts/wrc-ug28-tables-more-check.mjs` (15 falsifiers), `scripts/wrc-stayed-plate-check.mjs`
   (6 falsifiers), `e2e/ext-pressure-more.spec.js`.
-- Not done: Appendix 1-8 cone junctions under external pressure (no public source for the code's equations; waits on
-  the owner's pages); half-pipe jackets (dropped); HA-1 (so the example's 304 shells and heads are not benchmarked);
+- `cone-junction.js`, `cone-junction-case.js` (2026-12-22): Appendix 1-8 cone-to-cylinder junction under external
+  pressure, large and small ends: area (Table 1-8.1 for Δ) and line of support (B, then A by `factorAFromB` in
+  `ug28.js`, then I_s and I'_s). From the owner's package of public excerpts (kept out of the repo). Small-end N and A_Ts
+  are the agent's reading by symmetry (judgement, labelled). K1-K7 against the code's Appendix L example all passed on
+  the first run (A from CS-2 2.7 % above the example's chart reading). `scripts/wrc-cone-junction-check.mjs`,
+  17 falsifiers, a test in `e2e/ext-pressure-more.spec.js`.
+- Not done: the cone wall (UG-33(f): no source for its Le and Te), negative F_L or F_s (stopped), α above 60°;
+  half-pipe jackets (dropped); HA-1 (so the example's 304 shells and heads are not benchmarked);
   Appendix 17 dimpled assemblies; UW-19 welded stays.
 
 ### 3.3zz19 UG-28 / UG-33 external pressure by the chart method, from tables (2026-12-20)
