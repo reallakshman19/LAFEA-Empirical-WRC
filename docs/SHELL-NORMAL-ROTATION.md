@@ -90,6 +90,20 @@ Per cent difference from EPRI with the option on, per model (support one / both)
 | 35 | -8.2 / -8.5 | -4.5 / -4.5 | -5.5 / -4.6 | 19.2 | 18.7 | 12.6 |
 | 36 | -6.9 / -8.5 | -6.8 / -7.1 | -2.8 / -1.1 | 16.1 | 15.2 | 13.1 |
 
+**Trunnion, against EPRI TR-110162** (six trunnions, mesh level 1; k in-plane / out-of-plane / torsion). The last column is
+how much the largest weld hot spot rises with the option under FA, ML and MC: today's trunnion hot spots read low.
+
+| Trunnion | Default | DISPLACEMENT | Weld hot spot, option over default |
+|---|---|---|---|
+| E1 | -11.5 / -5.1 / -7.9 % | -2.3 / 2.0 / -4.1 % | +4.2 / +14.5 / +6.0 % |
+| E2 | -9.8 / -2.1 / -5.4 % | -1.2 / 5.7 / -1.6 % | +4.3 / +15.6 / +4.2 % |
+| E3 | -11.8 / -4.7 / -4.8 % | -2.0 / 4.1 / -0.4 % | +5.9 / +15.4 / +3.1 % |
+| E4 | -8.9 / -3.1 / -3.0 % | -3.7 / 1.9 / 0.9 % | +1.1 / +8.4 / +1.2 % |
+| E5 | -36.6 / -31.7 / -13.5 % | -23.5 / -22.7 / -8.3 % | +9.0 / +18.1 / +16.6 % |
+| E6 | -4.0 / 2.8 / -2.9 % | 2.0 / 8.1 / 1.1 % | +2.3 / +8.8 / +2.6 % |
+
+E5 (d/D 0.34) still misses the 15 % criterion in-plane and out-of-plane.
+
 ## 5. The other shell tabs, if it became the default (scratch copy only)
 
 PR 117's comparison with CalculiX 2.21 was rerun in a scratch copy with the option switched on for every three-node
