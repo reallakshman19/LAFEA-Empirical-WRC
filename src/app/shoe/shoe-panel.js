@@ -21,6 +21,7 @@
  * cases (and, on request, how much more load each size takes), and open any size to see its detail.
  *
  * Batch 6c: the report (shoe-report.js), every number on the screen with its method label, to print or download.
+ * Roadmap R5.3: the validation record (shoe-record.js), with the sketch and the benchmark cases, to print or download.
  *
  * The workbook's retirement, PR 2: "From the database" (shoe-standard.js, loaded when opened) fills a standard shoe or
  * the allowables from the database; the case then says where it came from and what has changed since.
@@ -115,6 +116,8 @@ export function mountShoeCalculator(host) {
       <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>Redo</button>
       <button type="button" data-act="printReport">Print report</button>
       <button type="button" data-act="downloadReport">Download report</button>
+      <button type="button" data-act="printRecord" title="The validation record: inputs, sketch, each step with its source, and the benchmark cases">Print record</button>
+      <button type="button" data-act="downloadRecord">Download record</button>
       <button type="button" data-act="openModeller" title="Build this shoe in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.">Open in modeller</button>
       <button type="button" data-act="reset">New shoe case</button>
     </div>
@@ -634,6 +637,16 @@ export function mountShoeCalculator(host) {
         const html = buildShoeReportHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', sizeFactors: $('[data-zpaste="factor"]').checked });
         const name = `${slug(state.title)}-pipe-shoe-report.html`;
         if (act === 'printReport') printHtml(win, html, name); else downloadFile(name, html, 'text/html');
+      });
+      return;
+    }
+    if (act === 'printRecord' || act === 'downloadRecord') {
+      // R5.3: the validation record (shoe-record.js), loaded when asked for, as the report is.
+      const win = act === 'printRecord' ? doc.defaultView.open('', '_blank') : null;
+      import('./shoe-record.js').then(({ buildShoeRecordHtml }) => {
+        const html = buildShoeRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' });
+        const name = `${slug(state.title)}-pipe-shoe-record.html`;
+        if (act === 'printRecord') printHtml(win, html, name); else downloadFile(name, html, 'text/html');
       });
       return;
     }

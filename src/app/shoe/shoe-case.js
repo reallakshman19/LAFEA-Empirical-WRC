@@ -23,6 +23,7 @@ import { kelloggShoeCheck } from './shoe-kellogg.js';
 import { SHOE_TYPES, plateProblems, shoeOutline, shoePreset } from './shoe-model.js';
 import { shoeWeldCheck } from './shoe-weld.js';
 import { shoeWrcCheck } from './shoe-wrc.js';
+import { inputRequiredProblems, missingShoeInputs } from './shoe-required.js';
 
 export const SHOE_CASE_SCHEMA = 'lafea-emp-app/pipe-shoe/v1';
 
@@ -319,13 +320,16 @@ export function shoeCaseProblems(c) {
 }
 
 /**
- * Every load case through the three checks. Returns { ok, problems } or
+ * Every load case through the three checks. Returns { ok, problems } (with status 'INPUT_REQUIRED' and `missing`, the
+ * blank required inputs, when there are any: R5.3, shoe-required.js) or
  * { ok: true, outline, cases: [{ name, kind, allowable, pressure, kellogg, weld, wrc, pass, worst }], pass, worst }.
  * `worst` is the highest ratio (stress over allowable) of a case or of all of them, with where it is.
  */
 export function runShoeCase(raw) {
   const c = normalizeShoeCase(raw);
   const problems = shoeCaseProblems(c);
+  const missing = missingShoeInputs(c);
+  if (missing.length) return { ok: false, status: 'INPUT_REQUIRED', missing, problems: inputRequiredProblems(missing, problems), input: c };
   if (problems.length) return { ok: false, problems, input: c };
   const prepared = prepareShoeCase(c);
   const cases = c.cases.map((lc) => checkLoadCase(prepared, lc));
