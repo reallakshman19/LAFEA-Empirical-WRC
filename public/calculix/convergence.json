@@ -141,18 +141,18 @@
     "quantity": "E1:inPlane",
     "app": [
       {
-        "elements": 3976,
-        "value": 4.452330463181316,
+        "elements": 5608,
+        "value": 4.537655615273606,
         "used": false
       },
       {
-        "elements": 6592,
-        "value": 4.5009125622396,
+        "elements": 8256,
+        "value": 4.541984562456211,
         "used": true
       },
       {
-        "elements": 13248,
-        "value": 4.546927404048594,
+        "elements": 15168,
+        "value": 4.5691564430797005,
         "used": false
       }
     ],
