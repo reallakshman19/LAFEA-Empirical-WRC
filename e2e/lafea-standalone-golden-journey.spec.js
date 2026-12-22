@@ -84,11 +84,10 @@ test('A17 failure: stale source/profile revokes current solve and mesh authority
   await destroyStage17(page);
 });
 
-// FIXME (ADV/FEA-29, 2026-12-21): this test builds its conflict by refining one element, but local refinement is now
-// refused for this fixture's triangle (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED), so the mesh never
-// changes and there is no conflict to reject. It needs a new way to build a conflicting mesh; until then it is skipped.
-test.fixme('A17 failure: conflicting current mesh evidence is rejected', async ({ page }) => {
-  await mountStage17(page);
+// The conflict is built by refining one element. Local refinement is qualified only on a four-sided parallelogram
+// domain (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED on the triangle), so this test uses the square.
+test('A17 failure: conflicting current mesh evidence is rejected', async ({ page }) => {
+  await mountStage17(page, { square: true });
   const result = await page.evaluate(() => {
     const { controller } = globalThis.__A17__;
     const original = structuredClone(controller.selectRetainedAnalysisMeshEvidenceV2());
@@ -102,6 +101,7 @@ test.fixme('A17 failure: conflicting current mesh evidence is rejected', async (
     const state = controller.getState();
     const retainedHash = controller.selectRetainedAnalysisMeshEvidenceV2()?.meshHash ?? null;
     return {
+      refined: refinedHash !== null && refinedHash !== original.meshHash,
       returnedIsNull: returned === null,
       status: state.status,
       code: state.diagnostics?.[0]?.code ?? null,
@@ -109,6 +109,7 @@ test.fixme('A17 failure: conflicting current mesh evidence is rejected', async (
       release: state.stages['LAFEA.3'].lifecycleReadiness.releaseState,
     };
   });
+  expect(result.refined).toBe(true); // without a refined mesh there is no conflict to reject
   expect(result.returnedIsNull).toBe(true);
   expect(result.status).toBe('FAILED');
   expect(result.code).toBe('LAFEA_ANALYSIS_MESH_V2_RECOVERY_CONFLICTING_REPLAY');
