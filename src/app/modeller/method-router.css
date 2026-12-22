@@ -1,0 +1,11 @@
+/* Roadmap 2.2: the method for each attachment (Results card). */
+.method-router:not(:empty) { margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--ui-line); }
+.method-router h3 { margin:0 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
+.method-router__row { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:4px 10px; align-items:start; padding:3px 0; }
+.method-router__row p { margin:2px 0; font-size:12.5px; color:var(--ui-text-soft); }
+.method-router__label { padding:2px 8px; border:1px solid var(--ui-control-line); border-radius:var(--ui-radius); font-size:12.5px; max-width:220px; }
+.method-router__label.is-ok { border-color:#22a35a; }
+.method-router__label.is-warn { border-color:#d9a441; }
+.method-router__label.is-fe { border-color:#6ea8fe; }
+.method-router__label.is-bad { border-color:#dc4c4c; }
+@media (max-width:1199px) { .method-router__row { grid-template-columns:auto minmax(0,1fr); } .method-router__row p { grid-column:1 / -1; } }
