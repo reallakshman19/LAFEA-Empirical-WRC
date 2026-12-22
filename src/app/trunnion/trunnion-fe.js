@@ -36,7 +36,7 @@
  *  - force and moment equilibrium, and strain energy against the work done.
  * Limits: TRUNNION_FE_LIMITS. Pure; no DOM. Units: mm, N, MPa.
  *
- * Options for the branch connection (src/app/branch/branch-fe.js), each off by default so the trunnion tab is unchanged:
+ * Options for the branch connection (src/app/branch/branch-fe.js), each off by default:
  * `open` (a hollow tube over a hole: nothing inside the weld line), `runEnds: 'one'` (only the end at x = 0 clamped,
  * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm). Every
  * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side.
@@ -52,6 +52,8 @@ import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
 import { gradedPoints, groupTransform, tresca } from '../shoe/shoe-fe.js';
 
 export const TRUNNION_FE_E = 200000;
+/** The longest default tube element, as a share of the trunnion's outside diameter (as the branch model's 0.1·do). */
+export const TRUNNION_TUBE_STEP = 0.1;
 export const TRUNNION_FE_NU = 0.3;
 /** Mesh levels for the mesh study: grid divisions per patch side (4n nodes round each ring), the finest ring step as
  * a share of the thinnest wall, and the element growth. */
@@ -143,7 +145,7 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
 
   // Grid lines (s periodic over the full circumference, x over the length), as the nozzle model.
   // Optional caps on the element length (mm): along the pipe away from the patch, and along the tube. The defaults are
-  // the trunnion tab's (0.5·Rm, and the tube in lv.tubeLevels steps); the branch model passes finer ones (see branch-fe.js).
+  // 0.5·Rm along the pipe, and along the tube the finer of lv.tubeLevels steps and TRUNNION_TUBE_STEP·d (see below).
   const runStep = Number.isFinite(input.runStep) && input.runStep > 0 ? Math.min(input.runStep, 0.5 * Rm) : 0.5 * Rm;
   const patchLine = (center) => Array.from({ length: n + 1 }, (_, k) => center - a + (2 * a * k) / n);
   const h0 = (2 * a) / n;
@@ -256,7 +258,10 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   const zTop = g.Ro + H;
   const foot = edge.map(([s]) => Rm * Math.cos(s / Rm));
   const longest = zTop - Math.min(...foot);
-  const tubeStep = Number.isFinite(input.tubeStep) && input.tubeStep > 0 ? Math.min(input.tubeStep, longest / lv.tubeLevels) : longest / lv.tubeLevels;
+  // Tube elements longer than about a tenth of its diameter lock in bending (CST triangles act as webs), which made a
+  // small tube up to 25 % stiffer than a beam (docs/BRANCH.md, finding 1); the default caps them at TRUNNION_TUBE_STEP·d.
+  const defaultTubeStep = Math.min(longest / lv.tubeLevels, TRUNNION_TUBE_STEP * g.d);
+  const tubeStep = Number.isFinite(input.tubeStep) && input.tubeStep > 0 ? Math.min(input.tubeStep, longest / lv.tubeLevels) : defaultTubeStep;
   const levels = [0, ...gradedPoints(0, longest, fine, Math.max(fine, tubeStep), lv.growth), longest].map((v) => v / longest);
   const tubeId = (q, j) => `T:${q}:${j}`;
   phis.forEach((phi, q) => {
