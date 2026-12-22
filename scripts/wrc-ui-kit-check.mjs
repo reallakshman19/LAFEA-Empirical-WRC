@@ -95,8 +95,10 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const blankAt = (path) => { const c = clone(DEFAULT_BRANCH_CASE); const [a, b] = path.split('.'); c[a][b] = ''; return c; };
 {
   const fields = activeBranchFields(normalizeBranchCase()).map(asField);
-  assert.equal(fields.length, 20);
-  for (const f of fields) {
+  assert.equal(fields.length, 27);
+  const optional = fields.filter((f) => !f.required).map((f) => f.path);
+  assert.deepEqual(optional.sort(), ['branch.grade', 'branch.nps', 'branch.schedule', 'design.temperature', 'run.grade', 'run.nps', 'run.schedule'], 'only the choices that fill other inputs, and the temperature they use');
+  for (const f of fields.filter((x) => x.required)) {
     const run = runBranchCase(blankAt(f.path));
     assert.equal(run.status, INPUT_REQUIRED, f.path);
     assert.equal(run.reinforcement.ok, false, f.path);

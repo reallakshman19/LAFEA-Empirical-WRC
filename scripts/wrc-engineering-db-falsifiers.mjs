@@ -1,0 +1,21 @@
+/** Falsifiers for the engineering database: each break must make wrc-engineering-db-check.mjs fail. */
+import { isMain, runFalsifiers } from './lib/falsify.mjs';
+
+export const CHECK = 'scripts/wrc-engineering-db-check.mjs';
+const DB = 'src/data/engineering-db.js';
+const CHOICE = 'src/data/pipe-choice.js';
+const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
+export const FALSIFIERS = [
+  one('one wall is mistyped', 'D1', 'src/data/pipe-dimensions.js', "['30', 2.97], ['40/STD', 3.56]", "['30', 2.97], ['40/STD', 3.65]"),
+  one('an unknown wall takes the first one', 'D4', DB, 'find(([, w]) => `${standard}:${w}` === id)', 'find(() => true)'),
+  one('NPS 10 takes B36.10M\'s diameter for a stainless schedule', 'D6', CHOICE, "scheduleStandard(pipe.schedule) ?? 'B36.10M'", "'B36.10M'"),
+  one('S is held past the end of the table', 'D5', DB, 'T.findIndex((t) => t >= F - 1e-9)', 'T.findIndex((t, i) => t >= F - 1e-9 || i === 14)'),
+  one('a blank temperature is read as 0 °C', 'D5', DB, 'if (isBlank(tempC) || ', 'if ('),
+  one('the mixed 316/316L row is used above 427 °C', 'D5', DB, 'const MIXED_TO_F = 800;', 'const MIXED_TO_F = 900;'),
+  one('a source hides the workbook\'s own interpolation', 'D5', DB, '${where}${marked}`', '${where}`'),
+  one('a new size keeps the old wall', 'D6', CHOICE, "isBlank(pipe.nps) ? {} : { wall: '' }", '{}'),
+  one('a new temperature overwrites an override', 'D6', CHOICE, "(changed === 'temperature' && untouched('S'))", "changed === 'temperature'"),
+  one('the old S stays when the table has none', 'D6', CHOICE, "answer.value : '')", "answer.value : 137.9)"),
+  one('an old saved case takes the example\'s choices', 'D7', 'src/app/branch/branch-case.js', "PIPE_CHOICES.map((k) => [k, ''])", '[].map((k) => [k, \'\'])'),
+];
+if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

@@ -1,8 +1,8 @@
 /**
  * The Branch connection tab (Empirical view): one welded-on branch on a run pipe.
  *
- *  - Inputs, each with where its value came from (the CRF workbook's example, or typed); a blank one is marked and
- *    named. The header, the input card, the sketch panel and the record are the shared page kit (src/app/ui-kit).
+ *  - Inputs, each with where its value came from: the engineering database (src/data) for the pipe and allowable
+ *    chosen, the CRF workbook's example, or typed; an override and a blank are marked. The header, the input card, the sketch panel and the record are the shared page kit (src/app/ui-kit).
  *  - Hand check: B31.3 304.3.3 reinforcement for internal pressure, every intermediate shown (branch-reinforcement.js),
  *    with B31.3 304.3.1's limits; the verdict rests on it alone.
  *  - Stress intensification and flexibility factors by published equations (branch-sif.js): B31.3 Table D300 and
@@ -13,13 +13,13 @@
  */
 import '../shoe/shoe.css';
 import { BRANCH_CASE_KEY } from './branch-lazy.js';
-import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, normalizeBranchCase, runBranchCase } from './branch-case.js';
+import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from './branch-case.js';
 import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
 import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems } from './branch-fe-spec.js';
 import { branchSketchSvg } from './branch-sketch.js';
-import { esc, setPath } from '../ui-kit/fields.js';
-import { fillControls, groupHtml, inputStatus, readControl, showFieldStates } from '../ui-kit/field-view.js';
+import { esc } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -80,6 +80,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let tick = null;
 
   function fill() {
+    for (const [path, options] of Object.entries(branchScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
     fillControls(host, CONTROLS.attr, state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
   }
@@ -186,9 +187,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bk]');
     if (!el) return;
-    setPath(state, el.dataset.bk, readControl(el));
+    state = withBranchInput(state, el.dataset.bk, readControl(el));
     store.set(state);
-    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+    fill();
     render();
   });
   host.addEventListener('click', (event) => {

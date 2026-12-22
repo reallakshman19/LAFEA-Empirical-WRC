@@ -5,7 +5,7 @@
  * is refused. The same case and date give the same page. Pure: no DOM. Load it with import() when a record is asked for.
  */
 import { REPORT_STYLE, SIGN_HTML, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
-import { FIELD_STATES, asField, esc, getPath, isBlank } from './fields.js';
+import { FIELD_STATES, asField, esc, getPath, isBlank, shownValue } from './fields.js';
 import { UTILISATION_PRINT_STYLE, utilisationHtml } from './utilisation.js';
 
 /** groups: [{ title, fields }]; states from fieldStates(). */
@@ -13,7 +13,7 @@ function inputsHtml(groups, values, states) {
   const rows = groups.flatMap((g) => [`<tr><th colspan="4">${esc(g.title)}</th></tr>`, ...g.fields.map(asField).map((f) => {
     const s = states[f.path];
     const v = getPath(values, f.path);
-    return `<tr><td>${esc(f.label)}</td><td class="n">${isBlank(v) ? '—' : esc(v)}</td><td>${esc(f.unit)}</td><td${s.state === FIELD_STATES.REQUIRED ? ' class="fail"' : ''}>${esc(s.text.replace(/^Source: /u, ''))}</td></tr>`;
+    return `<tr><td>${esc(f.label)}</td><td class="n">${isBlank(v) ? '—' : esc(shownValue(f, v))}</td><td>${esc(f.unit)}</td><td${s.state === FIELD_STATES.REQUIRED ? ' class="fail"' : ''}>${esc(s.text.replace(/^Source: /u, ''))}</td></tr>`;
   })]);
   return `<h2>1. Inputs</h2>\n<table data-role="record-inputs"><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>\n${rows.join('\n')}\n</table>`;
 }

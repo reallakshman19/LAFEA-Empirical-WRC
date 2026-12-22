@@ -4,7 +4,7 @@
  */
 import { buildRecordHtml } from '../ui-kit/record.js';
 import { fixed } from '../ui-kit/fields.js';
-import { BRANCH_FIELDS, normalizeBranchCase, runBranchCase } from './branch-case.js';
+import { BRANCH_FIELDS, branchScheduleOptions, normalizeBranchCase, runBranchCase } from './branch-case.js';
 import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
 import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { branchSketchSvg } from './branch-sketch.js';
@@ -58,10 +58,12 @@ export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersio
   const c = normalizeBranchCase(raw);
   const run = runBranchCase(c);
   const r = run.reinforcement;
+  const schedules = branchScheduleOptions(c);
+  const withOptions = (f) => (schedules[f[0]] ? [...f.slice(0, 4), { ...f[4], options: schedules[f[0]] }] : f);
   const outsideEpri = run.epri && !run.epri.inRange ? [`This case is outside the EPRI equations' FE range: ${run.epri.outside.join('; ')}.`] : [];
   return buildRecordHtml({
     title: 'Branch connection: calculation record', caseTitle: c.title, values: c, states: run.states,
-    groups: Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields })),
+    groups: Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields: fields.map(withOptions) })),
     sketch: branchSketchSvg(c), steps: steps(run), refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
     bars: r.ok ? [{ label: 'Reinforcement area', value: r.required, allowable: r.available, unit: 'mm²', basis: `area available, A2 + A3 + A4 (${BRANCH_SOURCES.AREAS})` }] : [],
     limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, 'The shell FE cross-check is not in this record.'],

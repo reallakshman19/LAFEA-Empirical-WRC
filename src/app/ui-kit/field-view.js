@@ -9,13 +9,15 @@ const optionHtml = (o) => (o.options
   ? `<optgroup label="${esc(o.label)}">${o.options.map(optionHtml).join('')}</optgroup>`
   : `<option value="${esc(o.value)}">${esc(o.label ?? o.value)}</option>`);
 
+const selectOptionsHtml = (options) => `<option value="">Choose…</option>${options.map(optionHtml).join('')}`;
+
 /** One input. `prefix` starts its id; `attr` is the tab's own data attribute (data-bk, data-tk…). */
 export function fieldHtml(raw, { prefix, attr }) {
   const f = asField(raw);
   const id = `${prefix}-${f.path.replace(/\./gu, '-')}`;
   const common = `id="${id}" ${attr}="${esc(f.path)}" aria-describedby="${id}-source${f.help ? ` ${id}-help` : ''}"${f.required ? ' aria-required="true"' : ''}`;
   const control = f.kind === 'select'
-    ? `<select ${common}><option value="">Choose…</option>${f.options.map(optionHtml).join('')}</select>`
+    ? `<select ${common}>${selectOptionsHtml(f.options)}</select>`
     : `<input ${common} type="${f.kind === 'text' ? 'text' : 'number'}"${f.kind === 'text' ? '' : ' step="any" inputmode="decimal"'}>`;
   return `<div class="kit__field" data-field="${esc(f.path)}">
     <label class="wrc__row"><span>${esc(f.label)}</span>${control}${f.kind === 'select' && !f.unit ? '' : `<em>${esc(f.unit)}</em>`}</label>
@@ -33,6 +35,15 @@ export function groupHtml(title, fields, options, { before = '', after = '', rol
 export function readControl(el) {
   if (el.type === 'checkbox') return el.checked;
   return el.value === '' || el.type !== 'number' ? el.value : Number(el.value);
+}
+
+/** Replaces a dropdown's options (the schedules of a new size); set its value afterwards with fillControls(). */
+export function setOptions(host, attr, path, options) {
+  const select = host.querySelector(`select[${attr}="${path}"]`);
+  const html = selectOptionsHtml(options);
+  if (select.dataset.options === html) return;
+  select.dataset.options = html;
+  select.innerHTML = html;
 }
 
 /** Puts the case's values in the controls, leaving the one being typed in alone. */
