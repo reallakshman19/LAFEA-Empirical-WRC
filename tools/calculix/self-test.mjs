@@ -1,0 +1,63 @@
+/**
+ * The gate can fail: each way it must, tried without CalculiX (a few seconds). node tools/calculix/self-test.mjs
+ * Also: the committed record agrees with judge.mjs and with recorded-misses.json, and the results page draws it.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pageHtml } from '../../public/calculix/page.js';
+import { parseFlange } from './cases/flange.mjs';
+import { judge } from './judge.mjs';
+import { CASES } from './run.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const read = (file) => JSON.parse(readFileSync(join(HERE, file), 'utf8'));
+const row = (app, calculix, whole) => ({ id: 'q', app, calculix, whole });
+
+const tests = {
+  'inside 3 % passes, outside fails': () => {
+    assert.equal(judge(row(102.9, 100)).gate, 'ok'); assert.equal(judge(row(103.1, 100)).gate, 'fail'); assert.equal(judge(row(96.9, 100)).gate, 'fail');
+  },
+  'a sign error fails': () => assert.equal(judge(row(-100, 100)).gate, 'fail'),
+  'a missing number, or a CalculiX zero, fails': () => {
+    assert.equal(judge(row(null, 100)).gate, 'fail'); assert.equal(judge(row(100, undefined)).gate, 'fail'); assert.equal(judge(row(1, 0)).gate, 'fail');
+  },
+  'a count must be equal': () => { assert.equal(judge(row(8, 8, true)).gate, 'ok'); assert.equal(judge(row(101, 100, true)).gate, 'fail'); },
+  'a recorded miss stays a MISS, holds within 1 point, fails when it moves or passes': () => {
+    const known = { q: -0.1 };
+    assert.deepEqual([judge(row(90, 100), known).mark, judge(row(90, 100), known).gate], ['MISS', 'ok']);
+    assert.equal(judge(row(88.5, 100), known).gate, 'fail'); assert.equal(judge(row(92, 100), known).gate, 'fail'); assert.equal(judge(row(99, 100), known).gate, 'fail');
+  },
+  'no CalculiX: the run fails, it does not skip': () => {
+    const out = mkdtempSync(join(tmpdir(), 'ccx-self-'));
+    const run = spawnSync(process.execPath, [join(HERE, 'run.mjs'), '--case', 'skirt-t1', '--out', out], { encoding: 'utf8', env: { ...process.env, CCX: 'no-such-calculix' } });
+    rmSync(out, { recursive: true });
+    assert.equal(run.status, 1); assert.match(run.stderr, /not installed/);
+  },
+  'a flange run with no tables gives no numbers': () => assert.deepEqual(parseFlange('NOT_RUN  CalculiX executable is not available'), { app: {}, calculix: {} }),
+  'the committed record holds together': () => {
+    const results = read('../../public/calculix/results.json'); const { misses } = read('recorded-misses.json');
+    assert.deepEqual(results.cases.map((c) => c.id), CASES);
+    const missed = {};
+    for (const c of results.cases) for (const r of c.rows) {
+      const again = judge(r, misses[c.id]);
+      assert.equal(again.mark, r.mark, `${c.id} ${r.id}`); assert.equal(again.gate, 'ok', `${c.id} ${r.id}: ${again.why}`);
+      if (r.mark === 'MISS') (missed[c.id] ??= []).push(r.id);
+    }
+    assert.deepEqual(Object.fromEntries(Object.entries(misses).map(([k, v]) => [k, Object.keys(v)])), missed);
+  },
+  'the page shows every quantity, and no broken number': () => {
+    const results = read('../../public/calculix/results.json');
+    const html = pageHtml(results, read('../../public/calculix/convergence.json'));
+    assert.equal(html.match(/<td class="mark (PASS|MISS)">/g).length, results.cases.length + results.cases.flatMap((c) => c.rows).length);
+    assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+  },
+};
+let failed = 0;
+for (const [name, test] of Object.entries(tests)) {
+  try { await test(); console.log(`PASS  ${name}`); } catch (error) { failed += 1; console.log(`FAIL  ${name}\n      ${error.message}`); }
+}
+process.exit(failed ? 1 : 0);
