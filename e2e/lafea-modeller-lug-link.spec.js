@@ -8,7 +8,7 @@ const lug = {
   forceUnit: 'N', momentUnit: 'N·m', loadCases: [{ name: 'Lift', loads }],
 };
 const nozzle = { attachmentName: 'N1', attachmentType: 'ROUND', attachmentOutsideDiameter: 60.3, attachmentStation: 200, attachmentAngle: 180, forceUnit: 'N', momentUnit: 'N·m', loadCases: [{ name: 'Lift', loads: { P: -500, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 } }] };
-const vessel = { shell: { units: 'SI', shellType: 'CYLINDER', shellOutsideDiameter: 324, shellThickness: 12, corrosionAllowance: 1, cylinderLength: 900, designPressure: 1 }, attachments: [nozzle, lug], active: 1 };
+const vessel = { shell: { units: 'SI', shellType: 'CYLINDER', shellOutsideDiameter: 324, shellThickness: 12, corrosionAllowance: 1, cylinderLength: 900, designPressure: 1, allowableS: 138 }, attachments: [nozzle, lug], active: 1 };
 async function openTab(page, value) {
   await page.goto('/');
   await page.evaluate(([key, v]) => { localStorage.setItem(key, JSON.stringify(v)); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); }, [KEY, value]);
@@ -26,7 +26,11 @@ test('a lug WRC 537 refuses goes to the modeller, is solved there by its tab\'s 
   await page.locator('[data-act="runFe"]').click();
   const tabTable = page.locator('.wrc__fetable--only');
   await expect(tabTable.locator('tbody tr')).toHaveCount(8, { timeout: 120000 });
+  await expect(page.locator('[data-slot="feResult"] [data-role="category-table"]')).toBeVisible();
   const onTab = await tabTable.locator('tbody tr td:nth-child(5)').allTextContents();
+  const categories = (root) => root.locator('[data-role="category-table"] tbody tr').evaluateAll((rows) => rows.map((r) => [...r.cells].slice(0, 4).map((x) => x.textContent.trim())));
+  const categoriesOnTab = await categories(page.locator('[data-slot="feResult"]'));
+  expect(categoriesOnTab.length).toBeGreaterThan(2);
   await tabButton(page).click();
 
   await expect(page).toHaveURL(/\/modeller\.html$/);
@@ -41,8 +45,11 @@ test('a lug WRC 537 refuses goes to the modeller, is solved there by its tab\'s 
   await expect(group.getByRole('status')).toHaveText('Shell FE done.', { timeout: 240000 });
   expect(await results.locator('td[data-fe]').allTextContents(), 'the same numbers as on the tab').toEqual(onTab);
   await expect(results.locator('[data-role="lug-link-table"] td.cv-cell .cv-chip')).toHaveCount(8);
-  await expect(results.locator('[data-role="convergence-summary"]')).toContainText('of 10 pass');
-  await expect(results.locator('[data-convergence-plot]')).toHaveCount(10);
+  await expect(results.locator('[data-role="convergence-summary"]')).toContainText('of 14 pass');
+  await expect(results.locator('[data-convergence-plot]')).toHaveCount(14);
+  // Its stress categories against the tab's allowable, each with its bar (roadmap 1.2's own view).
+  expect(await categories(results), 'the same categories').toEqual(categoriesOnTab);
+  await expect(results.locator('.sc__bar')).toHaveCount(categoriesOnTab.length);
 
   // An edit clears the results it no longer belongs to, and goes back to the tab, which can put its vessel back.
   await page.locator('[data-feature="lug-placed"]').click();

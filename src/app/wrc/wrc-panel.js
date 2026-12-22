@@ -221,7 +221,6 @@ export function mountWrcCalculator(host) {
       <button type="button" data-act="save">Save file</button>
       <button type="button" data-act="print">Print report</button>
       <button type="button" data-act="download">Download report</button>
-      <button type="button" data-act="openModeller" title="Build the selected lug in 3D on its shell in the Local modeller, and run its shell FE there. It replaces the model there; Undo there brings that model back.">Open in modeller</button>
       <input type="file" accept=".json,application/json" data-act="file" hidden>
     </div>
     <div data-slot="modellerNote" hidden></div>
@@ -576,7 +575,6 @@ export function mountWrcCalculator(host) {
     else if (isTrunnion(state)) type = 'TRUNNION';
     const shellType = WRC_SHELL_TYPES[state.shellType] ? state.shellType : 'CYLINDER';
     const sphere = isSphereShell(state);
-    $('[data-act="openModeller"]').hidden = sphere || !isRectangular(state); // roadmap 2.1: a lug on a cylinder
     for (const row of host.querySelectorAll('.wrc__field')) {
       const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
       // `orWhen`: shown on other shells too while one of these holds one of its values, or (*) anything (the wall thickness).
@@ -759,7 +757,8 @@ export function mountWrcCalculator(host) {
     $('[data-slot="attachments"]').innerHTML = `${vessel.attachments.map((a, i) => `
       <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}"${checks.flags[i] ? ` data-flag="${checks.flags[i]}"` : ''}>${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small>${checks.flags[i] ? ` <em class="wrc__attflag">${flagWord[checks.flags[i]]}</em>` : ''}</button>`).join('')}
       <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
-      ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}`;
+      ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}
+      ${!sphere && isRectangular(state) ? '<button type="button" data-act="openModeller" title="Build the selected lug in 3D on its shell in the Local modeller, and run its shell FE there. It replaces the model there; Undo there brings that model back.">Open in modeller</button>' : ''}`;
     const otherIndexes = vessel.attachments.map((_, i) => i).filter((i) => i !== vessel.active);
     const sketchHtml = sphere ? '' : buildVesselSketchHtml(state, { others: otherCases(), otherIndexes, interactive: true });
     if (sketchUi) sketchUi.draw(sketchHtml); else $('[data-slot="sketch"]').innerHTML = sketchHtml;

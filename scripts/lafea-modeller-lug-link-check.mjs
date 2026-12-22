@@ -149,6 +149,8 @@ for (const [name, v, covered, location, solve] of cases) {
   if (covered) assert.deepEqual(plan.reference.rows.map((r) => r.location), rows.map((r) => r.location), 'WRC 537 and the FE list the points in the same order');
   if (solve) solves.push([name, plan.message, tab]);
 }
+const typed = make([1500, 12, 4000], [200, 100, 2000], { loadCases: [{ name: 'Wind', loads, loadType: 'OCCASIONAL' }] });
+assert.equal(lugFePlan(lugModel(typed).features, 'lug-attachment', typed).case.loadType, 'OCCASIONAL', 'the stress categories get the load case\'s type');
 const [, refused] = cases[0];
 assert.equal(lugFePlan(edit(lugModel(refused).features, 'pipe-section', { thickness: 16 }), 'lug-attachment', refused).reference.geometry.T, 14.5, 'an edited wall reaches the FE, less the tab\'s corrosion');
 

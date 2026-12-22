@@ -9,13 +9,13 @@ import { FE_LOAD_KEYS, VESSEL_FE_OPTIONS, feReferenceFor } from '../wrc/vessel-f
 import { WRC_FE_MODE } from '../wrc/wrc-calc.js';
 import { caseFor } from '../wrc/vessel-model.js';
 
-/** What to run: { state: 'INPUT_REQUIRED' | 'NOT_AVAILABLE' | 'READY', reasons, case, caseName, reference, message }. Throws as readLug does. */
+/** What to run: { state: 'INPUT_REQUIRED' | 'NOT_AVAILABLE' | 'READY', reasons, case (with its load type, as the stress categories read it), caseName, reference, message }. Throws as readLug does. */
 export function lugFePlan(features, id, tabVessel) {
   const vessel = mergeLug(tabVessel, readLug(features, id));
   const c = caseFor(vessel);
   const active = c.loadCases[c.activeCase];
   const reference = feReferenceFor(vessel, vessel.active, c.activeCase);
-  const plan = { case: c, caseName: active.name, reference, reasons: [], message: null };
+  const plan = { case: { ...c, loadType: active.loadType }, caseName: active.name, reference, reasons: [], message: null };
   if (reference.feMode === WRC_FE_MODE.BLOCKED) return { ...plan, state: 'NOT_AVAILABLE', reasons: (reference.reasons ?? []).map((r) => r.text) };
   if (!FE_LOAD_KEYS.some((k) => reference.loadsBase?.[k])) return { ...plan, state: 'INPUT_REQUIRED', reasons: [`the loads of ${c.attachmentName}, case "${active.name}"`] };
   return { ...plan, state: 'READY', message: { wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } } };

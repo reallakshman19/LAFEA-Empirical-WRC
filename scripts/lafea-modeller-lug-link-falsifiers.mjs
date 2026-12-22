@@ -29,6 +29,7 @@ export const FALSIFIERS = [
   one('other FE options than the tab\'s', FE, 'options: { ...VESSEL_FE_OPTIONS }', 'options: { plugFactor: 5 }'),
   one('a ratio beside a WRC 537 value near zero', FE, 'wrc > 0.05 * wrcGoverning.stressIntensity', 'true'),
   one('the first load case run, not the one selected', FE, 'feReferenceFor(vessel, vessel.active, c.activeCase)', 'feReferenceFor(vessel, vessel.active, 0)'),
+  one('the load type lost on the way to the stress categories', FE, 'case: { ...c, loadType: active.loadType }', 'case: c'),
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
