@@ -5,7 +5,7 @@
  * (wrc-case-export.js), and the vessel tab's own attachmentMethod reads the method from the calculator's results: the
  * same case gives the same method, label and reason in both places. Only what follows is the modeller's:
  *  - WRC 537 has a result: use it;
- *  - "FE only" (a lug WRC 537 refuses only for limits its FE does not have): the shell FE in the WRC 537 tab;
+ *  - "FE only" (a lug WRC 537 refuses only for limits its FE does not have): the WRC 537 tab's shell FE, run here or there;
  *  - refused for its size or shell, and a trunnion the Pipe trunnion tab can take: that tab's Kellogg check and shell FE
  *    (roadmap 2.1); any other attachment: the modeller's own shell FE;
  *  - refused for an input: no other method; the input is named;
@@ -18,6 +18,7 @@ import { modellerWrcCase } from './wrc-case-export.js';
 import { labels } from './operation-fields.js';
 import { shoePrefixes } from './pipe-shoe-link.js';
 import { readTrunnion, trunnionIds } from './trunnion-link.js';
+import { lugIds, readLug } from './lug-link.js';
 import { calculateWrc537Cases } from '../wrc/wrc-calc.js';
 import { attachmentMethod } from '../wrc/vessel-methods.js';
 import { CASE_SCHEMA } from '../wrc/vessel-model.js';
@@ -25,12 +26,13 @@ import { CASE_SCHEMA } from '../wrc/vessel-model.js';
 /** The engines an attachment can be sent to: what the page calls each, and what to do next. */
 export const ENGINES = Object.freeze({
   WRC537: { label: 'WRC 537', next: 'Its result is in this card.' },
-  WRC_TAB_FE: { label: 'Shell FE in the WRC 537 tab', next: 'Export the WRC case here, open it in the WRC 537 tab and run the shell FE there.' },
+  WRC_TAB_FE: { label: 'The WRC 537 tab\'s shell FE', next: 'Export the WRC case here, open it in the WRC 537 tab and run the shell FE there.' },
   TRUNNION_TAB: { label: 'Kellogg and the Pipe trunnion tab\'s shell FE', next: 'Run the trunnion shell FE in the Assembly card; its loads and allowables are the Pipe trunnion tab\'s.' },
   SHOE_TAB: { label: 'The Pipe shoe tab', next: 'Send the shoe to the Pipe shoe tab from the Assembly card.' },
   NATIVE_FE: { label: 'The modeller\'s own shell FE', next: '' },
   NONE: { label: 'Not chosen yet', next: '' },
 });
+const LUG_FE = 'Or run the lug shell FE in the Assembly card, with the loads typed on the WRC 537 tab.';
 const LOCAL_FE = `Add the feature "${labels['physical-shell']}" to its load.`;
 const ASSEMBLY_FE = 'Use "Coupled native shell assembly" in Analysis tools, with a mesh from outside.';
 /** Refusals about what was typed, not about what WRC 537 covers: another method would not mend them. */
@@ -61,6 +63,7 @@ export function routeMethods(document, values) {
   const byId = new Map(features.map((f) => [f.id, f]));
   const shoes = new Set(shoePrefixes(features).map((p) => `${p}-attachment`));
   const trunnions = new Set(trunnionIds(features));
+  const lugs = new Set(lugIds(features).filter((id) => { try { return readLug(features, id); } catch { return false; } }));
   const screens = new Map();
   for (const plan of wrcScreenPlan(document, values)) screens.set(plan.attachment, [...(screens.get(plan.attachment) ?? []), plan]);
   const rows = [];
@@ -79,7 +82,7 @@ export function routeMethods(document, values) {
       if (!straight || placement?.params.inclination !== 0) {
         const fe = nativeFe(placement, source, host);
         row(null, fe.engine, 'The modeller gives WRC 537 only attachments square to a straight pipe or cylinder', { next: fe.next });
-      } else row(null, 'NONE', 'WRC 537 covers an attachment for its loads, and this one has no WRC 537 screen', { next: `Add a weld, a local load and a WRC 537 screen.${trunnions.has(trim.id) ? ' Or run the trunnion shell FE in the Assembly card, with the loads typed on the Pipe trunnion tab.' : ''}` });
+      } else row(null, 'NONE', 'WRC 537 covers an attachment for its loads, and this one has no WRC 537 screen', { next: `Add a weld, a local load and a WRC 537 screen.${trunnions.has(trim.id) ? ' Or run the trunnion shell FE in the Assembly card, with the loads typed on the Pipe trunnion tab.' : lugs.has(trim.id) ? ` ${LUG_FE}` : ''}` });
       continue;
     }
     for (const plan of plans) {
@@ -91,7 +94,7 @@ export function routeMethods(document, values) {
       const { method, batch } = vesselMethod(plan, document.revision);
       const vessel = { vessel: method, tone: method.tone };
       if (method.kind.startsWith('WRC_')) { row(plan.id, 'WRC537', method.reason, { ...vessel, label: method.label }); continue; }
-      if (method.kind === 'FE_ONLY') { row(plan.id, 'WRC_TAB_FE', method.reason, { ...vessel, label: `${method.label}: ${ENGINES.WRC_TAB_FE.label}` }); continue; }
+      if (method.kind === 'FE_ONLY') { row(plan.id, 'WRC_TAB_FE', method.reason, { ...vessel, label: `${method.label}: ${ENGINES.WRC_TAB_FE.label}`, ...(lugs.has(trim.id) ? { next: `${ENGINES.WRC_TAB_FE.next} ${LUG_FE}` } : {}) }); continue; }
       const reasons = batch.cases.flatMap((x) => x.result.reasons ?? []);
       const typed = reasons.filter((r) => INPUT_KINDS.has(r.kind));
       if (typed.length) { row(plan.id, 'NONE', method.reason, { ...vessel, label: method.label, next: typed.map((r) => r.fix).filter(Boolean).join(' ') || 'Correct the input, then this row is worked out again.' }); continue; }

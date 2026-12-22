@@ -307,7 +307,7 @@ export function solveTrunnionFe(input, options = {}) {
     resultRequests: { ...RESULT_REQUEST, stressSurfaces: [...RESULT_REQUEST.stressSurfaces] }, qualificationProfile: qualificationProfile(), limitations: [...BASE_LIMITATIONS],
   };
   const model = createCanonicalLocalShellModel(source);
-  const evidence = buildShellElementEvidence(model);
+  const evidence = buildShellElementEvidence(model, options.normalRotation ? { normalRotation: options.normalRotation } : {});
   const mNodes = model.nodes;
   const nodeAt = new Map(mNodes.map((node, i) => [node.nodeId, i]));
   const mGroups = groups.map((grp) => grp.map((i) => nodeAt.get(nodes[i].nodeId)));
