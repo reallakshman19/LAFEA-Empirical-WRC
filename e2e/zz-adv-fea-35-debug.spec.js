@@ -10,7 +10,7 @@ test('debug: square refine', async ({ page }) => {
     const { controller } = globalThis.__A17__;
     const before = controller.selectRetainedAnalysisMeshEvidenceV2();
     let ret; let thrown = null;
-    try { ret = controller.refineAnalysisMesh({ commandId: 'D', targetType: 'ELEMENT', targetIds: [before.mesh.elements[0].elementId],
+    try { ret = controller.refineAnalysisMesh({ commandId: 'D', targetType: 'ELEMENT', targetIds: [(() => { const n = new Map(before.mesh.nodes.map((x) => [x.nodeId, x])); const d = (e) => { const p = e.nodeIds.map((i) => n.get(i)); return Math.hypot(p.reduce((s, q) => s + q.x, 0) / p.length - 50, p.reduce((s, q) => s + q.y, 0) / p.length - 50); }; return before.mesh.elements.reduce((b, e) => (d(e) < d(b) ? e : b)).elementId; })()],
       targetElementLength: 12.5, lengthUnit: 'mm', reason: 'debug' }); } catch (e) { thrown = String(e?.code ?? e?.message); }
     const st = controller.getState();
     return { elements: before.mesh.elements.length, thrown, changed: ret?.changed ?? null, status: st.status,

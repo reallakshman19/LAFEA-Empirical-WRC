@@ -85,15 +85,25 @@ test('A17 failure: stale source/profile revokes current solve and mesh authority
 });
 
 // The conflict is built by refining one element. Local refinement is qualified only on a four-sided parallelogram
-// domain (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED on the triangle), so this test uses the square.
+// domain (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED on the triangle), so this test uses the square,
+// and only for a target at least 15 % in from every side, so it refines the element nearest the square's centre.
 test('A17 failure: conflicting current mesh evidence is rejected', async ({ page }) => {
   await mountStage17(page, { square: true });
   const result = await page.evaluate(() => {
     const { controller } = globalThis.__A17__;
     const original = structuredClone(controller.selectRetainedAnalysisMeshEvidenceV2());
-    const firstId = original.mesh.elements[0].elementId;
+    const nodes = new Map(original.mesh.nodes.map((node) => [node.nodeId, node]));
+    const distanceToCentre = (element) => {
+      const points = element.nodeIds.map((id) => nodes.get(id));
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      return Math.hypot(x - 50, y - 50);
+    };
+    const centreId = original.mesh.elements
+      .reduce((best, element) => (distanceToCentre(element) < distanceToCentre(best) ? element : best))
+      .elementId;
     controller.refineAnalysisMesh({
-      commandId: 'A17-CONFLICT-REFINE', targetType: 'ELEMENT', targetIds: [firstId],
+      commandId: 'A17-CONFLICT-REFINE', targetType: 'ELEMENT', targetIds: [centreId],
       targetElementLength: 12.5, lengthUnit: 'mm', reason: 'A17 conflict fixture',
     });
     const refinedHash = controller.selectRetainedAnalysisMeshEvidenceV2()?.meshHash ?? null;
