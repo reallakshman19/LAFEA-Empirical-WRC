@@ -213,11 +213,15 @@ vessel, nozzle N2, FE 73.83 to 79.45 MPa (WRC 537 58.64; ratio 1.26 to 1.35).
 
 ### Three criteria that had to change
 
+None is widened. ADV/FEA (22 Dec) replaced ADV/JNC's first proposal for two of them (shoe: 2 % of the ring's own
+moment; Mt: each surface 0.70 to 1.25), which loosened limits that CalculiX does not back: CalculiX's own ring moment is
+2.1 % off the uniform beam at the inner ring, and its surface shears run 0.51 to 1.42 of WRC.
+
 | Check | Before | Now | Why |
 |---|---|---|---|
-| Shoe WC, pipe moment against a uniform beam | 1 % | 2 %, and the moment's slope within 1 % | Now 1.46 % off. The clamp moment is 117,724 N.mm; CalculiX gives 117,972, the old rule 117,332. The pipe with a shoe on it is not a uniform beam. |
-| Nozzle Ml, FE / WRC | 0.85 to 1.05 | 1.02 to 1.22 | Now 1.13; CalculiX gives 70.5 MPa, 1.16. |
-| Nozzle Mt shear, each surface against WRC | 0.75 to 1.20 | 0.70 to 1.25, and the mean of the two surfaces within 25 % | Now 0.73 to 1.19; means 0.80 and 1.15. CalculiX means 0.80 and 1.16. |
+| Shoe WC, pipe moment against a uniform beam | 1 % of the ring's own moment | 1 % of the beam's clamped-end moment F·L/8 at every ring, and the moment's slope within 1 % of the shear | The inner ring is near where the moment crosses zero (31,352 against F·L/8 = 118,750 N·mm), so 1 % of its own value was 0.26 % of F·L/8 there. Both rings now rise by the same 216 and 217 N·mm (0.18 % of F·L/8; 1.46 % of the inner ring's value): the shoe's stretch of pipe is softer than a uniform beam. CalculiX S8R (same shoe, ring moments from its stresses) is 0.51 to 0.53 % of F·L/8 above the beam at the app's rings; the app now 0.24 to 0.42 %, before 0.01 to 0.20 %. |
+| Nozzle Ml, FE / WRC | 0.85 to 1.05 | 1.02 to 1.22, the same width | Now 1.13; CalculiX gives 70.5 MPa, 1.16 (the app read 57.99, −17.7 % against CalculiX, before; 68.49, −2.8 %, now). |
+| Nozzle Mt shear against WRC | 0.75 to 1.20 on each surface | 0.75 to 1.20 on the mean of the two surfaces (WRC's τ = Mt/(2π·r0²·T) is even through the wall); sign still on each surface | Each surface now 0.73 to 1.19. CalculiX (Mt as forces on the plug at 0.75·r0, two meshes agree to 0.3 %): surfaces 0.51 to 1.42, means 0.800 at A and 1.160 at C. The app's means: 0.797 and 1.151 now, 0.815 and 1.133 before. The surface band was set from this FE's own numbers, not from a second code. |
 
 ### Against CalculiX 2.21
 

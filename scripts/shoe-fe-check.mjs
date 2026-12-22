@@ -7,9 +7,13 @@
  *  2. The nested-dissection solve equals the shared envelope (banded) Cholesky.
  *  3. Closed form, away from the shoe: under WC (across the pipe) the torque at each ring (summed from element averages, so
  *     to 1 %) equals a uniform clamped–clamped beam's; under WL the axial force does. Under WC the bending moment obeys
- *     statics (its slope is the shear, to 1 %) and is within 2 % of the uniform beam's: the shoe changes the pipe's
- *     bending a little, so the beam is not exact here (1.5 % off; CalculiX S8R, two meshes, has the same clamp moment as
- *     this FE to 0.2 %; docs/SHELL-NORMAL-ROTATION.md section 5). Under W the section moments obey
+ *     statics (its slope is the shear, to 1 %) and is the uniform beam's to 1 % of the beam's clamped-end moment F·L/8.
+ *     Until 2026-12-22 it was held to 1 % of its own value at each ring; the inner ring is near where the moment crosses
+ *     zero, so that was 0.26 % of F·L/8 there. With the repaired rotation rule the shoe's stretch of pipe is softer than a
+ *     uniform beam and the clamped ends take a little more: both rings rise by the same 216 and 217 N·mm (0.18 % of
+ *     F·L/8; 1.46 % of the inner ring's own value). CalculiX S8R on the same shoe puts the end moment 0.57 % of F·L/8
+ *     above the uniform beam and the ring moments 0.51 to 0.53 % above it (2.1 % of the inner ring's own value at
+ *     level 1); this FE now reads 0.24 to 0.42 %, 0.01 to 0.20 % before (docs/SHELL-NORMAL-ROTATION.md section 5). Under W the section moments obey
  *     statics (their slope is the shear, half the load). (Under W and WL a uniform beam does not hold: the web
  *     stiffens the pipe in vertical bending, which is why the beam stress taken away comes from the shell's own
  *     section forces.)
@@ -77,7 +81,9 @@ for (const c of Object.values(r0.cases)) assert.ok(Math.max(...c.equilibrium.for
 // 3. Closed form away from the shoe.
 for (const side of ['left', 'right']) {
   for (const ring of r0.cases.WC.sections[side]) {
-    assert.ok(rel(ring.Mz, ring.uniformBeam.Mz) < 2e-2, `WC ${side} x ${ring.x.toFixed(0)}: bending moment ${ring.Mz.toFixed(0)} is the beam's ${ring.uniformBeam.Mz.toFixed(0)}`);
+    const endMoment = (1000 * r0.geometry.L) / 8; // the uniform beam's clamped-end moment under 1 kN at mid-length
+    assert.ok(Math.abs(r0.geometry.load[0] - r0.geometry.L / 2) < 1e-9, 'the shoe is at mid-length');
+    assert.ok(Math.abs(ring.Mz - ring.uniformBeam.Mz) < 1e-2 * endMoment, `WC ${side} x ${ring.x.toFixed(0)}: bending moment ${ring.Mz.toFixed(0)} is the beam's ${ring.uniformBeam.Mz.toFixed(0)} to 1 % of F·L/8 (${endMoment.toFixed(0)})`);
     assert.ok(rel(ring.T, ring.uniformBeam.T) < 1e-2, `WC ${side}: torque ${ring.T.toFixed(0)} is the beam's ${ring.uniformBeam.T.toFixed(0)}`);
   }
   for (const ring of r0.cases.WL.sections[side]) assert.ok(rel(ring.N, ring.uniformBeam.N) < 1e-3, `WL ${side}: axial force ${ring.N.toFixed(1)} is the beam's ${ring.uniformBeam.N}`);
