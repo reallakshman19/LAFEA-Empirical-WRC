@@ -1,7 +1,11 @@
 name: Deploy to GitHub Pages
 
+# Deploys only after CI has passed on main (ADV/FEA-35, 2026-12-22). Before, every push to main deployed at once,
+# so a commit that failed CI still went live. Run by hand (workflow_dispatch) to deploy main as it is.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -15,10 +19,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    # From CI: only a successful push run on main, and only if main has not moved on since (an older run that
+    # finishes late must not overwrite a newer deploy; the newer commit's own CI run deploys it). By hand: always.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.newest.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - id: newest
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ "$(git rev-parse HEAD)" = "${{ github.event.workflow_run.head_sha }}" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has moved on from ${{ github.event.workflow_run.head_sha }}; its newer CI run will deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The exact commit CI passed on (main when run by hand).
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
