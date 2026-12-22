@@ -168,7 +168,7 @@ function assertSourceOnlyCInput(runInput) {
     'productionUseAuthorized',
     'routeAuthorityHash',
   ]) {
-    assert.equal(serialized.includes(`\"${forbidden}\"`), false,
+    assert.equal(serialized.includes(`"${forbidden}"`), false,
       `sample C input injected derived/result authority: ${forbidden}`);
   }
 }

@@ -277,7 +277,7 @@ export function createLafeaWorkbenchOrchestratorStore(options) {
   const evidenceActions = createLafeaWorkbenchEvidenceActions({
     retained, release, verification, t6Geometry, preparation, geometry, continuumPreflight,
     meshGeneration, mesh, source, rawStage, readStageState, deriveStage, deriveState, publish,
-    invokeRetained, storeError, clearOrchestratorDiagnostic, clearDomainFirstExecution,
+    invokeRetained, storeError, clearOrchestratorDiagnostic, failOrchestrator, clearDomainFirstExecution,
     getRetainedState: () => retainedState,
   });
   const domainFirstRun = createLafeaWorkbenchDomainFirstRunActions({
