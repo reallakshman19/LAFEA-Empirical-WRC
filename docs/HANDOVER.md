@@ -1771,10 +1771,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   through the wall) and the external pressure lobe (73 lines); the other tabs already had three.
 - The buckling pressure is compared at the lobes of the number shown: the example's first mesh finds 3 lobes, the
   others 2, and a trend through two different modes means nothing.
-- Found, not changed (solver file, for the owner): in `extpressure-fe.js` the mode shape is read in the order the mesh
-  was built, but the model sorts its nodes by name, so the drawn buckled shape is jagged and the lobes and half-waves
-  read from it are of a scrambled shape (the pressure is not affected); and `n.edge` is never set, so the end thrust is
-  doubled on the lobe's seam line (0.04 % on the example's pressure).
+- Two faults found in `extpressure-fe.js` on the way (the drawn buckled shape, the end thrust on the seam line) are
+  corrected: see 3.3zz18.
 - What it found on the tabs' own examples: the shoe's corner stress and the skirt's peaks are singular; the bare pipe's
   peak, trunnion point Au and the shoe's SC still move by growing steps on the finest mesh, all within 8 %; the
   external pressure is about 4 % above its extrapolated value, the unsafe side.
