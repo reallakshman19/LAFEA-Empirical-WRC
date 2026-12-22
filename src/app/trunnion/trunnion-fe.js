@@ -39,7 +39,8 @@
  * Options for the branch connection (src/app/branch/branch-fe.js), each off by default so the trunnion tab is unchanged:
  * `open` (a hollow tube over a hole: nothing inside the weld line), `runEnds: 'one'` (only the end at x = 0 clamped,
  * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm). Every
- * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side.
+ * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side,
+ * and for an open branch without a pad `junction.beside`: the largest one wall-overlap away from it (besideReader).
  */
 import { BASE_LIMITATIONS, CANONICAL_UNITS, DOFS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../../core/local-shell/index.js';
 import { buildShellElementEvidence } from '../../core/local-shell/element.js';
@@ -286,7 +287,7 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   if (g.runEnds === 'one') groups.push(nodes.flatMap((node, i) => (node.nodeId.startsWith('G:') && Math.abs(node.position[0] - L) < 1e-9 ? [i] : [])));
   return {
     input, level, nodes, elements, groups, fixed, index,
-    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
+    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
 }
 
@@ -338,6 +339,7 @@ export function solveTrunnionFe(input, options = {}) {
   const elementNodes = new Map(model.elements.map((e) => [e.elementId, e.nodeIds]));
   const pipeEvidence = evidence.filter((e) => e.elementId.startsWith('RQ:') || e.elementId.startsWith('Q:'));
   const fixedSet = new Set(fixed);
+  const beside = besideReader(g, evidence, elementNodes, positions);
   const cases = {};
   for (const [name, { F, M: M0 }] of Object.entries(unitCases)) {
     const f = Array(transform.size).fill(0);
@@ -376,7 +378,7 @@ export function solveTrunnionFe(input, options = {}) {
       stress.set(e.elementId, value);
     }
     const beam = beamFromSections(g, stress);
-    const junction = junctionPeaks(evidence, dofIndex, u, name);
+    const junction = { ...junctionPeaks(evidence, dofIndex, u, name), beside: beside ? beside(dofIndex, u, name) : null };
     cases[name] = {
       equilibrium: { force: add(applied.force, totals.force), moment: add(applied.moment, totals.moment), appliedForce: applied.force, appliedMoment: applied.moment },
       energy, work,
@@ -397,8 +399,8 @@ export function solveTrunnionFe(input, options = {}) {
 
 /**
  * The largest stress intensity (Tresca, at either surface, element average) in the elements that touch the weld line:
- * the pipe's first ring and the tube's first level. Total stress, nothing taken away: what EPRI TR-110996 reads at the
- * juncture for its stress indices C.
+ * the pipe's first ring and the tube's first level. Total stress, nothing taken away. EPRI TR-110996 does not read its C
+ * here but a little away from the intersection: besideReader.
  */
 function junctionPeaks(evidence, dofIndex, u, loadCaseId) {
   const out = {};
@@ -417,6 +419,69 @@ function junctionPeaks(evidence, dofIndex, u, loadCaseId) {
     out[part] = best;
   }
   return out;
+}
+
+/**
+ * An open branch without a pad: the largest stress intensity where EPRI TR-110996 reads it (section 2.6 and Figure 2-5,
+ * pages 2-9 and 2-10): along the run half the branch's wall from the intersection of the mid-surfaces, up the branch
+ * half the run's wall. The stress at the intersection itself is left out there as unreliable. Those two points are the
+ * edges of the metal the two walls share. Each quad's two triangles are averaged in the shell's own directions (along
+ * and around), and the components run straight between the quads' middles on either side of the point, column by column.
+ * With a pad the report gives no point, so there is no reading (null).
+ */
+function besideReader(g, evidence, elementNodes, positions) {
+  if (!g.open || g.pad) return null;
+  const at = { pipe: g.tw / 2, tube: g.T / 2 };
+  const byId = new Map(evidence.map((e) => [e.elementId, e]));
+  const middles = (list) => list.slice(1).map((v, k) => (v + list[k]) / 2);
+  const bracket = (mids, target) => {
+    const k = Math.max(0, mids.findIndex((v) => v >= target) - 1);
+    const share = (target - mids[k]) / (mids[k + 1] - mids[k]);
+    if (!(share >= 0 && share <= 1)) throw new Error(`No mesh rows on both sides of ${target} mm from the weld line.`);
+    return { k, share };
+  };
+  const pipe = bracket(middles(g.offsets), at.pipe);
+  const columns = Array.from({ length: g.m }, (_, q) => {
+    const length = g.zTop - (g.foot[q] + g.foot[(q + 1) % g.m]) / 2;
+    const tube = bracket(middles(g.tubeLevels.map((v) => v * length)), at.tube);
+    return {
+      pipe: { share: pipe.share, quads: [`RQ:${pipe.k}:${q}`, `RQ:${pipe.k + 1}:${q}`] },
+      tube: { share: tube.share, quads: [`TQ:${q}:${tube.k}`, `TQ:${q}:${tube.k + 1}`] },
+    };
+  });
+  return (dofIndex, u, loadCaseId) => {
+    const quadStress = (id, part, surface) => {
+      const sum = { sigmaX: 0, sigmaY: 0, tauXY: 0 };
+      for (const half of ['a', 'b']) {
+        const e = byId.get(`${id}:${half}`);
+        const s = averageSurface(recoverElement(e, { dofIndex }, u, { loadCaseId }), surface);
+        const c = centroid(elementNodes.get(e.elementId), positions);
+        const angle = part === 'pipe' ? Math.atan2(c[1], c[2]) : Math.atan2(c[0] - g.xc, c[1]);
+        const [along, around] = part === 'pipe' ? [[1, 0, 0], [0, Math.cos(angle), -Math.sin(angle)]] : [[0, 0, 1], [Math.cos(angle), -Math.sin(angle), 0]];
+        const [la, lb] = inPlane(along, e.localFrame);
+        const [ca, cb] = inPlane(around, e.localFrame);
+        sum.sigmaX += project(s, la, lb) / 2;
+        sum.sigmaY += project(s, ca, cb) / 2;
+        sum.tauXY += (la * ca * s.sigmaX + lb * cb * s.sigmaY + (la * cb + lb * ca) * s.tauXY) / 2;
+      }
+      return sum;
+    };
+    const out = {};
+    for (const part of ['pipe', 'tube']) {
+      let best = { stressIntensity: 0, column: null, surface: null };
+      for (const [q, column] of columns.entries()) {
+        const { share, quads } = column[part];
+        for (const surface of ['TOP', 'BOTTOM']) {
+          const [a, b] = quads.map((id) => quadStress(id, part, surface));
+          const v = (key) => a[key] + share * (b[key] - a[key]);
+          const si = tresca(v('sigmaX'), v('sigmaY'), v('tauXY'));
+          if (si > best.stressIntensity) best = { stressIntensity: si, column: q, surface: surface === 'TOP' ? 'outside' : 'inside' };
+        }
+      }
+      out[part] = { ...best, distance: at[part] };
+    }
+    return out;
+  };
 }
 
 function centroid(ids, positions) {
