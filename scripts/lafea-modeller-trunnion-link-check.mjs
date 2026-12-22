@@ -78,7 +78,7 @@ e = edit(e, 'trunnion-path', { length: model.find((f) => f.id === 'trunnion-path
 e = edit(e, 'trunnion-pad-section', { outerRadius: 145, thickness: 45 });
 e = edit(e, 'trunnion-reinforcement', { bandThickness: 12 });
 const edited = back(base, e);
-assert.deepEqual(edited, { ...base, pipe: { ...base.pipe, outsideDiameter: 340, wall: 10 }, trunnion: { outsideDiameter: 200, wall: 7, arm: 325 }, pad: { ...base.pad, on: true, width: 45, thickness: 12 } }, 'the edit, and only the edit');
+assert.deepEqual(edited, { ...base, pipe: { ...base.pipe, outsideDiameter: 340, wall: 10 }, trunnion: { ...base.trunnion, outsideDiameter: 200, wall: 7, arm: 325 }, pad: { ...base.pad, on: true, width: 45, thickness: 12 } }, 'the edit, and only the edit');
 assert.deepEqual(trunnionChanges(base, edited).map((r) => `${r.what}: ${r.was} → ${r.now}`), [
   'Pipe outside diameter, mm: 323.9 → 340', 'Pipe wall, mm: 9.53 → 10', 'Trunnion outside diameter, mm: 219.1 → 200', 'Trunnion wall, mm: 8.18 → 7',
   'Length to the load, mm: 300 → 325', 'Pad width, mm: 40 → 45', 'Pad thickness, mm: 9.53 → 12']);
