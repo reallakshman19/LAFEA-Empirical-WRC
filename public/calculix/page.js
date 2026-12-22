@@ -1,0 +1,154 @@
+/**
+ * The results page: draws results.json (written by tools/calculix/run.mjs) and convergence.json. It judges nothing and
+ * holds no result of its own. The same page, in its light look, is what is printed and what "Download record" saves.
+ */
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const num = (v, digits = 4) => (v === null || v === undefined ? '—' : v.toLocaleString('en-US', { minimumSignificantDigits: digits, maximumSignificantDigits: digits }).replace('-', '−'));
+const percent = (d) => (d === null ? '—' : Math.abs(d) < 0.0005 ? '0.0 %' : `${d < 0 ? '−' : '+'}${Math.abs(d * 100).toFixed(Math.abs(d) < 0.0995 ? 1 : 0)} %`);
+
+/** How each compared number is made: equation and source, for the record. */
+const STEPS = [
+  ['Difference', 'app ÷ CalculiX − 1', 'Definition; a count (lobes) must be equal'],
+  ['Pass mark', '|difference| ≤ 3 %', 'The acceptance set for this comparison (roadmap step 1.4): 2 to 3 %'],
+  ['Surface stress from CalculiX', 'σ = (σ₁ + σ₂)/2 ± √3·(σ₁ − σ₂)/2, with σ₁, σ₂ at the two points through the wall', 'CalculiX solves an S8R shell as a 20-node solid with 2 × 2 × 2 points (CalculiX CrunchiX manual, S8R); a straight line through ±1/√3 of the half wall'],
+  ['Hot-spot stress', 'σ = 1.67·σ(0.4·t) − 0.67·σ(1.0·t) from the weld toe', 'IIW structural hot-spot stress, linear extrapolation, as the app reads it'],
+  ['Flexibility k', 'the cap\'s turn less the beam parts, as a length of pipe in its own diameters: EPRI\'s definition', 'EPRI TR-110162 (trunnion), EPRI TR-110996 (branch); the app\'s own function, given CalculiX\'s turns'],
+  ['Buckling pressure', 'p = factor × reference pressure × (1 + t/(2·Rm))', 'CalculiX *BUCKLE; the last term brings its pressure, on the outer face, to the app\'s mid-wall'],
+];
+
+export function differenceBar(d, scale, mark) {
+  const W = 190; const x = (v) => ((v - scale.min) / (scale.max - scale.min)) * W;
+  if (d === null) return '';
+  const end = x(Math.max(scale.min, Math.min(scale.max, d)));
+  const colour = mark === 'PASS' ? 'var(--ok)' : 'var(--bad)';
+  return `<svg viewBox="0 0 ${W} 14" role="img" aria-label="${esc(percent(d))}" data-tip="${esc(`${percent(d)}, limit ±3 %`)}">
+    <rect class="band" x="${x(-scale.limit)}" y="0" width="${x(scale.limit) - x(-scale.limit)}" height="14"/>
+    <rect x="${Math.min(x(0), end)}" y="4" width="${Math.max(1, Math.abs(end - x(0)))}" height="6" rx="1" fill="${colour}"/>
+    <line class="axis" x1="${x(0)}" x2="${x(0)}" y1="0" y2="14"/><rect x="0" y="0" width="${W}" height="14" fill="transparent"/></svg>`;
+}
+
+/** Value against number of elements (log scale) for both codes. */
+export function convergencePlot(study, row) {
+  const W = 480; const H = 230; const M = { l: 62, r: 88, t: 12, b: 38 };
+  const all = [...study.app, ...study.calculix];
+  const lo = Math.min(...all.map((p) => p.value), row.known ?? Infinity); const hi = Math.max(...all.map((p) => p.value), row.known ?? -Infinity);
+  const pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.02;
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * 10 ** Math.floor(Math.log10((hi - lo + 2 * pad) / 4))).find((s) => (hi - lo + 2 * pad) / s <= 5);
+  const y0 = Math.floor((lo - pad) / step) * step; const y1 = Math.ceil((hi + pad) / step) * step;
+  const e0 = Math.min(...all.map((p) => p.elements)) / 1.3; const e1 = Math.max(...all.map((p) => p.elements)) * 1.3;
+  const x = (e) => M.l + (Math.log(e / e0) / Math.log(e1 / e0)) * (W - M.l - M.r); const y = (v) => H - M.b - ((v - y0) / (y1 - y0)) * (H - M.t - M.b);
+  const ticks = Array.from({ length: Math.round((y1 - y0) / step) + 1 }, (_, i) => y0 + i * step);
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / 10 ** Math.floor(Math.log10(step)) === 2.5 ? 1 : 0));
+  const elementTicks = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].filter((e) => e > e0 && e < e1);
+  const shown = elementTicks.length > 5 ? elementTicks.filter((e) => /^[15]0+$/.test(String(e))) : elementTicks;
+  const series = [['app', 'App', 'var(--app)'], ['calculix', 'CalculiX', 'var(--ccx)']].map(([key, name, colour]) => {
+    const points = study[key]; const last = points.at(-1);
+    return `<polyline points="${points.map((p) => `${x(p.elements)},${y(p.value)}`).join(' ')}" fill="none" stroke="${colour}" stroke-width="2"/>${points.map((p) => `<circle cx="${x(p.elements)}" cy="${y(p.value)}" r="${p.used ? 6 : 4}" fill="${colour}" stroke="var(--panel)" stroke-width="2" tabindex="0" data-tip="${esc(`${name}: ${num(p.value, 5)} ${row.unit} with ${p.elements.toLocaleString('en-US')} elements${p.used ? ' (the mesh compared)' : ''}`)}"/>`).join('')}<text class="strong end" x="${x(last.elements) + 11}" y="${y(last.value) + 4}">${name}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Mesh convergence: ${row.quantity}`)}">
+    ${ticks.map((v) => `<line class="hair" x1="${M.l}" x2="${W - M.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${M.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(decimals)}</text>`).join('')}
+    ${shown.map((e) => `<text x="${x(e)}" y="${H - M.b + 16}" text-anchor="middle">${e.toLocaleString('en-US')}</text>`).join('')}
+    <text x="${(M.l + W - M.r) / 2}" y="${H - 5}" text-anchor="middle">Elements</text>
+    ${row.known === undefined ? '' : `<line class="axis" stroke-dasharray="5 4" x1="${M.l}" x2="${W - M.r}" y1="${y(row.known)}" y2="${y(row.known)}"/>`}
+    ${series}</svg>`;
+}
+
+/** Dimension line with end ticks and its value. */
+function dimension(x1, y1, x2, y2, text) {
+  const flat = y1 === y2; const [cx, cy] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  const tick = (x, y) => `<line class="dim" x1="${x - 4}" y1="${y + 4}" x2="${x + 4}" y2="${y - 4}"/>`;
+  return `<line class="dim" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>${tick(x1, y1)}${tick(x2, y2)}<text class="strong" x="${flat ? cx : cx + 7}" y="${flat ? cy - 6 : cy + 4}" text-anchor="${flat ? 'middle' : 'start'}">${esc(text)}</text>`;
+}
+
+/** The model from the side, dimensions in mm; proportions as the model's, except where the caption says so. */
+export function sketchSvg(s) {
+  const W = 480; const H = 230;
+  if (s.kind === 'flange') {
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Half section of a weld neck flange"><path class="fill" d="M120 190 H330 V145 H215 L170 75 V30 H120 Z"/><line class="dim" stroke-dasharray="10 4 2 4" x1="60" x2="60" y1="20" y2="205"/><text x="66" y="215">axis</text>
+      <text class="strong" x="182" y="50">pipe stub</text><text class="strong" x="212" y="105">hub</text><text class="strong" x="250" y="172">ring</text><text x="345" y="172">not to scale</text></svg>`;
+  }
+  if (s.kind === 'wall') {
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Half section of the hollow cylinder"><line class="dim" stroke-dasharray="10 4 2 4" x1="60" x2="60" y1="20" y2="200"/><text x="66" y="30">axis</text><rect class="fill" x="200" y="60" width="140" height="80"/>
+      <text class="strong" x="192" y="104" text-anchor="end">100 °C</text><text class="strong" x="385" y="104">0 °C</text>${dimension(60, 170, 200, 170, `${s.a}`)}${dimension(60, 200, 340, 200, `${s.b}`)}${dimension(356, 60, 356, 140, '')}<text class="strong" x="364" y="76">${s.L}</text></svg>`;
+  }
+  const up = s.attachment ? s.attachment.height : 0;
+  const k = Math.min(330 / s.L, 150 / (s.D + up)); const [w, h] = [s.L * k, s.D * k];
+  const [x0, top] = [40 + (330 - w) / 2, 14 + up * k];
+  const parts = [`<rect class="fill" x="${x0}" y="${top}" width="${w}" height="${h}"/>`, `<line class="dim" stroke-dasharray="10 4 2 4" x1="${x0 - 14}" x2="${x0 + w + 14}" y1="${top + h / 2}" y2="${top + h / 2}"/>`];
+  const wall = (x, dir) => Array.from({ length: Math.max(2, Math.floor(h / 10)) }, (_, i) => `<line class="dim" x1="${x}" y1="${top + i * 10}" x2="${x + dir * 8}" y2="${top + i * 10 + 8}"/>`).join('');
+  if (s.attachment) {
+    const a = s.attachment.width * k; const cx = x0 + w / 2;
+    parts.push(wall(x0, -1), s.free ? '' : wall(x0 + w, 1), `<rect class="fill" x="${cx - a / 2}" y="${top - up * k}" width="${a}" height="${up * k}"/>`, `<text class="strong" x="${cx + a / 2 + 8}" y="${top - up * k + 12}">${esc(s.attachment.label)}</text>`);
+    if (s.attachment.tall) parts.push(dimension(cx - a / 2 - 12, top - up * k, cx - a / 2 - 12, top, ''), `<text class="strong" x="${cx - a / 2 - 20}" y="${top - (up * k) / 2 + 4}" text-anchor="end">${esc(s.attachment.tall)}</text>`);
+    if (s.pad) parts.push(`<line class="ink" stroke-width="4" x1="${cx - (s.pad * k) / 2}" x2="${cx + (s.pad * k) / 2}" y1="${top}" y2="${top}"/><text class="strong" x="${cx + (s.pad * k) / 2 + 6}" y="${top - 5}">pad ${s.pad}</text>`);
+  }
+  parts.push(dimension(x0, top + h + 22, x0 + w, top + h + 22, `${s.L}`), dimension(x0 + w + 26, top, x0 + w + 26, top + h, `⌀ ${s.D}`), `<text x="${x0}" y="${top + h + 40}">wall ${s.t}${s.load ? `, loads: ${esc(s.load)}` : ''}${s.note ? `; ${esc(s.note)}` : ''}</text>`);
+  return `<svg viewBox="0 0 ${W} ${Math.max(150, top + h + 50)}" role="img" aria-label="The model from the side">${parts.join('')}</svg>`;
+}
+
+function caseHtml(c, study, scale, limit) {
+  const passed = c.rows.filter((r) => r.mark === 'PASS').length;
+  const known = c.rows.some((r) => r.known !== undefined);
+  const sources = [...new Set(c.rows.map((r) => r.knownSource).filter(Boolean))];
+  const plotted = study && c.rows.find((r) => r.id === study.quantity);
+  const row = (r) => `<tr><td>${esc(r.quantity)}</td>${known ? `<td class="n">${num(r.known)}</td>` : ''}<td class="n">${r.whole ? r.app : num(r.app)}</td><td class="n">${r.whole ? r.calculix : num(r.calculix)}</td><td>${esc(r.unit)}</td><td class="n">${percent(r.difference)}</td><td class="bar">${differenceBar(r.difference, { ...scale, limit }, r.mark)}</td><td class="mark ${r.mark.split(' ')[0]}">${r.mark}</td></tr>`;
+  return `<section class="card" id="${esc(c.id)}">
+    <div class="casehead"><h2>${esc(c.title)}</h2><span class="mark ${passed === c.rows.length ? 'PASS' : 'MISS'}">${passed} of ${c.rows.length} within 3 %</span></div>
+    <p>${esc(c.about.compares)}</p>${c.errors.map((e) => `<p class="mark MISS">${esc(e)}</p>`).join('')}
+    <div class="scroll"><table><tr><th>Quantity</th>${known ? '<th class="n">Published or exact</th>' : ''}<th class="n">App</th><th class="n">CalculiX</th><th>Unit</th><th class="n">Difference</th><th>Band: ±3 %</th><th>Mark</th></tr>${c.rows.map(row).join('')}</table></div>
+    ${sources.map((s) => `<p class="muted">Published or exact: ${esc(s)}.</p>`).join('')}
+    <div class="pair"><div><h3>Model${c.about.sketch.name ? ` (${esc(c.about.sketch.name)})` : ''}, mm</h3>${sketchSvg(c.about.sketch)}</div>
+    <div>${plotted ? `<h3>Mesh convergence: ${esc(plotted.quantity)}${plotted.unit ? `, ${esc(plotted.unit)}` : ''}</h3><div class="legend"><span><i style="background:var(--app)"></i>App</span><span><i style="background:var(--ccx)"></i>CalculiX</span>${plotted.known === undefined ? '' : '<span>Dashed: published or exact</span>'}<span>Large dot: the mesh compared</span></div>${convergencePlot(study, plotted)}` : `<h3>Mesh convergence</h3><p class="muted">${c.id === 'flange' ? 'Both codes solve the same mesh, so none is plotted.' : 'None: both codes give the closed-form answer already.'}</p>`}</div></div>
+    <div class="scroll"><table><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>${c.about.inputs.map((i) => `<tr><td>${esc(i.label)}</td><td>${esc(i.value)}</td><td>${esc(i.unit)}</td><td class="muted">${esc(i.source)}</td></tr>`).join('')}</table></div>
+  </section>`;
+}
+
+export function pageHtml(results, convergence) {
+  const rows = results.cases.flatMap((c) => c.rows);
+  const count = (mark) => rows.filter((r) => r.mark === mark).length;
+  const found = rows.map((r) => r.difference).filter((d) => d !== null);
+  const scale = { min: Math.floor(Math.min(-0.05, ...found) * 20) / 20, max: Math.ceil(Math.max(0.05, ...found) * 20) / 20 };
+  const stiffer = rows.filter((r) => r.mark === 'MISS').every((r) => (r.id === 'pressure' ? r.difference > 0 : r.difference < 0));
+  const core = results.cases.find((c) => c.id === 'cylinder')?.rows.at(-1);
+  const line = (c) => { const ok = c.rows.filter((r) => r.mark === 'PASS').length; const worst = c.rows.reduce((a, b) => (Math.abs(b.difference ?? Infinity) > Math.abs(a.difference ?? Infinity) ? b : a)); return `<tr><td><a href="#${esc(c.id)}">${esc(c.title)}</a></td><td class="n">${ok} of ${c.rows.length}</td><td class="n">${percent(worst.difference)}</td><td class="mark ${ok === c.rows.length ? 'PASS' : 'MISS'}">${ok === c.rows.length ? 'PASS' : 'MISS'}</td></tr>`; };
+  return `<header class="head"><div><h1>App FE against CalculiX</h1><div class="muted">CalculiX ${esc(results.calculix)}, run ${esc(results.date)}. A second finite element code on the same cases, each on its own mesh (the flange: the same mesh).</div></div>
+    <div class="actions"><button type="button" data-do="print">Print</button><button type="button" data-do="download">Download record</button></div></header>
+    <section class="card"><div class="casehead"><h2>${count('PASS')} of ${rows.length} quantities within 3 %</h2><span class="mark ${count('PASS') === rows.length ? 'PASS' : 'MISS'}">${count('PASS') === rows.length ? 'PASS' : `${rows.length - count('PASS')} outside`}</span></div>
+    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''}</p>` : ''}
+    <div class="scroll"><table><tr><th>Case</th><th class="n">Within 3 %</th><th class="n">Largest difference</th><th>Mark</th></tr>${results.cases.map(line).join('')}</table></div>
+    <p class="muted">CalculiX's own shell elements were first run on the repository's NC01 benchmarks: ${results.elementChecks.filter((e) => e.ok).length} of ${results.elementChecks.length} pass.</p></section>
+    ${results.cases.map((c) => caseHtml(c, convergence[c.id], scale, results.limit)).join('')}
+    <section class="card"><h2>How the numbers are made</h2><div class="scroll"><table><tr><th>Step</th><th>Equation</th><th>Source</th></tr>${STEPS.map((s) => `<tr>${s.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <p class="muted">Not compared: peak stresses on a weld line, which rise with every finer mesh in both codes. The decks and the scripts are in tools/calculix.</p></section>`;
+}
+
+async function start() {
+  const page = document.getElementById('page'); const tip = document.getElementById('tip');
+  const read = async (file) => { const r = await fetch(file); if (!r.ok) throw new Error(`${file} did not load (${r.status}).`); return r; };
+  let results;
+  try {
+    results = await (await read('./results.json')).json();
+    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json());
+  } catch (error) { page.textContent = `The results could not be shown: ${error.message}`; return; }
+  const show = (e) => {
+    const target = e.target.closest?.('[data-tip]');
+    if (!target) { tip.hidden = true; return; }
+    tip.textContent = target.dataset.tip; tip.hidden = false;
+    const box = target.getBoundingClientRect(); const x = e.clientX || box.left; const y = e.clientY || box.top;
+    tip.style.left = `${Math.min(x + 12, document.documentElement.clientWidth - tip.offsetWidth - 4) + window.scrollX}px`; tip.style.top = `${y + 14 + window.scrollY}px`;
+  };
+  for (const type of ['pointermove', 'focusin']) document.addEventListener(type, show);
+  window.addEventListener('beforeprint', () => document.body.classList.add('record'));
+  window.addEventListener('afterprint', () => document.body.classList.remove('record'));
+  page.addEventListener('click', async (e) => {
+    const action = e.target.dataset?.do;
+    if (action === 'print') window.print();
+    if (action !== 'download') return;
+    const css = await (await read('./page.css')).text();
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>App FE against CalculiX, ${esc(results.date)}</title><style>${css}</style></head><body class="record"><main>${page.innerHTML}</main></body></html>`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); link.download = `app-against-calculix-${results.date}.html`; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+}
+if (typeof document !== 'undefined') await start();
