@@ -7,6 +7,7 @@ import { TRUNNION_SUITE_CASES } from './trunnion-suite-cases.js';
 import { circleLineLoads, junctionMoments, trunnionSection } from './trunnion-kellogg.js';
 import { weldRing, weldRingStresses, weldScreeningLoad } from './trunnion-weld.js';
 import { kelloggStresses } from '../shoe/shoe-kellogg.js';
+import { judge } from '../project/suite-judge.js';
 
 /** The app's values for a weld-ring case, keyed as its checks. */
 function weldRingActual(inputs) {
@@ -46,12 +47,7 @@ function kelloggAlongActual(inputs) {
 
 const ACTUAL = Object.freeze({ WELD_RING: weldRingActual, MEMBER: memberActual, LINE_LOADS: lineLoadsActual, KELLOGG_ALONG: kelloggAlongActual });
 
-/** One check's verdict: the difference against the tolerance (relative when the check says so). */
-export function judge(check, actual) {
-  const diff = actual - check.expected;
-  const measure = check.relative ? Math.abs(diff) / Math.abs(check.expected) : Math.abs(diff);
-  return { ...check, actual, diff, pass: Number.isFinite(actual) && measure <= check.tolerance };
-}
+export { judge };
 
 /** Every case with every check judged. `cases` may be swapped (the falsifiers do). */
 export function runTrunnionSuite(cases = TRUNNION_SUITE_CASES) {

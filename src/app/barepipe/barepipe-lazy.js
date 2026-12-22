@@ -1,8 +1,14 @@
 /**
  * The Bare pipe tab, loaded the first time it is shown, so its screen (barepipe-panel.js and what it alone needs)
- * is not part of the first load. Returns { load, whenReady, getCase, destroy }.
+ * is not part of the first load. Returns { load, whenReady, isLoaded, getCase, setCase, getResult, destroy }.
+ * Until it has loaded, the case is the one saved in this browser: getCase() reads it and setCase() (opening a project)
+ * saves it, so the screen starts from it (normalised there). Once loaded, both go to the screen.
  */
 export const BARE_PIPE_CASE_KEY = 'lafea-emp-app/bare-pipe/case';
+const stored = {
+  get() { try { const v = globalThis.localStorage?.getItem(BARE_PIPE_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(value) { try { globalThis.localStorage?.setItem(BARE_PIPE_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
+};
 
 export function mountBarePipeLazy(host, importPanel = () => import('./barepipe-panel.js')) {
   const doc = host.ownerDocument;
@@ -40,7 +46,12 @@ export function mountBarePipeLazy(host, importPanel = () => import('./barepipe-p
   return {
     load,
     whenReady: () => load(),
-    getCase: () => panel?.getCase() ?? null,
+    isLoaded: () => panel !== null,
+    getCase: () => (panel ? panel.getCase() : stored.get()),
+    setCase(c) {
+      if (panel) panel.setCase(c);
+      else stored.set(c);
+    },
     getResult: () => panel?.getResult() ?? null,
     destroy() { destroyed = true; panel?.destroy(); host.replaceChildren(); },
   };
