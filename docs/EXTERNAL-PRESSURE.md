@@ -52,12 +52,19 @@ Pass when within 3 % of 4D/Rm³. This shows the load stiffness K_L is what bring
 | B1 | 0.4479 | Bresse 0.4396 | +1.9 % | 2 / 2 | pass (3 %) |
 | B2 | 2.181 | Donnell 2.119 | +2.9 % | 8 / 8 | pass (5 %) |
 | B3 | 5.761 | Donnell 5.713 | +0.8 % | 5 / 5 | pass (5 %) |
-| B4 | 2.022 | Donnell 1.968 | +2.7 % | 8 / 8 | pass (5 %) |
+| B4 | 2.024 (2.022 before the correction below) | Donnell 1.968 | +2.9 % | 8 / 8 | pass (5 %) |
 | B5 | coarse 5.787, fine 5.761 | | 0.45 % apart | 5 / 5 | pass (3 %) |
 | B6 | 0.5967 (K_G alone) | 4D/Rm³ 0.5861 | +1.8 % | 2 | pass (3 %) |
 
 Every run: t = 10 mm, Rm = Rm/t × 10. The static step's hoop stress at mid-length is within 0.5 % of p·Rm/t; energy
 equals work to 1e-13; the mode's Rayleigh quotient equals λ to 1e-11. Every case buckles in one half-wave along.
+
+**Corrected 2026-12-22, on the owner's word.** (1) The closed ends' thrust gave the lobe's two edge lines a full share
+each, not half, so the seam line carried double: B4 2.022 to 2.024 MPa, and the tab's example 1.4126 to 1.4131 MPa.
+Cases without closed ends do not change. (2) The mode shape was read in the order the mesh was built, though the model
+sorts its nodes by name, so the shape drawn on the tab was jagged; the pressure never used it, and the lobes and
+half-waves read from it were the same. No tolerance was changed. The check now also needs the thrust to be p·π·Rm²
+and the shape round the pipe to be one smooth wave of the lobes read.
 
 **How the model got there (judgement, recorded):** the first run used the whole ring with 8 lines a lobe and read
 21 % above Donnell on B3. Refining round the pipe brought it down steadily (16 lines a lobe +5 %, 32 +1.3 %, 48 +0.9 %,

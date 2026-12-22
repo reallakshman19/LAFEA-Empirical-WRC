@@ -93,7 +93,8 @@ function asAttachment(result) {
 
 /**
  * `fe` (optional): a shell-FE cross-check run on the current inputs,
- * { caseName, reference: WRC result without pressure or Kn/Kb, result: crossCheckWrc537 output }.
+ * { caseName, reference: WRC result without pressure or Kn/Kb, result: crossCheckWrc537 output, categories: the
+ * stress category section as HTML, if any (stress-categories/nozzle-view.js; not imported here, to keep the first load small) }.
  */
 function feSection(fe, number, { heading = null, contour = true } = {}) {
   const r = fe.result;
@@ -121,6 +122,7 @@ ${rows}
     ? `Highest of the 8 points: FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location}.`
     : `Governing: WRC ${S(wrcGov.stressIntensity, 3)} ${u.stress} at ${wrcGov.location}; FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location} (FE / WRC = ${fmt(r.feGoverning.fe / wrcGov.stressIntensity, 2)}).`}</b></p>
 <p class="muted" data-role="fe-convergence-note">${esc(reportConvergenceNote(r.convergence))}</p>
+${fe.categories ?? ''}
 ${r.edgePeak ? `<p>${esc(feEdgePeakText(r, wrcGov?.stressIntensity ?? null, u))}${r.convergence ? ` Convergence: ${esc(verdictWords(r.convergence.items.find((item) => item.id === 'edge-peak')?.judged))}.` : ''}</p>` : ''}
 ${contour && r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
     caption: esc(FE_CONTOUR_CAPTION), unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0,

@@ -27,6 +27,8 @@ export const FALSIFIERS = [
   one('the lobe search does not walk', FE, 'while (n + step >= 2 && at(n + step).pressure < at(n).pressure) n += step;', 'if (n + step >= 2) at(n + step);'),
   one('the lobes read without the model\'s count', FE, '(_, k) => (k + 1) * fe.lobes)', '(_, k) => k + 1)'),
   one('the far end ring not held round', FE, 'const end = n.j === 0 || n.j === nx - 1;', 'const end = n.j === 0;'),
+  one('the mode shape read in the order the mesh was built', FE, 'new Map(mNodes.map((node, k) => [node.nodeId, dot(', 'new Map(nodes.map((node, k) => [node.nodeId, dot('),
+  one('the end thrust doubled on the lobe\'s seam line', FE, '(n.edge ? 0.5 : 1)', '1'),
   one('Bresse with 4 for 3', THEORY, 'return (3 * flexuralRigidity(E, t, nu)) / Rm ** 3;', 'return (4 * flexuralRigidity(E, t, nu)) / Rm ** 3;'),
   one('Donnell without the end thrust', THEORY, "const den = n * n + (endLoad ? (lam * lam) / 2 : 0);", 'const den = n * n;'),
   one('Donnell\'s membrane term left out', THEORY, ' + (E * t * lam ** 4) / (Rm * den * s * s);', ';'),
