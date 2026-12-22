@@ -56,7 +56,7 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(shell).toContainText('2.574e-4'); // A, Table G, Do/t 96.06, L/Do 4.918
   await expect(shell).toContainText('Table G');
   await expect(tab.locator('[data-role="ug28-shell-needs-b"]')).toContainText('Factor B is needed');
-  await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(5);
+  await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(6);
   await expect(tab.locator('[data-role="ug28-limits"]')).toContainText('the owner judged the numeric data public domain');
 
   await tab.locator('[data-ep="ug28.B"]').fill('50');
@@ -73,7 +73,8 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(head).toContainText('128.55 MPa'); // B, HA-5 at 45 °C (Bentley: 129.3957)
   await expect(head).toContainText('1.4332 MPa'); // Pa (Bentley: 1.4427)
 
-  // Do/t above 125: the recomputed Figure G, with its warning (the owner's choice, 2026-12-20).
+  // Do/t 203, L/Do 4.9: in the Do/t 200 row's gap, so the anchored recomputed Figure G, with its warning
+  // (the owner's choice, 2026-12-20; docs/EXTERNAL-PRESSURE-MORE.md).
   await tab.locator('[data-ep="pipe.wall"]').fill('3');
   await expect(tab.locator('[data-role="ug28-shell-warning"]')).toContainText('not read from Table G');
   await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('Figure G recomputed');

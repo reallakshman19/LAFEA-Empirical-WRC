@@ -44,10 +44,7 @@ test('B02 G3: real run transaction and canonical BC/load glyph custody', async (
   expect(result.progressPolicy).toBe('REAL_MILESTONES_ONLY_NO_PERCENTAGE');
 });
 
-// FIXME (ADV/FEA-29, 2026-12-21): the overlay is drawn only when the viewport is in QUALIFIED_RESULT mode, which needs
-// a render packet. On this page the viewport stays in SOURCE_AUTHORING even after a passing convergence study makes
-// the result ready, so the overlay is never drawn. Not yet known whether the page or this test is wrong.
-test.fixme('B02 G3: the BC/load glyph overlay is drawn over a published result', async ({ page }) => {
+test('B02 G3: the BC/load glyph overlay is drawn over a published result', async ({ page }) => {
   await mountStage17(page, { buildSha: 'd'.repeat(40), targetElementLength: 25 });
   const result = await page.evaluate(() => {
     const { controller, api } = globalThis.__A17__;
@@ -60,6 +57,8 @@ test.fixme('B02 G3: the BC/load glyph overlay is drawn over a published result',
       glyphIds: (stage.execution.bcLoadGlyphProjection?.glyphs ?? []).map((row) => row.glyphId).sort(),
     };
   });
+  // The workbench binds a display packet built from the qualified, current run, so the viewport shows the result view.
+  await expect(page.locator('[data-live-viewport-mode]').first()).toHaveAttribute('data-live-viewport-mode', 'QUALIFIED_RESULT');
   const overlay = page.locator('[data-role="lafea-bc-load-glyph-overlay"]');
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveAttribute('data-execution-hash', result.executionHash);
