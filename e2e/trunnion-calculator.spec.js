@@ -30,14 +30,21 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await tab.locator('[data-tk="pipe.outsideDiameter"]').fill('273.05');
   await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: Typed');
 
-  // The shell FE, one coarse mesh.
+  // The shell FE on three meshes: the second is shown, the third judges it (roadmap 1.1).
   await tab.locator('[data-act="reset"]').click();
-  await tab.getByLabel('Then a finer mesh, with each number\'s change').uncheck();
+  await expect(tab.getByLabel('Then two finer meshes, to judge whether each number has converged')).toBeChecked();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="trunnion-fe-table"] tbody tr')).toHaveCount(4);
   await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
   await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
+  const rows = tab.locator('[data-role="trunnion-fe-table"] tbody tr');
+  await expect(rows.nth(0)).toContainText('7.1'); // mesh 2's number, as before there was a third mesh
+  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
+  await expect(rows.nth(3).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  await expect(rows.nth(3)).toContainText('oscillating');
+  await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
+  await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(12);
 
   // New loads re-use the run (the unit cases do not depend on them); a new geometry says the run is out of date.
   const before = await tab.locator('[data-role="trunnion-fe-table"] tbody tr').first().innerText();
