@@ -80,6 +80,7 @@ export function mountWrcLazy(host, importPanel = () => import('./wrc-panel.js'))
     /** Shell-FE results belong to the session's screen: none before it has loaded. */
     getCurrentFe: () => panel?.getCurrentFe() ?? null,
     getVesselFeResults: () => panel?.getVesselFeResults() ?? null,
+    getFeCategories: () => panel?.getFeCategories() ?? null,
     destroy() {
       destroyed = true;
       panel?.destroy();
