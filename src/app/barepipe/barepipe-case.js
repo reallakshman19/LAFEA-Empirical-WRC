@@ -152,11 +152,29 @@ export function shellTheory(c) {
   return { ok: true, rows, governing, terms, spec };
 }
 
-/** Runs the hand check and the series. */
+/** Inputs the check cannot run without ('Input required' when blank); the pad's only with a pad. */
+export function missingInputs(c) {
+  const out = [];
+  for (const [group, fields] of Object.entries(BARE_PIPE_FIELDS)) {
+    if (group === 'pad' && !c.pad?.on) continue;
+    for (const [path, label] of fields) {
+      const v = get(c, path);
+      if (v === '' || v == null) out.push(label);
+    }
+  }
+  return out;
+}
+
+/** Runs the hand check and the series; a blank required input stops both with 'Input required' and its name. */
 export function runBarePipeCase(raw) {
   const c = normalizeBarePipeCase(raw);
+  const missing = missingInputs(c);
+  if (missing.length) {
+    const reasons = [`Input required: ${missing.join(', ')}.`];
+    return { case: c, sources: inputSources(c), status: 'INPUT_REQUIRED', missing, hand: { ok: false, reasons }, shell: { ok: false, reasons }, table: BARE_PIPE_TABLE };
+  }
   const hand = barePipeHandCheck(handInput(c));
-  return { case: c, sources: inputSources(c), hand, shell: shellTheory(c), table: BARE_PIPE_TABLE };
+  return { case: c, sources: inputSources(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell: shellTheory(c), table: BARE_PIPE_TABLE };
 }
 
 /** The FE's results beside the hand check and the series (MPa). */
