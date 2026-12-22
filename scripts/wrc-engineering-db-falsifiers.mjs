@@ -28,5 +28,12 @@ export const FALSIFIERS = [
   one('Sc is taken at the design temperature', 'D11', 'src/app/shoe/shoe-inputs.js', 'allowableStress(chosen.grade, COLD_C)', 'allowableStress(chosen.grade, chosen.tempC)'),
   one('a size row keeps the size chosen before', 'D11', 'src/app/shoe/shoe-sizes.js', "if (group === 'pipe') Object.assign", 'if (false) Object.assign'),
   one('a filled shoe keeps the choices made before', 'D11', 'src/app/shoe/shoe-standard.js', 'source: null, chosen: null }', 'source: null }'),
+  one('the calculator takes a blank pressure as 0', 'D12', 'src/app/wrc/vessel-model.js', "const REFUSED_BLANK = ['designPressure', 'Kn', 'Kb'];", "const REFUSED_BLANK = ['Kn', 'Kb'];"),
+  one('a blank load becomes 0 with the units', 'D12', 'src/app/wrc/wrc-units.js', "[k, v === '' ? '' :", '[k,'),
+  one('a blank global force is taken as 0', 'D12', 'src/app/wrc/vessel-axes.js', "(noF ? '' : z(v)), (v) => (noM ? '' : z(v))];\n  return { P:", "z(v), (v) => (noM ? '' : z(v))];\n  return { P:"),
+  one('global loads are turned with a blank angle as 0°', 'D12', 'src/app/wrc/vessel-axes.js', "c.attachmentAngle === '' ?", 'false ?'),
+  one('a sphere\'s diameter is called a pipe\'s', 'D12', 'src/app/wrc/wrc-inputs.js', '...(isSphereShell(c) ? none : {})', '...{}'),
+  one('an override is compared in mm while inches are shown', 'D12', 'src/app/wrc/wrc-inputs.js', 'database: answer && { ...answer, value: shownIn(f.key, answer.value, u) },', 'database: answer,'),
+  one('the shell\'s size is kept by one attachment only', 'D12', 'src/app/wrc/vessel-model.js', "'shellNps', 'shellSchedule', 'shellGrade', 'designTemperature',\n  'title'", "'title'"),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

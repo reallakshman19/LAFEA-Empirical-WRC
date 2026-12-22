@@ -16,6 +16,8 @@
  *      database value and is asked for where its table has no row, a case saved with a size in inches keeps its results;
  *  D11. the shoe tab: the size, schedule, materials and temperature fill the diameter, wall, Sc, Sh and the shoe's
  *      allowable; what the tables cannot give is asked for; a filled standard shoe keeps its own sources;
+ *  D12. the WRC 537 tab: a size, schedule, material and temperature fill the shell's and the attachment's values, in
+ *      either unit system; every required blank is refused by name, a load included; a case saved before keeps its results;
  *  D10. the external pressure tab: the size and schedule fill the pipe, UG-28 asks only for what its material table and
  *      head need, no blank is taken as 0 by the theory, the FE's input or a code check, and the record names each source.
  */
@@ -42,6 +44,11 @@ import { BARE_PIPE_TABLE } from '../src/app/barepipe/barepipe-hand.js';
 import { buildBarePipeRecordHtml } from '../src/app/barepipe/barepipe-record.js';
 import { EXT_PRESSURE_FIELDS } from '../src/app/extpressure/extpressure-fields.js';
 import { DEFAULT_EXT_PRESSURE_CASE, extPressureFieldStates, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from '../src/app/extpressure/extpressure-case.js';
+import { WRC_FIELDS, loadsState, missingWrcInputs, wrcFieldStates, withWrcInput } from '../src/app/wrc/wrc-inputs.js';
+import { DEFAULT_CASE, EXAMPLE_CASES } from '../src/app/wrc/wrc-calc.js';
+import { EXAMPLE_VESSELS, caseFor, checkVessel, normalizeCase, normalizeVessel, vesselFile, vesselFromCase, vesselFromFile } from '../src/app/wrc/vessel-model.js';
+import { convertCaseUnits, fromDisplay, toDisplay, UNIT_SYSTEMS } from '../src/app/wrc/wrc-units.js';
+import { buildWrcReportHtml } from '../src/app/wrc/wrc-report.js';
 import { runUg28Case } from '../src/app/extpressure/ug28-case.js';
 import { runStayedPlate } from '../src/app/extpressure/stayed-plate-case.js';
 import { runConeJunction } from '../src/app/extpressure/cone-junction-case.js';
@@ -307,5 +314,83 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 9.27 mm', 'ASME B36.10M, 2004', 'Table A-1 (A516 Gr.60']) assert.ok(html.includes(text), text);
   assert.ok(!/undefined|NaN/u.test(html));
   ok('D11. the shoe tab fills its pipe and three allowables, and keeps a filled standard shoe apart');
+}
+{
+  const start = normalizeCase(DEFAULT_CASE);
+  const set = (c, ...pairs) => pairs.reduce((x, [key, value]) => withWrcInput(x, key, value), c);
+  const run = (c) => checkVessel(vesselFromCase(c)).rows[0].batch;
+  const c = set(start, ['shellNps', '24'], ['shellSchedule', 'B36.10M:9.53'], ['attachmentNps', '6'], ['attachmentSchedule', 'B36.10M:7.11'],
+    ['designTemperature', 200], ['shellGrade', 'A106 Gr.B'], ['attachmentGrade', 'A106 Gr.B']);
+  const S = allowableStress('A106 Gr.B', 200).value;
+  assert.deepEqual([c.shellOutsideDiameter, c.shellThickness, c.attachmentOutsideDiameter, c.attachmentThickness, c.allowableS, c.nozzleAllowable], [610, 9.53, 168.3, 7.11, S, S]);
+  const states = wrcFieldStates(c);
+  for (const key of ['shellOutsideDiameter', 'shellThickness', 'attachmentOutsideDiameter', 'attachmentThickness', 'allowableS', 'nozzleAllowable']) assert.equal(states[key].state, 'database', key);
+  assert.match(states.attachmentThickness.text, /^Source: ASME B36\.10M, 2004, pipe dimension table \(NPS 6, Sch 40 \/ STD\)$/u);
+  assert.equal(states.corrosionAllowance.text, 'Source: Example (Nozzle on cylinder)');
+  assert.deepEqual(missingWrcInputs(c), []);
+  // The filled numbers are the typed ones: the same results.
+  const typed = { ...start, shellOutsideDiameter: 610, shellThickness: 9.53, attachmentOutsideDiameter: 168.3, attachmentThickness: 7.11, allowableS: S, nozzleAllowable: S };
+  assert.deepEqual(run(c).governing, run(typed).governing);
+  assert.equal(run(c).cases[0].result.ok, true);
+  // US units: the same case, still from the database, an override in psi and inches; °F round trips.
+  const us = convertCaseUnits(c, 'US');
+  assert.equal(wrcFieldStates(us).shellOutsideDiameter.state, 'database');
+  assert.match(wrcFieldStates({ ...us, shellThickness: 12.7 }).shellThickness.text, /^Override: .+ gives 0\.3751969 in$/u);
+  assert.equal(toDisplay('temperature', 200, UNIT_SYSTEMS.US), 392);
+  assert.equal(fromDisplay('temperature', 392, UNIT_SYSTEMS.US), 200);
+  // An override is marked, and a new temperature keeps it. A new size clears the wall, which is then asked for.
+  const own = set(set(c, ['nozzleAllowable', 90]), ['designTemperature', 300]);
+  assert.deepEqual([own.nozzleAllowable, own.allowableS], [90, allowableStress('A106 Gr.B', 300).value]);
+  assert.equal(wrcFieldStates(own).nozzleAllowable.state, 'override');
+  const resized = set(c, ['shellNps', '20'], ['attachmentNps', '4']);
+  assert.deepEqual(missingWrcInputs(resized), ['Shell: nominal thickness', 'Attachment: wall thickness at shell (t)']);
+  assert.equal(run(resized).cases[0].result.ok, false);
+  // A sphere is no pipe, a solid trunnion has no wall, a lug has no pipe size: nothing of theirs is called a pipe's.
+  assert.equal(wrcFieldStates({ ...c, shellType: 'SPHERE' }).shellOutsideDiameter.state, 'typed');
+  assert.deepEqual(['shellNps', 'attachmentNps'].map((k) => k in wrcFieldStates({ ...c, shellType: 'SPHERE', attachmentType: 'RECTANGULAR' })), [false, false]);
+  assert.equal('attachmentSchedule' in wrcFieldStates({ ...c, attachmentType: 'TRUNNION', trunnionConstruction: 'SOLID' }), false);
+  // Every worked case is complete, and each required input left blank is named and refused, never read as 0 or 1.
+  const worked = [...Object.values(EXAMPLE_CASES).map(normalizeCase), ...Object.values(EXAMPLE_VESSELS).flatMap((v) => { const x = normalizeVessel(v); return x.attachments.map((_, i) => caseFor(x, i)); })];
+  let refused = 0;
+  for (const w of [c, ...worked]) {
+    assert.deepEqual(missingWrcInputs(w), [], w.title);
+    const shown = wrcFieldStates(w);
+    for (const f of WRC_FIELDS.filter((x) => shown[x.key] && !x.optional && !x.needed)) {
+      const blank = { ...w, [f.key]: '' };
+      assert.equal(missingWrcInputs(blank).length, 1, `${w.title}: ${f.key}`);
+      assert.equal(wrcFieldStates(blank)[f.key].text, 'INPUT_REQUIRED');
+      assert.equal(run(blank).cases[0].result.ok, false, `${w.title}: ${f.key} blank is refused`);
+      refused += 1;
+    }
+    // The angle only turns loads given in global axes; a blank one is saved blank.
+    const noAngle = { ...w, attachmentAngle: '' };
+    const turned = w.loadCases.some((lc) => lc.global);
+    assert.deepEqual([missingWrcInputs(noAngle), run(noAngle).cases[0].result.ok], turned ? [['Attachment: position around the shell'], false] : [[], run(w).cases[0].result.ok], `${w.title}: angle`);
+    assert.equal(vesselFromFile(vesselFile(vesselFromCase(noAngle))).attachments[0].attachmentAngle, '', 'a blank angle is saved blank');
+    const lc = w.loadCases[0];
+    for (const k of Object.keys(lc.global ?? lc.loads)) {
+      const loads = { ...(lc.global ?? lc.loads), [k]: '' };
+      const blank = { ...w, loadCases: [lc.global ? { ...lc, global: loads } : { ...lc, loads }] };
+      assert.deepEqual(missingWrcInputs(blank), [`load case ${lc.name}: ${k}`]);
+      assert.equal(loadsState({ ...blank, activeCase: 0 }).state, 'required');
+      for (const units of ['SI', 'US']) assert.equal(run(convertCaseUnits(blank, units)).cases[0].result.ok, false, `${w.title}: ${k} blank is refused in ${units}`);
+      refused += 1;
+    }
+  }
+  assert.ok(refused > 100, `enough blanks tried (${refused})`);
+  assert.deepEqual(missingWrcInputs({ ...start, padThickness: 10 }), ['Reinforcing pad (optional): pad outside diameter']);
+  // The loads' source: an example's, until one is changed; a change of units changes nothing.
+  const caesar = normalizeCase(EXAMPLE_CASES.CAESAR_GAMMA48);
+  assert.deepEqual([loadsState(caesar).state, loadsState(convertCaseUnits(caesar, 'US')).state], ['example', 'example']);
+  assert.equal(loadsState({ ...caesar, loadCases: [{ ...caesar.loadCases[0], loads: { ...caesar.loadCases[0].loads, P: 1 } }] }).state, 'typed');
+  // A case saved before the database has no choice in it, and the choices survive the file.
+  assert.deepEqual([start.shellNps, start.attachmentSchedule, start.shellGrade], ['', '', '']);
+  const back = vesselFromFile(JSON.parse(JSON.stringify(vesselFile(vesselFromCase(c)))));
+  assert.deepEqual([back.shell.shellNps, back.shell.designTemperature, back.attachments[0].attachmentSchedule], ['24', 200, 'B36.10M:7.11']);
+  assert.ok(!('shellNps' in back.attachments[0]), 'the shell\'s choices are shared by its attachments');
+  const html = buildWrcReportHtml(run(c), { generatedAt: new Date(0) });
+  for (const text of ['Where the inputs came from', 'NPS 24 (DN 600)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004', 'Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  assert.ok(!/undefined|NaN/u.test(html));
+  ok(`D12. the WRC 537 tab fills its shell and attachment, and refuses every required blank (${refused} tried)`);
 }
 console.log(`${checks} checks passed`);

@@ -91,7 +91,10 @@ export function toWrcLoads(g, frame) {
   const M = [Number(g?.Mx) || 0, Number(g?.My) || 0, Number(g?.Mz) || 0];
   const { L, n, c } = frame;
   const z = (v) => (v === 0 ? 0 : v); // no −0 in the boxes
-  return { P: z(dot(F, n)), Vc: z(-dot(F, c)), Vl: z(dot(F, L)), Mc: z(-dot(M, L)), Ml: z(-dot(M, c)), Mt: z(-dot(M, n)) };
+  // A blank is not a zero: with one force (or moment) left blank, no WRC force (or moment) is known.
+  const [noF, noM] = [['Fx', 'Fy', 'Fz'], ['Mx', 'My', 'Mz']].map((keys) => keys.some((k) => g?.[k] === ''));
+  const [f, m] = [(v) => (noF ? '' : z(v)), (v) => (noM ? '' : z(v))];
+  return { P: f(dot(F, n)), Vc: f(-dot(F, c)), Vl: f(dot(F, L)), Mc: m(-dot(M, L)), Ml: m(-dot(M, c)), Mt: m(-dot(M, n)) };
 }
 
 /** WRC 537 loads → global forces and moments (the inverse: n, L and c are at right angles). */
@@ -102,19 +105,23 @@ export function toGlobalLoads(w, frame) {
   const F = [0, 1, 2].map((k) => P * n[k] + Vl * L[k] - Vc * c[k]);
   const M = [0, 1, 2].map((k) => -Mt * n[k] - Mc * L[k] - Ml * c[k]);
   const z = (v) => (Math.abs(v) < 1e-12 ? 0 : v);
-  return { Fx: z(F[0]), Fy: z(F[1]), Fz: z(F[2]), Mx: z(M[0]), My: z(M[1]), Mz: z(M[2]) };
+  const [noF, noM] = [['P', 'Vc', 'Vl'], ['Mc', 'Ml', 'Mt']].map((keys) => keys.some((k) => w?.[k] === ''));
+  const [f, m] = [(v) => (noF ? '' : z(v)), (v) => (noM ? '' : z(v))]; // a blank is not a zero, as in toWrcLoads()
+  return { Fx: f(F[0]), Fy: f(F[1]), Fz: f(F[2]), Mx: m(M[0]), My: m(M[1]), Mz: m(M[2]) };
 }
 
 /** Global loads with every key a number (0 when missing). */
 export function cleanGlobal(g) {
-  return Object.fromEntries(GLOBAL_KEYS.map((k) => [k, Number(g?.[k] ?? 0) || 0]));
+  return Object.fromEntries(GLOBAL_KEYS.map((k) => [k, g?.[k] === '' ? '' : Number(g?.[k] ?? 0) || 0]));
 }
 
 /** The case with every load case that was entered in global axes converted to its WRC loads. */
 export function withGlobalLoads(c) {
   if (!Array.isArray(c?.loadCases) || !c.loadCases.some((lc) => lc.global)) return c;
   const frame = frameAt(c.axes, c.attachmentAngle);
-  return { ...c, loadCases: c.loadCases.map((lc) => (lc.global ? { ...lc, loads: toWrcLoads(lc.global, frame) } : lc)) };
+  // Without the attachment's angle the global loads cannot be converted: no WRC load is known.
+  const given = (g) => (c.attachmentAngle === '' ? Object.fromEntries(GLOBAL_KEYS.map((k) => [k, ''])) : g);
+  return { ...c, loadCases: c.loadCases.map((lc) => (lc.global ? { ...lc, loads: toWrcLoads(given(lc.global), frame) } : lc)) };
 }
 
 /** True when any load case of the case is entered in global axes. */
