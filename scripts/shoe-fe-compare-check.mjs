@@ -89,7 +89,7 @@ assert.deepEqual(shoeFeCompareProblems({ ...c, pipe: { ...c.pipe, millTolerance:
 assert.match(shoeFeCompareProblems({ ...c, shoe: { ...c.shoe, gussetLength: 400 } }).join(' '), /./u, 'a shoe the FE cannot take is refused in words');
 
 // 3. SHOE-B5-AC2: the 10", 24" and 48" standard shoes.
-const HELD = {"10 SHOE SL":1.39048,"10 SHOE SC":0.487109,"10 PAD_EDGE SL":1.743397,"10 PAD_EDGE SC":0.941017,"24 SHOE SL":0.980529,"24 SHOE SC":1.328062,"24 PAD_EDGE SL":1.331378,"24 PAD_EDGE SC":0.974477,"48 SHOE SL":0.482661,"48 SHOE SC":1.244497,"48 PAD_EDGE SL":0.948146,"48 PAD_EDGE SC":0.875947};
+const HELD = {"10 SHOE SL":1.300654,"10 SHOE SC":0.562748,"10 PAD_EDGE SL":1.925919,"10 PAD_EDGE SC":0.997153,"24 SHOE SL":0.972158,"24 SHOE SC":1.537509,"24 PAD_EDGE SL":1.777389,"24 PAD_EDGE SC":0.995912,"48 SHOE SL":0.494256,"48 SHOE SC":1.31883,"48 PAD_EDGE SL":1.14646,"48 PAD_EDGE SC":0.925287};
 let benchmarks = '';
 if (!QUICK) {
   const now = {};

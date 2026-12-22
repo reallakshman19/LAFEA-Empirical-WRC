@@ -100,7 +100,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Covers P, Mc and Ml only.** On the CAESAR case, FE/WRC is Ml 0.95, Mc 1.40 and P 1.28. A finer mesh
   (16,330 DOF) changes it by less than 2%.
 - **Run times:** about 26 s in the browser; `scripts/wrc-nozzle-fe-check.mjs` takes about 2 min.
-- **Frozen FE maxima:** P 21.58, Mc 145.62, Ml 57.99 (±1%).
+- **Frozen FE maxima:** P 21.65, Mc 150.69, Ml 68.49 (±1%; before 2026-12-22 P 21.58, Mc 145.62, Ml 57.99).
 - **Lugs** (`src/app/lafea/lug-shell.js`, PL-04): the same model with a rectangular footprint.
   - Rings are the footprint scaled out to a patch rectangle, so the corners are nodes.
   - The plug is a structured grid, and the loads go on its interior nodes as statically exact forces.
@@ -1554,38 +1554,38 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   combines a load case, signs disregarded as Kellogg does. `cornerPeak` is reported and not used.
 - Proof: `scripts/shoe-fe-check.mjs` (about 2½ min): five arrangements solve in equilibrium with energy = work; the
   new solve equals the envelope Cholesky; away from the shoe WC's moment and torque match a uniform clamped–clamped
-  beam to 1 % and WL's axial force exactly, W's moments follow statics; toes placed, read and combined as stated;
+  beam to 1 % (since 2026-12-22 the moment to 2 %, and its slope to 1 %) and WL's axial force exactly, W's moments follow statics; toes placed, read and combined as stated;
   type E is symmetric to 1e-11; level-0 numbers held; refusals. 12 falsifiers run its quick part (`SHOE_FE_QUICK=1`).
-- The mesh study (10" type E on its pad, MPa per kN, levels 0, 1, 2 and the last change). None at the shoe moves more
-  than 8 %; plate-end toes and the pad's end edge opposite a gusset tip settle slowest (a weld-less shell at a plate
-  tip). 5c2 shows each FE number with its last change.
+- The mesh study (10" type E on its pad, MPa per kN, levels 0, 1, 2 and the last change; solved again 2026-12-22
+  with the shell core's repaired rotation rule, docs/SHELL-NORMAL-ROTATION.md, where the values before are listed). None
+  moves more than 2 % (17 % before). 5c2 shows each FE number with its last change.
 
   | Case, place, surface, direction | Level 0 | Level 1 | Level 2 | Last change |
   |---|---|---|---|---|
-  | W shoe outside along | 0.318 | 0.326 | 0.329 | 1.2 % |
-  | W shoe outside around | 0.646 | 0.614 | 0.570 | 7.8 % |
-  | W shoe inside along | 0.357 | 0.363 | 0.354 | 2.5 % |
-  | W shoe inside around | 0.580 | 0.584 | 0.585 | 0.2 % |
-  | W pad edge outside along | 0.403 | 0.401 | 0.410 | 2.3 % |
-  | W pad edge outside around | 0.343 | 0.368 | 0.371 | 0.6 % |
-  | W pad edge inside along | 0.132 | 0.144 | 0.155 | 7.2 % |
-  | W pad edge inside around | 0.524 | 0.541 | 0.544 | 0.6 % |
-  | WL shoe outside along | 0.493 | 0.469 | 0.454 | 3.3 % |
-  | WL shoe outside around | 0.517 | 0.571 | 0.584 | 2.3 % |
-  | WL shoe inside along | 0.447 | 0.459 | 0.480 | 4.3 % |
-  | WL shoe inside around | 0.338 | 0.361 | 0.365 | 1.2 % |
-  | WL pad edge outside along | 0.619 | 0.590 | 0.569 | 3.6 % |
-  | WL pad edge outside around | 0.407 | 0.426 | 0.434 | 1.8 % |
-  | WL pad edge inside along | 0.106 | 0.132 | 0.143 | 7.9 % |
-  | WL pad edge inside around | 0.595 | 0.606 | 0.609 | 0.6 % |
-  | WC shoe outside along | 1.422 | 1.571 | 1.581 | 0.6 % |
-  | WC shoe outside around | 2.773 | 2.645 | 2.506 | 5.5 % |
-  | WC shoe inside along | 1.117 | 1.238 | 1.254 | 1.3 % |
-  | WC shoe inside around | 1.413 | 1.317 | 1.225 | 7.5 % |
-  | WC pad edge outside along | 1.102 | 1.153 | 1.274 | 9.5 % |
-  | WC pad edge outside around | 0.939 | 0.936 | 0.934 | 0.2 % |
-  | WC pad edge inside along | 0.521 | 0.574 | 0.692 | 17.0 % |
-  | WC pad edge inside around | 0.929 | 0.925 | 0.926 | 0.0 % |
+  | W shoe outside along | 0.385 | 0.389 | 0.392 | 0.8 % |
+  | W shoe outside around | 0.729 | 0.724 | 0.721 | 0.5 % |
+  | W shoe inside along | 0.353 | 0.370 | 0.374 | 1.1 % |
+  | W shoe inside around | 0.589 | 0.593 | 0.594 | 0.3 % |
+  | W pad edge outside along | 0.448 | 0.448 | 0.450 | 0.5 % |
+  | W pad edge outside around | 0.378 | 0.397 | 0.399 | 0.4 % |
+  | W pad edge inside along | 0.135 | 0.134 | 0.136 | 1.4 % |
+  | W pad edge inside around | 0.524 | 0.541 | 0.542 | 0.3 % |
+  | WL shoe outside along | 0.620 | 0.588 | 0.592 | 0.6 % |
+  | WL shoe outside around | 0.630 | 0.627 | 0.623 | 0.6 % |
+  | WL shoe inside along | 0.519 | 0.523 | 0.528 | 0.9 % |
+  | WL shoe inside around | 0.313 | 0.321 | 0.322 | 0.1 % |
+  | WL pad edge outside along | 0.738 | 0.739 | 0.741 | 0.4 % |
+  | WL pad edge outside around | 0.498 | 0.512 | 0.515 | 0.5 % |
+  | WL pad edge inside along | 0.048 | 0.045 | 0.044 | 1.9 % |
+  | WL pad edge inside around | 0.678 | 0.692 | 0.695 | 0.4 % |
+  | WC shoe outside along | 1.424 | 1.586 | 1.592 | 0.4 % |
+  | WC shoe outside around | 3.168 | 3.153 | 3.140 | 0.4 % |
+  | WC shoe inside along | 1.087 | 1.212 | 1.217 | 0.4 % |
+  | WC shoe inside around | 1.648 | 1.632 | 1.634 | 0.1 % |
+  | WC pad edge outside along | 1.149 | 1.145 | 1.152 | 0.6 % |
+  | WC pad edge outside around | 1.077 | 1.074 | 1.076 | 0.1 % |
+  | WC pad edge inside along | 0.475 | 0.471 | 0.475 | 0.8 % |
+  | WC pad edge inside around | 1.087 | 1.087 | 1.090 | 0.3 % |
 
 ### 3.3zz6 Pipe shoes: the shell FE beside Kellogg, and the weld in the modeller (batch 5c2)
 
@@ -1613,20 +1613,20 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 
   | Shoe | Place | Kellogg SL | FE along | FE ÷ SL | Change | Kellogg SC | FE around | FE ÷ SC | Change |
   |---|---|---|---|---|---|---|---|---|---|
-  | 10" E, pad | at the shoe | 28.0 | 38.9 | 1.39 | 0.1 % | 170.8 | 79.1 | 0.46 | 5.1 % |
-  | 10" E, pad | pad's edge | 33.5 | 59.7 | 1.78 | 2.3 % | 41.6 | 39.3 | 0.94 | 0.4 % |
-  | 10" E, no pad | at the shoe | 87.6 | 109.9 | 1.25 | 7.6 % | 534.8 | 235.9 | 0.44 | 6.8 % |
-  | 24" E, pad | at the shoe | 67.3 | 68.7 | 1.02 | 4.0 % | 150.0 | 187.0 | 1.25 | 6.5 % |
-  | 24" E, pad | pad's edge | 87.0 | 116.4 | 1.34 | 0.5 % | 96.6 | 95.1 | 0.98 | 1.0 % |
-  | 24" E, no pad | at the shoe | 210.1 | 217.1 | 1.03 | 15.9 % | 468.5 | 497.6 | 1.06 | 19.1 % |
-  | 48" F, pad | at the shoe | 53.3 | 25.9 | 0.49 | 0.7 % | 54.4 | 67.7 | 1.24 | 0.0 % |
-  | 48" F, pad | pad's edge | 41.1 | 38.7 | 0.94 | 0.8 % | 43.2 | 37.9 | 0.88 | 0.3 % |
-  | 48" F, no pad | at the shoe | 164.6 | 116.9 | 0.71 | 4.7 % | 168.0 | 147.5 | 0.88 | 1.5 % |
+  | 10" E, pad | at the shoe | 28.0 | 37.4 | 1.34 | 2.8 % | 170.8 | 95.0 | 0.56 | 1.1 % |
+  | 10" E, pad | pad's edge | 33.5 | 65.4 | 1.95 | 1.5 % | 41.6 | 41.8 | 1.01 | 0.9 % |
+  | 10" E, no pad | at the shoe | 87.6 | 136.9 | 1.56 | 0.7 % | 534.8 | 302.7 | 0.57 | 2.5 % |
+  | 24" E, pad | at the shoe | 67.3 | 67.4 | 1.00 | 2.9 % | 150.0 | 228.0 | 1.52 | 1.2 % |
+  | 24" E, pad | pad's edge | 87.0 | 153.8 | 1.77 | 0.6 % | 96.6 | 99.3 | 1.03 | 3.1 % |
+  | 24" E, no pad | at the shoe | 210.1 | 272.9 | 1.30 | 10.2 % | 468.5 | 654.2 | 1.40 | 7.3 % |
+  | 48" F, pad | at the shoe | 53.3 | 26.0 | 0.49 | 1.2 % | 54.4 | 72.8 | 1.34 | 1.5 % |
+  | 48" F, pad | pad's edge | 41.1 | 47.0 | 1.14 | 0.2 % | 43.2 | 40.1 | 0.93 | 0.3 % |
+  | 48" F, no pad | at the shoe | 164.6 | 144.2 | 0.88 | 7.1 % | 168.0 | 170.1 | 1.01 | 2.3 % |
 
-  What it says, unfitted: Kellogg is neither always above nor always below the shell's hot spot (FE ÷ Kellogg 0.44 to
-  1.78). It is well above it around the pipe at the 10" shoe (Kellogg puts the resultant of fL and 1.5·fC into SC);
-  it is below it along the pipe on the 10" shoe and its pad's edge (by up to 1.78 ×), and around the pipe at the 24"
-  and 48" shoes on their pads (1.24–1.25 ×). The 24" shoe without a pad has not settled (16–19 % between the meshes).
+  What it says, unfitted: Kellogg is neither always above nor always below the shell's hot spot (FE ÷ Kellogg 0.49 to
+  1.95; the table was solved again on 2026-12-22, 0.44 to 1.78 before). It is well above it around the pipe at the 10" shoe (Kellogg puts the resultant of fL and 1.5·fC into SC);
+  it is below it along the pipe on the 10" shoe and its pad's edge (by up to 1.95 ×), and around the pipe at the 24"
+  and 48" shoes on their pads (1.34–1.52 ×). The 24" shoe without a pad has not settled (7–10 % between the meshes).
   The two are not the same quantity (Kellogg's is a line-load bending stress at the attachment's edge, the FE's the
   IIW structural stress at the weld toe), so the gap is a finding to weigh, not a correction: nothing on the tab uses
   it. `scripts/shoe-fe-compare-check.mjs` holds the coarse mesh's FE ÷ Kellogg for the three padded shoes.

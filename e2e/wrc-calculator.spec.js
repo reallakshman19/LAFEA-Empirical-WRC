@@ -185,7 +185,7 @@ test('a lug WRC 537 refuses is solved by the shell FE model alone', async ({ pag
   await expect(table).toBeVisible({ timeout: 200000 });
   await expect(table.locator('thead')).not.toContainText('WRC');
   await expect(table.locator('caption')).toContainText('FE only: WRC 537 has no result for this lug');
-  await expect(table.locator('caption')).toContainText('Highest of the 8 points: FE 199.91 at Au');
+  await expect(table.locator('caption')).toContainText('Highest of the 8 points: FE 225.70 at Au');
   await expect(calc.locator('.wrc__fepeak')).toContainText('Highest element value next to the footprint');
   await expect(calc.locator('.wrc__fepeak')).toContainText('at a corner');
 
@@ -216,7 +216,7 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(calc.locator('.wrc__fetable')).toBeVisible({ timeout: 200000 });
   // All six loads go into the FE model (the CAESAR case has Vc, Vl and Mt too)
   await expect(calc.locator('.wrc__fetable caption')).toContainText('all six loads');
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.23 at Du');
 
   // Stress-intensity contour: outside and inside surface plots, a legend, and a hover readout
   const contour = calc.locator('.fe-contour');
@@ -249,5 +249,5 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(9, { timeout: 200000 });
   await expect(calc.locator('.wrc__fetable tbody .cv-chip')).toHaveCount(8);
   await expect(calc.locator('.wrc__fetable tbody .cv-chip[data-verdict="NOT_JUDGED"]')).toHaveCount(0);
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.23 at Du');
 });

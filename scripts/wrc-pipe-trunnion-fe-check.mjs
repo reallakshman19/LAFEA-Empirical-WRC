@@ -7,13 +7,15 @@
  *     regression of its shell FE flexibility factors k (in-plane, out-of-plane, torsion; D/T 19–49, d/D 0.34–0.85,
  *     d/t 9–49). Six trunnions on its 10 in pipe, 19.5 in from the trunnion to each clamped end, as its models.
  *     Criterion set before the run (2026-12-19): |k_FE / k_EPRI − 1| ≤ 15 % for each k. Result: 16 of 18 pass; E5
- *     (d/D 0.34, the range's lower end) misses in-plane (−37 %) and out-of-plane (−32 %). Reported as a miss, not
- *     refitted. Every value is also frozen (±2 %) so a change is seen.
+ *     (d/D 0.34, the range's lower end) misses in-plane (−23.5 %) and out-of-plane (−22.7 %). Reported as a miss, not
+ *     refitted; CalculiX misses it too (docs/PIPE-TRUNNION.md). Every value is also frozen (±2 %) so a change is seen.
+ *     Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md; before: 16 of 18,
+ *     E5 −37 and −32 %).
  *  3. Beside the existing nozzle cross-check (lafea/nozzle-shell.js, a rigid plug on a circle) at β 0.32, where the
  *     saddle hardly differs from the circle: a solid 4 in trunnion on a 12 in pipe of the same length, unit FA, MC, ML.
  *     The two read their points differently (the nozzle model extrapolates to the edge from two element rings, this one
- *     takes the IIW hot spot from 0.4·t and 1.0·t), so they are compared, not equated: observed 1.8 to 10.9 % apart,
- *     frozen ±2 percentage points.
+ *     takes the IIW hot spot from 0.4·t and 1.0·t), so they are compared, not equated: observed 0.1 to 5.9 % apart
+ *     (1.8 to 10.9 % before 2026-12-22), frozen ±2 percentage points.
  *  4. Mesh study on the tab's example (d/D 0.74, β 0.73 on the FE's wall, past WRC 537): the three levels; from level 1 to 2 the
  *     flexibilities move under 3 % and the governing hot spots under 10 %.
  */
@@ -60,12 +62,12 @@ const within = (a, b, rel, what) => assert.ok(Math.abs(a / b - 1) <= rel, `${wha
 // 2. EPRI TR-110162 flexibility.
 const EPRI_CASES = Object.freeze({
   // id: [pipe wall, trunnion OD, trunnion wall] in inches on the 10.00 in pipe; frozen k (in-plane, out-of-plane, torsion).
-  E1: [0.25, 4.5, 0.237, [4.501, 18.224, 0.605]],
-  E2: [0.365, 6.625, 0.28, [2.326, 8.601, 0.606]],
-  E3: [0.5, 8.0, 0.322, [1.42, 4.149, 0.567]],
-  E4: [0.25, 8.0, 0.5, [5.494, 23.322, 1.251]],
-  E5: [0.365, 3.5, 0.216, [2.132, 6.266, 0.366]],
-  E6: [0.25, 6.625, 0.432, [5.927, 26.278, 1.063]],
+  E1: [0.25, 4.5, 0.237, [4.971, 19.578, 0.63]],
+  E2: [0.365, 6.625, 0.28, [2.549, 9.287, 0.631]],
+  E3: [0.5, 8.0, 0.322, [1.578, 4.533, 0.593]],
+  E4: [0.25, 8.0, 0.5, [5.81, 24.534, 1.3]],
+  E5: [0.365, 3.5, 0.216, [2.574, 7.094, 0.388]],
+  E6: [0.25, 6.625, 0.432, [6.298, 27.653, 1.106]],
 });
 const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
 {
@@ -99,9 +101,9 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
   const nz = solveNozzleShell({ meanRadius: (OD - T) / 2, thickness: T, attachmentRadius: d / 2, length: L, station: L / 2 },
     { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) });
   const rows = [
-    ['FA', 'Cu', 'circumferential', 'circumferential', -1.8], ['FA', 'Cl', 'circumferential', 'circumferential', -2.5],
-    ['MC', 'Du', 'circumferential', 'circumferential', -3.8], ['MC', 'Dl', 'circumferential', 'circumferential', -4.3],
-    ['ML', 'Au', 'longitudinal', 'totalLongitudinal', -5.7], ['ML', 'Al', 'longitudinal', 'totalLongitudinal', -10.9],
+    ['FA', 'Cu', 'circumferential', 'circumferential', 0.1], ['FA', 'Cl', 'circumferential', 'circumferential', -0.1],
+    ['MC', 'Du', 'circumferential', 'circumferential', -1.9], ['MC', 'Dl', 'circumferential', 'circumferential', -2.1],
+    ['ML', 'Au', 'longitudinal', 'totalLongitudinal', -3.7], ['ML', 'Al', 'longitudinal', 'totalLongitudinal', -5.9],
   ];
   for (const [name, loc, nk, tk, observed] of rows) {
     const n = nz.cases.find((c) => c.loadCaseId === name).points.find((p) => p.location === loc)[nk];
@@ -111,7 +113,7 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
     assert.ok(Math.sign(n) === Math.sign(t), `${name} ${loc}: same sign`);
     assert.ok(Math.abs(diff - observed) <= 2, `${name} ${loc}: ${diff.toFixed(1)} % vs the recorded ${observed} %`);
   }
-  ok('3. beside the nozzle cross-check at β 0.32: same signs, 1.8 to 10.9 % apart as recorded');
+  ok('3. beside the nozzle cross-check at β 0.32: same signs, 0.1 to 5.9 % apart as recorded');
 }
 
 // 4. Mesh study on the tab's example.

@@ -100,47 +100,55 @@ from the junction to each end. The table values are not reproduced here (copyrig
 Six trunnions on that pipe (both ends clamped, arm 14 in, mesh level 1). **Criterion set before the run:** each k
 within 15 % of the regression.
 
-| Case | D/T | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI | k torsion FE / EPRI |
-|---|---|---|---|---|---|---|
-| E1 | 39 | 0.44 | 18 | 4.50 / 5.09 (−11.5 %) | 18.2 / 19.2 (−5.1 %) | 0.605 / 0.657 (−7.9 %) |
-| E2 | 26.4 | 0.66 | 22.7 | 2.33 / 2.58 (−9.8 %) | 8.60 / 8.79 (−2.1 %) | 0.606 / 0.641 (−5.4 %) |
-| E3 | 19 | 0.81 | 23.8 | 1.42 / 1.61 (−11.8 %) | 4.15 / 4.36 (−4.7 %) | 0.567 / 0.595 (−4.8 %) |
-| E4 | 39 | 0.77 | 15 | 5.49 / 6.03 (−8.9 %) | 23.3 / 24.1 (−3.1 %) | 1.251 / 1.289 (−3.0 %) |
-| E5 | 26.4 | 0.34 | 15.2 | 2.13 / 3.36 (**−36.6 %, miss**) | 6.27 / 9.17 (**−31.7 %, miss**) | 0.366 / 0.424 (−13.5 %) |
-| E6 | 39 | 0.64 | 14.3 | 5.93 / 6.18 (−4.0 %) | 26.3 / 25.6 (+2.8 %) | 1.063 / 1.095 (−2.9 %) |
+Run again on 2026-12-22 with the shell core's repaired rotation rule (docs/SHELL-NORMAL-ROTATION.md); the last column is the
+run of 2026-12-19.
 
-**16 of 18 within 15 %.** E5, the smallest trunnion at the regression's lower end, misses in-plane and out-of-plane;
-the finest mesh gives the same (−35.9 %, −31.1 %), so it is not the mesh. It is reported as a miss.
-All four trunnions past β 0.5 (E2, E3, E4, E6) pass. The model is a little stiffer than the regression throughout.
+| Case | D/T | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI | k torsion FE / EPRI | Before |
+|---|---|---|---|---|---|---|---|
+| E1 | 39 | 0.44 | 18 | 4.97 / 5.09 (−2.3 %) | 19.6 / 19.2 (+2.0 %) | 0.630 / 0.657 (−4.1 %) | −11.5 / −5.1 / −7.9 % |
+| E2 | 26.4 | 0.66 | 22.7 | 2.55 / 2.58 (−1.2 %) | 9.29 / 8.79 (+5.7 %) | 0.631 / 0.641 (−1.6 %) | −9.8 / −2.1 / −5.4 % |
+| E3 | 19 | 0.81 | 23.8 | 1.58 / 1.61 (−2.0 %) | 4.53 / 4.36 (+4.1 %) | 0.593 / 0.595 (−0.4 %) | −11.8 / −4.7 / −4.8 % |
+| E4 | 39 | 0.77 | 15 | 5.81 / 6.03 (−3.7 %) | 24.5 / 24.1 (+1.9 %) | 1.300 / 1.289 (+0.9 %) | −8.9 / −3.1 / −3.0 % |
+| E5 | 26.4 | 0.34 | 15.2 | 2.57 / 3.36 (**−23.5 %, miss**) | 7.09 / 9.17 (**−22.7 %, miss**) | 0.388 / 0.424 (−8.3 %) | −36.6 / −31.7 / −13.5 % |
+| E6 | 39 | 0.64 | 14.3 | 6.30 / 6.18 (+2.0 %) | 27.7 / 25.6 (+8.1 %) | 1.106 / 1.095 (+1.1 %) | −4.0 / +2.8 / −2.9 % |
 
-**Looking into E5 (2026-12-19, after the criterion was applied; nothing refitted).** On the same pipe (D/T 26.4) the
-gap grows steadily as the trunnion gets smaller, and hardly depends on anything else:
+**16 of 18 within 15 %**, as before, and the 16 are now within 8.3 % (13.5 % before). E5, the smallest trunnion at the
+regression's lower end, misses in-plane and out-of-plane. It is reported as a miss.
+All four trunnions past β 0.5 (E2, E3, E4, E6) pass.
 
-| Trunnion on the D/T 26.4 pipe | d/D | d/t | k in-plane FE / EPRI | k out-of-plane FE / EPRI |
-|---|---|---|---|---|
-| 6.625 × 0.28 in (E2) | 0.66 | 22.7 | −10 % | −2 % |
-| 5.5 × 0.216 in | 0.55 | 24.5 | −14 % | −7 % |
-| 4.5 × 0.216 in | 0.44 | 19.8 | −22 % | −16 % |
-| 3.5 × 0.216 in (E5) | 0.34 | 15.2 | −37 % | −32 % |
-| 3.5 × 0.14 in | 0.35 | 24.0 | −38 % | −34 % |
-| 3.5 × 0.30 in | 0.33 | 10.7 | −38 % | −32 % |
+**Why E5 stays a miss (ADV/JNC-08, 2026-12-22).** The same model was run in CalculiX 2.21 (S8R, two meshes that agree
+within 0.1 point):
 
-- Not the arm: 7, 14 and 21 in give −33, −37 and −44 % in-plane. A shorter arm narrows it, because k is the small
-  difference between the FE rotation and the trunnion's beam rotation (the FE rotation is only 1.5 times the beam's
-  for E5, against about 2 for E2), so a small error in either moves k a lot when the trunnion is small.
-- Not the pipe length: 60 in instead of 39 gives −35 %.
-- Not d/t: at d/D 0.34 the miss is the same for d/t 11, 15 and 24.
-- So it follows d/D. EPRI's in-plane regression gives d/D almost no weight (exponent 0.058); this model's k falls as
-  the trunnion gets smaller. Without EPRI's table rows (copyright, not read here) it can't be said which is right at
-  small d/D. At these sizes WRC 537 applies (β 0.3 to 0.4), and the FE's stresses there agree with the nozzle model.
-- What it means for use: the FE's flexibility is benchmarked for d/D 0.44 and above (within 15 % at D/T 39, within
-  22 % at D/T 26). The FE's stresses, which the tab uses, are what the nozzle-model comparison and the mesh study
-  check.
+| E5 against EPRI's formula | k in-plane | k out-of-plane | k torsion |
+|---|---|---|---|
+| This FE before the repair | −36.6 % | −31.7 % | −13.5 % |
+| This FE now | −23.5 % | −22.7 % | −8.3 % |
+| CalculiX | −16.6 % | −18.5 % | −7.4 % |
+
+So in-plane, about 17 of the old 37 points are the gap between an independent shell solver and EPRI's formula, about 13
+were the shell core's rotation rule (now repaired) and about 7 are this element (no transverse shear, and a stiff
+membrane triangle). The 15 % criterion cannot be met at d/D 0.34 by a better element alone: CalculiX misses it too. The
+gap follows d/D and hardly d/t. EPRI's in-plane formula gives d/D almost no weight (exponent 0.058):
+
+| Trunnion on the D/T 26.4 pipe | d/D | d/t | k in-plane, FE against EPRI | k out-of-plane | Before |
+|---|---|---|---|---|---|
+| 6.625 × 0.28 in (E2) | 0.66 | 22.7 | −1 % | +6 % | −10 / −2 % |
+| 5.5 × 0.216 in | 0.55 | 24.5 | −3 % | +2 % | −14 / −7 % |
+| 4.5 × 0.216 in | 0.44 | 19.8 | −10 % | −7 % | −22 / −16 % |
+| 3.5 × 0.216 in (E5) | 0.34 | 15.2 | −24 % | −23 % | −37 / −32 % |
+| 3.5 × 0.14 in | 0.35 | 24.0 | −24 % | −24 % | −38 / −34 % |
+| 3.5 × 0.30 in | 0.33 | 10.7 | −25 % | −24 % | −38 / −32 % |
+
+- Not the mesh: level 2 gives E5 −21.9, −21.7 and −10.0 %.
+- k is the small difference between the FE rotation and the trunnion's beam rotation, so a small error in either moves k a
+  lot when the trunnion is small.
+- What it means for use: the FE's flexibility is within 10 % of EPRI for d/D 0.44 and above. Below that EPRI's formula
+  gives a higher k than two shell solvers do; the table rows behind it (copyright, not read here) would settle it.
 
 ### Beside the nozzle cross-check
 
 At β 0.32 (a solid 4 in trunnion on a 12 in pipe, the same pipe length), where the saddle hardly differs from the
-circle, against the existing rigid-plug model: the same signs at every point, 1.8 to 10.9 % apart (the two read their
+circle, against the existing rigid-plug model: the same signs at every point, 0.1 to 5.9 % apart (1.8 to 10.9 % before 2026-12-22) (the two read their
 points differently: extrapolation to the edge against the IIW hot spot). Frozen in the check.
 
 ### Mesh study
@@ -156,5 +164,5 @@ governing hot spots under 10 % (10,604 / 17,600 / 36,122 unknowns; about 4, 8 an
 - Done in roadmap R5.1 (docs/TRUNNION-RECORD.md): the sketch, the trunnion in the project file, the weld at the pipe
   (TRN-001 VR-01 to VR-03), "Input required" for a blank input, and the validation record with its benchmark cases
   (`scripts/wrc-pipe-trunnion-suite-check.mjs`).
-- E5's miss against EPRI: it follows d/D (above). EPRI's own table rows for d/D near 0.34, or another published
-  flexibility source for small trunnions, would settle which side is off.
+- E5's miss against EPRI: explained above. EPRI's own table rows for d/D near 0.34, or another published flexibility source
+  for small trunnions, would settle how far its formula is off there.

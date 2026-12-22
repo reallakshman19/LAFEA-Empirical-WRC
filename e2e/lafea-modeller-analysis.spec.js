@@ -46,7 +46,7 @@ test('existing real shell FE worker from modeller; explicit run, result and revi
   await expect(result).toHaveAttribute('data-state','solved',{timeout:200000});
   // Frozen legacy solver benchmark, 1% tolerance (existing wrc-nozzle-fe-check).
   const actual=Number(await result.getAttribute('data-stress'));
-  expect(Math.abs(actual-21.58)/21.58).toBeLessThan(.01);
+  expect(Math.abs(actual-21.65)/21.65).toBeLessThan(.01);
   expect(JSON.parse(await result.getAttribute('data-mesh')).dofs).toBeGreaterThan(0);
   console.log('modeller FE radial load '+actual+' MPa, mesh '+await result.getAttribute('data-mesh'));
   await page.getByRole('button',{name:'load — Local load case'}).click();

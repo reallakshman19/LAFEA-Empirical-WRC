@@ -30,7 +30,7 @@ export const FE_MODEL_LIMITS = Object.freeze([
   'Pressure and Kn/Kb are not modelled, so the FE is compared with WRC 537 without them too. These are not the stresses of the WRC 537 sections.',
   'With a pad, the FE checks the pad edge only (the pad is the rigid attachment on the bare shell); the check at the attachment (shell + pad) is not compared.',
   'For a lug, a stiff rectangle carries much of its load at the corners: the corner value rises as the mesh is refined, and on a real lug the weld sets it.',
-  'Known agreement: on the CAESAR II nozzle case FE / WRC is 0.95 (Ml) to 1.40 (Mc); on four lug shapes FE finds 0.50–0.89 of WRC 537 at the middle of the edges.',
+  'Known agreement: on the CAESAR II nozzle case FE / WRC is 1.13 (Ml) to 1.45 (Mc); on four lug shapes FE finds 0.64–1.01 of WRC 537 at the middle of the edges.',
   'So FE / WRC is a reason to look closer, not a pass or fail. No FE number is used in the WRC 537 results or the code check.',
 ]);
 

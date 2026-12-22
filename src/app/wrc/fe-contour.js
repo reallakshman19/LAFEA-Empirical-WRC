@@ -24,13 +24,13 @@ const SURFACES = [
 
 /** Method note shown under the FE comparison in the panel and the report. */
 export const FE_METHOD_NOTE = 'FE: CST/DKT thin-shell triangles, with the attachment modelled as a near-rigid plug and stresses extrapolated to the attachment edge. '
-  + 'On the CAESAR II check case, FE / WRC (maximum stress intensity, one load at a time) is P 1.28, Vc 1.27, Vl 0.37, Mc 1.40, Ml 0.95 and Mt 1.16. '
+  + 'On the CAESAR II check case, FE / WRC (maximum stress intensity, one load at a time) is P 1.29, Vc 1.21, Vl 0.36, Mc 1.45, Ml 1.13 and Mt 1.19. '
   + 'WRC 537 treats Vc and Vl as pure shear. FE also finds bearing stress on the loaded side, and for Vc, shell bending at C and D, so for those two loads FE and WRC differ in kind, not only in size. '
   + 'Treat a large FE / WRC ratio as a reason to look closer, not as a pass or fail.';
 
 /** Method note for a rectangular attachment (lug model, lug-shell.js). The ratios are frozen in scripts/wrc-lug-fe-check.mjs. */
 export const FE_LUG_METHOD_NOTE = 'FE: CST/DKT thin-shell triangles, with the footprint modelled as a stiff plate (4× the shell thickness) carrying the loads, and stresses at A–D extrapolated to the middle of each edge. '
-  + 'On the 200 × 100 mm lug example, FE / WRC (maximum over the 8 points, one load at a time) is P 0.71, Mc 0.66 and Ml 0.71; on a 100 mm square it is P 0.76, Mc 0.66 and Ml 0.57, where the WRC-equivalent round plug gives 1.31, 1.27 and 0.92. '
+  + 'On the 200 × 100 mm lug example, FE / WRC (maximum over the 8 points, one load at a time) is P 0.75, Mc 0.72 and Ml 0.78; on a 100 mm square it is P 0.80, Mc 0.74 and Ml 0.67, where the WRC-equivalent round plug gives 1.29, 1.31 and 1.16. '
   + 'A stiff rectangle carries much of its load at the corners, so FE finds less stress than WRC 537 at the middle of the edges and more at the corners. '
   + 'The corner value is a singularity of this model: it rises as the mesh is refined, and on a real lug the weld fillet sets it. '
   + 'Treat a large FE / WRC ratio, or a corner value well above WRC, as a reason to look closer, not as a pass or fail.';

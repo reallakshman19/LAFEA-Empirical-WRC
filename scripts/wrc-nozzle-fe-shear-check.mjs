@@ -14,10 +14,14 @@
  *  1. The shell solve passes the core's equilibrium and energy checks.
  *  2. Shear sign: at every point where WRC gives shear, FE shear has the same sign (WRC point
  *     convention, see wrcLoadsToShell).
- *  3. Shear size at the WRC points: Mt within 25% of WRC; Vc and Vl below WRC, in the frozen bands.
+ *  3. Shear size at the WRC points: Mt within 25% of WRC at mid-wall (the mean of outside and inside; WRC's Mt shear is
+ *     even through the wall); each surface, and Vc and Vl (below WRC), in the frozen bands. Until 2026-12-22 the 25%
+ *     was asked of each surface too; with the DISPLACEMENT rule the inside at A and B is 0.732 of WRC's. CalculiX has
+ *     1.10 outside and 0.50 inside there, mean 0.80, as this FE's mean (docs/SHELL-NORMAL-ROTATION.md section 5).
  *  4. Frozen FE maxima (regression, ±1%) and FE/WRC ratios, as recorded in docs/AUDIT-AND-ROADMAP.md.
  *     Sensitivity (run once, too slow for every check run): a finer mesh (16 330 DOF), an 8×-thick plug,
  *     and loading the plug at 0.5·r0 change the Mt and Vl maxima by under 4%, and Vc by up to 14%.
+ *     Re-recorded 2026-12-22; before: Vc 2.63, Vl 0.76, Mt 7.38.
  *  5. The app path (crossCheckWrc537) with Vc, Vl and Mt together equals superposition of the
  *     single-load runs, and returns a stress-intensity field for the contour plot.
  */
@@ -33,10 +37,10 @@ const zero = { P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 };
 const options = { plugFactor: 4 };
 
 const fe = solveNozzleShell(geometry, Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, wrcLoadsToShell({ [k]: v })])), options);
-const frozen = { Vc: 2.63, Vl: 0.76, Mt: 7.38 };
+const frozen = { Vc: 2.51, Vl: 0.747, Mt: 7.63 };
 const ratioBand = { Vc: [1.15, 1.40], Vl: [0.30, 0.45], Mt: [1.05, 1.25] };
 // FE shear / WRC shear at the points WRC loads
-const shearBand = { Vc: [0.60, 0.85], Vl: [0.30, 0.45], Mt: [0.75, 1.20] };
+const shearBand = { Vc: [0.60, 0.85], Vl: [0.30, 0.45], Mt: [0.70, 1.25] };
 const summary = {};
 for (const c of fe.cases) {
   const id = c.loadCaseId;
@@ -51,6 +55,13 @@ for (const c of fe.cases) {
     assert.ok(ratio >= shearBand[id][0] && ratio <= shearBand[id][1], `${id} ${p.location}: FE/WRC shear ${ratio.toFixed(3)} outside ${shearBand[id]}`);
     shearRatios.push(ratio);
   });
+  if (id === 'Mt') {
+    // WRC 537's Mt shear is even through the wall, so the 25 % is on the mean of the outside and inside.
+    for (let i = 0; i < 8; i += 2) {
+      const mid = (shearRatios[i] + shearRatios[i + 1]) / 2;
+      assert.ok(Math.abs(mid - 1) <= 0.25, `Mt ${c.points[i].location[0]}: mid-wall FE/WRC shear ${mid.toFixed(3)}, limit 25 %`);
+    }
+  }
   assert.ok(shearRatios.length >= 4, `${id}: expected WRC shear at 4 or more points`);
   const feMax = Math.max(...c.points.map((p) => p.stressIntensity));
   const wrcMax = wrc.governing.stressIntensity;

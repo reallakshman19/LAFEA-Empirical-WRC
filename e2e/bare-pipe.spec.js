@@ -39,7 +39,7 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr')).toHaveCount(1);
-  await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr').first()).toContainText('50.8');
+  await expect(tab.locator('[data-role="barepipe-fe-table"] tbody tr').first()).toContainText('52.2');
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden();
   await tab.locator('[data-bp="bearing.length"]').fill('120');
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeVisible();

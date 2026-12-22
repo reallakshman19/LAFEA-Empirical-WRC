@@ -6,15 +6,16 @@
  *  Benchmarks, criteria set before the runs (2026-12-19, docs/BARE-PIPE.md). Misses are recorded, not refitted; each
  *  value is also frozen (±1 percentage point) so a change is seen.
  *  B1. A band all round a long cylinder (Timoshenko and Woinowsky-Krieger, exact): R 100, t 2, the band √(R·t)/2 wide.
- *      Bending stress and deflection at the centre within 3 %. Level 2: −2.2 % and −1.9 %, pass. Level 1: −3.7 % and
- *      −2.3 %, the bending a miss.
- *  B2. The pinched cylinder with end diaphragms (MacNeal and Harder 1985; 1.8248e-5): within 5 %. Level 1: −8.7 %,
- *      a miss (level 2 −8.1 %; 88,000 unknowns −7.4 %; it converges slowly).
+ *      Bending stress and deflection at the centre within 3 %. Level 2: −1.3 % and −0.8 %, level 1: −2.4 % and −1.5 %,
+ *      pass.
+ *  B2. The pinched cylinder with end diaphragms (MacNeal and Harder 1985; 1.8248e-5): within 5 %. Level 1: −0.8 %, pass.
  *  B4. A 20 × 20 mm patch on R 100, t 2, 600 mm long, against the series (barepipe-series.js, itself within 0.1 % of
  *      B2's reference): the bending stress at the patch's centre, round and along the pipe, within 10 %. Level 1:
- *      round −9.6 %, pass; along −15.6 %, a miss.
+ *      round −0.0 %, along −0.2 %, pass.
  *  E.  The CRF workbook's example (4 in, 3.05 wall, bearing 100 × 1.778, 1,000 N): level 0 and 1, the peak against the
- *      series (−4.6 % and −4.3 %), and the mesh change (under 1 %). No tolerance was set beforehand; frozen.
+ *      series (−1.9 % and −1.8 %), and the mesh change (under 1 %). No tolerance was set beforehand; frozen.
+ *  Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md). Before: B1 −2.2, −1.9,
+ *  −3.7 (a miss) and −2.3 %; B2 −8.7 % (a miss); B4 −9.6 and −15.6 % (a miss); E −4.6 and −4.3 %. Criteria unchanged.
  */
 import assert from 'node:assert/strict';
 import { buildBarePipeFe, barePipeFeProblems, barePipeFeSpec, solveBarePipeFe } from '../src/app/barepipe/barepipe-fe.js';
@@ -58,8 +59,8 @@ const frozen = (value, observed, what) => assert.ok(Math.abs(value - observed) <
     assert.ok(Math.abs(out[level].m) < 0.05 * ex.bending, 'no stress along the pipe but bending (the beam part is zero for a band)');
   }
   assert.ok(Math.abs(out[2].b) <= 0.03 && Math.abs(out[2].w) <= 0.03, 'B1 passes at level 2');
-  frozen(out[2].b, -0.0218, 'B1 bending, level 2'); frozen(out[2].w, -0.0187, 'B1 deflection, level 2');
-  frozen(out[1].b, -0.0371, 'B1 bending, level 1'); frozen(out[1].w, -0.0228, 'B1 deflection, level 1');
+  frozen(out[2].b, -0.0125, 'B1 bending, level 2'); frozen(out[2].w, -0.0080, 'B1 deflection, level 2');
+  frozen(out[1].b, -0.0243, 'B1 bending, level 1'); frozen(out[1].w, -0.0147, 'B1 deflection, level 1');
   ok(`B1 band round a long cylinder (criterion 3 %): level 2 bending ${pct(out[2].b)}, deflection ${pct(out[2].w)}, pass; level 1 ${pct(out[1].b)}, ${pct(out[1].w)}`);
 }
 
@@ -67,9 +68,9 @@ const frozen = (value, observed, what) => assert.ok(Math.abs(value - observed) <
 {
   const r = solveBarePipeFe({ Rm: 300, T: 3, Lp: 600, loads: [{ x0: 300, theta0: 0, c1: 0, c2: 0, F: 1 }, { x0: 300, theta0: Math.PI, c1: 0, c2: 0, F: 1 }], pad: null }, { level: 1, elasticModulus: 3e6 });
   const e = rel(r.centre.inwardDeflection, 1.8248e-5);
-  assert.ok(!(Math.abs(e) <= 0.05), 'B2 is a recorded miss: if it passes now, update docs/BARE-PIPE.md');
-  frozen(e, -0.0867, 'B2 level 1');
-  ok(`B2 pinched cylinder (criterion 5 %): level 1 ${pct(e)}, a recorded miss`);
+  assert.ok(Math.abs(e) <= 0.05, 'B2 passes');
+  frozen(e, -0.0079, 'B2 level 1');
+  ok(`B2 pinched cylinder (criterion 5 %): level 1 ${pct(e)}, pass`);
 }
 
 // B4. A patch against the series.
@@ -81,9 +82,9 @@ const frozen = (value, observed, what) => assert.ok(Math.abs(value - observed) <
   const bh = rel((r.centre.in.h - r.centre.out.h) / 2, (s.in.h - s.out.h) / 2);
   const bx = rel((r.centre.in.x - r.centre.out.x) / 2, (s.in.x - s.out.x) / 2);
   assert.ok(Math.abs(bh) <= 0.10, 'B4 round the pipe passes');
-  assert.ok(!(Math.abs(bx) <= 0.10), 'B4 along the pipe is a recorded miss: if it passes now, update docs/BARE-PIPE.md');
-  frozen(bh, -0.096, 'B4 round'); frozen(bx, -0.156, 'B4 along');
-  ok(`B4 patch against the series (criterion 10 %): bending round ${pct(bh)}, pass; along ${pct(bx)}, a recorded miss`);
+  assert.ok(Math.abs(bx) <= 0.10, 'B4 along the pipe passes');
+  frozen(bh, -0.0003, 'B4 round'); frozen(bx, -0.0024, 'B4 along');
+  ok(`B4 patch against the series (criterion 10 %): bending round ${pct(bh)}, along ${pct(bx)}, pass`);
 }
 
 // E. The workbook example.
@@ -93,7 +94,7 @@ const frozen = (value, observed, what) => assert.ok(Math.abs(value - observed) <
   const [r0, r1] = [0, 1].map((level) => solveBarePipeFe(spec, { level }));
   const e0 = rel(r0.peak.intensity, series);
   const e1 = rel(r1.peak.intensity, series);
-  frozen(e0, -0.046, 'example level 0'); frozen(e1, -0.043, 'example level 1');
+  frozen(e0, -0.0194, 'example level 0'); frozen(e1, -0.0180, 'example level 1');
   assert.ok(Math.abs(rel(r1.peak.intensity, r0.peak.intensity)) < 0.01, 'mesh change under 1 %');
   assert.ok(Math.abs(r1.peak.along) < 2 && Math.abs(r1.peak.around) < 2 && r1.peak.surface === 'outside', 'the peak under the bearing\'s centre, outside');
   ok(`E the workbook example: FE ${r0.peak.intensity.toFixed(2)} / ${r1.peak.intensity.toFixed(2)} MPa (levels 0, 1) against the series ${series.toFixed(2)} (${pct(e0)}, ${pct(e1)})`);

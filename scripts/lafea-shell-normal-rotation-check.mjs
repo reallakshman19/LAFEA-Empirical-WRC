@@ -1,15 +1,15 @@
 /**
  * The shell core's two rules for a node's rotation about its own normal (src/core/local-shell/transformation.js,
- * docs/SHELL-NORMAL-ROTATION.md). The default (NODAL_FIT) is unchanged; DISPLACEMENT is an option, off by default.
- *  1. Left out and named NODAL_FIT, the elements are identical; an unknown rule is refused.
- *  2. DISPLACEMENT on a curved patch: rigid turns give no nodal force; a plain element's stiffness is the default's
+ * docs/SHELL-NORMAL-ROTATION.md). DISPLACEMENT is the default since 2026-12-22; NODAL_FIT, the rule before, stays by name.
+ *  1. Left out and named DISPLACEMENT, the elements are identical; an unknown rule is refused.
+ *  2. DISPLACEMENT on a curved patch: rigid turns give no nodal force; a plain element's stiffness is NODAL_FIT's
  *     where all normals are parallel (nothing is lost there, so the rules must agree).
- *  3. The closed ring: with an even number of lines round it the default has a seventh motion without stiffness (a
+ *  3. The closed ring: with an even number of lines round it NODAL_FIT has a seventh motion without stiffness (a
  *     mechanism); DISPLACEMENT has the six rigid motions and no more. Both have six with an odd number.
  *  4. Against shell theory (not another FE), the same mesh and elements: the pinched cylinder (MacNeal and Harder 1985,
  *     1.8248e-5) and a patch load against the double series. Criteria are the ones docs/BARE-PIPE.md set on 2026-12-19:
- *     5 % and 10 %. DISPLACEMENT meets them; the default misses them (-8.67 % and -15.60 %, frozen as misses in
- *     wrc-bare-pipe-fe-check.mjs, not run again here). Frozen at +-1 percentage point.
+ *     5 % and 10 %. DISPLACEMENT meets them; NODAL_FIT missed them (-8.67 % and -15.60 %, recorded
+ *     2026-12-19, not run again here). Frozen at +-1 percentage point.
  */
 import assert from 'node:assert/strict';
 import { BASE_LIMITATIONS, CANONICAL_UNITS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../src/core/local-shell/index.js';
@@ -20,6 +20,7 @@ import { solveBarePipeFe } from '../src/app/barepipe/barepipe-fe.js';
 import { cylinderSeries } from '../src/app/barepipe/barepipe-series.js';
 
 const NEW = { normalRotation: NORMAL_ROTATION.DISPLACEMENT };
+const OLD = { normalRotation: NORMAL_ROTATION.NODAL_FIT };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
@@ -86,13 +87,14 @@ function freeMotions(model, options) {
 
 // 1. The default is the default.
 const ring = strip({ around: 25, curved: true });
-assert.deepEqual(buildShellElementEvidence(ring, { normalRotation: NORMAL_ROTATION.NODAL_FIT }), buildShellElementEvidence(ring));
+assert.deepEqual(buildShellElementEvidence(ring, NEW), buildShellElementEvidence(ring));
+assert.notDeepEqual(buildShellElementEvidence(ring, OLD), buildShellElementEvidence(ring));
 assert.throws(() => buildShellElementEvidence(ring, { normalRotation: 'OTHER' }), /Unknown normal rotation rule/u);
 {
-  const [e] = buildShellElementEvidence(ring, NEW);
-  assert.ok(e.formulaIds.some((id) => /DISPLACEMENT_NORMAL_ROTATION/u.test(id)) && !buildShellElementEvidence(ring)[0].formulaIds.some((id) => /DISPLACEMENT_NORMAL_ROTATION/u.test(id)), 'the option\'s elements carry their own formula id');
+  const [e] = buildShellElementEvidence(ring);
+  assert.ok(e.formulaIds.some((id) => /DISPLACEMENT_NORMAL_ROTATION/u.test(id)) && !buildShellElementEvidence(ring, OLD)[0].formulaIds.some((id) => /DISPLACEMENT_NORMAL_ROTATION/u.test(id)), 'the default\'s elements carry their own formula id');
 }
-ok('1 left out = NODAL_FIT, element by element; an unknown rule is refused');
+ok('1 left out = DISPLACEMENT, element by element; an unknown rule is refused');
 
 // 2. Rigid turns; agreement where the normals are parallel.
 {
@@ -107,36 +109,36 @@ ok('1 left out = NODAL_FIT, element by element; an unknown rule is refused');
   }
   assert.ok(worst < 1e-12, `a rigid turn makes force: ${worst}`);
   const flat = strip({ around: 3, curved: false });
-  const a = buildShellElementEvidence(flat); const b = buildShellElementEvidence(flat, NEW);
+  const a = buildShellElementEvidence(flat, OLD); const b = buildShellElementEvidence(flat, NEW);
   const gap = Math.max(...a.map((e, i) => Math.max(...e.globalStiffness.flatMap((row, r) => row.map((v, c) => Math.abs(v - b[i].globalStiffness[r][c])))) / Math.max(...e.globalStiffness.flat().map(Math.abs))));
   assert.ok(gap < 1e-12, `flat: the two rules differ by ${gap}`);
-  ok(`2 DISPLACEMENT: rigid turns make no force (${worst.toExponential(0)}); on a flat plate it equals the default (${gap.toExponential(0)})`);
+  ok(`2 DISPLACEMENT: rigid turns make no force (${worst.toExponential(0)}); on a flat plate it equals NODAL_FIT (${gap.toExponential(0)})`);
 }
 
 // 3. The ring's motions without stiffness.
 {
   const count = (around, options) => freeMotions(strip({ around, curved: true }), options);
-  assert.equal(count(24), 7, 'the default\'s even ring has a mechanism; if not, the odd-lines rule in barepipe-fe.js can go');
+  assert.equal(count(24, OLD), 7, 'NODAL_FIT\'s even ring has a mechanism');
+  assert.equal(count(25, OLD), 6);
+  assert.equal(count(24), 6);
   assert.equal(count(25), 6);
-  assert.equal(count(24, NEW), 6);
-  assert.equal(count(25, NEW), 6);
-  ok('3 closed ring, motions without stiffness: default 7 (24 lines), 6 (25 lines); DISPLACEMENT 6 and 6');
+  ok('3 closed ring, motions without stiffness: NODAL_FIT 7 (24 lines), 6 (25 lines); the default 6 and 6');
 }
 
 // 4. Against shell theory.
 {
   const frozen = (v, seen, what) => assert.ok(Math.abs(v - seen) <= 0.01, `${what}: ${pct(v)}, frozen at ${pct(seen)}`);
   const pinched = { Rm: 300, T: 3, Lp: 600, loads: [0, Math.PI].map((theta0) => ({ x0: 300, theta0, c1: 0, c2: 0, F: 1 })), pad: null };
-  const now = solveBarePipeFe(pinched, { level: 1, elasticModulus: 3e6, ...NEW }).centre.inwardDeflection / 1.8248e-5 - 1;
+  const now = solveBarePipeFe(pinched, { level: 1, elasticModulus: 3e6 }).centre.inwardDeflection / 1.8248e-5 - 1;
   assert.ok(Math.abs(now) <= 0.05);
   frozen(now, -0.0079, 'pinched, DISPLACEMENT');
-  ok(`4 pinched cylinder (criterion 5 %): DISPLACEMENT ${pct(now)}, pass (default -8.67 %, a miss)`);
+  ok(`4 pinched cylinder (criterion 5 %): DISPLACEMENT ${pct(now)}, pass (NODAL_FIT -8.67 %, a miss)`);
   const load = { x0: 300, theta0: 0, c1: 10, c2: 10, F: 1000 };
   const s = cylinderSeries({ R: 100, t: 2, Lp: 600, E: 200000, nu: 0.3, loads: [load], points: [{ x: 300, theta: 0 }], m: 1500, n: 1500 })[0];
-  const c = solveBarePipeFe({ Rm: 100, T: 2, Lp: 600, loads: [load], pad: null }, { level: 1, ...NEW }).centre;
+  const c = solveBarePipeFe({ Rm: 100, T: 2, Lp: 600, loads: [load], pad: null }, { level: 1 }).centre;
   const bending = ['h', 'x'].map((k) => (c.in[k] - c.out[k]) / (s.in[k] - s.out[k]) - 1);
   assert.ok(bending.every((v) => Math.abs(v) <= 0.10));
   frozen(bending[0], -0.0003, 'patch round, DISPLACEMENT'); frozen(bending[1], -0.0024, 'patch along, DISPLACEMENT');
-  ok(`4 patch load (criterion 10 %), bending round and along: DISPLACEMENT ${bending.map(pct).join(', ')}, pass (default -9.58 %, -15.60 %, a miss)`);
+  ok(`4 patch load (criterion 10 %), bending round and along: DISPLACEMENT ${bending.map(pct).join(', ')}, pass (NODAL_FIT -9.58 %, -15.60 %, a miss)`);
 }
 console.log(`shell normal rotation: ${checks} checks PASS`);

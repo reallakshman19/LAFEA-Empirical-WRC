@@ -34,8 +34,8 @@ export const BARE_PIPE_FE_E = 200000;
 export const BARE_PIPE_FE_NU = 0.3;
 /** Mesh levels: the finest element as a share of the smallest of the wall and the footprint's sizes, the growth away
  * from the edges, and the largest element round the pipe and along it as shares of √(Rm·T). The flat triangles need
- * the elements round the pipe narrow against √(Rm·T): at 1.1·√(Rm·T) a load all round the pipe reads 11 % low, at
- * 0.35·√(Rm·T) 2 to 3 % low (docs/BARE-PIPE.md). */
+ * the elements round the pipe narrow against √(Rm·T): with the shell core's rule before 2026-12-22, at 1.1·√(Rm·T) a load
+ * all round the pipe read 11 % low, at 0.35·√(Rm·T) 2 to 3 % low (docs/BARE-PIPE.md). */
 export const BARE_PIPE_FE_LEVELS = Object.freeze([
   Object.freeze({ fine: 0.5, growth: 1.3, hoop: 0.6, along: 1.2, around: 32 }),
   Object.freeze({ fine: 0.35, growth: 1.25, hoop: 0.4, along: 0.9, around: 48 }),
@@ -171,7 +171,8 @@ export function buildBarePipeFe(spec, options = {}) {
   const coarseS = Math.min((2 * C) / lv.around, lv.hoop * root);
   const coarseX = Math.max(fine, lv.along * root);
   const sLines = gridLines(sKeys, -C, C, fine, coarseS, lv.growth, true);
-  // An odd number of lines round the pipe. With an even number, the shell core's triangles (whose nodal rotations are
+  // An odd number of lines round the pipe, kept so that the meshes stay as benchmarked. It was needed with the shell core's
+  // NODAL_FIT rule (the default before 2026-12-22): with an even number its triangles (whose nodal rotations are
   // taken in each node's own tangent plane) admit a mode of zero stiffness, every column of nodes turning about the
   // round-the-pipe axis opposite to its neighbours; an odd count cannot close it round the pipe. Split the widest gap.
   if (sLines.length % 2 === 0) {
