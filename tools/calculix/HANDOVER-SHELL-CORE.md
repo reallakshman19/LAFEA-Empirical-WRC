@@ -3,6 +3,9 @@
 From ADV/CCX, 22 Dec 2026. The owner decided that ADV/FEA fixes the solver in its own PR, with the CalculiX comparison as
 the test, and that ADV/JNC waits for it.
 
+> **Status, 22 Dec 2026 (UTC):** done in PR 128, and the records are updated for it: 33 of 70 within 3 %. That is one more than the 32
+> below, because PR 124's finer trunnion tube mesh came in between. Section 5 is still open. The rest is kept as it was written.
+
 **The short version:** the repair is already written. ADV/JNC's PR 122 has it as an option, off by default. Your job is to
 make it the default for the flat triangle, settle the ten checks below with the owner's yes, and take on what is left.
 It brings 32 of 70 quantities within 3 % of CalculiX, from 17. The other 38 need something more.
@@ -112,6 +115,15 @@ browser tests, and the falsifiers.
 
 **Peak stresses against EPRI get worse.** ADV/JNC found C in-plane within its 25 % goes from 22 to 17 of 26 models, and
 out-of-plane from 25 to 18. The owner should see this next to the gains before saying yes.
+
+**Added when the records were updated (PR 128):**
+
+- **Largest model.** The generic solve (`calculateLocalShell`: the nozzle, and the core check here) hashes all element records as
+  one text. The repaired rule makes a record about 5 % longer (17,136 to 17,988 characters on the nozzle), so the text reaches Node's
+  length limit sooner: a cylinder of 18,528 elements solved before and now stops with "Invalid string length"; 12,880 still solves.
+  The nozzle's own mesh here has 3,808.
+- **Mesh, again.** With the repair the nozzle's movement also climbs with the mesh: 0.8626, 0.8696, 0.8752 mrad under Ml (0.8863).
+- **A narrow pass.** EPRI E4 torsion passes at -2.99 %. A small later change can turn it into a new miss, and the gate red.
 
 ## 6. The test
 

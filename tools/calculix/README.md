@@ -44,20 +44,24 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
 - A shell's `P` acts on its true outer face; the app's on its mid-wall.
 - An axisymmetric model is a 2° sector: printed totals × 180 are the full ring.
 
-## What the first comparison found (22 Dec 2026)
+## What it shows (22 Dec 2026)
 
-Skirt T1 and the flange agree within 0.02 %. The shell cases do not: 53 quantities are outside 3 %, and in every one the
-app is the stiffer code. CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's
-own published FE on the branch bending values.
+| | Within 3 % | Within 10 % |
+|---|---|---|
+| First comparison | 17 of 70 | 34 of 70 |
+| With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
 
-- **One cause is located** in the shared shell core, `src/core/local-shell/transformation.js`. Each element's rigid turn
-  is estimated from its three nodes by least squares, and on a curved wall part of the real twist is read as a rigid turn
-  about the wall's normal, which adds stiffness that is not there. It does not go away with a finer mesh (core check: 24 %
-  low on every mesh tried).
-- **A repair exists**, as an option that is off by default, in ADV/JNC's PR 122. Tried here in a scratch copy, it takes the core
-  check to within 0.4 %, buckling B2 from +5.0 % to +1.1 %, and 32 of 70 quantities within 3 %, from 17.
-- **Something else remains** in the nozzle, shoe, trunnion and branch models: 38 quantities stay outside 3 % with the repair.
-  The leads, and what making it the default would break, are in `HANDOVER-SHELL-CORE.md`, written for ADV/FEA.
-- **Which way it errs:** movements, flexibilities and nearly all local stresses read low, and the buckling pressure reads high.
+CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
+branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
 
-Nothing in the app's solvers was changed for this comparison.
+- **The main cause is repaired.** `src/core/local-shell/transformation.js` read part of a curved wall's real twist as a rigid
+  turn about the wall's normal, which added stiffness that is not there, on any mesh. PR 122 has the repair and PR 128 makes it
+  the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
+- **37 quantities still miss**, in the nozzle, shoe, trunnion and branch models. No cause is proven for all of them; the leads
+  are in `HANDOVER-SHELL-CORE.md`, section 5.
+- **Which way it errs now:** movements and flexibilities still read low, by up to 17 % (the trunnion tab's example, in-plane).
+  Local stresses miss both ways: from 20 % low (nozzle, Ml at Al, circumferential) to 9.5 % high (example trunnion).
+- **Three got worse by more than 1 point:** the nozzle's longitudinal stress at Cl under P (-14.9 to -16.2 %), and the example
+  trunnion's longitudinal hot spots under ML at Au (-3.7 to +9.5 %) and Al (-3.6 to +5.0 %).
+
+Nothing in the app's solvers was changed by the comparison itself.
