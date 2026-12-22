@@ -21,6 +21,7 @@ import '../shoe/shoe.css';
 import '../convergence/convergence.css';
 import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
 import { DEFAULT_TRUNNION_CASE, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase, trunnionScheduleOptions, withTrunnionInput } from './trunnion-case.js';
+import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
@@ -62,7 +63,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Pipe trunnion (dummy leg)',
     basis: 'Local stress in the pipe by Kellogg 3810, WRC 537 where it applies, weld ring, shell FE. Lengths mm, forces N, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'openModeller', label: 'Open in modeller', title: 'Build this trunnion in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Trunnion inputs', body: [
@@ -77,6 +78,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       <div class="kit__main">
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
+        <div data-slot="modellerNote" hidden></div>
         <div data-slot="verdict"></div>
         <h2 class="wrc__h3">Hand checks</h2>
         <div data-slot="hand"></div>
@@ -222,7 +224,9 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
-    if (act === 'feRun') start();
+    if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#pipe-trunnion`); }
+    else if (act === 'modellerBack') { state = normalizeTrunnionCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
+    else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
@@ -233,6 +237,13 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
 
+  // Roadmap 2.1: the trunnion sent back from the Local modeller is already the saved case; say what changed.
+  const arrival = takeArrival('pipe-trunnion');
+  if (arrival) {
+    const box = $('[data-slot="modellerNote"]');
+    box.hidden = false;
+    box.innerHTML = `<p class="wrc__help" data-role="trunnion-from-modeller"><strong>${esc(arrival.note)}</strong> <button type="button" data-act="modellerBack">Put the case back as it was</button></p>`;
+  }
   fill();
   render();
   return {
