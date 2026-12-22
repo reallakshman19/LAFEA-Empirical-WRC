@@ -95,6 +95,7 @@ refuses([], /no round trunnion "trunnion-attachment"/u);
 refuses(edit(model, 'trunnion-placed', { inclination: 10 }), /inclined 10°/u);
 refuses(edit(model, 'trunnion-placed', { offset: -5000 }), /does not reach out of the pipe/u);
 refuses(edit(model, 'trunnion-pad-position', { station: 0.4 }), /not centred on the trunnion/u);
+refuses(model.map((f) => (f.id === 'trunnion-attachment' ? { ...f, params: {} } : f.id === 'trunnion-reinforcement' ? { ...f, id: 'other-pad' } : f)), /possible pad; choose its owner/u);
 refuses(edit(model, 'trunnion-pad-section', { thickness: 30 }), /does not start at the trunnion/u);
 refuses(model.map((f) => (f.id === 'pipe-path' ? { ...f, op: 'arc-path' } : f)), /not on a straight pipe/u);
 refuses(model.map((f) => (f.id === 'trunnion-tube' ? { ...f, op: 'solid-box' } : f)), /no round trunnion/u);

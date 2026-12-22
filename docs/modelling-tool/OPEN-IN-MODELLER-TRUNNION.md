@@ -44,7 +44,7 @@ not pass or fail the trunnion.
 ## Checks
 
 - `scripts/lafea-modeller-trunnion-link-check.mjs`: 120 round trips, edits, refusals, the FE comparison, blank inputs.
-- `scripts/lafea-modeller-trunnion-link-falsifiers.mjs`: ten breaks, each caught.
+- `scripts/lafea-modeller-trunnion-link-falsifiers.mjs`: eleven breaks, each caught.
 - `e2e/lafea-modeller-trunnion-link.spec.js`: the whole way in the browser, with the tab's FE numbers set beside the modeller's.
 
 Pictures: `modeller-trunnion-2-1/`.

@@ -71,7 +71,9 @@ export function readTrunnion(features, id = `${TRUNNION_PREFIX}-attachment`) {
   if (!l) throw new Error(`There is no round trunnion "${id}" on a pipe in this model: open one from the Pipe trunnion tab, or build one with the assembly tool.`);
   if (l.hostSection?.op !== 'annulus' || l.hostPath?.op !== 'line-path') throw new Error('The trunnion is not on a straight pipe made here (an annulus swept along a line): the tab can only take a trunnion on such a pipe.');
   const { placement, pad: band, padPlacement, padSection } = l;
-  const problems = [...l.warnings]; // a pad or bore whose owner is unclear is not guessed
+  // A pad or bore whose owner is unclear is not guessed. A pad deleted from the model is simply no pad.
+  const deleted = !features.some((f) => f.id === l.trim.params.assemblyLinks?.pad);
+  const problems = l.warnings.filter((w) => !(deleted && w.startsWith('Stored pad')));
   if (num(placement.params.inclination) !== 0) problems.push(`The trunnion is inclined ${placement.params.inclination}°: the tab's trunnion stands square to the pipe.`);
   let [radius, wall, length] = [num(l.source.params.radius), 0, num(l.source.params.length)];
   if (l.section) {
