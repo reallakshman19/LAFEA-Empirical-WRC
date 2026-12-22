@@ -15,6 +15,9 @@ import '../convergence/convergence.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { skirtConvergence } from '../convergence/skirt-series.js';
+import '../stress-categories/stress-categories.css';
+import { categoriesHtml } from '../stress-categories/category-view.js';
+import { skirtCategories, skirtVerdictId } from '../stress-categories/skirt-categories.js';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
 import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, SOURCE_WORDS, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withInsulation } from './skirt-case.js';
 import { INSULATION_WORDS, SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
@@ -221,6 +224,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       ${[['shell', c.peak.shell], ['ring', c.peak.ring], ['head', c.peak.head]].map(([part, v]) => `<tr><td>Highest in the ${part}</td><td>${f1(v)}</td><td>—</td>${verdict(`peak-${part}`)}</tr>`).join('')}
       </tbody></table>
       <p class="wrc__help">Thermal (secondary) stress only. The linearised numbers are the ones to compare with a range limit; the corner peak is not converged by nature. FE ÷ shell estimate at the top: ${f2(c.top.axialBending / c.shellTopBending)}.</p>
+      ${categoriesHtml(skirtCategories(c.last, hand.case.design.S === '' ? null : Number(hand.case.design.S)), { verdictOf: () => judgedOf(study, skirtVerdictId()), judging })}
       ${convergenceHtml(study, { judging })}
       ${junctionSvg(c.last)}`;
   }

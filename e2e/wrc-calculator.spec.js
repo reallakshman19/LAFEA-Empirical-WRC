@@ -236,17 +236,30 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await page.mouse.move(target.x, target.y);
   await expect(readout).toContainText(/Outside surface: \d+\.\d\d MPa at s = \d+ mm, x = -?\d+ mm/);
 
+  // Roadmap 1.2: the stress categories name their Table 5.6 row, need S, and take it without a new run.
+  const categories = calc.locator('[data-role="stress-categories"]');
+  await expect(categories.locator('[data-role="category-row"]')).toContainText('Any shell or head: near nozzle or other opening');
+  await expect(categories.locator('[data-role="category-required"]')).toContainText('allowable stress S');
+  await calc.locator('[data-k="allowableS"]').fill('138');
+  await expect(categories).toHaveAttribute('data-status', 'CALCULATED');
+  await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(3);
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('2.16');
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('414.00 3 S');
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('Within');
+
   // The downloaded report carries the FE section and the contour while the run is current
   const [download] = await Promise.all([page.waitForEvent('download'), calc.locator('[data-act="download"]').click()]);
   const report = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
   expect(report).toContain('Shell FE cross-check (LAFEA shell solver)');
   expect(report).toContain('data-surface="l"');
+  expect(report).toContain('Stress categories at the junction, from the FE');
 
   await calc.locator('[data-load="Ml"]').fill('40000');
   await expect(calc.locator('[data-slot="feResult"]')).toContainText('Inputs have changed');
+  await expect(categories, 'no categories from a run of other loads').toHaveCount(0);
 
   // Roadmap 1.1: a coarser and a finer mesh then judge every number, which stays as it is.
-  await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(9, { timeout: 200000 });
+  await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(13, { timeout: 200000 });
   await expect(calc.locator('.wrc__fetable tbody .cv-chip')).toHaveCount(8);
   await expect(calc.locator('.wrc__fetable tbody .cv-chip[data-verdict="NOT_JUDGED"]')).toHaveCount(0);
   await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.23 at Du');

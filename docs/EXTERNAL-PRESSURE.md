@@ -48,19 +48,26 @@ Pass when within 3 % of 4D/Rm³. This shows the load stiffness K_L is what bring
 ## Results (the default mesh, level 1, one-lobe model)
 
 Re-recorded 2026-12-22 with the shell core's repaired rotation rule (docs/SHELL-NORMAL-ROTATION.md); the last column is the
-result of 2026-12-20. The FE is now below Donnell on B2 to B4 instead of above it. In CalculiX B2 is 1.1 % below this FE.
+result before the rule changed, with the end-thrust correction below (both re-solved 2026-12-22). The FE is now below Donnell on B2 to B4 instead of above it. In CalculiX B2 is 1.1 % below this FE.
 
 | # | FE, MPa | Reference, MPa | FE ÷ reference | n (FE / reference) | Verdict | Before |
 |---|---|---|---|---|---|---|
 | B1 | 0.4478 | Bresse 0.4396 | +1.9 % | 2 / 2 | pass (3 %) | 0.4479, +1.9 % |
 | B2 | 2.100 | Donnell 2.119 | −0.9 % | 8 / 8 | pass (5 %) | 2.181, +2.9 % |
 | B3 | 5.624 | Donnell 5.713 | −1.6 % | 5 / 5 | pass (5 %) | 5.761, +0.8 % |
-| B4 | 1.945 | Donnell 1.968 | −1.2 % | 8 / 8 | pass (5 %) | 2.022, +2.7 % |
-| B5 | coarse 5.650, fine 5.624 | | 0.46 % apart | 5 / 5 | pass (3 %) | 0.45 % apart |
+| B4 | 1.948 | Donnell 1.968 | −1.0 % | 8 / 8 | pass (5 %) | 2.024, +2.9 % (2.022 before the correction below) |
+| B5 | coarse 5.650, fine 5.624 | | 0.46 % apart | 5 / 5 | pass (3 %) | coarse 5.787, fine 5.761, 0.45 % apart |
 | B6 | 0.5965 (K_G alone) | 4D/Rm³ 0.5861 | +1.8 % | 2 | pass (3 %) | 0.5967, +1.8 % |
 
 Every run: t = 10 mm, Rm = Rm/t × 10. The static step's hoop stress at mid-length is within 0.5 % of p·Rm/t; energy
 equals work to 1e-13; the mode's Rayleigh quotient equals λ to 1e-11. Every case buckles in one half-wave along.
+
+**Corrected 2026-12-22, on the owner's word.** (1) The closed ends' thrust gave the lobe's two edge lines a full share
+each, not half, so the seam line carried double: B4 2.022 to 2.024 MPa, and the tab's example 1.4126 to 1.4131 MPa.
+Cases without closed ends do not change. (2) The mode shape was read in the order the mesh was built, though the model
+sorts its nodes by name, so the shape drawn on the tab was jagged; the pressure never used it, and the lobes and
+half-waves read from it were the same. No tolerance was changed. The check now also needs the thrust to be p·π·Rm²
+and the shape round the pipe to be one smooth wave of the lobes read.
 
 **How the model got there (judgement, recorded):** the first run used the whole ring with 8 lines a lobe and read
 21 % above Donnell on B3. Refining round the pipe brought it down steadily (16 lines a lobe +5 %, 32 +1.3 %, 48 +0.9 %,

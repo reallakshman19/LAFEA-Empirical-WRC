@@ -3,6 +3,7 @@
  * (lafea/nozzle-worker.js), which puts the outcome on the result as `convergence`. The middle mesh is the one the tab
  * has always used and still shows (nozzle-shell.js and lug-shell.js defaults); the other two only judge it. Pure.
  */
+import { nozzleSections } from '../stress-categories/nozzle-categories.js';
 import { judgedItem, meshesOf } from './series.js';
 
 /** Grid intervals along the patch side (even) and element rings out from the attachment, coarsest first. */
@@ -16,11 +17,13 @@ export const NOZZLE_SHOWN = 1;
 export function nozzleConvergence(results) {
   const { sizes, ...run } = meshesOf(results.map((r) => r.mesh.dofs));
   const quantity = 'WELD_STRUCTURAL_STRESS';
+  const sections = results.map(nozzleSections);
   return {
     ...run,
     items: [
       judgedItem(sizes, { id: 'governing', name: 'Highest of the 8 points', digits: 2, values: results.map((r) => r.feGoverning.fe), quantity }),
       ...results[0].rows.map((row, i) => judgedItem(sizes, { id: `point-${row.location}`, name: `Stress intensity at ${row.location}`, digits: 2, values: results.map((r) => r.rows[i].fe), quantity })),
+      ...sections[0].map(({ id }, i) => judgedItem(sizes, { id: `membrane-${id}`, name: `Membrane stress intensity at ${id}`, digits: 2, values: sections.map((s) => s[i].section.membraneIntensity), quantity: 'SCL_MEMBRANE_STRESS' })),
       ...(results[0].edgePeak ? [judgedItem(sizes, { id: 'edge-peak', name: 'Highest element beside the footprint', digits: 2, values: results.map((r) => r.edgePeak?.value), quantity, kind: 'CORNER' })] : []),
     ],
   };
