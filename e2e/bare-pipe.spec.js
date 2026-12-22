@@ -44,3 +44,27 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await tab.locator('[data-bp="bearing.length"]').fill('120');
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeVisible();
 });
+
+// Roadmap R5.2 (docs/BARE-PIPE-RECORD.md): Input required names a blank input; the sketch; the record to download,
+// with its benchmark cases.
+test('the bare pipe tab: input required, sketch and the validation record', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'BAREPIPE'); });
+  await page.reload();
+  const tab = page.locator('[data-empirical-subview="BAREPIPE"]');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Passes');
+  await expect(tab.locator('[data-slot="sketch"] svg[data-role="barepipe-sketch"]')).toContainText('L 100 mm along the pipe');
+
+  await tab.locator('[data-bp="load.F"]').fill('');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Input required: Bearing load');
+  await tab.locator('[data-bp="load.F"]').fill('1000');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Passes');
+
+  const download = page.waitForEvent('download');
+  await tab.getByRole('button', { name: 'Download record' }).click();
+  const html = await (await import('node:fs/promises')).readFile(await (await download).path(), 'utf8');
+  expect(html).toContain('Bare pipe on a bearing: validation record');
+  expect(html).toContain('2 of 2 cases pass');
+  expect(html).toContain('data-role="barepipe-sketch"');
+});
