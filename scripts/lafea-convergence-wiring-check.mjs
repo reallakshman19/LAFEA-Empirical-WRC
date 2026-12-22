@@ -38,7 +38,8 @@ for (const defaults of [NOZZLE_FE_DEFAULTS, LUG_FE_DEFAULTS]) {
     calls.push(o);
     const n = o.patchDivisions ?? 16;
     const v = 100 + 256 / n ** 2;
-    return { mesh: { dofs: 32 * n * n }, rows: [{ location: 'Au', fe: v }], feGoverning: { fe: v, location: 'Au' }, edgePeak: { value: 10 * n } };
+    const rows = ['Au', 'Al', 'Bu', 'Bl', 'Cu', 'Cl', 'Du', 'Dl'].map((location) => ({ location, fe: v, feCircumferential: location.endsWith('u') ? v : -v / 2, feLongitudinal: 0, feShear: 0 }));
+    return { geometry: { thickness: 10 }, mesh: { dofs: 32 * n * n }, rows, feGoverning: { fe: v, location: 'Au' }, edgePeak: { value: 10 * n } };
   };
   let posted = null;
   const r = solveOnThreeMeshes(fake, { plugFactor: 4 }, (shown) => { posted = shown; });
@@ -50,6 +51,9 @@ for (const defaults of [NOZZLE_FE_DEFAULTS, LUG_FE_DEFAULTS]) {
   assert.equal(judgedOf(r.convergence, 'governing').verdict, 'PASS');
   assert.ok(Math.abs(judgedOf(r.convergence, 'governing').richardson - 100) < 1e-6);
   assert.equal(judgedOf(r.convergence, 'edge-peak').verdict, 'SINGULAR');
+  // Roadmap 1.2: the section's membrane is judged as a section stress (3 %), a quarter of the point's value here.
+  assert.equal(judgedOf(r.convergence, 'membrane-A').quantity, 'SCL_MEMBRANE_STRESS');
+  assert.ok(Math.abs(judgedOf(r.convergence, 'membrane-A').values[1] - 101 / 4) < 1e-9);
   const failing = solveOnThreeMeshes((o) => { if (o.patchDivisions === 24) throw new Error('out of memory'); return fake(o); }, {});
   assert.equal(failing.feGoverning.fe, 101, 'a judging mesh that fails leaves the shown number');
   assert.equal(failing.convergence, null);

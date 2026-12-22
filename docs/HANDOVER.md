@@ -1752,6 +1752,18 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz22 Stress categories at the junction (roadmap 1.2, 2026-12-22)
+
+- `src/core/stress-categories/`: `section.js` (N and M on a section to membrane and bending, or a solid wall
+  linearised), `table-5-6.js` (the ASME VIII-2 Table 5.6 rows the owner confirmed, by junction), `categories.js` (Pm, PL,
+  PL + Pb, PL + Pb + Q or Q against S, 1.5·S and S_PS by load type; the same rules as the WRC 537 tab's code check).
+- `src/app/stress-categories/`: the adapters for the nozzle, trunnion and lug shell FE and for the skirt, and the view.
+  `nozzle-view.js` is loaded when an FE run starts, not with the page (the first load is near its 500 kB limit); the
+  reports are handed its renderer. The convergence series has four more numbers, the membrane at A, B, C and D.
+- No solver, frozen value or WRC 537 number changed. The Trunnion, Shoe, Branch and Bare pipe tabs are not covered.
+- Checks: `lafea-stress-categories-check` and its falsifiers, `wrc-nozzle-categories-check` (the γ = 5 nozzle, about
+  10 s). Browser: in `wrc-calculator`, `wrc-vessel-fe-report` and `skirt-calculator`. Record: docs/STRESS-CATEGORIES.md.
+
 ### 3.3zz21 One convergence verdict for every FE number (roadmap 1.1, 2026-12-22)
 
 - `src/core/mesh-convergence/`: `sequence.js` (the core's own classifier, moved out of

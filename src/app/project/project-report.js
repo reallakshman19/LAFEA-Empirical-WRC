@@ -38,7 +38,7 @@ const PART_STYLE = `
  * `plate`: the plate inputs (or null if the plate form is not used). `plateResult`: { input, summary } of the last
  * plate solve, or null; it is reported only if it was solved on `plate`.
  */
-export function buildProjectReportHtml({ vessel, fe = null, feResults = null, plate = null, plateResult = null, generatedAt = new Date(), appVersion = '' }) {
+export function buildProjectReportHtml({ vessel, fe = null, feResults = null, feCategories, plate = null, plateResult = null, generatedAt = new Date(), appVersion = '' }) {
   const empirical = vesselReportContent(vessel, { generatedAt, appVersion, fe: null });
   const title = String(vessel?.shell?.title ?? '').trim() || 'Project';
   const solvedHere = Boolean(plate && plateResult && samePlate(plate, plateResult.input));
@@ -48,7 +48,7 @@ export function buildProjectReportHtml({ vessel, fe = null, feResults = null, pl
 ${demote(stripTitle(empirical.content))}
 </section>`;
 
-  const feAll = feResults ? vesselFeChapterHtml(vessel, feResults, { number: 'B.1' }) : null;
+  const feAll = feResults ? vesselFeChapterHtml(vessel, feResults, { number: 'B.1', categories: feCategories }) : null;
   const partB = feAll
     ? `<section class="part" data-project-part="B">
 <h1>${PROJECT_REPORT_PARTS.B}</h1>
