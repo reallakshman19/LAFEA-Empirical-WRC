@@ -13,7 +13,9 @@
  *  D8. the trunnion tab: the pipe's and the trunnion's own sizes, one material for both, the pad's mill tolerance on the
  *      page, a blank dimension never taken as 0 by the FE, a case saved before the database keeps its results;
  *  D9. the bare pipe tab: the radius is half the diameter for every size, the workbook's bearing width is never called a
- *      database value and is asked for where its table has no row, a case saved with a size in inches keeps its results.
+ *      database value and is asked for where its table has no row, a case saved with a size in inches keeps its results;
+ *  D10. the external pressure tab: the size and schedule fill the pipe, UG-28 asks only for what its material table and
+ *      head need, no blank is taken as 0 by the theory, the FE's input or a code check, and the record names each source.
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -30,6 +32,12 @@ import { feCompareProblems } from '../src/app/trunnion/trunnion-compare.js';
 import { barePipeFieldStates, feProblems, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from '../src/app/barepipe/barepipe-case.js';
 import { BARE_PIPE_TABLE } from '../src/app/barepipe/barepipe-hand.js';
 import { buildBarePipeRecordHtml } from '../src/app/barepipe/barepipe-record.js';
+import { EXT_PRESSURE_FIELDS } from '../src/app/extpressure/extpressure-fields.js';
+import { DEFAULT_EXT_PRESSURE_CASE, extPressureFieldStates, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from '../src/app/extpressure/extpressure-case.js';
+import { runUg28Case } from '../src/app/extpressure/ug28-case.js';
+import { runStayedPlate } from '../src/app/extpressure/stayed-plate-case.js';
+import { runConeJunction } from '../src/app/extpressure/cone-junction-case.js';
+import { buildExtPressureRecordHtml } from '../src/app/extpressure/extpressure-record.js';
 import { buildTrunnionRecordHtml } from '../src/app/trunnion/trunnion-record.js';
 
 let checks = 0;
@@ -212,5 +220,46 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   const html = buildBarePipeRecordHtml(c, { generatedAt: new Date(0) });
   for (const text of ['NPS 10 (DN 250)', 'Sch 10S, 4.19 mm', 'half the outside diameter', 'Table A-1 (A312 TP316, or certified 316 and 316L']) assert.ok(html.includes(text), text);
   ok('D9. the bare pipe tab fills its radius, wall and Sh, and keeps the workbook\'s width apart');
+}
+{
+  const start = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE);
+  const set = (c, ...pairs) => pairs.reduce((x, [path, value]) => withExtPressureInput(x, path, value), c);
+  const c = set(start, ['pipe.nps', '12'], ['pipe.schedule', 'B36.10M:9.53'], ['ug28.chart', 'CS-2'], ['ug28.temperature', 200]);
+  assert.deepEqual([c.pipe.outsideDiameter, c.pipe.wall], [pipeOutsideDiameter('12').value, 9.53]);
+  const states = extPressureFieldStates(c);
+  assert.match(states['pipe.wall'].text, /^Source: ASME B36\.10M, 2004, pipe dimension table \(NPS 12, STD\)$/u);
+  assert.match(states['ug28.chart'].text, /factor B\. Source: ASME BPVC II-D \(metric\) 2019, Table CS-2/u);
+  assert.equal(extPressureFieldStates(set(c, ['pipe.wall', 9]))['pipe.wall'].state, 'override');
+  // The starting case: its pipe is in the tables, and factor B is asked for until it is typed or a table is chosen.
+  assert.equal(extPressureFieldStates(start)['pipe.outsideDiameter'].state, 'database');
+  assert.deepEqual(runExtPressureCase(start).missing, ['Pipe: factor B, typed']);
+  assert.deepEqual(runExtPressureCase(c).missing, []);
+  assert.deepEqual(runExtPressureCase(set(c, ['ug28.temperature', ''])).missing, ['Design temperature']);
+  // A blank is refused by name, never taken as 0.
+  for (const [path, label] of Object.values(EXT_PRESSURE_FIELDS).flat().filter((f) => f[4]?.required !== false)) {
+    const blank = set(c, [path, '']);
+    const run = runExtPressureCase(blank);
+    assert.deepEqual([run.ok, run.problems], [false, [`Input required: ${label}.`]], path);
+    if (!path.startsWith('material')) assert.deepEqual(runUg28Case(blank).problems, [`Input required: ${label}.`], `UG-28: ${path}`);
+  }
+  for (const path of ['ug28.chart', 'ug28.temperature']) assert.match(runUg28Case(set(c, [path, ''])).problems[0], /^Input required: /u, path);
+  assert.match(runUg28Case(set(c, ['ug28.headRo', 400])).head?.error ?? '', /^Input required: Head or sphere: wall used t\.$/u);
+  assert.match(runStayedPlate(set(c, ['stays.Sstay', ''])).problems[0], /Stay allowable stress/u);
+  for (const key of ['k', 'f1', 'f2', 'AsL', 'AsS', 'temperature', 'chart']) assert.match(runConeJunction(set(c, [`cone.${key}`, ''])).problems[0], /^Input required: /u, key);
+  assert.equal(runConeJunction(set(c, ['cone.tL', ''], ['cone.IpL', ''])).ok, true, 'the walls and inertias of the optional parts may be blank');
+  // A case saved before the database: its numbers, its results, no size read into it.
+  const old = { version: 1, pipe: { outsideDiameter: 610, wall: 6.35, corrosionAllowance: 0, millTolerance: 0 } };
+  const a = runExtPressureCase(old);
+  const b = runExtPressureCase(start);
+  assert.deepEqual([a.donnell, a.bresse, runUg28Case(a.case)], [b.donnell, b.bresse, runUg28Case(b.case)]);
+  assert.equal(a.case.pipe.nps, '');
+  // The record: sources, and a check with its own inputs only once it has been used.
+  const html = buildExtPressureRecordHtml(c, { generatedAt: new Date(0) });
+  assert.equal(html, buildExtPressureRecordHtml(c, { generatedAt: new Date(0) }));
+  for (const text of ['NPS 12 (DN 300)', 'STD, 9.53 mm', 'Table CS-2', 'acceptable by UG-28', 'record-stays-unused', 'record-cone-unused', 'extpressure-sketch']) assert.ok(html.includes(text), text);
+  const all = buildExtPressureRecordHtml(set(c, ['stays.C', 3], ['cone.k', 1.5]), { generatedAt: new Date(0) });
+  for (const text of ['record-stays-plate', 'record-cone-large-inertia', 'record-cone-small-area']) assert.ok(all.includes(`data-role="${text}"`), text);
+  assert.ok(!/undefined|NaN/u.test(html + all));
+  ok('D10. the external pressure tab fills its pipe, and no check of it takes a blank as 0');
 }
 console.log(`${checks} checks passed`);
