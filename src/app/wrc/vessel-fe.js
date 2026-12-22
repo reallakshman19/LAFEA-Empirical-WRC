@@ -12,8 +12,11 @@ import { caseFor } from './vessel-model.js';
 export const FE_LOAD_KEYS = Object.freeze(['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt']);
 /** The options the panel's single-attachment cross-check passes to the worker. */
 export const VESSEL_FE_OPTIONS = Object.freeze({ plugFactor: 4 });
-/** Rough seconds per run, for the estimate shown before starting: a nozzle 25–60 s, a lug model longer. */
-export const FE_SECONDS_ESTIMATE = Object.freeze({ ROUND: 45, RECTANGULAR: 120 });
+/**
+ * Rough seconds per run, for the estimate shown before starting: a nozzle 25–60 s on the shown mesh, a lug model longer;
+ * with the two meshes that judge it (roadmap 1.1) about 3.8 times that, measured on the example vessel.
+ */
+export const FE_SECONDS_ESTIMATE = Object.freeze({ ROUND: 170, RECTANGULAR: 450 });
 
 export const FE_RUN_STATUS = Object.freeze({
   CACHED: 'CACHED', // solved before, on the same inputs: not solved again
@@ -106,7 +109,8 @@ export function createFeQueue({ solve, cache = new Map() }) {
         for (let k = 0; k < runs.length; k += 1) {
           const run = runs[k];
           if (cancelled) { out.push({ ...run, status: FE_RUN_STATUS.CANCELLED }); continue; }
-          if (cache.has(run.key)) { out.push({ ...run, status: FE_RUN_STATUS.CACHED, result: cache.get(run.key) }); onProgress({ done: k + 1, total: runs.length, run }); continue; }
+          // Kept with its convergence stopped or failed (null): solved again, to judge it.
+          if (cache.has(run.key) && cache.get(run.key).convergence !== null) { out.push({ ...run, status: FE_RUN_STATUS.CACHED, result: cache.get(run.key) }); onProgress({ done: k + 1, total: runs.length, run }); continue; }
           onProgress({ done: k, total: runs.length, run, solving: true });
           try {
             const result = await solve(run.reference, { signal: controller.signal });
@@ -114,7 +118,10 @@ export function createFeQueue({ solve, cache = new Map() }) {
             cache.set(run.key, result);
             out.push({ ...run, status: FE_RUN_STATUS.SOLVED, result });
           } catch (error) {
-            out.push(cancelled ? { ...run, status: FE_RUN_STATUS.CANCELLED } : { ...run, status: FE_RUN_STATUS.ERROR, error: String(error?.message ?? error) });
+            // Cancelled while its convergence was being judged: its number was solved, and stays.
+            const kept = cancelled && cache.has(run.key);
+            if (kept) out.push({ ...run, status: FE_RUN_STATUS.SOLVED, result: cache.get(run.key) });
+            else out.push(cancelled ? { ...run, status: FE_RUN_STATUS.CANCELLED } : { ...run, status: FE_RUN_STATUS.ERROR, error: String(error?.message ?? error) });
           }
           onProgress({ done: k + 1, total: runs.length, run });
         }

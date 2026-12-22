@@ -22,8 +22,8 @@ import {
 } from './skirt-axi.js';
 import { filmOverConductivity, finM, finMean, shellSkirt } from './skirt-hand.js';
 
-/** Elements through each wall for mesh level 0 and 1. */
-export const SKIRT_FE_LEVELS = Object.freeze([2, 4]);
+/** Elements through each wall for mesh levels 0, 1 and 2 (the last only judges convergence, roadmap 1.1). */
+export const SKIRT_FE_LEVELS = Object.freeze([2, 4, 8]);
 
 export const SKIRT_FE_LIMITS = Object.freeze([
   'Axisymmetric: the skirt has no openings (access, pipe or vent openings are not in the model) and the loads are the same all round.',

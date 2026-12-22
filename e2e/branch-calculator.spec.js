@@ -76,7 +76,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
 
   // The FE needs a square branch.
   await tab.locator('[data-act="reset"]').click();
-  await tab.getByLabel('Then a finer mesh, with each number\'s change').uncheck();
+  await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('90 degrees');
 

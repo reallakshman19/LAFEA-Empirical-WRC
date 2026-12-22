@@ -46,6 +46,7 @@ import {
 import { feFieldIn, lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { CHECKED_TEXT, CONVERSION_TEXT, GLOBAL_KEYS, FORCE_KEYS, axesText, cleanAxes, cosineText, frameAt } from './vessel-axes.js';
+import { reportConvergenceNote, verdictWords } from '../convergence/verdict-chip.js';
 
 /** Canvas A5: the loads as entered in global axes, the axes, and how they were converted. */
 function globalLoadsSection(global, i, name) {
@@ -105,20 +106,22 @@ function feSection(fe, number, { heading = null, contour = true } = {}) {
   const rows = r.rows.map((row, index) => {
     const gov = row.location === r.feGoverning.location ? ' class="gov"' : '';
     const parts = `<td class="n">${S(row.feCircumferential, 3)}</td><td class="n">${S(row.feLongitudinal, 3)}</td><td class="n">${S(row.feShear, 3)}</td>`;
-    if (feOnly) return `<tr${gov}><td>${row.location}</td><td class="n">${S(row.fe, 3)}</td>${parts}</tr>`;
+    const verdict = `<td>${esc(verdictWords(r.convergence?.items.find((item) => item.id === `point-${row.location}`)?.judged))}</td>`;
+    if (feOnly) return `<tr${gov}><td>${row.location}</td><td class="n">${S(row.fe, 3)}</td>${verdict}${parts}</tr>`;
     const w = ref.rows[index].stressIntensity;
-    return `<tr${gov}><td>${row.location}</td><td class="n">${S(w, 3)}</td><td class="n">${S(row.fe, 3)}</td><td class="n">${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td>${parts}</tr>`;
+    return `<tr${gov}><td>${row.location}</td><td class="n">${S(w, 3)}</td><td class="n">${S(row.fe, 3)}</td>${verdict}<td class="n">${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td>${parts}</tr>`;
   }).join('');
   return `<h2>${number}. ${heading ?? `Shell FE ${feOnly ? 'result' : 'cross-check'} (LAFEA shell solver)`}</h2>
 <div class="muted">${head ? `${head} ` : ''}Case "${esc(fe.caseName)}": all six loads, without pressure or K<sub>n</sub>/K<sub>b</sub>.${ref.feLocation?.id === 'PAD_EDGE' ? ' Compared at the pad edge: the pad is the rigid attachment on the bare shell; the check at the attachment (shell + pad) is not cross-checked.' : ''} Mesh ${r.mesh.nodeCount} nodes, ${r.mesh.dofs} DOF.${r.lengthAssumed ? ` No cylinder length was given, so L = ${L(r.geometry.length, 0)} ${u.length} (8·R<sub>m</sub>) was assumed.` : ''}${u.id === 'SI' ? '' : ` Stresses in ${u.stress}.`}</div>
 <table>
-<tr><th>Point</th>${feOnly ? '' : '<th class="n">WRC 537 SI</th>'}<th class="n">Shell FE SI</th>${feOnly ? '' : '<th class="n">FE / WRC</th>'}<th class="n">FE σ<sub>φ</sub></th><th class="n">FE σ<sub>x</sub></th><th class="n">FE τ</th></tr>
+<tr><th>Point</th>${feOnly ? '' : '<th class="n">WRC 537 SI</th>'}<th class="n">Shell FE SI</th><th>Convergence</th>${feOnly ? '' : '<th class="n">FE / WRC</th>'}<th class="n">FE σ<sub>φ</sub></th><th class="n">FE σ<sub>x</sub></th><th class="n">FE τ</th></tr>
 ${rows}
 </table>
 <p><b>${feOnly
     ? `Highest of the 8 points: FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location}.`
     : `Governing: WRC ${S(wrcGov.stressIntensity, 3)} ${u.stress} at ${wrcGov.location}; FE ${S(r.feGoverning.fe, 3)} ${u.stress} at ${r.feGoverning.location} (FE / WRC = ${fmt(r.feGoverning.fe / wrcGov.stressIntensity, 2)}).`}</b></p>
-${r.edgePeak ? `<p>${esc(feEdgePeakText(r, wrcGov?.stressIntensity ?? null, u))}</p>` : ''}
+<p class="muted" data-role="fe-convergence-note">${esc(reportConvergenceNote(r.convergence))}</p>
+${r.edgePeak ? `<p>${esc(feEdgePeakText(r, wrcGov?.stressIntensity ?? null, u))}${r.convergence ? ` Convergence: ${esc(verdictWords(r.convergence.items.find((item) => item.id === 'edge-peak')?.judged))}.` : ''}</p>` : ''}
 ${contour && r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
     caption: esc(FE_CONTOUR_CAPTION), unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0,
   })}</div>` : ''}
