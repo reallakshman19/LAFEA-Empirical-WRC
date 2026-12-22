@@ -27,7 +27,7 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   await section.locator('summary').click();
   const run = section.getByRole('button', { name: 'Run the shell FE' });
   await expect(run).toBeVisible();
-  await section.getByLabel('Then a finer mesh, with each number\'s change (about twice as long)').uncheck();
+  await section.getByLabel('Then two finer meshes, to judge whether each number has converged (about seven times as long)').uncheck();
   await run.click();
   await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Solving mesh 1 of 1');
   await expect(section.getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -45,7 +45,8 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
     expect(Number(await cells.nth(1).innerText())).toBeGreaterThan(0);
     expect(Number(await cells.nth(2).innerText())).toBeGreaterThan(0);
     expect(Number(await cells.nth(3).innerText())).toBeGreaterThan(0);
-    await expect(cells.nth(5)).toContainText(/web 1|the pad/u);
+    await expect(cells.nth(5).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_JUDGED'); // one mesh (roadmap 1.1)
+    await expect(cells.nth(6)).toContainText(/web 1|the pad/u);
   }
   await expect(section.locator('[data-role="shoe-fe-mesh"]')).toContainText('unknowns');
   expect(await page.locator('#empirical-panel-SHOE [data-slot="summary"]').innerText(), 'the tab\'s results are as they were').toBe(summary);

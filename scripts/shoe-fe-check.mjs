@@ -18,6 +18,7 @@
  *     at the shoe is still moving. Plate-end toes and the pad's end edge opposite a gusset tip settle slowest (a
  *     weld-less shell at a plate tip); 5c2 shows each FE number with its last change. The corner peak grows with the
  *     mesh, so it is not used.
+ *     The table of docs/HANDOVER.md 3.3zz5 is reproduced to its last printed digit and judged (src/core/mesh-convergence).
  *  6. This engine's own level-0 numbers for that shoe, held so that any change is seen.
  *  7. Refusals in plain words.
  */
@@ -26,6 +27,8 @@ import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../
 import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
 import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
 import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
+import { judgeConvergence, meshSizesFromCounts } from '../src/core/mesh-convergence/index.js';
+import { SHOE_MESH_TABLE, SHOE_MESH_UNKNOWNS } from './lib/shoe-mesh-table.mjs';
 
 const shoeOf = (over = {}, extra = {}) => ({ ...modellerShoe({ ...DEFAULT_SHOE_CASE, ...over }), wall: 9.27, weldLeg: 6, ...extra });
 const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-12);
@@ -149,6 +152,28 @@ for (const name of ['W', 'WL', 'WC']) {
   }
   const peaks = levels.map((r) => r.cases[name].cornerPeak);
   assert.ok(peaks[0] < peaks[1] && peaks[1] < peaks[2], `${name}: the corner peak grows with the mesh (${peaks.map((x) => x.toFixed(3)).join(' → ')}), so it is not used`);
+}
+
+// 5b. The mesh table of docs/HANDOVER.md 3.3zz5, reproduced to its last printed digit, and the app's verdict on each
+// solved row (roadmap 1.1): the corner peak is singular in every load case, and no oscillating or growing hot spot passes.
+const verdicts = {};
+if (!QUICK) {
+  assert.deepEqual(levels.map((r) => r.mesh.unknowns), [...SHOE_MESH_UNKNOWNS], 'the three meshes are the table\'s');
+  assert.equal(SHOE_MESH_TABLE.length, 24, 'the table has every case, place, surface and direction');
+  const meshSizes = meshSizesFromCounts(SHOE_MESH_UNKNOWNS);
+  for (const row of SHOE_MESH_TABLE) {
+    const v = study[row.key];
+    assert.deepEqual(v.map((x) => x.toFixed(3)), row.values.map((x) => x.toFixed(3)), `${row.name}: the table's values`);
+    const j = judgeConvergence({ values: v, meshSizes, quantity: 'WELD_STRUCTURAL_STRESS' });
+    assert.equal((Math.abs(j.change) * 100).toFixed(1), row.lastChange.toFixed(1), `${row.name}: the table's last change`);
+    if (j.trend === 'OSCILLATORY' || j.trend === 'DIVERGENT' || row.lastChange > 5) assert.equal(j.verdict, 'NOT_CONVERGED', `${row.name}: not converged`);
+    verdicts[row.name] = `${j.verdict} (${j.trendWords})`;
+  }
+  for (const name of ['W', 'WL', 'WC']) {
+    const corner = judgeConvergence({ values: levels.map((r) => r.cases[name].cornerPeak), meshSizes, quantity: 'WELD_STRUCTURAL_STRESS', kind: 'CORNER' });
+    assert.equal(corner.verdict, 'SINGULAR', `${name}: the corner peak is singular`);
+  }
+  console.log(Object.entries(verdicts).map(([k, v]) => `  ${k}: ${v}`).join('\n'));
 }
 
 // 6. This engine's own level-0 numbers (MPa per kN), held.
