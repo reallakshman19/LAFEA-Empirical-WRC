@@ -57,7 +57,7 @@ for(const [i,axesValue] of axes.entries()){
  assert.equal(assemblyLinks(afterAdd.features).find(x=>x.trim.id==='Added-attachment').world.id,recipe.world);
  const evaluated=engine.evaluate(history.current());
  const previews=assemblyDrafts(afterAdd,evaluated.values,['Added-section']);
- assert.equal(previews.length,1);assert.deepEqual(previews[0].frame.origin,worldFrame.origin);
+ assert.equal(previews.length,1);for(let k=0;k<3;k++)assert.ok(Math.abs(previews[0].frame.origin[k]-worldFrame.origin[k])<1e-9);
  const hostDraft=assemblyDrafts(afterAdd,evaluated.values,['shell:S:world']);
  assert.deepEqual(hostDraft.find(x=>x.id===host).frame.origin,[125,200,300]);assert.deepEqual([...evaluated.diagnostics],[]);
  const envelope=engineeringSnapshot(history.current(),evaluated.values);

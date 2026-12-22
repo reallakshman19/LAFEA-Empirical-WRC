@@ -14,6 +14,10 @@
  * The case is kept in this browser and saved in the project file. Lengths mm, forces N, stresses MPa.
  */
 import '../shoe/shoe.css';
+import '../convergence/convergence.css';
+import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
+import { verdictCell } from '../convergence/verdict-chip.js';
+import { barePipeConvergence } from '../convergence/barepipe-series.js';
 import { BARE_PIPE_CASE_KEY } from './barepipe-lazy.js';
 import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, SOURCE_WORDS, barePipeFeComparison, feBarePipeInput, normalizeBarePipeCase, runBarePipeCase, withTableValues } from './barepipe-case.js';
 import { barePipeSketchSvg } from './barepipe-sketch.js';
@@ -80,7 +84,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
         <div class="shoe__actions">
           <button type="button" data-act="feRun">Run the shell FE</button>
           <button type="button" data-act="feStop" hidden>Stop</button>
-          <label><input type="checkbox" data-fe="finer" checked> Then a finer mesh, with the change</label>
+          <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
         <div data-role="barepipe-fe-status" aria-live="polite"></div>
         <div data-role="barepipe-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
@@ -148,26 +152,31 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
-    else if (run.status === 'error') setStatus(`The shell FE could not run: ${esc(run.error)}`);
-    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from it.` : 'Stopped.');
+    else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
+    else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { out.innerHTML = ''; return; }
     const r = runBarePipeCase(run.state);
-    const cmp = barePipeFeComparison(run.results, r.hand, r.shell);
-    const last = run.results.at(-1);
+    const shown = shownResults(run.results);
+    const cmp = barePipeFeComparison(shown, r.hand, r.shell);
+    const last = shown.at(-1);
+    const judging = running && run.levels.length > 2;
+    const study = barePipeConvergence(run.results);
+    const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
     const p = cmp.peak;
     const where = `${f1(p.along)} mm along and ${f1(p.around)} mm round the pipe from the bearing's centre, ${p.surface}${p.onPad ? ', on the pad' : ''}`;
     const pb = cmp.peakBeyondPad;
     out.innerHTML = `<p class="wrc__help" data-role="barepipe-fe-mesh">Mesh: ${run.results.map((x) => `${x.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.Lp)} mm long, mean radius ${f1(last.geometry.Rm)} mm, wall ${f2(last.geometry.T)} mm. MPa.</p>
-      <table class="wrc__table" data-role="barepipe-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ workbook S</th><th>÷ shell theory</th>${run.results.length > 1 ? '<th>Change with the mesh</th>' : ''}</tr></thead><tbody>
-      <tr><td>Highest stress intensity (${esc(where)})</td><td>${f1(p.intensity)}</td><td>${f2(cmp.overWorkbook)}</td><td>${f2(cmp.overSeries)}</td>${run.results.length > 1 ? `<td>${Number.isFinite(cmp.change) ? `${(cmp.change * 100).toFixed(1)} %` : '—'}</td>` : ''}</tr>
-      ${pb ? `<tr><td>Highest beyond the pad (${f1(pb.along)} mm along, ${f1(pb.around)} mm round, ${pb.surface})</td><td>${f1(pb.intensity)}</td><td>—</td><td>—</td>${run.results.length > 1 ? '<td>—</td>' : ''}</tr>` : ''}
+      <table class="wrc__table" data-role="barepipe-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ workbook S</th><th>÷ shell theory</th><th>Convergence</th></tr></thead><tbody>
+      <tr><td>Highest stress intensity (${esc(where)})</td><td>${f1(p.intensity)}</td><td>${f2(cmp.overWorkbook)}</td><td>${f2(cmp.overSeries)}</td>${verdict('peak')}</tr>
+      ${pb ? `<tr><td>Highest beyond the pad (${f1(pb.along)} mm along, ${f1(pb.around)} mm round, ${pb.surface})</td><td>${f1(pb.intensity)}</td><td>—</td><td>—</td>${verdict('beyond-pad')}</tr>` : ''}
       </tbody></table>
-      <table class="wrc__table" data-role="barepipe-fe-centre"><thead><tr><th>At the bearing's centre</th><th>Round</th><th>Along (beam taken away)</th></tr></thead><tbody>
-      <tr><td>Outside</td><td>${f1(cmp.centre.out.h)}</td><td>${f1(cmp.centre.out.x)}</td></tr>
-      <tr><td>Inside</td><td>${f1(cmp.centre.in.h)}</td><td>${f1(cmp.centre.in.x)}</td></tr>
+      <table class="wrc__table" data-role="barepipe-fe-centre"><thead><tr><th>At the bearing's centre</th><th>Round</th><th>Convergence</th><th>Along (beam taken away)</th><th>Convergence</th></tr></thead><tbody>
+      <tr><td>Outside</td><td>${f1(cmp.centre.out.h)}</td>${verdict('out-h')}<td>${f1(cmp.centre.out.x)}</td>${verdict('out-x')}</tr>
+      <tr><td>Inside</td><td>${f1(cmp.centre.in.h)}</td>${verdict('in-h')}<td>${f1(cmp.centre.in.x)}</td>${verdict('in-x')}</tr>
       </tbody></table>
-      <p class="wrc__help">At the highest point: membrane round ${f1(p.membrane.h)}, along ${f1(p.membrane.x)}; bending round ${f1(p.bending.h)}, along ${f1(p.bending.x)}. Deflection under the bearing ${f3(cmp.centre.inwardDeflection)} mm. On the benchmarks this FE reads 2 to 16 % below shell theory (docs/BARE-PIPE.md); the workbook's limit, ${f2(cmp.allowable)} MPa, is for its own S.</p>`;
+      <p class="wrc__help">At the highest point: membrane round ${f1(p.membrane.h)}, along ${f1(p.membrane.x)}; bending round ${f1(p.bending.h)}, along ${f1(p.bending.x)}. Deflection under the bearing ${f3(cmp.centre.inwardDeflection)} mm. On the benchmarks this FE reads 2 to 16 % below shell theory (docs/BARE-PIPE.md); the workbook's limit, ${f2(cmp.allowable)} MPa, is for its own S.</p>
+      ${convergenceHtml(study, { judging })}`;
   }
 
   function stop(status = 'stopped') {
@@ -184,7 +193,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     if (run?.worker) run.worker.terminate();
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
-    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [0, 1] : [0], results: [], started: Date.now(), status: 'running', worker: w };
+    run = { key: runKey(), state: structuredClone(state), levels: $('[data-fe="finer"]').checked ? [...FE_LEVELS] : [0], results: [], started: Date.now(), status: 'running', worker: w };
     const mine = run;
     const next = () => w.postMessage({ input, level: mine.levels[mine.results.length] });
     w.onmessage = (event) => {
