@@ -45,7 +45,8 @@ const escText = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').repl
 
 // B4: Input required.
 {
-  const required = Object.entries(BARE_PIPE_FIELDS).filter(([g]) => g !== 'pad').flatMap(([, f]) => f);
+  const required = Object.entries(BARE_PIPE_FIELDS).filter(([g]) => g !== 'pad').flatMap(([, f]) => f).filter((f) => f[4]?.required !== false);
+  assert.equal(required.length, 8, 'only the choices and their temperature are optional');
   for (const [path, label] of required) {
     const c = clone(DEFAULT_BARE_PIPE_CASE);
     const keys = path.split('.');
@@ -64,7 +65,7 @@ const escText = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').repl
 {
   const c = normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE);
   const svg = barePipeSketchSvg(c);
-  for (const t of ['R 57.15 mm', 'NPS 4 in, wall 3.05 mm', 'W 1.778 mm round the pipe', 'L 100 mm along the pipe', 'F 1000 N from the support']) assert.ok(svg.includes(t), `sketch shows "${t}"`);
+  for (const t of ['R 57.15 mm', 'NPS 4, wall 3.05 mm', 'W 1.778 mm round the pipe', 'L 100 mm along the pipe', 'F 1000 N from the support']) assert.ok(svg.includes(t), `sketch shows "${t}"`);
   assert.ok(!svg.includes('sketch-pad'));
   assert.ok(barePipeSketchSvg({ ...c, pad: { ...c.pad, on: true } }).includes('pad 6 mm thick'));
   ok('B5. sketch: the case\'s own values; a pad only with one');

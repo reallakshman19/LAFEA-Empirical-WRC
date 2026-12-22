@@ -5,29 +5,32 @@
  *
  * The starting case is the example in the owner's CRF workbook "Bare Pipe - Local Loading" (CRF-4-1, Stress tool box,
  * Pipe Shell Indentation): a 4 in pipe, wall 3.05 mm, on a bearing 100 mm long, 1.778 mm wide (the workbook's table
- * for 4 in), 1,000 N, Sh 138 MPa. Its result, S = 8.158 MPa against 0.67·Sh = 92.46 MPa, is reproduced exactly.
+ * for 4 in), 1,000 N, Sh 138 MPa (the pipe is ASME B36.10M's NPS 4 Sch 10; the Sh names no material). Its result, S = 8.158 MPa against 0.67·Sh = 92.46 MPa, is reproduced exactly.
  */
 import { BARE_PIPE_TABLE, barePipeHandCheck, tableRow } from './barepipe-hand.js';
 import { beamStress, cylinderSeries } from './barepipe-series.js';
-import { barePipeFeSpec } from './barepipe-fe.js';
+import { barePipeFeProblems, barePipeFeSpec } from './barepipe-fe.js';
+import { npsNumber, npsOfNumber } from '../../data/engineering-db.js';
+import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
+import { FIELD_STATES, fieldStates, getPath, inputRequiredText, isBlank, missingInputs as blankInputs } from '../ui-kit/fields.js';
 
-export const BARE_PIPE_CASE_VERSION = 1;
+export const BARE_PIPE_CASE_VERSION = 2;
 export const BARE_PIPE_E = 200000;
 export const BARE_PIPE_NU = 0.3;
 export const DEFAULT_BARE_PIPE_CASE = Object.freeze({
   version: BARE_PIPE_CASE_VERSION,
   title: 'Bare pipe on a bearing',
-  pipe: Object.freeze({ nps: 4, outsideRadius: 57.15, wall: 3.05, tolerance: 0, corrosion: 0 }),
+  pipe: Object.freeze({ nps: '4', schedule: 'B36.10M:3.05', grade: '', outsideRadius: 57.15, wall: 3.05, tolerance: 0, corrosion: 0 }),
   pad: Object.freeze({ on: false, thickness: 6, tolerance: 0, length: 150, width: 60 }),
   bearing: Object.freeze({ length: 100, width: 1.778 }),
   load: Object.freeze({ F: 1000 }),
-  design: Object.freeze({ Sh: 138 }),
+  design: Object.freeze({ temperature: '', Sh: 138 }),
 });
 
-/** Every input: [path, label, unit, help]. */
+/** Every input: [path, label, unit, help, { required }] (the page kit's fields, src/app/ui-kit/fields.js). */
 export const BARE_PIPE_FIELDS = Object.freeze({
   pipe: [
-    ['pipe.nps', 'Nominal size', 'in', 'Picks the radius and the bearing width from the workbook\'s table (1 to 42 in), unless you type your own.'],
+    ...pipeChoiceFields('pipe').size,
     ['pipe.outsideRadius', 'Pipe radius R (outside)', 'mm', 'Half the outside diameter, as the workbook takes it.'],
     ['pipe.wall', 'Pipe nominal wall', 'mm', ''],
     ['pipe.tolerance', 'Wall tolerance', 'mm', 'Taken off the nominal wall, in mm as the workbook has it.'],
@@ -41,18 +44,22 @@ export const BARE_PIPE_FIELDS = Object.freeze({
   ],
   bearing: [
     ['bearing.length', 'Bearing length L (along the pipe)', 'mm', 'The length of pipe resting on the support, e.g. the beam flange width.'],
-    ['bearing.width', 'Bearing width W (round the pipe)', 'mm', 'The contact width. The workbook\'s table gives it by pipe size; its source is not stated.'],
+    ['bearing.width', 'Bearing width W (round the pipe)', 'mm', 'The contact width. Choosing a pipe size fills it from the workbook\'s table (NPS 1 to 42); that table\'s own source is not stated.'],
   ],
   load: [
     ['load.F', 'Bearing load', 'N', 'The support\'s load on the pipe, towards the pipe\'s axis (the workbook calls it Fa).'],
   ],
   design: [
+    ['design.temperature', 'Design temperature', '°C', 'For the allowable of the material chosen below. Nothing else uses it.', { required: false }],
+    pipeChoiceFields('pipe').grade,
     ['design.Sh', 'Allowable Sh', 'MPa', 'The workbook limits S to 0.67 × Sh.'],
   ],
 });
 
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+
+/** A saved case from before the database has its size as a number of inches (1.5), not as the size ('1 1/2'). */
+const withSize = (pipe) => (typeof pipe.nps === 'number' ? { ...pipe, nps: npsOfNumber(pipe.nps) ?? '' } : pipe);
 
 /** A saved or typed case, with anything missing taken from the starting case. */
 export function normalizeBarePipeCase(raw = {}) {
@@ -61,43 +68,34 @@ export function normalizeBarePipeCase(raw = {}) {
   return {
     version: BARE_PIPE_CASE_VERSION,
     title: typeof r.title === 'string' ? r.title.slice(0, 120) : d.title,
-    pipe: { ...d.pipe, ...(r.pipe ?? {}) },
+    pipe: withSize({ ...d.pipe, ...savedPipe(r.pipe) }),
     pad: { ...d.pad, ...(r.pad ?? {}) },
     bearing: { ...d.bearing, ...(r.bearing ?? {}) },
     load: { ...d.load, ...(r.load ?? {}) },
-    design: { ...d.design, ...(r.design ?? {}) },
+    design: { ...d.design, ...(r.design ? { temperature: '', ...r.design } : {}) },
   };
 }
 
-/** The case with R and W from the workbook's table for its nominal size (unchanged when the size is not in it). */
-export function withTableValues(c) {
-  const row = tableRow(c.pipe.nps);
-  if (!row) return c;
-  return { ...c, pipe: { ...c.pipe, outsideRadius: row.radius }, bearing: { ...c.bearing, width: row.width } };
-}
+const PIPES = Object.freeze([pipePaths('pipe', { outsideDiameter: null, outsideRadius: 'pipe.outsideRadius', S: 'design.Sh' })]);
+const TEMPERATURE = 'design.temperature';
+const bearingRow = (c) => (isBlank(c.pipe.nps) ? null : tableRow(npsNumber(c.pipe.nps)));
 
-/** Where each input came from: 'example', 'table' (the workbook's table for this size), 'typed' or 'blank'. */
-export function inputSources(c) {
-  const row = tableRow(c.pipe.nps);
-  const out = {};
-  for (const fields of Object.values(BARE_PIPE_FIELDS)) {
-    for (const [path] of fields) {
-      const v = get(c, path);
-      if (v === '' || v == null) { out[path] = 'blank'; continue; }
-      const fromTable = row && ((path === 'pipe.outsideRadius' && Number(v) === row.radius) || (path === 'bearing.width' && Number(v) === row.width));
-      const example = Number(v) === Number(get(DEFAULT_BARE_PIPE_CASE, path));
-      out[path] = fromTable && !(example && Number(c.pipe.nps) === DEFAULT_BARE_PIPE_CASE.pipe.nps) ? 'table' : example ? 'example' : 'typed';
-    }
-  }
-  return out;
+/** The case after one input changed: the database fills the pipe; a new size takes the workbook's bearing width, if any. */
+export function withBarePipeInput(before, path, value) {
+  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE);
+  if (path === 'pipe.nps' && !isBlank(value)) c.bearing.width = bearingRow(c)?.width ?? '';
+  return c;
 }
+export const barePipeScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
-export const SOURCE_WORDS = Object.freeze({
-  example: 'Example (CRF bare pipe workbook)',
-  table: 'The CRF workbook\'s table for this size',
-  typed: 'Typed',
-  blank: 'Not entered',
-});
+/** Where each input came from, by path: { state, text } (the page kit's states). The workbook's table is not a database. */
+export function barePipeFieldStates(c) {
+  const states = fieldStates(Object.values(BARE_PIPE_FIELDS).flat(), c, {
+    ...pipeSources(c, PIPES, TEMPERATURE), example: (path) => getPath(DEFAULT_BARE_PIPE_CASE, path), exampleName: 'CRF bare pipe workbook',
+  });
+  if (!isBlank(c.bearing.width) && Number(c.bearing.width) === bearingRow(c)?.width) states['bearing.width'] = { state: FIELD_STATES.EXAMPLE, text: 'Source: The CRF workbook\'s table for this size' };
+  return states;
+}
 
 /** The hand check's input from a case. */
 export function handInput(c) {
@@ -152,17 +150,16 @@ export function shellTheory(c) {
   return { ok: true, rows, governing, terms, spec };
 }
 
-/** Inputs the check cannot run without ('Input required' when blank); the pad's only with a pad. */
-export function missingInputs(c) {
-  const out = [];
-  for (const [group, fields] of Object.entries(BARE_PIPE_FIELDS)) {
-    if (group === 'pad' && !c.pad?.on) continue;
-    for (const [path, label] of fields) {
-      const v = get(c, path);
-      if (v === '' || v == null) out.push(label);
-    }
-  }
-  return out;
+/** The inputs this case uses, by group: the pad's only with a pad. */
+export const activeBarePipeFields = (c) => Object.fromEntries(Object.entries(BARE_PIPE_FIELDS).filter(([g]) => g !== 'pad' || c.pad?.on));
+
+/** Inputs the check cannot run without ('Input required' when blank). */
+export const missingInputs = (c) => blankInputs(Object.values(activeBarePipeFields(c)).flat(), c);
+
+/** What stops the FE: a blank input it uses, by name (a blank tolerance is not taken as 0), or a shape it cannot mesh. */
+export function feProblems(c) {
+  const missing = blankInputs(Object.entries(activeBarePipeFields(c)).filter(([g]) => g !== 'design').flatMap(([, f]) => f), c);
+  return missing.length ? [inputRequiredText(missing)] : barePipeFeProblems(feBarePipeInput(c));
 }
 
 /** Runs the hand check and the series; a blank required input stops both with 'Input required' and its name. */
@@ -170,11 +167,11 @@ export function runBarePipeCase(raw) {
   const c = normalizeBarePipeCase(raw);
   const missing = missingInputs(c);
   if (missing.length) {
-    const reasons = [`Input required: ${missing.join(', ')}.`];
-    return { case: c, sources: inputSources(c), status: 'INPUT_REQUIRED', missing, hand: { ok: false, reasons }, shell: { ok: false, reasons }, table: BARE_PIPE_TABLE };
+    const reasons = [inputRequiredText(missing)];
+    return { case: c, states: barePipeFieldStates(c), status: 'INPUT_REQUIRED', missing, hand: { ok: false, reasons }, shell: { ok: false, reasons }, table: BARE_PIPE_TABLE };
   }
   const hand = barePipeHandCheck(handInput(c));
-  return { case: c, sources: inputSources(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell: shellTheory(c), table: BARE_PIPE_TABLE };
+  return { case: c, states: barePipeFieldStates(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell: shellTheory(c), table: BARE_PIPE_TABLE };
 }
 
 /** The FE's results beside the hand check and the series (MPa). */

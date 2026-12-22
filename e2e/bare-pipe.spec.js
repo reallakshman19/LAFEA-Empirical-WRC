@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // The Bare pipe tab (src/app/barepipe/): loaded the first time it is shown; the CRF workbook's example with each
 // input's source; the workbook check (S 8.16 MPa, passes) and the Kellogg line; shell theory beside it (53.3 MPa);
-// the three limit lists; the table button; the shell FE on one coarse mesh, and out of date after a new input.
+// the three limit lists; a new size filled from the database; the shell FE on one coarse mesh, and out of date after a new input.
 test('the bare pipe tab: sources, hand check, shell theory, limits and the shell FE', async ({ page }) => {
   test.setTimeout(240000);
   const requests = [];
@@ -17,7 +17,8 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   const tab = page.locator('[data-empirical-subview="BAREPIPE"]');
   await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Passes');
   await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('8.16');
-  await expect(tab.locator('[data-source="pipe.outsideRadius"]')).toHaveText('Source: Example (CRF bare pipe workbook)');
+  await expect(tab.locator('[data-source="pipe.outsideRadius"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 4, half the outside diameter)');
+  await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('Source: Example (CRF bare pipe workbook)');
   const hand = tab.locator('[data-role="hand-table"] tbody tr');
   await expect(hand).toHaveCount(2);
   await expect(hand.nth(0)).toContainText('8.16');
@@ -27,11 +28,17 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="shell-limits"] li')).toHaveCount(4);
   await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(6);
 
-  // The table button: a 12 in pipe takes R and W from the workbook's table.
-  await tab.locator('[data-bp="pipe.nps"]').fill('12');
-  await tab.locator('[data-act="table"]').click();
+  // A new size: R from the database, W from the workbook's table, and the wall asked for until a schedule fills it.
+  await tab.locator('[data-bp="pipe.nps"]').selectOption('12');
   await expect(tab.locator('[data-bp="pipe.outsideRadius"]')).toHaveValue('161.9');
   await expect(tab.locator('[data-source="bearing.width"]')).toHaveText('Source: The CRF workbook\'s table for this size');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe nominal wall');
+  await tab.locator('[data-bp="pipe.schedule"]').selectOption('B36.10M:9.53');
+  await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 12, STD)');
+  await tab.locator('[data-bp="design.temperature"]').fill('200');
+  await tab.locator('[data-bp="pipe.grade"]').selectOption('A106 Gr.B');
+  await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.32');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
 
   // The shell FE, one coarse mesh, on the example.
   await tab.locator('[data-act="reset"]').click();

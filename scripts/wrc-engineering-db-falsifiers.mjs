@@ -19,5 +19,7 @@ export const FALSIFIERS = [
   one('an old saved case takes the example\'s choices', 'D7', CHOICE, "choices.map((name) => [name, ''])", '[].map((name) => [name, \'\'])'),
   one('the FE takes a blank corrosion allowance as 0', 'D8', 'src/app/trunnion/trunnion-compare.js', 'missing.length ? [inputRequiredText(missing)] : ', ''),
   one('the trunnion\'s size fills the pipe', 'D8', 'src/app/trunnion/trunnion-case.js', "pipePaths('trunnion', {", "pipePaths('pipe', {"),
+  one('the radius is filled with the diameter', 'D9', CHOICE, "'' : pipe.outsideDiameter / 2;", "'' : pipe.outsideDiameter;"),
+  one('a size outside the workbook\'s table keeps the old bearing width', 'D9', 'src/app/barepipe/barepipe-case.js', "bearingRow(c)?.width ?? ''", 'bearingRow(c)?.width ?? c.bearing.width'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

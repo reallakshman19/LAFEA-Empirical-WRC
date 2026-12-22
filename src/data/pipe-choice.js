@@ -63,12 +63,18 @@ export function afterPipeChoice(changed, before, after) {
 /**
  * Where a tab keeps a pipe's values: { nps, schedule, grade, outsideDiameter, wall, S }, each a path in its case. A pipe
  * whose material is not chosen on its own (a trunnion of the pipe's grade) has grade and S left out: { grade: null, S: null }.
+ * A tab that keeps the outside radius gives { outsideDiameter: null, outsideRadius: path } and gets half the diameter.
  */
 export function pipePaths(key, overrides = {}) {
   const paths = Object.fromEntries([...PIPE_CHOICES, 'outsideDiameter', 'wall', 'S'].map((name) => [name, `${key}.${name}`]));
   return Object.freeze(Object.fromEntries(Object.entries({ ...paths, ...overrides }).filter(([, path]) => path)));
 }
-const pipeAt = (values, paths) => Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, getPath(values, path)]));
+function pipeAt(values, paths) {
+  const pipe = Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, getPath(values, path)]));
+  if (paths.outsideRadius) pipe.outsideDiameter = isBlank(pipe.outsideRadius) ? '' : 2 * Number(pipe.outsideRadius);
+  return pipe;
+}
+const half = (answer) => ({ ...answer, value: answer.value / 2, source: { ...answer.source, note: `${answer.source.note}, half the outside diameter` } });
 
 /** For fieldStates(): { database, note }, functions of a path, for a tab's pipes. */
 export function pipeSources(values, pipes, temperaturePath) {
@@ -77,7 +83,9 @@ export function pipeSources(values, pipes, temperaturePath) {
   const tempC = getPath(values, temperaturePath);
   for (const paths of pipes) {
     const pipe = pipeAt(values, paths);
-    for (const [name, answer] of Object.entries(pipeDatabase(pipe, tempC))) if (answer?.ok && paths[name]) given[paths[name]] = answer;
+    const answers = pipeDatabase(pipe, tempC);
+    if (answers.outsideDiameter?.ok) answers.outsideRadius = half(answers.outsideDiameter);
+    for (const [name, answer] of Object.entries(answers)) if (answer?.ok && paths[name]) given[paths[name]] = answer;
     for (const [name, note] of Object.entries(pipeChoiceNotes(pipe, tempC))) if (paths[name]) notes[paths[name]] = note;
   }
   return { database: (path) => given[path] ?? null, note: (path) => notes[path] ?? '' };
@@ -91,6 +99,7 @@ export function withPipeInput(before, path, value, pipes, temperaturePath) {
     const changed = path === temperaturePath ? 'temperature' : PIPE_CHOICES.find((name) => paths[name] === path);
     if (!changed) continue;
     const pipe = afterPipeChoice(changed, { pipe: pipeAt(before, paths), tempC: getPath(before, temperaturePath) }, { pipe: pipeAt(after, paths), tempC: getPath(after, temperaturePath) });
+    if (paths.outsideRadius) pipe.outsideRadius = isBlank(pipe.outsideDiameter) ? '' : pipe.outsideDiameter / 2;
     for (const [name, at] of Object.entries(paths)) setPath(after, at, pipe[name]);
   }
   return after;

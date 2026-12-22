@@ -6,28 +6,33 @@
  * same page, byte for byte. Pure: no DOM (the page look is the WRC report's).
  */
 import { REPORT_STYLE, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
-import { BARE_PIPE_FIELDS, SOURCE_WORDS, normalizeBarePipeCase, runBarePipeCase } from './barepipe-case.js';
+import { activeBarePipeFields, barePipeScheduleOptions, normalizeBarePipeCase, runBarePipeCase } from './barepipe-case.js';
 import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR, WORKBOOK_CONSTANT } from './barepipe-hand.js';
+import { asField, esc, getPath, isBlank, shownValue } from '../ui-kit/fields.js';
 import { barePipeSketchSvg } from './barepipe-sketch.js';
 import { runBarePipeSuite } from './barepipe-suite.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const GROUP_TITLES = Object.freeze({ pipe: 'Pipe', pad: 'Pad', bearing: 'Bearing', load: 'Load', design: 'Allowable' });
 
 /** Where each source is cited, so every step can name its own. */
 export const BARE_PIPE_RECORD_SOURCES = Object.freeze({
   WORKBOOK: 'Owner\'s CRF workbook "Bare Pipe - Local Loading": f = F / 2(L + W), S = 1.17 f √R / t^1.5, limit 0.67 Sh (the check, by the owner\'s choice)',
   CONSTANT: '1.17: Kellogg, Design Manual, Piping Mechanical, Subject 3810, p. 1, = the long-cylinder ring-load constant 1.5 / [3(1 − ν²)]^¼ at ν 0.3',
-  TABLE: 'R and W: the CRF workbook\'s table by nominal size (W\'s source is not stated); a typed value wins',
+  TABLE: 'W: the CRF workbook\'s table by nominal size (its own source is not stated); a typed value wins',
   SERIES: 'Bijlaard\'s double-series shell theory (barepipe-series.js), benchmarked in docs/BARE-PIPE.md: a cross-check, not the verdict',
 });
 
-function inputsHtml(c, sources) {
-  const groups = Object.entries(BARE_PIPE_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on);
+function inputsHtml(c, states) {
+  const schedules = barePipeScheduleOptions(c);
+  const words = (raw) => {
+    const f = asField(raw);
+    const v = getPath(c, f.path);
+    return isBlank(v) ? '—' : shownValue({ ...f, options: schedules[f.path] ?? f.options }, v);
+  };
+  const groups = Object.entries(activeBarePipeFields(c));
   const rows = groups.flatMap(([g, fields]) => [`<tr><th colspan="4">${esc(GROUP_TITLES[g])}</th></tr>`,
-    ...fields.map(([path, label, unit]) => `<tr><td>${esc(label)}</td><td class="n">${esc(get(c, path) === '' ? '—' : get(c, path))}</td><td>${esc(unit)}</td><td>${esc(SOURCE_WORDS[sources[path]] ?? '')}</td></tr>`)]);
+    ...fields.map((f) => `<tr><td>${esc(f[1])}</td><td class="n">${esc(words(f))}</td><td>${esc(f[2])}</td><td>${esc(states[f[0]].text)}</td></tr>`)]);
   return `<h2>1. Inputs</h2>
 <table data-role="record-inputs"><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>
 ${rows.join('\n')}
@@ -81,7 +86,7 @@ export function buildBarePipeRecordHtml(raw, { generatedAt = new Date(), appVers
   const run = runBarePipeCase(c);
   const body = [
     `<h1>Bare pipe on a bearing: validation record</h1><div class="muted">${esc(c.title)}</div>${generatedLine(generatedAt, appVersion)}`,
-    inputsHtml(c, run.sources), stepsHtml(run.hand), verdictHtml(run), shellHtml(run.shell, run.hand), suiteHtml(runBarePipeSuite()),
+    inputsHtml(c, run.states), stepsHtml(run.hand), verdictHtml(run), shellHtml(run.shell, run.hand), suiteHtml(runBarePipeSuite()),
     limitationsHtml(BARE_PIPE_HAND_LIMITS.map(esc)),
     '<div class="sign"><div>Prepared by / date</div><div>Checked by / date</div></div>',
   ];
