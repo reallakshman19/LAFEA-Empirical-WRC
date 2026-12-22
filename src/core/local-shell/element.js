@@ -18,19 +18,20 @@ import {
   zeros,
 } from './matrix.js';
 import { qualification } from './numeric.js';
-import { fiveDofTransformation } from './transformation.js';
+import { DISPLACEMENT_ROTATION_FORMULA_ID, NORMAL_ROTATION, fiveDofTransformation } from './transformation.js';
 
-export function buildShellElementEvidence(model) {
+/** options.normalRotation: see NORMAL_ROTATION in transformation.js; left out, the elements are as they always were. */
+export function buildShellElementEvidence(model, options = {}) {
   const nodeMap = new Map(model.nodes.map((node) => [node.nodeId, node]));
   const materialMap = new Map(model.materials.map((material) => [material.materialId, material]));
-  return model.elements.map((element) => buildElement(element, nodeMap, materialMap, model.qualificationProfile));
+  return model.elements.map((element) => buildElement(element, nodeMap, materialMap, model.qualificationProfile, options));
 }
 
 export function buildNodeBasisEvidence(model) {
   return model.nodes.map((node) => nodeBasisEvidence(node, model.qualificationProfile));
 }
 
-function buildElement(element, nodeMap, materialMap, profile) {
+function buildElement(element, nodeMap, materialMap, profile, options) {
   const nodes = element.nodeIds.map((nodeId) => nodeMap.get(nodeId));
   const material = materialMap.get(element.materialId);
   const canonical = canonicalFacet(element.nodeIds, nodeMap, profile, element.elementId);
@@ -39,12 +40,12 @@ function buildElement(element, nodeMap, materialMap, profile) {
   const membrane = membraneStiffness(coordinates, constitutive.membrane, canonical.frame.area);
   const bending = dktBendingEvidence(coordinates, constitutive.bending, canonical.frame.area);
   const combinedLocal = combinedLocalStiffness(membrane.stiffness, bending.stiffness);
-  const transformation = fiveDofTransformation(nodes, canonical.frame, profile);
+  const transformation = fiveDofTransformation(nodes, canonical.frame, profile, options);
   const globalStiffness = multiply(transpose(transformation.matrix), multiply(combinedLocal, transformation.matrix));
   const context = qualificationContext(nodes, canonical, membrane, bending, transformation);
   const qualificationEvidence = elementQualification(context, constitutive, combinedLocal, globalStiffness, profile);
   rejectFailed(element.elementId, qualificationEvidence);
-  return elementPayload({ element, nodes, material, canonical, coordinates, constitutive, membrane, bending, combinedLocal, transformation, globalStiffness, qualificationEvidence });
+  return elementPayload({ element, nodes, material, canonical, coordinates, constitutive, membrane, bending, combinedLocal, transformation, globalStiffness, qualificationEvidence, options });
 }
 
 function elementPayload(context) {
@@ -77,18 +78,18 @@ function elementPayload(context) {
     globalDofOrdering: globalDofOrdering(element.nodeIds),
     qualification: context.qualificationEvidence,
     sourceReferences: [element.sourceReference, ...nodes.map((node) => node.sourceReference), material.sourceReference],
-    formulaIds: elementFormulaIds(),
+    formulaIds: elementFormulaIds(context.options),
   };
 }
 
-function elementFormulaIds() {
+function elementFormulaIds({ normalRotation }) {
   return [
     FORMULA_IDS.FACET_FRAME,
     FORMULA_IDS.CST_MEMBRANE,
     FORMULA_IDS.DKT_EDGE,
     FORMULA_IDS.DKT_CURVATURE,
     FORMULA_IDS.DKT_INTEGRATION,
-    FORMULA_IDS.BASIS_TRANSFORMATION,
+    normalRotation === NORMAL_ROTATION.DISPLACEMENT ? DISPLACEMENT_ROTATION_FORMULA_ID : FORMULA_IDS.BASIS_TRANSFORMATION,
   ];
 }
 
