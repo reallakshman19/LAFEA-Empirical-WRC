@@ -1,4 +1,4 @@
-/* Roadmap 2.1: the Pipe trunnion tab's group (Assembly card) and its shell FE's results (Results card). */
+/* Roadmap 2.1: the Pipe trunnion tab's group (Assembly card) and its shell FE's results (Results card); the WRC 537 tab's lug uses the same. */
 .trunnion-link { margin-top:8px; }
 .trunnion-fe:not(:empty) { margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--ui-line); }
 .trunnion-fe h3 { margin:10px 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
@@ -11,3 +11,5 @@
 .trunnion-fe__bar { display:inline-block; width:60px; height:8px; overflow:hidden; vertical-align:middle; border-radius:4px; background:var(--ui-control); }
 .trunnion-fe__bar > span { display:block; height:100%; background:#22a35a; }
 .trunnion-fe__bar.is-over > span { background:#dc4c4c; }
+.trunnion-fe .wrc__ok { color:var(--ui-ok); }
+.trunnion-fe .wrc__bad { color:var(--ui-bad); }

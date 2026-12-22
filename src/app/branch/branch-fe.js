@@ -39,9 +39,9 @@ export function branchFeInput({ runOutsideDiameter, runWall, branchOutsideDiamet
 const I64 = (Do, t) => (Math.PI / 64) * (Do ** 4 - (Do - 2 * t) ** 4);
 
 /** Solves the shell model; k and C as TR-110996 defines them. */
-export function solveBranchFe(spec, { level = 1, poissonRatio = BRANCH_FE_NU, elasticModulus = 200000 } = {}) {
+export function solveBranchFe(spec, { level = 1, poissonRatio = BRANCH_FE_NU, elasticModulus = 200000, normalRotation } = {}) {
   const input = branchFeInput(spec);
-  const r = solveTrunnionFe(input, { level, poissonRatio, elasticModulus });
+  const r = solveTrunnionFe(input, { level, poissonRatio, elasticModulus, normalRotation });
   return { ...r, branch: branchIndices(r, spec, { elasticModulus }) };
 }
 
