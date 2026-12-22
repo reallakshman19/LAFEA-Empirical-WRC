@@ -54,11 +54,10 @@ own published FE on the branch bending values.
   is estimated from its three nodes by least squares, and on a curved wall part of the real twist is read as a rigid turn
   about the wall's normal, which adds stiffness that is not there. It does not go away with a finer mesh (core check: 24 %
   low on every mesh tried).
-- **A trial outside the repository**, dropping that third component, took the core check to 0.2 % of exact, buckling B2
-  from +5.0 % to +1.1 %, and the nozzle's three movements from -7, -9 and -19 % to -4, -3 and -2 %. The core's own
-  acceptance checks had to be loosened for it, so it is a diagnosis, not a fix.
-- **Something else remains** in the trunnion and branch models. With the trial, branch in-plane flexibility went from
-  -15 to -9 % on model 8 but from -13 to -15 % on model 13. The cause is not found.
+- **A repair exists**, as an option that is off by default, in ADV/JNC's PR 122. Tried here in a scratch copy, it takes the core
+  check to within 0.4 %, buckling B2 from +5.0 % to +1.1 %, and 32 of 70 quantities within 3 %, from 17.
+- **Something else remains** in the nozzle, shoe, trunnion and branch models: 38 quantities stay outside 3 % with the repair.
+  The leads, and what making it the default would break, are in `HANDOVER-SHELL-CORE.md`, written for ADV/FEA.
 - **Which way it errs:** movements, flexibilities and nearly all local stresses read low, and the buckling pressure reads high.
 
 Nothing in the app's solvers was changed for this comparison.
