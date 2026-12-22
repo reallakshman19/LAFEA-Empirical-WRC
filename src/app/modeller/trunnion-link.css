@@ -1,0 +1,18 @@
+/* Roadmap 2.1: the Pipe trunnion tab's group (Assembly card) and its shell FE's results (Results card). */
+.trunnion-link { margin-top:8px; }
+.trunnion-fe:not(:empty) { margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--ui-line); }
+.trunnion-fe h3 { margin:10px 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
+.trunnion-fe h3:first-child { margin-top:0; }
+.trunnion-fe p { margin:0 0 6px; }
+.trunnion-fe__scroll { overflow-x:auto; }
+.trunnion-fe table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.trunnion-fe th, .trunnion-fe td { padding:4px 8px; border-bottom:1px solid var(--ui-line); text-align:left; vertical-align:top; }
+.trunnion-fe th { color:var(--ui-muted); font-weight:600; }
+.trunnion-fe > svg { display:block; width:100%; max-width:560px; height:auto; }
+.trunnion-fe svg text { font-size:11px; fill:var(--ui-text-soft); stroke:none; }
+.trunnion-fe__grid { stroke:var(--ui-line); }
+.trunnion-fe__legend { display:flex; flex-wrap:wrap; gap:2px 16px; margin:4px 0 8px; padding:0; list-style:none; font-size:12px; }
+.trunnion-fe__legend svg { width:26px; height:8px; margin-right:6px; }
+.trunnion-fe__bar { display:inline-block; width:60px; height:8px; overflow:hidden; vertical-align:middle; border-radius:4px; background:var(--ui-control); }
+.trunnion-fe__bar > span { display:block; height:100%; background:#22a35a; }
+.trunnion-fe__bar.is-over > span { background:#dc4c4c; }

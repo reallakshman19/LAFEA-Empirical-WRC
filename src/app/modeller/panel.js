@@ -37,6 +37,8 @@ import {loadRecovery,saveRecovery,clearRecovery,recoveryPreference,setRecoveryPr
 import {shoeModel} from './pipe-shoe-link.js';
 import {mountShoeLink} from './pipe-shoe-link-ui.js';
 import {storedShoeCase} from '../shoe/shoe-lazy.js';
+import {trunnionModel} from './trunnion-link.js';
+import {mountTrunnionLink,storedTrunnionCase} from './trunnion-link-ui.js';
 
 const root = document.querySelector('#modeller');
 const q = selector => root.querySelector(selector);
@@ -283,7 +285,7 @@ function renderWrcScreens(screens){
     });
   }
 }
-let assemblyEditor,shoeLink,navigationIndex=featureIndex([]);
+let assemblyEditor,shoeLink,trunnionLink,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
 function renderFeatureTree(){
@@ -325,6 +327,7 @@ function update(message = '') {
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
+  trunnionLink?.refresh();
   navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(acceptedPageSize));}renderFeatureTree();
   summary.replaceChildren();
   for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
@@ -378,6 +381,15 @@ function openShoeFromTab(){
   selection=model.attachment;checkpoint();update('The Pipe shoe tab\'s shoe opened on its pipe. Undo brings back the model before.');viewport?.fit();fitPending=true;
 }
 shoeLink=mountShoeLink(q('#shoe-link'),{getDocument:()=>history.current(),openFromTab:openShoeFromTab});
+// Roadmap 2.1: the Pipe trunnion tab's trunnion on its pipe, the same way.
+function openTrunnionFromTab(){
+  const stored=storedTrunnionCase(),model=trunnionModel(stored.case);
+  history.apply([...history.current().features.map(f=>({type:'remove',id:f.id})),...model.features.map(feature=>({type:'put',feature}))]);
+  selection=model.attachment;checkpoint();
+  update('The Pipe trunnion tab\'s trunnion opened on its pipe'+(stored.saved?'':' (its starting example: nothing is saved there yet)')+'. '+(stored.case.pad.on&&!model.padDrawn?'Its pad reaches the side of the pipe and is not drawn; it stays on the tab and in the shell FE. ':'')+'Undo brings back the model before.');
+  viewport?.fit();fitPending=true;
+}
+trunnionLink=mountTrunnionLink(q('#shoe-link'),{resultsBefore:q('.model-results__grid'),getDocument:()=>history.current(),openFromTab:openTrunnionFromTab});
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
@@ -509,3 +521,4 @@ window.addEventListener('pagehide',event=>{ if (!event.persisted) {legacyFeView.
 update('Create a solid or shell, then compose transforms and Boolean features. Show construction bodies to inspect operands.');
 // Batch 5b: arriving from the Pipe shoe tab's "Open in modeller" (modeller.html#pipe-shoe).
 if(location.hash==='#pipe-shoe'){window.history.replaceState(null,'',location.pathname+location.search);action(openShoeFromTab);}
+if(location.hash==='#pipe-trunnion'){window.history.replaceState(null,'',location.pathname+location.search);action(openTrunnionFromTab);}
