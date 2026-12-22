@@ -166,7 +166,7 @@ assert.match(thinPlan.reasons.join(' '), /γ/u);
 // The tab keeps its vessel under the key the modeller reads (its modules import style sheets, which node cannot load).
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const key = "VESSEL_KEY = 'lafea-emp-app/wrc-vessel';";
-assert.ok(source('src/app/wrc/wrc-panel.js').includes(key) && source('src/app/modeller/lug-link-ui.js').includes(key), 'one key for the vessel');
+assert.ok(source('src/app/wrc/wrc-lazy.js').includes(key) && source('src/app/modeller/lug-link-ui.js').includes(key), 'one key for the vessel');
 
 // 5, solved: every number, model against tab.
 const near = (a, b, where) => {
