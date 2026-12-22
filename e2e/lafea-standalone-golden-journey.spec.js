@@ -84,17 +84,26 @@ test('A17 failure: stale source/profile revokes current solve and mesh authority
   await destroyStage17(page);
 });
 
-// FIXME (ADV/FEA-29, 2026-12-21): this test builds its conflict by refining one element, but local refinement is now
-// refused for this fixture's triangle (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED), so the mesh never
-// changes and there is no conflict to reject. It needs a new way to build a conflicting mesh; until then it is skipped.
-test.fixme('A17 failure: conflicting current mesh evidence is rejected', async ({ page }) => {
-  await mountStage17(page);
+// The conflict is built by refining one element. Local refinement is qualified only on a four-sided parallelogram
+// domain (LAFEA3_RETAINED_REFINEMENT_SOURCE_GEOMETRY_NOT_QUALIFIED on the triangle), so this test uses the square,
+// and only for a target at least 15 % in from every side, so it refines the element nearest the square's centre.
+test('A17 failure: conflicting current mesh evidence is rejected', async ({ page }) => {
+  await mountStage17(page, { square: true });
   const result = await page.evaluate(() => {
     const { controller } = globalThis.__A17__;
     const original = structuredClone(controller.selectRetainedAnalysisMeshEvidenceV2());
-    const firstId = original.mesh.elements[0].elementId;
+    const nodes = new Map(original.mesh.nodes.map((node) => [node.nodeId, node]));
+    const distanceToCentre = (element) => {
+      const points = element.nodeIds.map((id) => nodes.get(id));
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      return Math.hypot(x - 50, y - 50);
+    };
+    const centreId = original.mesh.elements
+      .reduce((best, element) => (distanceToCentre(element) < distanceToCentre(best) ? element : best))
+      .elementId;
     controller.refineAnalysisMesh({
-      commandId: 'A17-CONFLICT-REFINE', targetType: 'ELEMENT', targetIds: [firstId],
+      commandId: 'A17-CONFLICT-REFINE', targetType: 'ELEMENT', targetIds: [centreId],
       targetElementLength: 12.5, lengthUnit: 'mm', reason: 'A17 conflict fixture',
     });
     const refinedHash = controller.selectRetainedAnalysisMeshEvidenceV2()?.meshHash ?? null;
@@ -102,6 +111,7 @@ test.fixme('A17 failure: conflicting current mesh evidence is rejected', async (
     const state = controller.getState();
     const retainedHash = controller.selectRetainedAnalysisMeshEvidenceV2()?.meshHash ?? null;
     return {
+      refined: refinedHash !== null && refinedHash !== original.meshHash,
       returnedIsNull: returned === null,
       status: state.status,
       code: state.diagnostics?.[0]?.code ?? null,
@@ -109,6 +119,7 @@ test.fixme('A17 failure: conflicting current mesh evidence is rejected', async (
       release: state.stages['LAFEA.3'].lifecycleReadiness.releaseState,
     };
   });
+  expect(result.refined).toBe(true); // without a refined mesh there is no conflict to reject
   expect(result.returnedIsNull).toBe(true);
   expect(result.status).toBe('FAILED');
   expect(result.code).toBe('LAFEA_ANALYSIS_MESH_V2_RECOVERY_CONFLICTING_REPLAY');
