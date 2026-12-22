@@ -30,7 +30,7 @@ export function mountQualifiedLafea3(root, options = {}) {
   const composition = requireLafeaStageComposition('LAFEA.3');
   const source = composition.normalizeDocument(triangleSource());
   const authority = issueLafeaSourceAuthority('LAFEA.3', source, 'A17/BROWSER-GOLDEN');
-  const geometry = triangleGeometry();
+  const geometry = options.square === true ? squareGeometry() : triangleGeometry();
   const domain = sourceEquivalentDomain(authority.sourceHash, geometry, {
     unstable: options.unstable === true,
     includeTemperature: options.includeTemperature === true,
@@ -93,6 +93,19 @@ export function evaluateHistoryEnergyConvergence(controller, runIds, meshSizes) 
     gciTolerance: 0.05, minimumObservedOrder: null,
     asymptoticRatioBounds: { minimum: 0.5, maximum: 2 },
   });
+}
+
+/** Three-level study on a probe inside the triangle, off every mesh line of the 25 / 12.5 / 6.25 mm ladder. */
+export function convergenceStudyRequest() {
+  return {
+    schema: 'lafea-continuum-convergence-study-request/v1', studyId: 'a17-golden',
+    probe: {
+      schema: 'lafea-continuum-physical-probe/v1', probeId: 'a17-golden/probe', physicalCoordinate: { x: 30.3, y: 20.7 },
+      coordinateFrame: 'GLOBAL_XY', loadCaseId: 'L1', quantityId: 'DISPLACEMENT_Y', representation: 'PHYSICAL_POINT_DIRECT',
+      recoveryMethod: 'ELEMENT_SHAPE_INTERPOLATION', units: 'mm', singularityClassification: 'NOT_APPLICABLE',
+    },
+    levels: [{ levelId: 'COARSE', h: 25 }, { levelId: 'MEDIUM', h: 12.5 }, { levelId: 'FINE', h: 6.25 }],
+  };
 }
 
 export function retainVerificationDiagnostic(controller, evidence) {
@@ -168,6 +181,23 @@ function triangleGeometry() {
     ],
     segments: [line('S1', 'A', 'B'), line('S2', 'B', 'C'), line('S3', 'C', 'A')],
     loops: [{ loopId: 'OUTER', role: 'OUTER', segmentIds: ['S1', 'S2', 'S3'] }],
+  });
+}
+/**
+ * A 100 mm square with the triangle's A and B corners, for tests that refine one element: local refinement is
+ * qualified only on a four-sided parallelogram domain (lafea-retained-mesh-refinement-grading.js).
+ */
+function squareGeometry() {
+  return createLafeaAnalysisGeometry({
+    schema: LAFEA_ANALYSIS_GEOMETRY_SCHEMA,
+    stageId: 'LAFEA.3', geometryId: 'A17-SQUARE-DOMAIN', coordinateSystemId: 'GLOBAL_XY',
+    lengthUnit: 'mm', orientationPolicy: LAFEA_ANALYSIS_GEOMETRY_ORIENTATION_POLICY,
+    vertices: [
+      { vertexId: 'A', x: 0, y: 0 }, { vertexId: 'B', x: 100, y: 0 },
+      { vertexId: 'C', x: 100, y: 100 }, { vertexId: 'D', x: 0, y: 100 },
+    ],
+    segments: [line('S1', 'A', 'B'), line('S2', 'B', 'C'), line('S3', 'C', 'D'), line('S4', 'D', 'A')],
+    loops: [{ loopId: 'OUTER', role: 'OUTER', segmentIds: ['S1', 'S2', 'S3', 'S4'] }],
   });
 }
 function attachment(attachmentId, kind, targetType, targetId, physicalCaseIds, payload) {

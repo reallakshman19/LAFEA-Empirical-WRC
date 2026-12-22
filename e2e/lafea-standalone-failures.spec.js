@@ -109,7 +109,7 @@ test('A17 failure: visible preflight veto is diagnostic, non-mutating and non-th
   const advance = root.locator('[data-role="lafea-discretization-advance"]');
   await expect(advance).toBeVisible();
   await expect(advance).toBeEnabled();
-  await expect(advance).toHaveText('Advance to numerical preflight');
+  await expect(advance).toHaveText('Check solve readiness');
   await advance.click();
 
   const solve = root.locator('[data-role="lafea-solve-readiness"]');

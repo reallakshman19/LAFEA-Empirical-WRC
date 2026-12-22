@@ -5,7 +5,9 @@
  *  - `wrc`:   exactly a vessel file's content ({ schema: VESSEL_SCHEMA, vessel }), the empirical side;
  *  - `lafea`: the LAFEA plate form's inputs ({ schema: PLATE_SECTION_SCHEMA, plate }), or null if not used;
  *  - `shoe`:  the pipe-shoe case (decision 25; { schema: SHOE_CASE_SCHEMA, … }, shoe-case.js), or absent in a project
- *             saved before it, which then leaves the pipe-shoe calculator alone.
+ *             saved before it, which then leaves the pipe-shoe calculator alone;
+ *  - `trunnion`: the pipe-trunnion case (roadmap R5.1; trunnion-file.js), or absent, which leaves that tab alone;
+ *  - `barePipe`: the bare-pipe case (roadmap R5.2; barepipe-file.js), or absent, which leaves that tab alone.
  * Neither engine reads the other's section, so decision 8 (the vessel file is empirical only) still holds.
  * Inputs only: results are recomputed on opening, and FE results are never saved.
  *
@@ -14,6 +16,8 @@
  */
 import { CASE_SCHEMA, VESSEL_SCHEMA, vesselFile, vesselFromFile } from '../wrc/vessel-model.js';
 import { shoeCaseFile, shoeCaseFromFile } from '../shoe/shoe-case.js';
+import { trunnionCaseFile, trunnionCaseFromFile } from '../trunnion/trunnion-file.js';
+import { barePipeCaseFile, barePipeCaseFromFile } from '../barepipe/barepipe-file.js';
 
 export const PROJECT_SCHEMA = 'lafea-emp-app/project/v1';
 export const PLATE_SECTION_SCHEMA = 'lafea-emp-app/lafea-plate/v1';
@@ -30,7 +34,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** A project from the current inputs. `vessel`: the WRC panel's vessel; `plate`: the plate inputs or null. */
-export function buildProject({ vessel, plate = null, shoe = null, savedAt = new Date(), appVersion = '' }) {
+export function buildProject({ vessel, plate = null, shoe = null, trunnion = null, barePipe = null, savedAt = new Date(), appVersion = '' }) {
   if (!isPlainObject(vessel)) throw new TypeError('A project needs the vessel.');
   return {
     schema: PROJECT_SCHEMA,
@@ -39,6 +43,8 @@ export function buildProject({ vessel, plate = null, shoe = null, savedAt = new 
     wrc: vesselFile(vessel),
     lafea: plate ? { schema: PLATE_SECTION_SCHEMA, plate: cleanPlate(plate) } : null,
     ...(shoe ? { shoe: shoeCaseFile(shoe) } : {}),
+    ...(trunnion ? { trunnion: trunnionCaseFile(trunnion) } : {}),
+    ...(barePipe ? { barePipe: barePipeCaseFile(barePipe) } : {}),
   };
 }
 
@@ -52,7 +58,7 @@ export function readProject(parsed) {
   if (!isPlainObject(parsed)) throw new Error('The file is not a project, vessel or WRC case file.');
   const schema = String(parsed.schema ?? '');
   if (schema === VESSEL_SCHEMA || schema === CASE_SCHEMA) {
-    return { kind: 'VESSEL', vessel: vesselFromFile(parsed), plate: null, hasPlateSection: false, shoe: null, savedAt: null, appVersion: null };
+    return { kind: 'VESSEL', vessel: vesselFromFile(parsed), plate: null, hasPlateSection: false, shoe: null, trunnion: null, barePipe: null, savedAt: null, appVersion: null };
   }
   if (schema.startsWith(PROJECT_FAMILY) && schema !== PROJECT_SCHEMA) {
     throw new Error(`This project was saved by a newer version of the app (${schema}). Update the app to open it.`);
@@ -80,12 +86,30 @@ export function readProject(parsed) {
       throw new Error(`The project's pipe-shoe section cannot be read: ${error.message}`);
     }
   }
+  let trunnion = null;
+  if (parsed.trunnion !== null && parsed.trunnion !== undefined) {
+    try {
+      trunnion = trunnionCaseFromFile(parsed.trunnion);
+    } catch (error) {
+      throw new Error(`The project's pipe-trunnion section cannot be read: ${error.message}`);
+    }
+  }
+  let barePipe = null;
+  if (parsed.barePipe !== null && parsed.barePipe !== undefined) {
+    try {
+      barePipe = barePipeCaseFromFile(parsed.barePipe);
+    } catch (error) {
+      throw new Error(`The project's bare-pipe section cannot be read: ${error.message}`);
+    }
+  }
   return {
     kind: 'PROJECT',
     vessel,
     plate,
     hasPlateSection: true,
     shoe,
+    trunnion,
+    barePipe,
     savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : null,
     appVersion: typeof parsed.appVersion === 'string' ? parsed.appVersion : null,
   };

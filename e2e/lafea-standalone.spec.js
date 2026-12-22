@@ -9,36 +9,18 @@ test('standalone LAFEA entry boots without combined, LFEA, demo, or generic benc
   const workbench = page.locator('[data-role="lafea-workbench"]');
   await expect(appRoot).toHaveCount(1);
   await expect(workbench).toHaveCount(1);
-  await expect(workbench.locator('.lafea-workbench__stages [data-stage-id]')).toHaveCount(6);
-  await expect(workbench.locator('[data-lafea-tab="ANALYTICAL_CALC"]')).toHaveCount(1);
-
-  const analytical = workbench.locator('[data-role="lafea-analytical-calc"]');
-  await expect(analytical).toBeVisible();
-  await expect(analytical).toHaveAttribute('data-backing-stage-id', 'LAFEA.1');
-  await expect(workbench.locator('h1')).toContainText('LAFEA.1');
-  await expect(workbench.locator('[data-role="lafea-tba-stage"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="lafea-import"]')).toBeVisible();
-  await expect(workbench.locator('[data-role="lafea-run"]')).toBeVisible();
-  await expect(workbench.locator('[data-role="lafea-mock"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="lafea-benchmark"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-role="lafea-benchmark-host"]')).toHaveCount(0);
-  await expect(analytical.locator('[data-role="lafea-analytical-scope-boundary"]')).toContainText(
-    'does not calculate WRC 107/537 local-attachment stress',
-  );
-
-  await workbench.locator('.lafea-workbench__stages [data-stage-id="LAFEA.2"]').click();
-  await expect(analytical).toHaveAttribute('data-backing-stage-id', 'LAFEA.2');
-  await expect(workbench.locator('h1')).toContainText('LAFEA.2');
-  await expect(workbench.locator('[data-guided-target="viewport"]')).toHaveCount(0);
-  await expect(workbench.locator('[data-guided-target="discretization"]')).toHaveCount(0);
-  await expect(analytical.locator('[data-role="lafea-analytical-scope-boundary"]')).toContainText(
-    'WRC 107/537 correlation remains separately governed',
-  );
-
-  await workbench.locator('[data-lafea-tab="ANALYTICAL_CALC"]').click();
-  await expect(analytical).toBeVisible();
-  await expect(analytical).toHaveAttribute('data-backing-stage-id', 'LAFEA.2');
-  await expect(analytical.locator('[data-role="lafea-analytical-route-selector"]')).toHaveCount(0);
+  // The analytical stages LAFEA.1 and LAFEA.2 are one EMP.1 product button now; the FEA stages are LAFEA.3 to LAFEA.6.
+  await expect(workbench.locator('.lafea-workbench__stages [data-stage-id]')).toHaveCount(4);
+  await expect(workbench.locator('.lafea-workbench__stages [data-method="ANALYTICAL"]')).toHaveCount(1);
+  // The old ANALYTICAL_CALC tab and the LAFEA.1/LAFEA.2 stage buttons were replaced upstream by the EMP.1 workflow
+  // (covered by the emp1-* specs). What this entry must still guarantee: no demo, no generic benchmark, import and run present.
+  await expect(workbench.locator('[data-role="lafea-import"]')).toHaveCount(1); // a file input, hidden behind its label
+  await expect(workbench.locator('[data-role="lafea-run"]')).toHaveCount(1); // in the EMP.1 step panel, not shown on boot
+  // The shared workbench still renders the [SIMULATED] demo and benchmark buttons; this entry hides them in
+  // src/lafea-app/app.css. Hidden (or absent) is what must hold.
+  await expect(workbench.locator('[data-role="lafea-mock"]')).toBeHidden();
+  await expect(workbench.locator('[data-role="lafea-benchmark"]')).toBeHidden();
+  await expect(workbench.locator('[data-role="lafea-benchmark-host"]')).toBeHidden();
 
   const authority = await page.evaluate(() => ({
     combinedWorkspacePublished: Object.hasOwn(globalThis, 'AnalysisWorkspace'),

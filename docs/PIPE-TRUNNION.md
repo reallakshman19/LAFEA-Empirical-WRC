@@ -50,6 +50,27 @@ at arms 300 and 240 mm. The tab's starting case is this example with one arm (30
 - With the app's (Kellogg's) rules the example fails at the trunnion (SC 252.6 against 206.84 MPa); the workbook
   passes it there (195.2) and fails it at the pad's edge (218.7). The difference is W1, the thick-wall pressure term.
 
+### Against the owner's second CRF trunnion workbook (R5.1, T11 and T12)
+
+The owner's second trunnion workbook (CRF-4-1, Enhanced stress report sample) names Kellogg's *Design of Piping
+Systems* as its basis. Its example: a 406.4 × 12.7 trunnion on a 508 × 12.7 pipe with a 12.7 mm pad, no corrosion, no
+mill tolerance, P 7.8 MPa, Sh 219 MPa, FL 34 kN, FC 7 kN, FA 7.5 kN at 896 mm. The owner chose Kellogg 3810's printed
+pages as the method (2026-12-21, "Kellogg 3810 pages"), so this workbook is a benchmark, not the method.
+
+- **The same as the app (T11, 1e-9):** the line loads fL, fC, fA; the bending term along the pipe,
+  1.17 (fL + 1.5 fA) √R / t^1.5 = 35.49 MPa; the trunnion's bending √(ML² + MC²)/Z = 20.75 MPa.
+- **Its own conventions (T12)** reproduce all 9 of its results to 1e-9:
+  - **X1:** no mill tolerance; t = pipe wall − corrosion + pad. The app takes off the mill tolerance as typed.
+  - **X2, around the pipe:** 2.34·fC only (fL left out), plus 1.5·1.17·fA. Kellogg 3810 (the app) uses
+    √(fL² + (1.5 fC)²) + 1.5 fA, combined as the shoe check does (K3): bending 37.1 MPa against the workbook's 15.4.
+    Read strictly, Kellogg p. 7 note 2 would take fL and fC apart here (fL ≥ 3 fC): 11.9 MPa.
+  - **X3, pressure:** on the pipe plus the pad, P·R/2t and P·R/t (39 and 78 MPa). Kellogg pp. 1, 2 and 13 (the app,
+    and the shoe's K1) take the pipe wall alone: 78 and 156 MPa. This is the largest difference.
+  - **X4, allowable:** 1.5·Sh = 328.5 MPa with no limit. The app holds it to Kellogg's 206.84 MPa (Table B).
+  - **X5, the trunnion:** bending only. The app (and the Rev A workbook) adds |FA|/A.
+- Result on the same inputs: the app's SC is 193.1 MPa against the workbook's 93.4 MPa around the pipe; both pass
+  their own allowables (206.84 and 328.5 MPa).
+
 ## The shell FE (`trunnion-fe.js`)
 
 The pipe and the trunnion tube as thin shells (CST + DKT, the LAFEA.4 shell core; the shared solver unchanged):
@@ -131,6 +152,9 @@ governing hot spots under 10 % (10,604 / 17,600 / 36,122 unknowns; about 4, 8 an
 
 - A published worked example of Kellogg's trunnion pages (3810 pp. 12–13): the owner's private copy has them; the
   app uses pages 1 to 7 only, as the shoe does.
-- Several load cases and a load table (the shoe has them); a sketch; the project file and report.
+- Several load cases and a load table (the shoe has them).
+- Done in roadmap R5.1 (docs/TRUNNION-RECORD.md): the sketch, the trunnion in the project file, the weld at the pipe
+  (TRN-001 VR-01 to VR-03), "Input required" for a blank input, and the validation record with its benchmark cases
+  (`scripts/wrc-pipe-trunnion-suite-check.mjs`).
 - E5's miss against EPRI: it follows d/D (above). EPRI's own table rows for d/D near 0.34, or another published
   flexibility source for small trunnions, would settle which side is off.

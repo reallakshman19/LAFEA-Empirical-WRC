@@ -112,4 +112,6 @@ it but does not close it.
   Engineering*, and Smith and Van Laan, *Piping and Pipe Support Systems*, are named in practice; neither was opened).
 - The source of the workbook's 0.67·Sh limit and its bearing-width table.
 - A third solver for B2 and B4 (CalculiX could not be installed in this workspace).
-- Friction and axial load, pressure, several load cases, a report.
+- Friction and axial load, pressure, several load cases.
+- Done in roadmap R5.2 (docs/BARE-PIPE-RECORD.md): the sketch, the bare pipe in the project file, "Input required" for a
+  blank input, and the validation record with its benchmark cases (`scripts/wrc-bare-pipe-suite-check.mjs`).

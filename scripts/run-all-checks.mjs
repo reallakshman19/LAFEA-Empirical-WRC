@@ -2,7 +2,7 @@
  * Runs every LAFEA / EMP1 / WRC node check in scripts/ and reports a summary.
  *
  * Selected: *-check.mjs, *-self-test.mjs, *-source-guard.mjs, *-falsifiers.mjs, and the
- * independent WRC hand-calculation scripts (*-handcalc.mjs, *-refreeze.mjs).
+ * independent WRC hand-calculation scripts (*-handcalc.mjs, *-refreeze.mjs), plus the scripts named in ALSO_RUN.
  * Checks listed in scripts/known-upstream-failures.json are skipped by default and reported as
  * KNOWN: each is a REAL_GAP (a real limitation, with the reason), SLOW (too long for this run) or
  * a HELPER (a script another check runs with arguments). Pass --include-known to run them anyway.
@@ -79,8 +79,14 @@ const hasTool = (tool) => {
   return available.get(tool);
 };
 
+// Qualification scripts whose names the pattern does not match but which pass and guard numbers (ADV/FEA-29,
+// 2026-12-21): before this list nothing ran them, so a wrong number would not have failed CI.
+const ALSO_RUN = new Set([
+  'emp1-a-zero-dp-wrc-load-producer-qualification.mjs',
+  'emp1-workbench-product-run-qualification.mjs',
+]);
 const scripts = fs.readdirSync('scripts')
-  .filter((name) => PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name) && name.includes(filter))
+  .filter((name) => (ALSO_RUN.has(name) || (PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name))) && name.includes(filter))
   .sort();
 
 const results = [];

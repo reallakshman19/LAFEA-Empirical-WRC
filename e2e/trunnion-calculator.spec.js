@@ -47,3 +47,33 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await tab.locator('[data-tk="trunnion.arm"]').fill('400');
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
 });
+
+// Roadmap R5.1 (docs/TRUNNION-RECORD.md): Input required names a blank input; the sketch; the weld at the pipe
+// (TRN-001 VR-01's ring); the record to download, with its benchmark cases; the case in the project file.
+test('the pipe trunnion tab: input required, sketch, weld check and the validation record', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'TRUNNION'); });
+  await page.reload();
+  const tab = page.locator('[data-empirical-subview="TRUNNION"]');
+  await expect(tab.locator('[data-role="trunnion-verdict"]')).toBeVisible();
+  await expect(tab.locator('[data-slot="sketch"] svg[data-role="trunnion-sketch"]')).toContainText('length to the load 300 mm');
+  await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Not checked');
+
+  await tab.locator('[data-tk="pipe.wall"]').fill('');
+  await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Input required: Pipe nominal wall');
+  await tab.locator('[data-tk="pipe.wall"]').fill('35.2');
+
+  await tab.locator('[data-tk="weld.leg"]').fill('6');
+  await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Input required');
+  for (const [k, v] of [['normal', '40'], ['shear', '30'], ['equivalent', '45']]) await tab.locator(`[data-tk="weld.${k}"]`).fill(v);
+  await expect(tab.locator('table[data-role="trunnion-weld"] tbody tr')).toHaveCount(3);
+
+  const download = page.waitForEvent('download');
+  await tab.getByRole('button', { name: 'Download record' }).click();
+  const file = await download;
+  const html = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+  expect(html).toContain('Pipe trunnion: validation record');
+  expect(html).toContain('8 of 8 cases pass');
+  expect(html).toContain('data-role="trunnion-sketch"');
+});

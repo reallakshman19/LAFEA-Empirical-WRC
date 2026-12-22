@@ -269,11 +269,17 @@ export function buildLafeaViewportModePresentation(
       modeId: 'result',
       label: 'Result contour',
       value: workflow.executionSupported
-        ? mode === 'QUALIFIED_RESULT' ? `Ready · ${renderer}` : 'Waiting for qualified result'
+        ? resultModeValue(mode, renderer, viewportState?.status)
         : 'Not applicable',
       active: workflow.executionSupported && mode === 'QUALIFIED_RESULT',
     }),
   ]);
+}
+
+function resultModeValue(mode, renderer, status) {
+  if (mode !== 'QUALIFIED_RESULT') return 'Waiting for qualified result';
+  // The qualified result is bound, but the contour renderer could not draw it (for example no WebGL).
+  return status === 'BLOCKED' ? 'Qualified result · contour view not available' : `Ready · ${renderer}`;
 }
 
 function viewportModePanel(root, viewportState, retainedMeshEvidence, stage, workflow) {

@@ -1894,7 +1894,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   paired-route returns), after the two modeller specs that write their inputs under `reports/`. Run by hand
   (Actions → Native mesh diagnostics → Run workflow), on a PR labelled `native-mesh`, and weekly (Monday 03:00
   UTC). Its steps report but cannot fail the job; the evidence is the `native-solid-mesh-evidence` artifact.
-- **`pages.yml`:** builds `dist/` and deploys on every push to `main`.
+- **`pages.yml`:** builds `dist/` and deploys after CI passes on `main` (since 2026-12-22; before, every push to `main` deployed at once). It can also be run by hand.
 - **Three non-obvious fixes. Do not undo them:**
   1. **`.gitattributes` `docs/emp1/*.md text eol=crlf`.** The EMP1 oracle checks hash these files, and the
      stored hashes were taken from the CRLF copies.

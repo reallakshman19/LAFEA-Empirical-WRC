@@ -3,7 +3,7 @@ import { destroyStage17, mountStage17 } from './helpers/lafea-stage17-playwright
 
 test.afterEach(async ({ page }) => destroyStage17(page));
 
-test('B02 G3: real run transaction and canonical BC/load glyph custody are visible', async ({ page }) => {
+test('B02 G3: real run transaction and canonical BC/load glyph custody', async ({ page }) => {
   await mountStage17(page, { buildSha: 'd'.repeat(40), targetElementLength: 25 });
   const result = await page.evaluate(() => {
     const { controller, api } = globalThis.__A17__;
@@ -42,7 +42,23 @@ test('B02 G3: real run transaction and canonical BC/load glyph custody are visib
   expect(['DENSE', 'CSR_FULL_SYMMETRIC']).toContain(result.solverStorage);
   expect(result.solverMethods.length).toBeGreaterThan(0);
   expect(result.progressPolicy).toBe('REAL_MILESTONES_ONLY_NO_PERCENTAGE');
+});
 
+test('B02 G3: the BC/load glyph overlay is drawn over a published result', async ({ page }) => {
+  await mountStage17(page, { buildSha: 'd'.repeat(40), targetElementLength: 25 });
+  const result = await page.evaluate(() => {
+    const { controller, api } = globalThis.__A17__;
+    api.authorizeAndRun(controller);
+    controller.runContinuumConvergenceStudy(api.convergenceStudyRequest());
+    const stage = controller.getState().stages['LAFEA.3'];
+    return {
+      executionHash: stage.execution.compiledExecutionHash,
+      canonicalExecutionInputHash: stage.execution.canonicalExecutionInputHash,
+      glyphIds: (stage.execution.bcLoadGlyphProjection?.glyphs ?? []).map((row) => row.glyphId).sort(),
+    };
+  });
+  // The workbench binds a display packet built from the qualified, current run, so the viewport shows the result view.
+  await expect(page.locator('[data-live-viewport-mode]').first()).toHaveAttribute('data-live-viewport-mode', 'QUALIFIED_RESULT');
   const overlay = page.locator('[data-role="lafea-bc-load-glyph-overlay"]');
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveAttribute('data-execution-hash', result.executionHash);
