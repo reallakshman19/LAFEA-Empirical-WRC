@@ -2,15 +2,17 @@
  * Pipe trunnion, the shell FE (src/app/trunnion/trunnion-fe.js).
  *  1. The model: the weld line lies on both mid-surfaces (the pipe's radius Rm, the tube's rt), the tube's foot nodes
  *     are the pipe's first-ring nodes, each joint and the cap are rigid groups; every unit case is in equilibrium
- *     (force to 1e-6 N, moment to 1e-3 N·mm per kN) and its strain energy equals the work done (1e-8).
+ *     (force to 1e-6 N, moment to 1e-3 N·mm per kN) and its strain energy equals the work done (1e-8). No tube
+ *     element is longer than 0.1·d along the tube (the default since roadmap step 0.4).
  *  2. Benchmark, EPRI TR-110162 (1998), "Stress Indices for Straight Pipe with Trunnion Attachments", section 7: the
  *     regression of its shell FE flexibility factors k (in-plane, out-of-plane, torsion; D/T 19–49, d/D 0.34–0.85,
  *     d/t 9–49). Six trunnions on its 10 in pipe, 19.5 in from the trunnion to each clamped end, as its models.
  *     Criterion set before the run (2026-12-19): |k_FE / k_EPRI − 1| ≤ 15 % for each k. Result: 16 of 18 pass; E5
- *     (d/D 0.34, the range's lower end) misses in-plane (−23.5 %) and out-of-plane (−22.7 %). Reported as a miss, not
+ *     (d/D 0.34, the range's lower end) misses in-plane (−20.7 %) and out-of-plane (−21.7 %). Reported as a miss, not
  *     refitted; CalculiX misses it too (docs/PIPE-TRUNNION.md). Every value is also frozen (±2 %) so a change is seen.
- *     Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md; before: 16 of 18,
- *     E5 −37 and −32 %).
+ *     Re-frozen 2026-12-22 twice: roadmap step 0.4 (default tube element at most 0.1·d: E5 −33.6 / −30.6 %, every
+ *     other k under 1 % moved), then the shell core's DISPLACEMENT rule on top (docs/SHELL-NORMAL-ROTATION.md). Before
+ *     both: E5 −36.6 / −31.7 %.
  *  3. Beside the existing nozzle cross-check (lafea/nozzle-shell.js, a rigid plug on a circle) at β 0.32, where the
  *     saddle hardly differs from the circle: a solid 4 in trunnion on a 12 in pipe of the same length, unit FA, MC, ML.
  *     The two read their points differently (the nozzle model extrapolates to the edge from two element rings, this one
@@ -20,7 +22,7 @@
  *     flexibilities move under 3 % and the governing hot spots under 10 %.
  */
 import assert from 'node:assert/strict';
-import { TRUNNION_FE_LIMITS, buildTrunnionFe, epriFlexibility, saddlePoint, solveTrunnionFe, trunnionFeProblems, trunnionFlexibility } from '../src/app/trunnion/trunnion-fe.js';
+import { TRUNNION_FE_LIMITS, TRUNNION_TUBE_STEP, buildTrunnionFe, epriFlexibility, saddlePoint, solveTrunnionFe, trunnionFeProblems, trunnionFlexibility } from '../src/app/trunnion/trunnion-fe.js';
 import { solveNozzleShell, wrcLoadsToShell } from '../src/app/lafea/nozzle-shell.js';
 import { DEFAULT_TRUNNION_CASE } from '../src/app/trunnion/trunnion-case.js';
 import { feTrunnionInput } from '../src/app/trunnion/trunnion-compare.js';
@@ -56,18 +58,28 @@ const within = (a, b, rel, what) => assert.ok(Math.abs(a / b - 1) <= rel, `${wha
   assert.ok(trunnionFeProblems({ ...input, trunnionOutsideDiameter: 320 }).some((t) => t.includes('too large')), 'an equal-size trunnion is refused');
   assert.ok(trunnionFeProblems({ ...input, arm: 0 }).some((t) => t.includes('more than 0')), 'no arm is refused');
   assert.equal(TRUNNION_FE_LIMITS.length, 6);
-  ok('1. weld line on both mid-surfaces, rigid joints and cap, equilibrium and energy for all six unit cases');
+  // The tube default (roadmap step 0.4): no tube element longer than 0.1·d along the tube (1 % for the graded last step).
+  assert.equal(TRUNNION_TUBE_STEP, 0.1);
+  for (let q = 0; q < g.m; q += 1) {
+    const column = fe.nodes.filter((node) => node.nodeId.startsWith(`T:${q}:`)).map((node) => node.position[2]).sort((u, v) => u - v);
+    const longestStep = Math.max(...column.slice(1).map((z, j) => z - column[j]));
+    assert.ok(longestStep <= TRUNNION_TUBE_STEP * input.trunnionOutsideDiameter * 1.01, `tube column ${q}: step ${longestStep} mm over 0.1·d`);
+  }
+  ok('1. weld line on both mid-surfaces, rigid joints and cap, equilibrium and energy for all six unit cases; tube steps at most 0.1·d');
 }
 
 // 2. EPRI TR-110162 flexibility.
 const EPRI_CASES = Object.freeze({
   // id: [pipe wall, trunnion OD, trunnion wall] in inches on the 10.00 in pipe; frozen k (in-plane, out-of-plane, torsion).
-  E1: [0.25, 4.5, 0.237, [4.971, 19.578, 0.63]],
-  E2: [0.365, 6.625, 0.28, [2.549, 9.287, 0.631]],
-  E3: [0.5, 8.0, 0.322, [1.578, 4.533, 0.593]],
-  E4: [0.25, 8.0, 0.5, [5.81, 24.534, 1.3]],
-  E5: [0.365, 3.5, 0.216, [2.574, 7.094, 0.388]],
-  E6: [0.25, 6.625, 0.432, [6.298, 27.653, 1.106]],
+  // With the 0.1·d tube cap and the DISPLACEMENT rule (2026-12-22). With the cap alone (PR 124): E1 [4.542, 18.265,
+  // 0.603], E2 [2.338, 8.613, 0.606], E3 [1.426, 4.155, 0.567], E4 [5.5, 23.327, 1.25], E5 [2.233, 6.365, 0.361],
+  // E6 [5.939, 26.29, 1.062].
+  E1: [0.25, 4.5, 0.237, [5.01, 19.617, 0.63]],
+  E2: [0.365, 6.625, 0.28, [2.56, 9.298, 0.631]],
+  E3: [0.5, 8.0, 0.322, [1.584, 4.539, 0.593]],
+  E4: [0.25, 8.0, 0.5, [5.816, 24.541, 1.301]],
+  E5: [0.365, 3.5, 0.216, [2.668, 7.185, 0.387]],
+  E6: [0.25, 6.625, 0.432, [6.309, 27.664, 1.107]],
 });
 const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
 {

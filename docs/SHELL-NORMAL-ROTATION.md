@@ -104,7 +104,11 @@ how much the largest weld hot spot rose under FA, ML and MC: on these six they r
 | E5 | -36.6 / -31.7 / -13.5 % | -23.5 / -22.7 / -8.3 % | +9.0 / +18.1 / +16.6 % |
 | E6 | -4.0 / 2.8 / -2.9 % | 2.0 / 8.1 / 1.1 % | +2.3 / +8.8 / +2.6 % |
 
-E5 (d/D 0.34) still misses the 15 % criterion in-plane and out-of-plane.
+E5 (d/D 0.34) still misses the 15 % criterion in-plane and out-of-plane. These runs were before PR 124 (tube elements at
+most 0.1·d). With both on main (re-frozen in `wrc-pipe-trunnion-fe-check`, 2026-12-22): E1 −1.5 / +2.2 / −4.1 %, E2
+−0.7 / +5.8 / −1.5 %, E3 −1.6 / +4.2 / −0.3 %, E4 −3.6 / +2.0 / +0.9 %, E5 −20.7 / −21.7 / −8.5 %, E6 +2.2 / +8.2 /
++1.1 %; 16 of 18 within 15 %. The trunnion tab's example reads the same as with the repair alone (weld 6.4 along, 8.0
+around, MPa).
 
 ## 5. Every recorded number that moved
 

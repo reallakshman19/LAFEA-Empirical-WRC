@@ -48,9 +48,9 @@ caps), and a `junction` reading (largest stress intensity in the elements touchi
 1. **Long branch elements locked.** With the trunnion model's default tube steps (the tube in 10 to 18 levels), a
    small branch's tube was up to 25 % stiffer than a beam of the same section (CST triangles acting as webs in
    in-plane bending; torsion was right). The branch model uses steps of 0.1·do: the tube then matches the beam within
-   1 % (check 2 of `wrc-branch-fe-check.mjs`). **The trunnion tab keeps its own defaults**, which likely explains part
-   of its recorded EPRI TR-110162 miss at d/D 0.34 (docs/PIPE-TRUNNION.md). Changing the trunnion default is a
-   solver-default change and waits for the owner.
+   1 % (check 2 of `wrc-branch-fe-check.mjs`). The trunnion model now uses the same cap by default (roadmap step
+   0.4, 2026-12-22, on the owner's word). On the trunnion's EPRI TR-110162 cases it moved k by about 5 % at most, so
+   it explains only about 3 points of the recorded d/D 0.34 miss (docs/PIPE-TRUNNION.md, "Tube mesh default").
 2. **The free run end.** With one end clamped and the other left open, k from TR-110996's two support cases differed
    by up to 40 % (EPRI's under 10 %). EPRI loads its run end in cases 4 to 6, so that end must keep its section: it is
    modelled as a rigid ring. This is an inference about EPRI's model, not something the report says.
