@@ -3,7 +3,8 @@
  * the vessel.
  *
  *  - Inputs, each with where its value came from (the CRF workbook's sample, the workbook's K, a placeholder, an
- *    example value the workbook does not give, or typed).
+ *    example value the workbook does not give, or typed); a blank is asked for by name. The header, the input card and
+ *    the sketch panel are the shared page kit (src/app/ui-kit). The record (skirt-record.js) loads when asked for.
  *  - The hand checks (skirt-hand.js): the workbook's chart method (exact), fin theory (what the chart is), and the
  *    shell-theory estimate of the bending at the skirt's top with a rigid vessel.
  *  - The axisymmetric FE (skirt-fe.js), on request in a Web Worker, a coarse mesh then a finer one: heat conduction,
@@ -12,9 +13,13 @@
  */
 import '../shoe/shoe.css';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
-import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, SOURCE_WORDS, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withInsulation } from './skirt-case.js';
-import { INSULATION_WORDS, SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
+import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feMissingInputs, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
+import { SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
 import { SKIRT_FE_LIMITS, skirtFeSpec } from './skirt-fe.js';
+import { skirtSketchSvg } from './skirt-sketch.js';
+import { esc, inputRequiredText } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const SHELL_ESTIMATE_LIMITS = Object.freeze([
   'Thin-shell theory for a long cylinder (Timoshenko), the skirt\'s temperature from the fin profile, uniform through its wall.',
@@ -29,29 +34,17 @@ export const SKIRT_BASIS = Object.freeze([
   'The 3·S screen: thermal stress is secondary, never primary (ASME, Criteria of the Code for Design by Analysis in Sections III and VIII Division 2, 1969); primary plus secondary stress is held to 3·S so the junction shakes down (the same document; Moss, Pressure Vessel Design Manual, Table 1-1, 3·S below 2·Fy). ASME VIII-2 Part 5 uses S_PS, the larger of 3·S and 2·Sy, with conditions; that text was not re-read here. Add the primary stresses at the same place for a real check.',
 ]);
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
 const pct = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)} %` : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-function set(obj, path, value) {
-  const keys = path.split('.');
-  let o = obj;
-  for (const k of keys.slice(0, -1)) o = o[k];
-  o[keys.at(-1)] = value;
-}
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(SKIRT_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(SKIRT_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-function fieldHtml([path, label, unit, help]) {
-  const id = `skirt-${path.replace(/\./gu, '-')}`;
-  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-sk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
-    <p class="wrc__fieldhelp skirt__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
-}
+const CONTROLS = Object.freeze({ prefix: 'skirt', attr: 'data-sk' });
 
 /** The temperature down the skirt: fin theory, the workbook's average, and the FE when it has run. SVG. */
 function profileSvg(hand, fe) {
@@ -102,19 +95,22 @@ function junctionSvg(fe) {
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./skirt-worker.js', import.meta.url), { type: 'module' }));
-  host.classList.add('wrc', 'skirt');
+  host.classList.add('wrc', 'kit', 'skirt');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Vessel skirt: temperature, growth and junction stress, hand checks and axisymmetric FE</h1>
-    <div class="wrc__bar"><strong>Vessel skirt temperature and junction stress</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    ${headerHtml({
+    title: 'Vessel skirt temperature and junction stress',
+    basis: 'The CRF workbook\'s check, fin and shell theory, axisymmetric FE. Lengths mm, temperatures °C, stresses MPa.',
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+  })}
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Vessel skirt inputs">
-        <fieldset class="wrc__group"><legend>Temperatures</legend>${SKIRT_FIELDS.design.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Skirt</legend>
-          <label class="wrc__row"><span>Insulation</span><select data-sk-insulation aria-label="Insulation">${Object.entries(INSULATION_WORDS).map(([k, w]) => `<option value="${k}">${esc(w)}</option>`).join('')}<option value="TYPED">K typed below</option></select><em></em></label>
-          ${SKIRT_FIELDS.skirt.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Material</legend>${SKIRT_FIELDS.material.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Vessel and attachment (FE)</legend>${SKIRT_FIELDS.vessel.map(fieldHtml).join('')}</fieldset>
-      </form>
+      ${inputCardHtml({ label: 'Vessel skirt inputs', body: [
+    groupHtml('Temperatures', SKIRT_FIELDS.design, CONTROLS),
+    groupHtml('Skirt', SKIRT_FIELDS.skirt, CONTROLS),
+    groupHtml('Material', SKIRT_FIELDS.material, CONTROLS),
+    groupHtml('Vessel and attachment (FE)', SKIRT_FIELDS.vessel, CONTROLS),
+  ].join('') })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
         <h2 class="wrc__h3">Hand check (CRF workbook) and fin theory</h2>
@@ -137,6 +133,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
         <details class="wrc__limits"><summary>Limits of the FE</summary><ol data-role="fe-limits">${SKIRT_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <details class="wrc__limits"><summary>Where the method, K and the 3·S screen come from</summary><ol data-role="skirt-basis">${SKIRT_BASIS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
+      </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeSkirtCase(store.get() ?? DEFAULT_SKIRT_CASE);
@@ -144,17 +141,13 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
   let run = null;
   let tick = null;
 
-  function fill() {
-    for (const input of host.querySelectorAll('[data-sk]')) {
-      const v = get(state, input.dataset.sk);
-      if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
-    }
-    $('[data-sk-insulation]').value = state.skirt.insulation;
-  }
+  const fill = () => fillControls(host, CONTROLS.attr, state);
 
   function render() {
     result = runSkirtCase(state);
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[result.sources[el.dataset.source]] ?? '—'}`;
+    showFieldStates(host, result.states);
+    showInputStatus(host, inputStatus(result.missing, result.states));
+    $('[data-slot="sketch"]').innerHTML = skirtSketchSvg(state);
     if (!result.ok) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="skirt-verdict">Not calculated: ${result.reasons.map(esc).join(' ')}</div>`;
       $('[data-slot="hand"]').innerHTML = '';
@@ -228,7 +221,8 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
 
   function start() {
     const input = feSkirtInput(state);
-    try { skirtFeSpec(input); } catch (error) { stop(); run = null; renderFe(); setStatus(`The FE needs: ${esc(error.message)}`); return; }
+    const missing = feMissingInputs(state);
+    try { if (missing.length) throw new Error(inputRequiredText(missing)); skirtFeSpec(input); } catch (error) { stop(); run = null; renderFe(); setStatus(`The FE needs: ${esc(error.message)}`); return; }
     if (run?.worker) run.worker.terminate();
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
@@ -252,21 +246,26 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
   }
 
   host.addEventListener('input', (event) => {
-    const sel = event.target.closest('[data-sk-insulation]');
-    if (sel) { state = withInsulation(state, sel.value); store.set(state); fill(); render(); return; }
     const el = event.target.closest('[data-sk]');
     if (!el) return;
-    set(state, el.dataset.sk, el.value === '' ? '' : Number(el.value));
-    if (el.dataset.sk === 'skirt.K') { state.skirt.insulation = 'TYPED'; $('[data-sk-insulation]').value = 'TYPED'; }
+    state = withSkirtInput(state, el.dataset.sk, readControl(el));
     store.set(state);
+    fill();
     render();
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
+    else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeSkirtCase(DEFAULT_SKIRT_CASE); store.set(state); fill(); render(); }
   });
+  function record(print) {
+    const build = () => import('./skirt-record.js').then((m) => m.buildSkirtRecordHtml(state, { shellLimits: SHELL_ESTIMATE_LIMITS, basis: SKIRT_BASIS, appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'skirt'), build })
+      .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
+  }
+
   fill();
   render();
   return {
