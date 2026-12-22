@@ -44,12 +44,7 @@ test('B02 G3: real run transaction and canonical BC/load glyph custody', async (
   expect(result.progressPolicy).toBe('REAL_MILESTONES_ONLY_NO_PERCENTAGE');
 });
 
-// FIXME (app gap, ADV/FEA-35, 2026-12-22): the overlay is drawn only when the viewport is in QUALIFIED_RESULT mode,
-// and that mode needs a display render packet bound with controller.setDisplayRenderPacket(). Nothing in the app
-// produces one (result-render-request.js says it does not create a packet), so after a solve and a passing
-// convergence study the viewport stays in SOURCE_AUTHORING and the overlay is never drawn. The test is right about
-// what should be shown; it stays skipped until the app builds a render packet from a qualified current result.
-test.fixme('B02 G3: the BC/load glyph overlay is drawn over a published result', async ({ page }) => {
+test('B02 G3: the BC/load glyph overlay is drawn over a published result', async ({ page }) => {
   await mountStage17(page, { buildSha: 'd'.repeat(40), targetElementLength: 25 });
   const result = await page.evaluate(() => {
     const { controller, api } = globalThis.__A17__;
@@ -62,6 +57,8 @@ test.fixme('B02 G3: the BC/load glyph overlay is drawn over a published result',
       glyphIds: (stage.execution.bcLoadGlyphProjection?.glyphs ?? []).map((row) => row.glyphId).sort(),
     };
   });
+  // The workbench binds a display packet built from the qualified, current run, so the viewport shows the result view.
+  await expect(page.locator('[data-live-viewport-mode]').first()).toHaveAttribute('data-live-viewport-mode', 'QUALIFIED_RESULT');
   const overlay = page.locator('[data-role="lafea-bc-load-glyph-overlay"]');
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveAttribute('data-execution-hash', result.executionHash);

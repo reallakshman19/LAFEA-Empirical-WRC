@@ -38,6 +38,7 @@ import {
 } from '../core/emp1/emp1-a-to-b-refresh.js';
 import { publicLafeaFailure } from './lafea-public-failure.js';
 import { issueLafeaSourceAuthority } from './lafea-source-authority.js';
+import { syncLafeaQualifiedResultDisplay } from './lafea-qualified-result-display-producer.js';
 import { LafeaWorkbenchView } from './lafea-workbench-view.js';
 
 const ACCESSORY_PANEL_MANAGERS = new WeakMap();
@@ -141,8 +142,12 @@ export class LafeaWorkbenchController {
       onRefineMesh: (request) => this.refineAnalysisMesh(request),
     });
     this.benchmarkPanel?.render();
-    this.unsubscribe = this.store.subscribe((state) => this.view.render(state));
+    this.unsubscribe = this.store.subscribe((state) => {
+      this.view.render(state);
+      syncLafeaQualifiedResultDisplay(this);
+    });
     this.view.render(this.store.getState());
+    syncLafeaQualifiedResultDisplay(this);
     const accessoryPanelManager = ACCESSORY_PANEL_MANAGERS.get(this);
     if (accessoryPanelManager) {
       this.rootElement.append(accessoryPanelManager.hostElement);

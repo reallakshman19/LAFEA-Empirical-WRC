@@ -49,6 +49,15 @@ assert.equal(feaQualified.mesh.active, true);
 assert.equal(feaQualified.result.value, 'Ready · Canvas2D');
 assert.equal(feaQualified.result.active, true);
 
+const feaQualifiedNoRenderer = byId(buildLafeaViewportModePresentation(
+  { mode: 'QUALIFIED_RESULT', renderer: 'NONE', status: 'BLOCKED' },
+  { mesh: { elements: [{ id: 'E1' }] } },
+  stage,
+  { meshApplicable: true, executionSupported: true },
+));
+assert.equal(feaQualifiedNoRenderer.result.value, 'Qualified result · contour view not available');
+assert.equal(feaQualifiedNoRenderer.result.active, true);
+
 assert.throws(
   () => buildLafeaViewportModePresentation({}, null, stage, {}),
   /LAFEA_VIEWPORT_APPLICABILITY_REQUIRED/u,
