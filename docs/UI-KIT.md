@@ -38,3 +38,6 @@ to print or download.
 5. For the record, pass the numbers the check already worked out; do not work them out again.
 
 No engineering value lives in the kit. The database's values wait for the owner's choice of source and edition.
+
+Screens of the first tab: [before](ui-kit/branch-before.png), [after](ui-kit/branch-after.png),
+[blank inputs](ui-kit/branch-input-required.png), [the record](ui-kit/branch-record.png).
