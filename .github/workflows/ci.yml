@@ -66,10 +66,6 @@ jobs:
         run: npx playwright test e2e/wrc-calculator.spec.js e2e/lafea-example.spec.js e2e/lafea-plate.spec.js e2e/app-status.spec.js e2e/app-ui.spec.js e2e/app-project.spec.js e2e/wrc-units-help.spec.js e2e/lafea-workbench-ui.spec.js e2e/wrc-sketch.spec.js e2e/wrc-undo.spec.js e2e/wrc-vessel.spec.js e2e/wrc-unrolled.spec.js e2e/wrc-3d.spec.js e2e/wrc-vessel-checks.spec.js e2e/wrc-vessel-axes.spec.js e2e/wrc-vessel-report.spec.js e2e/wrc-vessel-methods.spec.js e2e/wrc-vessel-stressmap.spec.js e2e/wrc-vessel-probe.spec.js e2e/wrc-vessel-fe.spec.js e2e/wrc-vessel-fe-map.spec.js e2e/wrc-vessel-fe-report.spec.js e2e/wrc-sphere.spec.js e2e/wrc-lame-pressure.spec.js e2e/wrc-appendix-b-scf.spec.js e2e/wrc-nozzle-wall.spec.js e2e/wrc-load-types.spec.js e2e/wrc-curve-end.spec.js e2e/lafea-modeller*.spec.js e2e/wrc-loads-paste.spec.js e2e/wrc-allowable-loads.spec.js e2e/shoe-calculator.spec.js e2e/shoe-plan-edit.spec.js e2e/shoe-loads.spec.js e2e/shoe-supports.spec.js e2e/shoe-standard.spec.js e2e/shoe-lazy.spec.js e2e/shoe-3d.spec.js e2e/shoe-open-in-modeller.spec.js e2e/shoe-fe.spec.js e2e/shoe-sizes.spec.js e2e/shoe-report.spec.js e2e/trunnion-calculator.spec.js e2e/bare-pipe.spec.js e2e/branch-calculator.spec.js e2e/skirt-calculator.spec.js e2e/ext-pressure.spec.js
       - name: Inherited EMP.1 workbench and single-view LAFEA browser tests (no workflow ran these before 2026-12-21)
         run: npx playwright test e2e/emp1-*.spec.js e2e/lafea-1-pressure-radius-recovery.spec.js e2e/lafea-b02-g3-custody.spec.js e2e/lafea-standalone.spec.js e2e/lafea-standalone-failures.spec.js e2e/lafea-standalone-golden-journey.spec.js
-      - name: TEMPORARY debug (ADV/FEA-35)
-        if: always()
-        continue-on-error: true
-        run: npx playwright test e2e/zz-adv-fea-35-debug.spec.js --retries=0 --reporter=list 2>&1 | grep -E "DEBUG_|passed|failed|Error" || true
       - name: Checkout exact external producer for actual browser download
         uses: actions/checkout@v5
         with:
