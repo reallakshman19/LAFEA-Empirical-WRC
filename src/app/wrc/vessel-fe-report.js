@@ -57,9 +57,9 @@ export function vesselFeReportRuns(vessel, results) {
 /**
  * The chapter as HTML, or null when no run is solved on the current inputs. `number`: the chapter number ('5',
  * 'B.1'). `map`: the estimate (stressMap) the vessel report already drew, for the shared colours; left out, it is
- * worked out here.
+ * worked out here. `categories` (roadmap 1.2): writes a run's stress categories (stress-categories/nozzle-view.js).
  */
-export function vesselFeChapterHtml(vessel, results, { number = 'B.1', map } = {}) {
+export function vesselFeChapterHtml(vessel, results, { number = 'B.1', map, categories } = {}) {
   const { solved, unsolved, skipped } = vesselFeReportRuns(vessel, results);
   if (!solved.length) return null;
   const check = checkVessel(vessel);
@@ -113,7 +113,10 @@ ${rows}
   // Each solved run's 8 points, one level down.
   const detail = solved.map(({ run, result }, k) => {
     const feOnly = run.reference.feMode === WRC_FE_MODE.FE_ONLY;
-    const html = feChapterHtml({ caseName: run.caseName, reference: run.reference, result }, `${number}.${k + (drawing ? 2 : 1)}`, cases[0], {
+    const html = feChapterHtml({
+      caseName: run.caseName, reference: run.reference, result,
+      categories: categories?.({ input: { ...cases[run.index], loadType: cases[run.index].loadCases[run.caseIndex].loadType }, reference: run.reference, result }),
+    }, `${number}.${k + (drawing ? 2 : 1)}`, cases[0], {
       heading: `${name(run.index)}, ${esc(run.caseName)}: shell FE ${feOnly ? 'result' : 'against WRC 537'}`, contour: false,
     });
     return `<div data-fe-detail="${run.index}:${run.caseIndex}">${html.replace(/<(\/?)h([2-4])(?=[\s>])/gu, (_, slash, level) => `<${slash}h${Number(level) + 1}`)}</div>`;

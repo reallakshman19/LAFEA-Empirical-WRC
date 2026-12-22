@@ -177,7 +177,8 @@ export function mountWrcCalculator(host) {
   const feCache = new Map();
   const feErrors = new Map(); // run key → the last error text
   let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
-  let convergenceView = null; // convergence/convergence-view.js, loaded with the first judged result
+  let feView = null; // stress-categories/nozzle-view.js (the convergence plots and stress categories), loaded when an FE run starts
+  let feViewLoading = false;
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
@@ -1124,6 +1125,7 @@ export function mountWrcCalculator(host) {
     })}`;
   }
   function renderVesselFe() {
+    loadFeView();
     renderFeMap();
     const box = $('[data-role="vessel-fe"]');
     const running = Boolean(vfe);
@@ -1158,7 +1160,17 @@ export function mountWrcCalculator(host) {
       <tbody>${rows}${skippedRows}</tbody>
       <caption>Highest stress intensity of the 8 WRC points, each load case without pressure or Kn/Kb, at the pad edge where there is a pad. FE / WRC is a reason to look closer, not a pass or fail: the FE model is a simplified one (a rigid attachment on a cylinder with clamped ends). Only results solved on the current inputs are shown.</caption></table></div>` : '';
   }
+  function loadFeView() {
+    if (feView || feViewLoading || !(fe || vfe || feCache.size)) return;
+    feViewLoading = true;
+    import('../stress-categories/nozzle-view.js').then((view) => { feView = view; renderFe(); }, () => {}).finally(() => { feViewLoading = false; });
+  }
+  /** An FE result's stress categories for a report. */
+  function feCategoriesHtml(run) {
+    return feView?.nozzleCategoriesReportHtml(run) ?? '<p data-role="categories-missing"><b>Stress categories are missing: that part of the app had not loaded. Make the report again.</b></p>';
+  }
   function renderFe() {
+    loadFeView();
     const slot = $('[data-slot="feResult"]');
     const button = $('[data-act="runFe"]');
     button.disabled = fe?.status === 'running' || feJudging || Boolean(vfe);
@@ -1217,6 +1229,7 @@ export function mountWrcCalculator(host) {
       ${stale ? '<p class="wrc__notes">Inputs have changed since this run. Run it again to compare the current case.</p>' : ''}
       ${table}
       ${peak}
+      ${stale || !feView ? '' : feView.nozzleCategoriesHtml({ input: activeInput(), reference: ref, result: r, units: u, judging: isJudging(r) })}
       ${feConvergenceHtml(r, u)}
       ${field ? buildFeContourHtml(field, { caption: FE_CONTOUR_CAPTION, unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0 }) : ''}
       <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE}</p>`;
@@ -1232,12 +1245,9 @@ export function mountWrcCalculator(host) {
   /** The plots and reasons behind the verdicts (roadmap 1.1), in the case's units; the drawing code loads on first use. */
   function feConvergenceHtml(r, u) {
     if (!r.convergence) return `<p class="wrc__help" data-role="convergence-waiting">${isJudging(r) ? 'Solving a coarser and a finer mesh to judge whether each number has converged…' : `Convergence is not judged${r.convergenceError ? `: a judging mesh could not be solved (${escapeHtml(feErrorText(r.convergenceError))})` : ''}.`}</p>`;
-    if (!convergenceView) {
-      import('../convergence/convergence-view.js').then((view) => { convergenceView = view; renderFe(); });
-      return '';
-    }
+    if (!feView) return '';
     const items = r.convergence.items.map((item) => ({ ...item, unit: u.stress, factor: 1 / u.mpaPer, digits: u.id === 'SI' ? 2 : 0 }));
-    return convergenceView.convergenceHtml({ ...r.convergence, items });
+    return feView.convergenceHtml({ ...r.convergence, items });
   }
 
   /** `field` is in display units `u` (feFieldIn), so the pointer position reads straight off it. */
@@ -1771,11 +1781,14 @@ export function mountWrcCalculator(host) {
   writeForm();
   render();
 
+  /** The case as the stress categories read it: the form, with the active load case's type. */
+  function activeInput() { return { ...state, loadType: activeCase().loadType }; }
   function reportHtml(r) {
     // Include the FE cross-check only when it was run on the current inputs.
     const currentFe = fe?.status === 'done' && fe.key === feKey()
       ? { caseName: activeCase().name, reference: fe.reference, result: fe.result }
       : null;
+    if (currentFe) currentFe.categories = feCategoriesHtml({ input: activeInput(), ...currentFe });
     return buildWrcReportHtml(r, {
       appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '',
       fe: currentFe,
@@ -1790,7 +1803,7 @@ export function mountWrcCalculator(host) {
     const currentFe = fe?.status === 'done' && fe.key === feKey()
       ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }
       : null;
-    return buildVesselReportHtml(sync(), { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', fe: currentFe, feResults: new Map(feCache) });
+    return buildVesselReportHtml(sync(), { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', fe: currentFe, feResults: new Map(feCache), feCategories: feCategoriesHtml });
   }
   function printReport(r) { printHtml(reportHtml(r), `${slug(state.title)}-wrc537-report.html`); }
   function printHtml(html, fallbackName) {
@@ -1823,6 +1836,8 @@ export function mountWrcCalculator(host) {
     getVesselFe: () => ({ running: Boolean(vfe), kept: feCache.size }),
     /** Phase 7.3: a copy of the FE results kept (run key → result), for the reports; they keep only runs on the current inputs. */
     getVesselFeResults: () => new Map(feCache),
+    /** Roadmap 1.2: writes an FE result's stress categories for a report. */
+    getFeCategories: () => feCategoriesHtml,
     /** Phase 6: the shell-FE cross-check if it was run on the current inputs (as the vessel report uses it), else null. */
     getCurrentFe: () => (fe?.status === 'done' && fe.key === feKey()
       ? { index: vessel.active, caseName: activeCase().name, reference: fe.reference, result: fe.result }
