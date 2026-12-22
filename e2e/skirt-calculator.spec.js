@@ -74,6 +74,12 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-fe-table"] .cv-chip')).toHaveCount(4);
   await expect(tab.locator('[data-role="skirt-junction"]')).toBeVisible();
   await expect(tab.locator('[data-role="skirt-fe-screen"]')).toContainText('0.04: within');
+  // Roadmap 1.2: the same sections as a stress category, with its Table 5.6 row: all Q, against 3·S.
+  const categories = tab.locator('[data-role="stress-categories"]');
+  await expect(categories.locator('[data-role="category-row"]')).toContainText('temperature difference between shell and head');
+  await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(1);
+  await expect(categories.locator('[data-category="Q"]')).toContainText('414.00 3 S');
+  await expect(categories.locator('[data-category="Q"]')).toContainText('Within');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden();
   await tab.locator('[data-sk="skirt.height"]').fill('3000');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeVisible();
