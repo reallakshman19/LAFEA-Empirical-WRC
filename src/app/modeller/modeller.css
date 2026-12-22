@@ -17,7 +17,9 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 #modeller button:disabled { opacity:.5; cursor:default; }
 #modeller input, #modeller textarea { font:inherit; color:var(--ui-text); background:var(--ui-input); border:1px solid var(--ui-input-line); border-radius:var(--ui-radius); padding:4px 7px; max-width:100%; font-variant-numeric:tabular-nums; }
 #modeller input[type=checkbox], #modeller input[type=radio], #modeller input[type=range] { padding:0; accent-color:var(--ui-accent); }
-#modeller label { display:grid; gap:3px; min-width:0; color:var(--ui-text-soft); }
+#modeller label { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; min-width:0; color:var(--ui-text-soft); }
+/* Boxes in the cards and in Settings fill their column; without this they ran past the card's edge. */
+#modeller :is(.model-card, .model-settings__panel) label > :is(input:not([type=checkbox], [type=radio]), select, textarea) { width:100%; min-width:0; }
 #modeller summary { cursor:pointer; color:var(--ui-text-soft); }
 /* A checkbox sits after its label text on the same line. */
 #modeller label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:6px; }
@@ -79,6 +81,8 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-views { --split:50%; min-height:0; display:grid; grid-template-columns:minmax(0,var(--split)) minmax(0,1fr); gap:8px; }
 #canvas { min-height:0; height:auto; background:#182636; position:relative; overflow:hidden; border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #canvas canvas { display:block; width:100%; height:100%; touch-action:none; }
+/* What the gold and red marks are. It never takes a click from the view. */
+#canvas-note { position:absolute; left:8px; right:8px; bottom:8px; margin:0; pointer-events:none; font-size:12.5px; color:#f3dcb4; text-shadow:0 1px 2px #000; }
 /* The pane scrolls; the drawing inside it does not, so the number box opened on a dimension lands on it. */
 .model-drawing-pane { min-width:0; min-height:0; overflow:auto; background:var(--ui-panel); border:1px solid var(--ui-line); border-radius:var(--ui-radius-lg); }
 #vessel-drawing { min-width:0; padding:8px 10px; }
@@ -89,18 +93,37 @@ body { margin:0; background:var(--ui-bg); color:var(--ui-text); font:14px/1.45 v
 .model-results__item:first-child { grid-column:span 2; }
 @media (max-width:1199px) { .model-results__item:first-child { grid-column:auto; } }
 .model-results__item h3 { margin:0 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
-#model-summary p, #connection-status p { overflow-wrap:anywhere; margin:0 0 4px; }
+#model-summary p, #connection-status p, #region-status p, #kernel-volumes p { overflow-wrap:anywhere; margin:0 0 4px; }
 /* WRC screen rows (and their export buttons) first, then the local loads, then the volumes: CSS order only. */
 #model-summary { display:flex; flex-direction:column; align-items:flex-start; }
-#model-summary > [data-wrc-screen], #model-summary > [data-wrc-screen] + button { order:-2; }
+#model-summary > [data-wrc-screen] { order:-2; }
 #model-summary > [data-local-load] { order:-1; }
-#model-summary > [data-wrc-screen] { font-weight:600; color:var(--ui-text); }
+.result-row { width:100%; margin:0 0 8px; padding:0 0 8px; border-bottom:1px solid var(--ui-line); }
+#modeller .result-row p, #modeller .result-row ul { margin:0 0 4px; }
+#modeller .result-row ul { padding-left:18px; }
+.result-row__head { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
+.result-row__head strong { font-size:17px; font-variant-numeric:tabular-nums; }
+.result-row__name { font-weight:600; color:var(--ui-text); overflow-wrap:anywhere; }
+.result-row__note { color:var(--ui-muted); font-size:12.5px; }
+.result-row__note:empty { display:none; }
+.result-row__actions { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 0; }
+/* An attachment that misses its host: its number is for another position, so it is not shown as a good one. */
+.result-row[data-contact]:not([data-contact=full], [data-contact=unknown]) .result-row__head strong { color:var(--ui-muted); text-decoration:line-through; }
+.result-row table { display:block; overflow-x:auto; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; margin:0 0 4px; }
+.result-row :is(th, td) { padding:2px 8px 2px 0; text-align:right; white-space:nowrap; }
+.result-row th { font-weight:500; color:var(--ui-muted); }
+.result-row th:first-child { text-align:left; }
+#contact-warnings:empty { display:none; }
+#contact-warnings p { margin:0 0 8px; padding:6px 10px; border:1px solid #b3543c; border-left-width:4px; border-radius:var(--ui-radius); color:#ffb36b; }
 #kernel-status { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; font:12px/1.4 var(--ui-font); color:var(--ui-text-soft); }
-#modeller .geometry-note { color:#ffb36b; }
+#modeller .geometry-note { display:block; color:#ffb36b; }
 
 /* Properties */
 #model-status { white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.4 var(--ui-font); color:var(--ui-text-soft); }
 #draft-note { color:var(--ui-accent); margin:4px 0; }
+#draft-note:empty { display:none; }
+#draft-note[data-state=required], #draft-note[data-state=problem] { color:#ffb36b; }
+#modeller form[data-note=required] :is(input, select, textarea):invalid { border-color:#d9822b; }
 #modeller .model-card > label + label { margin-top:6px; }
 
 /* The drawing (PR #64): toolbar, attachment chips, the two views and the dimension boxes. */
