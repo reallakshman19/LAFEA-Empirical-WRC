@@ -67,29 +67,31 @@ No acceptance band was set: at Rm/T = 5 both methods are outside thin-shell terr
 
 | Point | PL, WRC 537 | PL, FE | FE/WRC | PL + Pb + Q, WRC 537 | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|---|---|
-| A | 36.25 | 39.31 | 1.08 | 72.67 | 85.64 | 1.18 |
-| B | 35.36 | 21.00 | **0.59** | 66.32 | 55.03 | 0.83 |
-| C | 36.23 | 36.91 | 1.02 | 60.14 | 65.50 | 1.09 |
-| D | 34.79 | 30.56 | 0.88 | 65.43 | 60.21 | 0.92 |
+| A | 36.25 | 31.84 | 0.88 | 72.67 | 84.00 | 1.16 |
+| B | 35.36 | 32.60 | 0.92 | 66.32 | 74.89 | 1.13 |
+| C | 36.23 | 40.70 | 1.12 | 60.14 | 72.68 | 1.21 |
+| D | 34.79 | 28.43 | 0.82 | 65.43 | 65.20 | 1.00 |
 
-**Point B is too low, and it is the shell FE.** Its PL falls as the mesh is refined (22.65, 21.00, 15.41 MPa) and the
-convergence check fails it, and PL at A too.
+These are with the shell core's repaired rule for the rotation about the wall's normal, the default since 2026-12-22
+(docs/SHELL-NORMAL-ROTATION.md). PL now governs at C (at A before).
 
-- Under the longitudinal moment alone, symmetry makes the membrane shear at A and B zero. The FE gives 4.23 MPa at A on
-  the shown mesh, and it grows with refinement (3.70, 4.23, 5.29). It adds at A and takes away at B.
-- The cause fits the one found for the branch and trunnion flexibility: how the shell core fills in the rotation about
-  the wall's normal. With the optional repair proposed in pull request 122 tried on this case, that shear is 0.06 MPa
-  and the points come out evenly:
+**Before the repair, point B was too low, and it was the shell FE.** With the rule used until 2026-12-22:
 
-| Point | PL, repaired | FE/WRC | PL + Pb + Q, repaired | FE/WRC |
+| Point | PL, FE | FE/WRC | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|
-| A | 31.84 | 0.88 | 84.00 | 1.16 |
-| B | 32.60 | 0.92 | 74.89 | 1.13 |
-| C | 40.70 | 1.12 | 72.68 | 1.21 |
-| D | 28.43 | 0.82 | 65.20 | 1.00 |
+| A | 39.31 | 1.08 | 85.64 | 1.18 |
+| B | 21.00 | **0.59** | 55.03 | 0.83 |
+| C | 36.91 | 1.02 | 65.50 | 1.09 |
+| D | 30.56 | 0.88 | 60.21 | 0.92 |
 
-The repair is not in the app here: it was a trial, and changing a solver is the owner's decision. Until then, a low PL
-at one point of a thick shell is not evidence of margin; the WRC 537 value is higher there.
+Its PL at B fell as the mesh was refined (22.65, 21.00, 15.41 MPa) and the convergence check failed it, and PL at A too.
+
+- Under the longitudinal moment alone, symmetry makes the membrane shear at A and B zero. The old rule gave 4.23 MPa at
+  A on the shown mesh, growing with refinement (3.70, 4.23, 5.29). It added at A and took away at B.
+- The cause was the one found for the branch and trunnion flexibility: how the shell core filled in the rotation about
+  the wall's normal. With the repair that shear is 0.06 MPa and the points come out evenly (the first table).
+
+At a thick shell like this one, a low PL at one point is still not evidence of margin where the WRC 537 value is higher.
 
 ## 6. The Pipe trunnion and Pipe shoe tabs (2026-12-23)
 
@@ -113,14 +115,15 @@ loads keep their signs, at A, B, C and D of the weld and of the pad's edge. The 
 and pad, with WL and WC both ways; the page lists the sections that govern. The corners of plates are left out: the
 stress there grows with the mesh.
 
-**Examples, the shown mesh, MPa:**
+**Examples, the shown mesh, MPa** (with the shell core's repaired rule, 2026-12-22; before: trunnion 213.2 and 219.0;
+shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged before it):
 
 | Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
 |---|---|---|---|---|---|
-| Trunnion, no load type | 211.0 | 213.2 | 219.0 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
-| Shoe, sustained | 20.2 | 22.5 | 35.0 | 120, 180, 180 | neither passed |
-| Shoe, thermal | – | – | 51.0 | 360 | not passed |
-| Shoe, occasional | 20.2 | 28.4 | 68.6 | 159.6, 239.4, 239.4 | PL passed, the sum not |
+| Trunnion, no load type | 211.0 | 213.5 | 220.5 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
+| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | neither passed |
+| Shoe, thermal | – | – | 52.0 | 360 | not passed |
+| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | PL passed, the sum not |
 
 The trunnion is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
 none moves more than 1 % on the last mesh, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)

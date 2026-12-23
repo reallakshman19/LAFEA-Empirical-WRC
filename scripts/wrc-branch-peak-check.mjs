@@ -7,8 +7,9 @@
  *  2. The flag, on made-up numbers: a weld-line peak that grows on each mesh is SINGULAR and one that does not is still
  *     never PASS; only a settled reading beside the weld line may be quoted.
  *  3. Against TR-110996 Table 2-5, limits set on 2026-12-19 before any comparison (25, 25 and 30 %), models 3, 6, 11 and
- *     36 with the shell core's DISPLACEMENT rule (an option, docs/SHELL-NORMAL-ROTATION.md): all pass beside the weld
- *     line, and models 3 and 6 miss at it. With today's default rule model 6 misses beside it: the two go together.
+ *     36 with the shell core's DISPLACEMENT rule (the default since 2026-12-22, docs/SHELL-NORMAL-ROTATION.md): all pass
+ *     beside the weld line, and models 3 and 6 miss at it. With the rule before it (NODAL_FIT) model 6 misses beside it:
+ *     the two go together.
  *  4. The flag on a real run: model 15 on three meshes.
  * BRANCH_PEAK_QUICK=1 (the falsifiers) runs parts 1 and 2 only.
  */
@@ -31,7 +32,8 @@ const FROZEN_EPRI = [
   [11, [10.575, 36.064, 2.739], '1 1 1'],
   [36, [10.463, 28.755, 7.486], '1 1 1'],
 ];
-const TODAY = null; // the shell core's default rule
+const TODAY = null; // the shell core's default rule (DISPLACEMENT since 2026-12-22)
+const BEFORE = 'NODAL_FIT'; // the shell core's rule until 2026-12-22
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
 const model = (id) => EPRI_TR110996_MODELS.find((m) => m[0] === id);
@@ -93,7 +95,7 @@ if (!QUICK) {
     assert.equal(passes(r.C, id), atWeld, `model ${id}: at the weld line`);
     console.log(`  model ${id}: beside ${KEYS.map((k, i) => `${((r.CBeside[k] / model(id)[7][i] - 1) * 100).toFixed(1)} %`).join(', ')}; at the weld line ${KEYS.map((k, i) => `${((r.C[k] / model(id)[7][i] - 1) * 100).toFixed(1)} %`).join(', ')}`);
   }
-  assert.equal(passes(solve(6, 1, TODAY).branch.CBeside, 6), '0 0 1', 'today\'s default rule beside the weld line');
+  assert.equal(passes(solve(6, 1, BEFORE).branch.CBeside, 6), '0 0 1', 'the rule before 2026-12-22, beside the weld line');
   ok('3. EPRI TR-110996 models 3, 6, 11, 36: C within the pre-set limits beside the weld line, with the DISPLACEMENT rule');
 
   // 4. The flag on a real run.

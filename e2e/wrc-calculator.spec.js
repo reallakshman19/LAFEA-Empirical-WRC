@@ -185,7 +185,7 @@ test('a lug WRC 537 refuses is solved by the shell FE model alone', async ({ pag
   await expect(table).toBeVisible({ timeout: 200000 });
   await expect(table.locator('thead')).not.toContainText('WRC');
   await expect(table.locator('caption')).toContainText('FE only: WRC 537 has no result for this lug');
-  await expect(table.locator('caption')).toContainText('Highest of the 8 points: FE 199.91 at Au');
+  await expect(table.locator('caption')).toContainText('Highest of the 8 points: FE 225.70 at Au');
   await expect(calc.locator('.wrc__fepeak')).toContainText('Highest element value next to the footprint');
   await expect(calc.locator('.wrc__fepeak')).toContainText('at a corner');
 
@@ -216,7 +216,7 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(calc.locator('.wrc__fetable')).toBeVisible({ timeout: 200000 });
   // All six loads go into the FE model (the CAESAR case has Vc, Vl and Mt too)
   await expect(calc.locator('.wrc__fetable caption')).toContainText('all six loads');
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.23 at Du');
 
   // Stress-intensity contour: outside and inside surface plots, a legend, and a hover readout
   const contour = calc.locator('.fe-contour');
@@ -243,7 +243,8 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await calc.locator('[data-k="allowableS"]').fill('138');
   await expect(categories).toHaveAttribute('data-status', 'CALCULATED');
   await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(3);
-  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('2.16');
+  // 2.23 with the shell core's DISPLACEMENT rule (2026-12-22): the FE maximum the table shows; 2.16 before.
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('2.23');
   await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('414.00 3 S');
   await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('Within');
 
@@ -262,5 +263,5 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(13, { timeout: 200000 });
   await expect(calc.locator('.wrc__fetable tbody .cv-chip')).toHaveCount(8);
   await expect(calc.locator('.wrc__fetable tbody .cv-chip[data-verdict="NOT_JUDGED"]')).toHaveCount(0);
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.16 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.23 at Du');
 });

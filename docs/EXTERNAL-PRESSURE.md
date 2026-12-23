@@ -45,16 +45,19 @@ with K_G alone (the pressure keeps its direction as the wall moves): ring theory
 its direction (Timoshenko and Gere, the ring under a uniform load of constant direction), a third above Bresse.
 Pass when within 3 % of 4D/Rm³. This shows the load stiffness K_L is what brings the FE down to Bresse.
 
-## Results, 2026-12-20 (the default mesh, level 1, one-lobe model)
+## Results (the default mesh, level 1, one-lobe model)
 
-| # | FE, MPa | Reference, MPa | FE ÷ reference | n (FE / reference) | Verdict |
-|---|---|---|---|---|---|
-| B1 | 0.4479 | Bresse 0.4396 | +1.9 % | 2 / 2 | pass (3 %) |
-| B2 | 2.181 | Donnell 2.119 | +2.9 % | 8 / 8 | pass (5 %) |
-| B3 | 5.761 | Donnell 5.713 | +0.8 % | 5 / 5 | pass (5 %) |
-| B4 | 2.024 (2.022 before the correction below) | Donnell 1.968 | +2.9 % | 8 / 8 | pass (5 %) |
-| B5 | coarse 5.787, fine 5.761 | | 0.45 % apart | 5 / 5 | pass (3 %) |
-| B6 | 0.5967 (K_G alone) | 4D/Rm³ 0.5861 | +1.8 % | 2 | pass (3 %) |
+Re-recorded 2026-12-22 with the shell core's repaired rotation rule (docs/SHELL-NORMAL-ROTATION.md); the last column is the
+result before the rule changed, with the end-thrust correction below (both re-solved 2026-12-22). The FE is now below Donnell on B2 to B4 instead of above it. In CalculiX B2 is 1.1 % below this FE.
+
+| # | FE, MPa | Reference, MPa | FE ÷ reference | n (FE / reference) | Verdict | Before |
+|---|---|---|---|---|---|---|
+| B1 | 0.4478 | Bresse 0.4396 | +1.9 % | 2 / 2 | pass (3 %) | 0.4479, +1.9 % |
+| B2 | 2.100 | Donnell 2.119 | −0.9 % | 8 / 8 | pass (5 %) | 2.181, +2.9 % |
+| B3 | 5.624 | Donnell 5.713 | −1.6 % | 5 / 5 | pass (5 %) | 5.761, +0.8 % |
+| B4 | 1.948 | Donnell 1.968 | −1.0 % | 8 / 8 | pass (5 %) | 2.024, +2.9 % (2.022 before the correction below) |
+| B5 | coarse 5.650, fine 5.624 | | 0.46 % apart | 5 / 5 | pass (3 %) | coarse 5.787, fine 5.761, 0.45 % apart |
+| B6 | 0.5965 (K_G alone) | 4D/Rm³ 0.5861 | +1.8 % | 2 | pass (3 %) | 0.5967, +1.8 % |
 
 Every run: t = 10 mm, Rm = Rm/t × 10. The static step's hoop stress at mid-length is within 0.5 % of p·Rm/t; energy
 equals work to 1e-13; the mode's Rayleigh quotient equals λ to 1e-11. Every case buckles in one half-wave along.
