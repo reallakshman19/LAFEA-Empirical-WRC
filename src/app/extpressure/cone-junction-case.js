@@ -8,6 +8,7 @@
  */
 import { largeEnd, requiredInertia, smallEnd } from './cone-junction.js';
 import { MATERIAL_CHARTS, factorAFromB } from './ug28.js';
+import { inputRequiredText, missingInputs } from '../ui-kit/fields.js';
 
 const IN = 25.4;
 const PSI = 0.0068948;
@@ -22,9 +23,14 @@ export const CONE_DEFAULTS = Object.freeze({
   chart: 'CS-2', temperature: r4((650 - 32) / 1.8),
 });
 
-/** [path, label, unit, help]. */
+export const CONE_CHARTS = Object.freeze(Object.entries(MATERIAL_CHARTS).map(([key, chart]) => [key, chart.label]));
+
+const OPTIONAL = { required: false };
+
+/** [path, label, unit, help, kit flags]; required unless marked optional. */
 export const CONE_FIELDS = Object.freeze({
   common: [
+    ['cone.chart', 'Material table for factor A', '', '', { kind: 'select', options: CONE_CHARTS.map(([value, label]) => ({ value, label })) }],
     ['cone.DL', 'Large end outside diameter D_L', 'mm', ''],
     ['cone.Ds', 'Small end outside diameter D_s', 'mm', ''],
     ['cone.alphaDeg', 'Half-apex angle α', '°', 'Up to 60° (Table 1-8.1\'s range).'],
@@ -37,29 +43,27 @@ export const CONE_FIELDS = Object.freeze({
   ],
   large: [
     ['cone.tsL', 'Large cylinder wall used t_s', 'mm', ''],
-    ['cone.tL', 'Large cylinder required wall t', 'mm', 'From UG-28 at the junction. Needed for the area check only.'],
-    ['cone.trL', 'Cone required wall at the large end t_r', 'mm', 'Needed for the area check only.'],
+    ['cone.tL', 'Large cylinder required wall t', 'mm', 'From UG-28 at the junction. Needed for the area check only.', OPTIONAL],
+    ['cone.trL', 'Cone required wall at the large end t_r', 'mm', 'Needed for the area check only.', OPTIONAL],
     ['cone.E1L', 'Joint efficiency E₁ (large end)', '', ''],
     ['cone.LL', 'Large cylinder design length L_L', 'mm', 'To the next line of support (or a third of a head\'s depth added).'],
     ['cone.f1', 'Axial line load f₁ (large end), not pressure', 'N/mm', 'Added to P·R_L/2 as the code does; use the code\'s sign convention.'],
     ['cone.AsL', 'Ring area at the large end A_s', 'mm²', '0 if none.'],
-    ['cone.IL', 'Available I, ring alone (large end)', 'mm⁴', 'Optional.'],
-    ['cone.IpL', 'Available I′, ring with shell and cone (large end)', 'mm⁴', 'Optional.'],
+    ['cone.IL', 'Available I, ring alone (large end)', 'mm⁴', 'Optional.', OPTIONAL],
+    ['cone.IpL', 'Available I′, ring with shell and cone (large end)', 'mm⁴', 'Optional.', OPTIONAL],
   ],
   small: [
     ['cone.tsS', 'Small cylinder wall used t_s', 'mm', ''],
-    ['cone.tS', 'Small cylinder required wall t', 'mm', 'Needed for the area check only.'],
-    ['cone.trS', 'Cone required wall at the small end t_r', 'mm', 'Needed for the area check only.'],
+    ['cone.tS', 'Small cylinder required wall t', 'mm', 'Needed for the area check only.', OPTIONAL],
+    ['cone.trS', 'Cone required wall at the small end t_r', 'mm', 'Needed for the area check only.', OPTIONAL],
     ['cone.E1S', 'Joint efficiency E₁ (small end)', '', ''],
     ['cone.Ls', 'Small cylinder design length L_s', 'mm', ''],
     ['cone.f2', 'Axial line load f₂ (small end), not pressure', 'N/mm', ''],
     ['cone.AsS', 'Ring area at the small end A_s', 'mm²', '0 if none.'],
-    ['cone.IS', 'Available I, ring alone (small end)', 'mm⁴', 'Optional.'],
-    ['cone.IpS', 'Available I′, ring with shell and cone (small end)', 'mm⁴', 'Optional.'],
+    ['cone.IS', 'Available I, ring alone (small end)', 'mm⁴', 'Optional.', OPTIONAL],
+    ['cone.IpS', 'Available I′, ring with shell and cone (small end)', 'mm⁴', 'Optional.', OPTIONAL],
   ],
 });
-
-export const CONE_CHARTS = Object.freeze(Object.entries(MATERIAL_CHARTS).map(([key, chart]) => [key, chart.label]));
 
 export const CONE_LIMITS = Object.freeze([
   'ASME VIII-1 Mandatory Appendix 1-8, external pressure, from the owner\'s package of public excerpts (2001 to 2023 editions, the code\'s Appendix L example and a Bentley verification manual). Area: A_rL with Δ from Table 1-8.1 at the large end, A_rs at the small end, against A_e (plus a ring\'s area). Line of support: B = ¾·F·D / A_T, A from the material table, I_s = A·D²·A_T / 14 (ring alone) and I′_s = A·D²·A_T / 10.9 (ring with shell and cone).',
@@ -84,6 +88,8 @@ function stiffness(end, chart, T, availI, availIp) {
 /** The check for a case: { ok, problems } or { ok, large, small } with each end's area and stiffness results. */
 export function runConeJunction(c) {
   const u = { ...CONE_DEFAULTS, ...(c.cone ?? {}) };
+  const blank = missingInputs(Object.values(CONE_FIELDS).flat(), { cone: u });
+  if (blank.length) return { ok: false, problems: [inputRequiredText(blank)] };
   const v = Object.fromEntries(Object.keys(CONE_DEFAULTS).filter((key) => key !== 'chart').map((key) => [key, num(u[key])]));
   const need = ['DL', 'Ds', 'alphaDeg', 'Lc', 'P', 'Ss', 'tc', 'tsL', 'LL', 'tsS', 'Ls', 'E1L', 'E1S'];
   const missing = need.filter((key) => !(v[key] > 0)).map((key) => LABELS[`cone.${key}`]);

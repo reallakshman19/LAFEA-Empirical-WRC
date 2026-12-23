@@ -41,7 +41,7 @@ const LABELS = Object.fromEntries(STAYS_FIELDS.map(([path, label]) => [path, lab
 export function runStayedPlate(c) {
   const s = { ...STAYS_DEFAULTS, ...(c.stays ?? {}) };
   const v = Object.fromEntries(['t', 'P', 'S', 'C', 'p', 'h', 'v', 'd', 'Sstay'].map((k) => [k, num(s[k])]));
-  const missing = ['t', 'P', 'S', 'C', 'p', 'h', 'v', 'd'].filter((k) => !(v[k] > 0)).map((k) => LABELS[`stays.${k}`]);
+  const missing = ['t', 'P', 'S', 'C', 'p', 'h', 'v', 'd', 'Sstay'].filter((k) => !(v[k] > 0)).map((k) => LABELS[`stays.${k}`]);
   if (missing.length) return { ok: false, problems: [`The stayed plate check needs positive values for: ${missing.join(', ')}.`] };
   return { ok: true, problems: [], ...stayedPlate(v), t: v.t, p: v.p, Sstay: v.Sstay };
 }

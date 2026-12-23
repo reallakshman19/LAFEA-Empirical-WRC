@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // The Pipe external pressure tab (src/app/extpressure/): loaded the first time it is shown; the example with each
@@ -16,7 +17,9 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await page.locator('#empirical-tab-EXTPRESSURE').click();
   const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
   await expect(tab.locator('[data-role="extpressure-summary"]')).toContainText('Donnell, 2 lobes');
-  await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: Example (not from a workbook)');
+  await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 24)');
+  await expect(tab.locator('[data-source="rings.spacing"]')).toHaveText('Source: Example (not from a workbook)');
+  await expect(tab.locator('[data-role="extpressure-sketch"]')).toContainText('L 3000 mm between the rings');
   const theory = tab.locator('[data-role="theory-table"] tbody tr');
   await expect(theory).toHaveCount(2);
   await expect(theory.nth(0)).toContainText('1.325 MPa'); // Donnell, closed ends, 2 lobes
@@ -25,7 +28,15 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(5);
 
   await tab.locator('[data-ep="pipe.wall"]').fill('8');
-  await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: Typed');
+  await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Override: ASME B36.10M, 2004, pipe dimension table (NPS 24, Sch 10) gives 6.35 mm');
+  // A new size: the diameter from the database, the wall asked for until a schedule fills it; a blank is never 0.
+  await tab.locator('[data-ep="pipe.nps"]').selectOption('12');
+  await expect(tab.locator('[data-ep="pipe.outsideDiameter"]')).toHaveValue('323.8');
+  await expect(tab.locator('[data-role="extpressure-summary"]')).toContainText('Input required: Pipe nominal wall.');
+  await tab.locator('[data-ep="pipe.schedule"]').selectOption('B36.10M:9.53');
+  await expect(tab.locator('[data-ep="pipe.wall"]')).toHaveValue('9.53');
+  await tab.locator('[data-ep="pipe.corrosionAllowance"]').fill('');
+  await expect(tab.locator('[data-role="ug28-problems"]')).toContainText('Input required: Corrosion allowance.');
   await tab.locator('[data-act="reset"]').click();
 
   // The shell FE, one coarse mesh.
@@ -59,6 +70,7 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(shell).toContainText('2.574e-4'); // A, Table G, Do/t 96.06, L/Do 4.918
   await expect(shell).toContainText('Table G');
   await expect(tab.locator('[data-role="ug28-shell-needs-b"]')).toContainText('Factor B is needed');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe: factor B, typed');
   await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(6);
   await expect(tab.locator('[data-role="ug28-limits"]')).toContainText('the owner judged the numeric data public domain');
 
@@ -75,6 +87,12 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(head).toContainText('1.394e-3'); // A = 0.125 / 89.69 (Bentley KB0048623)
   await expect(head).toContainText('128.55 MPa'); // B, HA-5 at 45 °C (Bentley: 129.3957)
   await expect(head).toContainText('1.4332 MPa'); // Pa (Bentley: 1.4427)
+
+  // The record: the same numbers, each input's source, and no page error.
+  const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
+  expect(download.suggestedFilename()).toBe('pipe-under-external-pressure-external-pressure-record.html');
+  const record = readFileSync(await download.path(), 'utf8');
+  for (const text of ['1.4332 MPa', 'Table HA-5', 'pipe dimension table (NPS 24, Sch 10)', 'record-cone-unused']) expect(record).toContain(text);
 
   // Do/t 203, L/Do 4.9: in the Do/t 200 row's gap, so the anchored recomputed Figure G, with its warning
   // (the owner's choice, 2026-12-20; docs/EXTERNAL-PRESSURE-MORE.md).

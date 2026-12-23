@@ -6,12 +6,20 @@
 import { UG28_TABLE_SOURCE } from './ug28-tables.js';
 import { MORE_TABLE_SOURCES } from './ug28-tables-more.js';
 import { MATERIAL_CHARTS, factorAShell, ug28Head, ug28Shell } from './ug28.js';
+import { EXT_PRESSURE_FIELDS } from './extpressure-fields.js';
+import { inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 /** The check's own inputs; a saved case without them gets these. */
 export const UG28_DEFAULTS = Object.freeze({ chart: 'typed', temperature: 20, B: '', designPressure: 0.101, headRo: '', headT: '', headB: '' });
 
-/** [path, label, unit, help] for the number inputs. */
+export const UG28_CHARTS = Object.freeze([
+  ['typed', 'B typed in (your material\'s chart)'],
+  ...Object.entries(MATERIAL_CHARTS).map(([key, chart]) => [key, chart.label]),
+]);
+
+/** The check's inputs: [path, label, unit, help, kit flags]. Which are required depends on the case: ug28Fields(). */
 export const UG28_FIELDS = Object.freeze([
+  ['ug28.chart', 'Material table for factor B', '', '', { kind: 'select', options: UG28_CHARTS.map(([value, label]) => ({ value, label })) }],
   ['ug28.temperature', 'Design temperature', '°C', 'For the material table. Inside its temperatures only: HA-5 20 to 345 °C; CS-2 up to 480 °C (its top curve reads "up to 150 °C").'],
   ['ug28.B', 'Pipe: factor B, typed', 'MPa', 'Read off your material\'s chart at the pipe\'s factor A shown. Used when the material is "B typed in".'],
   ['ug28.designPressure', 'Design external pressure P', 'MPa', 'Full vacuum is 0.101 MPa.'],
@@ -20,10 +28,17 @@ export const UG28_FIELDS = Object.freeze([
   ['ug28.headB', 'Head or sphere: factor B, typed', 'MPa', 'At the head\'s own factor A shown. Used when the material is "B typed in".'],
 ]);
 
-export const UG28_CHARTS = Object.freeze([
-  ['typed', 'B typed in (your material\'s chart)'],
-  ...Object.entries(MATERIAL_CHARTS).map(([key, chart]) => [key, chart.label]),
-]);
+/**
+ * The inputs as a case needs them: a material table needs the temperature, a typed B needs B, and a head needs both its
+ * radius and its wall once either is given.
+ */
+export function ug28Fields(c) {
+  const u = { ...UG28_DEFAULTS, ...(c.ug28 ?? {}) };
+  const typed = u.chart === 'typed';
+  const head = !isBlank(u.headRo) || !isBlank(u.headT);
+  const required = { 'ug28.temperature': !typed && !isBlank(u.chart), 'ug28.B': typed, 'ug28.headRo': head, 'ug28.headT': head, 'ug28.headB': head && typed };
+  return UG28_FIELDS.map(([path, label, unit, help, flags]) => [path, label, unit, help, { ...flags, required: required[path] ?? true }]);
+}
 
 export const UG28_LIMIT_NOTES = Object.freeze([
   'The chart method of ASME VIII-1 UG-28(c)(1) for Do/t of 10 or more, and UG-28(d) / UG-33 for spheres and heads. Do/t below 10 (UG-28(c)(2)), cones, stiffening rings (UG-29) and the knuckle checks of UG-33 are not done.',
@@ -37,7 +52,7 @@ export const UG28_LIMIT_NOTES = Object.freeze([
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 // The wall used, as the tab's case defines it (extpressure-case.js effectiveWall), repeated here so the code check
 // takes nothing from the FE's modules.
-const wallUsed = (c) => num(c.pipe.wall) * (1 - (num(c.pipe.millTolerance) || 0) / 100) - (num(c.pipe.corrosionAllowance) || 0);
+const wallUsed = (c) => num(c.pipe.wall) * (1 - num(c.pipe.millTolerance) / 100) - num(c.pipe.corrosionAllowance);
 
 /** The UG-28 results for a case: { ok, problems, shell, head, notes }. */
 export function runUg28Case(c) {
@@ -47,6 +62,10 @@ export function runUg28Case(c) {
   const L = num(c.rings.spacing);
   const E = num(c.material.E);
   const P = num(u.designPressure);
+  // Factor B itself is asked for beside factor A, which it is read at; P only sets the verdict.
+  const later = ['ug28.B', 'ug28.headRo', 'ug28.headT', 'ug28.headB', 'ug28.designPressure'];
+  const blank = missingInputs([...EXT_PRESSURE_FIELDS.pipe, ...EXT_PRESSURE_FIELDS.rings, ...ug28Fields(c).filter(([path]) => !later.includes(path))], { ...c, ug28: u });
+  if (blank.length) return { ok: false, problems: [inputRequiredText(blank)] };
   const problems = [];
   if (!(Do > 0) || !(t > 0) || !(L > 0)) problems.push('The pipe needs its outside diameter, a wall left after tolerances, and L.');
   if (problems.length) return { ok: false, problems };
@@ -77,6 +96,9 @@ export function runUg28Case(c) {
     } catch (error) {
       out.head = { error: error.message, roT: Ro / th };
     }
+  } else if (!isBlank(u.headRo) || !isBlank(u.headT)) {
+    const headBlank = missingInputs(ug28Fields(c).filter(([path]) => path === 'ug28.headRo' || path === 'ug28.headT'), { ...c, ug28: u });
+    out.head = { error: headBlank.length ? inputRequiredText(headBlank) : 'The head or sphere needs a radius and a wall more than 0.' };
   }
   return out;
 }
