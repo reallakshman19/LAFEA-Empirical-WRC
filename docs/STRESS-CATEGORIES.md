@@ -5,8 +5,9 @@ ASME VIII-2 Part 5 limits. It is a cross-check. No WRC 537 result, solver or fro
 
 ## 1. Rows
 
-Rows of ASME BPVC Section VIII Division 2, Part 5, Table 5.6, confirmed by the owner on 2026-12-22. **The edition is
-not recorded, and the row names were not checked against the printed table: do that before relying on them.**
+Rows of ASME BPVC Section VIII Division 2, **2025 edition**, Part 5, Table 5.6, confirmed by the owner on 2026-12-22;
+the owner named the edition on 2026-12-23. **The row names were not checked against the printed table: do that before
+relying on them.** The page says so with every result.
 
 | Junction | Row | Membrane | Bending |
 |---|---|---|---|
