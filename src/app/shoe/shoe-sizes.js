@@ -129,12 +129,14 @@ export function caseForSize(raw, size) {
   if (Array.isArray(size.plates)) c.shoe.plates = JSON.parse(JSON.stringify(size.plates));
   if (size.millTolerance) { c.pipe.millTolerance = { ...size.millTolerance }; c.pad.millTolerance = { ...size.millTolerance }; }
   if (size.shoeS !== undefined && size.shoeS !== '') c.materials.shoeS = size.shoeS;
+  if (size.shoeS) c.chosen.shoeGrade = ''; // the row's allowable, not the material's chosen
   for (const k of Object.keys(SIZE_LOADS)) if (size[k] !== undefined && size[k] !== '') for (const lc of c.cases) lc[k] = size[k];
   for (const [key, [path]] of Object.entries(SIZE_FIELDS)) {
     if (size[key] === '' || size[key] === undefined) continue;
     if (ARRANGEMENT_ONLY.includes(key) && isCustomShoe(c.shoe)) continue;
     const [group, field] = path.split('.');
     c[group][field] = size[key];
+    if (group === 'pipe') Object.assign(c.chosen, { nps: '', schedule: '' }); // the row's pipe, not the size chosen
   }
   return c;
 }

@@ -9,6 +9,7 @@
 import { REPORT_STYLE, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
 import { CASE_KINDS, KELLOGG_TOTAL_LIMIT_MPA, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates } from './shoe-case.js';
 import { FIELDS } from './shoe-fields.js';
+import { chosenWords, shoeFieldStates } from './shoe-inputs.js';
 import { padOutline } from './shoe-kellogg.js';
 import { shoeSketchSvg } from './shoe-sketch.js';
 import { runShoeSuite } from './shoe-suite.js';
@@ -32,17 +33,17 @@ export const SHOE_RECORD_SOURCES = Object.freeze({
   WRC: 'WRC 537, the footprint as one stiff block: a second opinion, never the verdict',
 });
 
-const sourceOf = (c, path) => (c.source?.sources?.[path] ? `database: ${c.source.sources[path]}` : 'typed');
 const blank = (v) => v === '' || v == null;
 
 function fieldRows(c) {
+  const states = shoeFieldStates(c);
   const groups = Object.entries(FIELDS).filter(([g]) => g !== 'pad' || c.pad.on);
   return groups.flatMap(([g, fields]) => [`<tr><th colspan="4">${esc(GROUP_TITLES[g])}</th></tr>`,
     ...fields.filter(([path]) => !(isCustomShoe(c.shoe) && ['shoe.webLength', 'shoe.gussetLength', 'shoe.plateThickness'].includes(path)))
       .map(([path, label, unit]) => {
         const v = get(c, path);
         const u = unit.startsWith('unit:') ? get(c, unit.slice(5)) : unit;
-        return `<tr><td>${esc(label)}</td><td class="n">${blank(v) ? '<span class="fail">Input required</span>' : esc(v)}</td><td>${esc(u)}</td><td>${esc(sourceOf(c, path))}</td></tr>`;
+        return `<tr><td>${esc(label)}</td><td class="n">${blank(v) ? '<span class="fail">Input required</span>' : esc(v)}</td><td>${esc(u)}</td><td>${esc(states[path].text)}</td></tr>`;
       })]);
 }
 
@@ -54,6 +55,7 @@ function inputsHtml(c) {
 <table data-role="record-inputs"><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>
 ${fieldRows(c).join('\n')}
 </table>
+${chosenWords(c).length ? `<p class="muted" data-role="record-chosen">Chosen from the database: ${chosenWords(c).map(([k, v]) => `${esc(k.toLowerCase())} ${esc(v)}`).join('; ')}.</p>` : ''}
 <p class="muted">Pad: ${c.pad.on ? 'yes' : 'none'}. Shoe: ${isCustomShoe(c.shoe) ? 'its own plates' : `arrangement ${esc(c.shoe.type)}`}, ${plates.length} plate${plates.length === 1 ? '' : 's'}. Criteria: ${esc(c.criteria.label)}${c.criteria.example ? ' (an example, not a design basis)' : ''}.</p>
 <table data-role="record-loads"><tr><th>Load case</th><th>Kind</th><th>W, kN</th><th>WL, kN</th><th>WC, kN</th><th>Pressure, bar g</th></tr>
 ${loads.join('\n')}

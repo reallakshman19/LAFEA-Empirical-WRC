@@ -8,10 +8,10 @@ import { CASE_KINDS, shoePlates } from './shoe-case.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const show = (v, unit) => (v === '' || v == null || !Number.isFinite(Number(v)) ? `— ${unit}` : `${Number(v)} ${unit}`);
-const text = (x, y, words, anchor = 'start', role = '') => `<text x="${x}" y="${y}" font-size="12" text-anchor="${anchor}"${role ? ` data-role="${role}"` : ''}>${esc(words)}</text>`;
+const text = (x, y, words, anchor = 'start', role = '') => `<text x="${x}" y="${y}" fill="currentColor" font-size="12" text-anchor="${anchor}"${role ? ` data-role="${role}"` : ''}>${esc(words)}</text>`;
 
 const W = 560;
-const H = 300;
+const H = 318;
 const PLAN = Object.freeze({ x0: 20, y0: 40, w: 280, h: 200 });
 const END = Object.freeze({ cx: 430, cy: 110, r: 60 });
 
@@ -60,7 +60,7 @@ function endView(c) {
 
 /** The sketch of a pipe-shoe case (normalised, see shoe-case.js). */
 export function shoeSketchSvg(c) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sketch of the pipe shoe" data-role="shoe-sketch">`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="kit__svg" role="img" aria-label="Sketch of the pipe shoe" data-role="shoe-sketch">`
     + '<defs><marker id="shoe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>'
     + plan(c) + endView(c)
     + text(W - 6, H - 6, 'Plan to scale; end view not to scale', 'end') + '</svg>';

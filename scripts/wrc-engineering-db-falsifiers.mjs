@@ -24,5 +24,9 @@ export const FALSIFIERS = [
   one('UG-28 takes a blank mill tolerance as 0', 'D10', 'src/app/extpressure/ug28-case.js', "[...EXT_PRESSURE_FIELDS.pipe, ...EXT_PRESSURE_FIELDS.rings, ...ug28Fields(c)", "[...EXT_PRESSURE_FIELDS.rings, ...ug28Fields(c)"),
   one('a head with no wall is dropped without a word', 'D10', 'src/app/extpressure/ug28-case.js', "} else if (!isBlank(u.headRo) || !isBlank(u.headT)) {", '} else if (false) {'),
   one('a blank cone line load is taken as 0', 'D10', 'src/app/extpressure/cone-junction-case.js', 'if (blank.length) return', 'if (false) return'),
+  one('a new temperature overwrites the shoe\'s own allowable', 'D11', 'src/app/shoe/shoe-inputs.js', "at === 'materials.shoeS' && untouched", "at === 'materials.shoeS'"),
+  one('Sc is taken at the design temperature', 'D11', 'src/app/shoe/shoe-inputs.js', 'allowableStress(chosen.grade, COLD_C)', 'allowableStress(chosen.grade, chosen.tempC)'),
+  one('a size row keeps the size chosen before', 'D11', 'src/app/shoe/shoe-sizes.js', "if (group === 'pipe') Object.assign", 'if (false) Object.assign'),
+  one('a filled shoe keeps the choices made before', 'D11', 'src/app/shoe/shoe-standard.js', 'source: null, chosen: null }', 'source: null }'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

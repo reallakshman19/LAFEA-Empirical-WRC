@@ -4,6 +4,7 @@
  * Units are fixed for now: lengths in mm, loads in kN, pressure in bar (gauge), stresses in MPa.
  * The case holds:
  *  - the pipe (outside diameter, wall, corrosion allowance, mill tolerance) and an optional pad;
+ *  - what was chosen from the engineering database (`chosen`: size, schedule, materials, temperature), blank if typed;
  *  - the design pressure, and the allowables: Sc and Sh of the pipe (cold and hot) and the shoe material's hot
  *    allowable for its weld and section;
  *  - the shoe: an arrangement A–K built from the web length, gusset length and plate thickness, with its height and
@@ -107,6 +108,9 @@ const mill = (m, fallback) => ({ value: pick(m?.value, fallback.value), unit: m?
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 const pick = (v, fallback) => (v === undefined ? fallback : v);
 
+/** What was chosen from the engineering database (shoe-inputs.js): kept with the case, never read by a check. */
+const CHOSEN_KEYS = Object.freeze(['nps', 'schedule', 'grade', 'tempC', 'shoeGrade']);
+
 /** A complete case from anything (a saved file, a partial edit): unknown keys dropped, missing ones defaulted. */
 export function normalizeShoeCase(raw) {
   const d = DEFAULT_SHOE_CASE;
@@ -139,6 +143,7 @@ export function normalizeShoeCase(raw) {
       millTolerance: mill(pad.millTolerance, d.pad.millTolerance),
     },
     pressure: pick(r.pressure, d.pressure),
+    chosen: Object.fromEntries(CHOSEN_KEYS.map((k) => [k, ['string', 'number'].includes(typeof r.chosen?.[k]) ? r.chosen[k] : ''])),
     materials: { Sc: pick(m.Sc, d.materials.Sc), Sh: pick(m.Sh, d.materials.Sh), shoeS: pick(m.shoeS, d.materials.shoeS) },
     shoe: {
       type: SHOE_TYPES[s.type] ? s.type : d.shoe.type,

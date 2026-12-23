@@ -15,7 +15,9 @@ import assert from 'node:assert/strict';
 import {
   FIN_CHART_CONSTANT, WORKBOOK_F_TABLE, finFraction, finMean, finSkirt, shellSkirt, toC, workbookF, workbookSkirt,
 } from '../src/app/skirt/skirt-hand.js';
-import { DEFAULT_SKIRT_CASE, RANGE_FACTOR, WORKBOOK_CS_ALPHA, inputSources, normalizeSkirtCase, runSkirtCase, withInsulation } from '../src/app/skirt/skirt-case.js';
+import { buildSkirtRecordHtml } from '../src/app/skirt/skirt-record.js';
+import { skirtSketchSvg } from '../src/app/skirt/skirt-sketch.js';
+import { DEFAULT_SKIRT_CASE, RANGE_FACTOR, SKIRT_FIELDS, WORKBOOK_CS_ALPHA, feMissingInputs, normalizeSkirtCase, runSkirtCase, skirtFieldStates, withInsulation, withSkirtInput } from '../src/app/skirt/skirt-case.js';
 
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
@@ -117,10 +119,11 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
 // 6. The case.
 {
   const c = normalizeSkirtCase(DEFAULT_SKIRT_CASE);
-  const src = inputSources(c);
-  assert.equal(src['skirt.height'], 'example');
-  assert.equal(src['material.E'], 'placeholder');
-  assert.equal(src['vessel.insideRadius'], 'assumed');
+  const src = skirtFieldStates(c);
+  assert.equal(src['skirt.height'].text, 'Source: Example (CRF vessel skirt workbook)');
+  assert.equal(src['material.E'].text, 'Source: Placeholder (not from a code table)');
+  assert.equal(src['vessel.insideRadius'].text, 'Source: Example value (not in the workbook)');
+  assert.ok(Object.values(src).every((s) => s.state !== 'database'), 'nothing here is from the engineering database');
   rel(WORKBOOK_CS_ALPHA, 1.15e-5, 1e-12, 'workbook CS slope');
   const r = runSkirtCase(c);
   assert.ok(r.ok);
@@ -129,12 +132,23 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
   rel(r.shell.topBending, 38.24501550410229, 1e-9, 'shell estimate');
   const bare = withInsulation(c, 'BARE');
   assert.equal(bare.skirt.K, 2.7);
-  assert.equal(inputSources(bare)['skirt.K'], 'insulation');
+  assert.match(skirtFieldStates(bare)['skirt.K'].text, /The workbook's K for this insulation/u);
+  assert.deepEqual(withSkirtInput(bare, 'skirt.K', 2).skirt, { ...bare.skirt, K: 2, insulation: 'TYPED' }, 'a typed K is the user\'s own');
   const rb = runSkirtCase(bare);
   assert.ok(rb.workbook.meanC < r.workbook.meanC, 'a bare skirt is cooler on average');
-  const bad = runSkirtCase({ ...c, design: { topC: 20, ambientC: 25 }, skirt: { ...c.skirt, wall: '' } });
+  const bad = runSkirtCase({ ...c, design: { topC: 20, ambientC: 25 }, skirt: { ...c.skirt, wall: 0 } });
   assert.equal(bad.ok, false);
-  assert.deepEqual(bad.reasons, ['The top of the skirt must be hotter than ambient.', 'Enter the skirt wall.']);
+  assert.deepEqual(bad.reasons, ['The top of the skirt must be hotter than ambient.', 'The skirt wall must be above zero.']);
+  // A blank is asked for by name: the hand check's own stop it, the shell estimate's stop that, and any stops the FE.
+  for (const [path, label] of Object.values(SKIRT_FIELDS).flat().filter((f) => f[4]?.required !== false && f[0] !== 'skirt.insulation')) {
+    const blank = withSkirtInput(c, path, '');
+    const run = runSkirtCase(blank);
+    const hand = !path.startsWith('vessel') && !['material.E', 'material.nu'].includes(path);
+    assert.equal(run.ok, !hand, path);
+    if (hand) assert.deepEqual(run.reasons, [`Input required: ${label}.`]);
+    assert.deepEqual([run.missing, feMissingInputs(blank)], [[label], [label]], path);
+    if (['material.E', 'material.nu', 'vessel.skirtInsideRadius'].includes(path)) assert.deepEqual([run.shell, run.shellReasons], [null, [`Input required: ${label}.`]]);
+  }
   assert.throws(() => workbookSkirt({ ambientC: 25, topC: 80, K: 1, heightMm: 3250, thicknessMm: 18, expansion: { table: [[0, 0], [30, 1e-4]] } }), /past the end/u);
   ok('6 the case: sources, T\' 34.9 °C, growth 0.3700 mm with the mean coefficient, shell estimate 38.2 MPa, insulation, refusals');
 }
@@ -143,7 +157,7 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
 {
   const none = runSkirtCase(DEFAULT_SKIRT_CASE);
   assert.ok(Number.isNaN(none.rangeLimit) && !none.shell.screen, 'no screen without S');
-  assert.equal(inputSources(normalizeSkirtCase(DEFAULT_SKIRT_CASE))['design.S'], 'blank');
+  assert.equal(skirtFieldStates(normalizeSkirtCase(DEFAULT_SKIRT_CASE))['design.S'].state, 'empty');
   const r = runSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { ...DEFAULT_SKIRT_CASE.design, S: 138 } });
   assert.equal(RANGE_FACTOR, 3);
   rel(r.rangeLimit, 414, 1e-12, '3·S');
@@ -154,4 +168,18 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
   ok(`7 the 3·S screen: none when S is blank; S 138 MPa gives 3·S 414 and the shell estimate at ${r.shell.screen.ratio.toFixed(3)} of it`);
 }
 
-console.log(`vessel skirt hand check: ${checks}/7 PASS`);
+// 8. The sketch and the record.
+{
+  const c = normalizeSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { ...DEFAULT_SKIRT_CASE.design, S: 138 } });
+  const at = { generatedAt: new Date(0) };
+  const html = buildSkirtRecordHtml(c, at);
+  assert.equal(html, buildSkirtRecordHtml(c, at), 'the same case and date give the same page');
+  for (const t of ['h 3250 mm', 'skirt t 18 mm', 'Ri 1000 mm', 'T 80 °C at the top', 'air Ta 25 °C, K 1']) assert.ok(html.includes(t), `the sketch shows "${t}"`);
+  for (const t of ['34.90 °C', '0.370 mm', '38.2 MPa', '38.2 / 414.0 = 0.092', 'Placeholder (not from a code table)', 'Skirt fully insulated (K = 1)']) assert.ok(html.includes(t), `the record gives "${t}"`);
+  assert.ok(skirtSketchSvg(withSkirtInput(c, 'skirt.height', '')).includes('h ? mm'), 'a blank reads ?');
+  const blank = buildSkirtRecordHtml(withSkirtInput(c, 'skirt.height', ''), at);
+  assert.ok(blank.includes('Input required: Skirt height h.') && !/undefined|NaN/u.test(html + blank));
+  ok('8 the sketch and the record: the case\'s own values, each input\'s source, repeatable, a blank asked for');
+}
+
+console.log(`vessel skirt hand check: ${checks}/8 PASS`);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // The Vessel skirt tab (src/app/skirt/): loaded the first time it is shown; the CRF workbook's sample with each input's
@@ -35,11 +36,22 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-shell-screen"]')).toHaveCount(0);
 
   // The insulation choice sets K; a bare 3,250 mm skirt is past the chart's end (K·h/√t 34.2), so F is held at 0.0623.
-  await tab.getByLabel('Insulation', { exact: true }).selectOption('BARE');
+  await tab.locator('[data-sk="skirt.insulation"]').selectOption('BARE');
   await expect(tab.locator('[data-sk="skirt.K"]')).toHaveValue('2.7');
   await expect(tab.locator('[data-source="skirt.K"]')).toHaveText('Source: The workbook\'s K for this insulation');
   await expect(tab.locator('[data-role="skirt-hand-table"] tbody tr').nth(0)).toContainText('0.0623');
   await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('past the end of the workbook\'s chart');
+
+  // A blank is asked for by name, and the FE refuses it; the record has the case's numbers and sources.
+  await tab.locator('[data-act="reset"]').click();
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await expect(tab.locator('[data-role="skirt-sketch"]')).toContainText('h 3250 mm');
+  await tab.locator('[data-sk="vessel.headWall"]').fill('');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: 2:1 head wall');
+  await tab.getByRole('button', { name: 'Run the FE' }).click();
+  await expect(tab.locator('[data-role="skirt-fe-status"]')).toContainText('Input required: 2:1 head wall.');
+  const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
+  expect(readFileSync(await download.path(), 'utf8')).toContain('34.90 °C');
 
   // The FE, all three meshes, on the sample.
   await tab.locator('[data-act="reset"]').click();

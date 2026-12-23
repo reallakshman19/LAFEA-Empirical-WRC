@@ -38,7 +38,7 @@ export function applyStandardShoe(state, std) {
   const next = clone(state);
   Object.assign(next, clone({ pipe: f.pipe, pad: f.pad, pressure: f.pressure, materials: f.materials, criteria: f.criteria, cases: f.cases }));
   next.shoe = { ...clone(f.shoe), plates: std.weldSection ? weldTablePlates(std.weldSection) : null };
-  const filled = normalizeShoeCase({ ...next, source: null });
+  const filled = normalizeShoeCase({ ...next, source: null, chosen: null }); // this shoe's values, not those chosen before
   return normalizeShoeCase({
     ...filled,
     source: { label: standardLabel(std.choice), choice: std.choice, values: filledValues(filled), sources: std.sources, notes: std.notes },
@@ -107,7 +107,7 @@ export function allowablesFrom({ grade, tempC, shoeGrade, shoeTempC = '', stainl
 
 /** The case with the allowables put in; its source (if any) records them, so later edits show as changes. */
 export function applyAllowables(state, found, label) {
-  const next = normalizeShoeCase({ ...clone(state), materials: { ...state.materials, ...found.materials } });
+  const next = normalizeShoeCase({ ...clone(state), materials: { ...state.materials, ...found.materials }, chosen: { ...state.chosen, grade: '', shoeGrade: '' } });
   const values = { ...(state.source?.values ?? {}) };
   for (const k of Object.keys(found.materials)) values[`materials.${k}`] = next.materials[k];
   next.source = {

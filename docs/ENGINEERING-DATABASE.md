@@ -66,6 +66,8 @@ The three choices are optional, so a pipe outside the tables can still be typed.
 | Trunnion | Pipe and trunnion: size and schedule each; one material | One allowable serves both, as the check has always taken it |
 | Bare pipe | Pipe: size, schedule, material | It keeps the outside radius, half the diameter. The bearing width is the CRF workbook's table, whose own source is not stated, so it is never shown as a database value |
 | External pressure | Pipe: size, schedule; the material table for factors A and B | The tables are the ones the tab already had (II-D 2019 and 2023, as recorded in `ug28-tables.js` and `ug28-tables-more.js`), now named beside the dropdown. E is typed: no sourced E is loaded. The stayed plate and the cone junction keep their typed inputs, since no VIII-1 allowable is loaded |
+| Pipe shoe | Pipe: size, schedule, material; the shoe's material; the design temperature | One pipe material fills Sc and Sh. "From the database" still fills a whole standard shoe from the retired workbook's tables, with those as its sources. Corrosion, mill tolerance and the shoe's own sizes are typed, since they are the job's |
+| Vessel skirt | Nothing yet: no sourced E, expansion or plate allowable is loaded | The insulation dropdown sets the CRF workbook's K, which has no source of its own, so it is never shown as a database value |
 
 ## Changing it
 

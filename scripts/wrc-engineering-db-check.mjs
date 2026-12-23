@@ -14,6 +14,8 @@
  *      page, a blank dimension never taken as 0 by the FE, a case saved before the database keeps its results;
  *  D9. the bare pipe tab: the radius is half the diameter for every size, the workbook's bearing width is never called a
  *      database value and is asked for where its table has no row, a case saved with a size in inches keeps its results;
+ *  D11. the shoe tab: the size, schedule, materials and temperature fill the diameter, wall, Sc, Sh and the shoe's
+ *      allowable; what the tables cannot give is asked for; a filled standard shoe keeps its own sources;
  *  D10. the external pressure tab: the size and schedule fill the pipe, UG-28 asks only for what its material table and
  *      head need, no blank is taken as 0 by the theory, the FE's input or a code check, and the record names each source.
  */
@@ -22,7 +24,13 @@ import crypto from 'node:crypto';
 import { PIPE_DIMENSIONS } from '../src/data/pipe-dimensions.js';
 import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, npsNumber, npsOfNumber, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
 import { afterPipeChoice } from '../src/data/pipe-choice.js';
+import { DEFAULT_SHOE_CASE, normalizeShoeCase, runShoeCase } from '../src/app/shoe/shoe-case.js';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
+import { shoeFieldStates, withShoeInput } from '../src/app/shoe/shoe-inputs.js';
+import { STANDARD_TABLE, standardShoe } from '../src/app/shoe/shoe-lookup.js';
+import { buildShoeRecordHtml } from '../src/app/shoe/shoe-record.js';
+import { caseForSize } from '../src/app/shoe/shoe-sizes.js';
+import { applyStandardShoe } from '../src/app/shoe/shoe-standard.js';
 import { valueAt } from '../src/app/shoe/shoe-lookup.js';
 import { citation } from '../src/app/ui-kit/fields.js';
 import { DEFAULT_BRANCH_CASE, branchFieldStates, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from '../src/app/branch/branch-case.js';
@@ -261,5 +269,43 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   for (const text of ['record-stays-plate', 'record-cone-large-inertia', 'record-cone-small-area']) assert.ok(all.includes(`data-role="${text}"`), text);
   assert.ok(!/undefined|NaN/u.test(html + all));
   ok('D10. the external pressure tab fills its pipe, and no check of it takes a blank as 0');
+}
+{
+  const start = normalizeShoeCase(DEFAULT_SHOE_CASE);
+  const set = (c, ...pairs) => pairs.reduce((x, [path, value]) => withShoeInput(x, path, value), c);
+  const steps = [['chosen.nps', '10'], ['chosen.schedule', 'B36.10M:9.27'], ['chosen.tempC', 200], ['chosen.grade', 'A106 Gr.B'], ['chosen.shoeGrade', 'A516 Gr.60']];
+  const c = set(start, ...steps);
+  const S = (grade, tempC) => allowableStress(grade, tempC).value;
+  assert.deepEqual([c.pipe.outsideDiameter, c.pipe.wall], [273, 9.27]);
+  assert.deepEqual(c.materials, { Sc: S('A106 Gr.B', 20), Sh: S('A106 Gr.B', 200), shoeS: S('A516 Gr.60', 200) });
+  const states = shoeFieldStates(c);
+  for (const path of ['pipe.outsideDiameter', 'pipe.wall', 'materials.Sc', 'materials.Sh', 'materials.shoeS']) assert.equal(states[path].state, 'database', path);
+  assert.match(states['materials.Sc'].text, /^Source: ASME B31\.3, 2014, Table A-1 \(A106 Gr\.B, 20 ksi, −20 to 100 °F\)$/u);
+  assert.deepEqual([states['pipe.corrosionAllowance'].state, shoeFieldStates(set(c, ['pressure', 7])).pressure.state], ['example', 'typed']);
+  // An override is marked and a new temperature keeps it; what was not overridden follows.
+  const own = set(c, ['materials.shoeS', 90], ['chosen.tempC', 300]);
+  assert.deepEqual([own.materials.shoeS, own.materials.Sh, own.materials.Sc], [90, S('A106 Gr.B', 300), S('A106 Gr.B', 20)]);
+  assert.equal(shoeFieldStates(own)['materials.shoeS'].state, 'override');
+  // What the database cannot give is asked for: no temperature, a new size, a row with no value.
+  const cold = set(start, ['chosen.shoeGrade', 'A516 Gr.60'], ['chosen.grade', 'A106 Gr.B']);
+  assert.deepEqual([cold.materials.shoeS, cold.materials.Sh, cold.materials.Sc], ['', '', S('A106 Gr.B', 20)]);
+  assert.deepEqual(runShoeCase(cold).missing, ['Sh (the pipe\'s hot allowable)', 'The shoe material\'s hot allowable']);
+  assert.deepEqual(runShoeCase(set(c, ['chosen.nps', '12'])).missing, ['The pipe wall']);
+  // The choices never enter a check; a saved case without them has none, and keeps its results.
+  const { chosen, ...rest } = c;
+  const bare = runShoeCase(rest);
+  assert.deepEqual([bare.cases, bare.worst], [runShoeCase(c).cases, runShoeCase(c).worst]);
+  assert.deepEqual(Object.values(bare.input.chosen), ['', '', '', '', '']);
+  assert.deepEqual(normalizeShoeCase(JSON.parse(JSON.stringify(c))).chosen, chosen);
+  // A size row's pipe and a filled standard shoe replace the choices, so neither reads as an override of them.
+  assert.deepEqual(caseForSize(c, { label: 'x', outsideDiameter: 168.3, wall: 7.11 }).chosen, { ...chosen, nps: '', schedule: '' });
+  const filled = applyStandardShoe(c, standardShoe({ table: STANDARD_TABLE, cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 200 }));
+  assert.deepEqual(Object.values(filled.chosen), ['', '', '', '', '']);
+  assert.equal(shoeFieldStates(filled)['pipe.wall'].state, 'database');
+  assert.match(shoeFieldStates(set(filled, ['pipe.wall', 8]))['pipe.wall'].text, /^Override: .+ gave 9\.27 mm$/u);
+  const html = buildShoeRecordHtml(c, { generatedAt: new Date(0) });
+  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 9.27 mm', 'ASME B36.10M, 2004', 'Table A-1 (A516 Gr.60']) assert.ok(html.includes(text), text);
+  assert.ok(!/undefined|NaN/u.test(html));
+  ok('D11. the shoe tab fills its pipe and three allowables, and keeps a filled standard shoe apart');
 }
 console.log(`${checks} checks passed`);
