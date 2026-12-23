@@ -1,5 +1,5 @@
 /**
- * The results page: draws results.json (written by tools/calculix/run.mjs) and convergence.json. It judges nothing and
+ * The results page: draws results.json (written by tools/calculix/run.mjs), convergence.json and solid.json. It judges nothing and
  * holds no result of its own. The same page, in its light look, is what is printed and what "Download record" saves.
  */
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -13,6 +13,8 @@ const STEPS = [
   ['Surface stress from CalculiX', 'σ = (σ₁ + σ₂)/2 ± √3·(σ₁ − σ₂)/2, with σ₁, σ₂ at the two points through the wall', 'CalculiX solves an S8R shell as a 20-node solid with 2 × 2 × 2 points (CalculiX CrunchiX manual, S8R); a straight line through ±1/√3 of the half wall'],
   ['Hot-spot stress', 'σ = 1.67·σ(0.4·t) − 0.67·σ(1.0·t) from the weld toe', 'IIW structural hot-spot stress, linear extrapolation, as the app reads it'],
   ['Flexibility k', 'the cap\'s turn less the beam parts, as a length of pipe in its own diameters: EPRI\'s definition', 'EPRI TR-110162 (trunnion), EPRI TR-110996 (branch); the app\'s own function, given CalculiX\'s turns'],
+  ['Solid model', 'rigid cap moved by unit amounts; the unit loads are the sums of those steps whose reactions give them', 'CalculiX C3D20R, 20-node bricks; no weld bead; the pad joined to the pipe over its whole face, as both shell codes take it'],
+  ['Hot-spot stress in the solid', 'the same equation, on the surface, from the toe on the outside of the wall', 'IIW structural hot-spot stress; the shells place their toe on the mid-wall'],
   ['Buckling pressure', 'p = factor × reference pressure × (1 + t/(2·Rm))', 'CalculiX *BUCKLE; the last term brings its pressure, on the outer face, to the app\'s mid-wall'],
 ];
 
@@ -103,7 +105,35 @@ function caseHtml(c, study, scale, limit) {
   </section>`;
 }
 
-export function pageHtml(results, convergence) {
+/** solid.json (tools/calculix/solid/run.mjs) beside the two shell codes' numbers, which stay in results.json. */
+export function solidHtml(results, solid) {
+  const rows = solid.rows.map((s) => ({ ...s, ...results.cases.find((c) => c.id === s.case).rows.find((r) => r.id === s.id), solid: s.solid }));
+  const off = (v, of) => (Math.sign(v) === Math.sign(of) ? percent(v / of - 1) : 'opposite sign');
+  const closer = (r) => {
+    if (Math.sign(r.app) !== Math.sign(r.solid) && Math.sign(r.calculix) !== Math.sign(r.solid)) return 'Neither';
+    return Math.abs(r.app - r.solid) < Math.abs(r.calculix - r.solid) ? 'App' : 'Shells';
+  };
+  const label = (r) => (r.case === 'branch' ? `Branch ${r.quantity[0].toLowerCase()}${r.quantity.slice(1)}` : r.case === 'shoe' ? `Shoe, ${r.quantity}` : r.quantity);
+  const cells = (r) => `<td class="n">${num(r.solid)}</td><td class="n">${num(r.app)}</td><td class="n">${off(r.app, r.solid)}</td><td class="n">${num(r.calculix)}</td><td class="n">${off(r.calculix, r.solid)}</td>`;
+  const head = (last, unit = true) => `<tr><th>Quantity</th>${unit ? '<th>Unit</th>' : ''}<th class="n">Solid</th><th class="n">App</th><th class="n">App against solid</th><th class="n">CalculiX shells</th><th class="n">Shells against solid</th>${last}</tr>`;
+  const table = (list) => `<div class="scroll"><table>${head('<th class="n">Finer mesh moved it</th><th>Nearer the solid</th>', list.some((r) => r.unit))}${list.map((r) => `<tr><td>${esc(label(r))}</td>${r.unit ? `<td>${esc(r.unit)}</td>` : ''}${cells(r)}<td class="n">${percent(r.finer)}</td><td>${closer(r)}</td></tr>`).join('')}</table></div>`;
+  const flexible = rows.filter((r) => r.unit === ''); const published = flexible.filter((r) => r.known !== undefined);
+  const spot = rows.find((r) => r.shellSpot !== undefined);
+  const names = Object.fromEntries(results.cases.find((c) => c.id === 'trunnion').rows.map((r) => [r.id, r]));
+  const within = published.filter((r) => Math.abs(r.app / r.solid - 1) <= results.limit).length;
+  return `<section class="card" id="solid"><div class="casehead"><h2>Against a solid model</h2><span class="muted">CalculiX ${esc(solid.calculix)}, C3D20R, run ${esc(solid.date)}; changes no mark</span></div>
+    <p>Both codes above treat a wall as a shell. A solid model does not, so it shows which of them to believe where they differ. On the ${published.length} EPRI flexibilities the app is nearer the solid on ${published.filter((r) => closer(r) === 'App').length}, and within 3 % of it on ${within}.</p>
+    <h3>Flexibility k</h3>${table(flexible)}
+    <h3>Hot-spot stress at the weld toe</h3>${table(rows.filter((r) => r.unit !== ''))}
+    ${spot ? `<p>${esc(label(spot))}: with half the pad on each side of the wall and read at the shells' own spot, the solid gives ${num(spot.shellSpot)} ${esc(spot.unit)}. The app differs from that by ${off(spot.app, spot.shellSpot)}, the shells by ${off(spot.calculix, spot.shellSpot)}.</p>` : ''}
+    <p class="muted">The example trunnion's wall is too thick for a shell: neither code is right there, even where they agree. No weld bead is modelled, so stresses at a toe are evidence, not exact values.</p>
+    <h3>Control: the example trunnion with every wall at ${esc(solid.thin)} of its thickness</h3>
+    <p>On thin walls shell theory holds, so the solid should agree with the shells. Stresses are read at the shells' own spot.</p>
+    <div class="scroll"><table>${head('<th class="n">Finer mesh moved it</th>')}${solid.control.map((r) => `<tr><td>${esc(names[r.id].quantity)}</td><td>${esc(names[r.id].unit)}</td>${cells(r)}<td class="n">${percent(r.finer)}</td></tr>`).join('')}</table></div>
+  </section>`;
+}
+
+export function pageHtml(results, convergence, solid) {
   const rows = results.cases.flatMap((c) => c.rows);
   const count = (mark) => rows.filter((r) => r.mark === mark).length;
   const found = rows.map((r) => r.difference).filter((d) => d !== null);
@@ -114,10 +144,11 @@ export function pageHtml(results, convergence) {
   return `<header class="head"><div><h1>App FE against CalculiX</h1><div class="muted">CalculiX ${esc(results.calculix)}, run ${esc(results.date)}. A second finite element code on the same cases, each on its own mesh (the flange: the same mesh).</div></div>
     <div class="actions"><button type="button" data-do="print">Print</button><button type="button" data-do="download">Download record</button></div></header>
     <section class="card"><div class="casehead"><h2>${count('PASS')} of ${rows.length} quantities within 3 %</h2><span class="mark ${count('PASS') === rows.length ? 'PASS' : 'MISS'}">${count('PASS') === rows.length ? 'PASS' : `${rows.length - count('PASS')} outside`}</span></div>
-    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''}</p>` : ''}
+    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''} At a joint, or on a thick wall, a shell is not the judge: see <a href="#solid">the solid model</a>.</p>` : ''}
     <div class="scroll"><table><tr><th>Case</th><th class="n">Within 3 %</th><th class="n">Largest difference</th><th>Mark</th></tr>${results.cases.map(line).join('')}</table></div>
     <p class="muted">CalculiX's own shell elements were first run on the repository's NC01 benchmarks: ${results.elementChecks.filter((e) => e.ok).length} of ${results.elementChecks.length} pass.</p></section>
     ${results.cases.map((c) => caseHtml(c, convergence[c.id], scale, results.limit)).join('')}
+    ${solidHtml(results, solid)}
     <section class="card"><h2>How the numbers are made</h2><div class="scroll"><table><tr><th>Step</th><th>Equation</th><th>Source</th></tr>${STEPS.map((s) => `<tr>${s.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
     <p class="muted">Not compared: peak stresses on a weld line, which rise with every finer mesh in both codes. The decks and the scripts are in tools/calculix.</p></section>`;
 }
@@ -128,7 +159,7 @@ async function start() {
   let results;
   try {
     results = await (await read('./results.json')).json();
-    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json());
+    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json(), await (await read('./solid.json')).json());
   } catch (error) { page.textContent = `The results could not be shown: ${error.message}`; return; }
   const show = (e) => {
     const target = e.target.closest?.('[data-tip]');

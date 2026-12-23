@@ -51,9 +51,20 @@ const tests = {
   },
   'the page shows every quantity, and no broken number': () => {
     const results = read('../../public/calculix/results.json');
-    const html = pageHtml(results, read('../../public/calculix/convergence.json'));
+    const solid = read('../../public/calculix/solid.json');
+    const html = pageHtml(results, read('../../public/calculix/convergence.json'), solid);
     assert.equal(html.match(/<td class="mark (PASS|MISS)">/g).length, results.cases.length + results.cases.flatMap((c) => c.rows).length);
     assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+  },
+  'the solid model\'s record: compared quantities only, settled, its thin-wall control holds': () => {
+    const results = read('../../public/calculix/results.json'); const solid = read('../../public/calculix/solid.json');
+    const ids = new Set(results.cases.flatMap((c) => c.rows.map((r) => `${c.id} ${r.id}`)));
+    assert.equal(new Set(solid.rows.map((r) => `${r.case} ${r.id}`)).size, 28);
+    for (const r of [...solid.rows, ...solid.control]) {
+      assert.ok(ids.has(`${r.case ?? 'trunnion'} ${r.id}`), r.id); assert.ok(Number.isFinite(r.solid), r.id); assert.ok(Math.abs(r.finer) <= 0.03, r.id);
+    }
+    const bending = solid.control.filter((r) => /(inPlane|outOfPlane)$/.test(r.id));
+    assert.equal(bending.length, 2); for (const r of bending) assert.ok(Math.abs(r.calculix / r.solid - 1) <= 0.01, r.id);
   },
 };
 let failed = 0;
