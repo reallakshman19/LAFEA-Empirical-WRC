@@ -21,22 +21,26 @@ export const MAX_ATTACHMENTS = 20;
 
 /** Inputs one shell shares. Everything else in a case belongs to its attachment. */
 export const SHELL_KEYS = Object.freeze([
+  'shellNps', 'shellSchedule', 'shellGrade', 'designTemperature',
   'title', 'units', 'shellType', 'headInsideRadius', 'headInsideDiameter', 'headInsideDepth', 'headAttachmentOffset', 'shellOutsideDiameter', 'shellThickness', 'corrosionAllowance', 'cylinderLength',
   'designPressure', 'pressureStressMethod', 'allowableS', 'allowableSps', 'occasionalFactor', 'shearCheck', 'shearFactor', 'bendingClass', 'coordinate', 'curveEnd', 'loadDirections', 'maximumCurves', 'axes',
 ]);
 const SHELL = new Set(SHELL_KEYS);
+
+/** The choices made from the engineering database (wrc-inputs.js): blank in a case saved before it, or with typed sizes. */
+const NO_CHOICES = Object.freeze(Object.fromEntries(['shellNps', 'shellSchedule', 'shellGrade', 'designTemperature', 'attachmentNps', 'attachmentSchedule', 'attachmentGrade'].map((k) => [k, ''])));
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 /** Fill defaults and turn an old single-load case (`loads`) into the load-case list. */
 export function normalizeCase(c) {
   const src = clone(c ?? {});
-  const merged = { ...clone(DEFAULT_CASE), ...src };
+  const merged = { ...clone(DEFAULT_CASE), ...NO_CHOICES, ...src };
   let cases = Array.isArray(src.loadCases) ? src.loadCases.filter((x) => x && typeof x === 'object') : [];
   if (!cases.length) cases = [{ name: 'Case 1', loads: { ...DEFAULT_CASE.loads, ...(src.loads ?? {}) } }];
   merged.loadCases = cases.slice(0, MAX_CASES).map((x, i) => ({
     name: String(x.name || `Case ${i + 1}`).slice(0, 60),
-    loads: Object.fromEntries(Object.keys(DEFAULT_CASE.loads).map((k) => [k, Number(x.loads?.[k] ?? 0) || 0])),
+    loads: Object.fromEntries(Object.keys(DEFAULT_CASE.loads).map((k) => [k, x.loads?.[k] === '' ? '' : Number(x.loads?.[k] ?? 0) || 0])),
     // Canvas A5: a case entered in global axes keeps those; its WRC loads are worked out from them.
     ...(x.global && typeof x.global === 'object' ? { global: cleanGlobal(x.global) } : {}),
     // Step E4: the load type picks the code-check limits; a case without one keeps the shared rule.
@@ -45,7 +49,7 @@ export function normalizeCase(c) {
   merged.activeCase = Number.isInteger(src.activeCase) && src.activeCase >= 0 && src.activeCase < merged.loadCases.length ? src.activeCase : 0;
   delete merged.loads;
   merged.attachmentName = cleanName(src.attachmentName) || 'N1';
-  merged.attachmentAngle = cleanAngle(src.attachmentAngle);
+  merged.attachmentAngle = src.attachmentAngle === '' ? '' : cleanAngle(src.attachmentAngle);
   merged.axes = cleanAxes(src.axes);
   // Cases saved before units existed are SI. Load units from the other system (an edited file) are converted.
   merged.units = UNIT_SYSTEMS[merged.units] ? merged.units : 'SI';
@@ -133,6 +137,10 @@ export function vesselFromFile(parsed) {
 }
 export function vesselFile(vessel) { return { schema: VESSEL_SCHEMA, vessel: clone(vessel) }; }
 
+/** Inputs the calculator would read as 0 or 1 when blank. The form asks for them, so a blank one is refused, not filled in. */
+const REFUSED_BLANK = ['designPressure', 'Kn', 'Kb'];
+const refusingBlanks = (c) => ({ ...c, ...Object.fromEntries(REFUSED_BLANK.filter((k) => c[k] === '').map((k) => [k, NaN])) });
+
 /**
  * Every attachment checked on its own, as the calculator checks one: its batch of load cases, and the
  * attachment that governs the shell (highest stress intensity among those calculated). WRC 537 does not
@@ -140,7 +148,7 @@ export function vesselFile(vessel) { return { schema: VESSEL_SCHEMA, vessel: clo
  */
 export function checkVessel(vessel) {
   const rows = vessel.attachments.map((a, i) => {
-    const c = caseFor(vessel, i);
+    const c = refusingBlanks(caseFor(vessel, i));
     const batch = calculateWrc537Cases(c);
     return { index: i, name: a.attachmentName, input: c, batch, governing: batch.governing };
   });

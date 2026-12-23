@@ -1,8 +1,14 @@
 /**
  * WRC 537 calculator panel: plain inputs → live results, report, save/open.
  */
-import './wrc.css';
 import '../convergence/convergence.css';
+import { headerHtml, inputCardHtml, showInputStatus } from '../ui-kit/page.js';
+import { inputStatus, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { isBlank } from '../ui-kit/fields.js';
+import { saveVessel, storedVessel } from './wrc-lazy.js';
+import {
+  KIND, WRC_FIELDS, choiceOptions, fieldApplies, figures, isDatabaseChoice, loadsState, missingWrcInputs, shownIn, wrcFieldStates, withWrcInput,
+} from './wrc-inputs.js';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
@@ -38,90 +44,12 @@ import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText, insideAttachment, triangleAt,
 } from './fe-contour.js';
 import {
-  UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
+  UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, unitSystem,
 } from './wrc-units.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 
-const STORAGE_KEY = 'lafea-emp-app/wrc-case'; // before canvas A2: one case, read once and kept as a fallback
-const VESSEL_KEY = 'lafea-emp-app/wrc-vessel';
 const HELP_KEY = 'lafea-emp-app/wrc-help';
-
-/**
- * The form. `kind` 'length' is stored in mm and 'stress' (stress or pressure) in MPa, and shown in the
- * case's units (wrc-units.js). `help` is shown under the input and read with it by screen readers.
- */
-const HEADS = 'ELLIPSOIDAL_HEAD TORISPHERICAL_HEAD';
-const SPHERES = `SPHERE ${HEADS}`;
-const FIELDS = [
-  { group: 'Shell', key: 'shellType', label: 'Shell', select: WRC_SHELL_TYPES,
-    help: 'Cylinder: WRC 537 section 4. Sphere or head: WRC 537 section 3. An ellipsoidal head uses its radius at the attachment (§3.5.3); a torispherical head its crown radius, for an attachment in the crown (common practice).' },
-  { group: 'Shell', key: 'shellOutsideDiameter', label: 'Outside diameter', kind: 'length', shell: 'CYLINDER SPHERE',
-    help: 'Outside diameter of the shell, as built.' },
-  { group: 'Shell', key: 'headInsideRadius', label: 'Inside radius at the attachment', kind: 'length', shell: HEADS,
-    help: 'Inside radius of curvature of the head where the attachment meets it, as built. Torispherical: the crown (dish) radius. Ellipsoidal: the radius at that point, or work it out from the head below.' },
-  { group: 'Shell', key: 'headInsideDiameter', label: 'Head inside diameter (D)', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
-    help: 'To work out the radius at the attachment: the head\'s inside diameter at the tangent line.' },
-  { group: 'Shell', key: 'headInsideDepth', label: 'Head inside depth (h)', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
-    help: 'From the tangent line to the inside of the crown. Leave empty for a 2:1 head (h = D/4).' },
-  { group: 'Shell', key: 'headAttachmentOffset', label: 'Attachment centre from the head\'s axis', kind: 'length', optional: true, shell: 'ELLIPSOIDAL_HEAD',
-    help: 'Measured square to the axis. 0 or empty for an attachment on the axis. Used to tell whether the attachment stays in the crown.' },
-  { group: 'Shell', key: 'shellThickness', label: 'Nominal thickness', kind: 'length',
-    help: 'Wall thickness as built. The corrosion allowance is taken off it.' },
-  { group: 'Shell', key: 'corrosionAllowance', label: 'Corrosion allowance', kind: 'length',
-    help: 'Taken off the wall before the stresses are worked out. 0 for none.' },
-  { group: 'Attachment', key: 'attachmentName', label: 'Name', text: true,
-    help: 'Its tag on the drawing and in the table of all attachments, for example N1 or L2.' },
-  { group: 'Attachment', key: 'attachmentType', label: 'Type', select: WRC_ATTACHMENT_TYPES,
-    help: 'Nozzle: a pipe that opens the shell. Trunnion: a round support that does not. Rectangular: a lug or plate.' },
-  { group: 'Attachment', key: 'trunnionConstruction', label: 'Trunnion construction', select: WRC_TRUNNION_CONSTRUCTION, only: 'TRUNNION',
-    help: 'On a cylinder WRC 537 gives a solid bar and a pipe of the same diameter the same shell stress. On a sphere a solid bar is read on the rigid charts and a pipe on the nozzle charts.' },
-  { group: 'Attachment', key: 'attachmentOutsideDiameter', label: 'Outside diameter at shell', kind: 'length', only: 'ROUND TRUNNION',
-    help: 'Where it meets the shell. On a cylinder WRC 537 needs β = 0.875·r0/Rm from 0.05 to 0.5; on a sphere U = r0/√(Rm·T) within the range of the charts.' },
-  { group: 'Attachment', key: 'attachmentThickness', label: 'Wall thickness at shell (t)', kind: 'length', only: 'ROUND TRUNNION', shell: SPHERES, orWhen: 'scfMethod APPENDIX_B|nozzleAllowable *',
-    help: 'Nozzle or pipe-trunnion wall, corroded if it corrodes. The sphere nozzle charts need γ = rm/t and τ = T/t. On a cylinder it is used only for the stress in the attachment itself: with Kn and Kb from the fillet radius, or with an allowable stress for the attachment. Not used for a solid trunnion.' },
-  { group: 'Attachment', key: 'attachmentLength', label: 'Length along the shell (2·c2)', kind: 'length', only: 'RECTANGULAR',
-    help: 'Footprint length along the cylinder axis. On a sphere the footprint must be square.' },
-  { group: 'Attachment', key: 'attachmentWidth', label: 'Width around the shell (2·c1)', kind: 'length', only: 'RECTANGULAR',
-    help: 'Footprint width around the shell. For a plate welded straight to the shell: plate thickness plus both weld legs.' },
-  { group: 'Attachment', key: 'attachmentAngle', label: 'Position around the shell', unit: '°', shell: 'CYLINDER',
-    help: 'Degrees clockwise from the top, looking from the end the position along is measured from. Used for the drawing, and to convert loads entered in global axes.' },
-  { group: 'Reinforcing pad (optional)', key: 'padOutsideDiameter', label: 'Pad outside diameter', kind: 'length', optional: true, only: 'ROUND TRUNNION',
-    help: 'Blank for no pad. With a pad, the shell is also checked at the pad edge.' },
-  { group: 'Reinforcing pad (optional)', key: 'padLength', label: 'Pad length along the shell', kind: 'length', optional: true, only: 'RECTANGULAR',
-    help: 'Blank for no pad. With a pad, the shell is also checked at the pad edge.' },
-  { group: 'Reinforcing pad (optional)', key: 'padWidth', label: 'Pad width around the shell', kind: 'length', optional: true, only: 'RECTANGULAR',
-    help: 'Blank for no pad.' },
-  { group: 'Reinforcing pad (optional)', key: 'padThickness', label: 'Pad thickness', kind: 'length', optional: true,
-    help: 'Added to the shell wall at the attachment. Blank for no pad.' },
-  { group: 'Cylinder length (WRC 537 §4.5.2)', key: 'cylinderLength', label: 'Length between heads or stiffeners', kind: 'length', optional: true, shell: 'CYLINDER',
-    help: 'Used to check the attachment is far enough from the ends. Blank skips that check.' },
-  { group: 'Cylinder length (WRC 537 §4.5.2)', key: 'attachmentStation', label: 'Attachment position from one end', kind: 'length', optional: true, shell: 'CYLINDER',
-    help: 'From one head or stiffener to the centre of the attachment.' },
-  { group: 'Pressure and stress concentration', key: 'designPressure', label: 'Design pressure (internal +)', kind: 'stress', signed: true,
-    help: 'Adds the pressure stress at the eight points (choose how below). Negative for external pressure.' },
-  { group: 'Pressure and stress concentration', key: 'pressureStressMethod', label: 'Pressure stress', select: WRC_PRESSURE_METHODS,
-    help: 'Thin shell: the membrane stress p·Rm/T (hoop) and p·Rm/2T (along), on a sphere p·Rm/2T both ways, the same at both surfaces. Thick wall (Lamé): the elastic thick-wall stress, higher at the inside points (Al, Bl, Cl, Dl) and lower at the outside points; worth choosing when Rm/T is below about 10. The radial stress (−p inside) is not added. PL and Pm use the membrane stress either way.' },
-  { group: 'Pressure and stress concentration', key: 'scfMethod', label: 'Kn and Kb', select: WRC_SCF_METHODS,
-    help: 'Typed: enter Kn and Kb yourself (1 for none). From fillet radius: worked out from WRC 537 Appendix B (eqs. B.54 and B.56, Figure B-2) for the weld fillet between the attachment and the shell. Mostly for fatigue or brittle materials.' },
-  { group: 'Pressure and stress concentration', key: 'Kn', label: 'Kn, membrane factor', when: 'scfMethod TYPED',
-    help: 'Multiplies the membrane stress from the loads. 1 for none.' },
-  { group: 'Pressure and stress concentration', key: 'Kb', label: 'Kb, bending factor', when: 'scfMethod TYPED',
-    help: 'Multiplies the bending stress from the loads. 1 for none.' },
-  { group: 'Pressure and stress concentration', key: 'filletRadius', label: 'Fillet radius r', kind: 'length', when: 'scfMethod APPENDIX_B',
-    help: 'The radius of the weld fillet where the attachment meets the shell (rA in WRC 537 Figure B-4). Kn and Kb come from r/T on the corroded wall (shell + pad at the attachment, the shell alone at the pad edge). Figure B-2 covers r/T from about 0.04 to 3.5.' },
-  { group: 'Allowables (optional)', key: 'allowableS', label: 'Allowable stress S', kind: 'stress', optional: true,
-    help: 'At design temperature. Blank shows the stresses only, with no code check.' },
-  { group: 'Allowables (optional)', key: 'allowableSps', label: 'SPS (blank = 3S)', kind: 'stress', optional: true,
-    help: 'Limit for PL + Pb + Q. Blank uses 3S.' },
-  { group: 'Allowables (optional)', key: 'nozzleAllowable', label: 'Allowable of the nozzle or trunnion', kind: 'stress', optional: true, only: 'ROUND TRUNNION',
-    help: NOZZLE_WALL_HELP },
-  { group: 'Allowables (optional)', key: 'occasionalFactor', label: 'Occasional factor k', optional: true,
-    help: 'For load cases of type Occasional: the sustained limits are multiplied by k. 1.2 is the usual value (ASME VIII-1 UG-23(d)); blank uses 1.2.' },
-  { group: 'Allowables (optional)', key: 'shearCheck', label: 'Shear stress', select: WRC_SHEAR_CHECK, help: WRC_SHEAR_CHECK_HELP },
-  { group: 'Allowables (optional)', key: 'shearFactor', label: 'Shear limit, × S', optional: true, when: 'shearCheck ON', help: WRC_SHEAR_FACTOR_HELP },
-];
-const KIND = Object.fromEntries(FIELDS.filter((f) => f.kind).map((f) => [f.key, f.kind]));
 
 const LOADS = [
   { key: 'P', label: 'P', hint: 'radial force', help: '+ pushes the attachment into the shell, − pulls it out.' },
@@ -157,11 +85,14 @@ const SHORT_LOCATION = Object.freeze({ ATTACHMENT: '', JUNCTION: 'shell + pad', 
 const TIER_SHORT = Object.freeze({ SOURCE_QUALIFIED: 'γ = 5 row', TABULATED_ROW: 'tabulated γ row', INTERPOLATED: 'interpolated γ', HELD: 'held at a curve end' });
 const SPHERE_TIER_SHORT = Object.freeze({ TABULATED_ROW: 'WRC 537 sphere chart', INTERPOLATED: 'between sphere charts', HELD: 'held at a curve end' });
 
-export function mountWrcCalculator(host) {
+const FIELD_OF = Object.fromEntries(WRC_FIELDS.map((f) => [f.key, f]));
+
+/** Mounts the calculator in `host`, on `start` (the saved vessel). wrc.css is loaded by main.js: the other calculator tabs use it too. */
+export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}) {
   const doc = host.ownerDocument;
   // The vessel (canvas A2) holds every attachment; `state` is the active one as the calculator's case, which
   // the form edits. sync() writes it back into the vessel.
-  let vessel = loadSavedVessel() ?? vesselFromCase(loadSaved() ?? DEFAULT_CASE);
+  let vessel = start;
   let state = caseFor(vessel);
   let check = null;
   let checks = null; // canvas A4: spacing and range checks on the layout (vessel-checks.js)
@@ -191,9 +122,9 @@ export function mountWrcCalculator(host) {
   let restoring = false; // an undo or redo being drawn: it is not a new step
   let sketchUi = null; // modelling tool step C3: the sketch's editing and selecting (src/app/sketch/interact.js)
 
-  host.classList.add('wrc');
+  host.classList.add('wrc', 'kit');
   host.innerHTML = `
-    <h1 class="ui-sr-only">WRC 537 local stress calculator</h1>
+    ${headerHtml({ title: 'WRC 537 local stress calculator', basis: 'Local stress in a cylinder, sphere or head at a nozzle, trunnion or lug, by WRC Bulletin 537 (2013), with a shell FE cross-check on request. Code check to ASME VIII-2 Part 5 categories.' })}
     <div class="wrc__bar">
       <label class="wrc__title">Title <input data-k="title" type="text" maxlength="120" aria-describedby="wrc-help-title"></label>
       <span class="ui-sr-only" id="wrc-help-title">The vessel's title. Shown on the report and used for the file names.</span>
@@ -273,8 +204,7 @@ export function mountWrcCalculator(host) {
         <span data-slot="summary"></span>
         <button type="button" data-act="toResults">Results ↓</button>
       </div>
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Inputs">
-        <div data-slot="fields"></div>
+      ${inputCardHtml({ label: 'Inputs', body: `<div data-slot="fields"></div>
         <fieldset class="wrc__group">
           <legend>Load cases at the attachment</legend>
           <div class="wrc__cases" data-slot="caseTabs"></div>
@@ -309,6 +239,7 @@ export function mountWrcCalculator(host) {
               <input data-load="${l.key}" type="number" step="any" inputmode="decimal" aria-describedby="wrc-help-load-${l.key} wrc-help-signs"><em data-unit="${l.key}"></em></label>
             <p class="wrc__fieldhelp" id="wrc-help-load-${l.key}">${l.help}</p>`).join('')}
           </div>
+          <p class="wrc__fieldhelp kit__source" data-role="loads-source"></p>
           <p class="wrc__help" id="wrc-help-signs">${SIGNS_TEXT.CYLINDER}</p>
         </fieldset>
         <fieldset class="wrc__group">
@@ -340,8 +271,7 @@ export function mountWrcCalculator(host) {
           <label class="wrc__row"><span>Curve values</span>
             <select data-k="maximumCurves" aria-describedby="wrc-help-maximumCurves">${Object.entries(WRC_MAXIMUM_CURVES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="wrc__help" id="wrc-help-maximumCurves">${WRC_MAXIMUM_CURVES_HELP}</p>
-        </fieldset>
-      </form>
+        </fieldset>` })}
       <section class="wrc__results" aria-labelledby="wrc-results-heading">
         <h2 class="ui-sr-only wrc__results-h" id="wrc-results-heading" tabindex="-1">Results</h2>
         <div class="wrc__derived" data-slot="derived"></div>
@@ -371,20 +301,22 @@ export function mountWrcCalculator(host) {
 
   // Build geometry fields grouped
   const groups = new Map();
-  for (const f of FIELDS) {
+  for (const f of WRC_FIELDS) {
     if (!groups.has(f.group)) groups.set(f.group, []);
     groups.get(f.group).push(f);
   }
   // Each field: its row (label, input, unit) and its help line, hidden together when it does not apply.
   const fieldHtml = (f) => {
-    const described = `aria-describedby="wrc-help-${f.key}"`;
+    const isValue = !f.select && !f.text; // a value shows its source; a method's list and a name do not
+    const described = `aria-describedby="${isValue ? `wrc-source-${f.key}` : ''}${f.help ? ` wrc-help-${f.key}` : ''}"`;
     let control;
-    if (f.select) control = `<select data-k="${f.key}" ${described}>${Object.entries(f.select).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+    if (f.choice) control = `<select data-k="${f.key}" ${described}></select>`;
+    else if (f.select) control = `<select data-k="${f.key}" ${described}>${Object.entries(f.select).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     else if (f.text) control = `<input data-k="${f.key}" type="text" maxlength="40" ${described}>`;
     else control = `<input data-k="${f.key}" type="number" step="any"${f.signed ? '' : ' min="0"'} inputmode="decimal" ${described}><em${f.kind ? ` data-unit-kind="${f.kind}"` : ''}>${f.unit ?? ''}</em>`;
-    return `<div class="wrc__field"${f.only ? ` data-only="${f.only}"` : ''}${f.shell ? ` data-shell="${f.shell}"` : ''}${f.when ? ` data-when="${f.when}"` : ''}${f.orWhen ? ` data-or-when="${f.orWhen}"` : ''}>
+    return `<div class="wrc__field${isValue ? ' kit__field' : ''}" data-field="${f.key}">
       <label class="wrc__row"><span>${f.label}${f.optional ? ' <small>(optional)</small>' : ''}</span>${control}</label>
-      <p class="wrc__fieldhelp" id="wrc-help-${f.key}">${f.help}</p></div>`;
+      ${isValue ? `<p class="wrc__fieldhelp kit__source" id="wrc-source-${f.key}" data-source="${f.key}"></p>` : ''}${f.help ? `<p class="wrc__fieldhelp" id="wrc-help-${f.key}">${f.help}</p>` : ''}</div>`;
   };
   host.querySelector('[data-slot="fields"]').innerHTML = [...groups].map(([group, fields]) => `
     <fieldset class="wrc__group"><legend>${group}</legend>${fields.map(fieldHtml).join('')}</fieldset>`).join('');
@@ -409,15 +341,11 @@ export function mountWrcCalculator(host) {
   }
   applyHelp();
 
-  /**
-   * Significant figures a box shows: 10 in SI (what was typed), 7 in US (a converted mm value such as
-   * 39.37008 in). An untouched box keeps its exact stored value either way (readForm).
-   */
-  const figures = (u) => (u.id === 'SI' ? 10 : 7);
-  /** A stored value (mm or MPa) as the form shows it in the case's units. */
-  function shown(key, u) {
-    const value = KIND[key] ? toDisplay(KIND[key], state[key], u) : state[key];
-    return value === '' || value === null || value === undefined ? '' : (KIND[key] ? roundSig(value, figures(u)) : value);
+  /** A stored value as the form shows it in the case's units. An untouched box keeps its exact stored value (readForm). */
+  const shown = (key, u) => shownIn(key, state[key], u);
+  /** The database dropdowns' options: the schedules follow the size, and their walls the units. */
+  function writeChoiceOptions() {
+    for (const f of WRC_FIELDS) if (f.choice) setOptions(host, 'data-k', f.key, choiceOptions(f, state));
   }
   /** The force and moment unit lists for the case's system. */
   function writeLoadUnitOptions(u) {
@@ -431,12 +359,13 @@ export function mountWrcCalculator(host) {
   function writeForm() {
     const u = unitSystem(state);
     writeLoadUnitOptions(u);
+    writeChoiceOptions();
     for (const el of host.querySelectorAll('[data-k]')) el.value = shown(el.dataset.k, u);
     writeCase();
   }
   function activeCase() { return state.loadCases[state.activeCase]; }
   /** A stored load as its box shows it (a converted load has more figures than that). */
-  const loadShown = (value) => roundSig(Number(value ?? 0), figures(U()));
+  const loadShown = (value) => (value === '' ? '' : roundSig(Number(value ?? 0), figures(U())));
   function writeCase() {
     for (const el of host.querySelectorAll('[data-load]')) el.value = loadShown(activeCase().loads?.[el.dataset.load]);
     $('[data-casename]').value = activeCase().name;
@@ -513,7 +442,7 @@ export function mountWrcCalculator(host) {
       : ['[data-load]', 'load', state.loadCases[state.activeCase].loads ?? {}];
     const into = current.global ?? current.loads;
     for (const el of host.querySelectorAll(boxes)) {
-      const typed = el.value === '' ? 0 : Number(el.value);
+      const typed = el.value === '' ? '' : Number(el.value); // a blank load is asked for, not taken as 0
       // An untouched box keeps the exact stored load (a converted one has more figures than it shows).
       into[el.dataset[key]] = String(typed) === String(loadShown(stored[el.dataset[key]])) ? stored[el.dataset[key]] : typed;
     }
@@ -524,10 +453,35 @@ export function mountWrcCalculator(host) {
     return next;
   }
 
+  /** The form as a case after `key` changed. A size, schedule, material or temperature also fills its values, in the boxes too. */
+  function readChanged(key) {
+    const next = readForm();
+    if (!isDatabaseChoice(key) || String(next[key]) === String(state[key])) return next;
+    const before = state;
+    state = withWrcInput({ ...next, [key]: before[key] }, key, next[key]);
+    writeChoiceOptions();
+    for (const f of WRC_FIELDS) if (f.key !== key && (f.choice || String(state[f.key]) !== String(next[f.key]))) $(`[data-k="${f.key}"]`).value = shown(f.key, U());
+    const after = state;
+    state = before;
+    return after;
+  }
+
   function sync() {
     state = withGlobalLoads(state); // canvas A5: loads entered in global axes follow the attachment's angle
     vessel = withCase(vessel, vessel.active, state);
     return vessel;
+  }
+
+  /** Where each value came from, what is still blank, and the line at the top of the input card (the page kit's). */
+  function renderInputStates(sphere) {
+    const states = wrcFieldStates(state);
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missingWrcInputs(state, sphere ? (k) => SPHERE_NAMES[k] : undefined), states));
+    const loads = loadsState(state);
+    const line = $('[data-role="loads-source"]');
+    line.textContent = loads.text;
+    line.dataset.state = loads.state;
+    for (const el of host.querySelectorAll('[data-load], [data-gload]')) el.setAttribute('aria-invalid', String(!el.readOnly && isBlank(el.value)));
   }
 
   /** Step E1: the texts that change with the shell kind (load signs, interpolation, global-axes entry). */
@@ -570,31 +524,17 @@ export function mountWrcCalculator(host) {
     check = checkVessel(sync()); // every attachment, each on its own
     batch = check.rows[vessel.active].batch;
     result = batch.cases[state.activeCase].result; // calculateWrcAttachment: one location, or two with a pad
-    let type = 'ROUND';
-    if (isRectangular(state)) type = 'RECTANGULAR';
-    else if (isTrunnion(state)) type = 'TRUNNION';
-    const shellType = WRC_SHELL_TYPES[state.shellType] ? state.shellType : 'CYLINDER';
     const sphere = isSphereShell(state);
     for (const row of host.querySelectorAll('.wrc__field')) {
-      const onlyOk = !row.dataset.only || row.dataset.only.split(' ').includes(type);
-      // `orWhen`: shown on other shells too while one of these holds one of its values, or (*) anything (the wall thickness).
-      const orOk = (row.dataset.orWhen ?? '').split('|').some((x) => {
-        const [key, ...values] = x.split(' ');
-        const now = String(state[key] ?? '');
-        return values.includes(now) || (values[0] === '*' && now !== '');
-      });
-      const shellOk = !row.dataset.shell || row.dataset.shell.split(' ').includes(shellType) || orOk;
-      // `when`: "key value…", shown only while that select holds one of the values (step E3).
-      const [whenKey, ...whenValues] = (row.dataset.when ?? '').split(' ');
-      const whenOk = !row.dataset.when || whenValues.includes(String(state[whenKey] ?? ''));
-      row.hidden = !(onlyOk && shellOk && whenOk);
+      row.hidden = !fieldApplies(FIELD_OF[row.dataset.field] ?? { shell: row.dataset.shell }, state);
     }
     // A fieldset whose every field is hidden (the cylinder length on a sphere) is hidden too.
     for (const set of host.querySelectorAll('[data-slot="fields"] fieldset')) set.hidden = [...set.querySelectorAll('.wrc__field')].every((f) => f.hidden);
     renderShellKind(sphere);
+    renderInputStates(sphere);
     renderHeadRadius();
     renderCanvas();
-    for (const em of host.querySelectorAll('[data-unit-kind]')) em.textContent = em.dataset.unitKind === 'length' ? U().length : U().stress;
+    for (const em of host.querySelectorAll('[data-unit-kind]')) em.textContent = U()[em.dataset.unitKind];
     for (const l of LOADS) {
       host.querySelector(`[data-unit="${l.key}"]`).textContent = ['P', 'Vc', 'Vl'].includes(l.key) ? state.forceUnit : state.momentUnit;
       const shown = sphere ? SPHERE_LOADS[l.key] : l;
@@ -1440,7 +1380,7 @@ export function mountWrcCalculator(host) {
   host.addEventListener('input', (event) => {
     if (!isInput(event.target)) return;
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
-    state = readForm();
+    state = readChanged(event.target.dataset.k);
     if (event.target.matches('[data-casename]')) renderCaseTabs();
     editKey = `input ${vessel.active} ${state.activeCase} ${Object.entries(event.target.dataset).map(([k, v]) => `${k}=${v}`).join(' ')}`;
     render();
@@ -1473,7 +1413,7 @@ export function mountWrcCalculator(host) {
     }
     if (!isInput(event.target)) return;
     if (event.target.dataset.k === 'units') { switchUnits(event.target.value); return; }
-    const next = readForm();
+    const next = readChanged(event.target.dataset.k);
     if (JSON.stringify(next) === JSON.stringify(state)) return;
     state = next;
     render();
@@ -1843,7 +1783,7 @@ export function mountWrcCalculator(host) {
       : null),
     setCase,
     setVessel,
-    destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc'); },
+    destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
   };
 }
 
@@ -1900,18 +1840,3 @@ function ratioCell(item) {
 }
 function slug(text) { return (String(text || 'wrc-case').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wrc-case').slice(0, 60); }
 function escapeHtml(text) { return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function loadSaved() {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? normalizeCase(parsed) : null;
-  } catch { return null; }
-}
-function loadSavedVessel() {
-  try {
-    const raw = globalThis.localStorage?.getItem(VESSEL_KEY);
-    return raw ? normalizeVessel(JSON.parse(raw)) : null;
-  } catch { return null; }
-}
-function saveVessel(v) { try { globalThis.localStorage?.setItem(VESSEL_KEY, JSON.stringify(v)); } catch { /* storage optional */ } }
