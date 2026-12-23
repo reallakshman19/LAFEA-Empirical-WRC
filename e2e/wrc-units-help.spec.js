@@ -78,3 +78,63 @@ test('every input has help text that screen readers read with it, and it can be 
   await page.getByLabel('Help text').check();
   await expect(page.locator('#wrc-help-shellThickness')).toBeVisible();
 });
+
+test('sizes, walls and allowables come from the database with their source; a blank is asked for, not filled in', async ({ page }) => {
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const k = (key) => calc.locator(`[data-k="${key}"]`);
+  const source = (key) => calc.locator(`[data-source="${key}"]`);
+  const status = calc.locator('[data-role="input-status"]');
+  await expect(status).toHaveText('Every required input is given.');
+  await expect(source('shellOutsideDiameter')).toHaveText('Source: Example (Nozzle on cylinder)');
+
+  await k('shellNps').selectOption('24');
+  await expect(k('shellOutsideDiameter')).toHaveValue('610');
+  await expect(k('shellThickness')).toHaveValue('');
+  await expect(status).toContainText('INPUT_REQUIRED: Shell: nominal thickness');
+  await k('shellSchedule').selectOption('B36.10M:9.53');
+  await expect(k('shellThickness')).toHaveValue('9.53');
+  await expect(source('shellThickness')).toContainText('Source: ASME B36.10M, 2004');
+  await k('attachmentNps').selectOption('6');
+  await expect(k('attachmentThickness')).toBeHidden();
+  await k('attachmentSchedule').selectOption('B36.10M:7.11');
+  await expect(k('attachmentThickness')).toHaveValue('7.11');
+  await k('shellGrade').selectOption('A106 Gr.B');
+  await expect(source('shellGrade')).toHaveText('Give the design temperature to fill S.');
+  await k('designTemperature').fill('200');
+  await expect(k('designTemperature')).toBeFocused();
+  await expect(k('allowableS')).toHaveValue('137.32');
+  await expect(source('allowableS')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(calc.locator('.wrc__gov strong')).toBeVisible();
+
+  // An override is marked. In US units the same case reads in inches, psi and °F, still from the database.
+  await k('allowableS').fill('120');
+  await expect(calc.locator('.kit__field[data-field="allowableS"]')).toHaveAttribute('data-state', 'override');
+  await expect(status).toHaveText('Every required input is given; 1 database value overridden.');
+  await k('units').selectOption('US');
+  await expect(k('designTemperature')).toHaveValue('392');
+  await expect(k('shellSchedule').locator('option:checked')).toContainText('0.375 in');
+  await expect(calc.locator('.kit__field[data-field="shellThickness"]')).toHaveAttribute('data-state', 'database');
+  await k('units').selectOption('SI');
+
+  // A blank load is not 0, a blank pressure or factor neither; each is named, and the choices survive a reload.
+  await calc.locator('[data-load="Vc"]').fill('');
+  await k('designPressure').fill('');
+  await expect(status).toHaveText('INPUT_REQUIRED: Design pressure (internal +), load case Case 1: Vc. Nothing is filled in for you.');
+  await expect(calc.locator('[data-role="loads-source"]')).toContainText('INPUT_REQUIRED');
+  await expect(calc.locator('.wrc__gov')).toHaveCount(0);
+  await page.reload();
+  await expect(calc.locator('[data-load="Vc"]')).toHaveValue('');
+  await expect(k('designPressure')).toHaveValue('');
+  await expect(k('attachmentSchedule')).toHaveValue('B36.10M:7.11');
+  await calc.locator('[data-load="Vc"]').fill('0');
+  await k('designPressure').fill('0');
+  await expect(calc.locator('.wrc__gov strong')).toBeVisible();
+
+  // The help can be switched off; the sources stay. Undo takes back a choice with everything it filled.
+  await calc.getByLabel('Help text').uncheck();
+  await expect(source('shellThickness')).toBeVisible();
+  await k('shellNps').selectOption('20');
+  await calc.getByRole('button', { name: 'Undo' }).click();
+  await expect(k('shellNps')).toHaveValue('24');
+  await expect(k('shellThickness')).toHaveValue('9.53');
+});

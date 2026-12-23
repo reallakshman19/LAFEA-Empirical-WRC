@@ -99,8 +99,11 @@
 .wrc__help { color: var(--wrc-muted); font-size: 12px; margin: 6px 0 0; }
 /* Help under each input (PL-06 part 2). "Help text" in the bar hides it; screen readers still get it. */
 .wrc__fieldhelp { color: var(--wrc-muted); font-size: 12px; line-height: 1.35; margin: -2px 0 7px; }
-.wrc--nohelp .wrc__fieldhelp { display: none; }
+.wrc--nohelp .wrc__fieldhelp:not(.kit__source) { display: none; }
 .wrc__loads .wrc__fieldhelp { margin-top: -3px; }
+.wrc__loads input[aria-invalid='true'] { border-color: var(--wrc-bad); }
+.kit__source[data-state='required'] { color: var(--ui-bad-text); font-weight: 600; }
+.kit__source[data-state='required']::before { background: var(--ui-bad); border-color: var(--ui-bad); }
 .wrc__sys, .wrc__helptoggle { display: flex; gap: 6px; align-items: center; color: var(--wrc-muted); }
 .wrc__helptoggle input { accent-color: var(--wrc-accent); margin: 0; }
 

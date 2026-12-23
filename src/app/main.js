@@ -15,13 +15,15 @@
  *
  * Fast first load: the LAFEA workbench (standalone controller, about 1.9 MB) and the LAFEA view
  * are fetched with a cached dynamic import() the first time the LAFEA tab or the
- * "Full EMP.1 workflow (advanced)" sub-tab opens. The WRC calculator stays in the first load.
+ * "Full EMP.1 workflow (advanced)" sub-tab opens. The calculator tabs, the WRC 537 one
+ * included, are fetched the same way when first shown; their calculations stay in the first load, for the project file.
  * scripts/bundle-size-check.mjs keeps the first-load JS under 500 kB.
  */
 import './theme.css';
 import './app.css';
 import '../lafea-app/app.css';
-import { mountWrcCalculator } from './wrc/wrc-panel.js';
+import './wrc/wrc.css'; // every calculator tab uses it, so it comes with the first load
+import { mountWrcLazy } from './wrc/wrc-lazy.js';
 import { mountShoeLazy } from './shoe/shoe-lazy.js';
 import { mountTrunnionLazy } from './trunnion/trunnion-lazy.js';
 import { mountBarePipeLazy } from './barepipe/barepipe-lazy.js';
@@ -374,8 +376,8 @@ export function mountEmpiricalView(host) {
   workflowPanel.append(techBar, workflowHost);
   host.replaceChildren(tabs, calcHost, shoeHost, trunnionHost, barePipeHost, branchHost, skirtHost, extPressureHost, workflowPanel);
 
-  const calculator = mountWrcCalculator(calcHost);
-  // The pipe shoe's screen loads the first time its tab is shown (shoe-lazy.js), so it is not in the first load.
+  // Each calculator's screen loads the first time its tab is shown (wrc-lazy.js, shoe-lazy.js…), so it is not in the first load.
+  const calculator = mountWrcLazy(calcHost);
   const shoe = mountShoeLazy(shoeHost);
   const trunnion = mountTrunnionLazy(trunnionHost);
   const barePipe = mountBarePipeLazy(barePipeHost);
@@ -415,6 +417,7 @@ export function mountEmpiricalView(host) {
     const target = subviews.find((sub) => sub.id === id) ?? subviews[0];
     subviews.forEach((sub) => { sub.panel.hidden = sub !== target; });
     markSelectedTab(buttons, buttons[subviews.indexOf(target)]);
+    if (target.id === 'WRC') calculator.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'SHOE') shoe.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'TRUNNION') trunnion.load().catch(() => { /* the tab shows the error and a retry */ });
     if (target.id === 'BAREPIPE') barePipe.load().catch(() => { /* the tab shows the error and a retry */ });

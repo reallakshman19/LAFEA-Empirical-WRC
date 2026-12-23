@@ -43,6 +43,7 @@ import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
+import { inputSourcesHtml } from './wrc-inputs.js';
 import { feFieldIn, lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
 import { buildVesselSketchHtml } from './vessel-sketch.js';
 import { CHECKED_TEXT, CONVERSION_TEXT, GLOBAL_KEYS, FORCE_KEYS, axesText, cleanAxes, cosineText, frameAt } from './vessel-axes.js';
@@ -426,6 +427,7 @@ ${loadDirectionsMode(i) === 'WORST' ? `<tr><td colspan="4" data-role="report-loa
 ` : ''}${allowable ? `<tr><td>Allowable stress / secondary limit</td><td>S / S<sub>PS</sub></td><td class="n">${S(Number(i.allowableS), 2)} / ${Number(i.allowableSps) > 0 ? S(Number(i.allowableSps), 2) : `${S(3 * Number(i.allowableS), 2)} (3S)`}</td><td>${u.stress}</td></tr>
 <tr><td colspan="4">Load bending stress classified as: ${esc(WRC_BENDING_CLASS[i.bendingClass] ?? WRC_BENDING_CLASS.Q)}${typed ? ' (for load cases with no load type)' : ''}</td></tr>${typedRows(batch, i)}${shearRow(i)}` : ''}
 </table>
+${inputSourcesHtml(i)}
 ${sphere ? '' : `<div class="sketch">${buildVesselSketchHtml(i, { theme: 'print', others: vessel?.others ?? [] })}</div>`}
 
 <h2>2. Load cases at the attachment (WRC 537 axes)</h2>

@@ -20,7 +20,8 @@ upstream combined app uses for its `LAFEA` and `EMPIRICAL` tabs
 (`src/workspace/bootstrap.js` upstream). They run without the combined workspace,
 LFEA, pipe-model, event bus, mock data or benchmark panels.
 
-**First load.** Opening the app downloads only the WRC calculator (about 110 kB of JS).
+**First load.** Opening the app downloads the shell and the shared calculations (about 290 kB of JS). Each calculator's
+screen, the WRC 537 one included, is downloaded the first time its tab is shown.
 The LAFEA workbench (about 1.9 MB) is downloaded the first time you open the LAFEA tab or
 the "Full EMP.1 workflow (advanced)" sub-tab; "Loading LAFEA…" shows meanwhile. If that
 download fails, the tab says so and offers "Try again". `npm run check:bundle-size` fails

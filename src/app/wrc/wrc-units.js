@@ -22,11 +22,11 @@ const fmt = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) :
 
 export const UNIT_SYSTEMS = Object.freeze({
   SI: Object.freeze({
-    id: 'SI', label: 'SI: mm, MPa', length: 'mm', stress: 'MPa', stressLong: 'MPa (N/mm²)',
+    id: 'SI', label: 'SI: mm, MPa', length: 'mm', temperature: '°C', stress: 'MPa', stressLong: 'MPa (N/mm²)',
     mmPer: 1, mpaPer: 1, force: Object.freeze(['N', 'kN']), moment: Object.freeze(['N·m', 'kN·m', 'N·mm']),
   }),
   US: Object.freeze({
-    id: 'US', label: 'US: in, psi', length: 'in', stress: 'psi', stressLong: 'psi (lbf/in²)',
+    id: 'US', label: 'US: in, psi', length: 'in', temperature: '°F', stress: 'psi', stressLong: 'psi (lbf/in²)',
     mmPer: MM_PER_IN, mpaPer: MPA_PER_PSI, force: Object.freeze(['lbf', 'kip']), moment: Object.freeze(['in·lbf', 'ft·lbf', 'in·kip', 'ft·kip']),
   }),
 });
@@ -47,15 +47,17 @@ export function roundSig(value, digits = 10) {
   return Number.isFinite(value) && value !== 0 ? Number(value.toPrecision(digits)) : value;
 }
 
-/** `kind` 'length' (stored in mm) or 'stress' (stored in MPa: stresses, pressure, allowables). */
+/** `kind` 'length' (stored in mm), 'stress' (stored in MPa: stresses, pressure, allowables) or 'temperature' (stored in °C). */
 export function toDisplay(kind, stored, u) {
   if (stored === '' || stored === null || stored === undefined) return stored;
   const value = Number(stored);
   if (!Number.isFinite(value)) return stored;
+  if (kind === 'temperature') return u.id === 'US' ? value * 1.8 + 32 : value;
   return kind === 'length' ? value / u.mmPer : kind === 'stress' ? value / u.mpaPer : value;
 }
 export function fromDisplay(kind, shown, u) {
   if (shown === '' || !Number.isFinite(shown)) return shown;
+  if (kind === 'temperature') return u.id === 'US' ? (shown - 32) / 1.8 : shown;
   return kind === 'length' ? shown * u.mmPer : kind === 'stress' ? shown * u.mpaPer : shown;
 }
 
@@ -94,8 +96,8 @@ export function convertCaseUnits(c, toId) {
   if (forceUnit === c.forceUnit && momentUnit === c.momentUnit) return { ...c, units: u.id };
   const f = (FORCE_UNITS[c.forceUnit] ?? 1) / FORCE_UNITS[forceUnit];
   const m = (MOMENT_UNITS[c.momentUnit] ?? 1) / MOMENT_UNITS[momentUnit];
-  // WRC loads (P, Vc, Vl forces) and loads in global axes (canvas A5: Fx, Fy, Fz forces).
-  const convert = (loads) => Object.fromEntries(Object.entries(loads ?? {}).map(([k, v]) => [k,
+  // WRC loads (P, Vc, Vl forces) and loads in global axes (canvas A5: Fx, Fy, Fz forces). A blank stays blank.
+  const convert = (loads) => Object.fromEntries(Object.entries(loads ?? {}).map(([k, v]) => [k, v === '' ? '' :
     Number(v) * (['P', 'Vc', 'Vl', 'Fx', 'Fy', 'Fz'].includes(k) ? f : m) || 0]));
   return {
     ...c,
