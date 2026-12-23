@@ -12,7 +12,10 @@
  *    report's own worked numbers (Table 4-2, model 1: φ5-4 = M·14.5 in / E·Ib, φ2-1 = M·19.5 in / E·Ip);
  *  - the stress index C = largest stress intensity at the juncture / (M / z), z = π r² t (r, t the branch's mean radius
  *    and wall), the larger of the run side and the branch side, and i ≈ C / 2 (TR-110996 Table 2-8: i = C2·K2 / 2
- *    with K2 about 1).
+ *    with K2 about 1);
+ *  - CBeside: the same index read where TR-110996 reads its own C (section 2.6, Figure 2-5): t/2 along the run and T/2 up
+ *    the branch from the intersection of the mid-surfaces, not at the intersection. C is unchanged and stays the number
+ *    the page shows; CBeside is null with a pad, for which the report gives no point (docs/BRANCH.md section 4).
  * Two run supports, as TR-110996: 'one' (run end A clamped, end C free: its load cases 1–3) and 'both' (7–9).
  * Pure; no DOM. Units: mm, N, MPa.
  */
@@ -75,13 +78,21 @@ export function branchIndices(result, spec, { elasticModulus = 200000 } = {}) {
   const nominal = M / z;
   const C = {};
   const where = {};
+  const CBeside = {};
+  const whereBeside = {};
   for (const [key, name] of [['inPlane', 'ML'], ['outOfPlane', 'MC'], ['torsion', 'MT']]) {
     const j = result.cases[name].junction;
     const side = j.tube.stressIntensity >= j.pipe.stressIntensity ? 'branch' : 'run';
     const peak = side === 'branch' ? j.tube : j.pipe;
     C[key] = peak.stressIntensity / nominal;
     where[key] = { side, surface: peak.surface, run: j.pipe.stressIntensity / nominal, branch: j.tube.stressIntensity / nominal };
+    if (!j.beside) continue;
+    const { pipe, tube } = j.beside;
+    const at = tube.stressIntensity >= pipe.stressIntensity ? tube : pipe;
+    CBeside[key] = at.stressIntensity / nominal;
+    whereBeside[key] = { side: at === tube ? 'branch' : 'run', surface: at.surface, distance: at.distance, run: pipe.stressIntensity / nominal, branch: tube.stressIntensity / nominal };
   }
   const i = Object.fromEntries(Object.entries(C).map(([key, v]) => [key, Math.max(1, v / 2)]));
-  return { k, C, i, where, beam, fea, Ip, Ib, z };
+  const read = Object.keys(CBeside).length > 0;
+  return { k, C, i, where, CBeside: read ? CBeside : null, whereBeside: read ? whereBeside : null, beam, fea, Ip, Ib, z };
 }

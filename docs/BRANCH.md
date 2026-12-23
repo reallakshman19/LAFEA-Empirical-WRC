@@ -37,7 +37,8 @@ The trunnion model (`src/app/trunnion/trunnion-fe.js`) with the hole left open (
 branch as thin shells (CST + DKT) on their mid-surfaces, joined on the true saddle intersection by exact rigid links,
 moments on a rigid ring at the branch's end. k and C as TR-110996 defines them: k = (φ_FE − φ_beam)·E·Ib/(M·do), the
 beam model of its Figure 4-1 (run beam, rigid link to the run surface, branch beam from there; read back from its
-Table 4-2 worked numbers), and C = largest stress intensity at the juncture / (M/z), i ≈ C/2.
+Table 4-2 worked numbers), and C = largest stress intensity at the juncture / (M/z), i ≈ C/2
+(read at the weld line, which is not where the report reads it: section 4).
 
 Options added to the trunnion model for this, its own defaults unchanged (the trunnion checks pass unchanged):
 `open`, `runEnds: 'one'` (one run end clamped, the other a rigid ring), `tubeStep` and `runStep` (element length
@@ -106,6 +107,69 @@ average). These are recorded as misses, not refitted. Per cent difference from E
 | 34 | 0.37 | -20.2 / -20.2 | -22.0 / -22.0 | -19.9 / -20.3 | 15.4 | 8.3 | -2.0 |
 | 35 | 0.62 | -15.3 / -15.7 | -14.1 / -14.2 | -10.5 / -8.7 | 24.0 | 13.0 | 4.7 |
 | 36 | 0.87 | -11.2 / -12.8 | -12.4 / -12.7 | -8.9 / -3.3 | 32.7 | 10.8 | 13.5 |
+
+### Where C is read (2026-12-22, roadmap 1.3)
+
+The page reads C at the weld line: the intersection of the two mid-surfaces. EPRI does not. TR-110996 section 2.6 and
+Figure 2-5 (pages 2-9 and 2-10) size the first element **t/2 along the run and T/2 up the branch**, read the stress at
+the far side of that element, and leave out the stress at the intersection as unreliable (citing G. E. O. Widera's studies
+for the PVRC). Those two points are the edges of the metal the two walls share, so the weld line lies inside it.
+
+The FE now also reads C there (`CBeside`, `src/app/trunnion/trunnion-fe.js` `besideReader`). Nothing is fitted: both
+distances are the report's. **C on the page is unchanged.** Within the limits set on 2026-12-19, of 26 models, support
+'one', mesh level 1:
+
+| Shell core rule | C read at | In-plane | Out-of-plane | Torsion |
+|---|---|---|---|---|
+| Today's default | the weld line (the page) | 22 | 25 | 26 |
+| Today's default | EPRI's points | 20 | 16 | 26 |
+| Repaired (docs/SHELL-NORMAL-ROTATION.md, an option) | the weld line | 17 | 18 | 26 |
+| Repaired | EPRI's points | **26** | **26** | **26** |
+
+So today's good count for C at the weld line is two errors that cancel: the rule reads stress low, the place reads it high.
+Correcting only one of them makes C worse; with both corrected every model passes, and roadmap 1.3's "no loss on C" is
+met. Per cent difference from EPRI, in-plane / out-of-plane / torsion:
+
+| Model | Today, weld line | Today, EPRI's points | Repaired, weld line | Repaired, EPRI's points |
+|---|---|---|---|---|
+| 1 | 14.2 / -2.6 / 2.2 | -36.1 / -46.0 / 3.9 | 62.9 / 52.6 / 3.1 | -21.0 / -19.8 / 4.6 |
+| 2 | 10.4 / 5.5 / -0.3 | -3.4 / -3.0 / -3.6 | 7.9 / 10.4 / 7.5 | -2.1 / 2.0 / 3.9 |
+| 3 | 37.0 / 18.9 / 2.9 | -26.9 / -38.7 / 2.3 | 81.2 / 67.4 / 4.5 | -18.9 / -14.9 / 3.8 |
+| 4 | 3.9 / -7.7 / -1.2 | -9.6 / -14.2 / -3.5 | 14.2 / 14.6 / 7.7 | -6.6 / -4.3 / 4.9 |
+| 5 | 0.1 / -3.4 / -0.4 | -30.2 / -32.7 / -10.9 | 28.7 / 25.6 / 7.4 | -6.3 / -3.6 / -2.4 |
+| 6 | -1.3 / -1.7 / 0.0 | -44.2 / -47.1 / -0.9 | 55.8 / 48.7 / -0.1 | -8.9 / -5.0 / -2.7 |
+| 7 | 8.0 / -6.1 / -6.5 | -24.9 / -31.5 / -5.6 | 30.9 / 24.2 / -4.3 | -8.3 / -6.7 / -5.5 |
+| 8 | 12.5 / 5.5 / 7.4 | -24.9 / -29.2 / -10.8 | 32.5 / 27.5 / 16.0 | -5.8 / -3.7 / -3.6 |
+| 9 | 20.5 / 16.6 / 9.3 | -3.7 / -1.5 / -8.5 | 19.6 / 17.1 / 10.0 | -3.5 / -0.1 / -3.8 |
+| 10 | 16.9 / 15.3 / 9.0 | -0.7 / 2.1 / -9.7 | 13.6 / 12.6 / 9.3 | -2.3 / 0.5 / -7.4 |
+| 11 | 8.4 / 2.9 / 3.8 | -19.7 / -23.3 / -17.6 | 16.2 / 15.6 / 10.3 | -3.1 / -1.0 / -3.6 |
+| 12 | 21.9 / 12.7 / 1.2 | -20.0 / -25.8 / -23.2 | 22.6 / 23.8 / 12.4 | -3.9 / -0.2 / -3.6 |
+| 13 | 8.0 / 1.2 / 1.2 | -6.5 / -8.6 / -3.8 | 14.8 / 12.5 / 6.5 | -4.1 / -3.9 / 2.2 |
+| 14 | 17.3 / 9.5 / 5.5 | -15.8 / -22.9 / -18.9 | 17.7 / 17.1 / 11.4 | -3.6 / -0.6 / -4.6 |
+| 15 | 13.2 / -2.0 / 8.7 | -16.3 / -26.1 / -10.9 | 28.0 / 19.5 / 9.7 | -5.5 / -5.2 / -4.3 |
+| 16 | 23.2 / 12.8 / 14.6 | -13.9 / -23.2 / -14.0 | 24.3 / 20.0 / 23.3 | -2.5 / -1.9 / -5.4 |
+| 17 | 23.4 / 9.5 / 3.2 | -11.3 / -18.5 / -17.3 | 14.1 / 14.6 / 13.2 | -4.5 / -0.6 / -6.4 |
+| 18 | 24.0 / 11.8 / 3.4 | -12.0 / -21.9 / -17.8 | 15.4 / 15.6 / 13.5 | -5.2 / -0.5 / -6.5 |
+| 19 | 39.7 / 29.7 / -0.6 | -9.8 / -22.2 / -24.4 | 24.6 / 26.3 / 16.2 | -4.3 / 1.9 / -7.7 |
+| 20 | 12.2 / -2.2 / -7.1 | -10.0 / -19.6 / -11.5 | 19.1 / 13.4 / 0.2 | -2.3 / -2.9 / -4.9 |
+| 21 | 14.6 / 11.4 / -7.4 | -10.9 / -1.2 / -11.5 | 12.3 / 12.4 / -2.8 | -1.2 / -3.2 / -4.5 |
+| 22 | 33.9 / 18.3 / 7.2 | -5.7 / 3.7 / -16.5 | 17.9 / 16.1 / 4.3 | -4.3 / -2.4 / -6.1 |
+| 33 | 13.3 / 0.4 / -3.4 | -35.6 / -42.3 / -0.6 | 57.2 / 43.9 / -3.3 | -11.4 / -9.3 / -1.1 |
+| 34 | 15.4 / 8.3 / -2.0 | -29.9 / -34.3 / -18.9 | 32.6 / 32.2 / 12.4 | -5.3 / -0.9 / -1.7 |
+| 35 | 24.0 / 13.0 / 4.7 | -14.4 / -23.1 / -20.3 | 19.2 / 18.7 / 12.6 | -3.5 / -0.2 / -4.6 |
+| 36 | 32.7 / 10.8 / 13.5 | -5.4 / -2.4 / -21.7 | 16.1 / 15.2 / 13.1 | -3.9 / -1.9 / -13.4 |
+
+**The flag.** `src/app/branch/branch-peak.js` judges both readings over three meshes with the shared convergence module.
+The weld line is a sharp corner, so its peak never passes and is SINGULAR when it grows on every mesh; the reading at
+EPRI's points passes when it has settled. The word is the module's: in thin-shell theory the weld-line stress has a limit,
+but the mesh nears it slowly (model 3 in-plane: 3.03, 3.17, 3.26, then 3.35 and 3.40 on two
+finer meshes in a scratch copy) and the place is inside the
+metal either way. Repaired, models 11, 12, 13 and 15 have 11 of 12 weld-line peaks SINGULAR (model 13 in torsion goes up
+and down). At EPRI's points 9 of the 12 pass. The other three move under 1.5 % over the three meshes, but not steadily, and
+the module passes only a steady trend.
+
+With a pad there is no reading at these points: TR-110996 covers unreinforced branches only. Guarded by
+`scripts/wrc-branch-peak-check.mjs` and its falsifiers.
 
 ## 5. Limits
 
