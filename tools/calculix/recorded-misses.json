@@ -1,70 +1,45 @@
 {
-  "note": "Differences outside 3 % (app / CalculiX - 1), as first measured on 22 Dec 2026. Still marked MISS on the results page. Change one only with a PR that says why it moved.",
+  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. 32 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
   "misses": {
-    "cylinder": {
-      "n4": -0.0325,
-      "n8": -0.2412
-    },
-    "buckling-b2": {
-      "pressure": 0.0501
-    },
     "nozzle": {
-      "P:move": -0.0742,
-      "P:Cu:longitudinal": -0.1553,
-      "P:Cl:longitudinal": -0.1486,
-      "Mc:move": -0.0923,
-      "Mc:Cu:circumferential": -0.0367,
-      "Mc:Cu:longitudinal": -0.1827,
-      "Mc:Cl:longitudinal": -0.173,
-      "Ml:move": -0.1865,
-      "Ml:Au:circumferential": -0.3083,
-      "Ml:Au:longitudinal": -0.1773,
-      "Ml:Al:circumferential": -0.4253,
-      "Ml:Al:longitudinal": -0.1773
+      "P:move": -0.0412,
+      "Mc:move": -0.0307,
+      "Ml:Al:longitudinal": -0.0373
     },
     "shoe": {
-      "W:move": -0.0519,
-      "WL:move": -0.0732,
-      "WC:move": -0.0786,
-      "W:gussetEnd:out": -0.1104,
-      "W:webSide:in": -0.038,
-      "W:padEnd:out": -0.175,
-      "WL:padEnd:out": -0.2045,
-      "WC:gussetEnd:out": -0.146,
-      "WC:gussetEnd:in": -0.1211,
-      "WC:webSide:out": -0.2731,
-      "WC:padSide:out": -0.1631
+      "WC:move": -0.0472,
+      "W:gussetEnd:out": 0.0491,
+      "W:padEnd:out": -0.051,
+      "WL:padEnd:out": -0.0395,
+      "WC:gussetEnd:in": 0.0891,
+      "WC:webSide:out": 0.0388,
+      "WC:padSide:out": -0.042
     },
     "trunnion": {
-      "E1:inPlane": -0.1293,
-      "E1:outOfPlane": -0.1007,
-      "E1:torsion": -0.0564,
-      "E3:inPlane": -0.1494,
-      "E3:outOfPlane": -0.1131,
-      "E3:torsion": -0.0583,
-      "E4:inPlane": -0.1126,
-      "E4:outOfPlane": -0.0988,
-      "E4:torsion": -0.0677,
-      "EX:inPlane": -0.3162,
-      "EX:outOfPlane": -0.2599,
-      "EX:torsion": -0.1076,
-      "EX:FA:Cu": -0.191,
-      "EX:FA:Cl": -0.2451,
-      "EX:ML:Au": -0.0369,
-      "EX:ML:Al": -0.0358,
-      "EX:MC:Du": -0.1648,
-      "EX:MC:Dl": -0.1184
+      "E1:inPlane": -0.0394,
+      "E1:outOfPlane": -0.0342,
+      "E3:inPlane": -0.0548,
+      "E3:outOfPlane": -0.0311,
+      "E4:inPlane": -0.0616,
+      "E4:outOfPlane": -0.0519,
+      "EX:inPlane": -0.1655,
+      "EX:outOfPlane": -0.1295,
+      "EX:torsion": -0.0481,
+      "EX:FA:Cu": 0.0887,
+      "EX:FA:Cl": -0.0802,
+      "EX:ML:Au": 0.0945,
+      "EX:ML:Al": 0.0497,
+      "EX:MC:Dl": 0.095
     },
     "branch": {
-      "8:inPlane": -0.15,
-      "8:outOfPlane": -0.1845,
-      "8:torsion": -0.072,
-      "13:inPlane": -0.1292,
-      "13:outOfPlane": -0.1257,
-      "13:torsion": -0.0816,
-      "17:inPlane": -0.1321,
-      "17:outOfPlane": -0.1521,
-      "17:torsion": -0.1047
+      "8:inPlane": -0.0503,
+      "8:outOfPlane": -0.0476,
+      "13:inPlane": -0.0525,
+      "13:outOfPlane": -0.0487,
+      "13:torsion": -0.0362,
+      "17:inPlane": -0.0799,
+      "17:outOfPlane": -0.0847,
+      "17:torsion": -0.0667
     }
   }
 }

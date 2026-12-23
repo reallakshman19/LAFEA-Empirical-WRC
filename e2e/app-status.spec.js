@@ -58,11 +58,11 @@ test('Benchmarks section: one card per frozen benchmark, with its check, toleran
   await expect(sphere).toContainText('151.74 MPa');
   const pv = section.locator('[data-benchmark-id="pvelite-wrc297"]');
   await expect(pv).toContainText('WRC 297');
-  await expect(pv.locator('[data-role="measured-once"]')).toContainText('1.17');
+  await expect(pv.locator('[data-role="measured-once"]')).toContainText('1.19');
   await expect(section.locator('[data-benchmark-id="gamma-sweep"]')).toContainText('−15.4%');
   const lug = section.locator('[data-benchmark-id="lug-fe"]');
   await expect(lug.locator('[data-benchmark-check]')).toHaveCount(2);
-  await expect(lug.locator('[data-role="measured-once"]')).toContainText('0.50–0.89');
+  await expect(lug.locator('[data-role="measured-once"]')).toContainText('0.64–1.01');
   // Every check on every card says whether it runs in CI.
   const checks = section.locator('[data-benchmark-check]');
   const n = await checks.count();

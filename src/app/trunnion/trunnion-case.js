@@ -4,34 +4,44 @@
  *
  * The starting case is the example in the owner's CRF trunnion workbook ("Pipe Trunnion Calculation, Rev A", in
  * CRF-4-1/Extended calc2), with its two moment arms made one (the arm 300 mm; FL 8,000 N gives its ML of 2,400 N·m):
- * Kellogg uses only the moments and FA, so its line loads are the workbook's exactly.
+ * Kellogg uses only the moments and FA, so its line loads are the workbook's exactly. Its pipe is no standard size and
+ * its Sh names no material, so no size, schedule or material is chosen.
  */
 import { KELLOGG_ALLOWABLE_CAP, kelloggTrunnionCheck, trunnionBeta } from './trunnion-kellogg.js';
 import { DEFAULT_CASE, calculateWrc537 } from '../wrc/wrc-calc.js';
 import { weldCheck } from './trunnion-weld.js';
+import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
+import { fieldStates, getPath, inputRequiredText, isBlank, missingInputs as blankInputs } from '../ui-kit/fields.js';
 
-export const TRUNNION_CASE_VERSION = 1;
+export const TRUNNION_CASE_VERSION = 2;
 export const DEFAULT_TRUNNION_CASE = Object.freeze({
   version: TRUNNION_CASE_VERSION,
   title: 'Trunnion on a pipe',
-  pipe: Object.freeze({ outsideDiameter: 228.7, wall: 35.2, corrosionAllowance: 3, millTolerance: Object.freeze({ value: 12.5, unit: '%' }) }),
-  trunnion: Object.freeze({ outsideDiameter: 168.275, wall: 10.97, arm: 300 }),
+  pipe: Object.freeze({ nps: '', schedule: '', grade: '', outsideDiameter: 228.7, wall: 35.2, corrosionAllowance: 3, millTolerance: Object.freeze({ value: 12.5, unit: '%' }) }),
+  trunnion: Object.freeze({ nps: '', schedule: '', outsideDiameter: 168.275, wall: 10.97, arm: 300 }),
   pad: Object.freeze({ on: true, width: 88, thickness: 13, millTolerance: Object.freeze({ value: 0, unit: '%' }) }),
-  design: Object.freeze({ pressure: 58.4, Sh: 137.93, factor: 1.5, cap: true, thermal: false }),
+  design: Object.freeze({ pressure: 58.4, temperature: '', Sh: 137.93, factor: 1.5, cap: true, thermal: false }),
   loads: Object.freeze({ FA: 10000, FL: 8000, FC: 10000, ML: 0, MC: 0, MT: 0 }),
   // The weld at the pipe: checked only when a leg is typed; its limits have no default (the app holds none).
   weld: Object.freeze({ leg: '', normal: '', shear: '', equivalent: '' }),
 });
 
-/** Every input: [path, label, unit, help]. */
+const materialField = () => {
+  const [path, , unit, , options] = pipeChoiceFields('pipe').grade;
+  return [path, 'Material (pipe and trunnion)', unit, 'One allowable serves both: if they differ, choose the one with the lower allowable.', options];
+};
+
+/** Every input: [path, label, unit, help, { required }] (the page kit's fields, src/app/ui-kit/fields.js). */
 export const TRUNNION_FIELDS = Object.freeze({
   pipe: [
+    ...pipeChoiceFields('pipe').size,
     ['pipe.outsideDiameter', 'Pipe outside diameter', 'mm', 'The run pipe\'s outside diameter.'],
     ['pipe.wall', 'Pipe nominal wall', 'mm', 'Nominal wall; mill tolerance and corrosion are taken off it.'],
     ['pipe.millTolerance.value', 'Mill tolerance', '%', 'Per cent of the nominal wall (12.5 % for most seamless pipe).'],
     ['pipe.corrosionAllowance', 'Corrosion allowance', 'mm', ''],
   ],
   trunnion: [
+    ...pipeChoiceFields('trunnion').size,
     ['trunnion.outsideDiameter', 'Trunnion outside diameter', 'mm', ''],
     ['trunnion.wall', 'Trunnion wall', 'mm', '0 for a solid trunnion.'],
     ['trunnion.arm', 'Length to the load', 'mm', 'From the pipe\'s outside surface to where the forces act (the support point).'],
@@ -39,9 +49,12 @@ export const TRUNNION_FIELDS = Object.freeze({
   pad: [
     ['pad.width', 'Pad width beyond the trunnion', 'mm', 'Measured along the pipe surface from the trunnion\'s outside surface to the pad\'s edge.'],
     ['pad.thickness', 'Pad thickness', 'mm', ''],
+    ['pad.millTolerance.value', 'Pad mill tolerance', '%', 'Per cent of the pad\'s thickness (the workbook takes none off).'],
   ],
   design: [
     ['design.pressure', 'Design pressure', 'MPa', ''],
+    ['design.temperature', 'Design temperature', '°C', 'For the allowable of the material chosen below. Nothing else uses it.', { required: false }],
+    materialField(),
     ['design.Sh', 'Allowable Sh', 'MPa', 'Pipe (and trunnion) basic allowable at temperature, B31.3 Table A-1 or your project\'s value.'],
     ['design.factor', 'Allowable factor on Sh', '×', 'The pipe local stress limit is factor × Sh. 1.5 is the CRF workbook\'s value (its note 2: higher values need the engineer\'s justification).'],
   ],
@@ -54,28 +67,20 @@ export const TRUNNION_FIELDS = Object.freeze({
     ['loads.MT', 'MT about the trunnion', 'N·m', 'Torsion: used by WRC 537 and the FE, not by Kellogg.'],
   ],
   weld: [
-    ['weld.leg', 'Fillet weld leg', 'mm', 'A ring of equal-leg fillet weld round the trunnion at the pipe. Leave blank to skip the weld check.'],
-    ['weld.normal', 'Weld normal stress limit', 'MPa', 'Your weld code\'s or project\'s value: the app holds no weld allowable.'],
-    ['weld.shear', 'Weld shear stress limit', 'MPa', ''],
-    ['weld.equivalent', 'Weld combined stress limit', 'MPa', 'For √(σ² + 3τ²).'],
+    ['weld.leg', 'Fillet weld leg', 'mm', 'A ring of equal-leg fillet weld round the trunnion at the pipe. Leave blank to skip the weld check.', { required: false }],
+    ['weld.normal', 'Weld normal stress limit', 'MPa', 'Your weld code\'s or project\'s value: the app holds no weld allowable.', { required: false }],
+    ['weld.shear', 'Weld shear stress limit', 'MPa', '', { required: false }],
+    ['weld.equivalent', 'Weld combined stress limit', 'MPa', 'For √(σ² + 3τ²).', { required: false }],
   ],
 });
 
-/** Inputs the pipe check cannot run without ('Input required' when blank); the pad's only with a pad. */
-const OPTIONAL_GROUPS = new Set(['weld']);
-export function missingInputs(c) {
-  const out = [];
-  for (const [group, fields] of Object.entries(TRUNNION_FIELDS)) {
-    if (OPTIONAL_GROUPS.has(group) || (group === 'pad' && !c.pad?.on)) continue;
-    for (const [path, label] of fields) {
-      const v = get(c, path);
-      if (v === '' || v == null) out.push(label);
-    }
-  }
-  return out;
-}
+/** The inputs this case uses: the pad's only with a pad; the weld's limits are required once a leg is typed. */
+export const activeTrunnionFields = (c) => Object.fromEntries(Object.entries(TRUNNION_FIELDS).filter(([g]) => g !== 'pad' || c.pad?.on)
+  .map(([g, fields]) => [g, g === 'weld' && !isBlank(c.weld.leg) ? fields.map((f) => [...f.slice(0, 4), { ...f[4], required: true }]) : fields]));
 
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+/** Inputs the pipe check cannot run without ('Input required' when blank). */
+export const missingInputs = (c) => blankInputs(Object.entries(activeTrunnionFields(c)).filter(([g]) => g !== 'weld').flatMap(([, f]) => f), c);
+
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 
 /** A saved or typed case, with anything missing taken from the starting case. */
@@ -85,33 +90,25 @@ export function normalizeTrunnionCase(raw = {}) {
   return {
     version: TRUNNION_CASE_VERSION,
     title: typeof r.title === 'string' ? r.title.slice(0, 120) : d.title,
-    pipe: { ...d.pipe, ...(r.pipe ?? {}), millTolerance: { ...d.pipe.millTolerance, ...(r.pipe?.millTolerance ?? {}) } },
-    trunnion: { ...d.trunnion, ...(r.trunnion ?? {}) },
+    pipe: { ...d.pipe, ...savedPipe(r.pipe), millTolerance: { ...d.pipe.millTolerance, ...(r.pipe?.millTolerance ?? {}) } },
+    trunnion: { ...d.trunnion, ...savedPipe(r.trunnion, ['nps', 'schedule']) },
     pad: { ...d.pad, ...(r.pad ?? {}), millTolerance: { ...d.pad.millTolerance, ...(r.pad?.millTolerance ?? {}) } },
-    design: { ...d.design, ...(r.design ?? {}) },
+    design: { ...d.design, ...(r.design ? { temperature: '', ...r.design } : {}) },
     loads: { ...d.loads, ...(r.loads ?? {}) },
     weld: { ...d.weld, ...(r.weld ?? {}) },
   };
 }
 
-
-/** Where each input came from: 'example' (still the starting case's value), 'typed' (changed), or 'blank'. */
-export function inputSources(c) {
-  const out = {};
-  for (const fields of Object.values(TRUNNION_FIELDS)) {
-    for (const [path] of fields) {
-      const v = get(c, path);
-      const d = get(DEFAULT_TRUNNION_CASE, path);
-      out[path] = v === '' || v == null ? 'blank' : d !== '' && Number(v) === Number(d) ? 'example' : 'typed';
-    }
-  }
-  return out;
-}
-export const SOURCE_WORDS = Object.freeze({
-  example: 'Example (CRF trunnion workbook)',
-  typed: 'Typed',
-  blank: 'Blank',
+const PIPES = Object.freeze([pipePaths('pipe', { S: 'design.Sh' }), pipePaths('trunnion', { grade: null, S: null })]);
+const TEMPERATURE = 'design.temperature';
+export const EXAMPLE_NAME = 'CRF trunnion workbook';
+/** Where each input came from, by path: { state, text } (the page kit's states). */
+export const trunnionFieldStates = (c) => fieldStates(Object.values({ ...TRUNNION_FIELDS, ...activeTrunnionFields(c) }).flat(), c, {
+  ...pipeSources(c, PIPES, TEMPERATURE), example: (path) => getPath(DEFAULT_TRUNNION_CASE, path), exampleName: EXAMPLE_NAME,
 });
+/** The case after one input changed, with what the database fills for it. */
+export const withTrunnionInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE);
+export const trunnionScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 /** The pipe allowable for local stress: factor × Sh, at most Kellogg's 30,000 psi when the cap is on. */
 export function pipeAllowable(design) {
@@ -175,8 +172,8 @@ export function runTrunnionCase(raw) {
   const missing = missingInputs(c);
   const size = trunnionBeta(c.pipe, c.trunnion);
   if (missing.length) {
-    const reasons = [`Input required: ${missing.join(', ')}.`];
-    return { case: c, sources: inputSources(c), status: 'INPUT_REQUIRED', missing, allowable: pipeAllowable(c.design), kellogg: { ok: false, reasons }, wrc: { ok: false, reasons: reasons.map((text) => ({ text })) }, weld: { asked: false }, size };
+    const reasons = [inputRequiredText(missing)];
+    return { case: c, states: trunnionFieldStates(c), status: 'INPUT_REQUIRED', missing, allowable: pipeAllowable(c.design), kellogg: { ok: false, reasons }, wrc: { ok: false, reasons: reasons.map((text) => ({ text })) }, weld: { asked: false }, size };
   }
   const kellogg = kelloggTrunnionCheck(kelloggInput(c));
   let wrc;
@@ -184,5 +181,5 @@ export function runTrunnionCase(raw) {
   const moments = kellogg.ok ? kellogg.moments : null;
   const weld = moments ? weldCheck({ weld: c.weld, trunnionDiameter: c.trunnion.outsideDiameter, moments, loads: c.loads }) : { asked: false };
   const status = weld.asked && weld.missing?.length ? 'INPUT_REQUIRED' : kellogg.ok ? 'CALCULATED' : 'NOT_CALCULATED';
-  return { case: c, sources: inputSources(c), status, missing: weld.missing ?? [], allowable: pipeAllowable(c.design), kellogg, wrc, weld, size };
+  return { case: c, states: trunnionFieldStates(c), status, missing: weld.missing ?? [], allowable: pipeAllowable(c.design), kellogg, wrc, weld, size };
 }

@@ -15,6 +15,10 @@ const scheduleName = (name) => name.split('/').map((n) => (/^\d/u.test(n) ? `Sch
 /** The size dropdown: [{ value: NPS, label }]. */
 export const pipeSizeOptions = () => PIPE_DIMENSIONS['B36.10M'].sizes.map(([nps, dn]) => ({ value: nps, label: `NPS ${nps} (DN ${dn})` }));
 
+/** A size as a number of inches ('1 1/2' is 1.5), and the size of a number; null when the tables have none. */
+export const npsNumber = (nps) => (isBlank(nps) ? null : String(nps).split(' ').reduce((sum, x) => sum + (x.includes('/') ? x.split('/')[0] / x.split('/')[1] : Number(x)), 0));
+export const npsOfNumber = (inches) => PIPE_DIMENSIONS['B36.10M'].sizes.find(([nps]) => npsNumber(nps) === inches)?.[0] ?? null;
+
 /** The schedule dropdown for a size, by standard; its value is 'B36.10M:7.11' (the standard and the wall). */
 export function pipeWallOptions(nps) {
   const group = (label, standard, keep) => ({

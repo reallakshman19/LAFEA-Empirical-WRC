@@ -25,7 +25,9 @@ const LEG = 0.275 * IN;
 const spec = { runOutsideDiameter: 10 * IN, runWall: 0.29 * IN, branchOutsideDiameter: 5.22 * IN, branchWall: 0.275 * IN, branchLength: 14.5 * IN, runLength: 39 * IN, runEnds: 'one' };
 const trunnion = { pipeOutsideDiameter: 273.1, pipeWall: 9.27, trunnionOutsideDiameter: 114.3, trunnionWall: 6.02, arm: 300, pad: { width: 50, thickness: 9 } };
 // k then C (in-plane, out-of-plane, torsion) with the rigid leg, mesh level 0, as run on 2026-12-23.
-const FROZEN_RIGID = [2.985, 10.922, 0.814, 4.06, 11.38, 1.71];
+// With the shell core's DISPLACEMENT rule (2026-12-22, docs/SHELL-NORMAL-ROTATION.md); before: [2.985, 10.922, 0.814, 4.06,
+// 11.38, 1.71].
+const FROZEN_RIGID = [3.216, 11.582, 0.868, 4.27, 11.36, 1.841];
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
 
@@ -87,7 +89,7 @@ const balanced = (r, name) => {
     assert.ok(Math.abs(line.k[k] / none.k[k] - 1) < 0.01, `${k}: the toes on the mesh move k from ${none.k[k]} to ${line.k[k]}`);
     assert.ok(rigid.k[k] < line.k[k], `${k}: tying the leg cannot make it more flexible`);
   }
-  assert.ok(none.CBeside && line.CBeside === null && rigid.CBeside === null, 'EPRI\'s points are for a branch without a weld leg');
+  assert.deepEqual([none.readAt, line.readAt, rigid.readAt], ['EPRI', 'WELD_TOE', 'WELD_TOE'], 'EPRI\'s points are for a branch without a weld leg');
   const got = [...KEYS.map((k) => rigid.k[k]), ...KEYS.map((k) => rigid.C[k])];
   FROZEN_RIGID.forEach((v, i) => assert.ok(Math.abs(got[i] / v - 1) <= 0.02, `rigid value ${i}: ${got[i]} vs frozen ${v}`));
   if (!QUICK) {

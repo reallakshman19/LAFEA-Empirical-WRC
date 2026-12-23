@@ -14,7 +14,7 @@
  *  4. Frozen FE maxima (regression, ±1%) and FE/WRC ratios, as recorded in docs/AUDIT-AND-ROADMAP.md.
  *     The corner (edge peak) is above the 8-point maximum for P, Mc and Ml.
  *     Sensitivity (run once, too slow for every check run): 24 divisions and 15 rings (16 050 DOF) change
- *     the 8-point maxima by under 1.2% but the edge peak by 21–28%; a 12×-thick plug lowers the maxima 4–8%.
+ *     the 8-point maxima by under 1.2% but the edge peak by 23–29%; a 12×-thick plug lowers the maxima 4–8%.
  *  5. The app path (wrcFeReference → crossCheckWrc537Rectangular) with the example's loads equals the
  *     superposition of the single-load runs, and returns a rectangular stress-intensity field.
  */
@@ -71,7 +71,8 @@ const options = { plugFactor: 4 };
 
 // 2–4. One solve, six unit loads
 const fe = solveLugShell(geometry, Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, wrcLoadsToShell({ ...zero, [k]: v })])), options);
-const frozen = { P: 40.99, Vc: 3.03, Vl: 2.09, Mc: 401.28, Ml: 232.42, Mt: 33.01 };
+// Re-recorded 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md); before: P 40.99, Vc 3.03, Vl 2.09, Mc 401.28, Ml 232.42, Mt 33.01.
+const frozen = { P: 43.46, Vc: 3.10, Vl: 2.15, Mc: 440.84, Ml: 255.65, Mt: 34.10 };
 const ratioBand = { P: [0.62, 0.80], Vc: [0.30, 0.45], Vl: [0.42, 0.58], Mc: [0.58, 0.75], Ml: [0.62, 0.80] };
 const wrcRoundTorsion = calculateWrc537({ ...base, attachmentType: 'ROUND', attachmentOutsideDiameter: 200, forceUnit: 'N', momentUnit: 'N·mm', loads: { ...zero, Mt: unit.Mt } });
 assert.ok(wrcRoundTorsion.ok && wrcRoundTorsion.rows.every((w) => w.shear > 0), 'WRC 537 round torsion: positive shear at all 8 points');

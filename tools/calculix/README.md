@@ -43,21 +43,40 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
   direction, so it is compared with the app's value for that, not with the one the app's page shows.
 - A shell's `P` acts on its true outer face; the app's on its mid-wall.
 - An axisymmetric model is a 2° sector: printed totals × 180 are the full ring.
+- **Do not read shell stresses in the first two elements beside a jump in wall thickness.** The stress along the edge swings
+  there, by the same amounts on every mesh. Nozzle under P, along the edge at Cu, MPa, at the points of the first two elements
+  and the first beyond them:
 
-## What the first comparison found (22 Dec 2026)
+  | First element, mm | 1st | 2nd | 3rd | 4th | Beyond |
+  |---|---|---|---|---|---|
+  | 4.4 | -9.15 | -7.23 | -6.64 | -6.97 | -7.06 |
+  | 2.5 | -9.17 | -7.26 | -6.65 | -6.99 | -7.12 |
+  | 1.2 | -9.19 | -7.30 | -6.67 | -7.01 | -7.15 |
+  | 0.6 | -9.20 | -7.33 | -6.71 | -7.01 | -7.15 |
 
-Skirt T1 and the flange agree within 0.02 %. The shell cases do not: 53 quantities are outside 3 %, and in every one the
-app is the stiffer code. CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's
-own published FE on the branch bending values.
+  A finer mesh only moves the swing closer to the edge. `cases/nozzle.mjs` leaves those two rings out and stops when the mesh is
+  too coarse to do so. Its stresses then agree within 1.7 % on six meshes, 0.8 % between the one used and the finest at the edge.
 
-- **One cause is located** in the shared shell core, `src/core/local-shell/transformation.js`. Each element's rigid turn
-  is estimated from its three nodes by least squares, and on a curved wall part of the real twist is read as a rigid turn
-  about the wall's normal, which adds stiffness that is not there. It does not go away with a finer mesh (core check: 24 %
-  low on every mesh tried).
-- **A repair exists**, as an option that is off by default, in ADV/JNC's PR 122. Tried here in a scratch copy, it takes the core
-  check to within 0.4 %, buckling B2 from +5.0 % to +1.1 %, and 32 of 70 quantities within 3 %, from 17.
-- **Something else remains** in the nozzle, shoe, trunnion and branch models: 38 quantities stay outside 3 % with the repair.
-  The leads, and what making it the default would break, are in `HANDOVER-SHELL-CORE.md`, written for ADV/FEA.
-- **Which way it errs:** movements, flexibilities and nearly all local stresses read low, and the buckling pressure reads high.
+## What it shows (23 Dec 2026)
 
-Nothing in the app's solvers was changed for this comparison.
+| | Within 3 % | Within 10 % |
+|---|---|---|
+| First comparison | 17 of 70 | 34 of 70 |
+| With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
+| With the nozzle's CalculiX stresses read correctly | 38 of 70 | 68 of 70 |
+
+CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
+branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
+
+- **The main cause is repaired.** `src/core/local-shell/transformation.js` read part of a curved wall's real twist as a rigid
+  turn about the wall's normal, which added stiffness that is not there, on any mesh. PR 122 has the repair and PR 128 makes it
+  the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
+- **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
+  showed the app 14 to 20 % low; read correctly it is within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
+- **32 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
+- **Which way it errs now:** movements and flexibilities still read low, by up to 17 % (the trunnion tab's example, in-plane).
+  Local stresses miss both ways, from 8.0 % low to 9.5 % high (both on the example trunnion).
+- **Two got worse by more than 1 point with the repair:** the example trunnion's longitudinal hot spots under ML at Au
+  (-3.7 to +9.5 %) and Al (-3.6 to +5.0 %).
+
+Nothing in the app's solvers was changed by the comparison itself.

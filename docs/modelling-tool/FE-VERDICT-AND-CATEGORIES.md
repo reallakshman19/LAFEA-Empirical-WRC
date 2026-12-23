@@ -47,7 +47,9 @@ long that its own bending between the ends matters. Draw the host to its real su
 | Pipe 505 × 10, 4000 long, attachment 55 | 100.4 | 110.1 (+9.7 %): not confirmed |
 | Elbow 160 × 12, bend radius 480, attachment 40 | 88.7 | 88.8 (+0.2 %) |
 
-(24 sectors. Loads: 8 kN and 0.9 kN·m on the first, second and fourth, 10 kN on the third.)
+(24 sectors. Loads: 8 kN and 0.9 kN·m on the first, second and fourth, 10 kN on the third.) These were run before the shell core's
+repaired rotation rule became the default (docs/SHELL-NORMAL-ROTATION.md, PR 128); with it each number reads a little
+differently.
 
 ### The limits
 

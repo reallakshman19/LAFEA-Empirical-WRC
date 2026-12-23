@@ -9,18 +9,28 @@
  *      temperature and above 427 °C for the mixed 316/316L row;
  *  D6. a choice fills its values, a new size clears the old wall, an override survives a new temperature, and what the
  *      database cannot give is left blank (INPUT_REQUIRED), never the old value;
- *  D7. the branch tab: a choice changes only its own pipe, a case saved before the database keeps its numbers.
+ *  D7. the branch tab: a choice changes only its own pipe, a case saved before the database keeps its numbers;
+ *  D8. the trunnion tab: the pipe's and the trunnion's own sizes, one material for both, the pad's mill tolerance on the
+ *      page, a blank dimension never taken as 0 by the FE, a case saved before the database keeps its results;
+ *  D9. the bare pipe tab: the radius is half the diameter for every size, the workbook's bearing width is never called a
+ *      database value and is asked for where its table has no row, a case saved with a size in inches keeps its results.
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { PIPE_DIMENSIONS } from '../src/data/pipe-dimensions.js';
-import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
+import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, npsNumber, npsOfNumber, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
 import { afterPipeChoice } from '../src/data/pipe-choice.js';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
 import { valueAt } from '../src/app/shoe/shoe-lookup.js';
 import { citation } from '../src/app/ui-kit/fields.js';
 import { DEFAULT_BRANCH_CASE, branchFieldStates, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from '../src/app/branch/branch-case.js';
 import { buildBranchRecordHtml } from '../src/app/branch/branch-record.js';
+import { DEFAULT_TRUNNION_CASE, normalizeTrunnionCase, runTrunnionCase, trunnionFieldStates, withTrunnionInput } from '../src/app/trunnion/trunnion-case.js';
+import { feCompareProblems } from '../src/app/trunnion/trunnion-compare.js';
+import { barePipeFieldStates, feProblems, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from '../src/app/barepipe/barepipe-case.js';
+import { BARE_PIPE_TABLE } from '../src/app/barepipe/barepipe-hand.js';
+import { buildBarePipeRecordHtml } from '../src/app/barepipe/barepipe-record.js';
+import { buildTrunnionRecordHtml } from '../src/app/trunnion/trunnion-record.js';
 
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
@@ -155,5 +165,52 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   const html = buildBranchRecordHtml(hot, { generatedAt: new Date(0) });
   for (const text of ['NPS 8 (DN 200)', 'Sch 40 / STD, 8.18 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD)', 'ASME B31.3, 2014, Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
   ok('D7. the branch tab fills from the database, keeps old cases, and its record names each source');
+}
+{
+  const set = (c, ...pairs) => pairs.reduce((x, [path, value]) => withTrunnionInput(x, path, value), c);
+  const start = normalizeTrunnionCase();
+  const c = set(start, ['pipe.nps', '10'], ['pipe.schedule', 'B36.10M:15.09'], ['trunnion.nps', '6'], ['trunnion.schedule', 'B36.10M:7.11'], ['design.temperature', 200], ['pipe.grade', 'A106 Gr.B']);
+  assert.deepEqual([c.pipe.outsideDiameter, c.pipe.wall, c.trunnion.outsideDiameter, c.trunnion.wall], [273, 15.09, 168.3, 7.11]);
+  assert.equal(c.design.Sh, allowableStress('A106 Gr.B', 200).value);
+  assert.ok(!('S' in c.pipe) && !('S' in c.trunnion) && !('grade' in c.trunnion), 'one allowable, in one place');
+  assert.deepEqual([c.pipe.corrosionAllowance, c.loads, c.pad], [start.pipe.corrosionAllowance, start.loads, start.pad]);
+  assert.deepEqual(['pipe.wall', 'trunnion.wall', 'design.Sh', 'pipe.grade', 'trunnion.arm', 'weld.shear'].map((p) => trunnionFieldStates(c)[p].state), ['database', 'database', 'database', 'choice', 'example', 'empty']);
+  assert.equal(trunnionFieldStates(set(c, ['weld.leg', 6]))['weld.shear'].state, 'required', 'a leg asks for its limits');
+  assert.equal(runTrunnionCase(set(start, ['pad.millTolerance.value', ''])).status, 'INPUT_REQUIRED');
+  assert.ok(runTrunnionCase(set(start, ['pad.millTolerance.value', 12.5])).kellogg.worst.ratio > runTrunnionCase(start).kellogg.worst.ratio);
+  for (const path of ['pipe.corrosionAllowance', 'trunnion.wall', 'pad.thickness']) assert.match(feCompareProblems(set(start, [path, '']))[0] ?? '', /^Input required: /u, path);
+  assert.deepEqual(feCompareProblems(start), []);
+  const without = (o, ...names) => Object.fromEntries(Object.entries(o).filter(([k]) => !names.includes(k)));
+  const old = { ...DEFAULT_TRUNNION_CASE, version: 1, pipe: without(DEFAULT_TRUNNION_CASE.pipe, 'nps', 'schedule', 'grade'), trunnion: without(DEFAULT_TRUNNION_CASE.trunnion, 'nps', 'schedule'), design: without(DEFAULT_TRUNNION_CASE.design, 'temperature') };
+  assert.deepEqual(runTrunnionCase(old), runTrunnionCase(start));
+  const html = buildTrunnionRecordHtml(c, { generatedAt: new Date(0) });
+  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)', 'ASME B31.3, 2014, Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  ok('D8. the trunnion tab fills both sizes and one allowable, and assumes nothing for a blank');
+}
+{
+  const start = normalizeBarePipeCase();
+  const set = (c, ...pairs) => pairs.reduce((x, [path, value]) => withBarePipeInput(x, path, value), c);
+  assert.deepEqual([npsNumber('1 1/2'), npsNumber('3/4'), npsNumber('12'), npsNumber(''), npsOfNumber(1.5), npsOfNumber(7)], [1.5, 0.75, 12, null, '1 1/2', null]);
+  for (const { value: nps } of pipeSizeOptions()) {
+    const c = set(start, ['pipe.nps', nps]);
+    assert.equal(c.pipe.outsideRadius * 2, pipeOutsideDiameter(nps).value, nps);
+    assert.ok(String(c.pipe.outsideRadius).length <= 7, `${nps}: ${c.pipe.outsideRadius}`);
+    const row = BARE_PIPE_TABLE.find((r) => r.nps === npsNumber(nps));
+    assert.equal(c.bearing.width, row ? row.width : '', `${nps}: bearing width`);
+    assert.equal(barePipeFieldStates(c)['bearing.width'].state, row ? 'example' : 'required');
+    assert.equal(barePipeFieldStates(c)['pipe.wall'].state, 'required');
+  }
+  const c = set(start, ['pipe.nps', '10'], ['pipe.schedule', 'B36.19M:4.19'], ['design.temperature', 100], ['pipe.grade', 'A312 TP316/316L']);
+  assert.deepEqual([c.pipe.outsideRadius, c.pipe.wall, c.design.Sh], [136.55, 4.19, allowableStress('A312 TP316/316L', 100).value]);
+  assert.match(barePipeFieldStates(c)['pipe.outsideRadius'].text, /B36\.19M, 2004, pipe dimension table \(NPS 10, half the outside diameter\)$/u);
+  assert.equal(barePipeFieldStates(set(c, ['pipe.outsideRadius', 130]))['pipe.outsideRadius'].state, 'override');
+  for (const path of ['pipe.tolerance', 'pipe.corrosion', 'bearing.width']) assert.match(feProblems(set(start, [path, '']))[0] ?? '', /^Input required: /u, path);
+  assert.deepEqual(feProblems(set(start, ['design.Sh', ''])), [], 'the FE does not use Sh');
+  const old = { version: 1, pipe: { nps: 4, outsideRadius: 57.15, wall: 3.05, tolerance: 0, corrosion: 0 }, design: { Sh: 138 } };
+  assert.equal(normalizeBarePipeCase(old).pipe.nps, '4');
+  assert.deepEqual([runBarePipeCase(old).hand, runBarePipeCase(old).shell], [runBarePipeCase(start).hand, runBarePipeCase(start).shell]);
+  const html = buildBarePipeRecordHtml(c, { generatedAt: new Date(0) });
+  for (const text of ['NPS 10 (DN 250)', 'Sch 10S, 4.19 mm', 'half the outside diameter', 'Table A-1 (A312 TP316, or certified 316 and 316L']) assert.ok(html.includes(text), text);
+  ok('D9. the bare pipe tab fills its radius, wall and Sh, and keeps the workbook\'s width apart');
 }
 console.log(`${checks} checks passed`);

@@ -1,63 +1,44 @@
 /**
  * Pipe trunnion, the sketch: the pipe seen from its side, the trunnion standing on it (with the pad, when there is
- * one), the length to the load and the three forces at the trunnion's end, each dimension labelled with the case's
- * own value. Not to scale: the shapes keep fixed proportions so the labels stay readable at any size.
+ * one), the diameters and the length to the load dimensioned, and the three forces at the trunnion's end, each with
+ * the case's own value ("?" when blank). Not to scale: the shapes keep fixed proportions so the labels stay readable.
  * Used on the tab and in the record (trunnion-record.js). Returns an SVG string. Pure: no DOM.
  */
+import { esc } from '../ui-kit/fields.js';
+import { dimension, leader, shown, sketchSvg } from '../ui-kit/sketch.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const show = (v, unit) => (v === '' || v == null || !Number.isFinite(Number(v)) ? `— ${unit}` : `${Number(v)} ${unit}`);
-
-const W = 460;
+const W = 640;
 const H = 300;
-const PIPE = Object.freeze({ x0: 30, x1: 430, top: 190, bottom: 260 });
-const TRUN = Object.freeze({ x0: 190, x1: 270, top: 70 });
+const ROLE = 'trunnion-sketch';
+const PIPE = Object.freeze({ x0: 90, x1: 550, top: 196, bottom: 266 });
+const TRUN = Object.freeze({ x0: 270, x1: 350, top: 76 });
+const PAD = Object.freeze({ beyond: 50, height: 10 });
 
-function arrow(x1, y1, x2, y2, label, role, anchor = 'start') {
-  const tx = x2 + (anchor === 'end' ? -6 : 6);
-  return `<g data-role="${role}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2" marker-end="url(#trn-arrow)"/>`
-    + `<text x="${tx}" y="${y2 - 4}" font-size="12" text-anchor="${anchor}">${esc(label)}</text></g>`;
-}
-
-function dimension(x, y1, y2, label, role) {
-  return `<g data-role="${role}"><line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="currentColor" stroke-dasharray="3 3"/>`
-    + `<text x="${x + 6}" y="${(y1 + y2) / 2}" font-size="12">${esc(label)}</text></g>`;
-}
-
-function padShape(c) {
-  if (!c.pad?.on) return '';
-  const y = PIPE.top - 10;
-  return `<g data-role="sketch-pad"><rect x="${TRUN.x0 - 50}" y="${y}" width="${TRUN.x1 - TRUN.x0 + 100}" height="10" fill="none" stroke="currentColor"/>`
-    + `<text x="${TRUN.x1 + 54}" y="${y + 9}" font-size="12">pad ${esc(show(c.pad.width, 'mm'))} wide beyond, ${esc(show(c.pad.thickness, 'mm'))} thick</text></g>`;
-}
-
-function shapes(c) {
-  const base = c.pad?.on ? PIPE.top - 10 : PIPE.top;
-  return `<g data-role="sketch-pipe"><rect x="${PIPE.x0}" y="${PIPE.top}" width="${PIPE.x1 - PIPE.x0}" height="${PIPE.bottom - PIPE.top}" fill="none" stroke="currentColor"/>`
-    + `<line x1="${PIPE.x0}" y1="${(PIPE.top + PIPE.bottom) / 2}" x2="${PIPE.x1}" y2="${(PIPE.top + PIPE.bottom) / 2}" stroke="currentColor" stroke-dasharray="8 4 2 4"/>`
-    + `<text x="${PIPE.x0 + 4}" y="${PIPE.bottom + 16}" font-size="12">pipe OD ${esc(show(c.pipe.outsideDiameter, 'mm'))}, wall ${esc(show(c.pipe.wall, 'mm'))}</text></g>`
-    + `<g data-role="sketch-trunnion"><rect x="${TRUN.x0}" y="${TRUN.top}" width="${TRUN.x1 - TRUN.x0}" height="${base - TRUN.top}" fill="none" stroke="currentColor"/>`
-    + `<text x="${TRUN.x0 - 6}" y="${TRUN.top + 30}" font-size="12" text-anchor="end">trunnion OD ${esc(show(c.trunnion.outsideDiameter, 'mm'))}</text>`
-    + `<text x="${TRUN.x0 - 6}" y="${TRUN.top + 46}" font-size="12" text-anchor="end">wall ${esc(show(c.trunnion.wall, 'mm'))}</text></g>`
-    + padShape(c);
-}
-
-function loads(c) {
-  const mid = (TRUN.x0 + TRUN.x1) / 2;
-  const y = TRUN.top;
-  return arrow(mid, y, mid, y - 45, `FA ${show(c.loads.FA, 'N')}`, 'sketch-FA')
-    + arrow(mid, y, mid + 110, y, `FL ${show(c.loads.FL, 'N')} (along the pipe)`, 'sketch-FL')
-    + `<g data-role="sketch-FC"><circle cx="${mid}" cy="${y}" r="7" fill="none" stroke="currentColor"/><circle cx="${mid}" cy="${y}" r="2" fill="currentColor"/>`
-    + `<text x="${mid - 12}" y="${y - 10}" font-size="12" text-anchor="end">FC ${esc(show(c.loads.FC, 'N'))} (around the pipe)</text></g>`;
-}
+const rect = (x, y, width, height) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+const text = (x, y, words, anchor = 'start') => `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="currentColor">${esc(words)}</text>`;
+const force = (role, x1, y1, x2, y2, label) => `<g data-role="${role}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2.2" marker-end="url(#${ROLE}-tip)"/>${label}</g>`;
 
 /** The sketch of a trunnion case (normalised, see trunnion-case.js). */
 export function trunnionSketchSvg(c) {
-  const base = c.pad?.on ? PIPE.top - 10 : PIPE.top;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sketch of the trunnion on the pipe" data-role="trunnion-sketch">`
-    + '<defs><marker id="trn-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>'
-    + shapes(c)
-    + dimension(TRUN.x1 + 20, TRUN.top, base, `length to the load ${show(c.trunnion.arm, 'mm')}`, 'sketch-arm')
-    + loads(c)
-    + `<text x="${W - 6}" y="${H - 6}" font-size="11" text-anchor="end">Not to scale</text></svg>`;
+  const pad = c.pad?.on;
+  const base = pad ? PIPE.top - PAD.height : PIPE.top;
+  const mid = (TRUN.x0 + TRUN.x1) / 2;
+  const y = TRUN.top;
+  const thin = 'stroke="currentColor" stroke-width="0.8" opacity="0.7"';
+  const armX = TRUN.x0 - 34;
+  const body = [
+    `<g data-role="sketch-pipe">${rect(PIPE.x0, PIPE.top, PIPE.x1 - PIPE.x0, PIPE.bottom - PIPE.top)}<line x1="${PIPE.x0 - 14}" y1="${(PIPE.top + PIPE.bottom) / 2}" x2="${PIPE.x1 + 14}" y2="${(PIPE.top + PIPE.bottom) / 2}" ${thin} stroke-dasharray="10 4 2 4"/></g>`,
+    dimension({ sketch: ROLE, role: 'sketch-pipe-od', x1: PIPE.x0 + 26, y1: PIPE.top, x2: PIPE.x0 + 26, y2: PIPE.bottom, label: `pipe OD ${shown(c.pipe.outsideDiameter, 'mm')}, wall ${shown(c.pipe.wall, 'mm')}`, dy: 20 }),
+    `<g data-role="sketch-trunnion">${rect(TRUN.x0, TRUN.top, TRUN.x1 - TRUN.x0, base - TRUN.top)}</g>`,
+    dimension({ sketch: ROLE, role: 'sketch-trunnion-od', x1: TRUN.x0, y1: 142, x2: TRUN.x1, y2: 142, label: `trunnion OD ${shown(c.trunnion.outsideDiameter, 'mm')}, wall ${shown(c.trunnion.wall, 'mm')}`, dx: 52 }),
+    // The length runs from the pipe's own surface, also with a pad.
+    `<line x1="${armX - 6}" y1="${y}" x2="${TRUN.x0 - 4}" y2="${y}" ${thin}/>`,
+    dimension({ sketch: ROLE, role: 'sketch-arm', x1: armX, y1: y, x2: armX, y2: PIPE.top, label: `length to the load ${shown(c.trunnion.arm, 'mm')}`, dx: -8, dy: 4, anchor: 'end' }),
+    pad ? `<g data-role="sketch-pad">${rect(TRUN.x0 - PAD.beyond, base, TRUN.x1 - TRUN.x0 + 2 * PAD.beyond, PAD.height)}</g>${leader({ role: 'sketch-pad-note', x1: TRUN.x1 + PAD.beyond - 8, y1: base + PAD.height / 2, x2: TRUN.x1 + PAD.beyond + 6, y2: 172, label: `pad ${shown(c.pad.width, 'mm')} wide beyond, ${shown(c.pad.thickness, 'mm')} thick` })}` : '',
+    force('sketch-FA', mid, y, mid, y - 48, text(mid + 8, y - 44, `FA ${shown(c.loads.FA, 'N')} (away from the pipe)`)),
+    force('sketch-FL', mid, y, mid + 96, y, text(mid + 102, y + 4, `FL ${shown(c.loads.FL, 'N')} (along the pipe)`)),
+    `<g data-role="sketch-FC"><circle cx="${mid}" cy="${y}" r="7" fill="none" stroke="currentColor"/><circle cx="${mid}" cy="${y}" r="2.2" fill="currentColor"/>${text(mid - 14, y - 12, `FC ${shown(c.loads.FC, 'N')} (around the pipe)`, 'end')}</g>`,
+    text(W - 8, H - 8, 'Not to scale', 'end').replace('<text ', '<text font-size="11" '),
+  ].join('');
+  return sketchSvg({ width: W, height: H, label: 'Sketch of the trunnion on the pipe', role: ROLE, body });
 }

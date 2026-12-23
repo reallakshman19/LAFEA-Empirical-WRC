@@ -139,7 +139,7 @@ ok(`spheres: nozzle ${N.sphere.nozzle.toFixed(2)} and head ${N.sphere.head.toFix
 });
 
 // 3c. PV Elite
-ok('PV Elite: every number from the reference check\'s own output; FE / WRC 1.17 where it was recorded', () => {
+ok('PV Elite: every number from the reference check\'s own output; FE / WRC 1.19 where it was recorded', () => {
   const out = runCheck('wrc-pvelite-wrc297-reference-check.mjs');
   const p = N.pvelite;
   assert.ok(out.includes(`${p.siPoints}/${p.siPoints} printed stress intensities reproduced`));
@@ -172,6 +172,11 @@ ok('γ sweep: linear and log γ ranges from the sweep check\'s own output; 24 ge
   assert.equal(Math.min(...log.map((d) => d.pct)), s.logMin);
   assert.equal(Math.max(...log.map((d) => d.pct)), s.logMax);
   assert.ok(read('scripts/wrc-gamma-sweep-check.mjs').includes(`TOLERANCE = ${s.criterionPct / 100}`));
+  const again = parse('v3 linear'); const againLog = parse('v3 log');
+  assert.equal(again.length, s.points); assert.equal(againLog.length, s.points);
+  assert.deepEqual([Math.min(...again.map((d) => d.pct)), Math.max(...again.map((d) => d.pct))], [s.rerun.linearMin, s.rerun.linearMax]);
+  assert.deepEqual([Math.min(...againLog.map((d) => d.pct)), Math.max(...againLog.map((d) => d.pct))], [s.rerun.logMin, s.rerun.logMax]);
+  assert.deepEqual(againLog.filter((d) => Math.abs(d.pct) > s.criterionPct).map((d) => d.key), [...s.rerun.logOver]);
   const record = json('validation/wrc-gamma-sweep/gamma-sweep-v2.json');
   const geometries = new Set(record.points.map((pt) => `${pt.gamma}/${pt.beta}`));
   assert.equal(geometries.size, s.geometries);
@@ -214,11 +219,11 @@ ok('each card\'s text shows its numbers', () => {
   has('sphere-hand', '47.75 MPa', '151.74 MPa', 'requested, not yet run', 'docs/SPHERE-BENCHMARK-REQUEST.md', '55.83 MPa', '54.35–74.12 MPa', N.sphere.matchTo);
   has('pvelite-wrc297', `${N.pvelite.siPoints} printed`, `${N.pvelite.signPoints} of ${N.pvelite.signPoints}`, f2(N.pvelite.feWrcPadEdge), 'not checked');
   has('gamma-sweep', '−15.4%', '−0.3%', '−8.1%', '+0.5%', `${N.sweep.points} interpolated`, 'γ 30 and γ 40');
-  has('lug-fe', '0.53', '1.22', '0.62–0.80', '0.45–0.62', '1.05–1.45', '0.50–0.89', '21–28%');
+  has('lug-fe', '0.57', '1.42', '0.62–0.80', '0.45–0.62', '1.05–1.45', '0.64–1.01', '23–29%');
   // FE figures no check holds are only ever under "measured once".
-  assert.ok(byId('pvelite-wrc297').measuredOnce.some((t) => t.includes('1.17')));
+  assert.ok(byId('pvelite-wrc297').measuredOnce.some((t) => t.includes('1.19')));
   assert.ok(!byId('pvelite-wrc297').result.some((t) => t.includes('1.17')));
-  assert.ok(byId('lug-fe').measuredOnce.some((t) => t.includes('0.50–0.89')));
+  assert.ok(byId('lug-fe').measuredOnce.some((t) => t.includes('0.64–1.01')));
 });
 
 console.log(`wrc benchmark page: ${passed} checks passed`);

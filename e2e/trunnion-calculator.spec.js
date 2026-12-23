@@ -39,10 +39,12 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
   await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
   const rows = tab.locator('[data-role="trunnion-fe-table"] tbody tr');
-  await expect(rows.nth(0)).toContainText('7.1'); // mesh 2's number, as before there was a third mesh
-  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
-  await expect(rows.nth(3).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
-  await expect(rows.nth(3)).toContainText('oscillating');
+  // Mesh 2's numbers; 7.1 and 6.8 before 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5).
+  await expect(rows.nth(0)).toContainText('6.56.40.97'); // Kellogg, FE, FE / Kellogg
+  await expect(rows.nth(1)).toContainText('8.0');
+  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  await expect(rows.nth(0)).toContainText('oscillating');
+  await expect(rows.nth(1).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
   await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
   await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(14);
 
@@ -68,12 +70,17 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeHidden();
   await tab.locator('[data-tk="trunnion.arm"]').fill('400');
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
+
+  // A blank dimension stops the FE by name; it is not taken as 0.
+  await tab.locator('[data-tk="pipe.corrosionAllowance"]').fill('');
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Input required: Corrosion allowance');
 });
 
 // Roadmap R5.1 (docs/TRUNNION-RECORD.md): Input required names a blank input; the sketch; the weld at the pipe
 // (TRN-001 VR-01's ring); the record to download, with its benchmark cases; the case in the project file.
-test('the pipe trunnion tab: input required, sketch, weld check and the validation record', async ({ page }) => {
-  test.setTimeout(120000);
+test('the pipe trunnion tab: input required, sketch, weld check, two weld joints and the validation record', async ({ page }) => {
+  test.setTimeout(240000);
   await page.goto('/index.html#EMPIRICAL');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'TRUNNION'); });
   await page.reload();
@@ -91,11 +98,59 @@ test('the pipe trunnion tab: input required, sketch, weld check and the validati
   for (const [k, v] of [['normal', '40'], ['shear', '30'], ['equivalent', '45']]) await tab.locator(`[data-tk="weld.${k}"]`).fill(v);
   await expect(tab.locator('table[data-role="trunnion-weld"] tbody tr')).toHaveCount(3);
 
+  // How much the weld matters (roadmap 1.3): both joints on one coarse mesh, side by side; new loads need no new solve.
+  const joint = tab.locator('[data-slot="joint"]');
+  await expect(joint.locator('[data-role="trunnion-joint-sketch"]')).toContainText('weld leg 6 mm');
+  await tab.locator('[data-tk="weld.leg"]').fill('');
+  await expect(joint.locator('[data-role="trunnion-joint-needs"]')).toContainText('Input required: Fillet weld leg');
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Input required: Fillet weld leg');
+  await tab.locator('[data-tk="weld.leg"]').fill('6');
+  await joint.getByLabel('Then two finer meshes of each joint').uncheck();
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Done in', { timeout: 100000 });
+  await expect(joint.locator('[data-joint-row]')).toHaveCount(8);
+  for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
+  const toe = joint.locator('[data-joint-row="weld-along"] td').nth(1);
+  const k = joint.locator('[data-joint-row="k-inPlane"] td').nth(1);
+  const [toeBefore, kBefore] = [await toe.innerText(), await k.innerText()];
+  await tab.locator('[data-tk="loads.FL"]').fill('16000');
+  await expect(toe).not.toHaveText(toeBefore);
+  await expect(k).toHaveText(kBefore);
+  await expect(joint.locator('[data-role="trunnion-joint-stale"]')).toBeHidden();
+  const jointPopup = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const jointRecord = await jointPopup;
+  await expect(jointRecord.locator('[data-role="record-joint"]')).toBeVisible();
+  await expect(jointRecord.locator('[data-role="trunnion-joint-table"] [data-joint-row]')).toHaveCount(8);
+  await jointRecord.close();
+  await tab.locator('[data-tk="weld.leg"]').fill('8');
+  await expect(joint.locator('[data-role="trunnion-joint-stale"]')).toBeVisible();
+
+  // The engineering database: a size and schedule fill the pipe and the trunnion, a material and temperature fill Sh.
+  const pick = (path, value) => tab.locator(`[data-tk="${path}"]`).selectOption(value);
+  await pick('pipe.nps', '10');
+  await expect(tab.locator('[data-tk="pipe.outsideDiameter"]')).toHaveValue('273');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe nominal wall');
+  await pick('pipe.schedule', 'B36.10M:15.09');
+  await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)');
+  await pick('trunnion.nps', '6');
+  await pick('trunnion.schedule', 'B36.10M:7.11');
+  await expect(tab.locator('[data-tk="trunnion.wall"]')).toHaveValue('7.11');
+  await pick('pipe.grade', 'A106 Gr.B');
+  await expect(tab.locator('[data-source="pipe.grade"]')).toHaveText('Give the design temperature to fill S.');
+  await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('INPUT_REQUIRED');
+  await tab.locator('[data-tk="design.temperature"]').fill('200');
+  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.32');
+  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+
   const download = page.waitForEvent('download');
   await tab.getByRole('button', { name: 'Download record' }).click();
   const file = await download;
   const html = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   expect(html).toContain('Pipe trunnion: validation record');
   expect(html).toContain('8 of 8 cases pass');
+  expect(html).toContain('ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)');
   expect(html).toContain('data-role="trunnion-sketch"');
 });

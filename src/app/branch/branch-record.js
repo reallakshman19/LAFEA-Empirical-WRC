@@ -8,6 +8,8 @@ import { BRANCH_FIELDS, branchScheduleOptions, normalizeBranchCase, runBranchCas
 import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
 import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { branchSketchSvg } from './branch-sketch.js';
+import { JOINT_LIMITS } from './branch-joint.js';
+import { jointRecordHtml } from './branch-joint-view.js';
 
 const EDITION = 'ASME B31.3-2008, as the CRF workbook cites it';
 export const BRANCH_SOURCES = Object.freeze({
@@ -17,6 +19,10 @@ export const BRANCH_SOURCES = Object.freeze({
   D300: 'ASME B31.3 Table D300, fabricated tee (the values before B31J)',
   EPRI: 'EPRI TR-110996 (1998), eqs. 2-7 to 2-9',
   EPRI_K: 'EPRI TR-110996 (1998), eqs. 4-11, 4-18 and 4-25',
+  LEG: `${EDITION}: 328.5.4, the least fillet weld`,
+  FE_K: 'This app\'s shell FE; k as EPRI TR-110996 (1998) defines it, eqs. 4-3 and 4-4',
+  FE_C: 'This app\'s shell FE; C as EPRI TR-110996 (1998), Table 2-8',
+  HOT: 'This app\'s shell FE; reading points of the IIW fatigue design recommendations (structural hot spot stress)',
 });
 
 function steps({ reinforcement: r, d300, epri }) {
@@ -45,6 +51,20 @@ function steps({ reinforcement: r, d300, epri }) {
   ];
 }
 
+/** The joint comparison's steps, when one was run for this case (branch-joint-panel.js). */
+function jointSteps(joint) {
+  if (!joint) return [];
+  const S = BRANCH_SOURCES;
+  const three = (v) => (v.inPlane === null ? 'not read (narrow pad)' : `in-plane ${fixed(v.inPlane)}, out-of-plane ${fixed(v.outOfPlane)}, torsion ${fixed(v.torsion)}`);
+  const both = (id) => `joined at the weld line: ${three(joint.line[id])}; rigid over the weld leg: ${three(joint.rigid[id])}`;
+  return [
+    { what: 'Fillet weld leg in the shell FE', equation: 'leg = tc·√2, tc = min(0.7·T̄b, 6 mm)', numbers: `${fixed(joint.leg)} mm`, source: S.LEG },
+    { what: 'Flexibility k, both joints', equation: 'k = (φ_FE − φ_beam)·E·Ib / (M·do)', numbers: both('k'), source: S.FE_K },
+    { what: 'Stress index C just outside the weld toes, both joints', equation: 'C = largest stress intensity / (M/Z)', numbers: both('C'), source: S.FE_C },
+    { what: 'Hot spot on the run, both joints', equation: '(σ(0.4t) + (σ(0.4t) − σ(1.0t))·0.4/0.6) / (M/Z)', numbers: both('hot'), source: S.HOT },
+  ];
+}
+
 function verdict({ reinforcement: r }) {
   if (!r.ok) return { pass: false, text: r.reasons.join(' ') };
   const outside = r.inRange ? '' : ` Outside B31.3 304.3.1: ${r.applicability.join(' ')}`;
@@ -53,8 +73,8 @@ function verdict({ reinforcement: r }) {
 
 const TITLES = Object.freeze({ design: 'Design', run: 'Run pipe (header)', branch: 'Branch pipe', pad: 'Reinforcing pad' });
 
-/** The record for a case. generatedAt is a Date; fixed, it gives the same page each time. */
-export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersion = '' } = {}) {
+/** The record for a case. generatedAt is a Date; fixed, it gives the same page each time. joint: the finished comparison, if any. */
+export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersion = '', joint = null } = {}) {
   const c = normalizeBranchCase(raw);
   const run = runBranchCase(c);
   const r = run.reinforcement;
@@ -64,9 +84,10 @@ export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersio
   return buildRecordHtml({
     title: 'Branch connection: calculation record', caseTitle: c.title, values: c, states: run.states,
     groups: Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields: fields.map(withOptions) })),
-    sketch: branchSketchSvg(c), steps: steps(run), refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
+    sketch: branchSketchSvg(c), steps: r.ok ? [...steps(run), ...jointSteps(joint)] : [], refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
     bars: r.ok ? [{ label: 'Reinforcement area', value: r.required, allowable: r.available, unit: 'mm²', basis: `area available, A2 + A3 + A4 (${BRANCH_SOURCES.AREAS})` }] : [],
-    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, 'The shell FE cross-check is not in this record.'],
+    extra: r.ok && joint ? jointRecordHtml(joint) : '',
+    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, ...(joint ? JOINT_LIMITS : []), joint ? 'The shell FE cross-check itself is not in this record, only the comparison of the two joints.' : 'The shell FE cross-check is not in this record.'],
     generatedAt, appVersion,
   });
 }
