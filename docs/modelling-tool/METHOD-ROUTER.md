@@ -9,7 +9,7 @@ the same method, label and reason in both places.
 | What the vessel tab's method says | Sent to |
 |---|---|
 | WRC 537 round or rectangular | WRC 537, already calculated in the card |
-| FE only (a lug refused only for limits its FE does not have) | the shell FE in the WRC 537 tab, through "Export WRC case" |
+| FE only (a lug refused only for limits its FE does not have) | the WRC 537 tab's shell FE: there, through "Export WRC case", or here (`OPEN-IN-MODELLER-LUG.md`) |
 | Not calculated, a round trunnion on a straight pipe | Kellogg and the Pipe trunnion tab's shell FE (`OPEN-IN-MODELLER-TRUNNION.md`) |
 | Not calculated, any other attachment | the modeller's own shell FE |
 | Not calculated because of an input | nowhere: the input is named |

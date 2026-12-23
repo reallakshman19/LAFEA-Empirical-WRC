@@ -1,6 +1,7 @@
 import {physicalShellPlans} from './physical-shell-source.js';
 export {physicalShellPlans} from './physical-shell-source.js';
-import {preparePhysicalShell} from './physical-shell.js';
+import {physicalShellFields,preparePhysicalShell} from './physical-shell.js';
+import {localShellStudy} from './physical-shell-study.js';
 import {createPhysicalShellRunner} from './physical-shell-run.js';
 const runner=createPhysicalShellRunner();
 export const cancelPhysicalShell=()=>runner.cancel();
@@ -16,10 +17,12 @@ export function renderPhysicalShells(summary,model,values){
   for(const plan of physicalShellPlans(model,values)){
     const row=document.createElement('div'),status=document.createElement('p'),button=document.createElement('button');
     row.dataset.physicalShell=plan.id;row.dataset.state='not-built';
-    status.textContent=plan.id+': Prepare native midsurfaces, separate offset interface pairs and conservative free-end forces. Not a solved or coupled FE model. '+plan.engineering.warnings.join(' · ');
+    status.textContent=plan.id+': local shell FE of the host and the attachment on their mid-walls, joined by rigid offsets, with the load at the attachment\'s free end. The download is the mesh alone, not a result. '+plan.engineering.warnings.join(' · ');
     button.type='button';button.textContent='Prepare and download shell mesh: '+plan.id;
     row.append(status,button);summary.append(row);
-    runner.attach(row,()=>buildPhysicalShell(plan));
+    const {settings,load}=plan;
+    runner.attach(row,()=>localShellStudy(plan,s=>buildPhysicalShell({...plan,settings:s})),{id:plan.id,revision:plan.sourceRevision,notes:plan.engineering.warnings.join('. '),
+      inputs:[...physicalShellFields.map(([k,label])=>[label,settings[k]]),['Patch edge',settings.boundary],['Attachment',plan.intent],['Host section (outer and inner radius, mm)',plan.host?.section],['Host path',plan.host?.path],['Attachment section (outer and inner radius, mm)',plan.tube?.section],['Attachment path',plan.tube?.path],['Placement',plan.placement],['Loads at the junction, model axes (N, N·mm)',load?.global]]});
     button.onclick=()=>{
       try{
         const mesh=buildPhysicalShell(plan),url=URL.createObjectURL(new Blob([JSON.stringify(mesh,null,2)],{type:'application/json'}));

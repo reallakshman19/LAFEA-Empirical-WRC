@@ -1,5 +1,6 @@
 import {solidOperationNames} from './solid-operations.js';
 import {feNumericFields} from './legacy-fe.js';
+import {feLimitFields} from './fe-limits.js';
 import {physicalShellFields} from './physical-shell.js';
 import {FORCE_UNITS,MOMENT_UNITS} from '../wrc/wrc-units.js';
 export const fields=Object.freeze({
@@ -31,7 +32,7 @@ export const fields=Object.freeze({
   rotate:[['ax','Axis X'],['ay','Axis Y'],['az','Axis Z'],['px','Pivot X (mm)'],['py','Pivot Y (mm)'],['pz','Pivot Z (mm)'],['angle','Angle (degrees)']],
   'place-on-surface':[['station','Host station (0–1)'],['azimuth','Azimuth (degrees)'],['offset','Normal offset (mm)'],['inclination','Inclination (degrees)'],['roll','Roll (degrees)']],
   'physical-shell':[...physicalShellFields,['boundary','Local cut boundary intent',['fixed','free']],['thrustBasis','Pressure thrust basis',['included','excluded','not-applicable']]],
-  'legacy-fe':[...feNumericFields,['preconditioner','Preconditioner',['IC0','JACOBI']]],
+  'legacy-fe':[...feNumericFields,['preconditioner','Preconditioner',['IC0','JACOBI']],...feLimitFields],
   'wrc-screen':[['designPressure','Design pressure (MPa)'],['corrosionAllowance','Shell corrosion allowance (mm)'],['pressureStressMethod','Pressure stress method',['THIN','LAME']],['coordinate','Gamma interpolation',['LINEAR_GAMMA','LOG_GAMMA']],['thrustBasis','Entered nozzle pressure thrust',['included','excluded','not-applicable']],['Kn','Membrane SCF Kn'],['Kb','Bending SCF Kb']],
   'local-load':[['frame','Load coordinate frame',['attachment','global']],['forceUnit','Force unit',Object.keys(FORCE_UNITS)],['momentUnit','Moment unit',Object.keys(MOMENT_UNITS)],...['Fx','Fy','Fz','Mx','My','Mz'].map(k=>[k,k]),['rx','Application offset local X (mm)'],['ry','Application offset local Y (mm)'],['rz','Application offset local Z (mm)']],
   'weld-interface':[['intent','Attachment intent',['external','penetrating']],['weldType','Weld type',['fillet','groove']],['size','Weld size (mm)'],['tolerance','Geometry tolerance (mm)']],
