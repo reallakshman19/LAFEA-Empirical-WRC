@@ -11,16 +11,22 @@
  * A check that exits with code 78 (SKIP_EXIT_CODE, from scripts/lib/private-benchmarks.mjs) is reported as SKIPPED
  * with the last line it printed as the reason: its private benchmarks are not on this machine (decision 25).
  *
- * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known]
+ * Several checks run at once, each in its own process: three on a machine with four cores or more (--jobs=1 for one at
+ * a time). So the lines come in the order the checks finish; the summary keeps the order of their names. A check that
+ * measures its own speed runs alone, after the others (scripts/lib/check-pool.mjs).
+ *
+ * Usage: node scripts/run-all-checks.mjs [filter-substring] [--jobs=n] [--timeout=ms] [--include-known]
  * Writes reports/checks-summary.json. Exit code 1 if any non-known check fails.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ALONE, defaultJobs, runNode, runPool } from './lib/check-pool.mjs';
 
 const args = process.argv.slice(2);
 const filter = args.find((a) => !a.startsWith('--')) ?? '';
-const timeout = Number(args.find((a) => a.startsWith('--timeout='))?.split('=')[1] ?? 180000);
+const timeout = Number(args.find((a) => a.startsWith('--timeout='))?.split('=')[1] ?? 300000); // a check shares the machine with others
+const jobs = Number(args.find((a) => a.startsWith('--jobs='))?.split('=')[1] ?? defaultJobs());
 const includeKnown = args.includes('--include-known');
 const PATTERN = /(?:-check|-self-test|-source-guard|-falsifiers|-handcalc|-refreeze)\.mjs$/u;
 const knownFile = JSON.parse(fs.readFileSync('scripts/known-upstream-failures.json', 'utf8'));
@@ -95,42 +101,37 @@ const scripts = fs.readdirSync('scripts')
   .filter((name) => (ALSO_RUN.has(name) || (PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name))) && name.includes(filter))
   .sort();
 
-const results = [];
-for (const name of scripts) {
-  if (known.has(name) && !includeKnown) {
-    results.push({ name, status: 'KNOWN', kind: known.get(name).kind });
-    continue;
-  }
+const began = Date.now();
+async function runCheck(name) {
+  if (known.has(name) && !includeKnown) return { name, status: 'KNOWN', kind: known.get(name).kind };
   if (REQUIRES[name] && !hasTool(REQUIRES[name])) {
-    results.push({ name, status: 'SKIPPED', reason: `needs ${REQUIRES[name]} on PATH` });
     process.stdout.write(`SKIPPED ${name} (needs ${REQUIRES[name]})\n`);
-    continue;
+    return { name, status: 'SKIPPED', reason: `needs ${REQUIRES[name]} on PATH` };
   }
   const started = Date.now();
-  const run = spawnSync(process.execPath, [path.join('scripts', name), ...(SCRIPT_ARGS[name] ?? [])], {
-    encoding: 'utf8', timeout: Math.max(timeout, SCRIPT_TIMEOUT[name] ?? 0), maxBuffer: 1 << 26,
-  });
+  const run = await runNode([path.join('scripts', name), ...(SCRIPT_ARGS[name] ?? [])], { timeout: Math.max(timeout, SCRIPT_TIMEOUT[name] ?? 0) });
   if (run.status === 78 && !run.error) {
-    const reason = String(run.stdout ?? '').trim().split('\n').at(-1) || 'private benchmarks not here';
-    results.push({ name, status: 'SKIPPED', reason });
+    const reason = run.stdout.trim().split('\n').at(-1) || 'private benchmarks not here';
     process.stdout.write(`SKIPPED ${name} (${reason})\n`);
-    continue;
+    return { name, status: 'SKIPPED', reason };
   }
   const status = run.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : run.status === 0 ? 'PASS' : 'FAIL';
-  const errorLines = `${run.stderr ?? ''}\n${run.stdout ?? ''}`.split('\n')
+  const errorLines = `${run.stderr}\n${run.stdout}`.split('\n')
     .filter((line) => /Error|ENOENT|assert|expected|missing|FAIL/iu.test(line)).slice(0, 3).join(' | ');
-  results.push({
+  process.stdout.write(`${status.padEnd(7)} ${name}\n`);
+  // Retain the new actual coupled-solve numbers in existing CI logs, not only a green status.
+  if (name === 'lafea-physical-shell-mechanics-check.mjs' && status === 'PASS') process.stdout.write(run.stdout);
+  return {
     name, status, ms: Date.now() - started,
     ...(known.has(name) ? { knownKind: known.get(name).kind } : {}),
     ...(status === 'PASS' ? {} : { error: errorLines.slice(0, 500) }),
-  });
-  process.stdout.write(`${status.padEnd(7)} ${name}\n`);
-  // Retain the new actual coupled-solve numbers in existing CI logs, not only a green status.
-  if(name==='lafea-physical-shell-mechanics-check.mjs'&&status==='PASS')process.stdout.write(run.stdout);
+  };
 }
+// The long ones first, so none is left to run on its own at the end.
+const results = await runPool(scripts, runCheck, { jobs, first: new Set(Object.keys(SCRIPT_TIMEOUT)), alone: ALONE });
 
 const counts = results.reduce((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {});
 fs.mkdirSync('reports', { recursive: true });
 fs.writeFileSync('reports/checks-summary.json', `${JSON.stringify({ counts, results }, null, 2)}\n`);
-console.log(`\n${JSON.stringify(counts)}  (details: reports/checks-summary.json)`);
+console.log(`\n${JSON.stringify(counts)}  (details: reports/checks-summary.json)\n${results.length} checks, ${jobs} at a time, in ${((Date.now() - began) / 60000).toFixed(1)} minutes`);
 process.exit(results.some((r) => (r.status === 'FAIL' || r.status === 'TIMEOUT') && !r.knownKind) ? 1 : 0);
