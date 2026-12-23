@@ -102,10 +102,11 @@ The workbook's example at 90 degrees, leg 3.02 mm, mesh 2, joined at the line �
 
 | | k | C outside the toes | Hot spot |
 |---|---|---|---|
-| With its pad | 2.77→2.11 / 9.20→7.31 / 0.85→0.76 | 2.64→4.15 / 5.15→9.45 / 1.36→1.46 | 2.45→1.70 / 3.54→5.04 / 0.92→0.81 |
-| Without | 4.95→3.83 / 20.07→15.99 / 1.32→1.25 | 4.92→5.30 / 13.31→18.53 / 1.72→1.66 | 4.84→3.21 / 13.50→18.68 / 1.68→1.63 |
+| With its pad | 3.05→2.35 / 11.09→8.29 / 0.97→0.88 | 2.96→4.63 / 7.64→12.39 / 1.37→1.46 | 2.94→2.23 / 3.60→4.78 / 1.04→0.96 |
+| Without | 5.29→4.13 / 21.75→17.14 / 1.37→1.30 | 5.52→5.58 / 12.65→16.85 / 1.88→1.83 | 5.47→4.04 / 12.49→17.04 / 1.84→1.79 |
 
-Most of these are marked "Not converged" on the page: with the pad, k still moves 3 to 5 % on the third mesh. Screens:
+These are with the repaired rotation rule, the default since 2026-12-23. 13 of the 36 pass the page's convergence check;
+the others are marked "Not converged" or, at the rigid weld's sharp corner, "Singular". Screens:
 [before](branch-joint/before.png), [with the pad](branch-joint/after-pad.png), [without](branch-joint/after-nopad.png),
 [the record](branch-joint/record.png). Check: `scripts/wrc-branch-joint-check.mjs` and its falsifiers.
 
