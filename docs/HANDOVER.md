@@ -1752,6 +1752,18 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz22 Stress categories at the junction (roadmap 1.2, 2026-12-22)
+
+- `src/core/stress-categories/`: `section.js` (N and M on a section to membrane and bending, or a solid wall
+  linearised), `table-5-6.js` (the ASME VIII-2 Table 5.6 rows the owner confirmed, by junction), `categories.js` (Pm, PL,
+  PL + Pb, PL + Pb + Q or Q against S, 1.5·S and S_PS by load type; the same rules as the WRC 537 tab's code check).
+- `src/app/stress-categories/`: the adapters for the nozzle, trunnion and lug shell FE and for the skirt, and the view.
+  `nozzle-view.js` is loaded when an FE run starts, not with the page (the first load is near its 500 kB limit); the
+  reports are handed its renderer. The convergence series has four more numbers, the membrane at A, B, C and D.
+- No solver, frozen value or WRC 537 number changed. The Trunnion, Shoe, Branch and Bare pipe tabs are not covered.
+- Checks: `lafea-stress-categories-check` and its falsifiers, `wrc-nozzle-categories-check` (the γ = 5 nozzle, about
+  10 s). Browser: in `wrc-calculator`, `wrc-vessel-fe-report` and `skirt-calculator`. Record: docs/STRESS-CATEGORIES.md.
+
 ### 3.3zz21 One convergence verdict for every FE number (roadmap 1.1, 2026-12-22)
 
 - `src/core/mesh-convergence/`: `sequence.js` (the core's own classifier, moved out of
@@ -1771,10 +1783,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   through the wall) and the external pressure lobe (73 lines); the other tabs already had three.
 - The buckling pressure is compared at the lobes of the number shown: the example's first mesh finds 3 lobes, the
   others 2, and a trend through two different modes means nothing.
-- Found, not changed (solver file, for the owner): in `extpressure-fe.js` the mode shape is read in the order the mesh
-  was built, but the model sorts its nodes by name, so the drawn buckled shape is jagged and the lobes and half-waves
-  read from it are of a scrambled shape (the pressure is not affected); and `n.edge` is never set, so the end thrust is
-  doubled on the lobe's seam line (0.04 % on the example's pressure).
+- Two faults found in `extpressure-fe.js` on the way (the drawn buckled shape, the end thrust on the seam line) are
+  corrected: see 3.3zz18.
 - What it found on the tabs' own examples: the shoe's corner stress and the skirt's peaks are singular; the bare pipe's
   peak, trunnion point Au and the shoe's SC still move by growing steps on the finest mesh, all within 8 %; the
   external pressure is about 4 % above its extrapolated value, the unsafe side.
@@ -1847,8 +1857,13 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   high, B6); ends held round and free to turn (simply supported); no code check (UG-28 needs the ASME II-D charts).
 - Proof: `scripts/wrc-ext-pressure-fe-check.mjs` (B1 to B6 set before the first run and all passed; the theory
   against Donnell written in wavenumbers; the static hoop stress, energy and Rayleigh quotient; one lobe against the
-  whole ring; the search from a poor start), 14 falsifiers in its quick part; `e2e/ext-pressure.spec.js`.
+  whole ring; the search from a poor start), 16 falsifiers in its quick part; `e2e/ext-pressure.spec.js`.
   Record: docs/EXTERNAL-PRESSURE.md.
+- Corrected 2026-12-22, on the owner's word: the mode shape was read in the order the mesh was built, though the model
+  sorts its nodes by name, so the drawn shape was jagged (the pressure was right, and the lobes and half-waves read from
+  it were too on every benchmark); and the closed ends' thrust was doubled on the lobe's seam line (B4 2.022 to
+  2.024 MPa; the tab's example under 0.1 %). The check now holds the shape to one smooth wave and the thrust to
+  p·π·Rm².
 - Not done: UG-28 (needs the charts), stiffener rings of finite stiffness, out-of-roundness or collapse (nonlinear),
   a report and the project file.
 

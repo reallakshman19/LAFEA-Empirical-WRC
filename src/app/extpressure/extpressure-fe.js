@@ -110,7 +110,7 @@ export function buildExtPressureMesh(spec, options = {}) {
     const th = thetas[i];
     const director = [0, Math.sin(th), Math.cos(th)];
     for (let j = 0; j < nx; j += 1) {
-      nodes.push({ nodeId: id(i, j), position: [xLines[j], Rm * Math.sin(th), Rm * Math.cos(th)], director, rotationBasis1: [1, 0, 0], rotationBasis2: cross(director, [1, 0, 0]), sourceReference: 'pipe', i, j, theta: th, image: !ring && i === ns - 1 });
+      nodes.push({ nodeId: id(i, j), position: [xLines[j], Rm * Math.sin(th), Rm * Math.cos(th)], director, rotationBasis1: [1, 0, 0], rotationBasis2: cross(director, [1, 0, 0]), sourceReference: 'pipe', i, j, theta: th, image: !ring && i === ns - 1, edge: !ring && (i === 0 || i === ns - 1) });
     }
   }
   const index = new Map(nodes.map((n, k) => [n.nodeId, k]));
@@ -365,6 +365,8 @@ export function solveExtPressureFe(spec, options = {}) {
       if (n.j === nx - 1) fullLoad[5 * nodeAt.get(n.nodeId)] -= share;
     }
   }
+  // What one end carries, for the check: p·π·Rm² over the lobes (1 MPa here).
+  const endThrust = spec.endLoad ? nodes.reduce((s, n) => s + (n.j === 0 ? fullLoad[5 * nodeAt.get(n.nodeId)] : 0), 0) * (fe.ring ? 1 : fe.lobes) : 0;
   const f = new Float64Array(size);
   fullLoad.forEach((v, g) => { for (const [r, c] of rows[g]) f[r] += c * v; });
   const q = solve(f);
@@ -415,7 +417,8 @@ export function solveExtPressureFe(spec, options = {}) {
   const phi = eig.vector;
   const rayleigh = vdot(phi, symMul(K, phi)) / vdot(phi, symMul(G, phi));
   const modeFull = expandOffset(transform, Array.from(phi));
-  const radial = new Map(nodes.map((n, k) => [n.nodeId, dot([modeFull[5 * k], modeFull[5 * k + 1], modeFull[5 * k + 2]], n.director)]));
+  // By the model's own node order: it sorts the nodes by name, so it is not the order the mesh was built in.
+  const radial = new Map(mNodes.map((node, k) => [node.nodeId, dot([modeFull[5 * k], modeFull[5 * k + 1], modeFull[5 * k + 2]], meta.get(node.nodeId).director)]));
   // Lobes round the pipe: the strongest harmonic of the radial movement on the ring of largest movement.
   let jPeak = 0;
   let peak = -1;
@@ -455,6 +458,7 @@ export function solveExtPressureFe(spec, options = {}) {
     checks: {
       hoopStressMid: hoopMid / Math.max(hoopCount, 1), hoopStressTheory: -Rm / t,
       energy, work, energyError: Math.abs(energy - work) / Math.max(Math.abs(work), 1e-300),
+      endThrust, endThrustTheory: spec.endLoad ? Math.PI * Rm * Rm : 0,
       rayleigh, rayleighError: Math.abs(rayleigh - eig.lambda) / eig.lambda,
       iterations: eig.iterations, convergence: eig.change,
     },

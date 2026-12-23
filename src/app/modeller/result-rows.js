@@ -18,6 +18,17 @@ function button(label,title,run,message){
   b.addEventListener('click',()=>Promise.resolve().then(run).then(()=>{message.textContent='';},error=>{message.textContent=label+' did not work: '+error.message;}));
   return b;
 }
+/** "Print record" and "Download record" for a result; build() gives the record's page. */
+export function recordButtons(name,what,build,message){
+  return [
+    button('Print record',what,async()=>{
+      const win=window.open('','_blank'),html=await Promise.resolve().then(build).catch(error=>{win?.close();throw error;});
+      if(!win){saveFile(name,html,'text/html');return;}
+      win.document.open();win.document.write(html);win.document.close();win.focus();setTimeout(()=>win.print(),250);
+    },message),
+    button('Download record','The same record as a file',async()=>saveFile(name,await build(),'text/html'),message)
+  ];
+}
 export function renderWrcResult(row,{plan,result,revision,tierText}){
   row.replaceChildren();
   const head=el('p','','result-row__head');head.append(el('span',plan.id,'result-row__name'));
@@ -31,12 +42,7 @@ export function renderWrcResult(row,{plan,result,revision,tierText}){
   row.append(notes);
   const message=el('p','','result-row__note'),actions=el('div','','result-row__actions');message.setAttribute('role','status');
   actions.append(
-    button('Print record','The WRC 537 calculation of '+plan.id+' with each step, equation and source',async()=>{
-      const win=window.open('','_blank'),html=await wrcRecord({plan,revision}).catch(error=>{win?.close();throw error;});
-      if(!win){saveFile(plan.id+'-wrc537-record.html',html,'text/html');return;}
-      win.document.open();win.document.write(html);win.document.close();win.focus();setTimeout(()=>win.print(),250);
-    },message),
-    button('Download record','The same record as a file',async()=>saveFile(plan.id+'-wrc537-record.html',await wrcRecord({plan,revision}),'text/html'),message),
+    ...recordButtons(plan.id+'-wrc537-record.html','The WRC 537 calculation of '+plan.id+' with each step, equation and source',()=>wrcRecord({plan,revision}),message),
     button('Export WRC case: '+plan.id,'A case file the WRC calculator opens',async()=>{
       const {CASE_SCHEMA}=await import('../wrc/vessel-model.js');
       saveFile(plan.id+'-wrc-case.json',JSON.stringify(modellerWrcCase({...plan,sourceRevision:revision},CASE_SCHEMA)),'application/json');
