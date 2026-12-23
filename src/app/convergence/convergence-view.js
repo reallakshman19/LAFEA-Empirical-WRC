@@ -80,6 +80,12 @@ export function summaryWords(items) {
   return [`${s.PASS} of ${s.total} pass`, ...count(s.NOT_CONVERGED, 'not converged'), ...count(s.SINGULAR, 'singular'), ...count(s.NOT_JUDGED, 'not judged')].join(', ');
 }
 
+/** The heading's count: the numbers in the tab's own tables, and beside them those behind its stress categories (item.category). */
+function summaryHtml(items) {
+  const categories = items.filter((item) => item.category);
+  return `<span data-role="convergence-summary">${summaryWords(items.filter((item) => !item.category))}</span>${categories.length ? `; behind the stress categories: <span data-role="convergence-categories">${summaryWords(categories)}</span>` : ''}`;
+}
+
 export const CONVERGENCE_RULES = 'A pass needs a converging trend, and both the change on the finest mesh and the estimated error left (GCI, factor 1.25) within the core\'s limit for that quantity: 5 % for structural stress, 3 % for a section stress, 2 % for an energy ratio, 1 % for a displacement or temperature. A number that goes up and down never passes. Singular: a stress at a sharp corner that keeps growing, so it has no finite value.';
 
 /** The whole section, or a plain sentence while there are fewer than three meshes. */
@@ -88,7 +94,7 @@ export function convergenceHtml(study, { shown = SHOWN_MESHES - 1, judging = fal
     return `<p class="wrc__help" data-role="convergence-waiting">${judging ? 'Convergence: judged when all three meshes are solved.' : 'Convergence is not judged: it needs three meshes. Tick "Then two finer meshes" and run again.'}</p>`;
   }
   const key = (mark) => `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">${mark}</svg>`;
-  return `<details class="wrc__limits cv" data-role="convergence"${open ? ' open' : ''}><summary>Convergence on three meshes: <span data-role="convergence-summary">${summaryWords(study.items)}</span></summary>
+  return `<details class="wrc__limits cv" data-role="convergence"${open ? ' open' : ''}><summary>Convergence on three meshes: ${summaryHtml(study.items)}</summary>
     <ul class="cv__key">
       <li>${key('<circle class="cv__dot--shown" cx="11" cy="6" r="4"/>')}mesh ${shown + 1}, the number shown above</li>
       <li>${key('<circle class="cv__dot" cx="11" cy="6" r="5"/>')}the other meshes, finer to the right (${esc(study.countWords ?? 'unknowns')})</li>

@@ -6,9 +6,13 @@
  * A cross-check only: the verdict is the tab's, and no number on it changes.
  */
 import '../convergence/convergence.css';
+import '../stress-categories/stress-categories.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell, verdictChip } from '../convergence/verdict-chip.js';
 import { shoeConvergence } from '../convergence/shoe-series.js';
+import { toeVerdictId } from '../convergence/series.js';
+import { categoriesHtml } from '../stress-categories/category-view.js';
+import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
 
@@ -16,8 +20,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;',
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const KIND_WORDS = Object.freeze({ web: 'web', gusset: 'gusset' });
 
-/** What a run depends on: the FE's shoe and the load cases. */
-const runKey = (c) => JSON.stringify({ shoe: feShoeFromCase(c), cases: c.cases.map(({ name, kind, W, WL, WC }) => ({ name, kind, W, WL, WC })) });
+/** What the numbers shown depend on: the FE's shoe and the load cases; for the stress categories also the pressures and allowables. */
+const runKey = (c) => JSON.stringify({ shoe: feShoeFromCase(c), cases: c.cases.map(({ name, kind, W, WL, WC, pressure }) => ({ name, kind, W, WL, WC, pressure })), pressure: c.pressure, Sc: c.materials?.Sc, Sh: c.materials?.Sh, rules: c.criteria?.rules, cap: c.criteria?.cap });
 
 /** Where a hot spot was read, in words: the plate (or the pad), the side or end, the surface, and the toe position. */
 export function whereWords(row, shoe, L) {
@@ -42,7 +46,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
       <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged (about seven times as long)</label>
     </div>
     <div data-role="shoe-fe-status" aria-live="polite"></div>
-    <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe or its loads have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
+    <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe, its loads, pressure or allowables have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
     <div data-slot="fe-results"></div>
     <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>`;
   const $ = (sel) => slot.querySelector(sel);
@@ -71,6 +75,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     const shown = shownResults(run.results);
     const last = shown.at(-1);
     const cmp = shoeFeComparison(run.state, shown);
+    const categories = shoeCategories(run.state, last);
     const judging = run.status === 'running' && run.levels.length > 2;
     const study = shoeConvergence(run.state, run.results);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
@@ -82,7 +87,8 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
       <table class="wrc__table" data-role="shoe-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
       ${lc.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'}</td><td>${f1(r.beam)}</td>${verdict(`${k}-${i}`)}<td>${esc(whereWords(r, run.shoe, last.geometry.L))}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">Corner peak (not used): ${f1(lc.cornerPeak)} MPa. ${verdictChip(judgedOf(study, `${k}-corner`))}</p>`}`).join('')}
+      <p class="wrc__help">Corner peak (not used): ${f1(lc.cornerPeak)} MPa. ${verdictChip(judgedOf(study, `${k}-corner`))}</p>
+      ${categoriesHtml(categories[k], { verdictOf: (item) => judgedOf(study, toeVerdictId(item, `${k}-`)), judging })}`}`).join('')}
       ${convergenceHtml(study, { judging })}`;
   }
 

@@ -17,6 +17,7 @@
  */
 import '../shoe/shoe.css';
 import '../convergence/convergence.css';
+import '../stress-categories/stress-categories.css';
 import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
 import { DEFAULT_TRUNNION_CASE, SOURCE_WORDS, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase } from './trunnion-case.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
@@ -27,6 +28,9 @@ import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { trunnionConvergence } from '../convergence/trunnion-series.js';
+import { toeVerdictId } from '../convergence/series.js';
+import { categoriesHtml } from '../stress-categories/category-view.js';
+import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -178,7 +182,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     const shown = shownResults(run.results);
     const cmp = trunnionFeComparison(now, kellogg, shown);
     const last = shown.at(-1);
-    const study = trunnionConvergence(now, kellogg, run.results);
+    const study = trunnionConvergence(now, kellogg, run.results, { toes: true });
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging: running && run.levels.length > 2 });
     out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
       <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
@@ -188,6 +192,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th><th>Convergence</th></tr></thead><tbody>
       ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td>${verdict(`point-${p.location}`)}</tr>`).join('')}
       </tbody></table>
+      ${categoriesHtml(trunnionCategories(now, last), { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
       ${convergenceHtml(study, { judging: running && run.levels.length > 2 })}`;
   }
 
