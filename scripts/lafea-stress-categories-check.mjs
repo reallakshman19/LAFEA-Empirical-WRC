@@ -182,7 +182,7 @@ for (const name of ['GAMMA5_ORACLE', 'CAESAR_GAMMA48', 'TRUNNION_10IN', 'LUG_200
   assert.match(welded, /aria-label="67 % of the limit"><i data-pass="true" style="width:66\.7%"/u);
   assert.match(welded, /aria-label="147 % of the limit"><i data-pass="false" style="width:100\.0%"/u);
   assert.match(welded, /not IIW hot-spot stresses/u);
-  assert.match(welded, /edition not recorded/u);
+  assert.match(welded, /Division 2, 2025 edition, Part 5, Table 5\.6; [^<]*not yet checked against the printed table/u);
   // A number that has not converged is said to be no basis for a pass; one that has is not.
   const c = { ...stressCategories({ junction: 'NOZZLE_SHELL', sections, S: 100, loadType: 'SUSTAINED' }), axes: ['around', 'along'], notes: [] };
   const verdictOf = (item) => ({ verdict: item.id === 'PL' ? 'PASS' : 'NOT_CONVERGED', word: '', reason: '', values: [], change: null });
