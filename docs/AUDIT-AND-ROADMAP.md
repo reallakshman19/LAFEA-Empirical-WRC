@@ -80,6 +80,30 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
+could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
+coarse study mesh (12 / 8), P = 10 kN, IC(0) ran its 50,000 iterations (3 to 5 minutes) and stopped at 0.0061 N against
+its internal target of 0.0051 N (tolerance 0.51 N / 100). The 20-wall plug is about 8,000 times stiffer in bending than
+the wall, which lifts the rounding floor of the residual above the target; more iterations cannot help. The WRC tab,
+the modeller's defaults and the frozen nozzle checks pass a 4-wall plug and solve every thin-pipe case tried
+(γ 50 to 300, P alone, three meshes) with IC(0) alone.
+- `src/core/local-shell/solver.js`: the IC(0) route gives up after 2,000 iterations without a better true residual
+  (`stagnationLimit`, as the continuum solver) and solves directly: RCM envelope Cholesky, then up to 3 steps of
+  iterative refinement with compensated residuals. The direct solution must meet the same internal target, or the PCG
+  failure stands; an envelope over the memory bound also leaves the PCG failure. Systems IC(0) solves keep exactly
+  their result and evidence. The Jacobi route (the other shell tabs) is unchanged.
+- The case above: IC(0) stops at 2,700 iterations, the direct solve reaches 0.0011 N, about 8 s for the solve. Ten
+  times the 1 kN solution (IC(0) alone) equals the 10 kN direct solution to 5e-8 of the largest movement.
+- Still failing, now within seconds and with the reason: with the 20-wall plug and a mostly radial load, some meshes
+  miss the energy check (element energies against u·K·u, 1e-6 relative; rounding in those sums is about 1.4e-6 with
+  either solver, also on main) or the direct solve's own floor is above the internal target. Neither happens with the
+  4-wall plug.
+
+Checks:
+- new `scripts/lafea-pl08-shell-direct-fallback-check.mjs` (4 checks): the case above solves by the fallback and
+  passes every qualification; the 1 kN case solves by IC(0) alone and agrees; the tab's 4-wall plug needs no fallback;
+- `scripts/wrc-app-status-content-check.mjs`: KI-13 text extended.
+
 **2026-12-20: vessel skirt.** A Vessel skirt sub-tab: the CRF workbook's skirt temperature and growth (exact), fin
 theory (what its chart is, c = 0.444), shell theory at the skirt's top, and an axisymmetric FE with heat conduction (new
 Q8 heat and thermoelastic code). Checks: `wrc-skirt-hand-check` 7/7, `wrc-skirt-fe-check` 7/7 (conduction, fin, thin-shell

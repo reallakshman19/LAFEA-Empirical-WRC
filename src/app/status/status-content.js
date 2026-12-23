@@ -159,7 +159,11 @@ export const KNOWN_ISSUES = Object.freeze([
     + 'separate finding: on the strongly distorted Q8 mesh one probe converges in an oscillating way. '
     + 'Step 8.2 (2026-12-05) diagnosed that finding: on the four meshes the check uses, the probe is still settling '
     + '(its error is already below 0.01% of the hoop stress, and with a fifth, finer mesh it converges steadily), so '
-    + 'it is not a solver or element fault. The check stays skipped, with that evidence as its reason.'),
+    + 'it is not a solver or element fault. The check stays skipped, with that evidence as its reason. '
+    + '2026-12-23 (ADV/FEA-42): the shell core now does the same. Where its incomplete-Cholesky solve stalls (a small '
+    + 'nozzle on a long thin pipe with the nozzle model\'s own 20-wall plug, under a radial force), it hands over to '
+    + 'the direct solve after 2,000 iterations without progress instead of failing after 50,000. The WRC tab uses a '
+    + '4-wall plug and did not stall.'),
   issue('KI-14', 'LAFEA', 'LOW', 'Kt is certified only where its own study passes',
     'The normal study checks an edge displacement. "Certify Kt" runs a second study on the peak at the hole edge, '
     + 'with the hole edge cut finer on each mesh. On the Kt example it passes (Kt 3.046, reference 3.025); on two other '
