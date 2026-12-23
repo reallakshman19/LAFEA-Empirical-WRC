@@ -19,6 +19,7 @@
 .kit .kit__field .wrc__fieldhelp { margin: 0 0 2px; }
 .kit__source { display: flex; gap: 6px; align-items: baseline; }
 .kit__source::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ui-muted); }
+.kit__field:is([data-state='choice'], [data-state='empty']) .kit__source::before { display: none; }
 .kit__field[data-state='database'] .kit__source::before { background: var(--ui-accent); border-color: var(--ui-accent); }
 .kit__field[data-state='typed'] .kit__source::before { background: var(--ui-text-soft); border-color: var(--ui-text-soft); }
 .kit__field[data-state='override'] .kit__source::before { background: var(--ui-warn-text); border-color: var(--ui-warn-text); border-radius: 0; }

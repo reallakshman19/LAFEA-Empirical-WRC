@@ -11,7 +11,7 @@
  */
 export const INPUT_REQUIRED = 'INPUT_REQUIRED';
 export const FIELD_STATES = Object.freeze({
-  DATABASE: 'database', OVERRIDE: 'override', EXAMPLE: 'example', TYPED: 'typed', REQUIRED: 'required', EMPTY: 'empty',
+  DATABASE: 'database', OVERRIDE: 'override', EXAMPLE: 'example', TYPED: 'typed', REQUIRED: 'required', EMPTY: 'empty', CHOICE: 'choice',
 });
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -41,20 +41,31 @@ export function citation(source) {
 
 const same = (a, b) => (isBlank(a) || isBlank(b) ? false : typeof a === 'number' || typeof b === 'number' ? Number(a) === Number(b) : a === b);
 
-/** Where a field's value came from: { state, text }. `database` as above; `example` the starting case's value. */
-export function fieldState(raw, { value, database = null, example, exampleName = '' } = {}) {
+/**
+ * Where a field's value came from: { state, text }. `database` as above; `example` the starting case's value; `note`
+ * replaces the words of a field that holds a choice, not a value (a size, a grade).
+ */
+export function fieldState(raw, { value, database = null, example, exampleName = '', note = '' } = {}) {
   const f = asField(raw);
   const cited = database ? citation(database.source) : '';
-  if (isBlank(value)) return f.required ? { state: FIELD_STATES.REQUIRED, text: INPUT_REQUIRED } : { state: FIELD_STATES.EMPTY, text: 'Blank (optional)' };
+  if (isBlank(value)) return f.required ? { state: FIELD_STATES.REQUIRED, text: INPUT_REQUIRED } : { state: FIELD_STATES.EMPTY, text: note || 'Blank (optional)' };
+  if (note) return { state: FIELD_STATES.CHOICE, text: note };
   if (database && same(value, database.value)) return { state: FIELD_STATES.DATABASE, text: `Source: ${cited}` };
   if (database) return { state: FIELD_STATES.OVERRIDE, text: `Override: ${cited} gives ${database.value}${f.unit ? ` ${f.unit}` : ''}` };
   if (same(value, example)) return { state: FIELD_STATES.EXAMPLE, text: `Source: Example${exampleName ? ` (${exampleName})` : ''}` };
   return { state: FIELD_STATES.TYPED, text: 'Source: Typed' };
 }
 
-/** Every field's state, by path. `database` and `example` are functions of the path (or left out). */
-export function fieldStates(fields, values, { database = () => null, example = () => undefined, exampleName = '' } = {}) {
-  return Object.fromEntries(fields.map(asField).map((f) => [f.path, fieldState(f, { value: getPath(values, f.path), database: database(f.path), example: example(f.path), exampleName })]));
+/** Every field's state, by path. `database`, `example` and `note` are functions of the path (or left out). */
+export function fieldStates(fields, values, { database = () => null, example = () => undefined, exampleName = '', note = () => '' } = {}) {
+  return Object.fromEntries(fields.map(asField).map((f) => [f.path, fieldState(f, { value: getPath(values, f.path), database: database(f.path), example: example(f.path), exampleName, note: note(f.path) })]));
+}
+
+/** What a field shows for a value: a dropdown's words for it, otherwise the value itself. */
+export function shownValue(raw, value) {
+  const all = asField(raw).options.flatMap((o) => o.options ?? [o]);
+  const option = all.find((o) => String(o.value) === String(value));
+  return option ? option.label ?? option.value : value;
 }
 
 /** The names of the required fields left blank, with the group in front ('Run pipe: mill tolerance'). */

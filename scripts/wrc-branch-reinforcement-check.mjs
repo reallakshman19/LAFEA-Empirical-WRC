@@ -123,7 +123,13 @@ ok('H2. a second path through 304.3.3 agrees on three more cases (90 and 60 degr
   assert.equal(epriBranchFactors({ runOutsideDiameter: 10, runWall: 1.2, branchOutsideDiameter: 5, branchWall: 0.05 }).inRange, false, 'R/T below 9 is outside');
   // The tab's case: sources and the workbook example as the default.
   const c = normalizeBranchCase(DEFAULT_BRANCH_CASE);
-  assert.ok(Object.values(branchFieldStates(c)).every((v) => v.state === 'example'));
+  // The workbook's 6 in and 4 in Sch 10 pipes are the B36.10M ones; everything else is the workbook's own.
+  const states = Object.entries(branchFieldStates(c));
+  const inState = (s) => states.filter(([, v]) => v.state === s).map(([path]) => path).sort();
+  assert.deepEqual(inState('database'), ['branch.outsideDiameter', 'branch.wall', 'run.outsideDiameter', 'run.wall']);
+  assert.deepEqual(inState('choice'), ['branch.nps', 'branch.schedule', 'run.nps', 'run.schedule']);
+  assert.deepEqual(inState('empty'), ['branch.grade', 'run.grade']);
+  assert.equal(inState('example').length, states.length - 10);
   const run = runBranchCase(c);
   rel(run.reinforcement.available, 690.6001135693675, 1e-9, 'tab default = workbook');
   assert.equal(branchFieldStates({ ...c, design: { ...c.design, angle: 90 } })['design.angle'].state, 'typed');

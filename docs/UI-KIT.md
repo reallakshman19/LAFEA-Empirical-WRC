@@ -21,7 +21,7 @@ to print or download.
    the calculation is refused. The tab must stop on `missingInputs()`; the kit never fills a value.
 2. **No database value without its source.** A database value is `{ value, source: { standard, edition, table, note? } }`;
    one without a standard, an edition and a table throws.
-3. **An override is marked** and shows what the database gives.
+3. **An override is marked** and shows what the database gives. A dropdown that only fills other inputs shows what it fills (`note`), not a source.
 4. **A dropdown opens on "Choose…"**, never on a value nobody picked.
 5. **Every allowable names its source.** A bar passes at 1.0 or less and fails above. There is no "nearly" colour: no
    source sets one.
