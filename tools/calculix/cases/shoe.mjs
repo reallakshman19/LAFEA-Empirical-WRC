@@ -11,7 +11,7 @@ import { runDeck } from '../lib/ccx.mjs';
 import { ShellMesh, graded } from '../lib/shell-mesh.mjs';
 import { perStep, pipeSurfaceStresses } from '../lib/read.mjs';
 
-const shoeOf = () => ({ ...modellerShoe(DEFAULT_SHOE_CASE), wall: 9.27, weldLeg: 6 });
+export const shoeOf = () => ({ ...modellerShoe(DEFAULT_SHOE_CASE), wall: 9.27, weldLeg: 6 });
 const LOADS = { W: { dof: 3, value: -1000, label: 'W 1 kN (towards the pipe)' }, WL: { dof: 1, value: 1000, label: 'WL 1 kN (along)' }, WC: { dof: 2, value: 1000, label: 'WC 1 kN (across)' } };
 
 /** Weld toes read, from the shoe's middle: place in the app's results, x and arc s of the toe, the way out, component. */

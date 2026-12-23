@@ -10,8 +10,8 @@ import { solveTee } from './tee.mjs';
 
 const IN = 25.4;
 /** Pipe wall, trunnion OD and wall in inches, on EPRI's 10.00 in pipe: as the frozen check has them. */
-const EPRI = { E1: [0.25, 4.5, 0.237], E3: [0.5, 8.0, 0.322], E4: [0.25, 8.0, 0.5] };
-const inputOf = ([T, d, t]) => ({ pipeOutsideDiameter: 10 * IN, pipeWall: T * IN, trunnionOutsideDiameter: d * IN, trunnionWall: t * IN, arm: 14 * IN, pipeLength: 39 * IN });
+export const EPRI = { E1: [0.25, 4.5, 0.237], E3: [0.5, 8.0, 0.322], E4: [0.25, 8.0, 0.5] };
+export const inputOf = ([T, d, t]) => ({ pipeOutsideDiameter: 10 * IN, pipeWall: T * IN, trunnionOutsideDiameter: d * IN, trunnionWall: t * IN, arm: 14 * IN, pipeLength: 39 * IN });
 const KEYS = [['inPlane', 'in-plane'], ['outOfPlane', 'out-of-plane'], ['torsion', 'torsion']];
 /** The example's hot spots compared: load, point, component. */
 const SPOTS = [['FA', 'Cu', 'circumferential'], ['FA', 'Cl', 'circumferential'], ['ML', 'Au', 'totalLongitudinal'], ['ML', 'Al', 'totalLongitudinal'], ['MC', 'Du', 'circumferential'], ['MC', 'Dl', 'circumferential']];
@@ -57,7 +57,7 @@ export function app({ level = 1, only = null } = {}) {
 }
 
 /** The app's own definition of k, given CalculiX's cap turns. */
-function flexibility(input, L, cases) {
+export function flexibility(input, L, cases) {
   const ro = input.trunnionOutsideDiameter / 2; const tw = input.trunnionWall; const T = input.pipeWall;
   return trunnionFlexibility({ geometry: { Rm: (input.pipeOutsideDiameter - T) / 2, T, rt: ro - tw / 2, tw, ro, solid: false, H: input.arm, L }, cases }).k;
 }

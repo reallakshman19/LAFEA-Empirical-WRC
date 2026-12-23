@@ -7,6 +7,7 @@ Results page: `public/calculix/` (served at `calculix/` beside the app).
 FLANGE_DIR=../Advanced_Analysis node tools/calculix/run.mjs   # every case, about 2 minutes on 4 cores
 node tools/calculix/run.mjs --case shoe,nozzle                # some cases
 node tools/calculix/self-test.mjs                             # the gate can fail (no CalculiX needed)
+node tools/calculix/solid/run.mjs                             # the solid model, about 5 minutes; not in CI
 ```
 
 CalculiX: `ccx` on the path, or its path in `CCX`. The numbers here are from CalculiX 2.21.
@@ -34,7 +35,7 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
 ## Files
 
 `cases/` one module a case (`app()`, `calculix()`, `quantities`, `about`); `lib/` decks, meshes and reading;
-`run.mjs --write` writes `public/calculix/results.json`; `convergence.mjs` writes `public/calculix/convergence.json`.
+`solid/` the solid model; `run.mjs --write` writes `public/calculix/results.json`; `solid/run.mjs --write` writes `public/calculix/solid.json`; `convergence.mjs` writes `public/calculix/convergence.json`.
 
 ## Things to know about CalculiX
 
@@ -57,6 +58,17 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
   A finer mesh only moves the swing closer to the edge. `cases/nozzle.mjs` leaves those two rings out and stops when the mesh is
   too coarse to do so. Its stresses then agree within 1.7 % on six meshes, 0.8 % between the one used and the finest at the edge.
 
+## The solid model (`solid/`)
+
+Both codes in the comparison treat a wall as a shell, so where they differ neither is the judge. `solid/` solves the trunnion and
+branch cases, and the shoe under W, with CalculiX's 20-node bricks (C3D20R), from the same inputs. It changes no mark and is not part
+of the gate or of CI. `solid/run.mjs` exits 1, and writes nothing, when a finer mesh moves a value by more than 3 %, when the reactions are
+not reciprocal, or when the thin-wall control fails: with every wall of the example trunnion at a tenth, its bending flexibility
+must be the CalculiX shells' within 1 %.
+
+Limits: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
+over its whole face, as both shell codes take it.
+
 ## What it shows (23 Dec 2026)
 
 | | Within 3 % | Within 10 % |
@@ -74,6 +86,9 @@ branch bending values. Skirt T1 and the flange use other solvers and agree withi
 - **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
   showed the app 14 to 20 % low; read correctly it is within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
 - **32 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
+- **A miss is not always the app's error.** Against the solid model the app is nearer than CalculiX's shells on 11 of the 14 EPRI
+  flexibility misses. On the example trunnion neither is right: its wall is too thick for a shell, and the app's hot spots beside
+  the trunnion under MC read 29 % (outside) and 60 % (inside) low. Handover, section 5a.
 - **Which way it errs now:** movements and flexibilities still read low, by up to 17 % (the trunnion tab's example, in-plane).
   Local stresses miss both ways, from 8.0 % low to 9.5 % high (both on the example trunnion).
 - **Two got worse by more than 1 point with the repair:** the example trunnion's longitudinal hot spots under ML at Au

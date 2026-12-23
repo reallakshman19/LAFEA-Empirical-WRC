@@ -8,6 +8,9 @@ the test, and that ADV/JNC waits for it.
 >
 > **23 Dec 2026:** 38 of 70. Six of the nozzle's stress misses were ADV/CCX's own reading error in CalculiX, so every nozzle stress
 > below that is 14 to 20 % off is wrong, and the nozzle row is too harsh on the app. Section 5 is rewritten with tested causes.
+>
+> **23 Dec 2026, later:** a solid model now shows which code is nearer the truth (section 5a). **Do not refine the app's mesh or add
+> through-wall shear only to match CalculiX's shells** on the trunnion and branch flexibilities.
 
 **The short version:** the repair is already written. ADV/JNC's PR 122 has it as an option, off by default. Your job is to
 make it the default for the flat triangle, settle the ten checks below with the owner's yes, and take on what is left.
@@ -105,6 +108,8 @@ browser tests, and the falsifiers.
 
 ## 5. What is left after the repair
 
+This section is about matching CalculiX's shells. Section 5a says where that is the right aim.
+
 32 quantities stay outside 3 % (23 Dec 2026). Each was sorted by changing one thing at a time, on a scratch copy:
 
 - **Mesh:** the app's finest mesh run (two to four times the elements) against a finer CalculiX mesh.
@@ -124,8 +129,56 @@ browser tests, and the falsifiers.
 - **The example trunnion is nearly all shear:** 14.7 of its 16.6 points in-plane, and all of the 13.0 out-of-plane.
 - **The last five are on thick walls.** Halving the walls in both codes takes the shoe's from +4.9 to +2.2 %. At a quarter of the wall
   the example's are within 2.2 %, except ML at Al (-5.9 %), which is not explained. Its wall with the pad is 40.8 mm on a 100 mm
-  mean radius, where shell theories differ from each other by more than 3 %. Neither code is shown to be right there: that needs a solid model.
+  mean radius, where shell theories differ from each other by more than 3 %. Neither code is right there: section 5a.
 - With both changes about 26 of the 32 would be within 3 %. That is an estimate from the separate runs, not a run.
+
+### 5a. Against a solid model (23 Dec 2026)
+
+`solid/` (README) solves the trunnion, the branch and the shoe under W with CalculiX's solid bricks. All numbers are on the results page.
+
+| Quantity | Solid | App against it | CalculiX shells against it |
+|---|---|---|---|
+| E1 in-plane | 4.974 | +0.7 % | +4.9 % |
+| E1 out-of-plane | 19.75 | -0.7 % | +2.8 % |
+| E1 torsion | 0.6083 | +3.5 % | +5.0 % |
+| E3 in-plane | 1.616 | -1.9 % | +3.8 % |
+| E3 out-of-plane | 4.608 | -1.5 % | +1.7 % |
+| E3 torsion | 0.5694 | +4.2 % | +5.7 % |
+| E4 in-plane | 5.773 | +0.7 % | +7.4 % |
+| E4 out-of-plane | 24.17 | +1.5 % | +7.1 % |
+| E4 torsion | 1.303 | -0.2 % | +2.9 % |
+| Example in-plane | 0.2854 | +29.4 % | +55.0 % |
+| Example out-of-plane | 0.4477 | +14.1 % | +31.1 % |
+| Example torsion | 0.1455 | +108.2 % | +118.8 % |
+| Example FA Cu | 0.1097 | -70.4 % | -72.8 % |
+| Example FA Cl | -0.04555 | opposite sign | opposite sign |
+| Example ML Au | 2.044 | +22.5 % | +11.9 % |
+| Example ML Al | -1.66 | -22.0 % | -25.7 % |
+| Example MC Du | 3.672 | -29.4 % | -29.6 % |
+| Example MC Dl | -3.504 | -60.3 % | -63.7 % |
+| Branch 8 in-plane | 5.164 | +5.2 % | +10.8 % |
+| Branch 8 out-of-plane | 20.09 | +4.5 % | +9.7 % |
+| Branch 8 torsion | 0.5878 | +3.9 % | +5.4 % |
+| Branch 13 in-plane | 4.748 | +3.0 % | +8.7 % |
+| Branch 13 out-of-plane | 17.07 | +0.2 % | +5.4 % |
+| Branch 13 torsion | 1.008 | +2.7 % | +6.5 % |
+| Branch 17 in-plane | 7.725 | -4.2 % | +4.1 % |
+| Branch 17 out-of-plane | 35.83 | -5.3 % | +3.5 % |
+| Branch 17 torsion | 3.606 | -3.9 % | +3.0 % |
+| Shoe, W, gusset end, outside | -0.8508 | -14.9 % | -18.9 % |
+
+- **The 14 EPRI flexibility misses:** the app is nearer the solid on 11, and within 3 % of it on 9 (one only just: 2.998 %). Its mesh
+  and missing shear make it stiffer than CalculiX's shells, and the shells are softer than the solid, so the app's errors partly
+  cancel. Closing only the mesh and shear part moves most of these away from the solid.
+- **Branch 17 is the exception.** Its wall is the thinnest and the app is 4 to 5 % stiff. A finer mesh is right there.
+- **The example trunnion:** neither shell code is right. Under MC the solid's hot spot at Du is 3.67 MPa per kN·m; the app has 2.59 and
+  the shells 2.58. At Dl it is -3.50, and the app has -1.39. **The app reads low there, on the unsafe side.** One reason:
+  a shell places its toe on the mid-wall, further round the pipe than the toe on the outside. The tab sets no
+  thickness limit. Whether it should warn, and from which thickness, is the owner's decision. Only this example was run.
+- **The shoe's gusset end:** like for like (pad centred on the wall, read at the shells' spot) the app is within 2 % of the solid and
+  the shells 6 % low. At the real toe the app is 15 % low.
+- **Control:** with every wall of the example at a tenth, CalculiX's shells give the solid's bending flexibility within 1 %.
+- **Not covered:** nozzle, shoe WC and WL. No weld bead is modelled.
 
 **Peak stresses against EPRI get worse.** ADV/JNC found C in-plane within its 25 % goes from 22 to 17 of 26 models, and
 out-of-plane from 25 to 18. The owner should see this next to the gains before saying yes.
