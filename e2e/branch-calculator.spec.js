@@ -84,7 +84,24 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
+
+  // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
+  const joint = tab.locator('[data-slot="joint"]');
+  await expect(joint.locator('[data-role="branch-joint-sketch"]')).toContainText('weld leg 3.02 mm');
+  await joint.getByLabel('Then two finer meshes of each joint').uncheck();
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="branch-joint-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(joint.locator('[data-joint-row]')).toHaveCount(9);
+  for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
+  const jointPopup = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const jointRecord = await jointPopup;
+  await expect(jointRecord.locator('[data-role="record-steps"] tr')).toHaveCount(19);
+  await expect(jointRecord.locator('[data-role="record-joint"]')).toBeVisible();
+  await jointRecord.close();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
+  await expect(tab.locator('[data-role="branch-joint-stale"]')).toBeHidden();
   await tab.locator('[data-bk="branch.wall"]').fill('6.02');
+  await expect(tab.locator('[data-role="branch-joint-stale"]')).toBeVisible();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeVisible();
 });

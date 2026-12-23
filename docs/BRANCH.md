@@ -86,6 +86,29 @@ models have no weld leg, our k is already low against them, and the rigid leg lo
 modelled weld leg was found to compare with, so this is guarded by the mechanics only: the toes' places, k can only fall,
 equilibrium and energy (`scripts/wrc-weld-link-check.mjs` and its falsifiers).
 
+**On the page (2026-12-23, ADV/JNC-06):** the section "How much the weld matters" solves both joints on request, each on up to
+three meshes, and shows k, C and the hot spots side by side, with a dimensioned section, convergence verdicts and plots, and
+four steps in the printed record (`branch-joint.js`, `branch-joint-view.js`, `branch-joint-panel.js`). The page's own FE and every hand
+number are unchanged.
+
+- The leg is not typed: it is the reinforcement check's own least fillet (B31.3 328.5.4: throat min(0.7·T̄b, 6 mm), leg
+  tc·√2). Without a finished reinforcement check there is no comparison.
+- Both models have the toes on the mesh, so only the joint differs. C is read in the first elements outside the toes; in
+  the rigid case that is a sharp corner, so it is judged as one and never passes.
+- The hot spot is the largest stress intensity at the four axis points at the weld toe, on M/Z, from the points 0.4·t and 1.0·t. It is not
+  given where a narrow pad puts the outer point past the pad's edge.
+
+The workbook's example at 90 degrees, leg 3.02 mm, mesh 2, joined at the line → rigid, in-plane / out-of-plane / torsion:
+
+| | k | C outside the toes | Hot spot |
+|---|---|---|---|
+| With its pad | 2.77→2.11 / 9.20→7.31 / 0.85→0.76 | 2.64→4.15 / 5.15→9.45 / 1.36→1.46 | 2.45→1.70 / 3.54→5.04 / 0.92→0.81 |
+| Without | 4.95→3.83 / 20.07→15.99 / 1.32→1.25 | 4.92→5.30 / 13.31→18.53 / 1.72→1.66 | 4.84→3.21 / 13.50→18.68 / 1.68→1.63 |
+
+Most of these are marked "Not converged" on the page: with the pad, k still moves 3 to 5 % on the third mesh. Screens:
+[before](branch-joint/before.png), [with the pad](branch-joint/after-pad.png), [without](branch-joint/after-nopad.png),
+[the record](branch-joint/record.png). Check: `scripts/wrc-branch-joint-check.mjs` and its falsifiers.
+
 Simplified: the leg up the trunnion is measured along its axis from half the wall above the mid-surface, the same all round,
 though at a large d/D the pipe's surface meets the trunnion at a slant.
 
