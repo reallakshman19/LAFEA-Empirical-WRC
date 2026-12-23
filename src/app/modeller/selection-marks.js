@@ -88,7 +88,7 @@ export function markText(kind,marks){
   const text={
     annulus:'the section, at the start of its path','line-path':'the centreline','arc-path':'the centreline',
     'place-on-surface':'the body where it is placed; the arrow points out of the host','weld-interface':'the weld line on the host',
-    'local-load':'the weld line, the force (single arrow) and the moment (double arrow)','wrc-screen':'the junction this WRC 537 result is for, with its loads',
+    'local-load':'the weld line, the force (single arrow) and the moment (double arrow), as reported on the pipe: the attachment gets the reverse','wrc-screen':'the junction this WRC 537 result is for, with its loads',
     'legacy-fe':'the junction this FE result is for, with its loads','physical-shell':'the junction this FE model is for, with its loads',
     'engineering-region':'the named surface','box-face-region':'the named face',
   }[kind];

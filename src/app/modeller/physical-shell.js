@@ -1,4 +1,5 @@
 import {surfaceFrame} from './surface-frame.js';
+import {feLimitFields,readFeLimits} from './fe-limits.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,s)=>a.map(v=>v*s);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
@@ -6,16 +7,21 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const rad=a=>a*Math.PI/180,deg=a=>a*180/Math.PI;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
-export const physicalShellFields=[['patchRadius','Projected local patch radius (mm)'],['sectors','Circumferential sectors'],['hostRings','Host radial intervals'],['tubeRings','Attachment axial intervals'],['hostE','Host elastic modulus (MPa)'],['hostNu','Host Poisson ratio'],['tubeE','Attachment elastic modulus (MPa)'],['tubeNu','Attachment Poisson ratio'],['pressure','Internal pressure (MPa)']];
+export const physicalShellFields=[['patchRadius','Radius of the fine mesh about the attachment (mm)'],['sectors','Circumferential sectors'],['hostRings','Host radial intervals'],['tubeRings','Attachment axial intervals'],['hostE','Host elastic modulus (MPa)'],['hostNu','Host Poisson ratio'],['tubeE','Attachment elastic modulus (MPa)'],['tubeNu','Attachment Poisson ratio'],['pressure','Internal pressure (MPa)']];
+const optional=Object.freeze({optional:true});
+/** Optional: straight pipe past the host's drawn ends (physical-shell-host.js), then the limits of fe-limits.js. */
+export const physicalShellOptionalFields=[['beyondEnds','Straight pipe beyond each end of the host (mm); blank: the host ends as drawn',undefined,optional],...feLimitFields];
 export function physicalShellOperation(p,inputs){
   if(inputs.length!==1||inputs[0]?.kind!=='local-load')throw Error('Select local load case');
   const settings=Object.fromEntries(physicalShellFields.map(([k])=>[k,p[k]]));
   if(!Object.values(settings).every(Number.isFinite)||!['fixed','free'].includes(p.boundary)||!['included','excluded','not-applicable'].includes(p.thrustBasis))throw Error('Enter explicit mesh, material, pressure, boundary and thrust settings');
   if(p.patchRadius<=0||!Number.isSafeInteger(p.sectors)||p.sectors<8||p.sectors%4!==0||![p.hostRings,p.tubeRings].every(n=>Number.isSafeInteger(n)&&n>0)||p.hostE<=0||p.tubeE<=0||p.hostNu<=-1||p.hostNu>=.5||p.tubeNu<=-1||p.tubeNu>=.5||p.pressure<0)throw Error('Invalid local shell preparation settings');
-  return {kind:'physical-shell',...settings,boundary:p.boundary,thrustBasis:p.thrustBasis};
+  const beyondEnds=p.beyondEnds??0;
+  if(!(Number.isFinite(beyondEnds)&&beyondEnds>=0))throw Error('The straight pipe beyond the ends must be zero or more, or blank');
+  return {kind:'physical-shell',...settings,boundary:p.boundary,thrustBasis:p.thrustBasis,beyondEnds,limits:readFeLimits(p)};
 }
 /** Native cylinder/torus implicit residual and inverse surface coordinates. */
-function hostCoordinates(host,point,placement){
+export function hostCoordinates(host,point,placement){
   const [x,y,z]=point,r=Math.hypot(x,y);
   if(host.path.kind==='line-path')return {radius:r,station:z/host.path.length,azimuth:deg(Math.atan2(y,x))};
   const angle=rad(placement.station*host.path.angle),theta=angle+wrap(Math.atan2(y,x)-angle);

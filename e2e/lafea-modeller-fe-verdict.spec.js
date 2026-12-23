@@ -1,7 +1,7 @@
 /**
  * Roadmap 2.3: the modeller's two FE runs show the shared convergence verdict; the WRC comparison FE its stress
- * categories against the limits typed on its feature, with INPUT_REQUIRED while they are blank; the local shell FE says
- * why it is held to no limit.
+ * categories against the limits typed on its feature, with INPUT_REQUIRED while they are blank. The local shell FE does
+ * the same on the whole host, and checks its clamped ends.
  */
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
@@ -52,11 +52,12 @@ test('the FE beside WRC 537: verdicts, stress categories, blank limits and the r
   for (const words of ['Allowable stress S', 'SUSTAINED', '(blank)', 'Table 5.6', 'Convergence', 'Verdict', '25.67']) expect(record).toContain(words);
 });
 
-test('the local shell FE: verdicts on three meshes, no limit, and stopping keeps the shown numbers', async ({ page }) => {
+test('the local shell FE: verdicts on three meshes, the ends, the limits, and stopping keeps the shown numbers', async ({ page }) => {
   test.setTimeout(180000);
   await open(page, [...host, f('tube', 'annulus', { outerRadius: 40, thickness: 8 }), f('tube-path', 'line-path', { length: 150 }), f('body', 'sweep-annulus', {}, ['tube', 'tube-path']), ...joined,
-    f('local', 'physical-shell', { patchRadius: 75, sectors: 24, hostRings: 6, tubeRings: 6, hostE: 200000, hostNu: 0.3, tubeE: 200000, tubeNu: 0.3, pressure: 0, boundary: 'fixed', thrustBasis: 'not-applicable' }, ['load'])]);
+    f('local', 'physical-shell', { patchRadius: 75, sectors: 24, hostRings: 6, tubeRings: 6, hostE: 200000, hostNu: 0.3, tubeE: 200000, tubeNu: 0.3, pressure: 0, boundary: 'fixed', thrustBasis: 'not-applicable', loadType: 'SUSTAINED', allowableS: 138 }, ['load'])]);
   const row = page.locator('[data-physical-shell="local"]');
+  await expect(row).toContainText('as CAESAR II reports them, on the pipe');
   const run = row.getByRole('button', { name: 'Run mechanical shell FE', exact: true });
   await run.click();
   await expect(row).toHaveAttribute('data-judged', 'judged', { timeout: 120000 });
@@ -64,14 +65,19 @@ test('the local shell FE: verdicts on three meshes, no limit, and stopping keeps
   await expect(row).not.toContainText('pending');
   await expect(row.locator('[data-role="fe-sections"] .cv-chip')).toHaveCount(13);
   await expect(row.locator('[data-convergence-plot]')).toHaveCount(13);
-  await expect(row.locator('[data-role="fe-no-limit"]')).toContainText('Not held to an allowable stress');
-  await expect(row.locator('[data-role="stress-categories"]')).toHaveCount(0);
+  await expect(row.locator('[data-role="fe-ends"]')).toContainText('800 mm and 800 mm from the attachment');
+  await expect(row.locator('[data-role="fe-ends-check"]')).toContainText('far enough');
+  await expect(row.locator('[data-role="stress-categories"]')).toHaveAttribute('data-status', 'CALCULATED');
+  await expect(row.locator('[data-category="PLPB"]')).toContainText('207.00');
+  await expect(row.locator('[data-category="PLPB"] .sc__bar')).toHaveCount(1);
+  // The load is typed as reported on the pipe: +z pushes the attachment in, so a side with no bending is pressed together outside.
+  expect(Number(await row.locator('[data-fe-row="side+-outside"] td').nth(1).textContent())).toBeLessThan(0);
   const peak = JSON.parse(await row.getAttribute('data-solve-result')).maximum.vonMises;
   await expect(row.locator('[data-fe-row="peak"] [data-fe]')).toHaveText(peak.toFixed(2));
   const waiting = page.waitForEvent('download');
   await row.getByRole('button', { name: 'Download record' }).click();
   const record = await readFile(await (await waiting).path(), 'utf8');
-  for (const words of ['Not held to an allowable stress', 'Balance of the solution', 'Verdict', peak.toFixed(2)]) expect(record).toContain(words);
+  for (const words of ['as CAESAR II reports them, on the pipe', 'Distance to the ends', 'Table 5.6', '207.00', 'Balance of the solution', 'Verdict', peak.toFixed(2)]) expect(record).toContain(words);
 
   await run.click();
   await expect(row).toHaveAttribute('data-judged', 'judging', { timeout: 60000 });
