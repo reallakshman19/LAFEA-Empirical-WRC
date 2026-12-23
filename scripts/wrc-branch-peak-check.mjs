@@ -14,13 +14,12 @@
  * BRANCH_PEAK_QUICK=1 (the falsifiers) runs parts 1 and 2 only.
  */
 import assert from 'node:assert/strict';
-import { solveBranchFe } from '../src/app/branch/branch-fe.js';
 import { judgeBranchPeak } from '../src/app/branch/branch-peak.js';
 import { branchConvergence } from '../src/app/convergence/branch-series.js';
-import { EPRI_TR110996_MODELS } from '../src/app/branch/branch-benchmarks.js';
+import { inParallel } from './lib/parallel.mjs';
+import { IN, model, solve } from './lib/branch-peak-solve.mjs';
 
 const QUICK = process.env.BRANCH_PEAK_QUICK === '1';
-const IN = 25.4;
 const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
 const LIMITS = [0.25, 0.25, 0.3];
 // C beside the weld line as run on 2026-12-22 (in-plane, out-of-plane, torsion), held to 2 %. Level 0, each side:
@@ -36,11 +35,6 @@ const FROZEN_EPRI = [
 const BEFORE = 'NODAL_FIT'; // the shell core's rule until 2026-12-22
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
-const model = (id) => EPRI_TR110996_MODELS.find((m) => m[0] === id);
-const solve = (id, level, normalRotation = undefined, extra = {}) => {
-  const [, Do, T, dO, t] = model(id);
-  return solveBranchFe({ runOutsideDiameter: Do * IN, runWall: T * IN, branchOutsideDiameter: dO * IN, branchWall: t * IN, branchLength: 14.5 * IN, runLength: 39 * IN, runEnds: 'one', ...extra }, { level, poissonRatio: 0.28, normalRotation });
-};
 const frozen = (name, got, want) => want.forEach((v, i) => assert.ok(Math.abs(got[i] / v - 1) <= 0.02, `${name} ${KEYS[i]}: ${got[i]} vs frozen ${v}`));
 
 // 1. The reading.
@@ -103,20 +97,24 @@ const frozen = (name, got, want) => want.forEach((v, i) => assert.ok(Math.abs(go
 }
 
 if (!QUICK) {
+  // The eight solves of parts 3 and 4 do not depend on each other: they run side by side, the largest first.
+  const jobs = [[15, 2], [15, 1], ...FROZEN_EPRI.map(([id]) => [id, 1]), [6, 1, BEFORE], [15, 0]];
+  const solved = await inParallel(new URL('./lib/branch-peak-worker.mjs', import.meta.url), jobs);
+  const result = (...job) => solved[jobs.findIndex((other) => other.join() === job.join())];
   // 3. Against TR-110996's own C.
   const passes = (values, id) => KEYS.map((k, i) => (Math.abs(values[k] / model(id)[7][i] - 1) <= LIMITS[i] ? 1 : 0)).join(' ');
   for (const [id, want, atWeld] of FROZEN_EPRI) {
-    const r = solve(id, 1).branch;
+    const r = result(id, 1).branch;
     frozen(`model ${id}`, KEYS.map((k) => r.C[k]), want);
     assert.equal(passes(r.C, id), '1 1 1', `model ${id}: beside the weld line`);
     assert.equal(passes(r.CWeldLine, id), atWeld, `model ${id}: at the weld line`);
     console.log(`  model ${id}: beside ${KEYS.map((k, i) => `${((r.C[k] / model(id)[7][i] - 1) * 100).toFixed(1)} %`).join(', ')}; at the weld line ${KEYS.map((k, i) => `${((r.CWeldLine[k] / model(id)[7][i] - 1) * 100).toFixed(1)} %`).join(', ')}`);
   }
-  assert.equal(passes(solve(6, 1, BEFORE).branch.C, 6), '0 0 1', 'the rule before, beside the weld line');
+  assert.equal(passes(result(6, 1, BEFORE).branch.C, 6), '0 0 1', 'the rule before, beside the weld line');
   ok('3. EPRI TR-110996 models 3, 6, 11, 36: C within the pre-set limits beside the weld line');
 
   // 4. The flag on a real run.
-  const runs = [0, 1, 2].map((level) => solve(15, level));
+  const runs = [0, 1, 2].map((level) => result(15, level));
   for (const k of KEYS) assert.equal(judgeBranchPeak(runs, k).weldLine.verdict, 'SINGULAR', `model 15 ${k}`);
   assert.equal(judgeBranchPeak(runs, 'outOfPlane').quotable, 'beside');
   ok('4. model 15 on three meshes: the weld-line peak flagged for all three moments, the out-of-plane C beside it settled');

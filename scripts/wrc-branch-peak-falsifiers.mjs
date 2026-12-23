@@ -2,7 +2,8 @@
  * Falsifiers for scripts/wrc-branch-peak-check.mjs (roadmap 1.3): each breaks where C is read, or the flag on the
  * weld-line peak, in memory (scripts/lib/falsify.mjs); the check, in its quick part (BRANCH_PEAK_QUICK), must fail.
  */
-import { isMain, runFalsifiers } from './lib/falsify.mjs';
+import { isMain } from './lib/falsify.mjs';
+import { runFalsifiersInParallel } from './lib/falsify-parallel.mjs';
 
 const FE = 'src/app/trunnion/trunnion-fe.js';
 const BRANCH = 'src/app/branch/branch-fe.js';
@@ -29,5 +30,5 @@ export const FALSIFIERS = [
 
 if (isMain(import.meta.url)) {
   process.env.BRANCH_PEAK_QUICK = '1';
-  runFalsifiers(CHECK, FALSIFIERS);
+  await runFalsifiersInParallel(CHECK, FALSIFIERS);
 }
