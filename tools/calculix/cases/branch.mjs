@@ -8,9 +8,9 @@ import { EPRI_BRANCH_LENGTH_IN, EPRI_RUN_LENGTH_IN, EPRI_TR110996_MODELS } from 
 import { solveTee } from './tee.mjs';
 
 const IN = 25.4;
-const MODELS = [8, 13, 17];
-const NU = 0.28;
-const specOf = (id) => {
+export const MODELS = [8, 13, 17];
+export const NU = 0.28;
+export const specOf = (id) => {
   const [, Do, T, d, t] = EPRI_TR110996_MODELS.find((m) => m[0] === id);
   return { runOutsideDiameter: Do * IN, runWall: T * IN, branchOutsideDiameter: d * IN, branchWall: t * IN, branchLength: EPRI_BRANCH_LENGTH_IN * IN, runLength: EPRI_RUN_LENGTH_IN * IN, runEnds: 'one' };
 };
