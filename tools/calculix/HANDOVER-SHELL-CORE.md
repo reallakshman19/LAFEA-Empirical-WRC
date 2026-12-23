@@ -11,6 +11,9 @@ the test, and that ADV/JNC waits for it.
 >
 > **23 Dec 2026, later:** a solid model now shows which code is nearer the truth (section 5a). **Do not refine the app's mesh or add
 > through-wall shear only to match CalculiX's shells** on the trunnion and branch flexibilities.
+>
+> **23 Dec 2026, evening:** 39 of 70. The nozzle case now takes the plate from the WRC tab, 10 walls thick since PR 151, in both codes.
+> The nozzle numbers below are from before that, with 4 walls.
 
 **The short version:** the repair is already written. ADV/JNC's PR 122 has it as an option, off by default. Your job is to
 make it the default for the flat triangle, settle the ten checks below with the owner's yes, and take on what is left.
@@ -110,7 +113,8 @@ browser tests, and the falsifiers.
 
 This section is about matching CalculiX's shells. Section 5a says where that is the right aim.
 
-32 quantities stay outside 3 % (23 Dec 2026). Each was sorted by changing one thing at a time, on a scratch copy:
+31 quantities stay outside 3 % (23 Dec 2026). They were sorted by changing one thing at a time, on a scratch copy, when there
+were 32. The one that went is the nozzle's longitudinal stress at Al under Ml, which passes with the plate 10 walls thick:
 
 - **Mesh:** the app's finest mesh run (two to four times the elements) against a finer CalculiX mesh.
 - **Shear:** the app's normal mesh against CalculiX without its through-wall shear flexibility. The flexibility was measured by cutting
@@ -120,7 +124,7 @@ This section is about matching CalculiX's shells. Section 5a says where that is 
 | Cause | Misses | Which |
 |---|---|---|
 | App mesh too coarse: a finer one alone is within 3 % | 14 | Nozzle P and Mc movement; shoe WL at the pad's end, WC beside the web; E1 both, E3 out-of-plane, E4 both; branch 8 in-plane, 13 torsion, 17 all three |
-| Through-wall shear, which the app's element leaves out | 10 | Nozzle Ml longitudinal at Al; shoe WC movement, WC at a gusset's end inside; E3 in-plane; example k, all three; branch 8 out-of-plane, 13 both bending |
+| Through-wall shear, which the app's element leaves out | 9 | Shoe WC movement, WC at a gusset's end inside; E3 in-plane; example k, all three; branch 8 out-of-plane, 13 both bending |
 | Both are needed | 3 | Shoe W at the pad's end, WC at the pad's side; example MC at Dl |
 | Not closed by either | 5 | Shoe W at a gusset's end outside; example FA at Cu and Cl, ML at Au and Al |
 
@@ -130,7 +134,7 @@ This section is about matching CalculiX's shells. Section 5a says where that is 
 - **The last five are on thick walls.** Halving the walls in both codes takes the shoe's from +4.9 to +2.2 %. At a quarter of the wall
   the example's are within 2.2 %, except ML at Al (-5.9 %), which is not explained. Its wall with the pad is 40.8 mm on a 100 mm
   mean radius, where shell theories differ from each other by more than 3 %. Neither code is right there: section 5a.
-- With both changes about 26 of the 32 would be within 3 %. That is an estimate from the separate runs, not a run.
+- With both changes about 25 of the 31 would be within 3 %. That is an estimate from the separate runs, not a run.
 
 ### 5a. Against a solid model (23 Dec 2026)
 

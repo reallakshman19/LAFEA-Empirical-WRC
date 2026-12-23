@@ -1,5 +1,5 @@
 /**
- * The nozzle cross-check on the CAESAR II nozzle (γ 48): a round, near-rigid attachment (plug of 4 walls) on a pipe with
+ * The nozzle cross-check on the CAESAR II nozzle (γ 48): a round, near-rigid attachment (the WRC tab's plug, ROUND_FE_OPTIONS) on a pipe with
  * clamped ends, unit loads P, Mc and Ml. The app's shell FE (src/app/lafea/nozzle-shell.js) as its frozen check runs it
  * (scripts/wrc-nozzle-fe-check.mjs), against CalculiX S8R on its own mesh. Compared: the governing surface stress at
  * each loaded WRC point, read at the same two distances from the edge and extended to it the same way; and the
@@ -8,14 +8,15 @@
 import { NOZZLE_FE_DEFAULTS, buildNozzleShellSource, solveNozzleShell, wrcLoadsToShell } from '../../../src/app/lafea/nozzle-shell.js';
 import { calculateLocalShell, createCanonicalLocalShellModel } from '../../../src/core/local-shell/index.js';
 import { EXAMPLE_CASES, deriveWrcGeometry } from '../../../src/app/wrc/wrc-calc.js';
+import { ROUND_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
 import { runDeck } from '../lib/ccx.mjs';
 import { saddleMesh } from '../lib/saddle.mjs';
 import { at, perStep, pipeSurfaceStresses, profile } from '../lib/read.mjs';
 
-const PLUG = 4;
+const PLUG = ROUND_FE_OPTIONS.plugFactor;
 const UNIT = { P: 10000, Mc: 1e7, Ml: 1e7 };
 /**
- * Rings of elements next to the attachment that are not read. The wall jumps to 4 walls there, and in the first two rings
+ * Rings of elements next to the attachment that are not read. The wall jumps to the plug's there, and in the first two rings
  * CalculiX's stress along the edge swings by up to 30 % on every mesh, however fine; beyond them it is smooth. The mesh
  * keeps both rings inside the first read distance, so every value is read between two good points.
  */
@@ -68,7 +69,7 @@ export const about = (() => {
   return {
     compares: 'A round, near-rigid attachment on a pipe clamped at both ends, under a push P and moments round (Mc) and along (Ml) the pipe: its movement, and the surface stress at the WRC points each load governs.',
     inputs: [{ label: 'Pipe outside diameter', value: D, unit: 'mm', source }, { label: 'Pipe wall', value: t, unit: 'mm', source }, { label: 'Attachment outside diameter', value: d, unit: 'mm', source }, { label: 'Pipe length', value: L, unit: 'mm', source },
-      { label: 'Attachment stiffness', value: `${PLUG} × pipe wall`, unit: '', source: 'scripts/wrc-nozzle-fe-check.mjs' }, { label: 'E, ν', value: `${E}, ${nu}`, unit: 'MPa, –', source: 'src/app/lafea/nozzle-shell.js' }],
+      { label: 'Attachment stiffness', value: `${PLUG} × pipe wall`, unit: '', source: 'ROUND_FE_OPTIONS, src/app/wrc/vessel-fe.js' }, { label: 'E, ν', value: `${E}, ${nu}`, unit: 'MPa, –', source: 'src/app/lafea/nozzle-shell.js' }],
     sketch: { kind: 'pipe', D, L, t, attachment: { width: d, height: 0.25 * D, label: `OD ${d}` }, load: 'P, Mc, Ml' },
   };
 })();
