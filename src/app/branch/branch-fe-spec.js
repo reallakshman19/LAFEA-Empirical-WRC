@@ -10,7 +10,7 @@ export const BRANCH_FE_LIMITS = Object.freeze([
   'Linear elastic thin shells (CST + DKT triangles) on the mid-surfaces; no weld bead and no inside corner radius.',
   `The branch's mean radius must be at most ${BRANCH_FE_MAX_RATIO} of the run's mean radius: an equal-size tee is not modelled.`,
   'Moments on the branch only (in-plane, out-of-plane, torsion); no pressure and no run-end loads in the FE.',
-  'The stress index C is the largest element-average stress intensity in the elements that touch the weld line, run or branch side, outside or inside surface: it depends on the mesh near the junction.',
+  'The stress index C is the largest stress intensity, run or branch side, outside or inside surface, where EPRI TR-110996 reads its own (section 2.6, Figure 2-5): half the branch\'s wall along the run and half the run\'s wall up the branch from where the two mid-surfaces cross. With a pad the report gives no point: C is then read in the elements that touch the weld line, and depends on the mesh there.',
   'A pad is one shell with the run (their thicknesses added) out to its edge.',
   'The branch is at 90 degrees to the run and its axis crosses the run\'s axis.',
   'Run 4 run diameters long and clamped at both ends; the branch 1.5 run diameters from the run\'s surface to the loaded end (EPRI TR-110996\'s proportions).',

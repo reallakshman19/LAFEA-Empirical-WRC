@@ -9,6 +9,9 @@
  *  3. Frozen FE maxima (regression) and the FE / WRC ratios recorded in docs/AUDIT-AND-ROADMAP.md.
  *     Mesh sensitivity (run once, too slow for every check run): a finer mesh (16 330 DOF) and an
  *     8×-thick plug change the maxima by under 2% and 6%.
+ *     Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md). Before: P 21.58,
+ *     Mc 145.62, Ml 57.99, and the Ml band 0.85 to 1.05 was drawn round that 57.99. CalculiX S8R gives 70.5 MPa for Ml
+ *     (1.16 of WRC 537), so the band moves with it; a finer mesh (12 800 DOF) gives 68.81.
  *  4. The combined cross-check (crossCheckWrc537) equals superposition of the single-load runs.
  */
 import assert from 'node:assert/strict';
@@ -22,8 +25,8 @@ const unit = { P: 10000, Mc: 1e7, Ml: 1e7 };
 const zero = { P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 };
 
 const fe = solveNozzleShell(geometry, Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, wrcLoadsToShell({ [k]: v })])), { plugFactor: 4 });
-const frozen = { P: 21.58, Mc: 145.62, Ml: 57.99 };
-const ratioBand = { P: [1.15, 1.45], Mc: [1.25, 1.55], Ml: [0.85, 1.05] };
+const frozen = { P: 21.65, Mc: 150.69, Ml: 68.49 };
+const ratioBand = { P: [1.15, 1.45], Mc: [1.25, 1.55], Ml: [1.02, 1.22] };
 const summary = {};
 for (const c of fe.cases) {
   const wrc = calculateWrc537({ ...base, forceUnit: 'N', momentUnit: 'N·mm', loads: { ...zero, [c.loadCaseId]: unit[c.loadCaseId] } });

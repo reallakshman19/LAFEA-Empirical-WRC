@@ -20,7 +20,8 @@ const within = (a, b, tol, words) => assert.ok(Math.abs(a - b) <= tol * Math.abs
   // The loads alone: the example's pressure (Pm 211 MPa) would hide them.
   const c = { ...DEFAULT_TRUNNION_CASE, design: { ...DEFAULT_TRUNNION_CASE.design, pressure: 0 } };
   const r = solveTrunnionFe(feTrunnionInput(c), { level: 0 });
-  const RECORDED = { 'WELD-A': 9.63, 'WELD-B': 7.29, 'WELD-C': 8.08, 'WELD-D': 7.37 };
+  // The shown mesh with the shell core's DISPLACEMENT rule (2026-12-22); before: A 9.63, B 7.29, C 8.08, D 7.37.
+  const RECORDED = { 'WELD-A': 10.92, 'WELD-B': 8.49, 'WELD-C': 9.45, 'WELD-D': 8.36 };
   const hot = combineFe(r, c).rows;
   for (const s of trunnionCategories(c, r).sections.filter((x) => RECORDED[x.id])) {
     within(s.section.surfaceIntensity, RECORDED[s.id], 0.03, s.id);
@@ -32,7 +33,8 @@ const within = (a, b, tol, words) => assert.ok(Math.abs(a - b) <= tol * Math.abs
 }
 {
   const r = solveShoeFe(feShoeFromCase(DEFAULT_SHOE_CASE), { level: 0 });
-  const RECORDED = [[22.5, 35.0], [51.0], [28.4, 68.6]];
+  // The shown mesh with the DISPLACEMENT rule (2026-12-22); before: [22.5, 35.0], [51.0], [28.4, 68.6].
+  const RECORDED = [[23.2, 35.1], [52.0], [30.9, 71.8]];
   shoeCategories(DEFAULT_SHOE_CASE, r).forEach((c, k) => {
     assert.equal(c.pass, true);
     c.items.filter((i) => i.id !== 'PM').forEach((i, n) => within(i.value, RECORDED[k][n], 0.03, `${DEFAULT_SHOE_CASE.cases[k].name} ${i.id}`));

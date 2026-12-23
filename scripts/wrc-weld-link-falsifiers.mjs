@@ -2,7 +2,8 @@
  * Falsifiers for scripts/wrc-weld-link-check.mjs (roadmap 1.3): each breaks the weld-aware joint in memory
  * (scripts/lib/falsify.mjs); the check, in its quick part (WELD_LINK_QUICK), must fail.
  */
-import { isMain, runFalsifiers } from './lib/falsify.mjs';
+import { isMain } from './lib/falsify.mjs';
+import { runFalsifiersInParallel } from './lib/falsify-parallel.mjs';
 
 const FE = 'src/app/trunnion/trunnion-fe.js';
 const one = (name, find, replace) => ({ name, mutations: [{ file: FE, find, replace }] });
@@ -25,5 +26,5 @@ export const FALSIFIERS = [
 
 if (isMain(import.meta.url)) {
   process.env.WELD_LINK_QUICK = '1';
-  runFalsifiers(CHECK, FALSIFIERS);
+  await runFalsifiersInParallel(CHECK, FALSIFIERS);
 }

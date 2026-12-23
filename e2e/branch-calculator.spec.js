@@ -104,6 +104,11 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.locator('[data-bk="branch.wall"]').fill('3.05');
   await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeHidden();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
-  await tab.locator('[data-bk="branch.wall"]').fill('6.02');
+  // C with a pad: at the weld line, and the page says so. Without one: where EPRI TR-110996 reads its own.
+  await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('no point for a pad');
+  await tab.locator('[data-bk="pad.on"]').uncheck();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('where that report reads its own');
 });

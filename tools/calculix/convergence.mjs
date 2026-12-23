@@ -11,9 +11,13 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = join(HERE, '../../public/calculix/convergence.json');
-/** `used`: which mesh is the comparison's own. The app's buckling and shoe solvers are run at the two levels its page offers. */
+/**
+ * `used`: which mesh is the comparison's own. The app's buckling and shoe solvers are run at the two levels its page offers.
+ * Cylinder, app: 193 x 48 (18,528 elements) no longer solves. The core hashes every element's record as one text, the repaired
+ * rotation rule makes each record about 5 % longer, and that text passes Node's length limit.
+ */
 export const STUDY = {
-  cylinder: { quantity: 'n8', app: { used: 1, meshes: [{ around: 65, along: 16, only: 8 }, { around: 129, along: 32, only: 8 }, { around: 193, along: 48, only: 8 }] }, calculix: { used: 1, meshes: [{ around: 32, along: 8, only: 8 }, { around: 64, along: 16, only: 8 }, { around: 128, along: 32, only: 8 }] } },
+  cylinder: { quantity: 'n8', app: { used: 1, meshes: [{ around: 65, along: 16, only: 8 }, { around: 129, along: 32, only: 8 }, { around: 161, along: 40, only: 8 }] }, calculix: { used: 1, meshes: [{ around: 32, along: 8, only: 8 }, { around: 64, along: 16, only: 8 }, { around: 128, along: 32, only: 8 }] } },
   'buckling-b2': { quantity: 'pressure', app: { used: 1, meshes: [{ level: 0 }, { level: 1 }] }, calculix: { used: 1, meshes: [{ around: 56, along: 8 }, { around: 80, along: 12 }, { around: 120, along: 18 }] } },
   nozzle: { quantity: 'Ml:move', app: { used: 1, meshes: [{ patchDivisions: 12, rings: 7 }, {}, { patchDivisions: 24, rings: 15, maxOuterElement: 200 }] }, calculix: { used: 1, meshes: [{ side: 4, fine: 4, band: 8 }, {}, { side: 10, fine: 2, band: 4 }] } },
   shoe: { quantity: 'WC:move', app: { used: 1, meshes: [{ level: 0 }, { level: 1 }] }, calculix: { used: 1, meshes: [{ mesh: { fine: 0.6, coarse: 0.4, growth: 1.8 } }, {}, { mesh: { fine: 0.2, coarse: 0.18, growth: 1.3 } }] } },

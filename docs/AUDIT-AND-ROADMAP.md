@@ -189,6 +189,9 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity:
 | Mc 10 kN·m | 145.62 | 103.87 | 1.40 | 147.98 | 149.55 |
 | P 10 kN | 21.58 | 16.83 | 1.28 | 21.88 | 22.91 |
 
+These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Ml 68.49 (1.13), Mc 150.69
+(1.45), P 21.65 (1.29).
+
 - **Mesh-independent:** the finer mesh changes the maxima by under 2%.
 - **Plug stiffness:** a stiffer plug changes them by up to 6%.
 - **Signs:** they agree at every significant point.
@@ -253,6 +256,9 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity, MPa
 | Mt 10 kN·m | 7.38 (Dl) | 6.39 | 1.16 | 0.78–1.15 | 7.37 | 7.38 | 7.39 |
 | Vc 10 kN | 2.63 (Cl) | 2.07 | 1.27 | 0.69–0.72 | 2.71 | 2.58 | 2.99 |
 | Vl 10 kN | 0.76 (Du) | 2.07 | 0.37 | 0.35–0.37 | 0.77 | 0.79 | 0.75 |
+
+These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Mt 7.63 (1.19), Vc 2.51
+(1.21), Vl 0.75 (0.36).
 
 What the FE shows:
 
@@ -471,7 +477,7 @@ the worse location, and the result and report label the method as practice, not 
 | Shear from Vc, Vl and Mt | within 1% at 16/16 points |
 | Torsion alone, τ = Mt/(2π r0² T), by hand | exact at 8/8 points at both locations |
 | No pad (blank or 0) | identical to the single-location result |
-| Shell FE cross-check at the pad edge (pad as the rigid attachment), 36-inch example, all six loads | FE/WRC 1.17 at Cu, same governing point; 7 660 DOF, 21 s |
+| Shell FE cross-check at the pad edge (pad as the rigid attachment), 36-inch example, all six loads | FE/WRC 1.19 at Cu, same governing point; 7 660 DOF, 21 s (1.17 before 2026-12-22, docs/SHELL-NORMAL-ROTATION.md) |
 
 The check at the attachment (shell + pad) has no FE counterpart in the current shell model.
 
@@ -563,21 +569,24 @@ FE / WRC, maximum over the 8 points, one load at a time (shell 1500 × 12, γ 62
 
 | Footprint | P | Vc | Vl | Mc | Ml |
 |---|---|---|---|---|---|
-| 200 along × 100 around (the app example, β1/β2 0.5) | 0.71 | 0.36 | 0.50 | 0.66 | 0.71 |
-| 200 along × 60 around (β1/β2 0.3) | 0.64 | | | 0.60 | 0.74 |
-| 100 along × 200 around (β1/β2 2) | 0.78 | | | 0.89 | 0.50 |
-| 100 × 100 square | 0.76 | | | 0.66 | 0.57 |
-| WRC-equivalent round plug, r0 = 50/0.875 (nozzle model) | 1.31 | | | 1.27 | 0.92 |
+| 200 along × 100 around (the app example, β1/β2 0.5) | 0.75 | 0.37 | 0.52 | 0.72 | 0.78 |
+| 200 along × 60 around (β1/β2 0.3) | 0.68 | | | 0.64 | 0.83 |
+| 100 along × 200 around (β1/β2 2) | 0.85 | | | 1.01 | 0.64 |
+| 100 × 100 square | 0.80 | | | 0.74 | 0.67 |
+| WRC-equivalent round plug, r0 = 50/0.875 (nozzle model) | 1.29 | | | 1.31 | 1.16 |
+
+The table, the ratios below and the thin-plate example were re-recorded on 2026-12-22 with the shell core's repaired
+rotation rule; the values before are in docs/SHELL-NORMAL-ROTATION.md section 5.
 
 WRC 537 gives a square the stresses of the round attachment with r0 = c/0.875. With both stiff, FE does not. At
-the middle of the square's edges it finds 0.53× the round plug's edge stress (Mc). The highest element next to
-a corner is 1.22× the round plug's edge stress. So a stiff rectangle carries much of its load at the corners:
+the middle of the square's edges it finds 0.57× the round plug's edge stress (Mc). The highest element next to
+a corner is 1.42× the round plug's edge stress. So a stiff rectangle carries much of its load at the corners:
 WRC 537 overstates the stress at the middle of a lug's edges and understates it at the corners.
 
 The corner of a stiff rectangle is a stress singularity in a shell model, so the corner value is shown
 separately and labelled mesh-dependent. Sensitivity, run once (too slow for every check run):
 - mesh: 24 divisions and 15 rings (16 050 DOF, against 8 950) change the 8-point maxima by under 1.2%, but the
-  corner value by 21–28%;
+  corner value by 23–29%;
 - plug stiffness: a 12×-thick plug lowers the 8-point maxima by 4–8% on the example, and by up to 13% on a
   28 mm wide thin plate.
 
@@ -592,7 +601,7 @@ The FE route (`wrcFeReference`):
 - **Blocked.** Round attachments outside WRC 537, γ outside the curves, the length rules and input errors stay
   blocked.
 
-Example: a 200 × 28 mm plate with torsion gives FE 199.91 MPa at Au, and its corner value is 363.51 MPa.
+Example: a 200 × 28 mm plate with torsion gives FE 225.70 MPa at Au, and its corner value is 482.60 MPa.
 
 Checks:
 - `scripts/wrc-lug-fe-check.mjs`: the mesh, the load resultants, signs, frozen maxima and ratios,
