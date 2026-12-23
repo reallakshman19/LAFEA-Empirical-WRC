@@ -78,6 +78,8 @@ export const SHOE_DB = freeze({
   /** Cells the owner corrected, with the workbook's own value: no other cell differs from the workbook (D8). */
   corrections: [
     { table: 'schedule', nps: 10, column: 'ssWall', value: 4.19, workbook: 4.49, source: 'ASME B36.19M-2004, NPS 10 Sch 10S', decided: '2026-12-23' },
+    { table: 'schedule', nps: 10, column: 'ssPadThickness', value: 4.19, workbook: 4.49, source: 'the corrected pipe wall, as every pad here is as thick as its pipe', decided: '2026-12-23' },
+    { table: 'schedule', nps: 10, column: 'ssPadWidthCalc', value: 290.12553333333335, workbook: 290.4395333333334, source: 'follows from the pad thickness', decided: '2026-12-23' },
   ],
   /** Workbook "Schedule": pipe wall and pad by NPS for CS and SS (mm). Pad width "calc" = (OD + pad t)·3.14/3. */
   schedule: {
@@ -93,7 +95,7 @@ export const SHOE_DB = freeze({
       [4, "Std", 114.3, 6.02, "Std", 6.02, "10S", 3.05, 3.05, 125.93493333333333, 125, 122.82633333333332, 125],
       [6, "Std", 168.3, 7.11, "Std", 7.11, "10S", 3.4, 3.4, 183.59580000000003, 185, 179.71266666666668, 185],
       [8, "Std", 219.1, 8.18, "Std", 8.18, "10S", 3.76, 3.76, 237.8864, 240, 233.26013333333333, 240],
-      [10, "Std", 273, 9.27, "Std", 9.27, "10S", 4.19, 4.49, 295.4426, 295, 290.4395333333334, 295],
+      [10, "Std", 273, 9.27, "Std", 9.27, "10S", 4.19, 4.19, 295.4426, 295, 290.12553333333335, 295],
       [12, "Std", 323.8, 9.53, "Std", 9.53, "10S", 4.57, 4.57, 348.88539999999995, 350, 343.6939333333334, 350],
       [14, "Std", 355.6, 9.53, "Std", 9.53, "10S", 4.78, 4.78, 382.1694, 385, 377.19773333333336, 385],
       [16, "Std", 406.4, 9.53, "Std", 9.53, "10S", 4.78, 4.78, 435.34006666666664, 435, 430.3684, 435],

@@ -5,7 +5,7 @@
  *  1. The tables are whole: every row as long as its columns, sizes rising, every shoe-table size in the schedule and
  *     the OD table, every number finite or a blank.
  *  2. The OD table equals the published pipe ODs (ASME B36.10M: the inch OD × 25.4) to 0.01 mm.
- *  2b. The corrected cells (D8) hold the corrected value and keep the workbook's; a filled shoe uses the corrected wall,
+ *  2b. The corrected cells (D8) hold the corrected value and keep the workbook's; a filled shoe uses them,
  *     says so, and nothing else changes with it.
  *  3. The schedule's computed pad width is (OD + pad thickness)·3.14/3 (a 120° wrap, as the workbook takes π).
  *  4. The workbook's own hot allowables: CS and SDSS equal their grade rows interpolated (as the workbook rounded them), DSS within 0.1 %; SS and CRA
@@ -65,18 +65,24 @@ SHOE_DB.outsideDiameters.forEach(([nps, od], i) => {
 
 // 2b. The corrected cells (D8).
 const sc = (name) => SHOE_DB.schedule.columns.indexOf(name);
-assert.deepEqual(SHOE_DB.corrections.map((c) => [c.table, c.nps, c.column, c.value, c.workbook]), [['schedule', 10, 'ssWall', 4.19, 4.49]]);
+assert.deepEqual(SHOE_DB.corrections.map((c) => [c.table, c.nps, c.column, c.workbook]),
+  [['schedule', 10, 'ssWall', 4.49], ['schedule', 10, 'ssPadThickness', 4.49], ['schedule', 10, 'ssPadWidthCalc', 290.4395333333334]]);
 for (const c of SHOE_DB.corrections) assert.equal(SHOE_DB[c.table].rows.find((r) => r[0] === c.nps)[sc(c.column)], c.value, `NPS ${c.nps} ${c.column}`);
+for (const r of SHOE_DB.schedule.rows) assert.equal(r[sc('ssPadThickness')], r[sc('ssWall')], `NPS ${r[0]}: an SS pad is as thick as its pipe`);
 for (const [table, cls] of [['localStress', 'SS'], ['localStress', 'DSS'], ['weld', 'SS']]) {
-  const at = { table, cls, nps: 10, pad: true, pressure: 10, tempC: 200 };
-  const [now, was] = [standardShoe(at), standardShoe({ ...at, workbookWall: true })];
-  assert.deepEqual([now.fields.pipe.wall, was.fields.pipe.wall], [4.19, 4.49], `${table} ${cls}`);
-  assert.match(now.sources['pipe.wall'], /B36\.19M-2004/u);
-  assert.equal(now.notes.filter((n) => /4\.19 mm.*workbook had 4\.49 mm/u.test(n)).length, 1, 'the correction is said once');
-  assert.deepEqual({ ...now.fields, pipe: { ...now.fields.pipe, wall: 4.49 } }, was.fields, 'only the wall differs');
+  for (const pad of [true, false]) {
+    const at = { table, cls, nps: 10, pad, pressure: 10, tempC: 200 };
+    const [now, was] = [standardShoe(at), standardShoe({ ...at, workbookSchedule: true })];
+    assert.deepEqual([now.fields.pipe.wall, was.fields.pipe.wall], [4.19, 4.49], `${table} ${cls} wall`);
+    assert.deepEqual([now.fields.pad.thickness, was.fields.pad.thickness], [4.19, 4.49], `${table} ${cls} pad`);
+    assert.match(now.sources['pipe.wall'], /B36\.19M-2004/u);
+    assert.equal(now.notes.filter((n) => /^Pipe wall: 4\.19 mm.*workbook had 4\.49 mm/u.test(n)).length, 1, 'the wall correction is said once');
+    assert.equal(now.notes.filter((n) => /^Pad thickness: 4\.19 mm.*workbook had 4\.49 mm/u.test(n)).length, pad ? 1 : 0, 'the pad correction is said where there is a pad');
+    assert.deepEqual({ ...now.fields, pipe: { ...now.fields.pipe, wall: 4.49 }, pad: { ...now.fields.pad, thickness: 4.49 } }, was.fields, 'only the wall and the pad thickness differ');
+  }
 }
 for (const at of [{ cls: 'CS', nps: 10 }, { cls: 'SS', nps: 8 }]) {
-  assert.ok(!standardShoe({ ...at, pressure: 10, tempC: 200 }).notes.some((n) => /^Pipe wall/u.test(n)), 'no note where nothing was corrected');
+  assert.ok(!standardShoe({ ...at, pressure: 10, tempC: 200 }).notes.some((n) => /^(Pipe wall|Pad thickness)/u.test(n)), 'no note where nothing was corrected');
 }
 
 // 3. Pad width.

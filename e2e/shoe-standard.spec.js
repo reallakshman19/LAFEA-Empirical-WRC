@@ -71,6 +71,8 @@ test('the source is kept in this browser, and stainless 316L above 400 °C asks 
   // NPS 10 Sch 10S takes B36.19M's wall, and says what the workbook had (D8).
   await expect(shoe.locator('[data-sk="pipe.wall"]')).toHaveValue('4.19');
   await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('ASME B36.19M-2004, NPS 10 Sch 10S. The retired workbook had 4.49 mm');
+  await expect(shoe.locator('[data-sk="pad.thickness"]')).toHaveValue('4.19');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Pad thickness: 4.19 mm');
   await page.reload();
   await page.locator('#empirical-tab-SHOE').click();
   await expect(shoeOf(page).locator('[data-role="shoe-source"]')).toContainText('NPS 10 SS');

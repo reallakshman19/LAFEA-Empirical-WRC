@@ -61,7 +61,7 @@ const kindOf = Object.fromEntries(SHOE_DB.rules.loadCases.map(([name, kind]) => 
 let local = 0; let lookups = 0;
 for (const run of data.localStress) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookWall: true });
+  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookSchedule: true });
   const where = `${x.material} NPS ${x.nps} pad ${x.pad} ${x.loadCase}`;
   assert.ok(s.ok, `${where}: ${s.problems}`);
   const f = s.fields;
@@ -86,7 +86,7 @@ for (const run of data.localStress) {
 let weld = 0; let weldLookups = 0; let hundreds = 0;
 for (const run of data.weld) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookWall: true });
+  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookSchedule: true });
   const where = `weld ${x.shoeLoad} ${x.material} NPS ${x.nps}`;
   assert.ok(s.weldSection, `${where}: ${s.problems}`);
   const w = s.weldSection; const f = s.fields;
