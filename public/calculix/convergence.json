@@ -73,34 +73,34 @@
     "app": [
       {
         "elements": 2520,
-        "value": 0.8625885532143119,
+        "value": 0.8178440061234515,
         "used": false
       },
       {
         "elements": 3808,
-        "value": 0.8696060511928487,
+        "value": 0.8247769679339518,
         "used": true
       },
       {
         "elements": 8448,
-        "value": 0.875240473683033,
+        "value": 0.8303008496305531,
         "used": false
       }
     ],
     "calculix": [
       {
         "elements": 1936,
-        "value": 0.8882226481029457,
+        "value": 0.8434446651972586,
         "used": false
       },
       {
         "elements": 3204,
-        "value": 0.8884708122820684,
+        "value": 0.8436849005969252,
         "used": true
       },
       {
         "elements": 5520,
-        "value": 0.8886417669807049,
+        "value": 0.8438549079297728,
         "used": false
       }
     ]

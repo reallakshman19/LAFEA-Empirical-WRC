@@ -82,6 +82,7 @@ over its whole face, as both shell codes take it.
 | First comparison | 17 of 70 | 34 of 70 |
 | With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
 | With the nozzle's CalculiX stresses read correctly | 38 of 70 | 68 of 70 |
+| With the nozzle's plate 10 walls thick, as the WRC tab has it since PR 151 | 39 of 70 | 68 of 70 |
 
 CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
 branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
@@ -90,8 +91,8 @@ branch bending values. Skirt T1 and the flange use other solvers and agree withi
   turn about the wall's normal, which added stiffness that is not there, on any mesh. PR 122 has the repair and PR 128 makes it
   the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
 - **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
-  showed the app 14 to 20 % low; read correctly it is within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
-- **32 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
+  showed the app 14 to 20 % low; read correctly it was within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
+- **31 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
 - **A miss is not always the app's error.** Against the solid model the app is nearer than CalculiX's shells on 11 of the 14 EPRI
   flexibility misses. On the example trunnion neither is right: its wall is too thick for a shell, and the app's hot spots beside
   the trunnion under MC read 29 % (outside) and 60 % (inside) low. Handover, section 5a.
