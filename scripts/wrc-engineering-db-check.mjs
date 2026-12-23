@@ -24,6 +24,8 @@
  *      refused outside it or where the page has no row; the mean between two temperatures splits and adds up;
  *  D14. a material fills the external pressure tab's E and ν and the skirt's two α, E and ν; a new temperature fills them
  *      again but keeps an override; both starting cases and a case saved with one α keep their results;
+ *  D15. a material fills the LAFEA plate's E and ν the same way, in SI and US units; the model solves with that E; the
+ *      Kt example and a plate saved before the dropdown build the same model; the report says where E and ν came from.
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -50,6 +52,10 @@ import { feCompareProblems } from '../src/app/trunnion/trunnion-compare.js';
 import { barePipeFieldStates, feProblems, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from '../src/app/barepipe/barepipe-case.js';
 import { BARE_PIPE_TABLE } from '../src/app/barepipe/barepipe-hand.js';
 import { buildBarePipeRecordHtml } from '../src/app/barepipe/barepipe-record.js';
+import { PLATE_DEFAULTS, buildPlateModel, normalizePlateInput, validatePlateInput } from '../src/app/lafea/lafea-plate.js';
+import { PLATE_EXAMPLE_MATERIAL, plateMaterialStates, withPlateMaterial } from '../src/app/lafea/plate-material.js';
+import { cleanPlate, samePlate } from '../src/app/project/project-file.js';
+import { buildProjectReportHtml } from '../src/app/project/project-report.js';
 import { EXT_PRESSURE_FIELDS } from '../src/app/extpressure/extpressure-fields.js';
 import { DEFAULT_EXT_PRESSURE_CASE, extPressureFieldStates, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from '../src/app/extpressure/extpressure-case.js';
 import { WRC_FIELDS, loadsState, missingWrcInputs, wrcFieldStates, withWrcInput } from '../src/app/wrc/wrc-inputs.js';
@@ -484,6 +490,45 @@ const CS = 'Carbon steel, C ≤ 0.30%';
   for (const text of ['Table TM-1, p. 1148 (carbon steels with C ≤ 0.30%, 350 °C)', 'mean from 25 to 350 °C', 'Table PRD, p. 1154']) assert.ok(html.includes(text), text);
   assert.ok(!/undefined|NaN/u.test(html));
   ok('D14. a material fills E, ν and the skirt\'s two α, and the starting and saved cases keep their results');
+}
+{
+  const set = (p, ...pairs) => pairs.reduce((x, [key, value]) => normalizePlateInput(withPlateMaterial(x, { ...x, [key]: value }, key)), p);
+  const start = normalizePlateInput(PLATE_DEFAULTS);
+  const s = set(start, ['material', CS], ['temperature', 350]);
+  assert.deepEqual([s.elasticModulus, s.poissonRatio], [179000, 0.3]);
+  assert.match(plateMaterialStates(s).elasticModulus.text, /^Source: ASME BPVC II-D \(metric\), 2023, Table TM-1, p\. 1148 \(carbon steels with C ≤ 0\.30%, 350 °C\)$/u);
+  assert.match(plateMaterialStates(s).poissonRatio.text, /Table PRD, p\. 1154/u);
+  assert.equal(buildPlateModel(s).source.materials[0].elasticModulus, 179000, 'the model solves with it');
+  assert.equal(set(s, ['temperature', 100]).elasticModulus, 198000, 'a new temperature fills E again');
+  const typed = set(s, ['elasticModulus', 190000], ['temperature', 100]);
+  assert.equal(typed.elasticModulus, 190000, 'an override stays');
+  assert.match(plateMaterialStates(typed).elasticModulus.text, /^Override: .* gives 198000 MPa$/u);
+  // Display units change the words and nothing else: the same value is still the database's, an override reads in psi.
+  assert.equal(plateMaterialStates({ ...s, units: 'US' }).elasticModulus.state, 'database');
+  assert.match(plateMaterialStates({ ...typed, units: 'US' }).elasticModulus.text, /gives 28717470 psi$/u);
+  // Nothing is filled without a temperature, or past the table: the plate is refused, not solved on a guess.
+  for (const T of ['', 900]) {
+    const none = set(s, ['temperature', T]);
+    assert.equal(plateMaterialStates(none).elasticModulus.text, 'INPUT_REQUIRED');
+    assert.match(validatePlateInput(none).join(), /Young's modulus E must be a positive number/u);
+  }
+  assert.equal(plateMaterialStates(set(s, ['temperature', ''])).temperature.text, 'INPUT_REQUIRED');
+  assert.equal(plateMaterialStates(set(s, ['material', 'N06625'])).poissonRatio.text, 'INPUT_REQUIRED');
+  assert.deepEqual([set(s, ['material', '']).elasticModulus, set(s, ['material', '']).poissonRatio], [179000, 0.3], 'clearing the material keeps the numbers');
+  // The Kt example and an older saved plate are as they were.
+  assert.deepEqual([start.material, start.temperature, start.elasticModulus, start.poissonRatio], ['', null, 200000, 0.3]);
+  assert.deepEqual(PLATE_EXAMPLE_MATERIAL, { elasticModulus: PLATE_DEFAULTS.elasticModulus, poissonRatio: PLATE_DEFAULTS.poissonRatio });
+  const older = structuredClone(start);
+  delete older.material;
+  delete older.temperature;
+  assert.ok(samePlate(older, start) && !samePlate(s, { ...s, material: '' }), 'a result solved before the dropdown still belongs to its plate');
+  assert.equal(buildPlateModel(older).authority.sourceHash, buildPlateModel(start).authority.sourceHash);
+  assert.deepEqual(normalizePlateInput(cleanPlate(s)), s, 'the project file keeps the material and temperature');
+  const report = (plate) => buildProjectReportHtml({ vessel: normalizeVessel(EXAMPLE_VESSELS.CAESAR_GLOBAL), plate, generatedAt: new Date(0), appVersion: 't' });
+  assert.match(report(s), /Material, at its temperature<\/td><td class="n">Carbon steel, C ≤ 0\.30%, 350\.0<\/td><td>°C<[\s\S]*E: Source: ASME BPVC II-D \(metric\), 2023, Table TM-1, p\. 1148[\s\S]*ν: Source: ASME[^<]*Table PRD/u);
+  assert.match(report(older), /E: Source: Example \(a round value for steel\)/u);
+  assert.doesNotMatch(report(older), /Material, at its temperature/u);
+  ok('D15. a material fills the LAFEA plate\'s E and ν, and the Kt example and saved plates are as they were');
 }
 
 console.log(`${checks} checks passed`);

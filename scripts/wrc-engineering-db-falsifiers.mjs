@@ -7,6 +7,7 @@ const CHOICE = 'src/data/pipe-choice.js';
 const PROPS = 'src/data/physical-properties.js';
 const MATERIAL = 'src/data/material-choice.js';
 const SKIRT = 'src/app/skirt/skirt-case.js';
+const PLATE = 'src/app/lafea/plate-material.js';
 const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
 export const FALSIFIERS = [
   one('one wall is mistyped', 'D1', 'src/data/pipe-dimensions.js', "['30', 2.97], ['40/STD', 3.56]", "['30', 2.97], ['40/STD', 3.65]"),
@@ -47,5 +48,10 @@ export const FALSIFIERS = [
   one('the skirt\'s stress takes the growth\'s expansion', 'D14', SKIRT, 'nu: v.nu, alpha: v.alphaTop, theta0', 'nu: v.nu, alpha: v.alpha, theta0'),
   one('the FE takes the growth\'s expansion', 'D14', SKIRT, 'alpha: num(c.material.alphaTop),\n  };', 'alpha: num(c.material.alpha),\n  };'),
   one('a saved case\'s stress takes the example\'s expansion', 'D14', SKIRT, '{ alphaTop: r.material.alpha }', '{}'),
+  one('the plate\'s E is taken at room temperature', 'D15', PLATE, 'elasticModulus(p.material, p.temperature)', 'elasticModulus(p.material, 20)'),
+  one('a plate\'s override is given in MPa while psi are shown', 'D15', PLATE, 'value: shown(path, found[path].value) }', 'value: found[path].value }'),
+  one('a material without a temperature is not asked for one', 'D15', PLATE, 'required: !isBlank(p.material) }', 'required: false }'),
+  one('a saved project drops the plate\'s material', 'D15', 'src/app/project/project-file.js', "'material', 'temperature', 'elasticModulus'", "'elasticModulus'"),
+  one('an older plate no longer matches its result', 'D15', 'src/app/project/project-file.js', "material: '', temperature: null, ...p", '...p'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
