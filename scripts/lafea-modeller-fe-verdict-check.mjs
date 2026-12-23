@@ -181,8 +181,12 @@ ok(() => {
 ok(() => {
   const highest = (length) => Math.max(...solveNozzleShell({ meanRadius: 500, thickness: 10, attachmentRadius: 50, length, station: length / 2 }, { P: { P: -10000, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 } }, { patchDivisions: 12, rings: 8 }).cases[0].points.map((q) => Math.abs(q.circumferential)));
   const [close, further] = [highest(480), highest(1000)];
-  assert.equal(Math.round(close), 79);
-  assert.ok(close < 0.8 * further, `${close} against ${further}`);
+  // With the shell core's DISPLACEMENT rule (2026-12-22, docs/SHELL-NORMAL-ROTATION.md): 82.01 against 101.53 MPa, 0.808.
+  // Before: 79.21 against 101.00, 0.784, held as below 0.8 of the longer pipe. Both values and their ratio are now held,
+  // the ratio to ±0.02; it stays well under 1, which is what this part shows.
+  assert.equal(Math.round(close), 82);
+  assert.equal(Math.round(further), 102);
+  assert.ok(Math.abs(close / further - 0.808) <= 0.02 && close < further, `${close} against ${further}`);
   assert.match(LOCAL_FE_LIMIT, /Not held to an allowable/u);
 }, 'ends clamped nearer the attachment lower the stress, so the local shell is held to no limit');
 

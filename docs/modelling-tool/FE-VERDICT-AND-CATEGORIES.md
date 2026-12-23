@@ -28,12 +28,17 @@ away. A clamp that near lowers the stress, and refining the mesh does not show i
 500 mm mean radius and 10 mm wall with a 50 mm radius attachment and 10 kN radial load (12 divisions, 8 rings), the
 highest stress at the eight points depends on the distance to the clamped ends:
 
-| Clamped ends from the attachment, mm | Highest stress around the pipe, MPa |
-|---|---|
-| 240 | 79 |
-| 500 | 101 |
-| 1000 | 117 |
-| 2000 | 131 |
+| Clamped ends from the attachment, mm | Highest stress around the pipe, MPa | Before 2026-12-22 |
+|---|---|---|
+| 240 | 82 | 79 |
+| 500 | 102 | 101 |
+| 1000 | 116 | 117 |
+| 2000 | not solved: its iterative solver stops 20 % short of its own target | 131 |
+
+The first column is with the shell core's repaired rotation rule (docs/SHELL-NORMAL-ROTATION.md). At 2000 mm on this
+coarse mesh the IC(0) solve now stops at a residual of 0.0061 against its tightened target of 0.0051 (the qualified
+tolerance is 0.51); the Jacobi solver finishes it. With the tab's default mesh a 50 mm nozzle on this pipe does not solve
+at 8 radii long with either rule.
 
 It could be held to limits once its patch reaches far enough. That changes the FE model, so it is the owner's decision.
 
