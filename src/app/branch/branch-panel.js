@@ -1,7 +1,8 @@
 /**
  * The Branch connection tab (Empirical view): one welded-on branch on a run pipe.
  *
- *  - Inputs, each with where its value came from (the CRF workbook's example, or typed).
+ *  - Inputs, each with where its value came from (the CRF workbook's example, or typed); a blank one is marked and
+ *    named. The header, the input card, the sketch panel and the record are the shared page kit (src/app/ui-kit).
  *  - Hand check: B31.3 304.3.3 reinforcement for internal pressure, every intermediate shown (branch-reinforcement.js),
  *    with B31.3 304.3.1's limits; the verdict rests on it alone.
  *  - Stress intensification and flexibility factors by published equations (branch-sif.js): B31.3 Table D300 and
@@ -16,50 +17,44 @@ import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { branchConvergence } from '../convergence/branch-series.js';
 import { BRANCH_CASE_KEY } from './branch-lazy.js';
-import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, SOURCE_WORDS, normalizeBranchCase, runBranchCase } from './branch-case.js';
+import { BRANCH_FIELDS, DEFAULT_BRANCH_CASE, normalizeBranchCase, runBranchCase } from './branch-case.js';
 import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
 import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems } from './branch-fe-spec.js';
+import { branchSketchSvg } from './branch-sketch.js';
+import { esc, setPath } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-function set(obj, path, value) {
-  const keys = path.split('.');
-  let o = obj;
-  for (const k of keys.slice(0, -1)) o = o[k];
-  o[keys.at(-1)] = value;
-}
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(BRANCH_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(BRANCH_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-function fieldHtml([path, label, unit, help]) {
-  const id = `branch-${path.replace(/\./gu, '-')}`;
-  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-bk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
-    <p class="wrc__fieldhelp branch__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
-}
+const CONTROLS = Object.freeze({ prefix: 'branch', attr: 'data-bk' });
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./branch-worker.js', import.meta.url), { type: 'module' }));
-  host.classList.add('wrc', 'branch');
+  host.classList.add('wrc', 'kit', 'branch');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Branch connection: reinforcement, stress intensification and shell FE</h1>
-    <div class="wrc__bar"><strong>Branch connection (welded-on branch)</strong><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    ${headerHtml({
+    title: 'Branch connection (welded-on branch)',
+    basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; shell FE. Lengths mm, stresses MPa.',
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+  })}
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Branch inputs">
-        <fieldset class="wrc__group"><legend>Design</legend>${BRANCH_FIELDS.design.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Run pipe (header)</legend>${BRANCH_FIELDS.run.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Branch pipe</legend>${BRANCH_FIELDS.branch.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Reinforcing pad</legend>
-          <label class="wrc__helptoggle"><input type="checkbox" data-bk="pad.on"> The branch has a reinforcing pad</label>
-          <div data-role="pad-fields">${BRANCH_FIELDS.pad.map(fieldHtml).join('')}</div>
-        </fieldset>
-      </form>
+      ${inputCardHtml({ label: 'Branch inputs', body: [
+    groupHtml('Design', BRANCH_FIELDS.design, CONTROLS),
+    groupHtml('Run pipe (header)', BRANCH_FIELDS.run, CONTROLS),
+    groupHtml('Branch pipe', BRANCH_FIELDS.branch, CONTROLS),
+    groupHtml('Reinforcing pad', BRANCH_FIELDS.pad, CONTROLS, { role: 'pad-fields', before: '<label class="wrc__helptoggle"><input type="checkbox" data-bk="pad.on"> The branch has a reinforcing pad</label>' }),
+  ].join('') })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
         <h2 class="wrc__h3">Reinforcement for internal pressure (B31.3 304.3.3)</h2>
@@ -80,6 +75,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
+      </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeBranchCase(store.get() ?? DEFAULT_BRANCH_CASE);
@@ -88,18 +84,16 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let tick = null;
 
   function fill() {
-    for (const input of host.querySelectorAll('[data-bk]')) {
-      const v = get(state, input.dataset.bk);
-      if (input.type === 'checkbox') input.checked = !!v;
-      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
-    }
+    fillControls(host, CONTROLS.attr, state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
   }
 
   function render() {
     result = runBranchCase(state);
-    const { reinforcement: r, d300, epri, sources } = result;
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
+    const { reinforcement: r, d300, epri, states, missing } = result;
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missing, states));
+    $('[data-slot="sketch"]').innerHTML = branchSketchSvg(state);
     if (!r.ok) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="branch-verdict">Not calculated: ${r.reasons.map(esc).join(' ')}</div>`;
       $('[data-slot="hand"]').innerHTML = '';
@@ -198,7 +192,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bk]');
     if (!el) return;
-    set(state, el.dataset.bk, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    setPath(state, el.dataset.bk, readControl(el));
     store.set(state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
     render();
@@ -207,8 +201,15 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
+    else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
   });
+  function record(print) {
+    const build = () => import('./branch-record.js').then((m) => m.buildBranchRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'branch'), build })
+      .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
+  }
+
   fill();
   render();
   return {

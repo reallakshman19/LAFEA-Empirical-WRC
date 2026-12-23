@@ -30,6 +30,30 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-source="design.pressure"]')).toHaveText('Source: Typed');
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('Not adequate');
 
+  // The shared page kit: the sketch shows the case's own numbers; a blank input is marked and named, not assumed.
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await expect(tab.locator('[data-role="branch-sketch"]')).toContainText('run ⌀ 168.3 mm × 3.4 mm wall');
+  await tab.locator('[data-bk="run.E"]').fill('');
+  await expect(tab.locator('[data-source="run.E"]')).toHaveText('INPUT_REQUIRED');
+  await expect(tab.locator('[data-bk="run.E"]')).toHaveAttribute('aria-invalid', 'true');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E');
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('Input required: Run pipe: quality factor E');
+  await tab.locator('[data-act="reset"]').click();
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('690.6');
+
+  // The record: every step with its source, printed from its own window or downloaded.
+  const popupPromise = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator('h1')).toHaveText('Branch connection: calculation record');
+  await expect(popup.locator('[data-role="record-steps"] tr')).toHaveCount(15);
+  await expect(popup.locator('[data-role="record-verdict"]')).toContainText('690.6');
+  await expect(popup.locator('[data-role="record-utilisation"] li')).toHaveAttribute('data-state', 'pass');
+  await popup.close();
+  const downloadPromise = page.waitForEvent('download');
+  await tab.locator('[data-act="downloadRecord"]').click();
+  expect((await downloadPromise).suggestedFilename()).toBe('branch-on-a-run-pipe-branch-record.html');
+
   // The FE needs a square branch.
   await tab.locator('[data-act="reset"]').click();
   await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
