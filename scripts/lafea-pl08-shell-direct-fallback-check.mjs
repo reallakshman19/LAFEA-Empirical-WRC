@@ -30,10 +30,8 @@ const geometry = { meanRadius: 500, thickness: 10, attachmentRadius: 50, length:
 const coarse = NOZZLE_FE_MESHES[0];
 const loads = { P1: wrcLoadsToShell({ P: 1000 }), P10: wrcLoadsToShell({ P: 10000 }) };
 
-const started = Date.now();
 const { source } = buildNozzleShellSource(geometry, loads, { ...coarse });
 const result = calculateLocalShell(createCanonicalLocalShellModel(source), { preconditioner: 'IC0' });
-const seconds = (Date.now() - started) / 1000;
 const byId = Object.fromEntries((result.loadCaseResults ?? []).map((row) => [row.loadCaseId, row]));
 
 check('the model with its default plug (20 walls) on the coarse mesh is accepted', () => {
@@ -58,7 +56,7 @@ check('P = 10 kN: IC(0) stalls, gives up early, and the direct solve meets the s
   assert.equal(byId.P10.qualification.accepted, true);
   console.log(`    IC(0) ${evidence.fallbackFrom.iterations} iterations, residual ${evidence.fallbackFrom.finalResidualInfinity.toExponential(3)} N; `
     + `direct ${evidence.finalResidualInfinity.toExponential(3)} N against ${evidence.convergenceTarget} N; `
-    + `envelope ${evidence.factorization.envelopeEntries} entries; both load cases ${seconds.toFixed(1)} s`);
+    + `envelope ${evidence.factorization.envelopeEntries} entries`);
 });
 
 check('P = 1 kN: IC(0) solves it alone, and ten times its solution equals the direct solution at 10 kN', () => {
