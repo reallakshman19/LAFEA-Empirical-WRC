@@ -13,13 +13,16 @@
  *     the same internal target, and the model passes every qualification.
  *  2. P = 1 kN on the same model: IC(0) solves it alone (its floor scales with the load), so nothing changes there.
  *     Ten times that solution equals the direct solution of case 1: two independent solvers agree on the same system.
- *  3. The WRC tab's own setting (plug 4, VESSEL_FE_OPTIONS) on the same geometry and mesh: IC(0) solves P = 10 kN
- *     alone, with no fallback; the tab's route is untouched.
+ *  3. The WRC tab's lug setting (plug 4, VESSEL_FE_OPTIONS) on the same geometry and mesh: IC(0) solves P = 10 kN
+ *     alone, with no fallback; that route is untouched.
+ *  4. The WRC tab's round setting since 23 Dec 2026 (plug 10, ROUND_FE_OPTIONS) on the same geometry and mesh, at
+ *     P = 100 kN: it is solved and accepted. On main, before this change, ADV/CCX found no answer after 6 minutes for
+ *     this nozzle at 100 kN with 10 walls on the app's meshes; this branch solved it in 58 s.
  */
 import assert from 'node:assert/strict';
 import { buildNozzleShellSource, solveNozzleShell, wrcLoadsToShell } from '../src/app/lafea/nozzle-shell.js';
 import { NOZZLE_FE_MESHES } from '../src/app/convergence/nozzle-series.js';
-import { VESSEL_FE_OPTIONS } from '../src/app/wrc/vessel-fe.js';
+import { ROUND_FE_OPTIONS, VESSEL_FE_OPTIONS } from '../src/app/wrc/vessel-fe.js';
 import { calculateLocalShell, createCanonicalLocalShellModel } from '../src/core/local-shell/index.js';
 import { PCG_CONVERGENCE_SAFETY_FACTOR } from '../src/core/lafea-linear-solve/index.js';
 
@@ -77,10 +80,17 @@ check('P = 1 kN: IC(0) solves it alone, and ten times its solution equals the di
   assert.ok(difference <= 1e-5 * scale, `PCG and direct differ by ${difference / scale} of the largest movement`);
 });
 
-check('the WRC tab\'s setting (plug 4) on the same model: IC(0) solves P = 10 kN with no fallback', () => {
+check('the WRC tab\'s lug setting (plug 4) on the same model: IC(0) solves P = 10 kN with no fallback', () => {
   assert.deepEqual({ ...VESSEL_FE_OPTIONS }, { plugFactor: 4 });
   const tab = solveNozzleShell(geometry, { P10: loads.P10 }, { ...VESSEL_FE_OPTIONS, ...coarse });
   assert.equal(tab.cases[0].solver, 'DETERMINISTIC_IC0_PCG');
+});
+
+check('the WRC tab\'s round setting (plug 10) on the same model: P = 100 kN is solved and accepted', () => {
+  assert.deepEqual({ ...ROUND_FE_OPTIONS }, { plugFactor: 10 });
+  const tab = solveNozzleShell(geometry, { P100: wrcLoadsToShell({ P: 100000 }) }, { ...ROUND_FE_OPTIONS, ...coarse });
+  assert.equal(typeof tab.cases[0].solver, 'string', 'solved, with the solver named');
+  assert.ok(tab.cases[0].points.every((p) => Number.isFinite(p.stressIntensity)), 'finite stresses at the 8 points');
 });
 
 console.log(`lafea-pl08-shell-direct-fallback-check: ${passed} passed`);

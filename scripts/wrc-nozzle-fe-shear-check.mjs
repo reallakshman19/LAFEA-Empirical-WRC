@@ -24,22 +24,27 @@
  *     Sensitivity (run once, too slow for every check run): a finer mesh (16 330 DOF), an 8×-thick plug,
  *     and loading the plug at 0.5·r0 change the Mt and Vl maxima by under 4%, and Vc by up to 14%.
  *     Re-recorded 2026-12-22; before: Vc 2.63, Vl 0.76, Mt 7.38.
+ *     Re-recorded 2026-12-23 with the tab's plug for a round attachment, 10 walls in place of 4 (ROUND_FE_OPTIONS,
+ *     src/app/wrc/vessel-fe.js, owner's approval of ADV/CCX's request). With 4 walls: Vc 2.51, Vl 0.747, Mt 7.63
+ *     (FE / WRC 1.212, 0.361, 1.194). No band moved: with 10 walls the ratios are 1.180, 0.377 and 1.174, the Vc shear
+ *     ratios 0.80 to 0.85, and the Mt mid-wall means 0.786 at A and 1.157 at C.
  *  5. The app path (crossCheckWrc537) with Vc, Vl and Mt together equals superposition of the
  *     single-load runs, and returns a stress-intensity field for the contour plot.
  */
 import assert from 'node:assert/strict';
 import { crossCheckWrc537, solveNozzleShell, wrcLoadsToShell } from '../src/app/lafea/nozzle-shell.js';
 import { EXAMPLE_CASES, calculateWrc537, deriveWrcGeometry } from '../src/app/wrc/wrc-calc.js';
+import { ROUND_FE_OPTIONS } from '../src/app/wrc/vessel-fe.js';
 
 const base = { ...EXAMPLE_CASES.CAESAR_GAMMA48 };
 const g = deriveWrcGeometry(base);
 const geometry = { meanRadius: g.Rm, thickness: g.T, attachmentRadius: g.r0, length: g.L, station: g.x };
 const unit = { Vc: 10000, Vl: 10000, Mt: 1e7 };
 const zero = { P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 };
-const options = { plugFactor: 4 };
+const options = { ...ROUND_FE_OPTIONS };
 
 const fe = solveNozzleShell(geometry, Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, wrcLoadsToShell({ [k]: v })])), options);
-const frozen = { Vc: 2.51, Vl: 0.747, Mt: 7.63 };
+const frozen = { Vc: 2.442, Vl: 0.781, Mt: 7.50 };
 const ratioBand = { Vc: [1.15, 1.40], Vl: [0.30, 0.45], Mt: [1.05, 1.25] };
 // FE shear / WRC shear at the points WRC loads
 const shearBand = { Vc: [0.60, 0.85], Vl: [0.30, 0.45], Mt: [0.75, 1.20] };

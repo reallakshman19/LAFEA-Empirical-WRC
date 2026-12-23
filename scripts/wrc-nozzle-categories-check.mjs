@@ -10,17 +10,21 @@ import { crossCheckWrc537 } from '../src/app/lafea/nozzle-shell.js';
 import { EXAMPLE_CASES, wrcFeReference } from '../src/app/wrc/wrc-calc.js';
 import { nozzleCategories, nozzleSections, nozzleVerdictId } from '../src/app/stress-categories/nozzle-categories.js';
 import { categoriesReportHtml } from '../src/app/stress-categories/category-view.js';
+import { ROUND_FE_OPTIONS } from '../src/app/wrc/vessel-fe.js';
 
 const RECORDED = { // membrane intensity, membrane + bending intensity, MPa
   // Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md); the values match the
   // trial of docs/STRESS-CATEGORIES.md section 5. Before: A [39.31, 85.64], B [21.00, 55.03], C [36.91, 65.50],
   // D [30.56, 60.21], so PL governed at A; it now governs at C.
-  A: [31.84, 84.00], B: [32.60, 74.89], C: [40.70, 72.68], D: [28.43, 65.20],
+  // Re-recorded 2026-12-23 with the tab's plug for a round attachment, 10 walls in place of 4 (ROUND_FE_OPTIONS,
+  // src/app/wrc/vessel-fe.js, owner's approval of ADV/CCX's request). With 4 walls: A [31.84, 84.00], B [32.60, 74.89],
+  // C [40.70, 72.68], D [28.43, 65.20]. PL still governs at C and PL + Pb + Q at A, outside.
+  A: [32.33, 85.77], B: [32.61, 75.40], C: [41.20, 73.34], D: [27.57, 64.60],
 };
 const input = { ...EXAMPLE_CASES.GAMMA5_ORACLE, allowableS: 120 };
 const reference = wrcFeReference(input);
 assert.equal(reference.geometry.gamma, 5);
-const result = crossCheckWrc537(reference, { plugFactor: 4 });
+const result = crossCheckWrc537(reference, { ...ROUND_FE_OPTIONS });
 const sections = nozzleSections(result);
 const point = (l) => reference.rows.find((r) => r.location === l);
 const table = sections.map(({ id, section }) => {

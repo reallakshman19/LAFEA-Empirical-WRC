@@ -100,7 +100,9 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Covers P, Mc and Ml only.** On the CAESAR case, FE/WRC is Ml 0.95, Mc 1.40 and P 1.28. A finer mesh
   (16,330 DOF) changes it by less than 2%.
 - **Run times:** about 26 s in the browser; `scripts/wrc-nozzle-fe-check.mjs` takes about 2 min.
-- **Frozen FE maxima:** P 21.65, Mc 150.69, Ml 68.49 (±1%; before 2026-12-22 P 21.58, Mc 145.62, Ml 57.99).
+- **Frozen FE maxima:** P 22.99, Mc 154.44, Ml 67.05 (±1%), with the round plug 10 walls thick since 2026-12-23
+  (`ROUND_FE_OPTIONS`; lugs keep 4, `VESSEL_FE_OPTIONS`). With 4 walls: P 21.65, Mc 150.69, Ml 68.49; before 2026-12-22
+  P 21.58, Mc 145.62, Ml 57.99.
 - **Lugs** (`src/app/lafea/lug-shell.js`, PL-04): the same model with a rectangular footprint.
   - Rings are the footprint scaled out to a patch rectangle, so the corners are nodes.
   - The plug is a structured grid, and the loads go on its interior nodes as statically exact forces.
