@@ -5,8 +5,8 @@
  *    share; EPRI TR-110996 section 2.6 leaves the stress there out as unreliable. Kind CORNER: never PASS, and SINGULAR
  *    when it grows on every finer mesh;
  *  - beside: C at TR-110996's own points, t/2 along the run and T/2 up the branch (its Figure 2-5). Kind SMOOTH: PASS
- *    when it has settled within the module's structural stress limit. Null with a pad (the report gives no point).
- * quotable names the reading that may be used, or null. Nothing on the page uses this yet. Pure.
+ *    when it has settled within the module's structural stress limit. The C the page shows. Null with a pad (no point).
+ * quotable names the reading that may be used, or null. Pure.
  */
 import { judgeConvergence, meshSizesFromCounts } from '../../core/mesh-convergence/index.js';
 
@@ -16,7 +16,7 @@ const QUANTITY = 'WELD_STRUCTURAL_STRESS';
 export function judgeBranchPeak(results, moment) {
   const meshSizes = meshSizesFromCounts(results.map((r) => r.mesh.unknowns));
   const judge = (read, kind) => judgeConvergence({ values: results.map(read), meshSizes, quantity: QUANTITY, kind });
-  const weldLine = judge((r) => r.branch.C[moment], 'CORNER');
-  const beside = results.every((r) => r.branch.CBeside) ? judge((r) => r.branch.CBeside[moment], 'SMOOTH') : null;
+  const weldLine = judge((r) => r.branch.CWeldLine[moment], 'CORNER');
+  const beside = results.every((r) => r.branch.readAt === 'EPRI') ? judge((r) => r.branch.C[moment], 'SMOOTH') : null;
   return Object.freeze({ weldLine, beside, quotable: beside?.verdict === 'PASS' ? 'beside' : null });
 }

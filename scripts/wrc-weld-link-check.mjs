@@ -89,7 +89,7 @@ const balanced = (r, name) => {
     assert.ok(Math.abs(line.k[k] / none.k[k] - 1) < 0.01, `${k}: the toes on the mesh move k from ${none.k[k]} to ${line.k[k]}`);
     assert.ok(rigid.k[k] < line.k[k], `${k}: tying the leg cannot make it more flexible`);
   }
-  assert.ok(none.CBeside && line.CBeside === null && rigid.CBeside === null, 'EPRI\'s points are for a branch without a weld leg');
+  assert.deepEqual([none.readAt, line.readAt, rigid.readAt], ['EPRI', 'WELD_TOE', 'WELD_TOE'], 'EPRI\'s points are for a branch without a weld leg');
   const got = [...KEYS.map((k) => rigid.k[k]), ...KEYS.map((k) => rigid.C[k])];
   FROZEN_RIGID.forEach((v, i) => assert.ok(Math.abs(got[i] / v - 1) <= 0.02, `rigid value ${i}: ${got[i]} vs frozen ${v}`));
   if (!QUICK) {

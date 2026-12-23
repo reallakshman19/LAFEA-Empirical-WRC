@@ -495,8 +495,8 @@ shows where its value came from (the CRF branch reinforcement workbook's example
 - **Factors:** B31.3 Table D300 (fabricated tee) and EPRI TR-110996's i and k equations for unreinforced branches.
 - **Shell FE, on request:** the trunnion model with the hole open; the branch's local flexibility k and stress index C
   (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), k in-plane and
-  out-of-plane is within the 15 % set beforehand in 50 of 52 comparisons each; torsion k is low for small branches, and C
-  reads high on small or thin ones (17 of 26 in-plane within 25 %). See [docs/BRANCH.md](docs/BRANCH.md).
+  out-of-plane is within the 15 % set beforehand in 50 of 52 comparisons each; torsion k is low for small branches. C,
+  read where the report reads its own, is within its limits on all 26. See [docs/BRANCH.md](docs/BRANCH.md).
 
 ## Vessel skirt
 
