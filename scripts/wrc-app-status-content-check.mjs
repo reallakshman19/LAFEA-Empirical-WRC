@@ -271,7 +271,7 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   assert.match(row.text, new RegExp(`${ringConstant(0.3).toFixed(4)} at ν 0.3`, 'u'));
   assert.ok(row.text.includes(`gives ${run.shell.governing.intensity.toFixed(1)} MPa against the workbook's ${run.hand.S.toFixed(1)}`), 'the example as the tab computes it');
   const fe = readFileSync('scripts/wrc-bare-pipe-fe-check.mjs', 'utf8');
-  for (const [said, frozen] of [['−2.2 %', "frozen(out[2].b, -0.0218"], ['−8.7 %', "frozen(e, -0.0867"], ['−15.6 %', "frozen(bx, -0.156"]]) {
+  for (const [said, frozen] of [['−1.3 %', "frozen(out[2].b, -0.0125"], ['−0.8 %', "frozen(e, -0.0079"], ['−0.2 %', "frozen(bx, -0.0024"]]) {
     assert.ok(row.text.includes(said) && fe.includes(frozen), `the FE result ${said} as scripts/wrc-bare-pipe-fe-check.mjs freezes it`);
   }
   assert.ok(BARE_PIPE_FE_LIMITS.length > 0 && BARE_PIPE_HAND_LIMITS.length > 0, 'limits listed on the tab');

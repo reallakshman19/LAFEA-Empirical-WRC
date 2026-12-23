@@ -10,6 +10,13 @@ permissions:
 
 jobs:
   checks:
+    # Two parallel parts of the same list (2026-12-23): on a slow runner the whole list no longer fitted in 45 minutes,
+    # so main's CI was cancelled with no check failed, and nothing deployed. scripts/lafea-check-shards-check.mjs holds
+    # that the parts together run every check once. To add a part, change `part` and the number after --shard's slash.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -31,7 +38,7 @@ jobs:
       - name: Build single-view LAFEA entry (needed by its artifact check)
         run: npm run build:lafea
       - name: Node checks (LAFEA / EMP1 / WRC)
-        run: env -u GITHUB_ACTIONS npm run check:all
+        run: env -u GITHUB_ACTIONS npm run check:all -- --shard=${{ matrix.part }}/2
         # With GITHUB_ACTIONS set, the inherited EMP1 import-firewall check also runs upstream's
         # exact-head release requalification against upstream's authority documents. That gate
         # belongs to Advanced_Analysis, and its observation script is a HELPER in known-upstream-failures.json.
@@ -40,7 +47,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: checks-summary
+          name: checks-summary-${{ matrix.part }}
           path: reports/checks-summary.json
 
   e2e:

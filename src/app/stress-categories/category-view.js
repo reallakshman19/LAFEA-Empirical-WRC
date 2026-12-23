@@ -1,7 +1,8 @@
 /**
  * The stress category section under a tab's FE results (roadmap 1.2): the Table 5.6 row, the sections with their forces,
  * and each category against its limit with a utilisation bar. Pure: HTML strings, no DOM.
- * c: stressCategories' result with `axes` (what its two normal components are called) and `notes`.
+ * c: stressCategories' result with `axes` (what its two normal components are called), `notes`, and `basis` (what the
+ * loads are, in words, where the load type's own words do not say it).
  */
 import { TABLE_5_6_SOURCE, rowWords } from '../../core/stress-categories/index.js';
 import { verdictCell, verdictWords } from '../convergence/verdict-chip.js';
@@ -25,12 +26,14 @@ function parts(c, u) {
   const label = (id) => c.sections.find((s) => s.id === id)?.label.replace(/ \(.*\)$/u, '') ?? ''; // "A (along the shell)" is spelt out in the sections' table
   const where = (item) => (item.sectionId ? `${label(item.sectionId)}${item.surface ? `, ${item.surface}` : ''}` : 'by formula');
   const thermal = c.junction.row.membrane === 'Q';
-  const basis = thermal ? 'temperature only' : LOAD_TYPE_WORDS[c.loadType];
+  const basis = c.basis ? esc(c.basis) : thermal ? 'temperature only' : LOAD_TYPE_WORDS[c.loadType];
+  const wall = (t) => `${(t / u.mmPer).toFixed(u.id === 'US' ? 4 : 2)} ${u.id === 'US' ? 'in' : 'mm'}`;
+  const walls = c.sections.some((s) => Math.abs(s.section.t - c.sections[0].section.t) > 1e-9); // two walls: the pad's and the pipe's
   const intro = `<strong>${esc(c.junction.name)}</strong>, ${basis}. Table 5.6 row: ${sub(rowWords(c.junction.row))}${c.junction.analogy ? `; <strong>${esc(c.junction.analogy)}</strong>` : ''}. ${sub(c.rule)}`;
-  const sections = `<thead><tr><th>Section</th>${forces ? `<th>N ${c.axes[0]}, ${c.axes[1]}, shear (${u.id === 'US' ? 'lbf/in' : 'N/mm'})</th><th>M ${c.axes[0]}, ${c.axes[1]}, twist (${u.id === 'US' ? 'in·lbf/in' : 'N·mm/mm'})</th>` : ''}<th>Membrane ${c.axes[0]}, ${c.axes[1]}</th><th>Bending ${c.axes[0]}, ${c.axes[1]}</th><th>Membrane intensity</th><th>Membrane + bending intensity</th></tr></thead><tbody>
-    ${c.sections.map((s) => `<tr data-section="${esc(s.id)}"><td>${esc(s.label)}</td>${forces ? `<td>${s.section.N.map(force).join(', ')}</td><td>${s.section.M.map(moment).join(', ')}</td>` : ''}<td>${s.section.membrane.slice(0, 2).map(stress).join(', ')}</td><td>${s.section.bending.slice(0, 2).map(stress).join(', ')}</td><td>${stress(s.section.membraneIntensity)}</td><td>${stress(s.section.surfaceIntensity)}</td></tr>`).join('')}
+  const sections = `<thead><tr><th>Section</th>${walls ? '<th>t</th>' : ''}${forces ? `<th>N ${c.axes[0]}, ${c.axes[1]}, shear (${u.id === 'US' ? 'lbf/in' : 'N/mm'})</th><th>M ${c.axes[0]}, ${c.axes[1]}, twist (${u.id === 'US' ? 'in·lbf/in' : 'N·mm/mm'})</th>` : ''}<th>Membrane ${c.axes[0]}, ${c.axes[1]}</th><th>Bending ${c.axes[0]}, ${c.axes[1]}</th><th>Membrane intensity</th><th>Membrane + bending intensity</th></tr></thead><tbody>
+    ${c.sections.map((s) => `<tr data-section="${esc(s.id)}"><td>${esc(s.label)}</td>${walls ? `<td>${wall(s.section.t)}</td>` : ''}${forces ? `<td>${s.section.N.map(force).join(', ')}</td><td>${s.section.M.map(moment).join(', ')}</td>` : ''}<td>${s.section.membrane.slice(0, 2).map(stress).join(', ')}</td><td>${s.section.bending.slice(0, 2).map(stress).join(', ')}</td><td>${stress(s.section.membraneIntensity)}</td><td>${stress(s.section.surfaceIntensity)}</td></tr>`).join('')}
     </tbody>`;
-  const method = `${forces ? 'Membrane = N/t, bending = 6M/t²' : 'Membrane and bending linearised across the wall'}; t = ${(c.sections[0].section.t / u.mmPer).toFixed(u.id === 'US' ? 4 : 2)} ${u.id === 'US' ? 'in' : 'mm'}. Stress intensity: Tresca. ${c.spsText === '3 S' ? 'S<sub>PS</sub> is taken as 3·S; the code takes the larger of 3·S and 2·Sy, with conditions.' : 'S<sub>PS</sub> as entered.'} ${c.notes.map(esc).join(' ')} ${APART}`;
+  const method = `${forces ? 'Membrane = N/t, bending = 6M/t²' : 'Membrane and bending linearised across the wall'}${walls ? '' : `; t = ${wall(c.sections[0].section.t)}`}. Stress intensity: Tresca. ${c.spsText === '3 S' ? 'S<sub>PS</sub> is taken as 3·S; the code takes the larger of 3·S and 2·Sy, with conditions.' : 'S<sub>PS</sub> as entered.'} ${c.notes.map(esc).join(' ')} ${APART}`;
   return { stress, where, intro, sections, method, wide: forces };
 }
 

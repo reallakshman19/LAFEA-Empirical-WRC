@@ -77,7 +77,7 @@ assert.equal(thinRef.feMode, WRC_FE_MODE.FE_ONLY);
 assert.deepEqual(thinRef.reasons.map((x) => x.kind).sort(), ['RATIO', 'TORSION']);
 const thin = crossCheckWrc537Rectangular(JSON.parse(JSON.stringify(thinRef)), options);
 assert.ok(thin.rows.every((r) => Number.isFinite(r.fe) && r.fe >= 0), 'finite FE stresses');
-const thinFrozen = 199.91;
+const thinFrozen = 225.70; // 199.91 before 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md)
 assert.ok(Math.abs(thin.feGoverning.fe - thinFrozen) <= 0.01 * thinFrozen, `thin plate FE max ${thin.feGoverning.fe.toFixed(2)} vs frozen ${thinFrozen}`);
 const torsionOnly = solveLugShell(thin.geometry, { Mt: wrcLoadsToShell({ ...zero, Mt: 1e7 }) }, options).cases[0];
 assert.ok(torsionOnly.points.every((p) => p.shear > 0), 'thin plate torsion shear positive at all 8 points');

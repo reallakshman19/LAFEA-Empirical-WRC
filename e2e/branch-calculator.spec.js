@@ -84,7 +84,31 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
-  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
+
+  // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
+  const joint = tab.locator('[data-slot="joint"]');
+  await expect(joint.locator('[data-role="branch-joint-sketch"]')).toContainText('weld leg 3.02 mm');
+  await joint.getByLabel('Then two finer meshes of each joint').uncheck();
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="branch-joint-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(joint.locator('[data-joint-row]')).toHaveCount(9);
+  for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
+  const jointPopup = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const jointRecord = await jointPopup;
+  await expect(jointRecord.locator('[data-role="record-steps"] tr')).toHaveCount(19);
+  await expect(jointRecord.locator('[data-role="record-joint"]')).toBeVisible();
+  await jointRecord.close();
   await tab.locator('[data-bk="branch.wall"]').fill('6.02');
+  await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeVisible();
+  await tab.locator('[data-bk="branch.wall"]').fill('3.05');
+  await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeHidden();
+  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
+  // C with a pad: at the weld line, and the page says so. Without one: where EPRI TR-110996 reads its own.
+  await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('no point for a pad');
+  await tab.locator('[data-bk="pad.on"]').uncheck();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('where that report reads its own');
 });

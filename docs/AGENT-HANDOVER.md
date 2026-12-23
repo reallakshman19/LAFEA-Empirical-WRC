@@ -172,7 +172,8 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 12. **Do not undo the three CI fixes** (HANDOVER §3.4):
     - `.gitattributes` `docs/emp1/*.md text eol=crlf`: EMP1 oracles hash the CRLF bytes;
     - `build:lafea` before `check:all`: one artifact check needs it;
-    - `env -u GITHUB_ACTIONS` in front of `check:all`: one upstream check switches on a release gate under Actions.
+    - `env -u GITHUB_ACTIONS` in front of `check:all`: one upstream check switches on a release gate under Actions;
+    - the two parts of the `checks` job (`--shard=1/2`, `2/2`): on a slow runner the whole list does not fit in 45 minutes.
 
 ---
 

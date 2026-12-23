@@ -650,7 +650,9 @@ function fieldAt(fe, field, x, s, th) {
   return out;
 }
 
-/** One toe's hot spot: 1.67·σ(0.4T) − 0.67·σ(1.0T), each component and surface; with and without the beam stress. */
+/** One toe's hot spot: 1.67·σ(0.4T) − 0.67·σ(1.0T), each component and surface; with and without the beam stress.
+ * `section` (roadmap 1.2) is the stress at the toe itself, on the wall beyond it, the beam stress taken away: for the
+ * stress categories, not a hot spot. */
 function readStation(fe, field, beam, st) {
   const { Rm } = fe.geometry;
   const values = st.points.map(([x, s]) => fieldAt(fe, field, x, s, st.T));
@@ -658,11 +660,12 @@ function readStation(fe, field, beam, st) {
   const hs = (a, b) => 1.67 * a - 0.67 * b;
   // The hot spot proper is the stress across the toe line: along the pipe (x) when read along it, else around (h).
   const res = { place: st.place, plate: st.plate, edge: st.edge, toe: st.toe, T: st.T, across: st.dir[0] !== 0 ? 'x' : 'h', points: st.points };
+  const toe = fieldAt(fe, field, st.toe[0] + st.dir[0] * 1e-6, st.toe[1] + st.dir[1] * 1e-6, st.T);
   for (const [sf, r] of [['out', Rm + st.T / 2], ['in', Rm - st.T / 2]]) {
     const bx = st.points.map(([x, s]) => beam.stress(...point(x, s, r)));
     const total = { x: hs(values[0][sf].x, values[1][sf].x), h: hs(values[0][sf].h, values[1][sf].h), xh: hs(values[0][sf].xh, values[1][sf].xh) };
     const beamX = hs(bx[0], bx[1]);
-    res[sf] = { total, beamX, local: { x: total.x - beamX, h: total.h, xh: total.xh } };
+    res[sf] = { total, beamX, local: { x: total.x - beamX, h: total.h, xh: total.xh }, section: { x: toe[sf].x - beam.stress(...point(st.toe[0], st.toe[1], r)), h: toe[sf].h, xh: toe[sf].xh } };
   }
   return res;
 }

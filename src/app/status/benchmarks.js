@@ -16,21 +16,22 @@ export const BENCHMARK_NUMBERS = Object.freeze({
   sphere: Object.freeze({ points: 8, matchTo: '1e-9', nozzle: 47.75, head: 151.74, governing: 'Au', requested: 3, between: 55.83, spreadLow: 54.35, spreadHigh: 74.12 }),
   pvelite: Object.freeze({
     siPoints: 24, signPoints: 96, shearPoints: 8, shearPct: 1, gammaJunction: 21.61, gammaPadEdge: 42.72,
-    ratioMin: 0.28, ratioMax: 3.69, feWrcPadEdge: 1.17,
+    ratioMin: 0.28, ratioMax: 3.69, feWrcPadEdge: 1.19,
   }),
   sweep: Object.freeze({
     points: 45, geometries: 24, criterionPct: 10, linearMin: -15.4, linearMax: -0.3,
     linearOver: Object.freeze(['β 0.3 Ml γ 30', 'β 0.3 Ml γ 40']), logMin: -8.1, logMax: 0.5,
+    rerun: Object.freeze({ linearMin: -14.0, linearMax: -0.2, logMin: -12.3, logMax: 0.7, logOver: Object.freeze(['β 0.3 Ml γ 62', 'β 0.3 Ml γ 75']) }),
   }),
   lug: Object.freeze({
-    example: Object.freeze({ P: 0.71, Vc: 0.36, Vl: 0.50, Mc: 0.66, Ml: 0.71 }),
+    example: Object.freeze({ P: 0.75, Vc: 0.37, Vl: 0.52, Mc: 0.72, Ml: 0.78 }),
     band: Object.freeze({
       P: Object.freeze([0.62, 0.80]), Vc: Object.freeze([0.30, 0.45]), Vl: Object.freeze([0.42, 0.58]),
       Mc: Object.freeze([0.58, 0.75]), Ml: Object.freeze([0.62, 0.80]),
     }),
-    squareMid: 0.53, squareMidBand: Object.freeze([0.45, 0.62]),
-    squareCorner: 1.22, squareCornerBand: Object.freeze([1.05, 1.45]),
-    footprintsMin: 0.50, footprintsMax: 0.89, cornerMeshMinPct: 21, cornerMeshMaxPct: 28,
+    squareMid: 0.57, squareMidBand: Object.freeze([0.45, 0.62]),
+    squareCorner: 1.42, squareCornerBand: Object.freeze([1.05, 1.45]),
+    footprintsMin: 0.64, footprintsMax: 1.01, cornerMeshMinPct: 23, cornerMeshMaxPct: 29,
   }),
 });
 
@@ -122,7 +123,7 @@ export const BENCHMARKS = Object.freeze([
     ],
     tolerance: `Signs exact; shear within ${N.pvelite.shearPct}%; no tolerance on the stresses (a different method).`,
     measuredOnce: [
-      `Shell FE at the pad edge, all six loads: FE / WRC 537 = ${f2(N.pvelite.feWrcPadEdge)}, same governing point (2026-11-26).`,
+      `Shell FE at the pad edge, all six loads: FE / WRC 537 = ${f2(N.pvelite.feWrcPadEdge)}, same governing point (2026-12-22).`,
     ],
     files: ['validation/emp1/pvelite28-wrc297-36in-nozzle/pvelite28-wrc297-36in-nozzle-reference-v1.json'],
     checks: [{ script: 'wrc-pvelite-wrc297-reference-check.mjs', what: 'Rebuilds PV Elite\'s tables and runs our WRC 537 on the same input.' }],
@@ -138,9 +139,10 @@ export const BENCHMARKS = Object.freeze([
       `Linear in γ (the app's default): every point negative, ${pct(N.sweep.linearMax)} to ${pct(N.sweep.linearMin)}, so conservative everywhere.`,
       `Two points miss the ${N.sweep.criterionPct}% criterion, both conservative: β 0.3, ML, γ 30 and γ 40.`,
       `Log γ (the other option): every point within ${pct(N.sweep.logMin)} … ${pct(N.sweep.logMax)}.`,
+      `Run again on 2026-12-22 with the FE model's repaired rotation rule: linear in γ ${pct(N.sweep.rerun.linearMax)} to ${pct(N.sweep.rerun.linearMin)}, still conservative everywhere; log γ ${pct(N.sweep.rerun.logMin)} … ${pct(N.sweep.rerun.logMax)}, missing the criterion at two points (β 0.3, ML, γ 62 and γ 75), both conservative.`,
     ],
     tolerance: `${N.sweep.criterionPct}%, fixed before the sweep ran. It is reported as missed where it was missed.`,
-    files: ['validation/wrc-gamma-sweep/gamma-sweep-v2.json'],
+    files: ['validation/wrc-gamma-sweep/gamma-sweep-v2.json', 'validation/wrc-gamma-sweep/gamma-sweep-v3.json'],
     checks: [{ script: 'wrc-gamma-sweep-check.mjs', what: 'Reads the frozen FE values and recomputes the WRC 537 side every time (no FE solve).' }],
     frozen: '2026-11-30',
   }),
@@ -157,15 +159,15 @@ export const BENCHMARKS = Object.freeze([
     ],
     tolerance: `Each ratio is held in a band: P ${band(N.lug.band.P)}, Vc ${band(N.lug.band.Vc)}, Vl ${band(N.lug.band.Vl)}, Mc ${band(N.lug.band.Mc)}, Ml ${band(N.lug.band.Ml)}; square ${band(N.lug.squareMidBand)} at mid-edge, ${band(N.lug.squareCornerBand)} at the corner.`,
     measuredOnce: [
-      `Four lug footprints: FE / WRC ${f2(N.lug.footprintsMin)}–${f2(N.lug.footprintsMax)} for P, Mc and Ml (2026-11-27).`,
-      `The corner value depends on the mesh: ${N.lug.cornerMeshMinPct}–${N.lug.cornerMeshMaxPct}% higher at 24 divisions than at 16 (2026-11-27).`,
+      `Four lug footprints: FE / WRC ${f2(N.lug.footprintsMin)}–${f2(N.lug.footprintsMax)} for P, Mc and Ml (2026-12-22).`,
+      `The corner value depends on the mesh: ${N.lug.cornerMeshMinPct}–${N.lug.cornerMeshMaxPct}% higher at 24 divisions than at 16 (2026-12-22).`,
     ],
     files: [],
     checks: [
       { script: 'wrc-lug-fe-check.mjs', what: 'Solves the lug example one load at a time (about 1–2 min).' },
       { script: 'wrc-lug-fe-route-check.mjs', what: 'Solves the square and the round attachment (about 1–2 min).' },
     ],
-    frozen: '2026-11-27',
+    frozen: '2026-12-22',
   }),
 ]);
 
