@@ -39,10 +39,12 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
   await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
   const rows = tab.locator('[data-role="trunnion-fe-table"] tbody tr');
-  await expect(rows.nth(0)).toContainText('7.1'); // mesh 2's number, as before there was a third mesh
-  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
-  await expect(rows.nth(3).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
-  await expect(rows.nth(3)).toContainText('oscillating');
+  // Mesh 2's numbers; 7.1 and 6.8 before 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5).
+  await expect(rows.nth(0)).toContainText('6.56.40.97'); // Kellogg, FE, FE / Kellogg
+  await expect(rows.nth(1)).toContainText('8.0');
+  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  await expect(rows.nth(0)).toContainText('oscillating');
+  await expect(rows.nth(1).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
   await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
   await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(14);
 

@@ -11,6 +11,7 @@
  *  - refused for an input: no other method; the input is named;
  *  - a pipe shoe: WRC 537 has no shoe, the Pipe shoe tab does;
  *  - no WRC 537 screen yet: nothing is chosen, and what is missing is named.
+ * A branch on a pipe also gets what the Branch connection tab's shell FE gives, beside its method and not instead of it.
  * No engine runs here and no number is made here. Pure; no DOM.
  */
 import { wrcScreenPlan } from './wrc-screen.js';
@@ -18,6 +19,7 @@ import { modellerWrcCase } from './wrc-case-export.js';
 import { labels } from './operation-fields.js';
 import { shoePrefixes } from './pipe-shoe-link.js';
 import { readTrunnion, trunnionIds } from './trunnion-link.js';
+import { branchIds, readBranch } from './branch-link.js';
 import { lugIds, readLug } from './lug-link.js';
 import { calculateWrc537Cases } from '../wrc/wrc-calc.js';
 import { attachmentMethod } from '../wrc/vessel-methods.js';
@@ -33,6 +35,7 @@ export const ENGINES = Object.freeze({
   NONE: { label: 'Not chosen yet', next: '' },
 });
 const LUG_FE = 'Or run the lug shell FE in the Assembly card, with the loads typed on the WRC 537 tab.';
+const BRANCH_FE = 'For its flexibility k and stress index C, and B31.3\'s reinforcement for pressure, run the branch shell FE in the Assembly card.';
 const LOCAL_FE = `Add the feature "${labels['physical-shell']}" to its load.`;
 const ASSEMBLY_FE = 'Use "Coupled native shell assembly" in Analysis tools, with a mesh from outside.';
 /** Refusals about what was typed, not about what WRC 537 covers: another method would not mend them. */
@@ -64,6 +67,8 @@ export function routeMethods(document, values) {
   const shoes = new Set(shoePrefixes(features).map((p) => `${p}-attachment`));
   const trunnions = new Set(trunnionIds(features));
   const lugs = new Set(lugIds(features).filter((id) => { try { return readLug(features, id); } catch { return false; } }));
+  // What the Branch connection tab adds to a square branch's row: it is not another method for the loads on this one.
+  const branches = new Set(branchIds(features).filter((id) => { try { return readBranch(features, id).angle === 90; } catch { return false; } }));
   const screens = new Map();
   for (const plan of wrcScreenPlan(document, values)) screens.set(plan.attachment, [...(screens.get(plan.attachment) ?? []), plan]);
   const rows = [];
@@ -73,7 +78,8 @@ export function routeMethods(document, values) {
     const [source, host] = [values.get(placement?.inputs[0]), values.get(trim.inputs[1])];
     const row = (screen, engine, reason, more = {}) => rows.push({
       id: screen ?? trim.id, attachment: trim.id, screen: screen ?? null, engine, label: ENGINES[engine].label,
-      tone: engine === 'NONE' ? 'bad' : engine === 'WRC537' ? 'ok' : 'fe', reason: sentence(reason), next: ENGINES[engine].next, vessel: null, ...more,
+      tone: engine === 'NONE' ? 'bad' : engine === 'WRC537' ? 'ok' : 'fe', reason: sentence(reason), vessel: null, ...more,
+      next: [more.next ?? ENGINES[engine].next, branches.has(trim.id) ? BRANCH_FE : ''].filter(Boolean).join(' '),
     });
     if (shoes.has(trim.id)) { row(null, 'SHOE_TAB', 'WRC 537 has no pipe shoe. The Pipe shoe tab has its hand checks and its own shell FE'); continue; }
     const plans = screens.get(trim.id) ?? [];

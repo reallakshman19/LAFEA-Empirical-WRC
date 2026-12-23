@@ -53,7 +53,9 @@ on every footprint and pad edge, graded fine there; the pad one shell with the p
 forces towards the axis. Read: the stresses along and round the pipe at both surfaces, with the beam stress taken
 away, and the stress intensity. Two mesh levels on the tab (about 9 and 17 s in Node for the example).
 
-Three things found in the shell core while building it (the core is not changed):
+Three things found in the shell core while building it (measured 2026-12-19 with the core's rotation rule of the time; the
+rule was repaired on 2026-12-22, docs/SHELL-NORMAL-ROTATION.md, which removes the first and most of the error in the
+other two; the meshes are kept as they were benchmarked):
 
 1. **A zero-stiffness mode.** On a structured grid round a full cylinder, every column of nodes turning about the
    round-the-pipe axis opposite to its neighbours costs no energy with this element (each curved facet has seven zero
@@ -66,7 +68,7 @@ Three things found in the shell core while building it (the core is not changed)
 3. **The split of each grid cell into triangles matters.** All diagonals one way read the same band load 20 % low;
    alternating diagonals (used here), 2 % low.
 
-Even with these, the FE reads low against shell theory on local loads, and converges slowly (below).
+With the repaired rule the FE is within 3 % of shell theory on these loads (below).
 
 ## Benchmarks
 
@@ -74,11 +76,11 @@ Criteria written before any benchmark run (2026-12-19, about 15:48 Muscat, in th
 
 | Case | Source | Compared | Criterion | Result |
 |---|---|---|---|---|
-| B1 band all round a long cylinder (R 100, t 2, width √(Rt)/2) | Timoshenko & Woinowsky-Krieger, closed form for a band | FE bending stress and deflection at the centre | 3 % | Level 2: −2.2 % and −1.9 %, **pass**. Level 1: −3.7 % (miss) and −2.3 % |
-| B2 pinched cylinder with end diaphragms (R 300, L 600, t 3, E 3e6, ν 0.3, P 1) | MacNeal & Harder 1985; 1.8248e-5 (Belytschko et al. 1985, from Flügge's series) | FE deflection under the load | 5 % | −8.7 % (level 1), −8.1 % (level 2), −7.4 % with 88,000 unknowns: **miss** |
+| B1 band all round a long cylinder (R 100, t 2, width √(Rt)/2) | Timoshenko & Woinowsky-Krieger, closed form for a band | FE bending stress and deflection at the centre | 3 % | Level 2: −1.3 % and −0.8 %, level 1: −2.4 % and −1.5 %, **pass** (before: −2.2, −1.9; −3.7, a miss, and −2.3 %) |
+| B2 pinched cylinder with end diaphragms (R 300, L 600, t 3, E 3e6, ν 0.3, P 1) | MacNeal & Harder 1985; 1.8248e-5 (Belytschko et al. 1985, from Flügge's series) | FE deflection under the load | 5 % | −0.8 % (level 1), **pass** (before: −8.7 %, −8.1 % at level 2, −7.4 % with 88,000 unknowns, a miss) |
 | B2s the same | the same | series deflection | 3 % | +0.06 %, **pass** |
 | B3 band, as B1 | the same closed form | series bending and deflection | 1 % | +0.14 % and +0.30 %, **pass** |
-| B4 patch 20 × 20 mm on R 100, t 2, 600 mm long | the series | FE bending stress at the patch's centre, round and along the pipe | 10 % | round −9.6 %, **pass**; along −15.6 %, **miss** |
+| B4 patch 20 × 20 mm on R 100, t 2, 600 mm long | the series | FE bending stress at the patch's centre, round and along the pipe | 10 % | round −0.03 %, along −0.24 %, **pass** (before: −9.6 %, and −15.6 %, a miss) |
 
 Added after those, with no tolerance set beforehand (frozen in the checks):
 
@@ -86,19 +88,18 @@ Added after those, with no tolerance set beforehand (frozen in the checks):
   γ 50) against the series at the patch's centre on a cylinder 8 radii long: round the pipe +1.3 % (outside) and
   +3.4 % (inside), along it −4.0 % and +4.5 %. The series depends a little on the cylinder's length (outside, round the
   pipe: 200.5, 206.5, 210.2 and 216.9 MPa for 4, 6, 8 and 30 radii); WRC 537 has none.
-- **The FE on the workbook's example** against the series: −4.6 % and −4.3 % (levels 0 and 1), the mesh change under 1 %.
+- **The FE on the workbook's example** against the series: −1.9 % and −1.8 % (levels 0 and 1; −4.6 % and −4.3 % before), the mesh change under 1 %.
 - **The example's sensitivity to the ends:** the series' stress at the bearing moves under 1 % with the ends 2 to 40
   outside diameters away.
 
-What this means: the series is the reliable shell answer (three published checks). The FE is a cross-check that reads
-low, by about 2 to 5 % on a load all round or a narrow bearing, and up to about 15 % on a square patch; it is the only
-shell answer with a pad. Its misses are not refitted. The trunnion's FE (same core) was also "a little stiffer than the
-EPRI regression throughout" (docs/PIPE-TRUNNION.md); this may be the same cause, which is not shown here.
+What this means: the series and the FE now agree within 3 % on every benchmark, and the FE is the only shell answer with
+a pad. The two misses recorded on 2026-12-19 had one cause, a false stiffness in the shell core on curved walls, found
+and repaired on 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md). The criteria were not changed.
 
 ## What it shows for the workbook's method
 
 The workbook's example: S = 8.16 MPa. Shell theory: **53.3 MPa** at the bearing's centre, outside, almost all of it
-bending round the pipe (ovalising under a narrow bearing); FE 51.0 MPa. The workbook's formula is a ring-load result
+bending round the pipe (ovalising under a narrow bearing); FE 52.3 MPa. The workbook's formula is a ring-load result
 (bending along the pipe only), so it leaves that out. Against the workbook's own limit (92.46 MPa) the example still
 passes on all three.
 

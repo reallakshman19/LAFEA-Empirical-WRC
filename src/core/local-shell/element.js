@@ -20,8 +20,12 @@ import {
 import { qualification } from './numeric.js';
 import { DISPLACEMENT_ROTATION_FORMULA_ID, NORMAL_ROTATION, fiveDofTransformation } from './transformation.js';
 
-/** options.normalRotation: see NORMAL_ROTATION in transformation.js; left out, the elements are as they always were. */
-export function buildShellElementEvidence(model, options = {}) {
+/**
+ * options.normalRotation: see NORMAL_ROTATION in transformation.js. DISPLACEMENT by default (docs/SHELL-NORMAL-ROTATION.md);
+ * NODAL_FIT is the rule used before, kept to show the difference.
+ */
+export function buildShellElementEvidence(model, { normalRotation = NORMAL_ROTATION.DISPLACEMENT } = {}) {
+  const options = { normalRotation };
   const nodeMap = new Map(model.nodes.map((node) => [node.nodeId, node]));
   const materialMap = new Map(model.materials.map((material) => [material.materialId, material]));
   return model.elements.map((element) => buildElement(element, nodeMap, materialMap, model.qualificationProfile, options));

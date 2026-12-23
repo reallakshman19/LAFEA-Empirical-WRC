@@ -5,8 +5,15 @@
  *  1. Arrangements A, B, I and J without a pad, and E on its pad, solve; every unit case is in equilibrium (the clamped ends' reactions balance the load,
  *     force and moment) and its strain energy equals the work done.
  *  2. The nested-dissection solve equals the shared envelope (banded) Cholesky.
- *  3. Closed form, away from the shoe: under WC (across the pipe) the shell's bending moment and torque at each ring (summed from element averages, so to 1 %)
- *     equal a uniform clamped–clamped beam's; under WL the axial force does. Under W the section moments obey
+ *  3. Closed form, away from the shoe: under WC (across the pipe) the torque at each ring (summed from element averages, so
+ *     to 1 %) equals a uniform clamped–clamped beam's; under WL the axial force does. Under WC the bending moment obeys
+ *     statics (its slope is the shear, to 1 %) and is the uniform beam's to 1 % of the beam's clamped-end moment F·L/8.
+ *     Until 2026-12-22 it was held to 1 % of its own value at each ring; the inner ring is near where the moment crosses
+ *     zero, so that was 0.26 % of F·L/8 there. With the repaired rotation rule the shoe's stretch of pipe is softer than a
+ *     uniform beam and the clamped ends take a little more: both rings rise by the same 216 and 217 N·mm (0.18 % of
+ *     F·L/8; 1.46 % of the inner ring's own value). CalculiX S8R on the same shoe puts the end moment 0.57 % of F·L/8
+ *     above the uniform beam and the ring moments 0.51 to 0.53 % above it (2.1 % of the inner ring's own value at
+ *     level 1); this FE now reads 0.24 to 0.42 %, 0.01 to 0.20 % before (docs/SHELL-NORMAL-ROTATION.md section 5). Under W the section moments obey
  *     statics (their slope is the shear, half the load). (Under W and WL a uniform beam does not hold: the web
  *     stiffens the pipe in vertical bending, which is why the beam stress taken away comes from the shell's own
  *     section forces.)
@@ -19,7 +26,8 @@
  *     weld-less shell at a plate tip); 5c2 shows each FE number with its last change. The corner peak grows with the
  *     mesh, so it is not used.
  *     The table of docs/HANDOVER.md 3.3zz5 is reproduced to its last printed digit and judged (src/core/mesh-convergence).
- *  6. This engine's own level-0 numbers for that shoe, held so that any change is seen.
+ *  6. This engine's own level-0 numbers for that shoe, held so that any change is seen (re-recorded 2026-12-22 with the
+ *     shell core's DISPLACEMENT rule: every hot spot now settles within 3 %; before, one was still moving).
  *  7. Refusals in plain words.
  */
 import assert from 'node:assert/strict';
@@ -73,10 +81,15 @@ for (const c of Object.values(r0.cases)) assert.ok(Math.max(...c.equilibrium.for
 // 3. Closed form away from the shoe.
 for (const side of ['left', 'right']) {
   for (const ring of r0.cases.WC.sections[side]) {
-    assert.ok(rel(ring.Mz, ring.uniformBeam.Mz) < 1e-2, `WC ${side} x ${ring.x.toFixed(0)}: bending moment ${ring.Mz.toFixed(0)} is the beam's ${ring.uniformBeam.Mz.toFixed(0)}`);
+    const endMoment = (1000 * r0.geometry.L) / 8; // the uniform beam's clamped-end moment under 1 kN at mid-length
+    assert.ok(Math.abs(r0.geometry.load[0] - r0.geometry.L / 2) < 1e-9, 'the shoe is at mid-length');
+    assert.ok(Math.abs(ring.Mz - ring.uniformBeam.Mz) < 1e-2 * endMoment, `WC ${side} x ${ring.x.toFixed(0)}: bending moment ${ring.Mz.toFixed(0)} is the beam's ${ring.uniformBeam.Mz.toFixed(0)} to 1 % of F·L/8 (${endMoment.toFixed(0)})`);
     assert.ok(rel(ring.T, ring.uniformBeam.T) < 1e-2, `WC ${side}: torque ${ring.T.toFixed(0)} is the beam's ${ring.uniformBeam.T.toFixed(0)}`);
   }
   for (const ring of r0.cases.WL.sections[side]) assert.ok(rel(ring.N, ring.uniformBeam.N) < 1e-3, `WL ${side}: axial force ${ring.N.toFixed(1)} is the beam's ${ring.uniformBeam.N}`);
+  const [p, q] = r0.cases.WC.sections[side];
+  const across = Math.abs((q.Mz - p.Mz) / (q.x - p.x));
+  assert.ok(rel(across, 500) < 1e-2, `WC ${side}: the moment changes at the shear, half the 1 kN (${across.toFixed(1)} N)`);
   const [a, b] = r0.cases.W.sections[side];
   const slope = Math.abs((b.My - a.My) / (b.x - a.x));
   assert.ok(rel(slope, 500) < 1e-2, `W ${side}: the moment changes at the shear, half the 1 kN (${slope.toFixed(1)} N)`);
@@ -177,8 +190,8 @@ if (!QUICK) {
 }
 
 // 6. This engine's own level-0 numbers (MPa per kN), held.
-const HELD = {"W shoe out x":0.317673,"W shoe out h":0.64606,"W shoe in x":0.357196,"W shoe in h":0.579529,"W padEdge out x":0.402794,"W padEdge out h":0.343459,"W padEdge in x":0.132193,"W padEdge in h":0.524047,"WL shoe out x":0.493111,"WL shoe out h":0.516937,"WL shoe in x":0.447042,"WL shoe in h":0.337582,"WL padEdge out x":0.619008,"WL padEdge out h":0.407419,"WL padEdge in x":0.105775,"WL padEdge in h":0.594824,"WC shoe out x":1.422066,"WC shoe out h":2.772875,"WC shoe in x":1.116818,"WC shoe in h":1.413419,"WC padEdge out x":1.101868,"WC padEdge out h":0.938901,"WC padEdge in x":0.52052,"WC padEdge in h":0.928726};
-const HELD_CLASSES = {"W shoe out x":"settled","W shoe out h":"within 10%","W shoe in x":"settled","W shoe in h":"settled","W padEdge out x":"settled","W padEdge out h":"settled","W padEdge in x":"within 10%","W padEdge in h":"settled","WL shoe out x":"within 10%","WL shoe out h":"settled","WL shoe in x":"within 10%","WL shoe in h":"settled","WL padEdge out x":"within 10%","WL padEdge out h":"settled","WL padEdge in x":"within 10%","WL padEdge in h":"settled","WC shoe out x":"settled","WC shoe out h":"within 10%","WC shoe in x":"settled","WC shoe in h":"within 10%","WC padEdge out x":"within 10%","WC padEdge out h":"settled","WC padEdge in x":"moving","WC padEdge in h":"settled"};
+const HELD = {"W shoe out x":0.385467,"W shoe out h":0.728675,"W shoe in x":0.353193,"W shoe in h":0.588913,"W padEdge out x":0.447779,"W padEdge out h":0.377511,"W padEdge in x":0.135242,"W padEdge in h":0.523515,"WL shoe out x":0.619561,"WL shoe out h":0.63044,"WL shoe in x":0.519234,"WL shoe in h":0.312658,"WL padEdge out x":0.738215,"WL padEdge out h":0.497612,"WL padEdge in x":0.047969,"WL padEdge in h":0.678413,"WC shoe out x":1.423847,"WC shoe out h":3.167542,"WC shoe in x":1.08708,"WC shoe in h":1.647915,"WC padEdge out x":1.148727,"WC padEdge out h":1.076904,"WC padEdge in x":0.474521,"WC padEdge in h":1.087238};
+const HELD_CLASSES = {"W shoe out x":"settled","W shoe out h":"settled","W shoe in x":"settled","W shoe in h":"settled","W padEdge out x":"settled","W padEdge out h":"settled","W padEdge in x":"settled","W padEdge in h":"settled","WL shoe out x":"settled","WL shoe out h":"settled","WL shoe in x":"settled","WL shoe in h":"settled","WL padEdge out x":"settled","WL padEdge out h":"settled","WL padEdge in x":"settled","WL padEdge in h":"settled","WC shoe out x":"settled","WC shoe out h":"settled","WC shoe in x":"settled","WC shoe in h":"settled","WC padEdge out x":"settled","WC padEdge out h":"settled","WC padEdge in x":"settled","WC padEdge in h":"settled"};
 const now = Object.fromEntries(Object.entries(study).map(([k, v]) => [k, Number(v[0].toFixed(6))]));
 if (!QUICK) assert.deepEqual(classes, HELD_CLASSES, 'the mesh study\'s classes are the held ones');
 for (const [k, v] of Object.entries(HELD)) assert.ok(Math.abs(now[k] - v) <= 2e-6 * Math.max(1, Math.abs(v)), `${k}: ${now[k]} is the held ${v}`);

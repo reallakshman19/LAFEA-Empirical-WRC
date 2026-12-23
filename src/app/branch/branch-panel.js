@@ -24,6 +24,7 @@ import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems }
 import { branchSketchSvg } from './branch-sketch.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -44,8 +45,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Branch connection (welded-on branch)',
     basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; shell FE. Lengths mm, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [{ act: 'openModeller', label: 'Open in modeller' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
+    <div data-slot="modellerNote" hidden></div>
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Branch inputs', body: [
     groupHtml('Design', BRANCH_FIELDS.design, CONTROLS),
@@ -154,7 +156,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       <table class="wrc__table" data-role="branch-fe-table"><thead><tr><th>Moment on the branch</th><th>k, shell FE</th><th>k convergence</th><th>k, EPRI eq.</th><th>C, shell FE</th><th>C convergence</th><th>i ≈ C/2</th><th>i, EPRI eq.</th><th>Peak at</th></tr></thead><tbody>
       ${keys.map(([k, label]) => `<tr><td>${label}</td><td>${f2(last.branch.k[k])}</td>${verdict(`k-${k}`)}<td>${f2(epri?.k[k])}</td><td>${f2(last.branch.C[k])}</td>${verdict(`C-${k}`)}<td>${f2(last.branch.i[k])}</td><td>${f2(epri?.i.branch[k])}</td><td>${esc(last.branch.where[k].side)} side, ${esc(last.branch.where[k].surface)}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's k is within 15 % for most branches above d/D 0.4 and low for small branches; see the Status page's benchmarks and docs/BRANCH.md.</p>
+      <p class="wrc__help">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's in-plane and out-of-plane k are within 15 % in 50 of 52 comparisons each; its torsion k is low for small branches, and its C reads high on small or thin branches (more than 25 % high on 9 of the 26 in-plane); see the Status page's benchmarks and docs/BRANCH.md.</p>
       ${convergenceHtml(study, { judging })}`;
   }
 
@@ -200,7 +202,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
-    if (act === 'feRun') start();
+    if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#branch`); }
+    else if (act === 'modellerBack') { state = normalizeBranchCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
+    else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
@@ -211,6 +215,13 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
 
+  // Roadmap 2.1: the branch sent back from the Local modeller is already the saved case; say what changed.
+  const arrival = takeArrival('branch-connection');
+  if (arrival) {
+    const box = $('[data-slot="modellerNote"]');
+    box.hidden = false;
+    box.innerHTML = `<p class="wrc__help" data-role="branch-from-modeller"><strong>${esc(arrival.note)}</strong> <button type="button" data-act="modellerBack">Put the case back as it was</button></p>`;
+  }
   fill();
   render();
   return {
