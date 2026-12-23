@@ -178,7 +178,9 @@ This section is about matching CalculiX's shells. Section 5a says where that is 
 - **The shoe's gusset end:** like for like (pad centred on the wall, read at the shells' spot) the app is within 2 % of the solid and
   the shells 6 % low. At the real toe the app is 15 % low.
 - **Control:** with every wall of the example at a tenth, CalculiX's shells give the solid's bending flexibility within 1 %.
-- **Not covered:** nozzle, shoe WC and WL. No weld bead is modelled.
+- **Not covered here:** nozzle, shoe WC and WL. No weld bead is modelled.
+- **Many sizes** (`solid/sizes.mjs`; the results page, "By size"): trunnions without and with a weld, welded branches, and the nozzle
+  check's attachment. They show which misses belong to the wall theory and which to where a tab reads or how rigid it makes the attachment.
 
 **Peak stresses against EPRI get worse.** ADV/JNC found C in-plane within its 25 % goes from 22 to 17 of 26 models, and
 out-of-plane from 25 to 18. The owner should see this next to the gains before saying yes.

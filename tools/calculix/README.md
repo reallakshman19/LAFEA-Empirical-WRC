@@ -8,6 +8,7 @@ FLANGE_DIR=../Advanced_Analysis node tools/calculix/run.mjs   # every case, abou
 node tools/calculix/run.mjs --case shoe,nozzle                # some cases
 node tools/calculix/self-test.mjs                             # the gate can fail (no CalculiX needed)
 node tools/calculix/solid/run.mjs                             # the solid model, about 5 minutes; not in CI
+node tools/calculix/solid/sizes.mjs                           # joint stresses by size against solids, about 15 minutes; not in CI
 ```
 
 CalculiX: `ccx` on the path, or its path in `CCX`. The numbers here are from CalculiX 2.21.
@@ -35,7 +36,7 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
 ## Files
 
 `cases/` one module a case (`app()`, `calculix()`, `quantities`, `about`); `lib/` decks, meshes and reading;
-`solid/` the solid model; `run.mjs --write` writes `public/calculix/results.json`; `solid/run.mjs --write` writes `public/calculix/solid.json`; `convergence.mjs` writes `public/calculix/convergence.json`.
+`solid/` the solid model; `run.mjs --write` writes `public/calculix/results.json`; `solid/run.mjs --write` writes `public/calculix/solid.json`, `solid/sizes.mjs --write` writes `sizes.json` beside it; `convergence.mjs` writes `public/calculix/convergence.json`.
 
 ## Things to know about CalculiX
 
@@ -66,7 +67,12 @@ of the gate or of CI. `solid/run.mjs` exits 1, and writes nothing, when a finer 
 not reciprocal, or when the thin-wall control fails: with every wall of the example trunnion at a tenth, its bending flexibility
 must be the CalculiX shells' within 1 %.
 
-Limits: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
+`solid/sizes.mjs` takes the same solid through many sizes and reads the app's stress at the toe against it: beside a trunnion
+without a weld, at a fillet weld on a trunnion or a branch (both joints the tabs show), and round the nozzle check's attachment,
+which is a full bar in the solid. After a change to the app, `--app --write` runs only the app's side again. Six of the solids are
+solved again on a finer mesh, with the same 3 % rule. No branch or welded trunnion with a pad, no torsion, no rectangular attachment.
+
+Limits of `solid/run.mjs`: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
 over its whole face, as both shell codes take it.
 
 ## What it shows (23 Dec 2026)
