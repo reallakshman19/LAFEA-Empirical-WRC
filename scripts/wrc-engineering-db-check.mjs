@@ -1,0 +1,159 @@
+/**
+ * The engineering database (src/data, docs/ENGINEERING-DATABASE.md) and the pipe chosen from it. Criteria:
+ *  D1. the pipe tables are the imported ones, unchanged (pinned), with their standard, edition, file and commit;
+ *  D2. each size: one diameter, walls rising and thinner than the radius, no wall or schedule name twice;
+ *  D3. they agree with two other sets: 40S/80S equal Sch 40/80 up to NPS 10/8 across the two standards, and the shoe
+ *      workbook's own pipe walls (one known difference, reported to the owner);
+ *  D4. a lookup gives the tables' value with its source; anything not in a table is refused, never the nearest;
+ *  D5. S is Table A-1's, linear between columns, equal to the shoe lookup, and refused past the row's ends, at a blank
+ *      temperature and above 427 °C for the mixed 316/316L row;
+ *  D6. a choice fills its values, a new size clears the old wall, an override survives a new temperature, and what the
+ *      database cannot give is left blank (INPUT_REQUIRED), never the old value;
+ *  D7. the branch tab: a choice changes only its own pipe, a case saved before the database keeps its numbers.
+ */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { PIPE_DIMENSIONS } from '../src/data/pipe-dimensions.js';
+import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
+import { afterPipeChoice } from '../src/data/pipe-choice.js';
+import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
+import { valueAt } from '../src/app/shoe/shoe-lookup.js';
+import { citation } from '../src/app/ui-kit/fields.js';
+import { DEFAULT_BRANCH_CASE, branchFieldStates, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from '../src/app/branch/branch-case.js';
+import { buildBranchRecordHtml } from '../src/app/branch/branch-record.js';
+
+let checks = 0;
+const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
+const m10 = PIPE_DIMENSIONS['B36.10M'];
+const m19 = PIPE_DIMENSIONS['B36.19M'];
+const wallOf = (t, nps, name) => t.sizes.find((s) => s[0] === nps)?.[3].find(([n]) => n.split('/').includes(name))?.[1];
+
+{
+  const pin = crypto.createHash('sha256').update(JSON.stringify([m10.sizes, m19.sizes])).digest('hex');
+  assert.equal(pin, 'dbc743043c8aaebafaff86316b9653583ef38ec2b6eeaca22f905d1e6f7de1d7', 'the tables changed: import them again and state why');
+  assert.deepEqual([m10, m19].map((t) => [t.sizes.length, t.sizes.reduce((n, s) => n + s[3].length, 0)]), [[44, 766], [25, 93]]);
+  for (const t of [m10, m19]) {
+    assert.match(t.standard, /^ASME B36\.1[09]M$/u);
+    assert.equal(t.edition, '2004');
+    assert.match(t.from.commit, /^[0-9a-f]{40}$/u);
+    assert.match(t.from.sha256, /^[0-9a-f]{64}$/u);
+  }
+  ok('D1. the pipe tables are the imported ones, with their source');
+}
+
+for (const t of [m10, m19]) {
+  t.sizes.forEach(([nps, dn, od, walls], i) => {
+    const at = `${t.standard} NPS ${nps}`;
+    assert.ok(i === 0 || (od > t.sizes[i - 1][2] && dn > t.sizes[i - 1][1]), `${at}: sizes rise`);
+    walls.forEach(([, w], j) => assert.ok(w > 0 && w < od / 2 && (j === 0 || w > walls[j - 1][1]), `${at}: wall ${w}`));
+    const names = walls.flatMap(([n]) => n.split('/')).filter(Boolean);
+    assert.equal(new Set(names).size, names.length, `${at}: a schedule twice`);
+  });
+}
+ok('D2. one diameter a size, walls rising, no schedule twice');
+
+{
+  for (const [nps] of m19.sizes) {
+    const n = nps.split(' ').reduce((sum, x) => sum + (x.includes('/') ? x.split('/')[0] / x.split('/')[1] : Number(x)), 0);
+    if (n <= 10) assert.equal(wallOf(m19, nps, '40S'), wallOf(m10, nps, '40'), `40S NPS ${nps}`);
+    if (n <= 8) assert.equal(wallOf(m19, nps, '80S'), wallOf(m10, nps, '80'), `80S NPS ${nps}`);
+  }
+  const name = (n) => ({ 0.5: '1/2', 0.75: '3/4', 1.5: '1 1/2' }[n] ?? String(n));
+  const differ = [];
+  let compared = 0;
+  for (const [nps, cs, , csWall, , , ss, ssWall] of SHOE_DB.schedule.rows) {
+    for (const [table, schedule, wall] of [[m10, cs, csWall], [m19, ss, ssWall]]) {
+      const ours = wallOf(table, name(nps), String(schedule).toUpperCase());
+      if (ours === undefined) continue;
+      compared += 1;
+      if (ours !== wall) differ.push(`NPS ${nps} ${schedule}: ${wall} against ${ours}`);
+    }
+  }
+  assert.ok(compared >= 35, `${compared} walls compared`);
+  assert.deepEqual(differ, ['NPS 10 10S: 4.49 against 4.19']);
+  ok(`D3. the two standards agree, and ${compared - 1} of ${compared} walls equal the shoe workbook's (NPS 10 Sch 10S: its 4.49 mm, B36.19M 4.19 mm)`);
+}
+
+{
+  assert.deepEqual(pipeOutsideDiameter('6'), { ok: true, value: 168.3, source: { standard: 'ASME B36.10M', edition: '2004', table: 'pipe dimension table', note: 'NPS 6' } });
+  assert.deepEqual([pipeOutsideDiameter('10').value, pipeOutsideDiameter('10', 'B36.19M').value], [273, 273.1]);
+  const w = pipeWall('6', 'B36.10M:7.11');
+  assert.equal(w.value, 7.11);
+  assert.equal(citation(w.source), 'ASME B36.10M, 2004, pipe dimension table (NPS 6, Sch 40 / STD)');
+  assert.equal(citation(pipeWall('6', 'B36.19M:7.11').source), 'ASME B36.19M, 2004, pipe dimension table (NPS 6, Sch 40S)');
+  for (const [nps, id] of [['6', 'B36.10M:7.1'], ['7', 'B36.10M:7.11'], ['30', 'B36.19M:9.53'], ['6', ''], ['6', undefined], ['', 'B36.10M:7.11'], ['6', 'X:7.11']]) assert.equal(pipeWall(nps, id).ok, false, `${nps} ${id}`);
+  for (const nps of ['7', '', undefined, '6.0']) assert.equal(pipeOutsideDiameter(nps).ok, false, String(nps));
+  assert.equal(pipeOutsideDiameter('36', 'B36.19M').ok, false, 'B36.19M stops at NPS 30');
+  // Every option of every dropdown gives a value.
+  let options = 0;
+  for (const { value: nps } of pipeSizeOptions()) for (const { value } of pipeWallOptions(nps).flatMap((g) => g.options)) { options += 1; assert.ok(pipeWall(nps, value).ok); }
+  assert.equal(options, 859);
+  assert.deepEqual(pipeWallOptions(''), []);
+  ok('D4. every option gives its value and source; anything else is refused, not the nearest');
+}
+
+{
+  const grades = pipeGradeOptions().map((o) => o.value);
+  assert.equal(grades.length, 10);
+  for (const grade of grades) {
+    for (const T of [-20, 20, 37, 65, 93.3, 115, 204.4, 260, 300, 371, 420, 440, 482]) {
+      const [a, b] = [allowableStress(grade, T), valueAt(grade, T)];
+      if (/316L$/u.test(grade) && T > 427) { assert.equal(a.ok, false, `${grade} ${T}`); continue; }
+      assert.equal(a.ok, b.ok, `${grade} ${T}`);
+      if (a.ok) { assert.ok(Math.abs(a.value - b.MPa) <= 0.005 + 1e-9, `${grade} ${T}`); assert.match(citation(a.source), /^ASME B31\.3, 2014, Table A-1 \(/u); }
+    }
+  }
+  // By hand: A106 Gr.B at 550 °F is 18.5 and at 600 °F 17.9 ksi, so 18.2 at 575 °F (301.67 °C), × 6.894757 = 125.48 MPa.
+  const s = allowableStress('A106 Gr.B', (575 - 32) / 1.8);
+  assert.equal(s.value, 125.48);
+  assert.match(s.source.note, /18\.2 ksi, between 550 and 600 °F; 550 °F is interpolated in the source workbook/u);
+  assert.equal(allowableStress('A106 Gr.B', 20).value, 137.9);
+  for (const T of ['', ' ', null, undefined, NaN, 'x', -30, 440, 500]) assert.equal(allowableStress('A106 Gr.B', T).ok, false, String(T));
+  assert.equal(allowableStress('A283 Gr.X', 20).ok, false);
+  assert.ok(grades.every((g) => !/^(A283|A516|A240|A387)/u.test(g)), 'plate grades are not offered for pipe');
+  ok('D5. S follows Table A-1 and is refused outside it');
+}
+
+{
+  const none = { nps: '', schedule: '', grade: '', outsideDiameter: 200, wall: 9, S: 100 };
+  const go = (pipe, key, value, tempC = 20) => afterPipeChoice(key, { pipe, tempC }, { pipe: { ...pipe, [key]: value }, tempC });
+  const sized = go(none, 'nps', '10');
+  assert.deepEqual([sized.outsideDiameter, sized.wall, sized.schedule, sized.S], [273, '', '', 100]);
+  const s10 = go(sized, 'schedule', 'B36.19M:4.19');
+  assert.deepEqual([s10.outsideDiameter, s10.wall], [273.1, 4.19], 'the schedule\'s own standard gives the diameter');
+  assert.deepEqual(go({ ...s10, outsideDiameter: 270 }, 'schedule', 'B36.10M:9.27').outsideDiameter, 270, 'an overridden diameter stays');
+  assert.deepEqual([go(s10, 'nps', '12').wall, go(s10, 'nps', '12').schedule], ['', ''], 'a new size clears the old wall');
+  assert.deepEqual([go(s10, 'nps', '').outsideDiameter, go(s10, 'nps', '').wall], [273.1, 4.19], 'clearing the size keeps the numbers');
+  const g = go(s10, 'grade', 'A106 Gr.B');
+  assert.equal(g.S, 137.9);
+  assert.equal(go(s10, 'grade', 'A106 Gr.B', '').S, '', 'no temperature, no S');
+  const heat = (pipe, from, to) => afterPipeChoice('temperature', { pipe, tempC: from }, { pipe, tempC: to }).S;
+  assert.equal(heat(g, 20, 371), allowableStress('A106 Gr.B', 371).value);
+  assert.equal(heat(g, 20, 600), '', 'past the table, S is left blank');
+  assert.equal(heat({ ...g, S: '' }, 600, 20), 137.9);
+  assert.equal(heat({ ...g, S: 90 }, 20, 371), 90, 'an override stays');
+  assert.equal(heat(none, 20, 371), 100, 'no grade, S is the user\'s');
+  ok('D6. a choice fills its values; nothing old is kept where the database has no answer');
+}
+
+{
+  const start = normalizeBranchCase();
+  const c = withBranchInput(withBranchInput(start, 'run.nps', '8'), 'run.schedule', 'B36.10M:8.18');
+  assert.deepEqual([c.run.outsideDiameter, c.run.wall], [219.1, 8.18]);
+  assert.deepEqual(c.branch, start.branch);
+  assert.deepEqual(start, normalizeBranchCase(), 'the case before is not changed');
+  assert.equal(runBranchCase(withBranchInput(start, 'run.nps', '8')).status, 'INPUT_REQUIRED');
+  assert.equal(branchFieldStates(withBranchInput(c, 'run.wall', 7))['run.wall'].state, 'override');
+  const hot = withBranchInput(withBranchInput(withBranchInput(c, 'run.grade', 'A106 Gr.B'), 'branch.grade', 'A106 Gr.B'), 'design.temperature', 371);
+  assert.ok(hot.run.S === hot.branch.S && hot.run.S === allowableStress('A106 Gr.B', 371).value);
+  assert.ok(branchScheduleOptions(c)['run.schedule'].flatMap((g) => g.options).some((o) => o.value === 'B36.10M:8.18'));
+  // Saved before the database (version 1): its numbers stay and are typed or the example's, never "override".
+  const { nps, schedule, grade, ...oldRun } = { ...DEFAULT_BRANCH_CASE.run, wall: 6 };
+  const old = normalizeBranchCase({ version: 1, design: { pressure: 1, angle: 90 }, run: oldRun });
+  assert.deepEqual([old.run.nps, old.run.schedule, old.run.grade, old.run.wall, old.design.temperature], ['', '', '', 6, '']);
+  assert.ok(nps && schedule && grade === '' && Object.values(branchFieldStates(old)).every((s) => s.state !== 'override'));
+  const html = buildBranchRecordHtml(hot, { generatedAt: new Date(0) });
+  for (const text of ['NPS 8 (DN 200)', 'Sch 40 / STD, 8.18 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD)', 'ASME B31.3, 2014, Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  ok('D7. the branch tab fills from the database, keeps old cases, and its record names each source');
+}
+console.log(`${checks} checks passed`);

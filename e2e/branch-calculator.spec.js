@@ -19,7 +19,8 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('Adequate');
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('690.6'); // the workbook's A2 + A3 + A4
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('42.9'); // the workbook's A1
-  await expect(tab.locator('[data-source="run.outsideDiameter"]')).toHaveText('Source: Example (CRF branch reinforcement workbook)');
+  await expect(tab.locator('[data-source="run.S"]')).toHaveText('Source: Example (CRF branch reinforcement workbook)');
+  await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 6, Sch 10)');
   await expect(tab.locator('[data-role="branch-steps"] tbody tr')).toHaveCount(11);
   await expect(tab.locator('[data-role="branch-sif"] tbody tr')).toHaveCount(3);
   await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(5);
@@ -29,6 +30,49 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.locator('[data-bk="design.pressure"]').fill('20');
   await expect(tab.locator('[data-source="design.pressure"]')).toHaveText('Source: Typed');
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('Not adequate');
+
+  // The shared page kit: the sketch shows the case's own numbers; a blank input is marked and named, not assumed.
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await expect(tab.locator('[data-role="branch-sketch"]')).toContainText('run ⌀ 168.3 mm × 3.4 mm wall');
+  await tab.locator('[data-bk="run.E"]').fill('');
+  await expect(tab.locator('[data-source="run.E"]')).toHaveText('INPUT_REQUIRED');
+  await expect(tab.locator('[data-bk="run.E"]')).toHaveAttribute('aria-invalid', 'true');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E');
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('Input required: Run pipe: quality factor E');
+  await tab.locator('[data-act="reset"]').click();
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('690.6');
+
+  // The engineering database: a size asks for its schedule, the schedule and material fill the wall and S, and an
+  // override is marked; a new temperature gives the material's new S.
+  const pick = (path, value) => tab.locator(`[data-bk="${path}"]`).selectOption(value);
+  await expect(tab.locator('[data-bk="run.schedule"]')).toHaveValue('B36.10M:3.4');
+  await pick('run.nps', '8');
+  await expect(tab.locator('[data-bk="run.outsideDiameter"]')).toHaveValue('219.1');
+  await expect(tab.locator('[data-source="run.wall"]')).toHaveText('INPUT_REQUIRED');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run nominal wall');
+  await pick('run.schedule', 'B36.10M:8.18');
+  await expect(tab.locator('[data-bk="run.wall"]')).toHaveValue('8.18');
+  await pick('run.grade', 'A106 Gr.B');
+  await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('137.9');
+  await tab.locator('[data-bk="design.temperature"]').fill('371');
+  await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B, 16.7');
+  await tab.locator('[data-bk="run.wall"]').fill('7');
+  await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Override: ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD) gives 8.18 mm');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');
+  await tab.locator('[data-act="reset"]').click();
+
+  // The record: every step with its source, printed from its own window or downloaded.
+  const popupPromise = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator('h1')).toHaveText('Branch connection: calculation record');
+  await expect(popup.locator('[data-role="record-steps"] tr')).toHaveCount(15);
+  await expect(popup.locator('[data-role="record-verdict"]')).toContainText('690.6');
+  await expect(popup.locator('[data-role="record-utilisation"] li')).toHaveAttribute('data-state', 'pass');
+  await popup.close();
+  const downloadPromise = page.waitForEvent('download');
+  await tab.locator('[data-act="downloadRecord"]').click();
+  expect((await downloadPromise).suggestedFilename()).toBe('branch-on-a-run-pipe-branch-record.html');
 
   // The FE needs a square branch.
   await tab.locator('[data-act="reset"]').click();
