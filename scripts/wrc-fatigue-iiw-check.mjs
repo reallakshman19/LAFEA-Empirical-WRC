@@ -160,4 +160,4 @@ ok('F7 branch: per-unit ranges');
 }
 ok('F8 shoe stations: across the toe, signs disregarded');
 
-console.log(`fatigue-iiw-check: ${checks} pass`);
+console.log(`wrc-fatigue-iiw-check: ${checks} pass`);

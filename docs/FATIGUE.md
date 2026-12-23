@@ -2,7 +2,7 @@
 
 Agent ADV/FEA, 2026-12-23 (work-plan row ADV/FEA-44). Code: `src/app/fatigue/` (`iiw-fatigue.js` the curve and the
 screen, `fatigue-ranges.js` the ranges from the FE results, `fatigue-card.js` the section on each tab). Check:
-`scripts/fatigue-iiw-check.mjs` (in `check:all`). Browser test: `e2e/trunnion-calculator.spec.js` (the screen on the trunnion tab, after its FE run).
+`scripts/wrc-fatigue-iiw-check.mjs` (in `check:all`). Browser test: `e2e/trunnion-calculator.spec.js` (the screen on the trunnion tab, after its FE run).
 
 ## 1. What it is
 
