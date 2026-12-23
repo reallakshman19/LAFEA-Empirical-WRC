@@ -260,21 +260,11 @@ pressure are on the unsafe side.
   6 -40 %, model 33 -31 %. So those misses are not this FE's. One contributor can be computed: EPRI's beam takes
   1.3/(E·I) for twisting, a pipe at ν 0.28 has 1.28, and the difference, 0.02·Lb/do, is 0.22 of model 1's k of 0.306
   and 0.13 of model 3's 0.313. Whether EPRI's own FE carries the same difference is not known.
-- **C gets worse on small thin branches.** C is the highest element stress at the weld line. That line is at the run's
-  mid-wall, inside the run's metal. Read only outside the wall overlap, C falls below EPRI instead (in-plane /
-  out-of-plane):
-
-  | Model | Read at the weld line | Read outside the overlap |
-  |---|---|---|
-  | 1 | +62.9 / +52.6 % | -22 / -26 % |
-  | 3 | +81.2 / +67.4 % | -18 / -15 % |
-  | 6 | +55.8 / +48.7 % | -17 / -14 % |
-  | 11 | +16.2 / +15.6 % | -1 / +1 % |
-  | 13 | +14.8 / +12.5 % | -6 / -10 % |
-  | 33 | +57.2 / +43.9 % | -37 / -34 % |
-
-  Where EPRI read its C is not established here, so no reading is chosen to fit. It is a question for ADV/JNC-05 (the
-  corner peak). Until it is settled, roadmap 1.3's "no loss on C" is **not met**.
+- **C gets worse at the weld line, and right where EPRI reads it.** The page reads C at the weld line, which is at the
+  run's mid-wall, inside the run's metal. TR-110996 (section 2.6, Figure 2-5) reads it t/2 along the run and T/2 up the
+  branch. Read there, with the option on, C is within the limits on 26 of 26 models for all three moments, against 17, 18
+  and 26 at the weld line. With today's default the same reading gives 20, 16 and 26, so the two changes belong together.
+  Every model: docs/BRANCH.md section 4. The page's C has not been moved; that is the owner's decision.
 
 ## 7. Limits
 

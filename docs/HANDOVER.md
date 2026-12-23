@@ -1760,9 +1760,12 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - `src/app/stress-categories/`: the adapters for the nozzle, trunnion and lug shell FE and for the skirt, and the view.
   `nozzle-view.js` is loaded when an FE run starts, not with the page (the first load is near its 500 kB limit); the
   reports are handed its renderer. The convergence series has four more numbers, the membrane at A, B, C and D.
-- No solver, frozen value or WRC 537 number changed. The Trunnion, Shoe, Branch and Bare pipe tabs are not covered.
+- No solver, frozen value or WRC 537 number changed. The Branch and Bare pipe tabs are not covered.
+- 2026-12-23, the Trunnion and Shoe tabs: `trunnion-fe.js` and `shoe-fe.js` also give the stress at the toe itself
+  (`section`, beside the hot spots, which are unchanged); `trunnion-categories.js` and `shoe-categories.js` sort it. S is
+  the tab's Sh. The modeller's trunnion page does not show them.
 - Checks: `lafea-stress-categories-check` and its falsifiers, `wrc-nozzle-categories-check` (the γ = 5 nozzle, about
-  10 s). Browser: in `wrc-calculator`, `wrc-vessel-fe-report` and `skirt-calculator`. Record: docs/STRESS-CATEGORIES.md.
+  10 s), `lafea-toe-categories-check` and its falsifiers, `wrc-toe-section-fe-check`. Browser: in `wrc-calculator`, `wrc-vessel-fe-report` and `skirt-calculator`. Record: docs/STRESS-CATEGORIES.md.
 
 ### 3.3zz21 One convergence verdict for every FE number (roadmap 1.1, 2026-12-22)
 

@@ -8,3 +8,7 @@
 .sc__bar i[data-pass="false"] { background: var(--ui-bad); }
 .sc__bar i[data-pass="open"] { background: var(--ui-warn); }
 .sc__open { color: var(--ui-warn); }
+/* A shoe's sections are named by their place on the pipe: room for it. */
+.sc [data-role="category-table"] td:last-child { min-width: 190px; }
+.sc [data-role="category-table"] small { white-space: nowrap; }
+.sc [data-role="category-sections"] td:first-child { min-width: 230px; }

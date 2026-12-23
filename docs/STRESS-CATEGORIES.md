@@ -93,14 +93,49 @@ Its PL at B fell as the mesh was refined (22.65, 21.00, 15.41 MPa) and the conve
 
 At a thick shell like this one, a low PL at one point is still not evidence of margin where the WRC 537 value is higher.
 
-## 6. Not covered
+## 6. The Pipe trunnion and Pipe shoe tabs (2026-12-23)
 
-- The Trunnion, Shoe and Branch tabs: their FE returns hot-spot stresses only, so it has to give the section at the weld
-  toe as well.
+**Read-out.** Their FE read hot spots only (0.4t and 1.0t, carried to the toe). It now also gives the stress at the toe
+itself, on both surfaces, from the wall beyond the toe; the surfaces give the membrane and the bending. At the weld that
+wall is the pipe and pad as one plate, at the pad's edge the pipe. No hot spot changed. The pipe's own beam stress is
+taken away, as in the comparison with Kellogg on both tabs, so **check it with the piping**.
+
+**The owner's choices, 2026-12-23:**
+
+| | Pipe trunnion | Pipe shoe |
+|---|---|---|
+| Load type | none on the tab: the row as written. "Thermal case": the range limit only | sustained, hydrotest, blast and other: the sustained rule. Occasional: the same with k = the case's allowable ÷ Sh. Thermal: the range limit only |
+| S | the tab's Sh | the tab's Sh |
+
+Sh is a B31.3 allowable of the pipe, **not a VIII-2 allowable**; the page says so. A blank Sh, pressure or trunnion load
+gives Input required. An occasional allowable below Sh is refused: k is 1 or more.
+
+**Stresses.** Pressure adds p·Rm/T around and p·Rm/2T along on the pipe's own wall, as Kellogg takes it. The trunnion's
+loads keep their signs, at A, B, C and D of the weld and of the pad's edge. The shoe is read at every toe beside its plates
+and pad, with WL and WC both ways; the page lists the sections that govern. The corners of plates are left out: the
+stress there grows with the mesh.
+
+**Examples, the shown mesh, MPa:**
+
+| Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
+|---|---|---|---|---|---|
+| Trunnion, no load type | 211.0 | 213.2 | 219.0 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
+| Shoe, sustained | 20.2 | 22.5 | 35.0 | 120, 180, 180 | neither passed |
+| Shoe, thermal | – | – | 51.0 | 360 | not passed |
+| Shoe, occasional | 20.2 | 28.4 | 68.6 | 159.6, 239.4, 239.4 | PL passed, the sum not |
+
+The trunnion is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
+none moves more than 1 % on the last mesh, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
+never passes. The page then says "unconfirmed".
+
+## 7. Not covered
+
+- The Branch tab: it has no branch moments to enter, so its categories would be incomplete.
 - Ratcheting, plastic collapse and fatigue; Sy, and the conditions on S_PS.
 - The mechanical loads on a skirt.
 
-## 7. Checks
+## 8. Checks
 
 `scripts/lafea-stress-categories-check.mjs`, its falsifiers (20), and `scripts/wrc-nozzle-categories-check.mjs`, which
-holds the FE column of section 5 to 1 %.
+holds the FE column of section 5 to 1 %. For section 6: `scripts/lafea-toe-categories-check.mjs`, its falsifiers (19), and
+`scripts/wrc-toe-section-fe-check.mjs` (about 20 s).
