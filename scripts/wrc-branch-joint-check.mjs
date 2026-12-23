@@ -1,5 +1,5 @@
 /**
- * The branch tab's comparison of two joints (roadmap 1.3; src/app/branch/branch-joint*.js; docs/BRANCH.md section 3).
+ * The branch tab's comparison of two joints (roadmap 1.3; src/app/branch/branch-joint*.js on src/app/joint/; docs/BRANCH.md section 3).
  *  J1. the weld leg is the reinforcement check's own least fillet (B31.3 328.5.4), and there is none when that check stops;
  *  J2. the two specs differ in the joint only, and leave the page's own spec as it was;
  *  J3. k, C and the hot spot are the model's own, the hot spot the largest at the weld toe on M/Z, and not read where a
@@ -12,8 +12,9 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_BRANCH_CASE, normalizeBranchCase, runBranchCase } from '../src/app/branch/branch-case.js';
 import { branchFeSpec } from '../src/app/branch/branch-fe-spec.js';
-import { JOINTS, JOINT_LIMITS, jointConvergence, jointNumbers, jointRows, jointSpecs, jointWeldLeg } from '../src/app/branch/branch-joint.js';
-import { jointSketchSvg, jointSummary, jointTableHtml } from '../src/app/branch/branch-joint-view.js';
+import { JOINT_LIMITS, jointConvergence, jointNumbers, jointRows, jointWeldLeg } from '../src/app/branch/branch-joint.js';
+import { branchJointSketch, jointSummary, jointTableHtml } from '../src/app/branch/branch-joint-view.js';
+import { JOINTS, jointSpecs } from '../src/app/joint/joints.js';
 import { buildBranchRecordHtml } from '../src/app/branch/branch-record.js';
 import { judgedOf } from '../src/app/convergence/convergence-view.js';
 
@@ -81,9 +82,9 @@ ok('J4. the rigid joint\'s C never passes; settled numbers do');
   assert.ok(html.includes('−25 %') && html.includes('+50 %') && !/NaN|undefined|null/u.test(html));
   assert.ok(jointTableHtml(narrow, narrow).includes('—') && !/NaN|undefined|null/u.test(jointTableHtml(narrow, narrow)));
   const dims = { runWall: 3.4, branchWall: 3.05, padThickness: 3.4, leg: 3.02 };
-  const svg = jointSketchSvg(dims);
+  const svg = branchJointSketch(dims);
   for (const text of ['weld leg 3.02 mm', 'branch wall 3.05 mm', 'run 3.4 mm + pad 3.4 mm', 'data-role="joint-rigid"', 'data-role="joint-line"']) assert.ok(svg.includes(text), text);
-  assert.ok(jointSketchSvg({ ...dims, padThickness: 0 }).includes('run wall 3.4 mm') && !/NaN/u.test(svg));
+  assert.ok(branchJointSketch({ ...dims, padThickness: 0 }).includes('run wall 3.4 mm') && !/NaN/u.test(svg));
   const c = caseWith();
   const date = { generatedAt: new Date(0) };
   const joint = { leg: 3.02, dims, line: numbers, rigid, studies };
