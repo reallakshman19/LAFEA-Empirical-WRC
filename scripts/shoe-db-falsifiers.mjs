@@ -11,6 +11,10 @@ export const CHECK = 'scripts/shoe-db-check.mjs';
 export const FALSIFIERS = [
   { name: 'an OD mistyped', covers: ['SHOE-DB-AC2'],
     mutations: [{ file: DB, find: '[10, 273.05]', replace: '[10, 273]' }] },
+  { name: 'the workbook\'s NPS 10 Sch 10S wall back (D8)', covers: ['SHOE-DB-AC2'],
+    mutations: [{ file: DB, find: '"10S", 4.19, 4.49, 295.4426', replace: '"10S", 4.49, 4.49, 295.4426' }] },
+  { name: 'the corrected wall not said (D8)', covers: ['SHOE-DB-AC3'],
+    mutations: [{ file: LOOKUP, find: 'if (corrected && !workbookWall) {', replace: 'if (false) {' }] },
   { name: 'the °F conversion off', covers: ['SHOE-DB-AC3'],
     mutations: [{ file: LOOKUP, find: 'export const cToF = (c) => c * 1.8 + 32;', replace: 'export const cToF = (c) => c * 1.8;' }] },
   { name: 'interpolation from the wrong side', covers: ['SHOE-DB-AC3'],

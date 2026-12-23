@@ -206,6 +206,9 @@ export function ruleType(rules, nps) {
   return null;
 }
 
+/** The correction of a schedule cell, or null: a value the owner replaced, with the workbook's own (D8). */
+export const scheduleCorrection = (nps, column) => SHOE_DB.corrections.find((c) => c.table === 'schedule' && c.nps === Number(nps) && c.column === column) ?? null;
+
 export const millToleranceFor = (nps) => ({ ...(nps > SHOE_DB.rules.millTolerance.npsAbove ? SHOE_DB.rules.millTolerance.large : SHOE_DB.rules.millTolerance.small) });
 
 /**
@@ -222,12 +225,13 @@ export const workbookCriteria = () => ({
 /**
  * A standard shoe, as the workbook would set it up. Input: { table: 'localStress' | 'weld', cls, nps, pad (bool),
  * pressure (bar g), tempC, shoeTempC (optional: the shoe's own temperature; blank = the design temperature),
- * stainless ('316L' or '316', for 316/316L pipe and shoe plate), plate ('STAINLESS' or 'CARBON', an SS shoe's) }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
+ * stainless ('316L' or '316', for 316/316L pipe and shoe plate), plate ('STAINLESS' or 'CARBON', an SS shoe's),
+ * workbookWall (true: the workbook's own wall where it was corrected, D8; only the checks against the workbook use it) }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
  * calculator case's pipe, pad, pressure, materials, shoe, criteria and cases; `sources` says where each field came
  * from (a path such as "pipe.wall" → words). The weld table's shoe is the weld sheet's own section
  * (`weldSection`: type and d, b1, b2), which the caller turns into plates.
  */
-export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pressure, tempC, shoeTempC = '', stainless = DEFAULT_STAINLESS, plate = DEFAULT_PLATE } = {}) {
+export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pressure, tempC, shoeTempC = '', stainless = DEFAULT_STAINLESS, plate = DEFAULT_PLATE, workbookWall = false } = {}) {
   const problems = []; const notes = []; const sources = {};
   const db = SHOE_DB;
   const t = db.shoeTables[table];
@@ -253,12 +257,18 @@ export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pre
   const grade = (table === 'weld' ? db.weldClassGrade : db.classGrade)[cls];
   const ca = cls === 'CS' ? db.rules.corrosionAllowance.CS : db.rules.corrosionAllowance.other;
   const mill = millToleranceFor(n);
-  const wall = tc === 'CS' ? S('csWall') : S('ssWall');
+  const wallColumn = tc === 'CS' ? 'csWall' : 'ssWall';
+  const corrected = scheduleCorrection(n, wallColumn);
+  const wall = corrected && workbookWall ? corrected.workbook : S(wallColumn);
   const schedName = tc === 'CS' ? S('csSchedule') : S('ssSchedule');
   const padT = tc === 'CS' ? S('csPadThickness') : S('ssPadThickness');
   const pipe = { outsideDiameter: od, wall, corrosionAllowance: ca, millTolerance: mill };
   sources['pipe.outsideDiameter'] = `NPS ${n}, OD table`;
   sources['pipe.wall'] = `NPS ${n} schedule ${schedName} (${tc})`;
+  if (corrected && !workbookWall) {
+    sources['pipe.wall'] += `: ${corrected.source}`;
+    notes.push(`Pipe wall: ${corrected.value} mm, from ${corrected.source}. The retired workbook had ${corrected.workbook} mm. Its pad thickness is unchanged.`);
+  }
   sources['pipe.corrosionAllowance'] = `rule: ${cls === 'CS' ? 'CS' : 'not CS'}`;
   sources['pipe.millTolerance'] = `rule: NPS ${n > db.rules.millTolerance.npsAbove ? 'above' : 'up to'} ${db.rules.millTolerance.npsAbove}`;
   const padFields = { on: pad === true, width: col('padWidth'), length: col('padLength'), thickness: padT, millTolerance: { ...mill } };

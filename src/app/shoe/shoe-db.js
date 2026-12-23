@@ -4,7 +4,8 @@
  * workbook and to the calculator's fields, with the workbook's own inconsistencies (D2-D6).
  *
  * Written once from the workbook by a script kept with the owner's private benchmarks; edit it here from now on.
- * scripts/shoe-db-check.mjs keeps it consistent; scripts/shoe-db-oracle-check.mjs proves it equals the workbook.
+ * scripts/shoe-db-check.mjs keeps it consistent; scripts/shoe-db-oracle-check.mjs proves it equals the workbook, but
+ * for the cells in `corrections`.
  * Sources stated by the workbook: allowable stresses ASME B31.3-2014 Table A-1, yield stresses ASME B31.3 Table A-1,
  * hot yield stresses ASME Section II Part D Table Y-1 (ksi; "interpolated" lists the columns the workbook marks as
  * interpolated). Lengths in mm, forces in N, temperatures as labelled. Pure data: no DOM.
@@ -74,6 +75,10 @@ export const SHOE_DB = freeze({
     [56, 1422.4],
     [60, 1524],
   ],
+  /** Cells the owner corrected, with the workbook's own value: no other cell differs from the workbook (D8). */
+  corrections: [
+    { table: 'schedule', nps: 10, column: 'ssWall', value: 4.19, workbook: 4.49, source: 'ASME B36.19M-2004, NPS 10 Sch 10S', decided: '2026-12-23' },
+  ],
   /** Workbook "Schedule": pipe wall and pad by NPS for CS and SS (mm). Pad width "calc" = (OD + pad t)·3.14/3. */
   schedule: {
     columns: ['nps', 'csSchedule', 'od', 'csWall', 'csPadSchedule', 'csPadThickness', 'ssSchedule', 'ssWall', 'ssPadThickness',
@@ -88,7 +93,7 @@ export const SHOE_DB = freeze({
       [4, "Std", 114.3, 6.02, "Std", 6.02, "10S", 3.05, 3.05, 125.93493333333333, 125, 122.82633333333332, 125],
       [6, "Std", 168.3, 7.11, "Std", 7.11, "10S", 3.4, 3.4, 183.59580000000003, 185, 179.71266666666668, 185],
       [8, "Std", 219.1, 8.18, "Std", 8.18, "10S", 3.76, 3.76, 237.8864, 240, 233.26013333333333, 240],
-      [10, "Std", 273, 9.27, "Std", 9.27, "10S", 4.49, 4.49, 295.4426, 295, 290.4395333333334, 295],
+      [10, "Std", 273, 9.27, "Std", 9.27, "10S", 4.19, 4.49, 295.4426, 295, 290.4395333333334, 295],
       [12, "Std", 323.8, 9.53, "Std", 9.53, "10S", 4.57, 4.57, 348.88539999999995, 350, 343.6939333333334, 350],
       [14, "Std", 355.6, 9.53, "Std", 9.53, "10S", 4.78, 4.78, 382.1694, 385, 377.19773333333336, 385],
       [16, "Std", 406.4, 9.53, "Std", 9.53, "10S", 4.78, 4.78, 435.34006666666664, 435, 430.3684, 435],

@@ -68,6 +68,9 @@ test('the source is kept in this browser, and stainless 316L above 400 °C asks 
   await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Type Sh');
   await expect(shoe.locator('[data-sk="materials.Sh"]')).toHaveValue('');
   await expect(shoe.locator('.shoe__notes').first()).toContainText('D3');
+  // NPS 10 Sch 10S takes B36.19M's wall, and says what the workbook had (D8).
+  await expect(shoe.locator('[data-sk="pipe.wall"]')).toHaveValue('4.19');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('ASME B36.19M-2004, NPS 10 Sch 10S. The retired workbook had 4.49 mm');
   await page.reload();
   await page.locator('#empirical-tab-SHOE').click();
   await expect(shoeOf(page).locator('[data-role="shoe-source"]')).toContainText('NPS 10 SS');

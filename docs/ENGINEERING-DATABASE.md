@@ -40,10 +40,10 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 | Gasket m and y | Section VIII Division 1 Appendix 2 with its edition |
 | Quality factor E, weld factor W, coefficient Y | ASME B31.3 Tables A-1B, 302.3.5 and 304.1.1 with their edition |
 
-## For the owner to look at
+## Agreement with the shoe tab
 
-The shoe workbook gives NPS 10 Sch 10S a wall of 4.49 mm; B36.19M-2004 gives 4.19 mm. The shoe tab still uses 4.49 mm,
-since its data is frozen. The other 46 walls the two sources share are equal.
+The 47 walls the shoe tab's tables share with these are equal. One was not: the retired shoe workbook gave NPS 10 Sch 10S
+a wall of 4.49 mm, B36.19M-2004 gives 4.19 mm. The owner had it corrected on 2026-12-23 (`docs/PIPE-SHOE-DATABASE.md`, D8).
 
 ## Using it on a tab
 
