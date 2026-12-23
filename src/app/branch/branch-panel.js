@@ -24,6 +24,7 @@ import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems }
 import { branchSketchSvg } from './branch-sketch.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -44,8 +45,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Branch connection (welded-on branch)',
     basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; shell FE. Lengths mm, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [{ act: 'openModeller', label: 'Open in modeller' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
+    <div data-slot="modellerNote" hidden></div>
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Branch inputs', body: [
     groupHtml('Design', BRANCH_FIELDS.design, CONTROLS),
@@ -200,7 +202,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
-    if (act === 'feRun') start();
+    if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#branch`); }
+    else if (act === 'modellerBack') { state = normalizeBranchCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
+    else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
@@ -211,6 +215,13 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
 
+  // Roadmap 2.1: the branch sent back from the Local modeller is already the saved case; say what changed.
+  const arrival = takeArrival('branch-connection');
+  if (arrival) {
+    const box = $('[data-slot="modellerNote"]');
+    box.hidden = false;
+    box.innerHTML = `<p class="wrc__help" data-role="branch-from-modeller"><strong>${esc(arrival.note)}</strong> <button type="button" data-act="modellerBack">Put the case back as it was</button></p>`;
+  }
   fill();
   render();
   return {
