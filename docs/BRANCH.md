@@ -88,7 +88,8 @@ equilibrium and energy (`scripts/wrc-weld-link-check.mjs` and its falsifiers).
 
 **On the page (2026-12-23, ADV/JNC-06):** the section "How much the weld matters" solves both joints on request, each on up to
 three meshes, and shows k, C and the hot spots side by side, with a dimensioned section, convergence verdicts and plots, and
-four steps in the printed record (`branch-joint.js`, `branch-joint-view.js`, `branch-joint-panel.js`). The page's own FE and every hand
+four steps in the printed record (`branch-joint.js`, `branch-joint-view.js`, `branch-joint-panel.js`, on `src/app/joint/`, which
+the Pipe trunnion tab uses too). The page's own FE and every hand
 number are unchanged.
 
 - The leg is not typed: it is the reinforcement check's own least fillet (B31.3 328.5.4: throat min(0.7·T̄b, 6 mm), leg

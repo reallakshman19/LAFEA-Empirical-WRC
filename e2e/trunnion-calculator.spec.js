@@ -79,8 +79,8 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
 
 // Roadmap R5.1 (docs/TRUNNION-RECORD.md): Input required names a blank input; the sketch; the weld at the pipe
 // (TRN-001 VR-01's ring); the record to download, with its benchmark cases; the case in the project file.
-test('the pipe trunnion tab: input required, sketch, weld check and the validation record', async ({ page }) => {
-  test.setTimeout(120000);
+test('the pipe trunnion tab: input required, sketch, weld check, two weld joints and the validation record', async ({ page }) => {
+  test.setTimeout(240000);
   await page.goto('/index.html#EMPIRICAL');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'TRUNNION'); });
   await page.reload();
@@ -97,6 +97,35 @@ test('the pipe trunnion tab: input required, sketch, weld check and the validati
   await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Input required');
   for (const [k, v] of [['normal', '40'], ['shear', '30'], ['equivalent', '45']]) await tab.locator(`[data-tk="weld.${k}"]`).fill(v);
   await expect(tab.locator('table[data-role="trunnion-weld"] tbody tr')).toHaveCount(3);
+
+  // How much the weld matters (roadmap 1.3): both joints on one coarse mesh, side by side; new loads need no new solve.
+  const joint = tab.locator('[data-slot="joint"]');
+  await expect(joint.locator('[data-role="trunnion-joint-sketch"]')).toContainText('weld leg 6 mm');
+  await tab.locator('[data-tk="weld.leg"]').fill('');
+  await expect(joint.locator('[data-role="trunnion-joint-needs"]')).toContainText('Input required: Fillet weld leg');
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Input required: Fillet weld leg');
+  await tab.locator('[data-tk="weld.leg"]').fill('6');
+  await joint.getByLabel('Then two finer meshes of each joint').uncheck();
+  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
+  await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Done in', { timeout: 100000 });
+  await expect(joint.locator('[data-joint-row]')).toHaveCount(8);
+  for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
+  const toe = joint.locator('[data-joint-row="weld-along"] td').nth(1);
+  const k = joint.locator('[data-joint-row="k-inPlane"] td').nth(1);
+  const [toeBefore, kBefore] = [await toe.innerText(), await k.innerText()];
+  await tab.locator('[data-tk="loads.FL"]').fill('16000');
+  await expect(toe).not.toHaveText(toeBefore);
+  await expect(k).toHaveText(kBefore);
+  await expect(joint.locator('[data-role="trunnion-joint-stale"]')).toBeHidden();
+  const jointPopup = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const jointRecord = await jointPopup;
+  await expect(jointRecord.locator('[data-role="record-joint"]')).toBeVisible();
+  await expect(jointRecord.locator('[data-role="trunnion-joint-table"] [data-joint-row]')).toHaveCount(8);
+  await jointRecord.close();
+  await tab.locator('[data-tk="weld.leg"]').fill('8');
+  await expect(joint.locator('[data-role="trunnion-joint-stale"]')).toBeVisible();
 
   // The engineering database: a size and schedule fill the pipe and the trunnion, a material and temperature fill Sh.
   const pick = (path, value) => tab.locator(`[data-tk="${path}"]`).selectOption(value);
