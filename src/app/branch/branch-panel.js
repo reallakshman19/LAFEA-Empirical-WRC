@@ -9,6 +9,7 @@
  *    EPRI TR-110996.
  *  - The shell FE (branch-fe.js), on request in a Web Worker, a coarse mesh then a finer one: the branch's local
  *    flexibility k and stress index C, beside the equations. A cross-check: no hand number changes.
+ *  - How much the weld matters (branch-joint-panel.js), on request: the FE with two joints, side by side.
  * The case is kept in this browser. Lengths mm, pressure and stresses MPa.
  */
 import '../shoe/shoe.css';
@@ -22,6 +23,7 @@ import { BRANCH_HAND_LIMITS } from './branch-reinforcement.js';
 import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems } from './branch-fe-spec.js';
 import { branchSketchSvg } from './branch-sketch.js';
+import { mountBranchJoint } from './branch-joint-panel.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
@@ -76,6 +78,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <section data-slot="joint"></section>
       </div>
       </div>
     </div>`;
@@ -84,6 +87,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
+  const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
 
   function fill() {
     for (const [path, options] of Object.entries(branchScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -129,6 +133,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       <p class="wrc__help">k is the number of branch outside diameters of extra branch length that gives the junction's own rotation, at the run's outside surface. R/T ${f1(epri.ratios.RT)}, r/t ${f1(epri.ratios.rt)}, r/R ${f2(epri.ratios.rR)}, t/T ${f2(epri.ratios.tT)} (mean radii, walls less corrosion).${epri.inRange ? '' : ` <strong>Outside the EPRI equations' FE range:</strong> ${epri.outside.map(esc).join('; ')}.`}</p>` : '<p class="wrc__help">Enter both pipes\' diameters and walls.</p>';
     $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
+    joint.refresh();
   }
 
   const runKey = () => JSON.stringify(branchFeSpec(state));
@@ -210,7 +215,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
   });
   function record(print) {
-    const build = () => import('./branch-record.js').then((m) => m.buildBranchRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    const build = () => import('./branch-record.js').then((m) => m.buildBranchRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', joint: joint.finished() }));
     openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'branch'), build })
       .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
@@ -228,6 +233,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     getCase: () => structuredClone(state),
     setCase(c) { state = normalizeBranchCase(c); store.set(state); fill(); render(); },
     getResult: () => result,
-    destroy() { stop(); host.replaceChildren(); },
+    destroy() { stop(); joint.destroy(); host.replaceChildren(); },
   };
 }
