@@ -1,5 +1,6 @@
 /** How a WRC 537 result and a load case are laid out in the Results card. The numbers come from the engines, unchanged. */
 import {modellerWrcCase} from './wrc-case-export.js';
+import {LOAD_DIRECTION} from './local-loads.js';
 import {plainReason} from './plain-words.js';
 
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;};
@@ -59,5 +60,5 @@ export function renderLocalLoad(row,load){
     const line=body.insertRow();line.append(el('th',name),...COMPONENTS.map(k=>el('td',shown(values[k]))));
   }
   const title=el('p','','result-row__head');title.append(el('span',load.id,'result-row__name'),'loads on '+load.weld);
-  row.replaceChildren(title,table,el('p',(load.wrc?'WRC 537 directions: '+Object.entries(load.wrc).map(([k,v])=>k+' = '+shown(v)).join(', ')+'. ':'No WRC 537 directions for this host or angle. ')+plainReason(load.reason),'result-row__note'));
+  row.replaceChildren(title,table,el('p',LOAD_DIRECTION+' '+(load.wrc?'WRC 537 directions: '+Object.entries(load.wrc).map(([k,v])=>k+' = '+shown(v)).join(', ')+'. ':'No WRC 537 directions for this host or angle. ')+plainReason(load.reason),'result-row__note'));
 }

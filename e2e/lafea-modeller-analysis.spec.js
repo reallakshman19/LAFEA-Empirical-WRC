@@ -84,8 +84,11 @@ test('physical extrados shell preparation exports intact host and paired offset 
   expect(mesh.sourceIds.host).toBe('host');
   for(const n of mesh.nodes.filter(n=>n.sourceReference==='host')){
     expect(Math.hypot(Math.hypot(n.position[0],n.position[1])-300,n.position[2])).toBeCloseTo(95,6);
-    expect(Math.hypot(n.position[0],n.position[1])).toBeGreaterThan(300);
+    if(n.nodeId.startsWith('H'))expect(Math.hypot(n.position[0],n.position[1])).toBeGreaterThan(300); // the patch is on the outer side
   }
+  // The whole elbow: its inner side too, clamped at its two ends.
+  expect(mesh.nodes.some(n=>n.sourceReference==='host'&&Math.hypot(n.position[0],n.position[1])<206)).toBe(true);
+  expect(mesh.ends.start).toBeCloseTo(300*Math.PI/4,9);expect(mesh.ends.end).toBeCloseTo(300*Math.PI/4,9);
   console.log('physical extrados exported '+mesh.nodes.length+' nodes, '+mesh.elements.length+' triangles, '+mesh.interfacePairs.length+' offset pairs');
 });
 
@@ -123,7 +126,7 @@ test('24 source-to-existing-shell-preparation transfer cases including unsupport
       for(let i=0;i<6;i++){
         const keys=['Fx','Fy','Fz','Mx','My','Mz'],p={frame:'attachment',forceUnit:'N',momentUnit:'N·mm',rx:0,ry:0,rz:0};keys.forEach((k,j)=>p[k]=i===j?1000:0);
         const features=[...base,...a.features,w,F('load','local-load',p,['weld']),F('physical','physical-shell',{patchRadius:30,sectors:12,hostRings:3,tubeRings:3,hostE:200000,hostNu:.3,tubeE:190000,tubeNu:.29,pressure:0,boundary:'fixed',thrustBasis:'not-applicable'},['load'])],doc=createDocument(features,i+1),e=engine.evaluate(doc),plan=physicalShellPlans(doc,e.values)[0];
-        try{const mesh=buildPhysicalShell(plan);const force=mesh.freeEndForces.reduce((s,f)=>s.map((v,j)=>v+f.force[j]),[0,0,0]),wanted=['Fx','Fy','Fz'].map(k=>plan.load.global[k]);out.push({kind,i,supported,prepared:true,force,wanted,revision:mesh.sourceRevision,sourceIds:mesh.sourceIds,pressure:mesh.pressure.applied});}
+        try{const mesh=buildPhysicalShell(plan);const force=mesh.freeEndForces.reduce((s,f)=>s.map((v,j)=>v+f.force[j]),[0,0,0]),wanted=['Fx','Fy','Fz'].map(k=>-plan.load.global[k]);out.push({kind,i,supported,prepared:true,force,wanted,revision:mesh.sourceRevision,sourceIds:mesh.sourceIds,pressure:mesh.pressure.applied});}
         catch(error){out.push({kind,i,supported,prepared:false,reason:error.message});}
       }
     }
