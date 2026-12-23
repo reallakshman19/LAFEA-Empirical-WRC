@@ -14,7 +14,8 @@ import { cross, dot, subtract } from './vector.js';
 /**
  * Where an element takes the part of a node's rotation that the node's two tangent rotations do not hold: the part
  * about the node's director (5 DOF per node carry no such rotation).
- *  - NODAL_FIT (default, unchanged): a rigid turn fitted by least squares to the element's nodal tangent rotations.
+ *  - NODAL_FIT (the default here, so the MITC elements are unchanged; the shell elements of element.js use DISPLACEMENT
+ *    since 2026-12-22): a rigid turn fitted by least squares to the element's nodal tangent rotations.
  *    On a curved wall part of a real twist is read as a turn about the normal: stiffness that is not there, on any mesh.
  *  - DISPLACEMENT (three-node elements): the element's own rotation from its nodal translations (the plane through its
  *    three moved nodes, and the constant-strain in-plane rotation (dv/dx - du/dy)/2). Exact for a rigid motion.

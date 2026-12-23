@@ -1,3 +1,4 @@
+import {onAttachment} from './local-loads.js';
 import {boundaryRoles,boundaryConditions,boundaryCandidates} from './boundary-intent.js';
 import {returnedMeshes,isShellReturn} from './mesh-return-format.js';
 const download=(name,value)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
@@ -37,8 +38,8 @@ export function mountNativeShellDesigner(root,{onOverlay,getSnapshot,getDocument
   const transfer=snapshot.geometryTransfers.find(x=>x.id===id&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(receipt?.bundle.bodyId));
   const mapping=transfer&&snapshot.loadMappings.find(x=>x.id===id&&x.state==='mapped');
   if(!l||!mapping){setStatus('Choose a current mapped local load and boundary.');return;}
-  const {global:g,reference:r}=mapping;[...r,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);
-  role.value='free-end';condition.value='wrench';setStatus('Mapped junction wrench copied; confirm assignment to selected boundary.');
+  const {reference:r}=mapping,g=onAttachment(mapping.global);[...r,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);
+  role.value='free-end';condition.value='wrench';setStatus('Load copied at the junction, reversed: it is typed as reported on the pipe, and these boxes take what acts on the body. Confirm the boundary.');
  };
  q('mesh-designer-quality').onclick=()=>{
   if(!receipt)return;const threshold=number(q('mesh-designer-quality-limit'));

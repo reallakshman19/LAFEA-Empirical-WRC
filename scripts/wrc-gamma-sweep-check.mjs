@@ -30,6 +30,9 @@
  *  2. v2 reproduces v1 wherever v1 solved; v1's three unsolved geometries are the ones named above.
  *  3. Linear in γ: the findings above.
  *  4. Log γ, recomputed without FE: the findings above.
+ *  5. v3 (2026-12-22): the same sweep with the shell core's DISPLACEMENT rule, the default since (docs/SHELL-NORMAL-ROTATION.md;
+ *     ML up to 29% higher). Linear in γ is still never above the trend (-0.2% to -14.0%; past 10% at β 0.3, ML, γ 30, 40,
+ *     62 and 75). Log γ: -12.3% to +0.7%; it now misses 10% at β 0.3, ML, γ 62 and 75, on the safe side.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,7 +54,8 @@ const at = (gamma, beta, load) => solved.find((p) => p.gamma === gamma && p.beta
 const key = (d) => `β ${d.beta} ${d.load} γ ${d.gamma}`;
 
 /** The deviations at every interpolated γ, with WRC computed in `coordinate`. */
-function deviations(coordinate) {
+function deviations(coordinate, points = solved) {
+  const at = (gamma, beta, load) => points.find((p) => p.gamma === gamma && p.beta === beta && p.load === load);
   const out = [];
   const wrc = (p) => calculateWrc537({ ...sweepCase(p.gamma, p.beta, p.load), coordinate }).governing.stressIntensity;
   for (const beta of SWEEP.betas) {
@@ -133,5 +137,24 @@ ok(() => {
   assert.equal(key(worst), 'β 0.3 P γ 75');
   assert.ok(Math.abs(worst.deviation + 0.081) < 0.0005, `worst ${pct(worst)}`);
 }, `log γ: every point within ${100 * TOLERANCE}% of the FE trend (−8.1% … +0.5%)`);
+
+// 5. The sweep again with the repaired shell element.
+ok(() => {
+  const v3 = JSON.parse(readFileSync('validation/wrc-gamma-sweep/gamma-sweep-v3.json', 'utf8'));
+  assert.equal(v3.complete, true);
+  assert.equal(v3.feModel.normalRotation, 'DISPLACEMENT');
+  assert.deepEqual(v3.feModel.options, record.feModel.options, 'the same model but for the rotation rule');
+  assert.deepEqual(v3.points.map(({ gamma, beta, load, tier, wrcMax }) => ({ gamma, beta, load, tier, wrcMax })), record.points.map(({ gamma, beta, load, tier, wrcMax }) => ({ gamma, beta, load, tier, wrcMax })), 'the same points and WRC 537 values');
+  const linear = deviations('LINEAR_GAMMA', v3.points);
+  const log = deviations('LOG_GAMMA', v3.points);
+  assert.ok([...linear, ...log].every((d) => !d.skipped) && linear.length === 45);
+  for (const d of linear) console.log(`    v3 linear ${key(d)}: ${pct(d)}`);
+  for (const d of log) console.log(`    v3 log ${key(d)}: ${pct(d)}`);
+  assert.ok(linear.every((d) => d.deviation < 0), 'linear in γ: every point is still on the safe side');
+  const over = (rows) => rows.filter((d) => Math.abs(d.deviation) > TOLERANCE);
+  assert.deepEqual(over(linear).map(key), ['β 0.3 Ml γ 30', 'β 0.3 Ml γ 40', 'β 0.3 Ml γ 62', 'β 0.3 Ml γ 75']);
+  assert.deepEqual(over(log).map(key), ['β 0.3 Ml γ 62', 'β 0.3 Ml γ 75']);
+  assert.ok(over(log).every((d) => d.deviation < 0), 'log γ: outside 10% only on the safe side');
+}, 'v3, the repaired shell element: linear in γ still never above the trend; log γ outside 10% at two points, on the safe side');
 
 console.log(`wrc gamma sweep: ${passed} checks passed`);

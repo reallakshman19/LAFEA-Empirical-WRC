@@ -482,7 +482,7 @@ pipe size, or typed).
   published pinched-cylinder value). On the workbook's example it gives 53.3 MPa against the workbook's 8.2: the
   formula leaves out the bending round the pipe.
 - **Shell FE, on request:** the pipe as shells, the bearing as a pressure on its footprint; the only shell answer with
-  a pad. It reads low against shell theory (2 to 16 % on the benchmarks; two of the criteria set beforehand missed).
+  a pad. It is within 3 % of shell theory on the benchmarks, all criteria set beforehand met.
   A cross-check: no hand number changes. See [docs/BARE-PIPE.md](docs/BARE-PIPE.md).
 
 ## Branch connection calculator
@@ -494,8 +494,9 @@ shows where its value came from (the CRF branch reinforcement workbook's example
   computes it, every step shown, with the 304.3.1 limits. The workbook's example matches its cached values exactly.
 - **Factors:** B31.3 Table D300 (fabricated tee) and EPRI TR-110996's i and k equations for unreinforced branches.
 - **Shell FE, on request:** the trunnion model with the hole open; the branch's local flexibility k and stress index C
-  (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), C is mostly within the 25 % set
-  beforehand but this FE's k is about 17 % low (stiffer), more for small branches. See [docs/BRANCH.md](docs/BRANCH.md).
+  (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), k in-plane and
+  out-of-plane is within the 15 % set beforehand in 50 of 52 comparisons each; torsion k is low for small branches. C,
+  read where the report reads its own, is within its limits on all 26. See [docs/BRANCH.md](docs/BRANCH.md).
 
 ## Vessel skirt
 

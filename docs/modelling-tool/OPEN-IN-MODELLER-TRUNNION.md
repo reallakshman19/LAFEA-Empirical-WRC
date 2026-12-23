@@ -40,7 +40,7 @@ not pass or fail the trunnion.
 - The FE takes its loads, allowables and tolerances from the Pipe trunnion tab. With nothing saved there it asks for them.
   A load typed in the model is WRC 537's and is not used by this FE.
 - Only a round trunnion square to a straight pipe goes back. Anything else is refused with its reason.
-- Lugs have their own link (`OPEN-IN-MODELLER-LUG.md`). Not yet linked: the Branch connection tab.
+- Lugs and branches have their own links (`OPEN-IN-MODELLER-LUG.md`, `OPEN-IN-MODELLER-BRANCH.md`).
 
 ## Checks
 
