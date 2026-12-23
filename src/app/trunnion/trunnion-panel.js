@@ -11,6 +11,7 @@
  *  - The shell FE (trunnion-fe.js), run on request in a Web Worker, three meshes (the second shown, the third to
  *    judge convergence, roadmap 1.1), beside Kellogg (no
  *    pressure) and beside WRC 537. A cross-check: no hand number changes. Past β 0.5 it is the only shell-stress check.
+ *  - How much the weld matters (trunnion-joint-panel.js), on request: the FE with two joints, side by side.
  *  - Roadmap R5.1 (docs/TRUNNION-RECORD.md): a blank required input says "Input required" and names it; the weld at
  *    the pipe (trunnion-weld.js) when a leg is typed; the sketch (trunnion-sketch.js); the validation record, every
  *    step with its source and the benchmark cases, to print or download (trunnion-record.js, loaded on first use).
@@ -29,6 +30,7 @@ import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFiel
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
 import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
+import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
@@ -102,6 +104,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <section data-slot="joint"></section>
       </div>
       </div>
     </div>`;
@@ -110,6 +113,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
+  const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
 
   function fill() {
     for (const [path, options] of Object.entries(trunnionScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -150,6 +154,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       : `<p class="wrc__help" data-role="wrc-refused"><strong>WRC 537 does not cover this trunnion:</strong> ${(wrc.reasons ?? []).map((r) => esc(r.text)).join(' ')} Kellogg and the shell FE still apply.</p>`;
     $('[data-role="trunnion-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
+    joint.refresh();
   }
 
   const runKey = () => JSON.stringify(feTrunnionInput(state));
@@ -237,7 +242,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
   });
   function record(print) {
-    const build = () => import('./trunnion-record.js').then((m) => m.buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    const build = () => import('./trunnion-record.js').then((m) => m.buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', joint: joint.finished() }));
     openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'trunnion'), build })
       .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
@@ -255,6 +260,6 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     getCase: () => structuredClone(state),
     setCase(c) { state = normalizeTrunnionCase(c); store.set(state); fill(); render(); },
     getResult: () => result,
-    destroy() { stop(); host.replaceChildren(); },
+    destroy() { stop(); joint.destroy(); host.replaceChildren(); },
   };
 }

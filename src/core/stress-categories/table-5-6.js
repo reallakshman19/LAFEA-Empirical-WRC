@@ -1,11 +1,12 @@
 /**
  * Which row of ASME VIII-2 Part 5, Table 5.6 (examples of stress classification) each junction of the app is put in
  * (roadmap 1.2). The owner confirmed these rows on 2026-12-22, before they were coded. The words are the app's own short
- * names, not the code's text; the edition the owner checked them against is not recorded, and the page says so.
+ * names, not the code's text. The owner named the 2025 edition on 2026-12-23; nobody has checked the names against the
+ * printed table yet, and the page says so.
  * A row gives the class of the membrane and of the bending stress. Where a junction is not named by the table, `analogy`
  * says so, and the page says it with every result.
  */
-export const TABLE_5_6_SOURCE = 'ASME BPVC Section VIII Division 2, Part 5, Table 5.6; rows confirmed by the owner 2026-12-22, edition not recorded';
+export const TABLE_5_6_SOURCE = 'ASME BPVC Section VIII Division 2, 2025 edition, Part 5, Table 5.6; rows confirmed by the owner 2026-12-22, their names not yet checked against the printed table';
 
 const row = (component, location, origin, membrane, bending) => Object.freeze({ component, location, origin, membrane, bending });
 export const TABLE_5_6_ROWS = Object.freeze({

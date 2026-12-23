@@ -14,6 +14,12 @@ import { at, perStep, pipeSurfaceStresses, profile } from '../lib/read.mjs';
 
 const PLUG = 4;
 const UNIT = { P: 10000, Mc: 1e7, Ml: 1e7 };
+/**
+ * Rings of elements next to the attachment that are not read. The wall jumps to 4 walls there, and in the first two rings
+ * CalculiX's stress along the edge swings by up to 30 % on every mesh, however fine; beyond them it is smooth. The mesh
+ * keeps both rings inside the first read distance, so every value is read between two good points.
+ */
+const EDGE_ELEMENTS = 2;
 const { elasticModulus: E, poissonRatio: nu } = NOZZLE_FE_DEFAULTS;
 const AXES = { A: [-1, 'x'], B: [1, 'x'], C: [-1, 's'], D: [1, 's'] };
 
@@ -91,12 +97,12 @@ export function calculix(root, opts = {}) {
   const geometry = geometryOf();
   const { meanRadius: Rm, thickness: T, attachmentRadius: r0, length: L } = geometry;
   const [d1, d2] = readDistances(buildNozzleShellSource(geometry, LOADS, { plugFactor: PLUG }));
-  const { mesh, m, xc, at: place } = saddleMesh({ Rm, L, r: r0, flat: true, inside: 'PLUG', fine: opts.fine ?? 0.2 * T, offsets: [{ to: 1.5 * T, set: 'PIPE', coarse: opts.band ?? 0.4 * T }] }, opts);
+  const { mesh, m, xc, at: place } = saddleMesh({ Rm, L, r: r0, flat: true, inside: 'PLUG', fine: opts.fine ?? 0.025 * T, offsets: [{ to: 1.5 * T, set: 'PIPE', coarse: opts.band ?? 0.2 * T }] }, { side: 10, ...opts });
   const centre = mesh.node(place([0, 0]));
   const flat = ([x, y, z]) => [Rm * Math.atan2(y, z), x - xc];
   mesh.nodeSet('EDGE', (p) => Math.abs(Math.hypot(...flat(p)) - r0) < 1e-6);
   const beside = (q) => [0, m / 4, m / 2, (3 * m) / 4].some((k) => q === k || q === (k - 1 + m) % m);
-  const read = mesh.elements.filter((e) => e.tag.band === 'ring' && beside(e.tag.q)).map((e) => e.id);
+  const read = mesh.elements.filter((e) => e.tag.band === 'ring' && e.tag.k >= EDGE_ELEMENTS && beside(e.tag.q)).map((e) => e.id);
   const steps = Object.values(LOADS).flatMap((l) => ['*STEP', '*STATIC', '*CLOAD, OP=NEW', ...[[3, l.P], [4, l.Mc], [5, l.Ml]].filter(([, v]) => v).map(([dof, v]) => `${centre}, ${dof}, ${v}`),
     '*EL PRINT, ELSET=READ, GLOBAL=YES', 'S', '*EL PRINT, ELSET=READ', 'COORD', '*NODE PRINT, NSET=EDGE', 'U', '*END STEP']);
   const deck = [...mesh.header('CAESAR II nozzle, near-rigid round attachment', { E, nu, thickness: { PIPE: T, PLUG: PLUG * T } }),
@@ -110,7 +116,8 @@ export function calculix(root, opts = {}) {
     const points = pipeSurfaceStresses(stress[step], coords[step]);
     for (const [label, [sign, along]] of Object.entries(AXES)) {
       const near = points.filter(({ position: p }) => { const [s, x] = flat(p); const [u, v] = along === 'x' ? [x, s] : [s, x]; return u * sign > 3 * Math.abs(v); });
-      const line = profile(near, (p) => Math.hypot(...flat(p)) - r0, 0.05 * T);
+      const line = profile(near, (p) => Math.hypot(...flat(p)) - r0, 0.005 * T);
+      if (!(line[0].d <= d1)) throw new Error('The rings that are not read reach past the first read distance: use a finer mesh at the edge.');
       for (const [suffix, face] of [['u', 'out'], ['l', 'in']]) for (const [name, key] of COMPONENTS) {
         const [v1, v2] = [at(line, d1, face, key), at(line, d2, face, key)];
         out[`${load}:${label}${suffix}:${name}`] = v1 - ((v2 - v1) * d1) / (d2 - d1);

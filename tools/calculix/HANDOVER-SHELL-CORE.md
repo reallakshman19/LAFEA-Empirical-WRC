@@ -4,7 +4,10 @@ From ADV/CCX, 22 Dec 2026. The owner decided that ADV/FEA fixes the solver in it
 the test, and that ADV/JNC waits for it.
 
 > **Status, 22 Dec 2026 (UTC):** done in PR 128, and the records are updated for it: 33 of 70 within 3 %. That is one more than the 32
-> below, because PR 124's finer trunnion tube mesh came in between. Section 5 is still open. The rest is kept as it was written.
+> below, because PR 124's finer trunnion tube mesh came in between. The rest is kept as it was written, except section 5.
+>
+> **23 Dec 2026:** 38 of 70. Six of the nozzle's stress misses were ADV/CCX's own reading error in CalculiX, so every nozzle stress
+> below that is 14 to 20 % off is wrong, and the nozzle row is too harsh on the app. Section 5 is rewritten with tested causes.
 
 **The short version:** the repair is already written. ADV/JNC's PR 122 has it as an option, off by default. Your job is to
 make it the default for the flat triangle, settle the ten checks below with the owner's yes, and take on what is left.
@@ -102,16 +105,27 @@ browser tests, and the falsifiers.
 
 ## 5. What is left after the repair
 
-38 quantities stay outside 3 %. Three leads, none proven for all of them:
+32 quantities stay outside 3 % (23 Dec 2026). Each was sorted by changing one thing at a time, on a scratch copy:
 
-1. **Mesh.** Trunnion and branch still climb with the mesh. EPRI E1 in-plane: 4.865, 4.971, 5.034 (CalculiX 5.216). Branch 17
-   in-plane: 7.015, 7.398, 7.691 (8.040). The shoe does not: WC movement 18.72, 18.81 µm (19.74).
-2. **Transverse shear and the membrane triangle on thick walls.** ADV/JNC's separate solver closes EPRI model 3 from -19.6 %
-   to about -1 % with a better membrane triangle and transverse shear. The example trunnion (-18 % in-plane) is also thick:
-   27.8 mm wall, 40.8 mm with its pad, on a 100 mm mean radius. A quick test: run it at a tenth of the wall in both codes.
-   If the gap closes, thickness is the cause.
-3. **Small secondary stresses** at the nozzle (longitudinal under P and Mc, -14 to -16 %; circumferential under Ml, -14 to
-   -20 %). A coarser mesh (2,520 elements, not 3,808) moves the two read by about 1 %, so look at how the point stress is read first.
+- **Mesh:** the app's finest mesh run (two to four times the elements) against a finer CalculiX mesh.
+- **Shear:** the app's normal mesh against CalculiX without its through-wall shear flexibility. The flexibility was measured by cutting
+  CalculiX's G13 and G23 to 0.8 and, as a check, to 0.5. Check on theory: 8 waves on the core-check cylinder, 0.23 % measured, 0.21 %
+  by hand. Cutting works; raising G13 and G23 makes the elements lock, so it is no test.
+
+| Cause | Misses | Which |
+|---|---|---|
+| App mesh too coarse: a finer one alone is within 3 % | 14 | Nozzle P and Mc movement; shoe WL at the pad's end, WC beside the web; E1 both, E3 out-of-plane, E4 both; branch 8 in-plane, 13 torsion, 17 all three |
+| Through-wall shear, which the app's element leaves out | 10 | Nozzle Ml longitudinal at Al; shoe WC movement, WC at a gusset's end inside; E3 in-plane; example k, all three; branch 8 out-of-plane, 13 both bending |
+| Both are needed | 3 | Shoe W at the pad's end, WC at the pad's side; example MC at Dl |
+| Not closed by either | 5 | Shoe W at a gusset's end outside; example FA at Cu and Cl, ML at Au and Al |
+
+- **All 14 EPRI trunnion and branch misses close** with the two together: at most 2.1 % is left. Branch 17 is nearly all mesh (in-plane
+  -8.0, then -2.6 %, with about 26,000 elements).
+- **The example trunnion is nearly all shear:** 14.7 of its 16.6 points in-plane, and all of the 13.0 out-of-plane.
+- **The last five are on thick walls.** Halving the walls in both codes takes the shoe's from +4.9 to +2.2 %. At a quarter of the wall
+  the example's are within 2.2 %, except ML at Al (-5.9 %), which is not explained. Its wall with the pad is 40.8 mm on a 100 mm
+  mean radius, where shell theories differ from each other by more than 3 %. Neither code is shown to be right there: that needs a solid model.
+- With both changes about 26 of the 32 would be within 3 %. That is an estimate from the separate runs, not a run.
 
 **Peak stresses against EPRI get worse.** ADV/JNC found C in-plane within its 25 % goes from 22 to 17 of 26 models, and
 out-of-plane from 25 to 18. The owner should see this next to the gains before saying yes.
@@ -122,7 +136,7 @@ out-of-plane from 25 to 18. The owner should see this next to the gains before s
   one text. The repaired rule makes a record about 5 % longer (17,136 to 17,988 characters on the nozzle), so the text reaches Node's
   length limit sooner: a cylinder of 18,528 elements solved before and now stops with "Invalid string length"; 12,880 still solves.
   The nozzle's own mesh here has 3,808.
-- **Mesh, again.** With the repair the nozzle's movement also climbs with the mesh: 0.8626, 0.8696, 0.8752 mrad under Ml (0.8863).
+- **Mesh, again.** With the repair the nozzle's movement also climbs with the mesh: 0.8626, 0.8696, 0.8752 mrad under Ml (0.8885).
 - **A narrow pass.** EPRI E4 torsion passes at -2.99 %. A small later change can turn it into a new miss, and the gate red.
 
 ## 6. The test

@@ -1,6 +1,6 @@
 {
   "schema": "app-vs-calculix/1",
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "calculix": "2.21",
   "limit": 0.03,
   "elementChecks": [
@@ -116,8 +116,8 @@
           "calculix": 3.3000143211650776,
           "difference": -0.0009195371781591799,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "n8",
@@ -129,8 +129,8 @@
           "calculix": 7.54324964839061,
           "difference": -0.0038275718577774898,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         }
       ],
       "errors": [],
@@ -285,8 +285,8 @@
           "calculix": 2.1033403799999997,
           "difference": 0.01125712847024296,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "lobes",
@@ -369,19 +369,19 @@
           "quantity": "P 10 kN: the attachment's push at its edge",
           "unit": "mm",
           "app": -0.12388462309797196,
-          "calculix": -0.12901923541666657,
-          "difference": -0.039797262029281244,
+          "calculix": -0.12921020750000006,
+          "difference": -0.04121643719230228,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -7.4 % to -4.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "P:Cu:circumferential",
           "quantity": "P 10 kN: circumferential stress at Cu",
           "unit": "MPa",
           "app": -21.651499215039756,
-          "calculix": -21.739772849063616,
-          "difference": -0.004060467174000992,
+          "calculix": -21.794931888405756,
+          "difference": -0.0065810103972979705,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -391,19 +391,19 @@
           "quantity": "P 10 kN: longitudinal stress at Cu",
           "unit": "MPa",
           "app": -7.10597894796958,
-          "calculix": -8.299600559131799,
-          "difference": -0.14381675390979065,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -15.5 % to -14.4 %"
+          "calculix": -7.137483742271637,
+          "difference": -0.0044139917427020725,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "P:Cl:circumferential",
           "quantity": "P 10 kN: circumferential stress at Cl",
           "unit": "MPa",
           "app": 17.813511439734583,
-          "calculix": 17.913387157530767,
-          "difference": -0.005575479216625823,
+          "calculix": 17.950374121874415,
+          "difference": -0.007624503044371123,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -413,52 +413,52 @@
           "quantity": "P 10 kN: longitudinal stress at Cl",
           "unit": "MPa",
           "app": 5.02111950450917,
-          "calculix": 5.992684861603173,
-          "difference": -0.16212522092044201,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -14.9 % to -16.2 %"
+          "calculix": 5.095196335233973,
+          "difference": -0.014538562569719082,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Mc:move",
           "quantity": "Mc 10 kN·m: the attachment's tilt round the pipe",
           "unit": "mrad",
           "app": 2.993779119144153,
-          "calculix": 3.082745912611148,
-          "difference": -0.028859593358973368,
-          "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "calculix": 3.088476626771554,
+          "difference": -0.030661558778377507,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "Mc:Cu:circumferential",
           "quantity": "Mc 10 kN·m: circumferential stress at Cu",
           "unit": "MPa",
           "app": -150.68555222244993,
-          "calculix": -151.164021297516,
-          "difference": -0.003165231190326523,
+          "calculix": -151.76789691595008,
+          "difference": -0.0071315786506520595,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Mc:Cu:longitudinal",
           "quantity": "Mc 10 kN·m: longitudinal stress at Cu",
           "unit": "MPa",
           "app": -50.52885989317372,
-          "calculix": -58.4266074809986,
-          "difference": -0.1351738176890276,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -18.3 % to -13.5 %"
+          "calculix": -50.45624866746321,
+          "difference": 0.0014390928304848227,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Mc:Cl:circumferential",
           "quantity": "Mc 10 kN·m: circumferential stress at Cl",
           "unit": "MPa",
           "app": 133.3141665272185,
-          "calculix": 134.3608357561421,
-          "difference": -0.0077899874843235795,
+          "calculix": 134.81659706771072,
+          "difference": -0.011144255033656014,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -468,72 +468,72 @@
           "quantity": "Mc 10 kN·m: longitudinal stress at Cl",
           "unit": "MPa",
           "app": 37.91375755654032,
-          "calculix": 44.901102368543796,
-          "difference": -0.15561633107918027,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -17.3 % to -15.6 %"
+          "calculix": 38.12115555762953,
+          "difference": -0.00544049617739617,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Ml:move",
           "quantity": "Ml 10 kN·m: the attachment's tilt along the pipe",
           "unit": "mrad",
           "app": 0.8696060511928487,
-          "calculix": 0.8862640866596124,
-          "difference": -0.01879579204156734,
+          "calculix": 0.8884708122820684,
+          "difference": -0.021232842799601803,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Ml:Au:circumferential",
           "quantity": "Ml 10 kN·m: circumferential stress at Au",
           "unit": "MPa",
           "app": -28.051927799272235,
-          "calculix": -32.51495376028201,
-          "difference": -0.13726071991101818,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -30.8 % to -13.7 %"
+          "calculix": -28.489887175815905,
+          "difference": -0.015372450366017532,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Ml:Au:longitudinal",
           "quantity": "Ml 10 kN·m: longitudinal stress at Au",
           "unit": "MPa",
           "app": -68.48522893835248,
-          "calculix": -70.48157950390224,
-          "difference": -0.0283244300085419,
+          "calculix": -70.54057952587024,
+          "difference": -0.029137137819572057,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Ml:Al:circumferential",
           "quantity": "Ml 10 kN·m: circumferential stress at Al",
           "unit": "MPa",
           "app": 11.142381914932233,
-          "calculix": 13.955263117897067,
-          "difference": -0.20156418257405884,
-          "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -42.5 % to -20.2 %"
+          "calculix": 11.197342598559255,
+          "difference": -0.004908368493975801,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "Ml:Al:longitudinal",
           "quantity": "Ml 10 kN·m: longitudinal stress at Al",
           "unit": "MPa",
           "app": 50.27384972216644,
-          "calculix": 52.36269884556722,
-          "difference": -0.03989193012303294,
+          "calculix": 52.21912804032161,
+          "difference": -0.03725221755240915,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -17.7 % to -4.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         }
       ],
       "errors": [],
       "elements": {
         "app": 3808,
-        "calculix": 1360
+        "calculix": 3204
       }
     },
     {
@@ -610,8 +610,8 @@
           "calculix": 2.623172,
           "difference": -0.018901430871736458,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "WL:move",
@@ -621,8 +621,8 @@
           "calculix": 3.62577,
           "difference": -0.020344285578584365,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "WC:move",
@@ -632,8 +632,8 @@
           "calculix": 19.739150000000002,
           "difference": -0.04722055291862959,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -7.9 % to -4.7 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "W:gussetEnd:out",
@@ -643,8 +643,8 @@
           "calculix": -0.6903834354865033,
           "difference": 0.04914344151047967,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -11.0 % to 4.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "W:webSide:in",
@@ -654,8 +654,8 @@
           "calculix": 0.6048646709782703,
           "difference": -0.023035941302901763,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "W:padEnd:out",
@@ -665,8 +665,8 @@
           "calculix": -0.5800433357970902,
           "difference": -0.05100327155236517,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -17.5 % to -5.1 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "WL:padEnd:out",
@@ -676,8 +676,8 @@
           "calculix": -1.0209437525490288,
           "difference": -0.03948424759675262,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -20.4 % to -3.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "WC:gussetEnd:out",
@@ -687,8 +687,8 @@
           "calculix": 3.096794342140933,
           "difference": 0.018115343149630148,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "WC:gussetEnd:in",
@@ -698,8 +698,8 @@
           "calculix": -1.4987744250296886,
           "difference": 0.08906483945448884,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -12.1 % to 8.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "WC:webSide:out",
@@ -709,8 +709,8 @@
           "calculix": 0.34781795358623,
           "difference": 0.03877626137875789,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -27.3 % to 3.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "WC:padSide:out",
@@ -720,8 +720,8 @@
           "calculix": 1.1086395160666052,
           "difference": -0.04197528516662008,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -16.3 % to -4.2 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         }
       ],
       "errors": [],
@@ -799,8 +799,8 @@
           "calculix": 5.2161760440719025,
           "difference": -0.0394464148962228,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -12.9 % to -3.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E1:outOfPlane",
@@ -812,8 +812,8 @@
           "calculix": 20.310952493560674,
           "difference": -0.034180686381460657,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -10.1 % to -3.4 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E1:torsion",
@@ -825,8 +825,8 @@
           "calculix": 0.6388338748788921,
           "difference": -0.01403759768195778,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "E3:inPlane",
@@ -838,8 +838,8 @@
           "calculix": 1.676137353364832,
           "difference": -0.05479735839808231,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -14.9 % to -5.5 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E3:outOfPlane",
@@ -851,8 +851,8 @@
           "calculix": 4.684547782939725,
           "difference": -0.031065975966325432,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -11.3 % to -3.1 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E3:torsion",
@@ -864,8 +864,8 @@
           "calculix": 0.601870483672598,
           "difference": -0.01433110839946361,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "E4:inPlane",
@@ -877,8 +877,8 @@
           "calculix": 6.197986432220394,
           "difference": -0.061570199987287966,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -11.3 % to -6.2 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E4:outOfPlane",
@@ -890,8 +890,8 @@
           "calculix": 25.883876323073206,
           "difference": -0.05189076992072439,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -9.9 % to -5.2 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E4:torsion",
@@ -903,8 +903,8 @@
           "calculix": 1.3410261828851473,
           "difference": -0.029910124497944612,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "EX:inPlane",
@@ -914,8 +914,8 @@
           "calculix": 0.44245138783415366,
           "difference": -0.1655487946825478,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -31.6 % to -16.6 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:outOfPlane",
@@ -925,8 +925,8 @@
           "calculix": 0.5869287677805701,
           "difference": -0.12950315675432245,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -26.0 % to -13.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:torsion",
@@ -936,8 +936,8 @@
           "calculix": 0.31823039648713647,
           "difference": -0.048111235369315164,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -10.8 % to -4.8 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:FA:Cu",
@@ -947,8 +947,8 @@
           "calculix": 0.029870845878953185,
           "difference": 0.08872536780808082,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -19.1 % to 8.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:FA:Cl",
@@ -958,8 +958,8 @@
           "calculix": 0.07180967907385243,
           "difference": -0.0802097319024575,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -24.5 % to -8.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:ML:Au",
@@ -969,8 +969,8 @@
           "calculix": 2.2879414929062807,
           "difference": 0.0945474312365795,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -3.7 % to 9.5 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:ML:Al",
@@ -980,8 +980,8 @@
           "calculix": -1.2335661574539756,
           "difference": 0.049701494029395166,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -3.6 % to 5.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "EX:MC:Du",
@@ -991,8 +991,8 @@
           "calculix": 2.5838817347997924,
           "difference": 0.0029901242985350684,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "EX:MC:Dl",
@@ -1002,8 +1002,8 @@
           "calculix": -1.2708018389973919,
           "difference": 0.09504089398483262,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -11.8 % to 9.5 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         }
       ],
       "errors": [],
@@ -1076,8 +1076,8 @@
           "calculix": 5.721961540374154,
           "difference": -0.05029086736031241,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -15.0 % to -5.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "8:outOfPlane",
@@ -1089,8 +1089,8 @@
           "calculix": 22.03635652373828,
           "difference": -0.0476111424892105,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -18.4 % to -4.8 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "8:torsion",
@@ -1102,8 +1102,8 @@
           "calculix": 0.6195315539395089,
           "difference": -0.014200901474453187,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         },
         {
           "id": "13:inPlane",
@@ -1115,8 +1115,8 @@
           "calculix": 5.161843308944354,
           "difference": -0.052496558087928524,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -12.9 % to -5.2 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "13:outOfPlane",
@@ -1128,8 +1128,8 @@
           "calculix": 17.987880055990075,
           "difference": -0.04865706953951576,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -12.6 % to -4.9 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "13:torsion",
@@ -1141,8 +1141,8 @@
           "calculix": 1.074008617417882,
           "difference": -0.0362227367642769,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -8.2 % to -3.6 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "17:inPlane",
@@ -1154,8 +1154,8 @@
           "calculix": 8.040142223051514,
           "difference": -0.07988671396346769,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -13.2 % to -8.0 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "17:outOfPlane",
@@ -1167,8 +1167,8 @@
           "calculix": 37.08581934576213,
           "difference": -0.0847403558143266,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -15.2 % to -8.5 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "17:torsion",
@@ -1180,8 +1180,8 @@
           "calculix": 3.7138146401839327,
           "difference": -0.06666639596170565,
           "mark": "MISS",
-          "gate": "fail",
-          "why": "a recorded miss moved from -10.5 % to -6.7 %"
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
         }
       ],
       "errors": [],
