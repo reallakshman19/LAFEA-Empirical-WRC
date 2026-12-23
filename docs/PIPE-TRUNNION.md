@@ -198,6 +198,38 @@ points differently: extrapolation to the edge against the IIW hot spot). Frozen 
 On the tab's example (β 0.73 on the FE's wall): from level 1 to level 2 the flexibilities move under 3 % and the
 governing hot spots under 10 % (12,284 / 19,200 / 37,082 unknowns with the 0.1·d tube default).
 
+## How much the weld matters (roadmap 1.3, ADV/JNC-06, 2026-12-23)
+
+The section "How much the weld matters" on the tab, as on the Branch tab (docs/BRANCH.md section 3), solves the same trunnion
+twice on request, each on up to three meshes: joined at the weld line, and rigid over the fillet weld's leg (`weldLink`
+'LINE' and 'RIGID'). It shows both side by side with a dimensioned section, convergence verdicts and plots, and adds a
+section 7 to the printed record. The tab's own FE and every hand number are unchanged.
+
+- The leg is the one typed under "Weld at the pipe". The app holds no leg for a trunnion, so a blank one is "Input
+  required" and nothing is filled in. The weld's limits are not needed for this.
+- k is EPRI TR-110162's (eq. 6-4), the same whatever the loads. It is not given for a solid trunnion.
+- The hot spots are put together for the loads typed as the FE table is, but from the weld's own toe at the end of the leg, so
+  they differ from that table. New loads need no new solve. None is given where a narrow pad puts the outer reading point
+  past the pad's edge, or while a load is blank.
+
+Mesh 2, a 6 mm leg, the example's loads, joined at the line → rigid:
+
+| | k in-plane / out-of-plane / torsion | Weld toe along / around the pipe, MPa | Weld toe, stress intensity, MPa | Pad's edge along / around, MPa |
+|---|---|---|---|---|
+| The tab's example (thick pipe, with its pad) | 0.37→0.16 / 0.51→0.28 / 0.30→0.09 | 5.1→6.7 / 6.9→7.9 | 9.0→9.2 | 2.0→1.8 / 5.9→4.9 |
+| 168.3 × 7.11 on 273 × 9.27, no pad, no corrosion | 3.64→2.81 / 16.19→12.61 / 0.72→0.61 | 110.8→106.0 / 215.6→289.9 | 215.2→290.1 | |
+
+So a rigid weld lowers k by 15 to 23 % on the thin pipe and raises its largest hot spot by about a third. On the thick example
+k is close to 0, so its 46 to 71 % are small changes in rotation. **5 of these 28 numbers pass the page's convergence
+check;** the others are marked "Not converged". On the third mesh the thin pipe's move by up to 3.7 %, the example's by up
+to 11.9 % (torsion k, rigid). Read the differences as sizes, not exact values. No published test or model with this weld was
+found to compare with.
+
+Screens: [before](trunnion-joint/before.png), [the example](trunnion-joint/after-pad.png),
+[the thin pipe](trunnion-joint/after-nopad.png), [the record](trunnion-joint/record.png). Code: `trunnion-joint*.js` on the
+shared `src/app/joint/`, which the Branch tab uses too. Checks: `scripts/wrc-trunnion-joint-check.mjs`, its 15 falsifiers, and
+`scripts/wrc-trunnion-joint-solve-check.mjs`.
+
 ## Not done yet
 
 - A published worked example of Kellogg's trunnion pages (3810 pp. 12–13): the owner's private copy has them; the

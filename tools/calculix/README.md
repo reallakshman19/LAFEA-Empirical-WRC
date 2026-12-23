@@ -43,13 +43,27 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
   direction, so it is compared with the app's value for that, not with the one the app's page shows.
 - A shell's `P` acts on its true outer face; the app's on its mid-wall.
 - An axisymmetric model is a 2° sector: printed totals × 180 are the full ring.
+- **Do not read shell stresses in the first two elements beside a jump in wall thickness.** The stress along the edge swings
+  there, by the same amounts on every mesh. Nozzle under P, along the edge at Cu, MPa, at the points of the first two elements
+  and the first beyond them:
 
-## What it shows (22 Dec 2026)
+  | First element, mm | 1st | 2nd | 3rd | 4th | Beyond |
+  |---|---|---|---|---|---|
+  | 4.4 | -9.15 | -7.23 | -6.64 | -6.97 | -7.06 |
+  | 2.5 | -9.17 | -7.26 | -6.65 | -6.99 | -7.12 |
+  | 1.2 | -9.19 | -7.30 | -6.67 | -7.01 | -7.15 |
+  | 0.6 | -9.20 | -7.33 | -6.71 | -7.01 | -7.15 |
+
+  A finer mesh only moves the swing closer to the edge. `cases/nozzle.mjs` leaves those two rings out and stops when the mesh is
+  too coarse to do so. Its stresses then agree within 1.7 % on six meshes, 0.8 % between the one used and the finest at the edge.
+
+## What it shows (23 Dec 2026)
 
 | | Within 3 % | Within 10 % |
 |---|---|---|
 | First comparison | 17 of 70 | 34 of 70 |
 | With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
+| With the nozzle's CalculiX stresses read correctly | 38 of 70 | 68 of 70 |
 
 CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
 branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
@@ -57,11 +71,12 @@ branch bending values. Skirt T1 and the flange use other solvers and agree withi
 - **The main cause is repaired.** `src/core/local-shell/transformation.js` read part of a curved wall's real twist as a rigid
   turn about the wall's normal, which added stiffness that is not there, on any mesh. PR 122 has the repair and PR 128 makes it
   the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
-- **37 quantities still miss**, in the nozzle, shoe, trunnion and branch models. No cause is proven for all of them; the leads
-  are in `HANDOVER-SHELL-CORE.md`, section 5.
+- **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
+  showed the app 14 to 20 % low; read correctly it is within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
+- **32 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
 - **Which way it errs now:** movements and flexibilities still read low, by up to 17 % (the trunnion tab's example, in-plane).
-  Local stresses miss both ways: from 20 % low (nozzle, Ml at Al, circumferential) to 9.5 % high (example trunnion).
-- **Three got worse by more than 1 point:** the nozzle's longitudinal stress at Cl under P (-14.9 to -16.2 %), and the example
-  trunnion's longitudinal hot spots under ML at Au (-3.7 to +9.5 %) and Al (-3.6 to +5.0 %).
+  Local stresses miss both ways, from 8.0 % low to 9.5 % high (both on the example trunnion).
+- **Two got worse by more than 1 point with the repair:** the example trunnion's longitudinal hot spots under ML at Au
+  (-3.7 to +9.5 %) and Al (-3.6 to +5.0 %).
 
 Nothing in the app's solvers was changed by the comparison itself.
