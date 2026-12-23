@@ -38,7 +38,10 @@ export const NOZZLE_FE_DEFAULTS = Object.freeze({
   ringGrading: 1.7, // ring radius t^grading: > 1 puts rings closer to r0
   plugRings: 3,
   loadRing: 1, // plug ring (1 = outermost inside r0, at 0.75·r0) that carries Vc, Vl and Mt
-  plugFactor: 20, // plug thickness = plugFactor · T (near-rigid attachment)
+  // plug thickness = plugFactor · T (near-rigid attachment). 4, as every app route passes (VESSEL_FE_OPTIONS, the
+  // modeller, the lug model) and the frozen checks and CalculiX use. 20 made thin pipes ill-conditioned: rounding error
+  // reached the solver's target and the energy check under a mostly radial load (ADV/FEA-42, ADV/FEA-43).
+  plugFactor: 4,
   outerGrowth: 1.35, // element growth ratio away from the patch
   maxOuterElement: 400, // mm
   elasticModulus: 200000,

@@ -3,7 +3,7 @@
  * floating-point floor, the sparse solve hands over to the direct envelope Cholesky (src/core/local-shell/solver.js),
  * as the continuum solver already does.
  *
- * The case: the nozzle FE (src/app/lafea/nozzle-shell.js) with its own default plug (20 walls), a small nozzle on a
+ * The case: the nozzle FE (src/app/lafea/nozzle-shell.js) with a 20-wall plug (its default until ADV/FEA-43), a small nozzle on a
  * long thin pipe (Rm 500, T 10, r0 50, L 8·Rm = 4000, the length the WRC tab assumes), on the coarse study mesh
  * (12 / 8, NOZZLE_FE_MESHES[0]), under P = 10 kN alone. Before this change IC(0) ran its full 50,000 iterations
  * (about 3 to 5 minutes) and stopped at a residual of 0.0061 N against its internal target of 0.0051 N: the very
@@ -30,11 +30,11 @@ const geometry = { meanRadius: 500, thickness: 10, attachmentRadius: 50, length:
 const coarse = NOZZLE_FE_MESHES[0];
 const loads = { P1: wrcLoadsToShell({ P: 1000 }), P10: wrcLoadsToShell({ P: 10000 }) };
 
-const { source } = buildNozzleShellSource(geometry, loads, { ...coarse });
+const { source } = buildNozzleShellSource(geometry, loads, { ...coarse, plugFactor: 20 });
 const result = calculateLocalShell(createCanonicalLocalShellModel(source), { preconditioner: 'IC0' });
 const byId = Object.fromEntries((result.loadCaseResults ?? []).map((row) => [row.loadCaseId, row]));
 
-check('the model with its default plug (20 walls) on the coarse mesh is accepted', () => {
+check('the model with a 20-wall plug on the coarse mesh is accepted', () => {
   assert.equal(coarse.patchDivisions, 12);
   assert.equal(coarse.rings, 8);
   assert.equal(source.elements.some((e) => e.thickness === 20 * geometry.thickness), true, 'the plug is 20 walls');

@@ -358,7 +358,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   criterion is missed, which geometries FE could not solve) are asserted exactly. If you change the WRC tables or
   the interpolation on purpose, re-read the findings before updating the assertions.
 - **Re-running** is resumable: geometries already in the JSON are skipped, and a geometry FE cannot solve is
-  recorded as `failed`. Use the app's plug factor (4); the module default (20) does not converge here.
+  recorded as `failed`. Use the app's plug factor (4), the module default since ADV/FEA-43 (it was 20, which does not converge here).
 - **Two records:** `gamma-sweep-v1.json` (2026-11-29, Jacobi CG; three thin shells failed) and `gamma-sweep-v2.json`
   (2026-11-30, the PL-08 IC(0) solver; all 24 geometries, about 25 minutes). The check reads v2 for the findings
   and asserts v2 reproduces v1 wherever v1 solved. The run script now writes v2 by default; to re-run into a fresh

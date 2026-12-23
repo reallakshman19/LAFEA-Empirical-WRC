@@ -80,6 +80,21 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-23: the nozzle FE's built-in plug is 4 walls (ADV/FEA-43).** On the owner's pick after ADV/FEA-42.
+`NOZZLE_FE_DEFAULTS.plugFactor` 20 to 4, the value the WRC tab (`VESSEL_FE_OPTIONS`), the modeller and the lug model
+pass, and the frozen nozzle checks and CalculiX use. The 20-wall plug made thin pipes ill-conditioned: on Rm 500, T 10,
+r0 50, L 4000, default mesh, P = 10 kN alone, the energy check (element energies against u·K·u, 1e-6 relative) failed
+on rounding (about 1.4e-6), with either solver. With 4 walls it passes, by IC(0) alone.
+- Only callers that passed no plug factor change. `wrc-pipe-trunnion-fe-check` section 3 compares a solid trunnion with
+  the nozzle model and now passes `plugFactor: 20` explicitly, so its recorded values stay (with 4 walls they would be
+  7.8, 7.4, 0.9, -1.2, -7.5 and -21.6 % apart instead of 0.1 to -5.9 %). `lafea-pl08-shell-direct-fallback-check`
+  keeps its 20-wall stall case the same way. `lafea-modeller-fe-whole-pipe-check` now compares with the tab's own plug
+  and still passes.
+
+Checks:
+- new `scripts/wrc-nozzle-plug-default-check.mjs` (3 checks): the default is the app's 4; the energy case above is
+  accepted with the defaults; with a 20-wall plug it is still refused.
+
 **2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
 could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
 coarse study mesh (12 / 8), P = 10 kN, IC(0) ran its 50,000 iterations (3 to 5 minutes) and stopped at 0.0061 N against
