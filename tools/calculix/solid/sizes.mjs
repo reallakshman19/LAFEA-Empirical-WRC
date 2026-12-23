@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { branchFeInput } from '../../../src/app/branch/branch-fe.js';
 import { solveNozzleShell, wrcLoadsToShell } from '../../../src/app/lafea/nozzle-shell.js';
 import { solveTrunnionFe } from '../../../src/app/trunnion/trunnion-fe.js';
-import { VESSEL_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
+import { ROUND_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
 import { ccxVersion } from '../lib/ccx.mjs';
 import { answer, option, runJobs } from './jobs.mjs';
 import { solidTee } from './tee.mjs';
@@ -67,7 +67,7 @@ const SIDES = {
     if (s.family === 'nozzle') {
       const { pipeOutsideDiameter: D, pipeWall: T, trunnionOutsideDiameter: d } = inputOf(s);
       const r = solveNozzleShell({ meanRadius: (D - T) / 2, thickness: T, attachmentRadius: d / 2, length: PIPE.length, station: PIPE.length / 2 },
-        { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) }, { ...VESSEL_FE_OPTIONS });
+        { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) }, { ...ROUND_FE_OPTIONS });
       return shownOf(s.family, surfaceOf((load, p) => r.cases.find((c) => c.loadCaseId === load).points.find((q) => q.location === p), 'longitudinal'));
     }
     const read = (weldLink) => {
@@ -95,7 +95,7 @@ async function main() {
   const off = (from, to) => Object.keys(to).map((k) => `${k} ${((from[k] / to[k] - 1) * 100).toFixed(0).padStart(4)} %`).join('  ');
   for (const r of rows) console.log(`${r.name.padEnd(30)} ${r.leg ? `line ${off(r.app.line, r.solid)}   rigid ${off(r.app.rigid, r.solid)}` : off(r.app, r.solid)}`);
   const today = new Date().toISOString().slice(0, 10);
-  const record = { schema: 'solid-sizes/1', date: old?.date ?? today, appDate: today, calculix: old?.calculix ?? version, pipe: PIPE, plate: VESSEL_FE_OPTIONS.plugFactor, rows };
+  const record = { schema: 'solid-sizes/1', date: old?.date ?? today, appDate: today, calculix: old?.calculix ?? version, pipe: PIPE, plate: ROUND_FE_OPTIONS.plugFactor, rows };
   writeFileSync(join(root, 'sizes.json'), `${JSON.stringify(record, null, 1)}\n`);
   console.log(problems.length ? `FAIL\n${problems.join('\n')}` : 'PASS: every solid that was solved again has settled.');
   if (problems.length) process.exit(1);
