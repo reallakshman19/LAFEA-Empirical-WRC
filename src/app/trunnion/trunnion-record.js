@@ -3,7 +3,7 @@
  * self-contained HTML page to print or save as PDF. In order: the inputs with where each came from and the sketch;
  * each calculation step with its equation, its numbers and its source; the results and the verdict; the weld at the
  * pipe; WRC 537 for the same trunnion; the benchmark cases, each expected value against the app's, with the
- * difference and verdict; the limits; the sign-off. The same case and date give the same page, byte for byte.
+ * difference and verdict; the comparison of two weld joints, when one was run; the limits; the sign-off. The same case and date give the same page, byte for byte.
  * Pure: no DOM (the page look is the WRC report's).
  */
 import { REPORT_STYLE, generatedLine, limitationsHtml, reportDocument } from '../wrc/wrc-report.js';
@@ -12,6 +12,7 @@ import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.
 import { asField, esc, getPath, isBlank, shownValue } from '../ui-kit/fields.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { runTrunnionSuite } from './trunnion-suite.js';
+import { trunnionJointRecord } from './trunnion-joint-view.js';
 
 const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const GROUP_TITLES = Object.freeze({ pipe: 'Pipe', trunnion: 'Trunnion', pad: 'Pad', design: 'Pressure and allowable', loads: 'Loads at the trunnion\'s end', weld: 'Weld at the pipe' });
@@ -108,13 +109,14 @@ ${rows.join('\n')}
 </table>`;
 }
 
-/** The record for a case. Options: generatedAt (a Date; fixed for a repeatable page), appVersion. */
-export function buildTrunnionRecordHtml(raw, { generatedAt = new Date(), appVersion = '' } = {}) {
+/** The record for a case. Options: generatedAt (a Date; fixed for a repeatable page), appVersion, joint (the finished comparison of two joints, if any). */
+export function buildTrunnionRecordHtml(raw, { generatedAt = new Date(), appVersion = '', joint = null } = {}) {
   const c = normalizeTrunnionCase(raw);
   const run = runTrunnionCase(c);
   const body = [
     `<h1>Pipe trunnion: validation record</h1><div class="muted">${esc(c.title)}</div>${generatedLine(generatedAt, appVersion)}`,
     inputsHtml(c, run.states), stepsHtml(run), verdictHtml(run), weldHtml(run.weld), wrcHtml(run.wrc), suiteHtml(runTrunnionSuite()),
+    ...(joint && run.kellogg.ok ? [trunnionJointRecord(joint, c, '7. Shell FE: how much the weld matters')] : []),
     limitationsHtml(TRUNNION_HAND_LIMITS.map(esc)),
     '<div class="sign"><div>Prepared by / date</div><div>Checked by / date</div></div>',
   ];
