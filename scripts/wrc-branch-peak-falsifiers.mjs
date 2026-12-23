@@ -20,7 +20,9 @@ export const FALSIFIERS = [
   one('the mesh row before the point, not the point', FE, 'const v = (key) => a[key] + share * (b[key] - a[key]);', 'const v = (key) => a[key];'),
   one('only the outside surface', FE, "        for (const surface of ['TOP', 'BOTTOM']) {\n          const [a, b]", "        for (const surface of ['TOP']) {\n          const [a, b]"),
   one('a reading with a pad, for which the report has no point', FE, 'if (!g.open || g.pad || g.weld) return null;', 'if (!g.open || g.weld) return null;'),
-  one('the smaller side', BRANCH, 'const at = tube.stressIntensity >= pipe.stressIntensity ? tube : pipe;', 'const at = tube.stressIntensity >= pipe.stressIntensity ? pipe : tube;'),
+  one('the smaller side', BRANCH, 'const branch = tube.stressIntensity >= pipe.stressIntensity;', 'const branch = tube.stressIntensity < pipe.stressIntensity;'),
+  one('C back at the weld line', BRANCH, 'const where = beside ? read((j) => j.beside) : whereWeldLine;', 'const where = whereWeldLine;'),
+  one('a pad\'s C said to be at EPRI\'s points', BRANCH, 'const readAt = beside ? C_READ_AT.EPRI :', 'const readAt = !beside ? C_READ_AT.EPRI :'),
 ];
 
 if (isMain(import.meta.url)) {

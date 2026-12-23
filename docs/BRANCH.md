@@ -38,7 +38,7 @@ branch as thin shells (CST + DKT) on their mid-surfaces, joined on the true sadd
 moments on a rigid ring at the branch's end. k and C as TR-110996 defines them: k = (φ_FE − φ_beam)·E·Ib/(M·do), the
 beam model of its Figure 4-1 (run beam, rigid link to the run surface, branch beam from there; read back from its
 Table 4-2 worked numbers), and C = largest stress intensity at the juncture / (M/z), i ≈ C/2
-(read at the weld line, which is not where the report reads it: section 4).
+(read where the report reads its own; with a pad, at the weld line: section 4).
 
 Options added to the trunnion model for this, its own defaults unchanged (the trunnion checks pass unchanged):
 `open`, `runEnds: 'one'` (one run end clamped, the other a rigid ring), `tubeStep` and `runStep` (element length
@@ -74,12 +74,12 @@ out-of-plane / torsion:
 
 | Model | Shell core rule | Joined at the weld line | Rigid weld leg | Change |
 |---|---|---|---|---|
-| 11 | today's default | 9.00 / 52.5 / 1.11 | 7.30 / 44.3 / 1.05 | -19 / -16 / -6 % |
-| 13 | today's default | 4.50 / 15.7 / 0.99 | 2.99 / 11.0 / 0.81 | -33 / -30 / -18 % |
-| 33 | today's default | 3.91 / 10.3 / 0.24 | 2.84 / 8.24 / 0.16 | -27 / -20 / -35 % |
-| 11 | repaired (option) | 9.78 / 57.1 / 1.17 | 7.99 / 48.1 / 1.10 | -18 / -16 / -6 % |
-| 13 | repaired (option) | 4.89 / 17.1 / 1.04 | 3.24 / 11.7 / 0.85 | -34 / -32 / -18 % |
-| 33 | repaired (option) | 4.77 / 13.8 / 0.26 | 3.30 / 9.93 / 0.18 | -31 / -28 / -32 % |
+| 11 | before | 9.00 / 52.5 / 1.11 | 7.30 / 44.3 / 1.05 | -19 / -16 / -6 % |
+| 13 | before | 4.50 / 15.7 / 0.99 | 2.99 / 11.0 / 0.81 | -33 / -30 / -18 % |
+| 33 | before | 3.91 / 10.3 / 0.24 | 2.84 / 8.24 / 0.16 | -27 / -20 / -35 % |
+| 11 | repaired (the default) | 9.78 / 57.1 / 1.17 | 7.99 / 48.1 / 1.10 | -18 / -16 / -6 % |
+| 13 | repaired (the default) | 4.89 / 17.1 / 1.04 | 3.24 / 11.7 / 0.85 | -34 / -32 / -18 % |
+| 33 | repaired (the default) | 4.77 / 13.8 / 0.26 | 3.30 / 9.93 / 0.18 | -31 / -28 / -32 % |
 
 Putting the toes on the mesh without tying them moves k by about 2 % at most. **The rigid leg is not the way to EPRI's k**: EPRI's
 models have no weld leg, our k is already low against them, and the rigid leg lowers it further. No published result with a
@@ -97,80 +97,79 @@ torsion within 25 %; C in-plane and out-of-plane within 25 %, torsion within 30 
 1–3, 'both' = 7–9), C from 'one'.
 
 Run again on 2026-12-22 with the shell core's repaired rotation rule (docs/SHELL-NORMAL-ROTATION.md). The criteria are
-the same; the column "before" is the run of 2026-12-19.
+the same; the column "before" is the run of 2026-12-19, with C at the weld line. On 2026-12-23 C moved to where EPRI reads
+it (below), and every model was run again: k is the same.
 
 | | Within | Miss | Within, before |
 |---|---|---|---|
 | k in-plane | 50 of 52 | 2 (model 3) | 25 |
 | k out-of-plane | 50 of 52 | 2 (model 3) | 30 |
 | k torsion | 42 of 52 | 10 (models 1, 2, 3, 6, 33) | 36 |
-| C in-plane | 17 of 26 | 9 (models 1, 3, 5, 6, 7, 8, 15, 33, 34: +28 to +81 %) | 22 |
-| C out-of-plane | 18 of 26 | 8 (models 1, 3, 5, 6, 8, 19, 33, 34: +26 to +67 %) | 25 |
+| C in-plane | 26 of 26 | 0 | 22 |
+| C out-of-plane | 26 of 26 | 0 | 25 |
 | C torsion | 26 of 26 | 0 | 26 |
 
 **k** was low by about 17 % on average because of a false stiffness on curved walls; it is now about 7 % low in-plane and
 4 % out-of-plane, and only model 3 misses (a run wall thick for its branch: the triangles have no transverse shear;
 docs/SHELL-NORMAL-ROTATION.md section 6). CalculiX does not reproduce EPRI's torsion k on models 1, 3, 6 and 33 either.
 
-**C got worse and is on the high side.** It is the highest element stress on the weld line, which lies inside the run's
-wall; read outside the wall overlap it falls below EPRI on most of the small or thin branches tried (same document).
-Where EPRI read its C is not known here, so nothing is refitted: the 17 misses are recorded, and the reading place is
-ADV/JNC-05. Per cent difference from EPRI, per model:
+**C** is within its limits on every model, 21 % low at most (model 1). It is read where the report reads its own, half a
+wall from the weld line (next part). Per cent difference from EPRI, per model:
 
 | Model | d/D | k ib (one / both) | k ob (one / both) | k tb (one / both) | C ib | C ob | C tb |
 |---|---|---|---|---|---|---|---|
-| 1 | 0.13 | -12.4 / -12.6 | -10.2 / -10.0 | -85.3 / -85.0 | 62.9 | 52.6 | 3.1 |
-| 2 | 0.20 | -4.6 / -4.7 | -1.4 / -1.4 | -29.0 / -28.7 | 7.9 | 10.4 | 7.5 |
-| 3 | 0.22 | -19.6 / -19.6 | -19.4 / -19.4 | -49.3 / -49.3 | 81.2 | 67.4 | 4.5 |
-| 4 | 0.23 | -5.2 / -5.3 | -2.0 / -2.0 | -24.0 / -24.0 | 14.2 | 14.6 | 7.7 |
-| 5 | 0.25 | -5.3 / -5.3 | -2.2 / -2.2 | -24.5 / -25.0 | 28.7 | 25.6 | 7.4 |
-| 6 | 0.25 | -6.3 / -6.4 | -2.9 / -2.9 | -34.7 / -35.6 | 55.8 | 48.7 | -0.1 |
-| 7 | 0.34 | -6.5 / -6.5 | -4.2 / -4.3 | -19.6 / -19.9 | 30.9 | 24.2 | -4.3 |
-| 8 | 0.43 | -5.7 / -5.8 | -3.3 / -2.9 | -11.0 / -11.6 | 32.5 | 27.5 | 16.0 |
-| 9 | 0.48 | -6.1 / -6.4 | -2.5 / -2.5 | -8.2 / -7.3 | 19.6 | 17.1 | 10.0 |
-| 10 | 0.49 | -6.6 / -6.2 | -2.4 / -2.5 | -7.4 / -6.5 | 13.6 | 12.6 | 9.3 |
-| 11 | 0.50 | -6.9 / -6.8 | -3.1 / -3.1 | -7.5 / -6.5 | 16.2 | 15.6 | 10.3 |
-| 12 | 0.50 | -7.8 / -7.8 | -3.7 / -3.8 | -7.4 / -7.8 | 22.6 | 23.8 | 12.4 |
-| 13 | 0.51 | -5.6 / -5.7 | -3.9 / -3.5 | -10.0 / -9.9 | 14.8 | 12.5 | 6.5 |
-| 14 | 0.60 | -8.0 / -8.3 | -4.5 / -4.5 | -6.4 / -6.0 | 17.7 | 17.1 | 11.4 |
-| 15 | 0.64 | -6.5 / -6.4 | -5.0 / -5.1 | -8.6 / -9.3 | 28.0 | 19.5 | 9.7 |
-| 16 | 0.70 | -6.4 / -6.5 | -4.5 / -4.9 | -4.0 / -4.2 | 24.3 | 20.0 | 23.3 |
-| 17 | 0.75 | -8.4 / -9.2 | -6.2 / -6.3 | -4.8 / -3.9 | 14.1 | 14.6 | 13.2 |
-| 18 | 0.75 | -8.6 / -9.4 | -6.4 / -6.5 | -4.8 / -3.5 | 15.4 | 15.6 | 13.5 |
-| 19 | 0.75 | -9.9 / -10.6 | -6.9 / -7.1 | -5.2 / -3.6 | 24.6 | 26.3 | 16.2 |
-| 20 | 0.76 | -5.5 / -6.0 | -3.8 / -4.3 | -5.0 / -5.0 | 19.1 | 13.4 | 0.2 |
-| 21 | 0.84 | -5.8 / -6.1 | -4.6 / -4.3 | -3.0 / -3.7 | 12.3 | 12.4 | -2.8 |
-| 22 | 0.90 | -7.0 / -8.4 | -6.9 / -7.4 | -2.0 / -1.3 | 17.9 | 16.1 | 4.3 |
-| 33 | 0.29 | -6.7 / -6.7 | -4.7 / -4.7 | -27.9 / -28.5 | 57.2 | 43.9 | -3.3 |
-| 34 | 0.37 | -6.4 / -6.4 | -2.8 / -2.9 | -12.4 / -13.3 | 32.6 | 32.2 | 12.4 |
-| 35 | 0.62 | -8.2 / -8.5 | -4.5 / -4.5 | -5.5 / -4.6 | 19.2 | 18.7 | 12.6 |
-| 36 | 0.87 | -6.9 / -8.5 | -6.8 / -7.1 | -2.8 / -1.1 | 16.1 | 15.2 | 13.1 |
+| 1 | 0.13 | -12.4 / -12.6 | -10.2 / -10.0 | -85.3 / -85.0 | -21.0 | -19.8 | 4.6 |
+| 2 | 0.20 | -4.6 / -4.7 | -1.4 / -1.4 | -29.0 / -28.7 | -2.1 | 2.0 | 3.9 |
+| 3 | 0.22 | -19.6 / -19.6 | -19.4 / -19.4 | -49.3 / -49.3 | -18.9 | -14.9 | 3.8 |
+| 4 | 0.23 | -5.2 / -5.3 | -2.0 / -2.0 | -24.0 / -24.0 | -6.6 | -4.3 | 4.9 |
+| 5 | 0.25 | -5.3 / -5.3 | -2.2 / -2.2 | -24.5 / -25.0 | -6.3 | -3.6 | -2.4 |
+| 6 | 0.25 | -6.3 / -6.4 | -2.9 / -2.9 | -34.7 / -35.6 | -8.9 | -5.0 | -2.7 |
+| 7 | 0.34 | -6.5 / -6.5 | -4.2 / -4.3 | -19.6 / -19.9 | -8.3 | -6.7 | -5.5 |
+| 8 | 0.43 | -5.7 / -5.8 | -3.3 / -2.9 | -11.0 / -11.6 | -5.8 | -3.7 | -3.6 |
+| 9 | 0.48 | -6.1 / -6.4 | -2.5 / -2.5 | -8.2 / -7.3 | -3.5 | -0.1 | -3.8 |
+| 10 | 0.49 | -6.6 / -6.2 | -2.4 / -2.5 | -7.4 / -6.5 | -2.3 | 0.5 | -7.4 |
+| 11 | 0.50 | -6.9 / -6.8 | -3.1 / -3.1 | -7.5 / -6.5 | -3.1 | -1.0 | -3.6 |
+| 12 | 0.50 | -7.8 / -7.8 | -3.7 / -3.8 | -7.4 / -7.8 | -3.9 | -0.2 | -3.6 |
+| 13 | 0.51 | -5.6 / -5.7 | -3.9 / -3.5 | -10.0 / -9.9 | -4.1 | -3.9 | 2.2 |
+| 14 | 0.60 | -8.0 / -8.3 | -4.5 / -4.5 | -6.4 / -6.0 | -3.6 | -0.6 | -4.6 |
+| 15 | 0.64 | -6.5 / -6.4 | -5.0 / -5.1 | -8.6 / -9.3 | -5.5 | -5.2 | -4.3 |
+| 16 | 0.70 | -6.4 / -6.5 | -4.5 / -4.9 | -4.0 / -4.2 | -2.5 | -1.9 | -5.4 |
+| 17 | 0.75 | -8.4 / -9.2 | -6.2 / -6.3 | -4.8 / -3.9 | -4.5 | -0.6 | -6.4 |
+| 18 | 0.75 | -8.6 / -9.4 | -6.4 / -6.5 | -4.8 / -3.5 | -5.2 | -0.5 | -6.5 |
+| 19 | 0.75 | -9.9 / -10.6 | -6.9 / -7.1 | -5.2 / -3.6 | -4.3 | 1.9 | -7.7 |
+| 20 | 0.76 | -5.5 / -6.0 | -3.8 / -4.3 | -5.0 / -5.0 | -2.3 | -2.9 | -4.9 |
+| 21 | 0.84 | -5.8 / -6.1 | -4.6 / -4.3 | -3.0 / -3.7 | -1.2 | -3.2 | -4.5 |
+| 22 | 0.90 | -7.0 / -8.4 | -6.9 / -7.4 | -2.0 / -1.3 | -4.3 | -2.4 | -6.1 |
+| 33 | 0.29 | -6.7 / -6.7 | -4.7 / -4.7 | -27.9 / -28.5 | -11.4 | -9.3 | -1.1 |
+| 34 | 0.37 | -6.4 / -6.4 | -2.8 / -2.9 | -12.4 / -13.3 | -5.3 | -0.9 | -1.7 |
+| 35 | 0.62 | -8.2 / -8.5 | -4.5 / -4.5 | -5.5 / -4.6 | -3.5 | -0.2 | -4.6 |
+| 36 | 0.87 | -6.9 / -8.5 | -6.8 / -7.1 | -2.8 / -1.1 | -3.9 | -1.9 | -13.4 |
 
 The table before the repair is in this file's history (commit 3d1958a).
 
 ### Where C is read (2026-12-22, roadmap 1.3)
 
-The page reads C at the weld line: the intersection of the two mid-surfaces. EPRI does not. TR-110996 section 2.6 and
+The page used to read C at the weld line: the intersection of the two mid-surfaces. EPRI does not. TR-110996 section 2.6 and
 Figure 2-5 (pages 2-9 and 2-10) size the first element **t/2 along the run and T/2 up the branch**, read the stress at
 the far side of that element, and leave out the stress at the intersection as unreliable (citing G. E. O. Widera's studies
 for the PVRC). Those two points are the edges of the metal the two walls share, so the weld line lies inside it.
 
-The FE now also reads C there (`CBeside`, `src/app/trunnion/trunnion-fe.js` `besideReader`). Nothing is fitted: both
-distances are the report's. **C on the page is unchanged.** Within the limits set on 2026-12-19, of 26 models, support
-'one', mesh level 1:
+The FE reads C there (`src/app/trunnion/trunnion-fe.js` `besideReader`), and **so does the page since 2026-12-23** (owner),
+together with the shell core's repaired rule. The weld line's own reading is kept apart (`CWeldLine`). Nothing is fitted:
+both distances are the report's. Within the limits set on 2026-12-19, of 26 models, support 'one', mesh level 1:
 
 | Shell core rule | C read at | In-plane | Out-of-plane | Torsion |
 |---|---|---|---|---|
-| Today's default | the weld line (the page) | 22 | 25 | 26 |
-| Today's default | EPRI's points | 20 | 16 | 26 |
-| Repaired (docs/SHELL-NORMAL-ROTATION.md, an option) | the weld line | 17 | 18 | 26 |
-| Repaired | EPRI's points | **26** | **26** | **26** |
+| Before | the weld line (the page before) | 22 | 25 | 26 |
+| Before | EPRI's points | 20 | 16 | 26 |
+| Repaired (docs/SHELL-NORMAL-ROTATION.md) | the weld line | 17 | 18 | 26 |
+| Repaired | EPRI's points (the page) | **26** | **26** | **26** |
 
-So today's good count for C at the weld line is two errors that cancel: the rule reads stress low, the place reads it high.
-Correcting only one of them makes C worse; with both corrected every model passes, and roadmap 1.3's "no loss on C" is
+So the good count before was two errors that cancel: the rule read stress low, the place read it high.
+Correcting only one of them made C worse; with both corrected every model passes, and roadmap 1.3's "no loss on C" is
 met. Per cent difference from EPRI, in-plane / out-of-plane / torsion:
 
-| Model | Today, weld line | Today, EPRI's points | Repaired, weld line | Repaired, EPRI's points |
+| Model | Before, weld line | Before, EPRI's points | Repaired, weld line | Repaired, EPRI's points |
 |---|---|---|---|---|
 | 1 | 14.2 / -2.6 / 2.2 | -36.1 / -46.0 / 3.9 | 62.9 / 52.6 / 3.1 | -21.0 / -19.8 / 4.6 |
 | 2 | 10.4 / 5.5 / -0.3 | -3.4 / -3.0 / -3.6 | 7.9 / 10.4 / 7.5 | -2.1 / 2.0 / 3.9 |
@@ -208,8 +207,13 @@ metal either way. Repaired, models 11, 12, 13 and 15 have 11 of 12 weld-line pea
 and down). At EPRI's points 9 of the 12 pass. The other three move under 1.5 % over the three meshes, but not steadily, and
 the module passes only a steady trend.
 
-With a pad there is no reading at these points: TR-110996 covers unreinforced branches only. Guarded by
-`scripts/wrc-branch-peak-check.mjs` and its falsifiers.
+With a pad there is no reading at these points: TR-110996 covers unreinforced branches only. The page then reads C at the
+weld line and says so. Guarded by `scripts/wrc-branch-peak-check.mjs` and its falsifiers.
+
+**On the page** (the tab's example turned to 90 degrees, no pad): C 7.30 to 6.22 in-plane, 22.31 to 19.35 out-of-plane, 2.05
+to 1.85 in torsion; i = C/2 follows. In-plane and out-of-plane C pass on three meshes; torsion moves 0.3 % on the last mesh
+but not steadily, so it is marked not converged. With the pad nothing changes. Before and after: `docs/branch-c/`. C at
+EPRI's points is on the low side of EPRI's own for most models (21 % at most), where the weld line's was on the high side.
 
 ## 5. Limits
 
