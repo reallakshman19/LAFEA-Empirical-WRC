@@ -99,9 +99,11 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(jointRecord.locator('[data-role="record-steps"] tr')).toHaveCount(19);
   await expect(jointRecord.locator('[data-role="record-joint"]')).toBeVisible();
   await jointRecord.close();
-  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
-  await expect(tab.locator('[data-role="branch-joint-stale"]')).toBeHidden();
   await tab.locator('[data-bk="branch.wall"]').fill('6.02');
-  await expect(tab.locator('[data-role="branch-joint-stale"]')).toBeVisible();
+  await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeVisible();
+  await tab.locator('[data-bk="branch.wall"]').fill('3.05');
+  await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeHidden();
+  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();
+  await tab.locator('[data-bk="branch.wall"]').fill('6.02');
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeVisible();
 });
