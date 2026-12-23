@@ -74,7 +74,7 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'check-pool-'));
   try {
     fs.mkdirSync(path.join(root, 'scripts/lib'), { recursive: true });
-    for (const file of ['run-all-checks.mjs', 'lib/check-pool.mjs']) fs.copyFileSync(path.join('scripts', file), path.join(root, 'scripts', file));
+    for (const file of ['run-all-checks.mjs', 'lib/check-pool.mjs', 'lib/shard.mjs']) fs.copyFileSync(path.join('scripts', file), path.join(root, 'scripts', file));
     fs.writeFileSync(path.join(root, 'scripts/known-upstream-failures.json'), JSON.stringify({ scripts: [{ name: 'lafea-known-check.mjs', kind: 'REAL_GAP' }] }));
     const add = (name, code) => fs.writeFileSync(path.join(root, 'scripts', name), code);
     add('lafea-a-check.mjs', 'console.log("fine")');
@@ -89,6 +89,8 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
     assert.deepEqual(go(), { exit: 0, counts: { PASS: 2, SKIPPED: 1, KNOWN: 1 }, statuses: ['a PASS', 'b SKIPPED', 'known KNOWN', 'mesher-speed PASS'] });
     add('lafea-c-check.mjs', 'throw new Error("wrong number")');
     assert.deepEqual(go('--jobs=2'), { exit: 1, counts: { PASS: 2, SKIPPED: 1, FAIL: 1, KNOWN: 1 }, statuses: ['a PASS', 'b SKIPPED', 'c FAIL', 'known KNOWN', 'mesher-speed PASS'] });
+    // CI's two parts (scripts/lib/shard.mjs), each several at a time: together all of them, and the failure still fails.
+    assert.deepEqual([go('--shard=1/2'), go('--shard=2/2')].map((r) => [r.exit, r.statuses]), [[1, ['a PASS', 'c FAIL', 'mesher-speed PASS']], [0, ['b SKIPPED', 'known KNOWN']]]);
     add('lafea-c-check.mjs', 'setTimeout(() => {}, 30000)');
     const late = go('lafea-c', '--timeout=500');
     assert.deepEqual([late.exit, late.statuses], [1, ['c TIMEOUT']], 'a check over its time limit fails the run');

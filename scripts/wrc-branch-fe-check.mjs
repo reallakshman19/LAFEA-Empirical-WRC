@@ -9,10 +9,11 @@
  * docs/BRANCH.md): the branch tube in steps of 0.1·do (longer CST triangles made the tube up to 25 % stiffer than a
  * beam: test 2 below), and with one run end clamped the other is a rigid ring (as a run end that carries TR-110996's
  * run-end loads must be; without it k from its two support cases disagreed by up to 40 %, EPRI's by under 10 %).
- * Result on all 26 models with r/R up to 0.9, both supports (scripts/wrc-branch-epri-benchmark.mjs, about 13 min):
- * k in-plane 25 of 52 within 15 %, out-of-plane 30 of 52, torsion 36 of 52; C in-plane 22 of 26, out-of-plane 25 of
- * 26, torsion 26 of 26. The FE is stiffer than EPRI's (k about 17 % low on average), most for small branches (d/D below
- * 0.3: 23 to 45 % low). Reported as misses, not refitted. Here six models (support case 'one', LC1 to 3) are re-run,
+ * Result on all 26 models with r/R up to 0.9, both supports (scripts/wrc-branch-epri-benchmark.mjs, about 13 min), re-run
+ * 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md; before in brackets): k in-plane 50
+ * (25) of 52 within 15 %, out-of-plane 50 (30), torsion 42 (36) within 25 %; C in-plane 17 (22) of 26, out-of-plane 18
+ * (25), torsion 26 (26). C, the highest element stress on the weld line, now reads high on thin and small branches. The
+ * misses are reported, not refitted. Here six models (support case 'one', LC1 to 3) are re-run,
  * their pass or miss frozen and every value frozen to ±2 %.
  */
 import assert from 'node:assert/strict';
@@ -65,13 +66,13 @@ const spec = (Do, T, dO, t, runEnds, extra = {}) => ({ runOutsideDiameter: Do * 
 
 // 3. EPRI TR-110996, six models, support 'one' (its load cases 1–3), mesh level 1.
 const FROZEN = {
-  // id: [k ib, ob, tb, C ib, ob, tb] as run on 2026-12-19; then F1/F2 pass (1) or miss (0) per value.
-  2: [[11.772, 40.412, 0.412, 9.62, 17.676, 1.416], '0 1 0 1 1 1'],
-  8: [[4.864, 17.971, 0.575, 7.822, 19.147, 1.449], '0 0 1 1 1 1'],
-  11: [[9.001, 52.477, 1.109, 11.825, 37.501, 2.949], '1 1 1 1 1 1'],
-  13: [[4.495, 15.726, 0.986, 5.53, 13.344, 1.923], '1 1 1 1 1 1'],
-  17: [[6.978, 31.446, 3.325, 13.183, 38.199, 6.171], '1 1 1 1 1 1'],
-  22: [[7.737, 20.932, 9.67, 14.898, 32.631, 10.668], '1 1 1 0 1 1'],
+  // id: [k ib, ob, tb, C ib, ob, tb] as run on 2026-12-22; then F1/F2 pass (1) or miss (0) per value.
+  2: [[13.256, 44.191, 0.45, 9.398, 18.497, 1.527], '1 1 0 1 1 1'],
+  8: [[5.434, 20.987, 0.611, 9.211, 23.14, 1.566], '1 1 1 0 0 1'],
+  11: [[9.775, 57.143, 1.166, 12.679, 42.13, 3.133], '1 1 1 1 1 1'],
+  13: [[4.891, 17.113, 1.035, 5.88, 14.841, 2.023], '1 1 1 1 1 1'],
+  17: [[7.398, 33.943, 3.466, 12.187, 39.979, 6.77], '1 1 1 1 1 1'],
+  22: [[8.13, 22.257, 10.485, 13.119, 32.029, 10.382], '1 1 1 1 1 1'],
 };
 {
   const tol = [0.15, 0.15, 0.25, 0.25, 0.25, 0.3];
