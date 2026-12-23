@@ -1,0 +1,11 @@
+/* Roadmap 2.3: the modeller's FE results in the Results card. */
+.fe-study { margin-top:6px; }
+.fe-study p { margin:0 0 6px; }
+.fe-study h3 { margin:10px 0 4px; font-size:12px; font-weight:600; color:var(--ui-muted); }
+.fe-study__scroll { overflow-x:auto; }
+.fe-study table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.fe-study th, .fe-study td { padding:4px 8px; border-bottom:1px solid var(--ui-line); text-align:left; vertical-align:top; }
+.fe-study th { color:var(--ui-muted); font-weight:600; }
+.fe-study__limit { padding:6px 10px; border:1px solid var(--ui-warn); border-radius:var(--ui-radius-lg); }
+.fe-study .wrc__ok { color:var(--ui-ok); }
+.fe-study .wrc__bad { color:var(--ui-bad); }
