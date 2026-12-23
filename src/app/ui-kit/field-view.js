@@ -46,12 +46,15 @@ export function setOptions(host, attr, path, options) {
   select.innerHTML = html;
 }
 
-/** Puts the case's values in the controls, leaving the one being typed in alone. */
+/**
+ * Puts the case's values in the controls. One that already reads as its value keeps its text, so typing "8." or "8.0" is
+ * not disturbed; any other is set, even with the cursor in it: the page never shows a number the case does not hold.
+ */
 export function fillControls(host, attr, values) {
   for (const el of host.querySelectorAll(`[${attr}]`)) {
     const v = getPath(values, el.getAttribute(attr));
     if (el.type === 'checkbox') el.checked = !!v;
-    else if (host.ownerDocument.activeElement !== el) el.value = v ?? '';
+    else if (readControl(el) !== (v ?? '')) el.value = v ?? '';
   }
 }
 

@@ -21,5 +21,8 @@ export const FALSIFIERS = [
   one('the trunnion\'s size fills the pipe', 'D8', 'src/app/trunnion/trunnion-case.js', "pipePaths('trunnion', {", "pipePaths('pipe', {"),
   one('the radius is filled with the diameter', 'D9', CHOICE, "'' : pipe.outsideDiameter / 2;", "'' : pipe.outsideDiameter;"),
   one('a size outside the workbook\'s table keeps the old bearing width', 'D9', 'src/app/barepipe/barepipe-case.js', "bearingRow(c)?.width ?? ''", 'bearingRow(c)?.width ?? c.bearing.width'),
+  one('UG-28 takes a blank mill tolerance as 0', 'D10', 'src/app/extpressure/ug28-case.js', "[...EXT_PRESSURE_FIELDS.pipe, ...EXT_PRESSURE_FIELDS.rings, ...ug28Fields(c)", "[...EXT_PRESSURE_FIELDS.rings, ...ug28Fields(c)"),
+  one('a head with no wall is dropped without a word', 'D10', 'src/app/extpressure/ug28-case.js', "} else if (!isBlank(u.headRo) || !isBlank(u.headT)) {", '} else if (false) {'),
+  one('a blank cone line load is taken as 0', 'D10', 'src/app/extpressure/cone-junction-case.js', 'if (blank.length) return', 'if (false) return'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

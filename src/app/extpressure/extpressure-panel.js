@@ -2,7 +2,9 @@
  * The Pipe external pressure tab (Empirical view): a plain pipe between rings that hold it round, under external
  * pressure. docs/EXTERNAL-PRESSURE.md.
  *
- *  - Inputs, each with where its value came from (the example, or typed).
+ *  - Inputs, each with where its value came from: the engineering database (src/data) for the pipe size and schedule
+ *    chosen, the example, or typed; an override and a blank are marked. The header, the input card and the sketch panel
+ *    are the shared page kit (src/app/ui-kit). The record (extpressure-record.js) loads when it is asked for.
  *  - Classical theory (extpressure-theory.js), shown at once: Bresse's long tube and Donnell's equation with its
  *    number of lobes. Theory, not a code check.
  *  - The ASME VIII-1 UG-28 code check by the chart method (ug28-case.js, docs/UG28-EXTERNAL-PRESSURE.md): factor A
@@ -22,11 +24,16 @@ import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { extPressureConvergence } from '../convergence/extpressure-series.js';
 import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
-import { DEFAULT_EXT_PRESSURE_CASE, EXT_PRESSURE_FIELDS, SOURCE_WORDS, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase } from './extpressure-case.js';
+import { DEFAULT_EXT_PRESSURE_CASE, cardFields, extPressureScheduleOptions, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from './extpressure-case.js';
+import { EXT_PRESSURE_FIELDS } from './extpressure-fields.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
-import { UG28_CHARTS, UG28_DEFAULTS, UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
-import { STAYS_DEFAULTS, STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
-import { CONE_CHARTS, CONE_DEFAULTS, CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.js';
+import { UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
+import { STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
+import { CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.js';
+import { extPressureSketchSvg } from './extpressure-sketch.js';
+import { esc } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -35,28 +42,16 @@ export const THEORY_LIMITS = Object.freeze([
   'With "closed ends" the end thrust p·π·Rm² is carried along the pipe (hydrostatic pressure); without it, pressure on the wall only (lateral).',
 ]);
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 const f4 = (v) => (Number.isFinite(v) ? v.toFixed(4) : '—');
 const sci = (v) => (Number.isFinite(v) ? v.toExponential(3) : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-function set(obj, path, value) {
-  const keys = path.split('.');
-  let o = obj;
-  for (const k of keys.slice(0, -1)) o = o[k];
-  o[keys.at(-1)] = value;
-}
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(EXT_PRESSURE_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(EXT_PRESSURE_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-function fieldHtml([path, label, unit, help]) {
-  const id = `extpressure-${path.replace(/\./gu, '-')}`;
-  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-ep="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
-    <p class="wrc__fieldhelp extpressure__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
-}
+const CONTROLS = Object.freeze({ prefix: 'extpressure', attr: 'data-ep' });
 
 /** The buckled ring, drawn from the FE's one lobe repeated round the pipe (movement exaggerated). SVG. */
 export function modeSvg(result) {
@@ -83,22 +78,23 @@ export function modeSvg(result) {
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./extpressure-worker.js', import.meta.url), { type: 'module' }));
-  host.classList.add('wrc', 'extpressure');
+  host.classList.add('wrc', 'kit', 'extpressure');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Pipe under external pressure: classical buckling theory and linear buckling by shell FE</h1>
-    <div class="wrc__bar"><strong>Pipe under external pressure (buckling)</strong><label class="wrc__title">Title <input data-ep="title" type="text" maxlength="120"></label><span class="wrc__spacer"></span><button type="button" data-act="reset">Start again from the example</button></div>
+    ${headerHtml({
+    title: 'Pipe under external pressure (buckling)',
+    basis: 'Classical theory, ASME VIII-1 UG-28, linear buckling by shell FE. Lengths mm, pressures MPa.',
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+  })}
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="External pressure inputs">
-        <fieldset class="wrc__group"><legend>Pipe</legend>${EXT_PRESSURE_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Rings and ends</legend>${EXT_PRESSURE_FIELDS.rings.map(fieldHtml).join('')}
-          <label class="wrc__helptoggle"><input type="checkbox" data-ep="rings.endLoad"> Closed ends: the end thrust is carried along the pipe (hydrostatic)</label>
-        </fieldset>
-        <fieldset class="wrc__group"><legend>Material</legend>${EXT_PRESSURE_FIELDS.material.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>UG-28 code check</legend>
-          <label class="wrc__row"><span>Material table for factor B</span><select id="extpressure-ug28-chart" data-ep="ug28.chart">${UG28_CHARTS.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}</select></label>
-          ${UG28_FIELDS.map(fieldHtml).join('')}
-        </fieldset>
-      </form>
+      ${inputCardHtml({ label: 'External pressure inputs', body: [
+    '<label class="wrc__title">Title <input data-ep="title" type="text" maxlength="120"></label>',
+    groupHtml('Pipe', EXT_PRESSURE_FIELDS.pipe, CONTROLS),
+    groupHtml('Rings and ends', EXT_PRESSURE_FIELDS.rings, CONTROLS, { after: '<label class="wrc__helptoggle"><input type="checkbox" data-ep="rings.endLoad"> Closed ends: the end thrust is carried along the pipe (hydrostatic)</label>' }),
+    groupHtml('Material', EXT_PRESSURE_FIELDS.material, CONTROLS),
+    groupHtml('UG-28 code check', UG28_FIELDS, CONTROLS),
+  ].join('') })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="summary"></div>
         <h2 class="wrc__h3">Classical theory (not FE)</h2>
@@ -109,18 +105,16 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         <details class="wrc__limits"><summary>Limits and sources of the UG-28 check</summary><ol data-role="ug28-limits">${UG28_LIMIT_NOTES.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <h2 class="wrc__h3">Stayed plate code check (its own inputs; not the pipe above, not the FE)</h2>
         <details class="wrc__group" data-role="stayed-plate"><summary>ASME VIII-1 UG-47 stayed flat plate</summary>
-          <div class="wrc__inputs" role="group" aria-label="Stayed plate inputs"><fieldset class="wrc__group"><legend>Stayed flat plate (UG-47, UG-50)</legend>${STAYS_FIELDS.map(fieldHtml).join('')}</fieldset></div>
+          <div class="wrc__inputs" role="group" aria-label="Stayed plate inputs">${groupHtml('Stayed flat plate (UG-47, UG-50)', STAYS_FIELDS, CONTROLS)}</div>
           <div data-slot="stays"></div>
           <details class="wrc__limits"><summary>Limits and sources of this check</summary><ol data-role="stays-limits">${STAYS_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
         </details>
         <h2 class="wrc__h3">Cone-to-cylinder junction code check (its own inputs; not the pipe above, not the FE)</h2>
         <details class="wrc__group" data-role="cone-junction"><summary>ASME VIII-1 Appendix 1-8, external pressure: area and line of support at both ends</summary>
           <div class="wrc__inputs" role="group" aria-label="Cone junction inputs">
-            <fieldset class="wrc__group"><legend>Cone and pressure</legend>
-              <label class="wrc__row"><span>Material table for factor A</span><select id="extpressure-cone-chart" data-ep="cone.chart">${CONE_CHARTS.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}</select></label>
-              ${CONE_FIELDS.common.map(fieldHtml).join('')}</fieldset>
-            <fieldset class="wrc__group"><legend>Large end</legend>${CONE_FIELDS.large.map(fieldHtml).join('')}</fieldset>
-            <fieldset class="wrc__group"><legend>Small end</legend>${CONE_FIELDS.small.map(fieldHtml).join('')}</fieldset>
+            ${groupHtml('Cone and pressure', CONE_FIELDS.common, CONTROLS)}
+            ${groupHtml('Large end', CONE_FIELDS.large, CONTROLS)}
+            ${groupHtml('Small end', CONE_FIELDS.small, CONTROLS)}
           </div>
           <div data-slot="cone"></div>
           <details class="wrc__limits"><summary>Limits and sources of this check</summary><ol data-role="cone-limits">${CONE_LIMITS.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>
@@ -137,6 +131,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${EXT_PRESSURE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
+      </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeExtPressureCase(store.get() ?? DEFAULT_EXT_PRESSURE_CASE);
@@ -145,26 +140,16 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   let tick = null;
 
   function fill() {
-    for (const input of host.querySelectorAll('[data-ep]')) {
-      const v = get(state, input.dataset.ep);
-      if (input.type === 'checkbox') input.checked = !!v;
-      else if (input.tagName === 'SELECT') input.value = v ?? '';
-      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
-    }
+    for (const [path, options] of Object.entries(extPressureScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
+    fillControls(host, CONTROLS.attr, state);
   }
 
   function render() {
     result = runExtPressureCase(state);
-    for (const el of host.querySelectorAll('[data-source]')) {
-      const path = el.dataset.source;
-      let src = result.sources[path];
-      const own = { ug28: UG28_DEFAULTS, stays: STAYS_DEFAULTS, cone: CONE_DEFAULTS }[path.split('.')[0]];
-      if (src === undefined && own) {
-        const v = get(state, path);
-        src = v === '' || v == null ? 'blank' : String(v) === String(own[path.split('.')[1]]) ? 'example' : 'typed';
-      }
-      el.textContent = `Source: ${SOURCE_WORDS[src] ?? '—'}`;
-    }
+    const { states, missing } = result;
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missing, Object.fromEntries(cardFields(state).map(([path]) => [path, states[path]]))));
+    $('[data-slot="sketch"]').innerHTML = extPressureSketchSvg(state);
     renderUg28();
     renderStayedPlate();
     renderCone();
@@ -339,16 +324,24 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-ep]');
     if (!el) return;
-    set(state, el.dataset.ep, el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : el.type === 'text' ? el.value.slice(0, 120) : el.value === '' ? '' : Number(el.value));
+    state = withExtPressureInput(state, el.dataset.ep, readControl(el));
     store.set(state);
+    fill();
     render();
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
+    else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE); store.set(state); fill(); render(); }
   });
+  function record(print) {
+    const build = () => import('./extpressure-record.js').then((m) => m.buildExtPressureRecordHtml(state, { theoryLimits: THEORY_LIMITS, appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'external-pressure'), build })
+      .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
+  }
+
   fill();
   render();
   return {
