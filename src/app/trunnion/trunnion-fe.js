@@ -486,6 +486,8 @@ function beamFromSections(g, stress) {
  * ('u') and inside ('l'), at the weld toe and (with a pad) at the pad's edge. Along each axis, the ring elements that
  * straddle it give a value at each ring's mid-offset; the IIW points 0.4·t and 1.0·t beyond the toe are read by a
  * straight line between neighbours, and extrapolated to the toe.
+ * `section` (roadmap 1.2) is the stress at the toe itself, for the stress categories, not a hot spot: the two rings of
+ * elements next beyond the toe, on that side's wall, carried straight to it. The beam stress is taken away there too.
  */
 function readPoints(g, stress, beam) {
   const { phis, m, offsets, toeWeld, toePad, T, Tpad, pad } = g;
@@ -523,13 +525,18 @@ function readPoints(g, stress, beam) {
         const v10 = at(p.toe + 1.0 * p.t, sf, key);
         return 1.67 * v04 - 0.67 * v10;
       };
+      const first = Math.min(rows.length - 2, offsets.findIndex((v) => v >= p.toe - 1e-9));
+      const toe = (sf, key) => {
+        const [r1, r2] = [rows[first], rows[first + 1]];
+        return r1[sf][key] + ((r2[sf][key] - r1[sf][key]) * (p.toe - r1.d)) / (r2.d - r1.d);
+      };
       for (const [suffix, sf] of [['u', 'out'], ['l', 'in']]) {
         const beamX = hot(sf, 'bx');
         const x = hot(sf, 'x');
         const h = hot(sf, 'h');
         const xh = (label === 'C' || label === 'D' ? -1 : 1) * hot(sf, 'xh');
         const lx = x - beamX;
-        out.push({ place: p.id, location: `${label}${suffix}`, longitudinal: lx, circumferential: h, shear: xh, beamLongitudinal: beamX, totalLongitudinal: x, stressIntensity: tresca(lx, h, xh) });
+        out.push({ place: p.id, location: `${label}${suffix}`, longitudinal: lx, circumferential: h, shear: xh, beamLongitudinal: beamX, totalLongitudinal: x, stressIntensity: tresca(lx, h, xh), section: { longitudinal: toe(sf, 'x') - toe(sf, 'bx'), circumferential: toe(sf, 'h'), shear: toe(sf, 'xh') } });
       }
     }
   }
