@@ -11,17 +11,20 @@
  * A check that exits with code 78 (SKIP_EXIT_CODE, from scripts/lib/private-benchmarks.mjs) is reported as SKIPPED
  * with the last line it printed as the reason: its private benchmarks are not on this machine (decision 25).
  *
- * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known]
+ * Usage: node scripts/run-all-checks.mjs [filter-substring] [--timeout=ms] [--include-known] [--shard=i/n] [--list]
+ * --shard=1/2 runs one of two parts of the list (CI runs them as parallel jobs); --list only names what would run.
  * Writes reports/checks-summary.json. Exit code 1 if any non-known check fails.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { shardOf } from './lib/shard.mjs';
 
 const args = process.argv.slice(2);
 const filter = args.find((a) => !a.startsWith('--')) ?? '';
 const timeout = Number(args.find((a) => a.startsWith('--timeout='))?.split('=')[1] ?? 180000);
 const includeKnown = args.includes('--include-known');
+const shard = args.find((a) => a.startsWith('--shard='))?.slice('--shard='.length);
 const PATTERN = /(?:-check|-self-test|-source-guard|-falsifiers|-handcalc|-refreeze)\.mjs$/u;
 const knownFile = JSON.parse(fs.readFileSync('scripts/known-upstream-failures.json', 'utf8'));
 const known = new Map(knownFile.scripts.map((entry) => [entry.name, entry]));
@@ -91,9 +94,13 @@ const ALSO_RUN = new Set([
   'emp1-a-zero-dp-wrc-load-producer-qualification.mjs',
   'emp1-workbench-product-run-qualification.mjs',
 ]);
-const scripts = fs.readdirSync('scripts')
+const scripts = shardOf(fs.readdirSync('scripts')
   .filter((name) => (ALSO_RUN.has(name) || (PATTERN.test(name) && /lafea|emp1|wrc|shoe/iu.test(name))) && name.includes(filter))
-  .sort();
+  .sort(), shard);
+if (args.includes('--list')) {
+  console.log(scripts.join('\n'));
+  process.exit(0);
+}
 
 const results = [];
 for (const name of scripts) {
