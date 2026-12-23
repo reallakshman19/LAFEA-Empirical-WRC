@@ -89,18 +89,18 @@
     ],
     "calculix": [
       {
-        "elements": 944,
-        "value": 0.8853969471439584,
+        "elements": 1936,
+        "value": 0.8882226481029457,
         "used": false
       },
       {
-        "elements": 1360,
-        "value": 0.8862640866596124,
+        "elements": 3204,
+        "value": 0.8884708122820684,
         "used": true
       },
       {
-        "elements": 2564,
-        "value": 0.8874585771605956,
+        "elements": 5520,
+        "value": 0.8886417669807049,
         "used": false
       }
     ]
