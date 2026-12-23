@@ -41,7 +41,7 @@ function headRadiusRow(i, L, u) {
 import { scfMethod } from './wrc-scf.js';
 import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
 import {
-  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
+  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_ROUND_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
 import { inputSourcesHtml } from './wrc-inputs.js';
 import { feFieldIn, lengthText, roundSig, stressText, unitSystem } from './wrc-units.js';
@@ -128,7 +128,7 @@ ${r.edgePeak ? `<p>${esc(feEdgePeakText(r, wrcGov?.stressIntensity ?? null, u))}
 ${contour && r.field ? `<div class="contour">${buildFeContourHtml(feFieldIn(r.field, u), {
     caption: esc(FE_CONTOUR_CAPTION), unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0,
   })}</div>` : ''}
-<p class="muted">${esc(r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE)}</p>`;
+<p class="muted">${esc(r.rectangular ? FE_LUG_METHOD_NOTE : FE_ROUND_METHOD_NOTE)}</p>`;
 }
 
 /**

@@ -214,7 +214,8 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity:
 | P 10 kN | 21.58 | 16.83 | 1.28 | 21.88 | 22.91 |
 
 These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Ml 68.49 (1.13), Mc 150.69
-(1.45), P 21.65 (1.29).
+(1.45), P 21.65 (1.29). Since 2026-12-23, with the round attachment's plug 10 walls thick in place of 4 (owner's approval of
+ADV/CCX's request; `ROUND_FE_OPTIONS` in src/app/wrc/vessel-fe.js): Ml 67.05 (1.10), Mc 154.44 (1.49), P 22.99 (1.37).
 
 - **Mesh-independent:** the finer mesh changes the maxima by under 2%.
 - **Plug stiffness:** a stiffer plug changes them by up to 6%.
@@ -282,7 +283,7 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity, MPa
 | Vl 10 kN | 0.76 (Du) | 2.07 | 0.37 | 0.35–0.37 | 0.77 | 0.79 | 0.75 |
 
 These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Mt 7.63 (1.19), Vc 2.51
-(1.21), Vl 0.75 (0.36).
+(1.21), Vl 0.75 (0.36). Since 2026-12-23, with the round plug 10 walls thick: Mt 7.50 (1.17), Vc 2.44 (1.18), Vl 0.78 (0.38).
 
 What the FE shows:
 
