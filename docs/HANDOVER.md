@@ -2074,3 +2074,14 @@ downloads 1.9 MB before WRC appears.
   the tab and docs/SKIRT.md section 7.
 - Checks: `wrc-skirt-hand-check` (W1 exact), `wrc-skirt-fe-check` (about 1 s; T3 σr peak a recorded miss). Browser:
   `e2e/skirt-calculator.spec.js`. Record: docs/SKIRT.md.
+
+### 3.3zz15 IIW structural hot-spot fatigue screening, roadmap 3.2 (2026-12-23)
+
+- `src/core/fatigue/`: pure IIW-2259-15 (2016) S-N calculations (`m = 3` to `1e7` knee, CA cut-off vs VA `m2 = 5`, `D <= 0.5`),
+  thickness reduction `f(t) = (25 / t_eff)^n`, as-welded `f(R) = 1.0`, partial factor `γ_M` (Table 5.1; `1.0` screening default),
+  two-state tensor difference with `±60°` principal / `|Δσ⊥|` fallback (Fig. 2.2-9), and step 1.1 convergence gating.
+- `src/app/lafea/iiw-hot-spots.js` & `src/app/fatigue/`: 0.4T/1.0T Type "a" ring-mesh extraction (`nozzle-shell.js`, `lug-shell.js`),
+  two-state adapters (`hot-spots.js`) across all five shell-FE tabs (`shoe-fe-panel.js`, `trunnion-panel.js`, `branch-panel.js`,
+  `wrc-panel.js` for round nozzles & lugs), strictly separate from step 1.2 stress categories and empirical results.
+- Checks: `scripts/wrc-fatigue-iiw-check.mjs` (`1e-9` S-N hand calcs + 5 FE models), `scripts/wrc-fatigue-iiw-falsifiers.mjs`
+  (`NOT_CONVERGED` / `SINGULAR` withhold verdict), browser `e2e/wrc-fatigue-screen.spec.js`, and `docs/FATIGUE.md`.

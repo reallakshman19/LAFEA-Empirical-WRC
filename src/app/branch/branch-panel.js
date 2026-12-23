@@ -28,6 +28,7 @@ import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { createBranchFatigueController } from '../fatigue/fatigue-controller.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -77,6 +78,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="branch-fe-status" aria-live="polite"></div>
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
+        <div data-slot="fe-fatigue"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <section data-slot="joint"></section>
       </div>
@@ -88,6 +90,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let run = null;
   let tick = null;
   const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  const fatigue = createBranchFatigueController();
 
   function fill() {
     for (const [path, options] of Object.entries(branchScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -144,13 +147,14 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const fSlot = $('[data-slot="fe-fatigue"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; fatigue.render(fSlot, { hasResults: false }); return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { out.innerHTML = ''; fatigue.render(fSlot, { hasResults: false }); return; }
     const last = shownResults(run.results).at(-1);
     const judging = running && run.levels.length > 2;
     const study = branchConvergence(run.results);
@@ -163,6 +167,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       </tbody></table>
       <p class="wrc__help" data-role="branch-fe-note">Nominal walls less corrosion; the branch at 90 degrees. Against EPRI TR-110996's own 26 FE models (r/R up to 0.9) this model's in-plane and out-of-plane k are within 15 % in 50 of 52 comparisons each; its torsion k is low for small branches. ${last.branch.readAt === 'EPRI' ? 'C is read where that report reads its own, half a wall away from where the two mid-surfaces cross: within 25 % (torsion 30 %) on all 26, on most of them a little low' : 'C is read at the weld line, because that report gives no point for a pad: that is a sharp corner, so it depends on the mesh, never passes the convergence check and is not compared with the report'}; see the Status page's benchmarks and docs/BRANCH.md.</p>
       ${convergenceHtml(study, { judging })}`;
+    fatigue.render(fSlot, { hasResults: true, results: run.results, judging });
   }
 
   function stop(status = 'stopped') {

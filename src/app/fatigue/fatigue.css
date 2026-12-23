@@ -1,0 +1,25 @@
+/* Roadmap 3.2: IIW structural hot-spot fatigue screen (kept visually and structurally separate from step 1.2 `.sc`). */
+.ftg { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--ui-line); border-left: 4px solid var(--ui-accent, #2563eb); border-radius: var(--ui-radius-lg); background: var(--ui-panel); }
+.ftg__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ftg__head h3 { margin: 0; }
+.ftg__badge { font-size: 12px; color: var(--ui-muted); }
+.ftg__basis { margin: 6px 0; font-size: 12px; color: var(--ui-muted); }
+.ftg__controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; margin: 10px 0; padding: 10px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-bg); }
+.ftg__field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.ftg__field label { font-weight: 600; }
+.ftg__field input, .ftg__field select { padding: 4px 6px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-control); font: inherit; }
+.ftg__field small { color: var(--ui-muted); }
+.ftg__loads { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; padding-top: 6px; border-top: 1px dashed var(--ui-line); }
+.ftg__statebox { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.ftg__mini-grid { display: grid; grid-template-columns: repeat(3, minmax(70px, 1fr)); gap: 6px; }
+.ftg__mini-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--ui-muted); }
+.ftg__mini-grid input { padding: 3px 5px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-control); font: inherit; }
+.ftg__wrap { max-width: 100%; overflow-x: auto; }
+.ftg__fat-pick { display: flex; flex-direction: column; gap: 2px; }
+.ftg__fat-pick select { font-size: 12px; padding: 2px 4px; }
+.ftg__used-fat { font-size: 11px; color: var(--ui-muted); }
+.ftg__flag { font-weight: 600; color: var(--ui-warn); }
+.ftg__pass { font-weight: 600; color: var(--ui-ok); }
+.ftg__assess { font-weight: 600; color: var(--ui-bad); }
+.ftg__meta { margin: 8px 0 0; font-size: 12px; color: var(--ui-muted); }
+.ftg__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }

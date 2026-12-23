@@ -391,8 +391,8 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   - For a thin plate, enter the weld footprint as the width: plate thickness plus both weld legs.
 
   A large ratio is a reason to look closer, not a pass or fail. See [docs/AUDIT-AND-ROADMAP.md](docs/AUDIT-AND-ROADMAP.md).
-- **Not covered:** spherical shells, saddles, torsion on lugs by WRC 537 (FE only), pressure stress
-  concentration at the opening, and fatigue. See [docs/AUDIT-AND-ROADMAP.md](docs/AUDIT-AND-ROADMAP.md).
+- **Not covered (by static WRC 537 alone):** spherical shells, saddles, torsion on lugs by WRC 537 (FE only), pressure stress
+  concentration at the opening, and empirical fatigue (for shell-FE IIW structural hot-spot fatigue screening across pipe shoe, trunnion, branch, nozzle and lug, see [docs/FATIGUE.md](docs/FATIGUE.md)). See [docs/AUDIT-AND-ROADMAP.md](docs/AUDIT-AND-ROADMAP.md).
 
 The calculator is a thin wrapper over the EMP1 core
 (`buildEmp1Wrc537InterpolatedTable5Ordinates` and

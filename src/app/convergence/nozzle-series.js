@@ -39,7 +39,14 @@ export function solveOnThreeMeshes(solve, options, onShown = () => {}) {
   onShown(shown);
   try {
     const [coarse, fine] = [0, 2].map((i) => solve({ ...options, ...NOZZLE_FE_MESHES[i], field: false }));
-    return { ...shown, convergence: nozzleConvergence([coarse, shown, fine]) };
+    const hotSpotStudy = coarse?.hotSpots && shown?.hotSpots && fine?.hotSpots
+      ? {
+        thickness: shown.geometry.thickness,
+        dofs: [coarse.mesh.dofs, shown.mesh.dofs, fine.mesh.dofs],
+        meshes: [coarse.hotSpots, shown.hotSpots, fine.hotSpots],
+      }
+      : undefined;
+    return { ...shown, convergence: nozzleConvergence([coarse, shown, fine]), ...(hotSpotStudy ? { hotSpotStudy } : {}) };
   } catch (error) {
     return { ...shown, convergence: null, convergenceError: String(error?.message ?? error) };
   }

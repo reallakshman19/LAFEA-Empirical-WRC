@@ -30,6 +30,7 @@ import {
   calculateLocalShell,
   createCanonicalLocalShellModel,
 } from '../../core/local-shell/index.js';
+import { extractRingIiwHotSpots } from './iiw-hot-spots.js';
 
 export const NOZZLE_FE_DEFAULTS = Object.freeze({
   patchFactor: 2.5, // a = patchFactor · r0
@@ -258,11 +259,23 @@ export function solveNozzleShell(geometry, loads, options = {}) {
   const frames = new Map(result.meshEvidence.elements.map((e) => [e.elementId, e]));
   const positions = new Map(source.nodes.map((node) => [node.nodeId, node.position]));
   const elementNodes = new Map(source.elements.map((e) => [e.elementId, e.nodeIds]));
+  const hotSpotAxes = nozzleHotSpotAxes(mesh);
+  const hotSpotOps = { averageSurfaceStress, inPlane, project, shearProject };
   const cases = result.loadCaseResults.map((lc) => {
     const byElement = new Map(lc.elementResults.map((e) => [e.elementId, e]));
     return {
       loadCaseId: lc.loadCaseId,
       points: wrcPoints(mesh, frames, byElement, positions, elementNodes),
+      hotSpots: extractRingIiwHotSpots({
+        axes: hotSpotAxes,
+        mesh,
+        frames,
+        byElement,
+        positions,
+        elementNodes,
+        thickness: geometry.thickness,
+        ops: hotSpotOps,
+      }),
       field: options.field ? stressIntensityField(mesh, source.elements, byElement, positions) : undefined,
       solver: lc.solverEvidence?.method,
     };
@@ -293,6 +306,16 @@ function stressIntensityField(mesh, elements, byElement, positions) {
     triangles.push({ v: vertices, u: si('TOP'), l: si('BOTTOM') });
   }
   return { attachmentRadius: mesh.r0, halfSize: mesh.a, triangles };
+}
+
+function nozzleHotSpotAxes(mesh) {
+  const { m, angles } = mesh;
+  const targets = { A: -Math.PI / 2, B: Math.PI / 2, C: Math.PI, D: 0 };
+  const gap = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+  return Object.entries(targets).map(([label, angle]) => {
+    const q = angles.reduce((best, b, idx) => (gap(angle, b) < gap(angle, angles[best]) ? idx : best), 0);
+    return { label, columns: [(q - 1 + m) % m, q], distFn: (s, x) => Math.hypot(s, x) - mesh.r0 };
+  });
 }
 
 function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
@@ -448,6 +471,7 @@ export function crossCheckWrc537(wrcResult, options = {}) {
     mesh: fe.mesh,
     milliseconds: Date.now() - started,
     rows,
+    hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
     field: fe.cases[0].field,
   };

@@ -295,5 +295,17 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   assert.ok(existsSync('docs/SKIRT.md'), 'the record the status page names exists');
   assert.ok(DECISIONS_MADE.some((d) => /^2026-12-20: vessel skirt/u.test(d)), 'the go-ahead recorded');
 }
+// Roadmap step 3.2: IIW fatigue screening across all 5 shell-FE tabs.
+{
+  const row = STATUS_TODAY.find((t) => t.area === 'IIW fatigue screening');
+  assert.equal(row?.state, 'USABLE');
+  assert.match(row.text, /IIW-2259-15/u);
+  assert.match(row.text, /FAT 90 or FAT 100/u);
+  assert.match(row.text, /screening value/u);
+  assert.ok(existsSync('docs/FATIGUE.md'), 'docs/FATIGUE.md exists');
+  assert.ok(existsSync('scripts/wrc-fatigue-iiw-check.mjs'), 'IIW fatigue check exists');
+  assert.ok(existsSync('scripts/wrc-fatigue-iiw-falsifiers.mjs'), 'IIW fatigue falsifiers exist');
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-23: roadmap step 3\.2/u.test(d)), 'step 3.2 recorded');
+}
 console.log(`app status content: ${KNOWN_ISSUES.length} known issues, ${PLANNED_IMPROVEMENTS.length} planned improvements, `
   + `${ROADMAP.length} roadmap stages, ${OPEN_DECISIONS.length} open decisions; facts match their sources. PASS`);

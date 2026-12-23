@@ -38,6 +38,7 @@ import { trunnionConvergence } from '../convergence/trunnion-series.js';
 import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
+import { createTrunnionFatigueController } from '../fatigue/fatigue-controller.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -103,6 +104,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="trunnion-fe-status" aria-live="polite"></div>
         <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
+        <div data-slot="fe-fatigue"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <section data-slot="joint"></section>
       </div>
@@ -114,6 +116,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   let run = null;
   let tick = null;
   const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  const fatigue = createTrunnionFatigueController();
 
   function fill() {
     for (const [path, options] of Object.entries(trunnionScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -165,13 +168,14 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const fSlot = $('[data-slot="fe-fatigue"]');
+    if (!run) { setStatus(''); out.innerHTML = ''; fatigue.render(fSlot, { hasResults: false }); return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { out.innerHTML = ''; fatigue.render(fSlot, { hasResults: false }); return; }
     // The unit cases do not depend on the loads: while the geometry is the run's, the FE follows the loads as typed.
     const now = run.key === runKey() ? state : run.state;
     const kellogg = runTrunnionCase(now).kellogg;
@@ -190,6 +194,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       </tbody></table>
       ${categoriesHtml(trunnionCategories(now, last), { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
       ${convergenceHtml(study, { judging: running && run.levels.length > 2 })}`;
+    fatigue.render(fSlot, { hasResults: true, results: run.results, tabState: now, trunnionLoads: now.loads, judging: running && run.levels.length > 2 });
   }
 
   function stop(status = 'stopped') {

@@ -109,6 +109,9 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   const feErrors = new Map(); // run key → the last error text
   let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
   let feView = null; // stress-categories/nozzle-view.js (the convergence plots and stress categories), loaded when an FE run starts
+  let feFatigue = null; // fatigue/fatigue-controller.js, lazy-loaded alongside feView
+  let feFatigueCtrl = null;
+  let state2Solve = null;
   let feViewLoading = false;
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
@@ -293,6 +296,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
+          <div data-slot="feFatigue"></div>
         </section>
         <div data-slot="notes"></div>
       </section>
@@ -1100,9 +1104,53 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       <caption>Highest stress intensity of the 8 WRC points, each load case without pressure or Kn/Kb, at the pad edge where there is a pad. FE / WRC is a reason to look closer, not a pass or fail: the FE model is a simplified one (a rigid attachment on a cylinder with clamped ends). Only results solved on the current inputs are shown.</caption></table></div>` : '';
   }
   function loadFeView() {
-    if (feView || feViewLoading || !(fe || vfe || feCache.size)) return;
+    if ((feView && feFatigue) || feViewLoading || !(fe || vfe || feCache.size)) return;
     feViewLoading = true;
-    import('../stress-categories/nozzle-view.js').then((view) => { feView = view; renderFe(); }, () => {}).finally(() => { feViewLoading = false; });
+    Promise.all([import('../stress-categories/nozzle-view.js'), import('../fatigue/fatigue-controller.js')])
+      .then(([view, fatigueMod]) => { feView = view; feFatigue = fatigueMod; renderFe(); }, () => {})
+      .finally(() => { feViewLoading = false; });
+  }
+  function resolveWrcState2(fatigueState) {
+    const loads2 = feFatigue?.wrcState2Loads(fatigueState, state.loadCases);
+    if (!loads2) return { result2: null, pending: false, label2: 'Zero (shut-down)' };
+    const label2 = fatigueState.state2Mode === 'CASE' ? (state.loadCases[fatigueState.case2Idx]?.name || 'State 2 case') : 'Custom State 2';
+    const ref2 = wrcFeReference({ ...state, loads: { ...loads2 } });
+    if (!LOADS.some((l) => ref2.loadsBase[l.key])) return { result2: null, pending: false, label2: `${label2} (0 loads)` };
+    if (ref2.feMode === WRC_FE_MODE.BLOCKED) return { result2: null, pending: true, label2, blocked: 'Blocked by WRC geometry limits.' };
+    const key2 = feRunKey(ref2);
+    const result2 = feCache.get(key2) ?? null;
+    return { result2, pending: !result2, label2, ref2, key2 };
+  }
+  function solveWrcState2(fatigueState) {
+    const s2 = resolveWrcState2(fatigueState);
+    if (!s2.pending || !s2.ref2) { renderFe(); return; }
+    state2Solve?.controller?.abort();
+    const controller = new AbortController();
+    state2Solve = { key: s2.key2, status: 'running', controller };
+    renderFe();
+    solveInWorker(s2.ref2, { signal: controller.signal }).then(
+      (res2) => { feCache.set(s2.key2, res2); state2Solve = null; renderFe(); renderVesselFe(); },
+      (err) => { state2Solve = { key: s2.key2, status: 'error', error: err.message }; renderFe(); },
+    );
+  }
+  function syncWrcFatigue() {
+    const fSlot = $('[data-slot="feFatigue"]');
+    if (!feFatigue || !fe || fe.status !== 'done' || fe.key !== feKey()) {
+      feFatigueCtrl?.render(fSlot, { hasResults: false });
+      return;
+    }
+    feFatigueCtrl ??= feFatigue.createNozzleFatigueController({ onSolveState2: solveWrcState2 });
+    feFatigueCtrl.render(fSlot, {
+      hasResults: true,
+      result1: fe.result,
+      activeCase: state.activeCase,
+      wrcCases: state.loadCases,
+      resolveState2: resolveWrcState2,
+      judging: isJudging(fe.result),
+      units: { force: state.forceUnit, moment: state.momentUnit },
+      state2Solving: state2Solve?.status === 'running',
+      state2Status: state2Solve?.status === 'error' ? state2Solve.error : '',
+    });
   }
   /** An FE result's stress categories for a report. */
   function feCategoriesHtml(run) {
@@ -1130,13 +1178,14 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (hasPad(state)) scope.push('With a pad, the FE model checks the pad edge: the pad is the rigid attachment on the bare shell. The check at the attachment (shell + pad) is not cross-checked.');
     if (loadDirectionsMode(state) === 'WORST') scope.push(WRC_LOAD_DIRECTIONS_FE_TEXT);
     $('[data-slot="feScope"]').textContent = scope.join(' ');
-    if (!fe) { slot.innerHTML = ''; return; }
+    if (!fe) { slot.innerHTML = ''; syncWrcFatigue(); return; }
     const stale = fe.key !== feKey();
     if (fe.status === 'running') {
       slot.innerHTML = `<p class="wrc__help">Solving… ${Math.round((Date.now() - fe.started) / 1000)} s</p>`;
+      syncWrcFatigue();
       return;
     }
-    if (fe.status === 'error') { slot.innerHTML = `<p class="wrc__bad">${escapeHtml(fe.error)}</p>`; return; }
+    if (fe.status === 'error') { slot.innerHTML = `<p class="wrc__bad">${escapeHtml(fe.error)}</p>`; syncWrcFatigue(); return; }
     const r = fe.result;
     const ref = fe.reference;
     const caseName = escapeHtml(state.loadCases[state.activeCase].name);
@@ -1174,6 +1223,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_ROUND_METHOD_NOTE}</p>`;
     const contour = slot.querySelector('.fe-contour');
     if (contour && field) attachContourHover(contour, field, u);
+    syncWrcFatigue();
   }
 
   /** A result whose number is shown while a coarser and a finer mesh are solved: the single run's, or the vessel queue's. */
@@ -1783,7 +1833,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       : null),
     setCase,
     setVessel,
-    destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
+    destroy() { clearTimeout(announceTimer); state2Solve?.controller?.abort(); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
   };
 }
 

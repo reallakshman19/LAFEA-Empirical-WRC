@@ -15,6 +15,7 @@ import { categoriesHtml } from '../stress-categories/category-view.js';
 import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
+import { createShoeFatigueController } from '../fatigue/fatigue-controller.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -48,8 +49,10 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     <div data-role="shoe-fe-status" aria-live="polite"></div>
     <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe, its loads, pressure or allowables have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
     <div data-slot="fe-results"></div>
+    <div data-slot="fe-fatigue"></div>
     <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>`;
   const $ = (sel) => slot.querySelector(sel);
+  const fatigue = createShoeFatigueController();
   let run = null; // { key, shoe, results: [], started, status: 'running' | 'done' | 'stopped' | 'error', error, worker }
   let tick = null;
 
@@ -71,7 +74,8 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
 
   function renderResults() {
     const out = $('[data-slot="fe-results"]');
-    if (!run?.results.length) { out.innerHTML = ''; return; }
+    const fSlot = $('[data-slot="fe-fatigue"]');
+    if (!run?.results.length) { out.innerHTML = ''; fatigue.render(fSlot, { hasResults: false }); return; }
     const shown = shownResults(run.results);
     const last = shown.at(-1);
     const cmp = shoeFeComparison(run.state, shown);
@@ -90,6 +94,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
       <p class="wrc__help">Corner peak (not used): ${f1(lc.cornerPeak)} MPa. ${verdictChip(judgedOf(study, `${k}-corner`))}</p>
       ${categoriesHtml(categories[k], { verdictOf: (item) => judgedOf(study, toeVerdictId(item, `${k}-`)), judging })}`}`).join('')}
       ${convergenceHtml(study, { judging })}`;
+    fatigue.render(fSlot, { hasResults: true, results: run.results, tabState: run.state, shoeCases: run.state.cases, judging });
   }
 
   function stop(status = 'stopped') {

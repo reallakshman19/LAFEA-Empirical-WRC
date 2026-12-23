@@ -80,6 +80,8 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-23: Roadmap step 3.2 — IIW structural hot-spot fatigue screening (`docs/FATIGUE.md`).** Added an IIW-2259-15 (Hobbacher, 2nd ed. 2016) structural hot-spot fatigue screen to every tab whose shell FE reports IIW structural hot-spot stress (pipe shoe, trunnion, branch, nozzle and lug), separate from step 1.2 code stress categories and every empirical check: two-state principal stress range within ±60° (`|Δσ⊥|` fallback), per-hot-spot FAT 90 / FAT 100 selection (Table 3.3), S-N slope `m = 3` up to `1e7` with CA cut-off and VA `m2 = 5` (`D <= 0.5`), thickness reduction `(25/t_eff)^n` (Table 3.6), as-welded no mean stress correction (§3.5.1), user-entered `γ_M` citing Table 5.1 (`1.0` default screening value), and step 1.1 convergence gating (no fatigue verdict on `NOT_CONVERGED` / `SINGULAR`). Verified by `scripts/wrc-fatigue-iiw-check.mjs`, `scripts/wrc-fatigue-iiw-falsifiers.mjs`, and `e2e/wrc-fatigue-screen.spec.js`; no published textbook/IIW worked numerical hot-spot example with primary inputs and cycle count was found in the available references.
+
 **2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
 could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
 coarse study mesh (12 / 8), P = 10 kN, IC(0) ran its 50,000 iterations (3 to 5 minutes) and stopped at 0.0061 N against

@@ -85,6 +85,9 @@ const SCRIPT_TIMEOUT = {
   'lafea-plate-kt-study-check.mjs': 600000,
   // Phase 8.3: the plane-strain plate (two Kt-example studies and two closed-form solves), about 2½ minutes alone.
   'lafea-plate-plane-strain-check.mjs': 600000,
+  // Roadmap 3.2: IIW fatigue hand-calcs + 5 shell-FE models + falsifiers.
+  'wrc-fatigue-iiw-check.mjs': 600000,
+  'wrc-fatigue-iiw-falsifiers.mjs': 600000,
 };
 const available = new Map();
 const hasTool = (tool) => {

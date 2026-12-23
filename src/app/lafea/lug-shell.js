@@ -47,6 +47,7 @@ import {
   tresca,
   wrcLoadsToShell,
 } from './nozzle-shell.js';
+import { extractRingIiwHotSpots } from './iiw-hot-spots.js';
 
 export const LUG_FE_DEFAULTS = Object.freeze({
   patchFactor: 2.5, // patch margin d = (patchFactor − 1)·max(c1, c2)/0.875
@@ -275,12 +276,24 @@ export function solveLugShell(geometry, loads, options = {}) {
   const frames = new Map(result.meshEvidence.elements.map((e) => [e.elementId, e]));
   const positions = new Map(source.nodes.map((node) => [node.nodeId, node.position]));
   const elementNodes = new Map(source.elements.map((e) => [e.elementId, e.nodeIds]));
+  const hotSpotAxes = lugHotSpotAxes(mesh);
+  const hotSpotOps = { averageSurfaceStress, inPlane, project, shearProject };
   const cases = result.loadCaseResults.map((lc) => {
     const byElement = new Map(lc.elementResults.map((e) => [e.elementId, e]));
     const field = stressIntensityField(mesh, source.elements, byElement, positions);
     return {
       loadCaseId: lc.loadCaseId,
       points: wrcPoints(mesh, frames, byElement, positions, elementNodes),
+      hotSpots: extractRingIiwHotSpots({
+        axes: hotSpotAxes,
+        mesh,
+        frames,
+        byElement,
+        positions,
+        elementNodes,
+        thickness: geometry.thickness,
+        ops: hotSpotOps,
+      }),
       edgePeak: edgePeak(field),
       field: options.field ? field : undefined,
     };
@@ -325,6 +338,21 @@ function edgePeak(field) {
     }
   }
   return best;
+}
+
+function lugHotSpotAxes(mesh) {
+  const { m, ns, nx, c1, c2 } = mesh;
+  const targets = {
+    A: { q: ns / 2, distFn: (_s, x) => -x - c2 },
+    B: { q: ns + nx + ns / 2, distFn: (_s, x) => x - c2 },
+    C: { q: 2 * ns + nx + nx / 2, distFn: (s) => -s - c1 },
+    D: { q: ns + nx / 2, distFn: (s) => s - c1 },
+  };
+  return Object.entries(targets).map(([label, { q, distFn }]) => ({
+    label,
+    columns: [(q - 1 + m) % m, q],
+    distFn,
+  }));
 }
 
 function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
@@ -399,6 +427,7 @@ export function crossCheckWrc537Rectangular(wrcResult, options = {}) {
     mesh: fe.mesh,
     milliseconds: Date.now() - started,
     rows,
+    hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
     edgePeak: fe.cases[0].edgePeak,
     field: fe.cases[0].field,
