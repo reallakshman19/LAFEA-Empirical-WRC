@@ -2,7 +2,8 @@
  * The branch tab's FE input from a case, and what stops it. Kept apart from branch-fe.js so the tab's first load does
  * not pull in the shell core (the worker does). Pure; no DOM.
  */
-import { factorDimensions, normalizeBranchCase } from './branch-case.js';
+import { BRANCH_FIELDS, factorDimensions, normalizeBranchCase } from './branch-case.js';
+import { missingInputs } from '../ui-kit/fields.js';
 
 export const BRANCH_FE_MAX_RATIO = 0.95; // the trunnion model's limit (trunnion-fe.js TRUNNION_FE_MAX_RATIO)
 export const BRANCH_FE_LIMITS = Object.freeze([
@@ -35,6 +36,8 @@ export function branchFeProblems(raw) {
     const r = (s.branchOutsideDiameter - s.branchWall) / 2;
     if (!(r <= BRANCH_FE_MAX_RATIO * R)) out.push(`a smaller branch: its mean radius ${r.toFixed(1)} mm is more than ${BRANCH_FE_MAX_RATIO} of the run's ${R.toFixed(1)} mm (an equal-size tee is not modelled).`);
   }
+  const padMissing = c.pad.on ? missingInputs(BRANCH_FIELDS.pad, c) : [];
+  if (padMissing.length) out.push(`the pad's size, or no pad (blank: ${padMissing.join(', ')}).`);
   if (Math.abs(Number(c.design.angle) - 90) > 1e-9) out.push('a branch at 90 degrees (the model is a square branch).');
   return out;
 }

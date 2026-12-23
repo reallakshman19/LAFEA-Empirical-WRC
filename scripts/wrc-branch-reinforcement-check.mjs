@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { branchReinforcement, minimumWall, pressureThickness, WORKBOOK_EXAMPLE, BRANCH_HAND_LIMITS } from '../src/app/branch/branch-reinforcement.js';
 import { b31_3TableD300, epriBranchFactors } from '../src/app/branch/branch-sif.js';
-import { DEFAULT_BRANCH_CASE, runBranchCase, inputSources, normalizeBranchCase } from '../src/app/branch/branch-case.js';
+import { DEFAULT_BRANCH_CASE, branchFieldStates, runBranchCase, normalizeBranchCase } from '../src/app/branch/branch-case.js';
 
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
@@ -123,10 +123,16 @@ ok('H2. a second path through 304.3.3 agrees on three more cases (90 and 60 degr
   assert.equal(epriBranchFactors({ runOutsideDiameter: 10, runWall: 1.2, branchOutsideDiameter: 5, branchWall: 0.05 }).inRange, false, 'R/T below 9 is outside');
   // The tab's case: sources and the workbook example as the default.
   const c = normalizeBranchCase(DEFAULT_BRANCH_CASE);
-  assert.ok(Object.values(inputSources(c)).every((v) => v === 'example'));
+  // The workbook's 6 in and 4 in Sch 10 pipes are the B36.10M ones; everything else is the workbook's own.
+  const states = Object.entries(branchFieldStates(c));
+  const inState = (s) => states.filter(([, v]) => v.state === s).map(([path]) => path).sort();
+  assert.deepEqual(inState('database'), ['branch.outsideDiameter', 'branch.wall', 'run.outsideDiameter', 'run.wall']);
+  assert.deepEqual(inState('choice'), ['branch.nps', 'branch.schedule', 'run.nps', 'run.schedule']);
+  assert.deepEqual(inState('empty'), ['branch.grade', 'run.grade']);
+  assert.equal(inState('example').length, states.length - 10);
   const run = runBranchCase(c);
   rel(run.reinforcement.available, 690.6001135693675, 1e-9, 'tab default = workbook');
-  assert.equal(inputSources({ ...c, design: { ...c.design, angle: 90 } })['design.angle'], 'typed');
+  assert.equal(branchFieldStates({ ...c, design: { ...c.design, angle: 90 } })['design.angle'].state, 'typed');
   ok('H4. B31.3 Table D300 (h, i_o, i_i, pad forms) and the EPRI TR-110996 equations as worked by hand; the tab starts from the workbook');
 }
 console.log(`${checks} checks passed`);
