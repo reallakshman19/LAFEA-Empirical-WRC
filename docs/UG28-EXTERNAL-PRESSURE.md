@@ -91,5 +91,13 @@ Falsifiers (each a deliberate bug the checks must catch) are in `scripts/wrc-ug2
    125 (to 1000) from the recomputed Figure G, and every such result carries a warning that A is recomputed from the
    buckling formula, not read from Table G, with the 6.4 % miss named. The module itself still refuses unless asked.
 
+5. **Its cause, 2026-12-23: the one cell, not the formula.** At Do/t 50, L/Do 0.088 the listed A, 0.0930, is out of line
+   with its own table. Along a row the curve's slope (log A against log L/Do) eases from the short end: -1.88, -1.76, -1.67
+   at Do/t 80. In the Do/t 50 row it goes -1.36, -1.57, -1.32, the only row that does so at its first cell. Every other cell from Do/t 50 to
+   150 is within 1.3 % of the formula, and the formula gives 0.0930 at L/Do 0.091. Whether the slip is ASME's or the
+   article's is not known: one web search found no second public copy of the cell. **The table's value stays**, as the code's own
+   number. It costs nothing: at 0.0930 and at 0.0989 the material curves in hand (HA-5 at 40 and 200 °C, CS-2 at 40, 200 and 400 °C) are on their flat ends, so
+   factor B and the allowable pressure are the same. The miss stays recorded. Held by U8b in the check.
+
 Falsifiers: 16, all killed (`scripts/wrc-ug28-falsifiers.mjs`). A one-digit typo in either table is caught by the
 tables' digests, taken after the second check against the page.

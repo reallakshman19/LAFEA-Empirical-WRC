@@ -8,7 +8,7 @@
  *  U6 Bentley KB0048623 head: A within 0.1 %, B and Pa within 1.5 %;
  *  U7 engtool's UG-28 default: Pa within 0.1 %;
  *  U8 Figure G recomputed against Table G, Do/t 50 to 150: every cell within 6 % and long cylinders within 2 %.
- *     U8 MISSED (recorded in the doc): worst cell 6.4 %. So the recomputed Figure G is not used by default; this
+ *     U8 MISSED (recorded in the doc): worst cell 6.4 %, a cell out of line with its own table (U8b). So the recomputed Figure G is not used by default; this
  *     check holds the long-cylinder part, holds the miss where it was found, and holds the refusal beyond Table G;
  *  U9 the limits.
  * Pure arithmetic, under a second.
@@ -145,6 +145,19 @@ lines.push('U5 three heads');
   // Since the rows to Do/t 1000 came in (docs/EXTERNAL-PRESSURE-MORE.md), the recomputed Figure G is used only where a
   // row in hand has no value, and is refused there unless asked for.
   assert.throws(() => factorAShell(200, 4), /no value here/u, 'in a gap of Table G: refused by default');
+  // U8b, why (2026-12-23): that one cell is out of line with the table itself. At a row's short end the curve's slope (log A
+  // against log L/Do) eases from the first step to the second; only at this cell does it steepen. Every other cell is within 1.5 % of the
+  // formula. And both A values lie on the flat end of every material curve in hand, so the allowable pressure is the same.
+  const slope = ([L1, A1], [L2, A2]) => Math.log(A2 / A1) / Math.log(L2 / L1);
+  const breaks = TABLE_G.filter((r) => Math.abs(slope(r.rows[1], r.rows[2])) > Math.abs(slope(r.rows[0], r.rows[1])) + 0.03).map((r) => `Do/t ${r.doT}, L/Do ${r.rows[0][0]}`);
+  assert.deepEqual(breaks, [worstAt], 'U8b: the only row whose slope steepens after its first cell');
+  const others = TABLE_G.filter((r) => r.doT >= 50).flatMap((r) => r.rows.filter(([L]) => `Do/t ${r.doT}, L/Do ${L}` !== worstAt).map(([L, A]) => Math.abs(figureGTheoryA(r.doT, L) / A - 1)));
+  const worstOther = Math.max(...others);
+  assert.ok(worstOther <= 0.015, `U8b: every other cell within 1.5 % (${(worstOther * 100).toFixed(2)} %)`);
+  for (const [chart, temperatures] of [['HA-5', [40, 200]], ['CS-2', [40, 200, 400]]]) {
+    for (const T of temperatures) assert.equal(factorB(chart, T, 0.093, { elasticModulus: 195000 }).B, factorB(chart, T, figureGTheoryA(50, 0.088), { elasticModulus: 195000 }).B, `U8b: ${chart} at ${T} °C gives the same B for both`);
+  }
+  lines.push(`U8b the missed cell is the only one out of line with its own row; every other within ${(worstOther * 100).toFixed(1)} %; the same factor B either way`);
   lines.push(`U8 MISS kept: worst ${(worst * 100).toFixed(1)} % at ${worstAt}; long ${(worstLong * 100).toFixed(2)} %; a Table G gap refused unless asked for`);
 }
 
