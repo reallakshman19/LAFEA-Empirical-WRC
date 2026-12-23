@@ -20,6 +20,10 @@
  *      either unit system; every required blank is refused by name, a load included; a case saved before keeps its results;
  *  D10. the external pressure tab: the size and schedule fill the pipe, UG-28 asks only for what its material table and
  *      head need, no blank is taken as 0 by the theory, the FE's input or a code check, and the record names each source.
+ *  D13. E, expansion and Poisson's ratio: ASME II-D 2023 (metric), pinned, each with its page; linear inside a table,
+ *      refused outside it or where the page has no row; the mean between two temperatures splits and adds up;
+ *  D14. a material fills the external pressure tab's E and ν and the skirt's two α, E and ν; a new temperature fills them
+ *      again but keeps an override; both starting cases and a case saved with one α keep their results;
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -35,6 +39,10 @@ import { caseForSize } from '../src/app/shoe/shoe-sizes.js';
 import { applyStandardShoe } from '../src/app/shoe/shoe-standard.js';
 import { valueAt } from '../src/app/shoe/shoe-lookup.js';
 import { citation } from '../src/app/ui-kit/fields.js';
+import { EXPANSION_ROWS, MATERIALS, MODULUS_ROWS } from '../src/data/physical-properties.js';
+import { elasticModulus, meanExpansion, physicalMaterialOptions, poissonsRatio } from '../src/data/material-choice.js';
+import { DEFAULT_SKIRT_CASE, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFieldStates, withSkirtInput } from '../src/app/skirt/skirt-case.js';
+import { buildSkirtRecordHtml } from '../src/app/skirt/skirt-record.js';
 import { DEFAULT_BRANCH_CASE, branchFieldStates, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from '../src/app/branch/branch-case.js';
 import { buildBranchRecordHtml } from '../src/app/branch/branch-record.js';
 import { DEFAULT_TRUNNION_CASE, normalizeTrunnionCase, runTrunnionCase, trunnionFieldStates, withTrunnionInput } from '../src/app/trunnion/trunnion-case.js';
@@ -393,4 +401,89 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.ok(!/undefined|NaN/u.test(html));
   ok(`D12. the WRC 537 tab fills its shell and attachment, and refuses every required blank (${refused} tried)`);
 }
+const CS = 'Carbon steel, C ≤ 0.30%';
+{
+  const pin = crypto.createHash('sha256').update(JSON.stringify([MODULUS_ROWS, EXPANSION_ROWS, MATERIALS])).digest('hex');
+  assert.equal(pin, '0252fb42357d2c625a43e062eafca37b075671599a4b2e23513ef5f9f26a4973', 'II-D\'s values changed: read them from the page again and state why');
+  for (const r of Object.values(MODULUS_ROWS)) {
+    assert.ok(r.E.length <= r.T.length && r.E.every((v, i) => i === 0 || (r.T[i] > r.T[i - 1] && v < r.E[i - 1])), `${r.row}: E falls as the temperature rises`);
+  }
+  for (const r of Object.values(EXPANSION_ROWS)) {
+    assert.ok(r.B.length === r.T.length && r.B.every((v, i) => i === 0 || (r.T[i] > r.T[i - 1] && v >= r.B[i - 1] && v - r.B[i - 1] < 0.41)), `${r.row}: B rises smoothly`);
+  }
+  for (const m of Object.keys(MATERIALS)) {
+    for (const x of [elasticModulus(m, 80), meanExpansion(m, 25, 80), poissonsRatio(m)]) {
+      if (x.ok) assert.match(citation(x.source), /^ASME BPVC II-D \(metric\), 2023, Table (?:TM|TE|PRD)[-\d]*, p\. 11\d\d \(/u, m);
+      else assert.match(x.problem, /type [αν]\.$/u, m);
+    }
+  }
+  assert.equal(physicalMaterialOptions().flatMap((g) => g.options).length, Object.keys(MATERIALS).length);
+  // On a column, half way between two, and past the ends.
+  assert.deepEqual([100, 125, 450].map((t) => elasticModulus('16Cr–12Ni–2Mo', t).value), [189000, 187500, 165000]);
+  assert.equal(elasticModulus(CS, 550).value, 137000);
+  assert.match(elasticModulus(CS, 551).problem, /from -200 to 550 °C; 551 °C was asked for/u);
+  assert.match(elasticModulus('22Cr–5Ni–3Mo–N', -100).problem, /from -75 to 450 °C/u);
+  for (const blank of ['', null, undefined]) assert.deepEqual([elasticModulus(CS, blank).ok, meanExpansion(CS, blank, 80).ok, meanExpansion(CS, 25, blank).ok], [false, false, false], 'a blank is not 0 °C');
+  // From 20 °C the mean is the table's own B; two steps add up to one; below 20 °C there is no table.
+  assert.deepEqual([meanExpansion(CS, 20, 300).value, meanExpansion('18Cr–8Ni', 20, 100).value], [1.33e-5, 1.62e-5]);
+  const grow = (a, b) => meanExpansion(CS, a, b).value * (b - a);
+  assert.ok(Math.abs(grow(30, 150) + grow(150, 400) - grow(30, 400)) < 1e-6, 'expansion from 30 to 150 to 400 °C is that from 30 to 400 °C');
+  assert.match(meanExpansion(CS, 10, 80).problem, /from 20 to 825 °C; 10 °C was asked for/u);
+  assert.equal(meanExpansion(CS, 80, 80).ok, false);
+  assert.match(meanExpansion('25Cr–7.5Ni–3.5Mo–N–Cu–W', 25, 80).problem, /does not list/u);
+  assert.equal(elasticModulus('A516 Gr.60', 80).ok, false, 'a grade is not guessed into a composition');
+  ok('D13. E, expansion and Poisson\'s ratio are II-D 2023\'s, with their pages, and nothing past a table');
+}
+{
+  const ext = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE);
+  const set = (fn, c, ...pairs) => pairs.reduce((x, [path, value]) => fn(x, path, value), c);
+  const x = set(withExtPressureInput, ext, ['material.composition', '18Cr–8Ni'], ['ug28.temperature', 200]);
+  assert.deepEqual([x.material.E, x.material.nu], [183000, 0.31]);
+  assert.match(extPressureFieldStates(x)['material.E'].text, /^Source: ASME BPVC II-D \(metric\), 2023, Table TM-1, p\. 1148 \(Material Group G, 200 °C\)$/u);
+  assert.equal(set(withExtPressureInput, x, ['material.E', 180000], ['ug28.temperature', 100]).material.E, 180000, 'an override stays');
+  assert.deepEqual(runExtPressureCase(set(withExtPressureInput, x, ['ug28.temperature', ''])).missing.slice(0, 2), ['Elastic modulus E', 'Design temperature'], 'no temperature, no E');
+  assert.deepEqual(set(withExtPressureInput, x, ['material.composition', '']).material, { composition: '', E: 183000, nu: 0.31 }, 'clearing the material keeps the numbers');
+  assert.deepEqual(ext.material, { composition: '', E: 200000, nu: 0.3 }, 'the starting case is as it was');
+
+  const start = normalizeSkirtCase(DEFAULT_SKIRT_CASE);
+  const s = set(withSkirtInput, start, ['material.composition', CS]);
+  assert.deepEqual(s.material, { composition: CS, alpha: 1.17e-5, alphaTop: 1.198e-5, E: 199067, nu: 0.3 });
+  const states = skirtFieldStates(s);
+  assert.match(states['material.alpha'].text, /Table TE-1, p\. 1116 \(Group 1, mean from 25 to 34\.9 °C by coefficient B\)$/u);
+  assert.match(states['material.alphaTop'].text, /mean from 25 to 80 °C/u);
+  // Hot: the stress takes the α up to T, the growth the one up to T′; everything that moves T′ fills the growth's again.
+  const hot = set(withSkirtInput, s, ['design.topC', 350]);
+  const run = runSkirtCase(hot);
+  assert.ok(hot.material.alphaTop > 1.1 * hot.material.alpha);
+  assert.ok(Math.abs(run.workbook.growthMm - 3250 * hot.material.alpha * (run.workbook.meanC - 25)) < 1e-9);
+  assert.equal(feSkirtInput(hot).alpha, hot.material.alphaTop);
+  const scaled = growthWithOwnAlpha({ growthMm: 2, growthFromMean: 4, F: 1 }, hot);
+  const ratio = hot.material.alpha / hot.material.alphaTop;
+  assert.deepEqual([scaled.growthMm, scaled.growthFromMean, scaled.F], [2 * ratio, 4 * ratio, 1]);
+  assert.ok(run.shell.topBending > 1.1 * runSkirtCase({ ...hot, material: { ...hot.material, alphaTop: hot.material.alpha } }).shell.topBending, 'one α up to T′ would put the stress over 10 % low');
+  for (const pair of [['skirt.insulation', 'BARE'], ['skirt.height', 1500], ['design.ambientC', 40]]) {
+    const c = set(withSkirtInput, hot, pair);
+    assert.notEqual(c.material.alpha, hot.material.alpha, pair[0]);
+    assert.equal(skirtFieldStates(c)['material.alpha'].state, 'database', pair[0]);
+  }
+  const own = set(withSkirtInput, hot, ['material.alpha', 1.3e-5], ['design.topC', 300]);
+  assert.equal(own.material.alpha, 1.3e-5);
+  assert.equal(skirtFieldStates(own)['material.alpha'].state, 'override');
+  // What the tables cannot give is asked for.
+  const duplex = set(withSkirtInput, s, ['material.composition', '25Cr–7.5Ni–3.5Mo–N–Cu–W']);
+  assert.deepEqual([duplex.material.alpha, duplex.material.alphaTop], ['', '']);
+  assert.match(skirtFieldStates(duplex)['material.composition'].text, /^Not everything is filled\. Table TE-1 does not list/u);
+  assert.equal(set(withSkirtInput, s, ['design.ambientC', 10]).material.alpha, '');
+  assert.equal(set(withSkirtInput, s, ['material.alpha', '']).material.alpha, '', 'a value cleared by hand stays blank');
+  // The starting case, and a case saved with one α: the results they had.
+  const saved = normalizeSkirtCase({ version: 1, material: { alpha: 1.3e-5, E: 190000, nu: 0.3 } });
+  assert.deepEqual(saved.material, { composition: '', alpha: 1.3e-5, alphaTop: 1.3e-5, E: 190000, nu: 0.3 });
+  const first = runSkirtCase(start);
+  assert.ok(Math.abs(first.workbook.growthMm - 0.3700125) < 1e-9 && Math.abs(first.shell.topBending - 38.24501550410229) < 1e-9);
+  const html = buildSkirtRecordHtml(hot, { generatedAt: new Date(0) });
+  for (const text of ['Table TM-1, p. 1148 (carbon steels with C ≤ 0.30%, 350 °C)', 'mean from 25 to 350 °C', 'Table PRD, p. 1154']) assert.ok(html.includes(text), text);
+  assert.ok(!/undefined|NaN/u.test(html));
+  ok('D14. a material fills E, ν and the skirt\'s two α, and the starting and saved cases keep their results');
+}
+
 console.log(`${checks} checks passed`);

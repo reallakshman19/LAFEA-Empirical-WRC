@@ -25,7 +25,8 @@ Found in the workbook:
 - One digitised point goes the wrong way: F rises from 14.5 to 15 (0.152 → 0.163). Kept as the workbook has it.
 - Its guard says "check input" when T' is over 450 °C, but its expansion table stops at 450 °F (232 °C).
 - The expansion table appears to be a code table (ASME B31.3's old Table C-1 values; not verified). It is not copied into
-  this public repo: the app takes a mean coefficient α you type. The start, 1.15e-5 /°C, is the slope of the workbook's
+  this public repo: the app takes a mean coefficient α, filled from ASME II-D 2023 for the material chosen
+  (`docs/ENGINEERING-DATABASE.md`) or typed. The start, 1.15e-5 /°C, is the slope of the workbook's
   carbon-steel column between 70 and 100 °F; with it the sample grows 0.3700 mm (the workbook's 6-decimal rounding of
   each expansion makes 0.3705).
 - CRF's `vessel-skirt.js` uses an exponential decay e^(−K·x/h), not the workbook's chart; it is not used here.
@@ -100,7 +101,8 @@ the ring). The bending at the top is about half the rigid-vessel estimate becaus
 
 Listed on the tab (`SKIRT_HAND_LIMITS`, `SHELL_ESTIMATE_LIMITS`, `SKIRT_FE_LIMITS`). In short: no openings, no hot box,
 no fluid film, one film coefficient, constant properties, thermal stress only (no pressure, weight, wind or earthquake),
-a 3·S screen only when you enter S, and no code data (α, E and the conductivity ratio are typed or come from K).
+and a 3·S screen only when you enter S. α (one for the growth, one for the stress), E and ν come from ASME II-D 2023 or
+are typed; the conductivity ratio comes from K.
 
 ## 6. The optional 3·S screen
 

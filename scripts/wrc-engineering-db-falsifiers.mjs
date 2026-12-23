@@ -4,6 +4,9 @@ import { isMain, runFalsifiers } from './lib/falsify.mjs';
 export const CHECK = 'scripts/wrc-engineering-db-check.mjs';
 const DB = 'src/data/engineering-db.js';
 const CHOICE = 'src/data/pipe-choice.js';
+const PROPS = 'src/data/physical-properties.js';
+const MATERIAL = 'src/data/material-choice.js';
+const SKIRT = 'src/app/skirt/skirt-case.js';
 const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
 export const FALSIFIERS = [
   one('one wall is mistyped', 'D1', 'src/data/pipe-dimensions.js', "['30', 2.97], ['40/STD', 3.56]", "['30', 2.97], ['40/STD', 3.65]"),
@@ -35,5 +38,14 @@ export const FALSIFIERS = [
   one('a sphere\'s diameter is called a pipe\'s', 'D12', 'src/app/wrc/wrc-inputs.js', '...(isSphereShell(c) ? none : {})', '...{}'),
   one('an override is compared in mm while inches are shown', 'D12', 'src/app/wrc/wrc-inputs.js', 'database: answer && { ...answer, value: shownIn(f.key, answer.value, u) },', 'database: answer,'),
   one('the shell\'s size is kept by one attachment only', 'D12', 'src/app/wrc/vessel-model.js', "'shellNps', 'shellSchedule', 'shellGrade', 'designTemperature',\n  'title'", "'title'"),
+  one('one modulus is mistyped', 'D13', PROPS, '185, 179, 171, 162, 151, 137]', '185, 179, 177, 162, 151, 137]'),
+  one('E is held past the end of its row', 'D13', MATERIAL, 'tempC > last) return', 'false) return'),
+  one('a blank temperature is read as 0 °C for E', 'D13', MATERIAL, '(isBlank(v) ? NaN : Number(v))', 'Number(v)'),
+  one('the mean from 20 °C is taken as the mean from ambient', 'D13', MATERIAL, '(b.value * (T - 20) - a.value * (Ta - 20)) / (T - Ta)', 'b.value'),
+  one('a new temperature overwrites a typed E', 'D14', MATERIAL, '(moved && untouched)', 'moved'),
+  one('a material keeps the old value the table does not have', 'D14', MATERIAL, "now.ok ? now.value : ''", 'now.ok ? now.value : held'),
+  one('the skirt\'s stress takes the growth\'s expansion', 'D14', SKIRT, 'nu: v.nu, alpha: v.alphaTop, theta0', 'nu: v.nu, alpha: v.alpha, theta0'),
+  one('the FE takes the growth\'s expansion', 'D14', SKIRT, 'alpha: num(c.material.alphaTop),\n  };', 'alpha: num(c.material.alpha),\n  };'),
+  one('a saved case\'s stress takes the example\'s expansion', 'D14', SKIRT, '{ alphaTop: r.material.alpha }', '{}'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
