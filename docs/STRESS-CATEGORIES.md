@@ -116,17 +116,17 @@ and pad, with WL and WC both ways; the page lists the sections that govern. The 
 stress there grows with the mesh.
 
 **Examples, the shown mesh, MPa** (with the shell core's repaired rule, 2026-12-22; before: trunnion 213.2 and 219.0;
-shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged before it):
+shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged again with it on 2026-12-23):
 
 | Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
 |---|---|---|---|---|---|
 | Trunnion, no load type | 211.0 | 213.5 | 220.5 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
-| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | neither passed |
-| Shoe, thermal | – | – | 52.0 | 360 | not passed |
-| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | PL passed, the sum not |
+| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | PL not passed, the sum passed |
+| Shoe, thermal | – | – | 52.0 | 360 | passed |
+| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | neither passed |
 
 The trunnion is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
-none moves more than 1 % on the last mesh, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
+none moves more than 0.3 % between meshes, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
 never passes. The page then says "unconfirmed".
 
 ## 7. Not covered
