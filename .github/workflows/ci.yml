@@ -11,7 +11,9 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The node checks take 27 to 45 minutes, depending on the runner. At 45, six runs on 2026-12-23 were stopped near the end with
+    # nothing failed, two of them on main, so the site was not deployed (Pages deploys only after CI passes).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
