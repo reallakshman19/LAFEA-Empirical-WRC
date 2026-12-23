@@ -208,11 +208,13 @@ and down). At EPRI's points 9 of the 12 pass. The other three move under 1.5 % o
 the module passes only a steady trend.
 
 With a pad there is no reading at these points: TR-110996 covers unreinforced branches only. The page then reads C at the
-weld line and says so. Guarded by `scripts/wrc-branch-peak-check.mjs` and its falsifiers.
+weld line, says so, and never marks it Pass (`convergence/branch-series.js`). Guarded by `scripts/wrc-branch-peak-check.mjs` and its falsifiers.
 
 **On the page** (the tab's example turned to 90 degrees, no pad): C 7.30 to 6.22 in-plane, 22.31 to 19.35 out-of-plane, 2.05
 to 1.85 in torsion; i = C/2 follows. In-plane and out-of-plane C pass on three meshes; torsion moves 0.3 % on the last mesh
-but not steadily, so it is marked not converged. With the pad nothing changes. Before and after: `docs/branch-c/`. C at
+but not steadily, so it is marked not converged. With the pad no number changes, but C at the
+weld line is now judged as the sharp corner it is, so it never passes: all three were Pass, Pass and Not converged and are now
+Singular. Before and after: `docs/branch-c/`. C at
 EPRI's points is on the low side of EPRI's own for most models (21 % at most), where the weld line's was on the high side.
 
 ## 5. Limits

@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { solveBranchFe } from '../src/app/branch/branch-fe.js';
 import { judgeBranchPeak } from '../src/app/branch/branch-peak.js';
+import { branchConvergence } from '../src/app/convergence/branch-series.js';
 import { EPRI_TR110996_MODELS } from '../src/app/branch/branch-benchmarks.js';
 
 const QUICK = process.env.BRANCH_PEAK_QUICK === '1';
@@ -88,6 +89,17 @@ const frozen = (name, got, want) => want.forEach((v, i) => assert.ok(Math.abs(go
   assert.equal(two.beside.verdict, 'NOT_JUDGED');
   assert.equal(two.quotable, null, 'two meshes judge nothing');
   ok('2. a growing weld-line peak is SINGULAR, a steady one still not a pass; only a settled reading beside it is quotable');
+
+  // The page's own verdict beside C (convergence/branch-series.js) says the same.
+  const all = (v) => Object.fromEntries(KEYS.map((k) => [k, v]));
+  const page = (C, readAt) => {
+    const items = branchConvergence(C.map((v, i) => ({ mesh: { unknowns: [1e4, 2e4, 4e4][i] }, branch: { k: all(1 + v / 1e6), C: all(v), readAt } }))).items;
+    return ['k', 'C'].map((q) => new Set(items.filter((item) => item.id.startsWith(`${q}-`)).map((item) => item.judged.verdict))).map((set) => [...set].join());
+  };
+  assert.deepEqual(page(settled, 'EPRI'), ['PASS', 'PASS'], 'at EPRI\'s points a settled C passes');
+  assert.deepEqual(page(settled, 'WELD_LINE'), ['PASS', 'SINGULAR'], 'the same numbers at the weld line do not; k is not touched');
+  assert.deepEqual(page([6, 6, 6], 'WELD_LINE'), ['PASS', 'NOT_CONVERGED'], 'nor does a steady one');
+  ok('2b. the page never passes C at the weld line, which is where it is read with a pad');
 }
 
 if (!QUICK) {

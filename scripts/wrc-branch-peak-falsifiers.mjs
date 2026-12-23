@@ -23,6 +23,8 @@ export const FALSIFIERS = [
   one('the smaller side', BRANCH, 'const branch = tube.stressIntensity >= pipe.stressIntensity;', 'const branch = tube.stressIntensity < pipe.stressIntensity;'),
   one('C back at the weld line', BRANCH, 'const where = beside ? read((j) => j.beside) : whereWeldLine;', 'const where = whereWeldLine;'),
   one('a pad\'s C said to be at EPRI\'s points', BRANCH, 'const readAt = beside ? C_READ_AT.EPRI :', 'const readAt = !beside ? C_READ_AT.EPRI :'),
+  one('the page passes C at the weld line', 'src/app/convergence/branch-series.js', "? 'SMOOTH' : 'CORNER'", "? 'SMOOTH' : 'SMOOTH'"),
+  one('the page never passes C at EPRI\'s points', 'src/app/convergence/branch-series.js', "? 'SMOOTH' : 'CORNER'", "? 'CORNER' : 'CORNER'"),
 ];
 
 if (isMain(import.meta.url)) {
