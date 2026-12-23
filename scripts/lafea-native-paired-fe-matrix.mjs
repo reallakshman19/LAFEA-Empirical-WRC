@@ -1,6 +1,9 @@
 /** Actual Gmsh return -> existing canonical shell -> existing coupled FE.
  * Report actual signed cases, pressure sides, reference invariance and refinement.
- * No stress/code acceptance claim from peak comparisons alone. */
+ * No stress/code acceptance claim from peak comparisons alone.
+ * Roadmap 3.1: the three densities of each family and joint are judged by the app's convergence verdict
+ * (src/app/modeller/native-density-verdict.js), written to paired-fe-matrix.json as `densityVerdicts` and printed;
+ * with --gate the run fails when a series cannot be judged or its energy diverges (docs/NATIVE-MESH-GATE.md). */
 import {readFile,writeFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
 import {join,dirname} from 'node:path';
@@ -8,6 +11,8 @@ import {inspectShellAssembly,buildNativeShellAssembly} from '../src/app/modeller
 import {nativeReturnedJointCandidates} from '../src/app/modeller/native-shell-initial-joint.js';
 import {solveOffsetShellCases} from '../src/app/modeller/physical-shell-solve.js';
 import {traceSectorSummary} from './lib/lafea-trace-sector-study.mjs';
+import {densityVerdictLine,judgeNativeDensitySweep,nativeDensityGate} from '../src/app/modeller/native-density-verdict.js';
+const gate=process.argv.includes('--gate');
 const root=process.argv[2];if(!root)throw Error('Paired native return directory required');
 const rows=JSON.parse(await readFile(join(root,'paired-matrix.json'),'utf8')),results=[];
 const zero=[0,0,0],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -74,7 +79,13 @@ for(const family of ['cylinder','elbow','sphere'])for(const intent of ['penetrat
  refinements.push({family,intent,levels,meaning:'observed ideal-joint peak sensitivity; not weld/code acceptance'});
 }
 const signed=results.filter(r=>r.state==='solved'&&(r.study||r.densityIndex===0)).reduce((n,r)=>n+r.cases.filter(c=>c.id.startsWith('signed-')).length,0);
-await writeFile(join(root,'paired-fe-matrix.json'),JSON.stringify({signed,results,refinements},null,2));
+const study=results.some(r=>r.study);
+const densityVerdicts=study?[]:judgeNativeDensitySweep(results);
+for(const j of densityVerdicts)console.log('native density verdict '+densityVerdictLine(j));
+const densityGate=study?{ok:true,failures:[]}:nativeDensityGate(densityVerdicts);
+if(!study)console.log('Native density gate: '+(densityGate.ok?'PASS':'FAIL: '+densityGate.failures.join('; ')));
+await writeFile(join(root,'paired-fe-matrix.json'),JSON.stringify({signed,results,refinements,densityVerdicts:densityVerdicts.map(({energy,peak,...rest})=>({...rest,energy:{verdict:energy.verdict,trend:energy.trend,values:energy.values,change:energy.change,gci:energy.gci,reason:energy.reason},peak:{verdict:peak.verdict,trend:peak.trend,values:peak.values,change:peak.change,reason:peak.reason}})),densityGate},null,2));
 const expectedSigned=rows.filter(r=>r.study||r.densityIndex===0).length*12;
 console.log('Actual native coupled signed FE: '+signed+'/'+expectedSigned+'; solved density variants '+results.filter(r=>r.state==='solved').length+'/'+rows.length);
 if(signed!==expectedSigned||results.some(r=>r.state!=='solved'))process.exitCode=1;
+if(gate&&!densityGate.ok)process.exitCode=1;

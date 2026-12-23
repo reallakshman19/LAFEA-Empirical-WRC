@@ -1034,9 +1034,9 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Changes made when it landed:** the CI trigger on the feature branch removed; the two bridge checks moved into
   their own files, so `wrc-calculator-check.mjs` and `wrc-nozzle-fe-check.mjs` are back to main's text; three
   lint warnings fixed; these records added.
-- **Still open:** the native mesh steps are diagnostics: they install Gmsh, report, and cannot fail
-  (`continue-on-error`, `|| echo`). Since 2026-12-11 they run in their own workflow, `native-mesh.yml` (§3.4), not
-  on every PR. Make them gates once the native route is to be relied on.
+- **Was open, done 2026-12-23 (roadmap 3.1):** the native mesh steps were diagnostics that could not fail
+  (`continue-on-error`, `|| echo`). They are now a gate in `native-mesh.yml` (§3.4), with the paired FE's density
+  sweep judged by the convergence verdict (docs/NATIVE-MESH-GATE.md).
 
 ### 3.3zm Step L1: paste a table of loads (decision 24)
 
@@ -1945,10 +1945,11 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   - **checks job:** lint → `check:boundary` → `build` → `build:lafea` → `env -u GITHUB_ACTIONS npm run check:all`;
   - **e2e job:** the app specs on Chromium: wrc-calculator, lafea-example, lafea-plate, app-status, app-ui.
     Since decision 23 it also runs the modeller specs. Time limit 30 minutes.
-- **`native-mesh.yml`** (decision 23): the native mesh diagnostics (Gmsh in a venv; the native mesh, shell and
-  paired-route returns), after the two modeller specs that write their inputs under `reports/`. Run by hand
-  (Actions → Native mesh diagnostics → Run workflow), on a PR labelled `native-mesh`, and weekly (Monday 03:00
-  UTC). Its steps report but cannot fail the job; the evidence is the `native-solid-mesh-evidence` artifact.
+- **`native-mesh.yml`** (decision 23; a gate since roadmap 3.1, docs/NATIVE-MESH-GATE.md): the native mesh route
+  (Gmsh in a venv; the native mesh, shell and paired-route returns, and the paired FE on three densities judged by the
+  convergence verdict), after the two modeller specs that write their inputs under `reports/`. Runs on a PR that
+  changes the route or is labelled `native-mesh`, by hand (Actions → Native mesh gate → Run workflow) and weekly
+  (Monday 03:00 UTC). Every step fails the job when it fails; the evidence is the `native-solid-mesh-evidence` artifact.
 - **`pages.yml`:** builds `dist/` and deploys after CI passes on `main` (since 2026-12-22; before, every push to `main` deployed at once). It can also be run by hand.
 - **Three non-obvious fixes. Do not undo them:**
   1. **`.gitattributes` `docs/emp1/*.md text eol=crlf`.** The EMP1 oracle checks hash these files, and the
