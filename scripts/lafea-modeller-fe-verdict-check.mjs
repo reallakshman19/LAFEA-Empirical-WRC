@@ -1,6 +1,5 @@
 /**
- * Roadmap 2.3: the modeller's two FE runs carry the app's convergence verdict, and the one that models the whole pipe
- * its stress categories.
+ * Roadmap 2.3: the modeller's two FE runs carry the app's convergence verdict, and the limits typed on them.
  *  1. The limits are optional and never assumed: a blank S or k is asked for.
  *  2. The judging meshes lie on either side of the one shown, for every mesh the feature takes; a mesh too coarse to be
  *     judged is refused with the least that will do.
@@ -8,7 +7,7 @@
  *  4. The local shell's edge stresses: a stress that is linear in the radius is read back exactly, both surfaces, with
  *     the attachment rolled and the model turned in space; a real solve has the symmetry of its load.
  *  5. The local shell's three meshes are judged on the numbers shown.
- *  6. Why the local shell is held to no limit: ends clamped nearer the attachment lower the tab FE's stress.
+ * The local shell's whole-host mesh, its load direction, its ends and its limits: lafea-modeller-fe-whole-pipe-check.mjs.
  */
 import assert from 'node:assert/strict';
 import { feLimitFields, limitsAsCase, readFeLimits } from '../src/app/modeller/fe-limits.js';
@@ -18,9 +17,9 @@ import { solveAroundMesh } from '../src/app/modeller/legacy-fe-study.js';
 import { preparePhysicalShell } from '../src/app/modeller/physical-shell.js';
 import { solvePhysicalShellMechanical } from '../src/app/modeller/physical-shell-solve.js';
 import { hostSections, localShellConvergence } from '../src/app/modeller/physical-shell-sections.js';
-import { LOCAL_FE_LIMIT, localShellStudy } from '../src/app/modeller/physical-shell-study.js';
+import { localShellStudy } from '../src/app/modeller/physical-shell-study.js';
 import { surfaceFrame } from '../src/app/modeller/surface-frame.js';
-import { solveNozzleShell, inPlane } from '../src/app/lafea/nozzle-shell.js';
+import { inPlane } from '../src/app/lafea/nozzle-shell.js';
 import { solveOnThreeMeshes } from '../src/app/convergence/nozzle-series.js';
 import { nozzleCategories } from '../src/app/stress-categories/nozzle-categories.js';
 
@@ -176,14 +175,5 @@ ok(() => {
   const coarseOnly = localShellStudy({ ...p, settings: { ...settings, tubeRings: 1 } }, build);
   assert.deepEqual([coarseOnly.jobs.length, /at least 3 attachment/u.test(coarseOnly.reason)], [1, true]);
 }, 'the local shell is judged on the numbers shown, on meshes round its own');
-
-// 6. The clamp.
-ok(() => {
-  const highest = (length) => Math.max(...solveNozzleShell({ meanRadius: 500, thickness: 10, attachmentRadius: 50, length, station: length / 2 }, { P: { P: -10000, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 } }, { patchDivisions: 12, rings: 8 }).cases[0].points.map((q) => Math.abs(q.circumferential)));
-  const [close, further] = [highest(480), highest(1000)];
-  assert.equal(Math.round(close), 79);
-  assert.ok(close < 0.8 * further, `${close} against ${further}`);
-  assert.match(LOCAL_FE_LIMIT, /Not held to an allowable/u);
-}, 'ends clamped nearer the attachment lower the stress, so the local shell is held to no limit');
 
 console.log(`PASS modeller FE verdicts and categories (${passed} checks).`);

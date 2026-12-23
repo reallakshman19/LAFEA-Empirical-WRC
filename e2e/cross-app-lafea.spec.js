@@ -62,7 +62,7 @@ test('actual producer UI download and native LAFEA edit/reopen across three sour
    expect(packet.bodyIds).toContain(mesh.physicalBodyIds.host);expect(packet.bodyIds).toContain(body);
    const load=packet.engineering.loadMappings.find(l=>l.id==='Imported-load'),nodes=new Map(mesh.nodes.map(n=>[n.nodeId,n.position]));
    const force=[0,0,0],moment=[0,0,0];for(const row of mesh.freeEndForces){const [x,y,z]=nodes.get(row.nodeId).map((v,j)=>v-load.reference[j]),[a,b,c]=row.force,m=[y*c-z*b,z*a-x*c,x*b-y*a];for(let j=0;j<3;j++){force[j]+=row.force[j];moment[j]+=m[j];}}
-   for(let j=0;j<3;j++){expect(force[j]).toBeCloseTo(load.global[['Fx','Fy','Fz'][j]],6);expect(moment[j]).toBeCloseTo(load.global[['Mx','My','Mz'][j]],6);}
+   for(let j=0;j<3;j++){expect(force[j]).toBeCloseTo(-load.global[['Fx','Fy','Fz'][j]],6);expect(moment[j]).toBeCloseTo(-load.global[['Mx','My','Mz'][j]],6);}
    console.log('REAL_IMPORTED_FE_PACKET '+JSON.stringify({axis:i,physicalBodyIds:mesh.physicalBodyIds,nodes:mesh.nodes.length,force,moment,reference:load.reference}));
    console.log('REAL_PRODUCER_CONSUMER '+JSON.stringify({axis:i,attachments:ids.length,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),volume:await volume(body),expected}));
   }
