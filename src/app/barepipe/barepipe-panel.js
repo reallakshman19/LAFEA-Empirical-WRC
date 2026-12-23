@@ -167,7 +167,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       <tr><td>Outside</td><td>${f1(cmp.centre.out.h)}</td>${verdict('out-h')}<td>${f1(cmp.centre.out.x)}</td>${verdict('out-x')}</tr>
       <tr><td>Inside</td><td>${f1(cmp.centre.in.h)}</td>${verdict('in-h')}<td>${f1(cmp.centre.in.x)}</td>${verdict('in-x')}</tr>
       </tbody></table>
-      <p class="wrc__help">At the highest point: membrane round ${f1(p.membrane.h)}, along ${f1(p.membrane.x)}; bending round ${f1(p.bending.h)}, along ${f1(p.bending.x)}. Deflection under the bearing ${f3(cmp.centre.inwardDeflection)} mm. On the benchmarks this FE reads 2 to 16 % below shell theory (docs/BARE-PIPE.md); the workbook's limit, ${f2(cmp.allowable)} MPa, is for its own S.</p>
+      <p class="wrc__help">At the highest point: membrane round ${f1(p.membrane.h)}, along ${f1(p.membrane.x)}; bending round ${f1(p.bending.h)}, along ${f1(p.bending.x)}. Deflection under the bearing ${f3(cmp.centre.inwardDeflection)} mm. On the benchmarks this FE is within 3 % of shell theory (docs/BARE-PIPE.md); the workbook's limit, ${f2(cmp.allowable)} MPa, is for its own S.</p>
       ${convergenceHtml(study, { judging })}`;
   }
 

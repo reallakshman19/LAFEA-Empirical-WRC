@@ -12,7 +12,10 @@ import { nozzleCategories, nozzleSections, nozzleVerdictId } from '../src/app/st
 import { categoriesReportHtml } from '../src/app/stress-categories/category-view.js';
 
 const RECORDED = { // membrane intensity, membrane + bending intensity, MPa
-  A: [39.31, 85.64], B: [21.00, 55.03], C: [36.91, 65.50], D: [30.56, 60.21],
+  // Re-recorded 2026-12-22 with the shell core's DISPLACEMENT rule (docs/SHELL-NORMAL-ROTATION.md); the values match the
+  // trial of docs/STRESS-CATEGORIES.md section 5. Before: A [39.31, 85.64], B [21.00, 55.03], C [36.91, 65.50],
+  // D [30.56, 60.21], so PL governed at A; it now governs at C.
+  A: [31.84, 84.00], B: [32.60, 74.89], C: [40.70, 72.68], D: [28.43, 65.20],
 };
 const input = { ...EXAMPLE_CASES.GAMMA5_ORACLE, allowableS: 120 };
 const reference = wrcFeReference(input);
@@ -38,7 +41,7 @@ console.table(table.map((r) => Object.fromEntries(Object.entries(r).map(([k, v])
 // The junction and its row, by what is attached; the pressure; what judges each number.
 const c = nozzleCategories({ input, reference, result });
 assert.equal(c.junction.id, 'NOZZLE_SHELL');
-assert.deepEqual(c.items.map((i) => [i.id, i.sectionId, i.surface, nozzleVerdictId(i)]), [['PM', null, null, null], ['PL', 'A', null, 'membrane-A'], ['PLPBQ', 'A', 'outside', 'point-Au']]);
+assert.deepEqual(c.items.map((i) => [i.id, i.sectionId, i.surface, nozzleVerdictId(i)]), [['PM', null, null, null], ['PL', 'C', null, 'membrane-C'], ['PLPBQ', 'A', 'outside', 'point-Au']]);
 assert.equal(nozzleCategories({ input: { ...input, attachmentType: 'TRUNNION' }, reference, result }).junction.id, 'WELDED_ATTACHMENT');
 assert.equal(nozzleCategories({ input, reference: { ...reference, feLocation: { id: 'PAD_EDGE' } }, result }).junction.id, 'PAD_EDGE');
 const p = nozzleCategories({ input: { ...input, designPressure: 6 }, reference, result });

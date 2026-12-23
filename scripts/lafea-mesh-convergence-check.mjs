@@ -103,11 +103,11 @@ assert.equal(judgeConvergence({ values: [-249.61, -285.47, -366.75], meshSizes: 
   // The table's values are rounded to 0.001: their last change is the table's to that rounding.
   for (const j of judged) assert.ok(Math.abs(Math.abs(j.change) * 100 - j.lastChange) <= 0.05 + 0.1 / j.values[2], `${j.name}: the table's last change (${j.change} against ${j.lastChange} %)`);
   const of = (name) => judged.find((j) => j.name === name);
-  assert.equal(of('W shoe outside along').verdict, 'PASS');
-  assert.equal(of('W shoe outside around').trend, 'DIVERGENT');
-  assert.equal(of('W shoe outside around').verdict, 'NOT_CONVERGED');
-  assert.equal(of('W shoe inside along').trend, 'OSCILLATORY');
-  assert.equal(of('W shoe inside along').verdict, 'NOT_CONVERGED');
+  assert.equal(of('W shoe inside along').verdict, 'PASS');
+  assert.equal(of('WL pad edge outside along').trend, 'DIVERGENT');
+  assert.equal(of('WL pad edge outside along').verdict, 'NOT_CONVERGED');
+  assert.equal(of('W pad edge inside along').trend, 'OSCILLATORY');
+  assert.equal(of('W pad edge inside along').verdict, 'NOT_CONVERGED');
   assert.equal(of('WC pad edge inside along').verdict, 'NOT_CONVERGED');
 }
 

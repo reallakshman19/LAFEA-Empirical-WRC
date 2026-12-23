@@ -157,7 +157,7 @@ test('place and trim a trunnion through the native property editor',async ({page
   await page.getByRole('button',{name:'New feature'}).click();
   await page.getByLabel('Feature name').fill('load');
   await page.getByLabel('Operation').selectOption('local-load');
-  await page.getByLabel('Load coordinate frame',{exact:true}).selectOption('attachment');
+  await page.getByLabel('Axes of the load, typed as CAESAR II reports it (on the pipe)',{exact:true}).selectOption('attachment');
   await page.getByLabel('Force unit',{exact:true}).selectOption('kN');
   await page.getByLabel('Moment unit',{exact:true}).selectOption('N·mm');
   for(const [label,v] of Object.entries({Fx:10,Fy:0,Fz:0,Mx:0,My:0,Mz:0,'Application offset local X (mm)':0,'Application offset local Y (mm)':0,'Application offset local Z (mm)':200}))await page.getByLabel(label,{exact:true}).fill(String(v));

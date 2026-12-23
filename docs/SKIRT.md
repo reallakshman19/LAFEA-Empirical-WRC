@@ -74,6 +74,11 @@ adiabatic. Stress: from that temperature above Ta, base held vertically, nothing
 The T3 miss: 8 Q8 elements through a wall as thick as the bore's radius; σr is small there (peak 29 MPa against σθ
 210 MPa), so 3.5 % of it is 0.5 % of the hoop stress. Not retuned; frozen in the check so it cannot get worse.
 
+**Its cause, 2026-12-23: the mesh.** σr's peak is off by 23.9, 3.48, 0.55 and 0.002 % with 4, 8, 16 and 32 elements, so it
+converges on the closed form and is inside the 3 % from 16 elements. The benchmark keeps its 8 elements and its recorded
+miss; the skirt model is not changed, because the miss does not reach it. On a skirt's wall (18 mm at 1,000 and 500 mm
+inside radius) with the tab's 4 elements, σr's error is 0.07 and 0.13 % of the hoop stress. Held by part 3b of the check.
+
 One bug in the check script, not the FE, was found and fixed on the first run: T1's heat input first summed the
 prescribed nodes of both faces (heat in and out), giving zero.
 

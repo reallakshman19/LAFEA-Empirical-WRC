@@ -67,38 +67,76 @@ No acceptance band was set: at Rm/T = 5 both methods are outside thin-shell terr
 
 | Point | PL, WRC 537 | PL, FE | FE/WRC | PL + Pb + Q, WRC 537 | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|---|---|
-| A | 36.25 | 39.31 | 1.08 | 72.67 | 85.64 | 1.18 |
-| B | 35.36 | 21.00 | **0.59** | 66.32 | 55.03 | 0.83 |
-| C | 36.23 | 36.91 | 1.02 | 60.14 | 65.50 | 1.09 |
-| D | 34.79 | 30.56 | 0.88 | 65.43 | 60.21 | 0.92 |
+| A | 36.25 | 31.84 | 0.88 | 72.67 | 84.00 | 1.16 |
+| B | 35.36 | 32.60 | 0.92 | 66.32 | 74.89 | 1.13 |
+| C | 36.23 | 40.70 | 1.12 | 60.14 | 72.68 | 1.21 |
+| D | 34.79 | 28.43 | 0.82 | 65.43 | 65.20 | 1.00 |
 
-**Point B is too low, and it is the shell FE.** Its PL falls as the mesh is refined (22.65, 21.00, 15.41 MPa) and the
-convergence check fails it, and PL at A too.
+These are with the shell core's repaired rule for the rotation about the wall's normal, the default since 2026-12-22
+(docs/SHELL-NORMAL-ROTATION.md). PL now governs at C (at A before).
 
-- Under the longitudinal moment alone, symmetry makes the membrane shear at A and B zero. The FE gives 4.23 MPa at A on
-  the shown mesh, and it grows with refinement (3.70, 4.23, 5.29). It adds at A and takes away at B.
-- The cause fits the one found for the branch and trunnion flexibility: how the shell core fills in the rotation about
-  the wall's normal. With the optional repair proposed in pull request 122 tried on this case, that shear is 0.06 MPa
-  and the points come out evenly:
+**Before the repair, point B was too low, and it was the shell FE.** With the rule used until 2026-12-22:
 
-| Point | PL, repaired | FE/WRC | PL + Pb + Q, repaired | FE/WRC |
+| Point | PL, FE | FE/WRC | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|
-| A | 31.84 | 0.88 | 84.00 | 1.16 |
-| B | 32.60 | 0.92 | 74.89 | 1.13 |
-| C | 40.70 | 1.12 | 72.68 | 1.21 |
-| D | 28.43 | 0.82 | 65.20 | 1.00 |
+| A | 39.31 | 1.08 | 85.64 | 1.18 |
+| B | 21.00 | **0.59** | 55.03 | 0.83 |
+| C | 36.91 | 1.02 | 65.50 | 1.09 |
+| D | 30.56 | 0.88 | 60.21 | 0.92 |
 
-The repair is not in the app here: it was a trial, and changing a solver is the owner's decision. Until then, a low PL
-at one point of a thick shell is not evidence of margin; the WRC 537 value is higher there.
+Its PL at B fell as the mesh was refined (22.65, 21.00, 15.41 MPa) and the convergence check failed it, and PL at A too.
 
-## 6. Not covered
+- Under the longitudinal moment alone, symmetry makes the membrane shear at A and B zero. The old rule gave 4.23 MPa at
+  A on the shown mesh, growing with refinement (3.70, 4.23, 5.29). It added at A and took away at B.
+- The cause was the one found for the branch and trunnion flexibility: how the shell core filled in the rotation about
+  the wall's normal. With the repair that shear is 0.06 MPa and the points come out evenly (the first table).
 
-- The Trunnion, Shoe and Branch tabs: their FE returns hot-spot stresses only, so it has to give the section at the weld
-  toe as well.
+At a thick shell like this one, a low PL at one point is still not evidence of margin where the WRC 537 value is higher.
+
+## 6. The Pipe trunnion and Pipe shoe tabs (2026-12-23)
+
+**Read-out.** Their FE read hot spots only (0.4t and 1.0t, carried to the toe). It now also gives the stress at the toe
+itself, on both surfaces, from the wall beyond the toe; the surfaces give the membrane and the bending. At the weld that
+wall is the pipe and pad as one plate, at the pad's edge the pipe. No hot spot changed. The pipe's own beam stress is
+taken away, as in the comparison with Kellogg on both tabs, so **check it with the piping**.
+
+**The owner's choices, 2026-12-23:**
+
+| | Pipe trunnion | Pipe shoe |
+|---|---|---|
+| Load type | none on the tab: the row as written. "Thermal case": the range limit only | sustained, hydrotest, blast and other: the sustained rule. Occasional: the same with k = the case's allowable ÷ Sh. Thermal: the range limit only |
+| S | the tab's Sh | the tab's Sh |
+
+Sh is a B31.3 allowable of the pipe, **not a VIII-2 allowable**; the page says so. A blank Sh, pressure or trunnion load
+gives Input required. An occasional allowable below Sh is refused: k is 1 or more.
+
+**Stresses.** Pressure adds p·Rm/T around and p·Rm/2T along on the pipe's own wall, as Kellogg takes it. The trunnion's
+loads keep their signs, at A, B, C and D of the weld and of the pad's edge. The shoe is read at every toe beside its plates
+and pad, with WL and WC both ways; the page lists the sections that govern. The corners of plates are left out: the
+stress there grows with the mesh.
+
+**Examples, the shown mesh, MPa** (with the shell core's repaired rule, 2026-12-22; before: trunnion 213.2 and 219.0;
+shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged again with it on 2026-12-23):
+
+| Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
+|---|---|---|---|---|---|
+| Trunnion, no load type | 211.0 | 213.5 | 220.5 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
+| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | PL not passed, the sum passed |
+| Shoe, thermal | – | – | 52.0 | 360 | passed |
+| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | neither passed |
+
+The trunnion is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
+none moves more than 0.3 % between meshes, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
+never passes. The page then says "unconfirmed".
+
+## 7. Not covered
+
+- The Branch tab: it has no branch moments to enter, so its categories would be incomplete.
 - Ratcheting, plastic collapse and fatigue; Sy, and the conditions on S_PS.
 - The mechanical loads on a skirt.
 
-## 7. Checks
+## 8. Checks
 
 `scripts/lafea-stress-categories-check.mjs`, its falsifiers (20), and `scripts/wrc-nozzle-categories-check.mjs`, which
-holds the FE column of section 5 to 1 %.
+holds the FE column of section 5 to 1 %. For section 6: `scripts/lafea-toe-categories-check.mjs`, its falsifiers (19), and
+`scripts/wrc-toe-section-fe-check.mjs` (about 20 s).

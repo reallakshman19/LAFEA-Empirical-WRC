@@ -5,7 +5,7 @@
  *  1. T1 radial conduction in a hollow cylinder (thin and thick): nodal T within 0.1 % of (Ti − To).
  *  2. T2 the skirt as a fin (K 1 and K 2.7 on the workbook's skirt): mid-wall T within 1 % of θ0, F within 1 %.
  *  3. T3 thermal stress in a long thick cylinder (Timoshenko and Goodier §150): σθ, σz at both faces within 2 %; σr's
- *     peak within 3 % (MISS: 3.5 %, recorded).
+ *     peak within 3 % (MISS on the benchmark's 8 elements: 3.5 %, recorded). It is the mesh: 16 elements give 0.55 %.
  *  4. T4 a thin cylinder with an imposed e^(−m x) temperature against shell theory: w within 2 % of R·α·θ0, axial
  *     bending at one wall from the top within 5 %, mid-wall hoop within 3 % (two decay rates).
  *  5. E1 every solve: equilibrium residual ≤ 1e-8, heat in = heat out within 0.5 %.
@@ -59,6 +59,20 @@ const p = (v) => `${(v * 100).toFixed(2)} %`;
     frozen(r.radialPeak, 0.0348, 0.002, 'T3 σr peak, recorded miss');
   }
   ok(`3 T3 thick cylinder: σθ ${p(r.hoopInner)} / ${p(r.hoopOuter)}, σz ${p(r.axialInner)} / ${p(r.axialOuter)} (tolerance 2 %); σr peak ${p(r.radialPeak)}${r.radialPeak > 0.03 ? ' MISS (recorded)' : ''}`);
+}
+
+// 3b. Why T3 misses (2026-12-23): σr's error falls with the mesh and is inside the tolerance from 16 elements; on a wall as
+// thin as a skirt's, with the tab's 4 elements, it is a small part of the hoop stress.
+{
+  const errors = [4, 8, 16, 32].map((nr) => benchT3({ nr }).radialPeak);
+  errors.slice(1).forEach((e, i) => assert.ok(e < errors[i] / 3, `T3 σr: each doubling cuts the error at least threefold (${errors.map(p).join(', ')})`));
+  within(errors[2], 0.03, 'T3 σr peak with 16 elements');
+  const shares = [1000, 500].map((a) => {
+    const { values: v } = benchT3({ a, b: a + 18, length: 2000, nr: 4 });
+    return Math.abs(v.feMin - v.exMin) / Math.abs(v.exIn.st);
+  });
+  for (const share of shares) within(share, 0.002, 'σr error on a skirt\'s wall, as a share of the hoop stress');
+  ok(`3b T3's miss is the mesh: σr peak ${errors.map(p).join(', ')} with 4, 8, 16, 32 elements; on an 18 mm wall at 1000 and 500 mm radius, 4 elements, ${shares.map(p).join(' and ')} of the hoop stress`);
 }
 
 // 4. T4.
@@ -124,4 +138,4 @@ const results = [0, 1].map((level) => solveSkirtFe(spec, { level }));
 }
 
 for (const m of misses) console.log(`MISS (recorded) ${m}`);
-console.log(`vessel skirt FE check: ${checks}/7 PASS${misses.length ? `, ${misses.length} recorded miss` : ''}`);
+console.log(`vessel skirt FE check: ${checks}/8 PASS${misses.length ? `, ${misses.length} recorded miss` : ''}`);

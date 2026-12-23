@@ -49,7 +49,22 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
     await expect(cells.nth(6)).toContainText(/web 1|the pad/u);
   }
   await expect(section.locator('[data-role="shoe-fe-mesh"]')).toContainText('unknowns');
+  // Roadmap 1.2: the toe sections of the case as stress categories, on the tab's Sh; one mesh judges nothing.
+  const categories = section.locator('[data-role="stress-categories"]');
+  await expect(categories).toHaveCount(1);
+  await expect(categories).toHaveAttribute('data-status', 'CALCULATED');
+  await expect(categories.locator('[data-role="category-row"]')).toContainText('by analogy');
+  await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(3);
+  await expect(categories.locator('[data-role="category-table"] .cv-chip[data-verdict="PASS"]')).toHaveCount(0);
   expect(await page.locator('#empirical-panel-SHOE [data-slot="summary"]').innerText(), 'the tab\'s results are as they were').toBe(summary);
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
+
+  // The categories use the allowable, so a new Sh says the run is out of date, and the old one again says it is not.
+  const sh = page.locator('#empirical-panel-SHOE [data-sk="materials.Sh"]');
+  const was = await sh.inputValue();
+  await sh.fill('100');
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeVisible();
+  await sh.fill(was);
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
 
   // An edit after the run: the run says it is out of date.

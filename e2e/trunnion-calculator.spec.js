@@ -39,12 +39,29 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
   await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
   const rows = tab.locator('[data-role="trunnion-fe-table"] tbody tr');
-  await expect(rows.nth(0)).toContainText('7.1'); // mesh 2's number, as before there was a third mesh
-  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
-  await expect(rows.nth(3).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
-  await expect(rows.nth(3)).toContainText('oscillating');
+  // Mesh 2's numbers; 7.1 and 6.8 before 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5).
+  await expect(rows.nth(0)).toContainText('6.56.40.97'); // Kellogg, FE, FE / Kellogg
+  await expect(rows.nth(1)).toContainText('8.0');
+  await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  await expect(rows.nth(0)).toContainText('oscillating');
+  await expect(rows.nth(1).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
   await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
-  await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(12);
+  await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(14);
+
+  // Roadmap 1.2: the toe sections as stress categories. The example's pressure alone is over Sh, as Kellogg finds too.
+  const categories = tab.locator('[data-role="stress-categories"]');
+  await expect(categories.locator('[data-role="category-row"]')).toContainText('by analogy: the table names no row for a welded attachment');
+  await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(3);
+  await expect(categories.locator('[data-category="PM"]')).toContainText('Over');
+  await expect(categories.locator('[data-category="PLPBQ"]')).toContainText('Within');
+  await expect(categories.locator('[data-role="category-sections"] tbody tr')).toHaveCount(8);
+  await tab.locator('[data-tk="design.thermal"]').check();
+  await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(1);
+  await tab.locator('[data-tk="design.thermal"]').uncheck();
+  await tab.locator('[data-tk="loads.MT"]').fill('');
+  await expect(categories.locator('[data-role="category-required"]')).toContainText('MT about the trunnion');
+  await tab.locator('[data-tk="loads.MT"]').fill('0');
+  await expect(categories).toHaveAttribute('data-status', 'CALCULATED');
 
   // New loads re-use the run (the unit cases do not depend on them); a new geometry says the run is out of date.
   const before = await tab.locator('[data-role="trunnion-fe-table"] tbody tr').first().innerText();

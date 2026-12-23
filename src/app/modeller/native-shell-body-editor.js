@@ -1,3 +1,4 @@
+import {onAttachment} from './local-loads.js';
 import {selectQualityFacets} from './native-shell-result-map.js';
 import {boundaryRoles,boundaryConditions,resolveBoundaryIntent} from './boundary-intent.js';
 const num=e=>e.value.trim()===''?null:Number(e.value);
@@ -31,7 +32,7 @@ export function mountAssemblyBodyEditor(root,{workspace,observation,mutate,getSn
  }
  body.onchange=refreshBody;loop.onchange=chooseLoop;
  q('edit-copy-cad').onclick=()=>{const a=getSnapshot(getDocument()).assignments.filter(x=>x.target===body.value);if(a.length!==1){show('Unique CAD material assignment unavailable');return;}q('edit-material').value=a[0].material;q('edit-thickness').value=a[0].thicknessMm;show('CAD label and nominal thickness copied; enter explicit E and Poisson ratio.');};
- q('edit-copy-load').onclick=()=>{const t=getSnapshot(getDocument()).geometryTransfers.find(x=>x.id===q('edit-load').value&&x.state==='mapped'&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(body.value));if(!t?.global||!t.reference){show('Select current mapped body load');return;}const g=t.global;[...t.reference,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);condition.value='wrench';show('Signed junction load copied at source reference. Select explicit boundary role and save.');};
+ q('edit-copy-load').onclick=()=>{const t=getSnapshot(getDocument()).geometryTransfers.find(x=>x.id===q('edit-load').value&&x.state==='mapped'&&[x.sourceIds?.host,x.sourceIds?.attachment].includes(body.value));if(!t?.global||!t.reference){show('Select current mapped body load');return;}const g=onAttachment(t.global);[...t.reference,g.Fx,g.Fy,g.Fz,g.Mx,g.My,g.Mz].forEach((v,i)=>fields[i].value=v);condition.value='wrench';show('Load copied at the junction, reversed: it is typed as reported on the pipe, and this box takes what acts on the body. Select explicit boundary role and save.');};
  q('edit-save-body').onclick=()=>mutate(()=>{
   const e=entry();if(!e)throw Error('Select body');
   const nominalThicknessMm=num(q('edit-thickness')),targetMeshSizeMm=num(q('edit-size'));

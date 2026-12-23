@@ -43,6 +43,8 @@ import {mountShoeLink} from './pipe-shoe-link-ui.js';
 import {storedShoeCase} from '../shoe/shoe-lazy.js';
 import {trunnionModel} from './trunnion-link.js';
 import {mountTrunnionLink,storedTrunnionCase} from './trunnion-link-ui.js';
+import {branchModel} from './branch-link.js';
+import {mountBranchLink,storedBranchCase} from './branch-link-ui.js';
 import {lugModel} from './lug-link.js';
 import {mountLugLink,storedVessel} from './lug-link-ui.js';
 import {mountMethodRouter} from './method-router-view.js';
@@ -219,11 +221,11 @@ function bindElbowClock(){
 }
 function rebuildFields(feature) {
   fieldsBox.replaceChildren();
-  for (const [key,label,choices] of fields[opBox.value] ?? []) {
+  for (const [key,label,choices,rule] of fields[opBox.value] ?? []) {
     const input = document.createElement(Array.isArray(choices)?'select':choices==='text'?'textarea':'input');
     if(Array.isArray(choices)){input.add(new Option('Select',''));for(const choice of choices)input.add(new Option(choice,choice));}
     else if(choices!=='text'){input.type = 'number'; input.step = 'any';}
-    input.required = true; input.name = key;
+    input.required = !rule?.optional; input.name = key;
     if (feature && key in feature.params) input.value = feature.params[key];
     field(label,input);
   }
@@ -307,7 +309,7 @@ function renderWrcScreens(screens){
 }
 // Roadmap 2.2: which method checks each attachment, and why.
 const methodRouter=mountMethodRouter(q('.model-results__grid'),{select:id=>select(id)});
-let assemblyEditor,shoeLink,trunnionLink,lugLink,navigationIndex=featureIndex([]);
+let assemblyEditor,shoeLink,trunnionLink,branchLink,lugLink,navigationIndex=featureIndex([]);
 const featureSearch=q('#feature-search'),featureCount=q('#feature-count'),relations=q('#feature-relations');
 const pageSize=q('#feature-page-size'),prevFeatures=q('#feature-prev'),nextFeatures=q('#feature-next');let featurePageIndex=0,acceptedPageSize=pageSize.value;
 function renderFeatureTree(){
@@ -349,7 +351,7 @@ function update(message = '') {
   regionRequests=regionPlan(documentModel,currentAnalytic);
   const changedGeometry=kernelSignature!==JSON.stringify([plan,regionRequests,kernelSettings.map(input=>input.value)]);
   if(changedGeometry){currentExact=new Map();regionEvidence=null;}
-  trunnionLink?.refresh();lugLink?.refresh();methodRouter.render(documentModel,currentAnalytic);
+  trunnionLink?.refresh();branchLink?.refresh();lugLink?.refresh();methodRouter.render(documentModel,currentAnalytic);
   navigationIndex=featureIndex(documentModel.features);if(selection&&!featureSearch.value){const index=documentModel.features.findIndex(f=>f.id===selection);if(index>=0)featurePageIndex=Math.floor(index/Number(acceptedPageSize));}renderFeatureTree();
   summary.replaceChildren();
   for(const [id,value] of currentAnalytic)if(value.dimensionStatus){const row=document.createElement('p'),s=value.dimensionStatus;row.dataset.dimensionSolve=id;row.dataset.state=s.state;row.textContent=id+': '+s.state+'; residual '+s.maxResidual+' mm; '+s.iterations+' iterations. '+s.reason;summary.append(row);}
@@ -412,6 +414,15 @@ function openTrunnionFromTab(){
   viewport?.fit();fitPending=true;
 }
 trunnionLink=mountTrunnionLink(q('#shoe-link'),{resultsBefore:q('.model-results__grid'),getDocument:()=>history.current(),openFromTab:openTrunnionFromTab});
+// Roadmap 2.1: the Branch connection tab's branch on its run, the same way.
+function openBranchFromTab(){
+  const stored=storedBranchCase(),model=branchModel(stored.case);
+  history.apply([...history.current().features.map(f=>({type:'remove',id:f.id})),...model.features.map(feature=>({type:'put',feature}))]);
+  selection=model.attachment;checkpoint();
+  update('The Branch connection tab\'s branch opened on its run'+(stored.saved?'':' (its starting example: nothing is saved there yet)')+'. '+(stored.case.pad.on&&!model.padDrawn?'Its pad reaches the side of the run, or is no wider than the hole, and is not drawn; it stays on the tab. ':'')+(Number(stored.case.design.angle)===90?'':'The drawing beside the 3D view shows it square to the run; the 3D view has its angle. ')+'The lengths are for the picture only: the tab asks for none. Undo brings back the model before.');
+  viewport?.fit();fitPending=true;
+}
+branchLink=mountBranchLink(q('#trunnion-link'),{resultsBefore:q('.model-results__grid'),getDocument:()=>history.current(),openFromTab:openBranchFromTab});
 // Roadmap 2.1: the lug selected on the WRC 537 tab on its shell, the same way.
 function openLugFromTab(){
   const model=lugModel(storedVessel().vessel);
@@ -420,7 +431,7 @@ function openLugFromTab(){
   update(model.name+', a lug from the WRC 537 tab, opened on its shell. '+(model.lengthBlank?'The tab gives no shell length, so it is drawn as the shell FE takes it: 8·Rm, the lug half way. ':'')+(model.padOnTab?'Its pad is not drawn; it stays on the tab and in the shell FE. ':'')+'The lug\'s height is for the picture only. Undo brings back the model before.');
   viewport?.fit();fitPending=true;
 }
-lugLink=mountLugLink(q('#trunnion-link'),{resultsBefore:q('.model-results__grid'),getDocument:()=>history.current(),openFromTab:openLugFromTab});
+lugLink=mountLugLink(q('#branch-link'),{resultsBefore:q('.model-results__grid'),getDocument:()=>history.current(),openFromTab:openLugFromTab});
 function action(fn) {
   try { fn(); } catch (error) { status.textContent = error.message; }
 }
@@ -433,7 +444,8 @@ edgeMode.addEventListener('change',()=>{if(edgeMode.checked)faceMode.checked=fal
 opBox.addEventListener('change',()=>{rebuildFields(null);viewport?.showDraft([],displaySegments);});
 const draftEngine=createEvaluator(operations);
 function formFeature(){
-  const params=Object.fromEntries(fields[opBox.value].map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
+  // A blank optional box stays out of the feature: Number('') would make it 0.
+  const params=Object.fromEntries(fields[opBox.value].filter(([key,,,rule])=>!rule?.optional||form.elements.namedItem(key).value.trim()!=='').map(([key,,choices])=>[key,choices?form.elements.namedItem(key).value:Number(form.elements.namedItem(key).value)]));
   const inputs=referenceFields(opBox.value).map((_,i)=>form.elements.namedItem('ref'+i).value);
   return {id:idBox.value.trim(),op:opBox.value,params,inputs};
 }
@@ -575,4 +587,5 @@ update('Load a sample, or press New feature to add a body. Tick Construction to 
 // Batch 5b: arriving from the Pipe shoe tab's "Open in modeller" (modeller.html#pipe-shoe).
 if(location.hash==='#pipe-shoe'){window.history.replaceState(null,'',location.pathname+location.search);action(openShoeFromTab);}
 if(location.hash==='#pipe-trunnion'){window.history.replaceState(null,'',location.pathname+location.search);action(openTrunnionFromTab);}
+if(location.hash==='#branch'){window.history.replaceState(null,'',location.pathname+location.search);action(openBranchFromTab);}
 if(location.hash==='#wrc-lug'){window.history.replaceState(null,'',location.pathname+location.search);action(openLugFromTab);}
