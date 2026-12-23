@@ -7,11 +7,11 @@
  *     ASME B36.10 outside diameter for every size.
  *  3. The constant: 1.5 / [3(1 − ν²)]^¼ at ν 0.3 is 1.1669, the workbook's 1.17 to 0.3 %.
  *  4. Kellogg's 1.5 on a radial line load, the wall with tolerance, corrosion and pad, refusals with reasons.
- *  5. The case: sources (example, table, typed), the table button, the starting case's run.
+ *  5. The case: sources (database, the workbook's example and table, typed), a new size, the starting case's run.
  */
 import assert from 'node:assert/strict';
 import { BARE_PIPE_TABLE, barePipeHandCheck, ringConstant, tableRow } from '../src/app/barepipe/barepipe-hand.js';
-import { DEFAULT_BARE_PIPE_CASE, inputSources, normalizeBarePipeCase, runBarePipeCase, withTableValues } from '../src/app/barepipe/barepipe-case.js';
+import { DEFAULT_BARE_PIPE_CASE, barePipeFieldStates, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from '../src/app/barepipe/barepipe-case.js';
 
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
@@ -69,16 +69,18 @@ const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1
 {
   const r = runBarePipeCase(DEFAULT_BARE_PIPE_CASE);
   close(r.hand.S, 8.15756066099691, 1e-12, 'starting case');
-  assert.ok(Object.values(r.sources).every((s) => s === 'example'));
-  const c = withTableValues(normalizeBarePipeCase({ pipe: { nps: 12, wall: 9.53 } }));
+  const states = (c) => Object.fromEntries(Object.entries(barePipeFieldStates(c)).map(([path, s]) => [path, s.state]));
+  assert.deepEqual(Object.keys(r.states).filter((p) => r.states[p].state === 'database'), ['pipe.outsideRadius', 'pipe.wall'], 'the workbook\'s 4 in pipe is NPS 4 Sch 10');
+  assert.ok(Object.values(r.states).every((s) => s.state !== 'typed' && s.state !== 'override' && s.state !== 'required'));
+  const c = withBarePipeInput(withBarePipeInput(normalizeBarePipeCase(), 'pipe.nps', '12'), 'pipe.wall', 9);
   assert.equal(c.pipe.outsideRadius, 161.9);
   assert.equal(c.bearing.width, 4.826);
-  const s = inputSources(c);
-  assert.equal(s['pipe.outsideRadius'], 'table');
-  assert.equal(s['bearing.width'], 'table');
+  const s = states(c);
+  assert.equal(s['pipe.outsideRadius'], 'database');
+  assert.match(barePipeFieldStates(c)['bearing.width'].text, /CRF workbook's table for this size/u);
   assert.equal(s['pipe.wall'], 'typed');
-  assert.equal(inputSources(normalizeBarePipeCase({ bearing: { width: '' } }))['bearing.width'], 'blank');
+  assert.equal(states(normalizeBarePipeCase({ bearing: { width: '' } }))['bearing.width'], 'required');
   assert.equal(runBarePipeCase({ pad: { on: true } }).shell.ok, false, 'no series with a pad');
-  ok('5 the case: sources, the table values, the starting case');
+  ok('5 the case: sources, a new size, the starting case');
 }
 console.log(`bare pipe hand check: ${checks} checks PASS`);

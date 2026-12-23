@@ -1,7 +1,9 @@
 /**
  * The Pipe trunnion tab (Empirical view): one trunnion on a pipe, one load case.
  *
- *  - Inputs, each with where its value came from (the CRF workbook's example, or typed).
+ *  - Inputs, each with where its value came from: the engineering database (src/data) for the pipe, trunnion and
+ *    material chosen, the CRF workbook's example, or typed; an override and a blank are marked. The header, the input
+ *    card and the sketch panel are the shared page kit (src/app/ui-kit).
  *  - Hand checks: Kellogg at the trunnion weld and at the pad's edge, and the trunnion's own stress
  *    (trunnion-kellogg.js); WRC 537 for the same trunnion where it applies (β up to 0.5, γ 5 to 300), with its reason
  *    where it does not.
@@ -19,9 +21,12 @@ import '../shoe/shoe.css';
 import '../convergence/convergence.css';
 import '../stress-categories/stress-categories.css';
 import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
-import { DEFAULT_TRUNNION_CASE, SOURCE_WORDS, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase } from './trunnion-case.js';
+import { DEFAULT_TRUNNION_CASE, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase, trunnionScheduleOptions, withTrunnionInput } from './trunnion-case.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
+import { esc } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
 import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
@@ -32,26 +37,14 @@ import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-function set(obj, path, value) {
-  const keys = path.split('.');
-  let o = obj;
-  for (const k of keys.slice(0, -1)) o = o[k];
-  o[keys.at(-1)] = value;
-}
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(TRUNNION_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(TRUNNION_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-function fieldHtml([path, label, unit, help]) {
-  const id = `trunnion-${path.replace(/\./gu, '-')}`;
-  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-tk="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
-    <p class="wrc__fieldhelp trunnion__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
-}
+const CONTROLS = Object.freeze({ prefix: 'trunnion', attr: 'data-tk' });
 
 /** The weld check's result on the tab. */
 function weldHtml(w) {
@@ -69,29 +62,28 @@ function weldHtml(w) {
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./trunnion-worker.js', import.meta.url), { type: 'module' }));
-  host.classList.add('wrc', 'trunnion');
+  host.classList.add('wrc', 'kit', 'trunnion');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Pipe trunnion: local stress, hand checks and shell FE</h1>
-    <div class="wrc__bar"><strong>Pipe trunnion (dummy leg)</strong><span class="wrc__spacer"></span><button type="button" data-act="printRecord">Print record</button><button type="button" data-act="downloadRecord">Download record</button><button type="button" data-act="openModeller" title="Build this trunnion in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.">Open in modeller</button><button type="button" data-act="reset">Start again from the example</button></div>
+    ${headerHtml({
+    title: 'Pipe trunnion (dummy leg)',
+    basis: 'Local stress in the pipe by Kellogg 3810, WRC 537 where it applies, weld ring, shell FE. Lengths mm, forces N, stresses MPa.',
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'openModeller', label: 'Open in modeller', title: 'Build this trunnion in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.' }, { act: 'reset', label: 'Start again from the example' }],
+  })}
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Trunnion inputs">
-        <fieldset class="wrc__group"><legend>Pipe</legend>${TRUNNION_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Trunnion</legend>${TRUNNION_FIELDS.trunnion.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Pad</legend>
-          <label class="wrc__helptoggle"><input type="checkbox" data-tk="pad.on"> The trunnion sits on a pad</label>
-          <div data-role="pad-fields">${TRUNNION_FIELDS.pad.map(fieldHtml).join('')}</div>
-        </fieldset>
-        <fieldset class="wrc__group"><legend>Pressure and allowable</legend>${TRUNNION_FIELDS.design.map(fieldHtml).join('')}
-          <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.cap"> Hold the pipe allowable to Kellogg's 30,000 psi (${KELLOGG_ALLOWABLE_CAP} MPa)</label>
-          <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.thermal"> Thermal case (Kellogg drops the 1.5 on fC)</label>
-        </fieldset>
-        <fieldset class="wrc__group"><legend>Loads at the trunnion's end</legend>${TRUNNION_FIELDS.loads.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Weld at the pipe (optional)</legend>${TRUNNION_FIELDS.weld.map(fieldHtml).join('')}</fieldset>
-      </form>
+      ${inputCardHtml({ label: 'Trunnion inputs', body: [
+    groupHtml('Pipe', TRUNNION_FIELDS.pipe, CONTROLS),
+    groupHtml('Trunnion', TRUNNION_FIELDS.trunnion, CONTROLS),
+    groupHtml('Pad', TRUNNION_FIELDS.pad, CONTROLS, { role: 'pad-fields', before: '<label class="wrc__helptoggle"><input type="checkbox" data-tk="pad.on"> The trunnion sits on a pad</label>' }),
+    groupHtml('Pressure and allowable', TRUNNION_FIELDS.design, CONTROLS, { after: `<label class="wrc__helptoggle"><input type="checkbox" data-tk="design.cap"> Hold the pipe allowable to Kellogg's 30,000 psi (${KELLOGG_ALLOWABLE_CAP} MPa)</label>
+          <label class="wrc__helptoggle"><input type="checkbox" data-tk="design.thermal"> Thermal case (Kellogg drops the 1.5 on fC)</label>` }),
+    groupHtml('Loads at the trunnion\'s end', TRUNNION_FIELDS.loads, CONTROLS),
+    groupHtml('Weld at the pipe (optional)', TRUNNION_FIELDS.weld, CONTROLS),
+  ].join('') })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="modellerNote" hidden></div>
         <div data-slot="verdict"></div>
-        <details class="wrc__limits" open><summary>Sketch (not to scale)</summary><div data-slot="sketch"></div></details>
         <h2 class="wrc__h3">Hand checks</h2>
         <div data-slot="hand"></div>
         <h2 class="wrc__h3">Weld at the pipe</h2>
@@ -111,6 +103,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
+      </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeTrunnionCase(store.get() ?? DEFAULT_TRUNNION_CASE);
@@ -119,18 +112,16 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   let tick = null;
 
   function fill() {
-    for (const input of host.querySelectorAll('[data-tk]')) {
-      const v = get(state, input.dataset.tk);
-      if (input.type === 'checkbox') input.checked = !!v;
-      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
-    }
+    for (const [path, options] of Object.entries(trunnionScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
+    fillControls(host, CONTROLS.attr, state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
   }
 
   function render() {
     result = runTrunnionCase(state);
-    const { kellogg: k, wrc, allowable, size, sources } = result;
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
+    const { kellogg: k, wrc, allowable, size, states, missing } = result;
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missing, states));
     // Verdict: Kellogg and the trunnion; WRC 537 where it applies. The FE is a cross-check and never in it.
     const thick = size.Rm / size.T < 5;
     $('[data-slot="sketch"]').innerHTML = trunnionSketchSvg(state);
@@ -231,9 +222,9 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-tk]');
     if (!el) return;
-    set(state, el.dataset.tk, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    state = withTrunnionInput(state, el.dataset.tk, readControl(el));
     store.set(state);
-    $('[data-role="pad-fields"]').hidden = !state.pad.on;
+    fill();
     render();
   });
   host.addEventListener('click', (event) => {
@@ -242,23 +233,13 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     else if (act === 'modellerBack') { state = normalizeTrunnionCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
     else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
-    else if (act === 'printRecord' || act === 'downloadRecord') openRecord(act === 'printRecord');
+    else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
   });
-  /** The record: the code loads on first use; a print window opens inside the click so a popup blocker allows it. */
-  function openRecord(print) {
-    const doc = host.ownerDocument;
-    const win = print ? doc.defaultView.open('', '_blank') : null;
-    const name = `${(state.title || 'trunnion').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '') || 'trunnion'}-trunnion-record.html`;
-    import('./trunnion-record.js').then(({ buildTrunnionRecordHtml }) => {
-      const html = buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' });
-      if (win) { win.document.open(); win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 250); return; }
-      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      const a = doc.createElement('a');
-      a.href = url; a.download = name; a.dataset.role = 'trunnion-record-download';
-      doc.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+  function record(print) {
+    const build = () => import('./trunnion-record.js').then((m) => m.buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'trunnion'), build })
+      .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
 
   // Roadmap 2.1: the trunnion sent back from the Local modeller is already the saved case; say what changed.

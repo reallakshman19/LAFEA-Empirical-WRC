@@ -54,7 +54,8 @@ const missingRoles = (html) => RECORD_ROLES.filter((role) => !html.includes(`dat
 
 // T8: Input required.
 {
-  const required = Object.entries(TRUNNION_FIELDS).filter(([g]) => g !== 'weld').flatMap(([, f]) => f);
+  const required = Object.entries(TRUNNION_FIELDS).filter(([g]) => g !== 'weld').flatMap(([, f]) => f).filter((f) => f[4]?.required !== false);
+  assert.equal(required.length, 19, 'only the choices, their temperature and the weld are optional');
   for (const [path, label] of required) {
     const c = clone(DEFAULT_TRUNNION_CASE);
     const keys = path.split('.');

@@ -49,13 +49,22 @@ since its data is frozen. The other 46 walls the two sources share are equal.
 
 `src/data/pipe-choice.js` holds the whole behaviour of a pipe chosen from the database, so every tab does the same:
 
-- `pipeChoiceFields(key, group, pipe)`: the size, schedule and material dropdowns, as page-kit fields.
-- `pipeDatabase(pipe, tempC)`: what the choices give, for `fieldStates({ database })`.
-- `pipeChoiceNotes(pipe, tempC)`: the line under each dropdown, for `fieldStates({ note })`.
-- `afterPipeChoice(changed, before, after)`: the pipe after a choice. A new size clears the schedule and wall; a new
-  temperature refills S unless it was overridden; what the database cannot give is left blank and shows INPUT_REQUIRED.
+- `pipePaths(key, overrides)`: where the tab keeps the pipe's size, schedule, material, diameter, wall and S.
+- `pipeChoiceFields(key, group)`: the three dropdowns, as page-kit fields.
+- `pipeSources(case, pipes, temperaturePath)`: the `database` and `note` of `fieldStates()`.
+- `withPipeInput(before, path, value, pipes, temperaturePath)`: the case after one input changed. A new size clears the
+  schedule and wall; a new temperature refills S unless it was overridden; what the database cannot give is left blank
+  and shows INPUT_REQUIRED.
+- `pipeSchedules(case, pipes)`: the schedule options, which follow the size.
+- `savedPipe(pipe)`: a case saved before the database keeps its numbers, with its choices blank.
 
-The three choices are optional, so a pipe outside the tables can still be typed. `branch-case.js` is the example.
+The three choices are optional, so a pipe outside the tables can still be typed.
+
+| Tab | Chosen from the database | Its own point |
+|---|---|---|
+| Branch | Run and branch: size, schedule, material each | The workbook example's pipes are NPS 6 and 4, Sch 10 |
+| Trunnion | Pipe and trunnion: size and schedule each; one material | One allowable serves both, as the check has always taken it |
+| Bare pipe | Pipe: size, schedule, material | It keeps the outside radius, half the diameter. The bearing width is the CRF workbook's table, whose own source is not stated, so it is never shown as a database value |
 
 ## Changing it
 

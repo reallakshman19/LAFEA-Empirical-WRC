@@ -11,9 +11,8 @@
  */
 import { branchReinforcement, WORKBOOK_EXAMPLE } from './branch-reinforcement.js';
 import { b31_3TableD300, epriBranchFactors } from './branch-sif.js';
-import { pipeWallOptions } from '../../data/engineering-db.js';
-import { PIPE_CHOICES, afterPipeChoice, pipeChoiceFields, pipeChoiceNotes, pipeDatabase } from '../../data/pipe-choice.js';
-import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missingInputs, setPath } from '../ui-kit/fields.js';
+import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
+import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 export const BRANCH_CASE_VERSION = 2;
 const W = WORKBOOK_EXAMPLE;
@@ -57,9 +56,6 @@ export const BRANCH_FIELDS = Object.freeze({
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 
-/** A saved pipe from before the database has no choices: they stay blank, so its typed numbers are not read as overrides. */
-const pipeOf = (p) => (p ? { ...Object.fromEntries(PIPE_CHOICES.map((k) => [k, ''])), ...p } : {});
-
 /** A saved or typed case, with anything missing taken from the starting case. */
 export function normalizeBranchCase(raw = {}) {
   const d = DEFAULT_BRANCH_CASE;
@@ -68,8 +64,8 @@ export function normalizeBranchCase(raw = {}) {
     version: BRANCH_CASE_VERSION,
     title: typeof r.title === 'string' ? r.title.slice(0, 120) : d.title,
     design: { ...d.design, ...(r.design ? { temperature: '', ...r.design } : {}) },
-    run: { ...d.run, ...pipeOf(r.run) },
-    branch: { ...d.branch, ...pipeOf(r.branch) },
+    run: { ...d.run, ...savedPipe(r.run) },
+    branch: { ...d.branch, ...savedPipe(r.branch) },
     pad: { ...d.pad, ...(r.pad ?? {}) },
   };
 }
@@ -77,35 +73,16 @@ export function normalizeBranchCase(raw = {}) {
 /** The inputs this case uses: the pad's only with a pad. */
 export const activeBranchFields = (c) => Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).flatMap(([, fields]) => fields);
 
-const PIPES = Object.freeze(['run', 'branch']);
+const PIPES = Object.freeze([pipePaths('run'), pipePaths('branch')]);
+const TEMPERATURE = 'design.temperature';
 export const EXAMPLE_NAME = 'CRF branch reinforcement workbook';
 /** Where each input came from, by path: { state, text } (the page kit's states). */
-export function branchFieldStates(c) {
-  const given = {};
-  const notes = {};
-  for (const key of PIPES) {
-    for (const [name, answer] of Object.entries(pipeDatabase(c[key], c.design.temperature))) if (answer?.ok) given[`${key}.${name}`] = answer;
-    for (const [name, note] of Object.entries(pipeChoiceNotes(c[key], c.design.temperature))) notes[`${key}.${name}`] = note;
-  }
-  return fieldStates(Object.values(BRANCH_FIELDS).flat(), c, {
-    database: (path) => given[path] ?? null, note: (path) => notes[path] ?? '',
-    example: (path) => getPath(DEFAULT_BRANCH_CASE, path), exampleName: EXAMPLE_NAME,
-  });
-}
-
-/** The case after one input changed: a pipe's choice, or the temperature, fills what the database gives for it. */
-export function withBranchInput(before, path, value) {
-  const c = structuredClone(before);
-  setPath(c, path, value);
-  const [group, name] = path.split('.');
-  const pipes = path === 'design.temperature' ? PIPES : PIPE_CHOICES.includes(name) ? [group] : [];
-  for (const key of pipes) {
-    c[key] = afterPipeChoice(path === 'design.temperature' ? 'temperature' : name, { pipe: before[key], tempC: before.design.temperature }, { pipe: c[key], tempC: c.design.temperature });
-  }
-  return c;
-}
-/** A pipe's schedules, which follow its size: { path: options }. */
-export const branchScheduleOptions = (c) => Object.fromEntries(PIPES.map((key) => [`${key}.schedule`, pipeWallOptions(c[key].nps)]));
+export const branchFieldStates = (c) => fieldStates(Object.values(BRANCH_FIELDS).flat(), c, {
+  ...pipeSources(c, PIPES, TEMPERATURE), example: (path) => getPath(DEFAULT_BRANCH_CASE, path), exampleName: EXAMPLE_NAME,
+});
+/** The case after one input changed, with what the database fills for it. */
+export const withBranchInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE);
+export const branchScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 const toPart = (p) => ({ D: num(p.outsideDiameter), T: num(p.wall), S: num(p.S), E: num(p.E), W: num(p.W), Y: num(p.Y), c: num(p.corrosionAllowance), millPercent: num(p.millPercent), millMm: 0 });
 

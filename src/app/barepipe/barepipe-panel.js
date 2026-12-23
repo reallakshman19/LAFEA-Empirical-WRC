@@ -1,7 +1,9 @@
 /**
  * The Bare pipe tab (Empirical view): a bare pipe resting on a bearing (shell indentation), one load.
  *
- *  - Inputs, each with where its value came from (the CRF workbook's example, its table by pipe size, or typed).
+ *  - Inputs, each with where its value came from: the engineering database (src/data) for the pipe and material chosen,
+ *    the CRF workbook's example or its bearing-width table, or typed; an override and a blank are marked. The header,
+ *    the input card and the sketch panel are the shared page kit (src/app/ui-kit).
  *  - The hand check: the workbook's S = 1.17·f·√R / t^1.5 ≤ 0.67·Sh (barepipe-hand.js), with Kellogg's 1.5 on a
  *    radial line load shown beside it for comparison only.
  *  - Shell theory: Bijlaard's double series (barepipe-series.js) for the same pipe and bearing, at the bearing's centre
@@ -19,10 +21,13 @@ import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { barePipeConvergence } from '../convergence/barepipe-series.js';
 import { BARE_PIPE_CASE_KEY } from './barepipe-lazy.js';
-import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, SOURCE_WORDS, barePipeFeComparison, feBarePipeInput, normalizeBarePipeCase, runBarePipeCase, withTableValues } from './barepipe-case.js';
+import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, barePipeFeComparison, barePipeScheduleOptions, feBarePipeInput, feProblems, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from './barepipe-case.js';
 import { barePipeSketchSvg } from './barepipe-sketch.js';
-import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR, WORKBOOK_CONSTANT, tableRow } from './barepipe-hand.js';
-import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS, barePipeFeProblems } from './barepipe-fe.js';
+import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR, WORKBOOK_CONSTANT } from './barepipe-hand.js';
+import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS } from './barepipe-fe.js';
+import { esc } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const SHELL_THEORY_LIMITS = Object.freeze([
   'Thin-shell theory (Morley\'s form of Donnell\'s equation), linear elastic, steel E 200,000 MPa and Poisson\'s ratio 0.3: the method behind WRC 107\'s radial-load curves (Bijlaard), here summed directly for the bearing\'s own size.',
@@ -31,48 +36,37 @@ export const SHELL_THEORY_LIMITS = Object.freeze([
   'Checked against published values: the pinched cylinder (within 0.1 %), a load all round a long pipe (0.2 %), and WRC 537\'s curves for a square patch (1 to 3 % round the pipe, 4 to 5 % along it, on a pipe 8 radii long). docs/BARE-PIPE.md.',
 ]);
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
-const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-function set(obj, path, value) {
-  const keys = path.split('.');
-  let o = obj;
-  for (const k of keys.slice(0, -1)) o = o[k];
-  o[keys.at(-1)] = value;
-}
 const store = {
   get() { try { const v = globalThis.localStorage?.getItem(BARE_PIPE_CASE_KEY); return v ? JSON.parse(v) : null; } catch { return null; } },
   set(value) { try { globalThis.localStorage?.setItem(BARE_PIPE_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
-function fieldHtml([path, label, unit, help]) {
-  const id = `barepipe-${path.replace(/\./gu, '-')}`;
-  return `<label class="wrc__row"><span>${esc(label)}</span><input id="${id}" data-bp="${path}" type="number" step="any" inputmode="decimal"${help ? ` aria-describedby="${id}-help"` : ''}><em>${esc(unit)}</em></label>
-    <p class="wrc__fieldhelp barepipe__source" data-source="${path}"></p>${help ? `<p class="wrc__fieldhelp" id="${id}-help">${esc(help)}</p>` : ''}`;
-}
+const CONTROLS = Object.freeze({ prefix: 'barepipe', attr: 'data-bp' });
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./barepipe-worker.js', import.meta.url), { type: 'module' }));
-  host.classList.add('wrc', 'barepipe');
+  host.classList.add('wrc', 'kit', 'barepipe');
   host.innerHTML = `
-    <h1 class="ui-sr-only">Bare pipe on a bearing: local stress, hand check, shell theory and shell FE</h1>
-    <div class="wrc__bar"><strong>Bare pipe on a bearing (shell indentation)</strong><span class="wrc__spacer"></span><button type="button" data-act="printRecord">Print record</button><button type="button" data-act="downloadRecord">Download record</button><button type="button" data-act="table">Fill R and W from the table for this size</button><button type="button" data-act="reset">Start again from the example</button></div>
+    ${headerHtml({
+    title: 'Bare pipe on a bearing (shell indentation)',
+    basis: 'Local stress by the CRF workbook\'s check, shell theory beside it, shell FE. Lengths mm, forces N, stresses MPa.',
+    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+  })}
     <div class="wrc__body">
-      <form class="wrc__inputs" autocomplete="off" novalidate aria-label="Bare pipe inputs">
-        <fieldset class="wrc__group"><legend>Pipe</legend>${BARE_PIPE_FIELDS.pipe.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Pad</legend>
-          <label class="wrc__helptoggle"><input type="checkbox" data-bp="pad.on"> The pipe has a pad at the bearing</label>
-          <div data-role="pad-fields">${BARE_PIPE_FIELDS.pad.map(fieldHtml).join('')}</div>
-        </fieldset>
-        <fieldset class="wrc__group"><legend>Bearing</legend>${BARE_PIPE_FIELDS.bearing.map(fieldHtml).join('')}</fieldset>
-        <fieldset class="wrc__group"><legend>Load and allowable</legend>${BARE_PIPE_FIELDS.load.map(fieldHtml).join('')}${BARE_PIPE_FIELDS.design.map(fieldHtml).join('')}</fieldset>
-      </form>
+      ${inputCardHtml({ label: 'Bare pipe inputs', body: [
+    groupHtml('Pipe', BARE_PIPE_FIELDS.pipe, CONTROLS),
+    groupHtml('Pad', BARE_PIPE_FIELDS.pad, CONTROLS, { role: 'pad-fields', before: '<label class="wrc__helptoggle"><input type="checkbox" data-bp="pad.on"> The pipe has a pad at the bearing</label>' }),
+    groupHtml('Bearing', BARE_PIPE_FIELDS.bearing, CONTROLS),
+    groupHtml('Load and allowable', [...BARE_PIPE_FIELDS.load, ...BARE_PIPE_FIELDS.design], CONTROLS),
+  ].join('') })}
+      <div class="kit__main">
+      ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
-        <details class="wrc__limits" open><summary>Sketch (not to scale)</summary><div data-slot="sketch"></div></details>
         <h2 class="wrc__h3">Hand check (CRF workbook)</h2>
         <div data-slot="hand"></div>
         <details class="wrc__limits" open><summary>Limits of the hand check</summary><ol data-role="hand-limits">${BARE_PIPE_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
@@ -91,6 +85,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BARE_PIPE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
       </div>
+      </div>
     </div>`;
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeBarePipeCase(store.get() ?? DEFAULT_BARE_PIPE_CASE);
@@ -99,19 +94,16 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   let tick = null;
 
   function fill() {
-    for (const input of host.querySelectorAll('[data-bp]')) {
-      const v = get(state, input.dataset.bp);
-      if (input.type === 'checkbox') input.checked = !!v;
-      else if (host.ownerDocument.activeElement !== input) input.value = v ?? '';
-    }
+    for (const [path, options] of Object.entries(barePipeScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
+    fillControls(host, CONTROLS.attr, state);
     $('[data-role="pad-fields"]').hidden = !state.pad.on;
-    $('[data-act="table"]').disabled = !tableRow(state.pipe.nps);
   }
 
   function render() {
     result = runBarePipeCase(state);
-    const { hand: h, shell, sources } = result;
-    for (const el of host.querySelectorAll('[data-source]')) el.textContent = `Source: ${SOURCE_WORDS[sources[el.dataset.source]] ?? '—'}`;
+    const { hand: h, shell, states, missing } = result;
+    showFieldStates(host, states);
+    showInputStatus(host, inputStatus(missing, states));
     $('[data-slot="sketch"]').innerHTML = barePipeSketchSvg(state);
     if (result.status === 'INPUT_REQUIRED') {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict"><strong>Input required:</strong> ${result.missing.map(esc).join(', ')}. Nothing is filled in for you.</div>`;
@@ -188,7 +180,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
 
   function start() {
     const input = feBarePipeInput(state);
-    const problems = barePipeFeProblems(input);
+    const problems = feProblems(state);
     if (problems.length) { stop(); run = null; renderFe(); setStatus(`The shell FE needs: ${problems.map(esc).join(' ')}`); return; }
     if (run?.worker) run.worker.terminate();
     let w;
@@ -214,34 +206,22 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bp]');
     if (!el) return;
-    set(state, el.dataset.bp, el.type === 'checkbox' ? el.checked : el.value === '' ? '' : Number(el.value));
+    state = withBarePipeInput(state, el.dataset.bp, readControl(el));
     store.set(state);
-    $('[data-role="pad-fields"]').hidden = !state.pad.on;
-    $('[data-act="table"]').disabled = !tableRow(state.pipe.nps);
+    fill();
     render();
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
-    else if (act === 'table') { state = withTableValues(state); store.set(state); fill(); render(); }
-    else if (act === 'printRecord' || act === 'downloadRecord') openRecord(act === 'printRecord');
+    else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE); store.set(state); fill(); render(); }
   });
-  /** The record: the code loads on first use; a print window opens inside the click so a popup blocker allows it. */
-  function openRecord(print) {
-    const doc = host.ownerDocument;
-    const win = print ? doc.defaultView.open('', '_blank') : null;
-    const name = `${(state.title || 'bare-pipe').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '') || 'bare-pipe'}-bare-pipe-record.html`;
-    import('./barepipe-record.js').then(({ buildBarePipeRecordHtml }) => {
-      const html = buildBarePipeRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' });
-      if (win) { win.document.open(); win.document.write(html); win.document.close(); win.focus(); setTimeout(() => win.print(), 250); return; }
-      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      const a = doc.createElement('a');
-      a.href = url; a.download = name;
-      doc.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+  function record(print) {
+    const build = () => import('./barepipe-record.js').then((m) => m.buildBarePipeRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
+    openRecord(host.ownerDocument, { print, fileName: recordFileName(state.title, 'bare-pipe'), build })
+      .catch((error) => showInputStatus(host, { state: 'required', text: `Could not make the record: ${error?.message ?? error}` }));
   }
 
   fill();
