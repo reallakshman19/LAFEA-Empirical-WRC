@@ -16,6 +16,7 @@
  *  - CBeside: the same index read where TR-110996 reads its own C (section 2.6, Figure 2-5): t/2 along the run and T/2 up
  *    the branch from the intersection of the mid-surfaces, not at the intersection. C is unchanged and stays the number
  *    the page shows; CBeside is null with a pad, for which the report gives no point (docs/BRANCH.md section 4).
+ * With a fillet weld's leg (weldLeg, and weldLink 'RIGID' or 'LINE': trunnion-fe.js) C is read outside the weld's toes.
  * Two run supports, as TR-110996: 'one' (run end A clamped, end C free: its load cases 1–3) and 'both' (7–9).
  * Pure; no DOM. Units: mm, N, MPa.
  */
@@ -28,11 +29,11 @@ export { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO } from './branch-fe-spec.js';
 const UNIT_MOMENT = 1e6; // N·mm, as the trunnion model's unit moments
 
 /** The FE input (trunnion model, open) from branch dimensions: run OD and wall, branch OD and wall, branch length. */
-export function branchFeInput({ runOutsideDiameter, runWall, branchOutsideDiameter, branchWall, branchLength, runLength, runEnds = 'both', pad = null, tubeStep, runStep }) {
+export function branchFeInput({ runOutsideDiameter, runWall, branchOutsideDiameter, branchWall, branchLength, runLength, runEnds = 'both', pad = null, tubeStep, runStep, weldLeg, weldLink }) {
   return {
     pipeOutsideDiameter: runOutsideDiameter, pipeWall: runWall,
     trunnionOutsideDiameter: branchOutsideDiameter, trunnionWall: branchWall,
-    arm: branchLength, pipeLength: runLength, open: true, runEnds, pad, runStep,
+    arm: branchLength, pipeLength: runLength, open: true, runEnds, pad, runStep, weldLeg, weldLink,
     // The branch tube in steps of at most a tenth of its diameter: longer CST triangles lock in bending (the tube's
     // walls act as webs), which made the tube up to 25 % stiffer than a beam (found 2026-12-19, see docs/BRANCH.md).
     tubeStep: tubeStep ?? BRANCH_TUBE_STEP * branchOutsideDiameter,
