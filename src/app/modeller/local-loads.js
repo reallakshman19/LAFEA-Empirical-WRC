@@ -34,6 +34,10 @@ export function mapLocalLoad(load,frame,family,inclination){
   return {global,hostLocal:local,wrc,reference:frame.point,application:add(frame.point,r),units:{force:'N',moment:'N·mm',length:'mm'},structuralConnectivity:'not-verified'};
 }
 
+/** Typed loads are the ones a piping program such as CAESAR II reports at a restraint: on the pipe. What they do to the attachment is the reverse. */
+export const LOAD_DIRECTION='Loads as CAESAR II reports them, on the pipe: a force along +z (out of the host) means the pipe pushes the attachment into the host.';
+export const onAttachment=global=>Object.fromEntries(keys.map(k=>[k,global[k]===0?0:-global[k]]));
+
 /** Resolve actual feature ownership; do not persist a second coordinate system or inferred face identity. */
 export function localLoadPlan(document,values){
   const features=new Map(document.features.map(f=>[f.id,f]));

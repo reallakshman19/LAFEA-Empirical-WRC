@@ -21,18 +21,18 @@ const short = (k) => String(Number(k.toFixed(3)));
 
 /**
  * { junction (a JUNCTIONS key), sections: [{ id, label, section }], general: Pm or null, loadType, bendingClass 'Q' | 'PB'
- * (used with no load type), k, S, SPS (blank: 3·S) } →
+ * (used with no load type), k, S, SPS (blank: 3·S), needs: other inputs still missing, in words } →
  * { junction, rule, status 'CALCULATED' | 'INPUT_REQUIRED', missing, S, SPS, spsText, items, pass, worst }.
  * An item: { id, words, value, sectionId, surface, limit, limitText, ratio, pass }; without the inputs its limit is null.
  */
-export function stressCategories({ junction, sections, general = null, loadType = '', bendingClass = 'Q', k = 1, S = null, SPS = null }) {
+export function stressCategories({ junction, sections, general = null, loadType = '', bendingClass = 'Q', k = 1, S = null, SPS = null, needs = [] }) {
   const j = JUNCTIONS[junction];
   if (!j) throw new RangeError(`Unknown junction ${junction}`);
   if (!LOAD_TYPES.includes(loadType)) throw new RangeError(`Unknown load type ${loadType}`);
   if (!Array.isArray(sections) || !sections.length) throw new RangeError('Categories need at least one section');
   const thermal = j.row.membrane === 'Q';
   const occasional = loadType === 'OCCASIONAL' && !thermal;
-  const missing = [];
+  const missing = [...needs];
   if (!positive(S)) missing.push('allowable stress S');
   if (occasional && !(positive(k) && k >= 1)) missing.push('occasional factor k (1 or more)');
   const ready = missing.length === 0;
