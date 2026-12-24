@@ -97,7 +97,7 @@ Two or more attachments on one shell, each with its own six unit loads. Copied f
 |---|---|
 | Far apart, each within 2 % of its single run | 320 mm between centres: 0.1 to 0.4 %. At 190 mm, about the distance asked for: 0.6 to 1.4 %, and **2.2 % under FA: missed**, recorded. The other nozzle does stiffen the shell there |
 | Mirrored loads, mirrored results within 1 % | Yes, at 124, 190 and 320 mm |
-| Close together (124 mm, 1.4 diameters), within 3 % of CalculiX | All 9 hot spots, the furthest 1.5 % |
+| Close together (124 mm, 1.4 diameters), within 3 % of CalculiX | All 9 hot spots, the furthest 1.9 % |
 | Swapped loads swap the results; one alone is its single run | Yes. Each also moves under the other's load as the other does under its own (reciprocity) |
 | Strain energy against the native Gmsh route | Not run: that route takes one attachment made in the modeller, and section 3 holds this model against three others already |
 

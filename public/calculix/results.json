@@ -1225,6 +1225,153 @@
       }
     },
     {
+      "id": "pair",
+      "title": "Two nozzles close together on one pipe (whole-shell FE, roadmap 3.4a)",
+      "about": {
+        "compares": "Two equal nozzles 1.4 diameters apart in a row along one pipe, in one model: the stress at each weld toe with the other nozzle's effect in it. The app's model is the whole-shell FE that no tab uses yet.",
+        "inputs": [
+          {
+            "label": "Pipe OD, wall, length",
+            "value": "254, 6.35, 990.6",
+            "unit": "mm",
+            "source": "EPRI TR-110162 E1, as the trunnion case"
+          },
+          {
+            "label": "Nozzle OD, wall, length to the load",
+            "value": "88.9, 5.49, 200",
+            "unit": "mm",
+            "source": "chosen: 3 in schedule 40"
+          },
+          {
+            "label": "Between the two centres",
+            "value": "124.46",
+            "unit": "mm",
+            "source": "chosen: 1.4 nozzle diameters"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "name": "one of the two",
+          "D": 254,
+          "L": 990.6,
+          "t": 6.35,
+          "attachment": {
+            "width": 88.9,
+            "height": 200,
+            "label": "OD 88.9, two in a row",
+            "tall": "arm 200"
+          },
+          "load": "FA, ML, MC"
+        }
+      },
+      "rows": [
+        {
+          "id": "PULL:1:Au",
+          "quantity": "both pulled, 1 kN: longitudinal hot spot at Au of the first",
+          "unit": "MPa",
+          "app": 2.7279316553668753,
+          "calculix": 2.781957573267207,
+          "difference": -0.019420108494638932,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "PULL:1:Bu",
+          "quantity": "both pulled, 1 kN: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": 3.838477160288441,
+          "calculix": 3.815466112683178,
+          "difference": 0.00603099252507322,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "PULL:1:Cu",
+          "quantity": "both pulled, 1 kN: circumferential hot spot at Cu of the first",
+          "unit": "MPa",
+          "app": 15.430541141757644,
+          "calculix": 15.353851876359894,
+          "difference": 0.004994789972920577,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:1:Bu",
+          "quantity": "only the first pulled, 1 kN: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": 4.167259433983987,
+          "calculix": 4.10603249352257,
+          "difference": 0.014911460286299416,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:1:Cu",
+          "quantity": "only the first pulled, 1 kN: circumferential hot spot at Cu of the first",
+          "unit": "MPa",
+          "app": 10.965820651142305,
+          "calculix": 10.916478555509794,
+          "difference": 0.004519964508848506,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:2:Cu",
+          "quantity": "only the first pulled, 1 kN: circumferential hot spot at Cu of the second",
+          "unit": "MPa",
+          "app": 4.464714893806593,
+          "calculix": 4.437373342323375,
+          "difference": 0.00616165226000609,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ALONG:1:Au",
+          "quantity": "both bent along the pipe, 1 kN·m: longitudinal hot spot at Au of the first",
+          "unit": "MPa",
+          "app": 143.28186543814365,
+          "calculix": 144.0601423543775,
+          "difference": -0.005402444447953791,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ALONG:1:Bu",
+          "quantity": "both bent along the pipe, 1 kN·m: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": -191.61604364883803,
+          "calculix": -188.93655790816484,
+          "difference": 0.01418193371541987,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ACROSS:1:Du",
+          "quantity": "both bent across it, 1 kN·m: circumferential hot spot at Du of the first",
+          "unit": "MPa",
+          "app": 447.73534132931616,
+          "calculix": 447.0167507481508,
+          "difference": 0.0016075249528404445,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 19790,
+        "calculix": 3344
+      }
+    },
+    {
       "id": "flange",
       "title": "Flange: weld neck NPS 18 Class 300",
       "about": {
