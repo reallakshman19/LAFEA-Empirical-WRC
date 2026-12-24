@@ -5,8 +5,9 @@
  *  D3. they agree with two other sets: 40S/80S equal Sch 40/80 up to NPS 10/8 across the two standards, and the shoe
  *      workbook's own pipe walls (one known difference, reported to the owner);
  *  D4. a lookup gives the tables' value with its source; anything not in a table is refused, never the nearest;
- *  D5. S is Table A-1's, linear between columns, equal to the shoe lookup, and refused past the row's ends, at a blank
- *      temperature and above 427 °C for the mixed 316/316L row;
+ *  D5. S is ASME B31.3-2022 Table A-1's, pinned, each with its page and line; at the columns both have it equals the
+ *      workbook's 2014 values but for the 22 the standard changed, named here; linear between columns, equal to the shoe
+ *      lookup, never rising with temperature, and refused past the row's ends and at a blank temperature;
  *  D6. a choice fills its values, a new size clears the old wall, an override survives a new temperature, and what the
  *      database cannot give is left blank (INPUT_REQUIRED), never the old value;
  *  D7. the branch tab: a choice changes only its own pipe, a case saved before the database keeps its numbers;
@@ -30,7 +31,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { PIPE_DIMENSIONS } from '../src/data/pipe-dimensions.js';
-import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, npsNumber, npsOfNumber, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
+import { ALLOWABLE_ROWS } from '../src/data/allowable-stress.js';
+import { allowableStress, materialOptions, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, npsNumber, npsOfNumber, pipeWall, pipeWallOptions } from '../src/data/engineering-db.js';
 import { afterPipeChoice } from '../src/data/pipe-choice.js';
 import { DEFAULT_SHOE_CASE, normalizeShoeCase, runShoeCase } from '../src/app/shoe/shoe-case.js';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
@@ -39,7 +41,7 @@ import { STANDARD_TABLE, standardShoe } from '../src/app/shoe/shoe-lookup.js';
 import { buildShoeRecordHtml } from '../src/app/shoe/shoe-record.js';
 import { caseForSize } from '../src/app/shoe/shoe-sizes.js';
 import { applyStandardShoe } from '../src/app/shoe/shoe-standard.js';
-import { valueAt } from '../src/app/shoe/shoe-lookup.js';
+import { allowableAt } from '../src/app/shoe/shoe-lookup.js';
 import { citation } from '../src/app/ui-kit/fields.js';
 import { EXPANSION_ROWS, MATERIALS, MODULUS_ROWS } from '../src/data/physical-properties.js';
 import { elasticModulus, meanExpansion, physicalMaterialOptions, poissonsRatio } from '../src/data/material-choice.js';
@@ -140,25 +142,50 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
 }
 
 {
-  const grades = pipeGradeOptions().map((o) => o.value);
-  assert.equal(grades.length, 10);
-  for (const grade of grades) {
-    for (const T of [-20, 20, 37, 65, 93.3, 115, 204.4, 260, 300, 371, 420, 440, 482]) {
-      const [a, b] = [allowableStress(grade, T), valueAt(grade, T)];
-      if (/316L$/u.test(grade) && T > 427) { assert.equal(a.ok, false, `${grade} ${T}`); continue; }
-      assert.equal(a.ok, b.ok, `${grade} ${T}`);
-      if (a.ok) { assert.ok(Math.abs(a.value - b.MPa) <= 0.005 + 1e-9, `${grade} ${T}`); assert.match(citation(a.source), /^ASME B31\.3, 2014, Table A-1 \(/u); }
-    }
+  const pin = crypto.createHash('sha256').update(JSON.stringify(ALLOWABLE_ROWS)).digest('hex');
+  assert.equal(pin, '5d40375214cb160394568bc3cf38dcb9780e22f93fa120e5fc385fd2746af0b1', 'the Table A-1 rows changed');
+  // The workbook copied the 2014 table by itself: at every column it did not interpolate, the two agree but for these.
+  const changed = []; let same = 0;
+  for (const [grade, { S, interpolated }] of Object.entries(SHOE_DB.allowables.grades)) {
+    const now = ALLOWABLE_ROWS[grade];
+    SHOE_DB.allowables.temperaturesF.forEach((T, i) => {
+      const k = now.F.indexOf(T);
+      if (S[i] === null || interpolated.includes(T) || now.S[k] === undefined) return;
+      if (S[i] === now.S[k]) same += 1; else changed.push(`${grade} ${T}: ${S[i]} → ${now.S[k]}`);
+    });
   }
-  // By hand: A106 Gr.B at 550 °F is 18.5 and at 600 °F 17.9 ksi, so 18.2 at 575 °F (301.67 °C), × 6.894757 = 125.48 MPa.
-  const s = allowableStress('A106 Gr.B', (575 - 32) / 1.8);
-  assert.equal(s.value, 125.48);
-  assert.match(s.source.note, /18\.2 ksi, between 550 and 600 °F; 550 °F is interpolated in the source workbook/u);
+  assert.equal(same, 117);
+  assert.deepEqual(changed, [
+    'A312 TP316/316L 850: 12.1 → 15.7', 'A312 TP316/316L 900: 12.4 → 15.6',
+    'B861 Gr.2 150: 16 → 15.6', 'B861 Gr.2 250: 13.2 → 13.3', 'B861 Gr.2 350: 11.1 → 11.2',
+    'A387 Gr.11 Cl.1 400: 19.7 → 19.6', 'A387 Gr.11 Cl.1 750: 17.3 → 17.2', 'A387 Gr.11 Cl.1 850: 16.3 → 16.4', 'A387 Gr.11 Cl.1 900: 15 → 13.7',
+    'A516 Gr.60 750: 13.9 → 13', 'A516 Gr.60 800: 11.4 → 10.8',
+    'A240 TP316/316L 850: 12.1 → 15.7', 'A240 TP316/316L 900: 12.4 → 15.6',
+    ...[[100, 18.3, 16.8], [200, 18.3, 16.8], [300, 17.7, 16.3], [400, 17.1, 15.7], [500, 16.3, 15], [600, 15.3, 14.1], [650, 14.8, 13.6], [700, 14.3, 13.2], [750, 13, 12]].map(([T, a, b]) => `A283 Gr.C ${T}: ${a} → ${b}`),
+  ]);
+  const pipe = pipeGradeOptions().map((o) => o.value);
+  assert.deepEqual(materialOptions().map((g) => [g.label, g.options.length]), [['Plate', 7], ['Pipe', 13]]);
+  assert.ok(pipe.every((g) => !/^(A283|A516|A240|A387)/u.test(g)), 'plate grades are not offered for pipe');
+  assert.deepEqual(materialOptions().flatMap((g) => g.options).filter((o) => /certified/u.test(o.label)).map((o) => o.label), ['A240 316, or certified 316 and 316L', 'A312 TP316, or certified 316 and 316L']);
+  for (const [grade, row] of Object.entries(ALLOWABLE_ROWS)) {
+    assert.ok(row.S.every((v, i) => i === 0 || v <= row.S[i - 1]), `${grade}: S never rises with temperature`);
+    const last = (row.F[row.S.length - 1] - 32) / 1.8;
+    for (const T of [-28, 20, 37, 65, 93.3, 115, 204.4, 260, 300, last]) {
+      const [a, b] = [allowableStress(grade, T), allowableAt(grade, T, '316')];
+      assert.ok(a.ok && b.ok && Math.abs(a.value - b.MPa) <= 0.005 + 1e-9, `${grade} ${T}: every tab the same`);
+      assert.ok(citation(a.source).startsWith(`ASME B31.3, 2022, Table A-1, p. ${row.page}, line ${row.line} (`), citation(a.source));
+    }
+    assert.match(allowableStress(grade, last + 1).problem, /^The database has S for /u, `${grade}: nothing past its last column`);
+  }
+  for (const [low, high] of [['A312 TP316L', 'A312 TP316/316L'], ['A240 316L', 'A240 TP316/316L'], ['A312 TP304L', 'A312 TP304'], ['A240 304L', 'A240 304']]) for (const T of [20, 200, 300, 400, 480]) assert.ok(allowableStress(low, T).value < allowableStress(high, T).value, `${low} ${T}`);
+  // By hand: A106 Gr.B is 19 ksi at 500 °F and 17.9 at 600 °F, so 18.45 at 550 °F (287.78 °C), × 6.894757 = 127.21 MPa.
+  const s = allowableStress('A106 Gr.B', (550 - 32) / 1.8);
+  assert.equal(s.value, 127.21);
+  assert.equal(citation(s.source), 'ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B, 18.45 ksi, between 500 and 600 °F)');
   assert.equal(allowableStress('A106 Gr.B', 20).value, 137.9);
-  for (const T of ['', ' ', null, undefined, NaN, 'x', -30, 440, 500]) assert.equal(allowableStress('A106 Gr.B', T).ok, false, String(T));
-  assert.equal(allowableStress('A283 Gr.X', 20).ok, false);
-  assert.ok(grades.every((g) => !/^(A283|A516|A240|A387)/u.test(g)), 'plate grades are not offered for pipe');
-  ok('D5. S follows Table A-1 and is refused outside it');
+  for (const T of ['', ' ', null, undefined, NaN, 'x', -30, 483, 500]) assert.equal(allowableStress('A106 Gr.B', T).ok, false, String(T));
+  for (const g of ['A283 Gr.X', '', null, undefined, 'toString']) assert.equal(allowableStress(g, 20).ok, false, String(g));
+  ok('D5. S is ASME B31.3-2022 Table A-1\'s, the same on every tab, and is refused outside it');
 }
 
 {
@@ -200,7 +227,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.deepEqual([old.run.nps, old.run.schedule, old.run.grade, old.run.wall, old.design.temperature], ['', '', '', 6, '']);
   assert.ok(nps && schedule && grade === '' && Object.values(branchFieldStates(old)).every((s) => s.state !== 'override'));
   const html = buildBranchRecordHtml(hot, { generatedAt: new Date(0) });
-  for (const text of ['NPS 8 (DN 200)', 'Sch 40 / STD, 8.18 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD)', 'ASME B31.3, 2014, Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  for (const text of ['NPS 8 (DN 200)', 'Sch 40 / STD, 8.18 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD)', 'ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B']) assert.ok(html.includes(text), text);
   ok('D7. the branch tab fills from the database, keeps old cases, and its record names each source');
 }
 {
@@ -221,7 +248,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   const old = { ...DEFAULT_TRUNNION_CASE, version: 1, pipe: without(DEFAULT_TRUNNION_CASE.pipe, 'nps', 'schedule', 'grade'), trunnion: without(DEFAULT_TRUNNION_CASE.trunnion, 'nps', 'schedule'), design: without(DEFAULT_TRUNNION_CASE.design, 'temperature') };
   assert.deepEqual(runTrunnionCase(old), runTrunnionCase(start));
   const html = buildTrunnionRecordHtml(c, { generatedAt: new Date(0) });
-  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)', 'ASME B31.3, 2014, Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004, pipe dimension table (NPS 10, Sch 80)', 'ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B']) assert.ok(html.includes(text), text);
   ok('D8. the trunnion tab fills both sizes and one allowable, and assumes nothing for a blank');
 }
 {
@@ -247,7 +274,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.equal(normalizeBarePipeCase(old).pipe.nps, '4');
   assert.deepEqual([runBarePipeCase(old).hand, runBarePipeCase(old).shell], [runBarePipeCase(start).hand, runBarePipeCase(start).shell]);
   const html = buildBarePipeRecordHtml(c, { generatedAt: new Date(0) });
-  for (const text of ['NPS 10 (DN 250)', 'Sch 10S, 4.19 mm', 'half the outside diameter', 'Table A-1 (A312 TP316, or certified 316 and 316L']) assert.ok(html.includes(text), text);
+  for (const text of ['NPS 10 (DN 250)', 'Sch 10S, 4.19 mm', 'half the outside diameter', 'Table A-1, p. 197, line 62 (A312 TP316, or certified 316 and 316L']) assert.ok(html.includes(text), text);
   ok('D9. the bare pipe tab fills its radius, wall and Sh, and keeps the workbook\'s width apart');
 }
 {
@@ -301,7 +328,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.deepEqual(c.materials, { Sc: S('A106 Gr.B', 20), Sh: S('A106 Gr.B', 200), shoeS: S('A516 Gr.60', 200) });
   const states = shoeFieldStates(c);
   for (const path of ['pipe.outsideDiameter', 'pipe.wall', 'materials.Sc', 'materials.Sh', 'materials.shoeS']) assert.equal(states[path].state, 'database', path);
-  assert.match(states['materials.Sc'].text, /^Source: ASME B31\.3, 2014, Table A-1 \(A106 Gr\.B, 20 ksi, −20 to 100 °F\)$/u);
+  assert.match(states['materials.Sc'].text, /^Source: ASME B31\.3, 2022, Table A-1, p\. 175, line 31 \(A106 Gr\.B, 20 ksi, up to 100 °F\)$/u);
   assert.deepEqual([states['pipe.corrosionAllowance'].state, shoeFieldStates(set(c, ['pressure', 7])).pressure.state], ['example', 'typed']);
   // An override is marked and a new temperature keeps it; what was not overridden follows.
   const own = set(c, ['materials.shoeS', 90], ['chosen.tempC', 300]);
@@ -325,7 +352,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.equal(shoeFieldStates(filled)['pipe.wall'].state, 'database');
   assert.match(shoeFieldStates(set(filled, ['pipe.wall', 8]))['pipe.wall'].text, /^Override: .+ gave 9\.27 mm$/u);
   const html = buildShoeRecordHtml(c, { generatedAt: new Date(0) });
-  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 9.27 mm', 'ASME B36.10M, 2004', 'Table A-1 (A516 Gr.60']) assert.ok(html.includes(text), text);
+  for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 9.27 mm', 'ASME B36.10M, 2004', 'Table A-1, p. 179, line 101 (A516 Gr.60']) assert.ok(html.includes(text), text);
   assert.ok(!/undefined|NaN/u.test(html));
   ok('D11. the shoe tab fills its pipe and three allowables, and keeps a filled standard shoe apart');
 }
@@ -403,7 +430,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.deepEqual([back.shell.shellNps, back.shell.designTemperature, back.attachments[0].attachmentSchedule], ['24', 200, 'B36.10M:7.11']);
   assert.ok(!('shellNps' in back.attachments[0]), 'the shell\'s choices are shared by its attachments');
   const html = buildWrcReportHtml(run(c), { generatedAt: new Date(0) });
-  for (const text of ['Where the inputs came from', 'NPS 24 (DN 600)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004', 'Table A-1 (A106 Gr.B']) assert.ok(html.includes(text), text);
+  for (const text of ['Where the inputs came from', 'NPS 24 (DN 600)', 'Sch 40 / STD, 7.11 mm', 'ASME B36.10M, 2004', 'Table A-1, p. 175, line 31 (A106 Gr.B']) assert.ok(html.includes(text), text);
   assert.ok(!/undefined|NaN/u.test(html));
   ok(`D12. the WRC 537 tab fills its shell and attachment, and refuses every required blank (${refused} tried)`);
 }

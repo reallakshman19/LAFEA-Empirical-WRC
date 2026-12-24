@@ -55,7 +55,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await pick('run.grade', 'A106 Gr.B');
   await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('137.9');
   await tab.locator('[data-bk="design.temperature"]').fill('371');
-  await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B, 16.7');
+  await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B, 16.7');
   await tab.locator('[data-bk="run.wall"]').fill('7');
   await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Override: ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD) gives 8.18 mm');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');

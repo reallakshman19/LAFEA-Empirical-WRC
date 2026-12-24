@@ -10,7 +10,7 @@ ends. It is loaded with the tab that uses it, not with the first page.
 |---|---|---|---|
 | Outside diameter and nominal wall, 44 sizes (NPS 1/8 to 80), 766 walls | ASME B36.10M-2004 | Owner's PipeComponentData, `Piwt/B36-10 2004.csv` | `src/data/pipe-dimensions.js` |
 | Outside diameter and nominal wall, 25 sizes (NPS 1/8 to 30), 93 walls | ASME B36.19M-2004 | Owner's PipeComponentData, `Piwt/B36-19 2004.csv` | `src/data/pipe-dimensions.js` |
-| Allowable stress S of 10 pipe grades, −20 to 900 °F | ASME B31.3-2014 Table A-1 | Owner's retired shoe workbook | `src/app/shoe/shoe-db.js` (`allowables`) |
+| Allowable stress S of 13 pipe and 7 plate grades, to 900 °F at most | ASME B31.3-2022 Table A-1 (US customary) | The owner's copy, page by page | `src/data/allowable-stress.js` |
 | E of 10 material rows, mean thermal expansion of 7, Poisson's ratio of 9 materials | ASME BPVC Section II Part D, 2023 Edition, Metric: Tables TM-1, TM-3, TM-4, TM-5, TE-1, TE-4, TE-5, PRD | The owner's licensed copy, page by page | `src/data/physical-properties.js` |
 
 The owner confirmed these sources and editions, and publishing the pipe tables in this repository, on 2026-12-22. The
@@ -21,10 +21,26 @@ How the values are read:
 
 - The two standards give NPS 10 and 12 diameters 0.1 mm apart. The diameter follows the standard of the schedule chosen.
 - A schedule the source lists without a wall is not made in that size, so it is not offered.
-- S is linear between the table's columns and rounded to 0.01 MPa (1 ksi = 6.894757 MPa). Where the workbook marked a
-  column as its own interpolation, the source line says so.
-- The row "A312 TP316/316L" holds 316's values. It is offered as "TP316, or certified 316 and 316L" and stops at 427 °C,
-  as the owner settled for the shoe tab (`docs/PIPE-SHOE-DATABASE.md`, D3). 316L has no row here.
+- S is linear between the table's columns, as 302.3.1 permits, and rounded to 0.01 MPa (1 ksi = 6.894757 MPa). The ksi
+  values are used, never mixed with Table A-1M's MPa values (the table's General Note c).
+- "A312 TP316/316L" and "A240 TP316/316L" are names in saved cases from before this table. They hold 316's row and are
+  offered as "TP316, or certified 316 and 316L". 316L has its own row, which is lower.
+
+### Allowable stress (B31.3-2022)
+
+On 2026-12-24 the owner moved every tab from the retired shoe workbook's B31.3-2014 values to the 2022 edition, and
+approved publishing the values the tabs use. The pages are not in this repository.
+
+- **Checked twice.** All 222 values were compared with the book's text and read by eye on their pages. At the 139 columns
+  the workbook copied from the 2014 table, 117 are the same and 22 changed; the check names all 22.
+- **What changed:** A283 Gr.C is 8 % lower at every temperature (18.3 to 16.8 ksi cold). A516 Gr.60 is 6 % lower at 399 °C.
+  A387 Gr.11 Cl.1 is 9 % lower at 482 °C. Titanium Gr.2 is 2.5 % lower at 66 °C. 316 no longer drops at 454 °C:
+  where the workbook has 12.1 and 12.4 ksi, the 2022 row has 15.7 and 15.6.
+- **No 50 °F columns.** The workbook interpolated 150, 250, 350, 450 and 550 °F and rounded them. The table has them only
+  for copper and titanium, so for the others S now runs straight between the printed columns: up to 0.3 % lower.
+- **What the row does not cover:** the notes on carbon steel above 427 °C (note 57, graphite), duplex near 316 °C
+  (note 25, embrittlement), and each material's minimum temperature (notes 6, 8c and 36) are not checked by the app.
+- **S is the basic allowable stress.** The quality factor E and the weld factor W are not in it.
 
 ### E, expansion and Poisson's ratio (II-D 2023, metric)
 
@@ -51,7 +67,7 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 
 | Value | What is missing |
 |---|---|
-| S of 316L, and of any grade not listed | A Table A-1 row with its edition |
+| S of any grade not listed | Its Table A-1 row: B31.3-2022 is on file, so name the grade |
 | Sy at temperature | Section II Part D Table Y-1: the shoe workbook has 10 rows but states no edition |
 | Poisson's ratio of nickel, copper and titanium alloys | II-D 2023 (metric) Table PRD, the page after 1154 |
 | Expansion of S32760, and of 90Cu–10Ni over a range of temperatures | II-D 2023 has none: another source, with its edition |
@@ -59,7 +75,7 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 | Flange dimensions, NPS 24 and below | ASME B16.5 with its edition |
 | Flange dimensions, above NPS 24 | ASME B16.47 with its edition |
 | Gasket m and y | Section VIII Division 1 Appendix 2 with its edition |
-| Quality factor E, weld factor W, coefficient Y | ASME B31.3 Tables A-1B, 302.3.5 and 304.1.1 with their edition |
+| Quality factor E, weld factor W, coefficient Y | B31.3-2022 Tables A-1B, 302.3.5 and 304.1.1 are on file; not loaded yet |
 
 ## For the owner to look at
 

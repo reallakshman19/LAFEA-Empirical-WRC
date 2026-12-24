@@ -3,8 +3,9 @@
  * the source as { standard, edition, table, note }, or { ok: false, problem }. A value that is not in a table is
  * refused with its reason: no nearest size, no nearest grade, nothing past a table's ends. Pure: no DOM.
  */
-import { KSI_TO_MPA, SHOE_DB } from '../app/shoe/shoe-db.js';
+import { KSI_TO_MPA } from '../app/shoe/shoe-db.js';
 import { isBlank } from '../app/ui-kit/fields.js';
+import { ALLOWABLE_ROWS, ALLOWABLE_SOURCE } from './allowable-stress.js';
 import { PIPE_DIMENSIONS } from './pipe-dimensions.js';
 
 const STANDARDS = Object.keys(PIPE_DIMENSIONS);
@@ -50,43 +51,31 @@ export function pipeWall(nps, id) {
   return { ok: true, value: wall[1], source: cite(PIPE_DIMENSIONS[standard], `NPS ${nps}, ${wall[0] ? scheduleName(wall[0]) : 'no schedule'}`) };
 }
 
-/** Table A-1 of ASME B31.3-2014, as the owner's retired shoe workbook states it (docs/PIPE-SHOE-DATABASE.md). */
-const A1 = Object.freeze({ standard: 'ASME B31.3', edition: '2014', table: 'Table A-1' });
-const PIPE_GRADE = /^(?:A106|A333|A312|A790|B444|B466|B861|B622) /u;
-/** The mixed 316/316L row holds 316's values and is not consistent above 800 °F (the owner's ruling D3, 2026-12-19). */
+/** The mixed names hold TP316's row, which certified 316 and 316L may use; 316L has its own row, which is lower. */
 const MIXED = /TP316\/316L$/u;
-const MIXED_TO_F = 800;
-const gradeName = (g) => (MIXED.test(g) ? `${g.replace('TP316/316L', 'TP316')}, or certified 316 and 316L` : g);
+const gradeName = (g) => (MIXED.test(g) ? `${g.replace(/(?:TP)?316\/316L$/u, g.startsWith('A240') ? '316' : 'TP316')}, or certified 316 and 316L` : g);
 const num = (v, digits) => String(Number(v.toFixed(digits)));
+const gradeOptions = (form) => Object.entries(ALLOWABLE_ROWS).filter(([, r]) => r.form === form).map(([g]) => ({ value: g, label: gradeName(g) }));
 
 /** The pipe grades with a Table A-1 row: [{ value, label }]. */
-export const pipeGradeOptions = () => Object.keys(SHOE_DB.allowables.grades).filter((g) => PIPE_GRADE.test(g)).map((g) => ({ value: g, label: gradeName(g) }));
+export const pipeGradeOptions = () => gradeOptions('pipe');
 
 /** Every grade with a Table A-1 row, the plates first: dropdown groups. */
-export const materialOptions = () => [
-  { label: 'Plate', options: Object.keys(SHOE_DB.allowables.grades).filter((g) => !PIPE_GRADE.test(g)).map((g) => ({ value: g, label: gradeName(g) })) },
-  { label: 'Pipe', options: pipeGradeOptions() },
-];
+export const materialOptions = () => [{ label: 'Plate', options: gradeOptions('plate') }, { label: 'Pipe', options: pipeGradeOptions() }];
 
-/** A grade's basic allowable stress (MPa, to 0.01) at a temperature (°C), linear between the table's columns. */
+/** A grade's basic allowable stress (`value` in MPa to 0.01; `ksi` as read) at a temperature (°C), linear between the table's columns. */
 export function allowableStress(grade, tempC) {
-  const { temperaturesF: T, grades } = SHOE_DB.allowables;
-  const row = grades[grade]?.S;
-  if (!row) return { ok: false, problem: `No Table A-1 row for ${grade} in the database.` };
+  const r = Object.hasOwn(ALLOWABLE_ROWS, grade ?? '') ? ALLOWABLE_ROWS[grade] : null;
+  if (!r) return { ok: false, problem: `No Table A-1 row for ${grade} in the database.` };
   if (isBlank(tempC) || !Number.isFinite(Number(tempC))) return { ok: false, problem: 'Give the design temperature to fill S.' };
-  const F = Number(tempC) * 1.8 + 32;
-  const at = `${num(Number(tempC), 1)} °C (${num(F, 1)} °F)`;
-  if (F < -20 - 1e-9) return { ok: false, problem: `${at} is below the table's first column, −20 to 100 °F.` };
-  if (MIXED.test(grade) && F > MIXED_TO_F + 1e-9) return { ok: false, problem: `No 316 value is used above 427 °C: the row on file is not consistent there. ${at} was asked for.` };
-  const hi = F <= T[0] ? 0 : T.findIndex((t) => t >= F - 1e-9);
-  if (hi < 0) return { ok: false, problem: `${at} is above the table's last column, ${T.at(-1)} °F.` };
-  const onColumn = hi === 0 || Math.abs(T[hi] - F) < 1e-9;
-  const [a, b] = onColumn ? [row[hi], row[hi]] : [row[hi - 1], row[hi]];
-  if (a === null || b === null) return { ok: false, problem: `The table has no allowable for ${grade} at ${at}.` };
-  const ksi = onColumn ? b : a + ((F - T[hi - 1]) / (T[hi] - T[hi - 1])) * (b - a);
-  const where = hi === 0 ? '−20 to 100 °F' : onColumn ? `${T[hi]} °F` : `between ${T[hi - 1]} and ${T[hi]} °F`;
-  // The workbook marks some 50 °F columns as its own interpolation, not the standard's print: say so where one is used.
-  const own = (onColumn ? [T[hi]] : [T[hi - 1], T[hi]]).filter((t) => grades[grade].interpolated.includes(t));
-  const marked = own.length ? `; ${own.join(' and ')} °F is interpolated in the source workbook` : '';
-  return { ok: true, value: Number((ksi * KSI_TO_MPA).toFixed(2)), source: { ...A1, note: `${gradeName(grade)}, ${num(ksi, 2)} ksi, ${where}${marked}` } };
+  const T = Number(tempC) * 1.8 + 32;
+  const at = `${num(Number(tempC), 1)} °C (${num(T, 1)} °F)`;
+  if (T < -20 - 1e-9) return { ok: false, problem: `${at} is below −20 °F: Table A-1's first column starts at each material's own minimum temperature.` };
+  const last = r.F[r.S.length - 1];
+  if (T > last + 1e-9) return { ok: false, problem: `The database has S for ${gradeName(grade)} up to ${num((last - 32) / 1.8, 0)} °C (${last} °F); ${at} was asked for.` };
+  const hi = r.F.findIndex((t) => t >= T - 1e-9);
+  const onColumn = hi === 0 || Math.abs(r.F[hi] - T) < 1e-9;
+  const ksi = onColumn ? r.S[hi] : r.S[hi - 1] + ((T - r.F[hi - 1]) / (r.F[hi] - r.F[hi - 1])) * (r.S[hi] - r.S[hi - 1]);
+  const where = hi === 0 ? 'up to 100 °F' : onColumn ? `${r.F[hi]} °F` : `between ${r.F[hi - 1]} and ${r.F[hi]} °F`;
+  return { ok: true, value: Number((ksi * KSI_TO_MPA).toFixed(2)), ksi, source: { ...ALLOWABLE_SOURCE, table: `Table A-1, p. ${r.page}, line ${r.line}`, note: `${gradeName(grade)}, ${num(ksi, 2)} ksi, ${where}` } };
 }

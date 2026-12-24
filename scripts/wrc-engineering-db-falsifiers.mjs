@@ -7,16 +7,19 @@ const CHOICE = 'src/data/pipe-choice.js';
 const PROPS = 'src/data/physical-properties.js';
 const MATERIAL = 'src/data/material-choice.js';
 const SKIRT = 'src/app/skirt/skirt-case.js';
+const TABLE_A1 = 'src/data/allowable-stress.js';
 const PLATE = 'src/app/lafea/plate-material.js';
 const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
 export const FALSIFIERS = [
   one('one wall is mistyped', 'D1', 'src/data/pipe-dimensions.js', "['30', 2.97], ['40/STD', 3.56]", "['30', 2.97], ['40/STD', 3.65]"),
   one('an unknown wall takes the first one', 'D4', DB, 'find(([, w]) => `${standard}:${w}` === id)', 'find(() => true)'),
   one('NPS 10 takes B36.10M\'s diameter for a stainless schedule', 'D6', CHOICE, "scheduleStandard(pipe.schedule) ?? 'B36.10M'", "'B36.10M'"),
-  one('S is held past the end of the table', 'D5', DB, 'T.findIndex((t) => t >= F - 1e-9)', 'T.findIndex((t, i) => t >= F - 1e-9 || i === 14)'),
+  one('S is held past the end of the table', 'D5', DB, 'if (T > last + 1e-9) return', 'if (T > last + 40) return'),
   one('a blank temperature is read as 0 °C', 'D5', DB, 'if (isBlank(tempC) || ', 'if ('),
-  one('the mixed 316/316L row is used above 427 °C', 'D5', DB, 'const MIXED_TO_F = 800;', 'const MIXED_TO_F = 900;'),
-  one('a source hides the workbook\'s own interpolation', 'D5', DB, '${where}${marked}`', '${where}`'),
+  one('one allowable is mistyped', 'D5', TABLE_A1, '20, 19.9, 19, 17.9, 17.3, 16.7, 13.9, 11.4, 8.7, 5.9]),\n  \'A333', '20, 19.9, 19, 17.9, 17.3, 16.7, 13.9, 14.1, 8.7, 5.9]),\n  \'A333'),
+  one('316L gets the 316 row', 'D5', TABLE_A1, "'A312 TP316L': row('pipe', 195, 11, [16.7,", "'A312 TP316L': row('pipe', 195, 11, [20,"),
+  one('a source hides that S is between two columns', 'D5', DB, '`between ${r.F[hi - 1]} and ${r.F[hi]} °F`', '`${r.F[hi]} °F`'),
+  one('S is taken at the next column, not between', 'D5', DB, 'const onColumn = hi === 0 ||', 'const onColumn = true ||'),
   one('a new size keeps the old wall', 'D6', CHOICE, "isBlank(pipe.nps) ? {} : { wall: '' }", '{}'),
   one('a new temperature overwrites an override', 'D6', CHOICE, "(changed === 'temperature' && untouched('S'))", "changed === 'temperature'"),
   one('the old S stays when the table has none', 'D6', CHOICE, "answer.value : '')", "answer.value : 137.9)"),
