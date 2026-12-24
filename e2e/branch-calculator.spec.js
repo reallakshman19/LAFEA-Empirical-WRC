@@ -59,6 +59,15 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.locator('[data-bk="run.wall"]').fill('7');
   await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Override: ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD) gives 8.18 mm');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');
+  // How the pipe is made fills E and W: A106 is only seamless, A312 is asked for.
+  await expect(tab.locator('[data-bk="run.seam"]')).toHaveValue('SEAMLESS');
+  await pick('run.grade', 'A312 TP316L');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W');
+  await pick('run.seam', 'EFW-DOUBLE');
+  await expect(tab.locator('[data-bk="run.E"]')).toHaveValue('0.85');
+  await expect(tab.locator('[data-source="run.E"]')).toHaveText('Source: ASME B31.3, 2022, Table A-1B, p. 363 (A312, electric fusion welded, double butt seam)');
+  await expect(tab.locator('[data-source="run.Y"]')).toContainText('Table 304.1.1, p. 23');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');
   await tab.locator('[data-act="reset"]').click();
 
   // The record: every step with its source, printed from its own window or downloaded.

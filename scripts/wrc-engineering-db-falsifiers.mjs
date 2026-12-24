@@ -8,6 +8,7 @@ const PROPS = 'src/data/physical-properties.js';
 const MATERIAL = 'src/data/material-choice.js';
 const SKIRT = 'src/app/skirt/skirt-case.js';
 const TABLE_A1 = 'src/data/allowable-stress.js';
+const FACTORS = 'src/data/pressure-factors.js';
 const PLATE = 'src/app/lafea/plate-material.js';
 const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
 export const FALSIFIERS = [
@@ -21,7 +22,7 @@ export const FALSIFIERS = [
   one('a source hides that S is between two columns', 'D5', DB, '`between ${r.F[hi - 1]} and ${r.F[hi]} °F`', '`${r.F[hi]} °F`'),
   one('S is taken at the next column, not between', 'D5', DB, 'const onColumn = hi === 0 ||', 'const onColumn = true ||'),
   one('a new size keeps the old wall', 'D6', CHOICE, "isBlank(pipe.nps) ? {} : { wall: '' }", '{}'),
-  one('a new temperature overwrites an override', 'D6', CHOICE, "(changed === 'temperature' && untouched('S'))", "changed === 'temperature'"),
+  one('a new temperature overwrites an override', 'D6', CHOICE, "(changed === 'temperature' && untouched(name))", "changed === 'temperature'"),
   one('the old S stays when the table has none', 'D6', CHOICE, "answer.value : '')", "answer.value : 137.9)"),
   one('an old saved case takes the example\'s choices', 'D7', CHOICE, "choices.map((name) => [name, ''])", '[].map((name) => [name, \'\'])'),
   one('the FE takes a blank corrosion allowance as 0', 'D8', 'src/app/trunnion/trunnion-compare.js', 'missing.length ? [inputRequiredText(missing)] : ', ''),
@@ -56,5 +57,14 @@ export const FALSIFIERS = [
   one('a material without a temperature is not asked for one', 'D15', PLATE, 'required: !isBlank(p.material) }', 'required: false }'),
   one('a saved project drops the plate\'s material', 'D15', 'src/app/project/project-file.js', "'material', 'temperature', 'elasticModulus'", "'elasticModulus'"),
   one('an older plate no longer matches its result', 'D15', 'src/app/project/project-file.js', "material: '', temperature: null, ...p", '...p'),
+  one('one quality factor is mistyped', 'D16', FACTORS, "A333: { page: 362, E: { SEAMLESS: 1, ERW: 0.85 }", "A333: { page: 362, E: { SEAMLESS: 1, ERW: 0.95 }"),
+  one('one Y is mistyped', 'D16', FACTORS, "'austenitic steels': [0.4, 0.4, 0.4, 0.4, 0.5,", "'austenitic steels': [0.4, 0.4, 0.4, 0.4, 0.4,"),
+  one('Y is taken at the next column, not between', 'D16', FACTORS, '((T - a) / (b - a))', '1'),
+  one('W of welded duplex is taken as 1', 'D16', FACTORS, 'if (!W_ONE[grade]) return', 'if (false) return'),
+  one('W is held past 482 °C', 'D16', FACTORS, 'if (T > S_ENDS_F + 1e-9) return', 'if (false) return'),
+  one('E of B423 is taken as 1 without a row', 'D16', FACTORS, 'if (!row) return refuse(`Table A-1B has no row for ${spec}: type E.`);', "if (!row) return give(1, 'Table A-1B, p. 364', spec);"),
+  one('the first way a pipe is made is taken for it', 'D16', CHOICE, "seams.length === 1 ? seams[0] : ''", 'seams[0]'),
+  one('another specification keeps how the pipe was made', 'D16', CHOICE, 'if (specificationOf(pipe.grade) !== specificationOf(before.pipe.grade)) pipe.seam', 'if (!seams.includes(pipe.seam)) pipe.seam'),
+  one('a new material keeps the E before', 'D16', CHOICE, "  if (now.E && changed === 'grade') pipe.E = value(now.E);\n", ''),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

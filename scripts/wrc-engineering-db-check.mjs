@@ -27,6 +27,7 @@
  *      again but keeps an override; both starting cases and a case saved with one α keep their results;
  *  D15. a material fills the LAFEA plate's E and ν the same way, in SI and US units; the model solves with that E; the
  *      Kt example and a plate saved before the dropdown build the same model; the report says where E and ν came from.
+ *  D16. E, W and Y (B31.3-2022), and the branch tab, which asks how the pipe is made;
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -47,6 +48,7 @@ import { EXPANSION_ROWS, MATERIALS, MODULUS_ROWS } from '../src/data/physical-pr
 import { elasticModulus, meanExpansion, physicalMaterialOptions, poissonsRatio } from '../src/data/material-choice.js';
 import { DEFAULT_SKIRT_CASE, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFieldStates, withSkirtInput } from '../src/app/skirt/skirt-case.js';
 import { buildSkirtRecordHtml } from '../src/app/skirt/skirt-record.js';
+import { QUALITY_ROWS, Y_COLUMNS, Y_ROWS, coefficientY, qualityFactor, seamOptions, weldFactor } from '../src/data/pressure-factors.js';
 import { DEFAULT_BRANCH_CASE, branchFieldStates, branchScheduleOptions, normalizeBranchCase, runBranchCase, withBranchInput } from '../src/app/branch/branch-case.js';
 import { buildBranchRecordHtml } from '../src/app/branch/branch-record.js';
 import { DEFAULT_TRUNNION_CASE, normalizeTrunnionCase, runTrunnionCase, trunnionFieldStates, withTrunnionInput } from '../src/app/trunnion/trunnion-case.js';
@@ -558,4 +560,72 @@ const CS = 'Carbon steel, C ≤ 0.30%';
   ok('D15. a material fills the LAFEA plate\'s E and ν, and the Kt example and saved plates are as they were');
 }
 
+{
+  // D16. Every number again, as read from the pages: Table A-1B (p. 362 to 365) and Table 304.1.1 (p. 23).
+  const four = { SEAMLESS: 1, 'EFW-RT': 1, 'EFW-DOUBLE': 0.85, 'EFW-SINGLE': 0.8 };
+  assert.deepEqual(Object.fromEntries(Object.entries(QUALITY_ROWS).map(([spec, r]) => [spec, [r.page, r.E]])), {
+    A106: [362, { SEAMLESS: 1 }], A333: [362, { SEAMLESS: 1, ERW: 0.85 }], A312: [363, four], A790: [363, four],
+    B466: [364, { SEAMLESS: 1 }], B444: [364, { SEAMLESS: 1 }], B622: [364, { SEAMLESS: 1 }], B861: [365, { SEAMLESS: 1 }],
+  });
+  assert.deepEqual(Y_COLUMNS, [900, 950, 1000, 1050, 1100, 1150, 1200, 1250]);
+  assert.deepEqual(Y_ROWS, {
+    'ferritic steels': [0.4, 0.5, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7], 'austenitic steels': [0.4, 0.4, 0.4, 0.4, 0.5, 0.7, 0.7, 0.7],
+    'nickel alloy N08825': [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.5, 0.7], 'other ductile metals': Array(8).fill(0.4), 'every ductile metal': [0.4],
+  });
+  const C = (f) => (f - 32) / 1.8;
+  const grades = pipeGradeOptions().map((o) => o.value);
+  for (const g of grades) {
+    assert.ok(seamOptions(g).length > 0, g);
+    assert.deepEqual([coefficientY(g, 20).value, coefficientY(g, C(900)).value], [0.4, 0.4], g);
+    assert.deepEqual([weldFactor(g, 'SEAMLESS', '').value, weldFactor(g, 'SEAMLESS', '').source.table], [1, 'para. 302.3.5(e), p. 18'], g);
+    for (const { value: seam } of seamOptions(g)) for (const answer of [qualityFactor(g, seam), weldFactor(g, seam, 100), coefficientY(g, 100)]) if (answer.ok) citation(answer.source); else assert.match(answer.problem, /type [EW]\.$/u);
+  }
+  assert.deepEqual(['A106 Gr.B', 'A312 TP316L', 'B423 N08825', 'B444 N06625'].map((g) => coefficientY(g, 565).value), [0.7, 0.4, 0.4, 0.4]);
+  assert.deepEqual([coefficientY('A106 Gr.B', C(925)).value, coefficientY('A312 TP304', C(1125)).value, coefficientY('B423 N08825', 700).value], [0.45, 0.6, 0.7]);
+  assert.match(coefficientY('A790 S31803', 500).problem, /above 482 °C/u);
+  assert.match(coefficientY('A106 Gr.B', '').problem, /design temperature/u);
+  assert.equal(coefficientY('A516 Gr.60', 20).ok, false, 'a plate is not a pipe');
+  assert.deepEqual(['ERW', 'EFW-DOUBLE'].map((seam) => qualityFactor('A333 Gr.6', seam).value ?? null), [0.85, null], 'only the ways its own row lists');
+  assert.match(qualityFactor('B423 N08825', 'SEAMLESS').problem, /no row for B423: type E/u);
+  assert.deepEqual([weldFactor('A333 Gr.6', 'ERW', C(900)).value, weldFactor('A312 TP316L', 'EFW-SINGLE', 200).value], [1, 1]);
+  assert.match(weldFactor('A312 TP316L', 'EFW-SINGLE', C(901)).problem, /up to 482 °C/u);
+  assert.match(weldFactor('A312 TP316L', 'EFW-SINGLE', '').problem, /design temperature/u);
+  for (const g of ['A312 S31254', 'A790 S31803', 'A790 S32760']) assert.match(weldFactor(g, 'EFW-RT', 100).problem, /creep range/u, g);
+
+  // On the branch tab.
+  const set = (c, ...pairs) => pairs.reduce((x, [path, value]) => withBranchInput(x, path, value), c);
+  const run = (c) => [c.run.seam, c.run.E, c.run.W, c.run.Y];
+  const start = normalizeBranchCase();
+  const ss = set(start, ['run.grade', 'A312 TP316/316L']);
+  assert.deepEqual(run(ss), ['', '', '', 0.4], 'the material asks how the pipe is made');
+  assert.equal(runBranchCase(ss).status, 'INPUT_REQUIRED');
+  assert.deepEqual(ss.branch, start.branch);
+  const welded = set(ss, ['run.seam', 'EFW-SINGLE']);
+  assert.deepEqual(run(welded), ['EFW-SINGLE', 0.8, 1, 0.4]);
+  const seamless = set(ss, ['run.seam', 'SEAMLESS']);
+  assert.ok(Math.abs(runBranchCase(welded).reinforcement.th / runBranchCase(seamless).reinforcement.th - 1.25) < 0.002, 'E 0.80 needs a quarter more wall');
+  assert.deepEqual(run(set(welded, ['run.grade', 'A312 TP316L'])), ['EFW-SINGLE', 0.8, 1, 0.4], 'the same specification keeps the choice');
+  assert.deepEqual(run(set(welded, ['run.grade', 'A106 Gr.B'])), ['SEAMLESS', 1, 1, 0.4], 'A106 is only seamless');
+  assert.deepEqual(run(set(welded, ['run.grade', 'A333 Gr.6'])), ['', '', '', 0.4]);
+  assert.deepEqual(run(set(start, ['run.grade', 'A106 Gr.B'], ['run.grade', 'A312 TP316L'])), ['', '', '', 0.4], 'A106\'s seamless is not carried to A312');
+  assert.deepEqual(run(set(welded, ['run.grade', 'B423 N08825'])), ['SEAMLESS', '', 1, 0.4], 'no E row: E is asked for');
+  assert.deepEqual(run(set(welded, ['run.grade', ''])), ['', 0.8, 1, 0.4], 'clearing the material keeps the numbers');
+  assert.deepEqual(run(set(welded, ['run.seam', ''])), ['', 0.8, 1, 0.4]);
+  assert.deepEqual(run(set(welded, ['design.temperature', 600])), ['EFW-SINGLE', 0.8, '', 0.548], 'past W\'s range W is asked for, never kept');
+  assert.deepEqual(run(set(welded, ['run.W', 0.9], ['run.Y', 0.3], ['design.temperature', 600])), ['EFW-SINGLE', 0.8, 0.9, 0.3], 'overrides stay');
+  const states = branchFieldStates(set(welded, ['run.Y', 0.5]));
+  assert.deepEqual(['run.E', 'run.W', 'run.Y', 'run.seam'].map((p) => states[p].state), ['database', 'database', 'override', 'choice']);
+  assert.equal(states['run.E'].text, 'Source: ASME B31.3, 2022, Table A-1B, p. 363 (A312, electric fusion welded, single butt seam)');
+  assert.match(branchFieldStates(set(start, ['run.grade', 'B423 N08825']))['run.seam'].text, /no row for B423/u);
+  assert.deepEqual(branchScheduleOptions(welded)['run.seam'].map((o) => o.value), Object.keys(four));
+  // Saved with a material but before this choice: its E and W are typed numbers and stay, at a new temperature too.
+  const { seam, ...before } = { ...start.run, grade: 'A312 TP316/316L', S: 90, E: 0.85, W: 0.95 };
+  const old = normalizeBranchCase({ ...start, run: before });
+  assert.deepEqual([seam, run(old), run(set(old, ['design.temperature', 300]))], ['', ['', 0.85, 0.95, 0.4], ['', 0.85, 0.95, 0.4]]);
+  assert.deepEqual(['run.E', 'run.W'].map((p) => branchFieldStates(old)[p].state), ['typed', 'typed']);
+  assert.ok(!('E' in withTrunnionInput(normalizeTrunnionCase(), 'pipe.grade', 'A106 Gr.B').pipe), 'a tab without these factors gets none');
+  const html = buildBranchRecordHtml(welded, { generatedAt: new Date(0) });
+  for (const text of ['How the pipe is made', 'Single butt seam, fusion welded', 'electric fusion welded, single butt seam', 'Table A-1B, p. 363', 'Table 302.3.5, p. 20', 'Table 304.1.1, p. 23']) assert.ok(html.includes(text), text);
+  ok('D16. E, W and Y are the 2022 book\'s, by material, how the pipe is made and temperature; the branch tab fills them');
+}
 console.log(`${checks} checks passed`);

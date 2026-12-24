@@ -11,6 +11,7 @@ ends. It is loaded with the tab that uses it, not with the first page.
 | Outside diameter and nominal wall, 44 sizes (NPS 1/8 to 80), 766 walls | ASME B36.10M-2004 | Owner's PipeComponentData, `Piwt/B36-10 2004.csv` | `src/data/pipe-dimensions.js` |
 | Outside diameter and nominal wall, 25 sizes (NPS 1/8 to 30), 93 walls | ASME B36.19M-2004 | Owner's PipeComponentData, `Piwt/B36-19 2004.csv` | `src/data/pipe-dimensions.js` |
 | Allowable stress S of 14 pipe and 8 plate grades, to 900 °F at most | ASME B31.3-2022 Table A-1 (US customary) | The owner's copy, page by page | `src/data/allowable-stress.js` |
+| Quality factor E, weld factor W and coefficient Y of the 14 pipe grades | ASME B31.3-2022 Tables A-1B, 302.3.5 and 304.1.1 | The owner's copy, page by page | `src/data/pressure-factors.js` |
 | E of 10 material rows, mean thermal expansion of 7, Poisson's ratio of 9 materials | ASME BPVC Section II Part D, 2023 Edition, Metric: Tables TM-1, TM-3, TM-4, TM-5, TE-1, TE-4, TE-5, PRD | The owner's licensed copy, page by page | `src/data/physical-properties.js` |
 
 The owner confirmed these sources and editions, and publishing the pipe tables in this repository, on 2026-12-22. The
@@ -41,6 +42,21 @@ approved publishing the values the tabs use. The pages are not in this repositor
 - **What the row does not cover:** the notes on carbon steel above 427 °C (note 57, graphite), duplex near 316 °C
   (note 25, embrittlement), and each material's minimum temperature (notes 6, 8c and 36) are not checked by the app.
 - **S is the basic allowable stress.** The quality factor E and the weld factor W are not in it.
+
+### E, W and Y (B31.3-2022)
+
+The branch tab fills these (the owner's word, 2026-12-24). All were compared with the book's text and read by eye.
+
+- **E and W follow how the pipe is made,** a new dropdown with the ways Table A-1B lists for the material's
+  specification (p. 362 to 365). It is filled in only where there is one way: A106 is always seamless.
+- **W is 1 for seamless pipe:** 302.3.5(e) applies it at longitudinal and spiral welds only. For welded carbon steel and
+  304 and 316 it is 1 up to 482 °C, where the database's S stops too (Table 302.3.5 and its General Note a).
+- **Y** is 0.4 for every grade up to 482 °C and linear between the columns above it (Table 304.1.1), for a pressure
+  thickness below D/6. Duplex and S31254 have no row of their own, so they stop at 482 °C.
+- **Asked for, with the reason on the page:** E of B423 (alloy 825), which Table A-1B does not list although the book's
+  index calls it seamless (p. 165); W of welded duplex and S31254, which needs the start of the creep range from
+  Section II Part D.
+- **E is the basic factor.** The higher ones for extra examination (Table 302.3.4) are typed.
 
 ### E, expansion and Poisson's ratio (II-D 2023, metric)
 
@@ -75,7 +91,8 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 | Flange dimensions, NPS 24 and below | ASME B16.5 with its edition |
 | Flange dimensions, above NPS 24 | ASME B16.47 with its edition |
 | Gasket m and y | Section VIII Division 1 Appendix 2 with its edition |
-| Quality factor E, weld factor W, coefficient Y | B31.3-2022 Tables A-1B, 302.3.5 and 304.1.1 are on file; not loaded yet |
+| E of B423 pipe (alloy 825) | Table A-1B has no row for it: the owner's word, or another source |
+| W of welded duplex and S31254 | Section II Part D: the temperature where their creep range starts |
 
 ## For the owner to look at
 
@@ -92,7 +109,8 @@ since its data is frozen. The other 46 walls the two sources share are equal.
 - `withPipeInput(before, path, value, pipes, temperaturePath)`: the case after one input changed. A new size clears the
   schedule and wall; a new temperature refills S unless it was overridden; what the database cannot give is left blank
   and shows INPUT_REQUIRED.
-- `pipeSchedules(case, pipes)`: the schedule options, which follow the size.
+- `pipeSchedules(case, pipes)`: the options that follow another choice: the schedules, and how the pipe is made.
+- A tab with a pressure thickness adds the paths `seam`, `E`, `W` and `Y`; the others get none of them.
 - `savedPipe(pipe)`: a case saved before the database keeps its numbers, with its choices blank.
 
 The three choices are optional, so a pipe outside the tables can still be typed.

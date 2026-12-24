@@ -17,7 +17,7 @@ import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missi
 export const BRANCH_CASE_VERSION = 2;
 const W = WORKBOOK_EXAMPLE;
 /** The workbook names its pipes 6 in and 4 in Sch 10 and gives S at 115 °C without a table row, so no grade is chosen. */
-const part = (p, nps) => Object.freeze({ nps, schedule: `B36.10M:${p.T}`, grade: '', outsideDiameter: p.D, wall: p.T, S: p.S, E: p.E, W: p.W, Y: p.Y, corrosionAllowance: p.c, millPercent: p.millPercent });
+const part = (p, nps) => Object.freeze({ nps, schedule: `B36.10M:${p.T}`, grade: '', seam: '', outsideDiameter: p.D, wall: p.T, S: p.S, E: p.E, W: p.W, Y: p.Y, corrosionAllowance: p.c, millPercent: p.millPercent });
 export const DEFAULT_BRANCH_CASE = Object.freeze({
   version: BRANCH_CASE_VERSION,
   title: 'Branch on a run pipe',
@@ -34,17 +34,18 @@ const pipeFields = (key, name) => [
   [`${key}.millPercent`, 'Mill tolerance', '%', '12.5 % for most seamless pipe.', { group: `${name} pipe` }],
   [`${key}.corrosionAllowance`, 'Corrosion allowance', 'mm', '', { group: `${name} pipe` }],
   pipeChoiceFields(key, `${name} pipe`).grade,
+  pipeChoiceFields(key, `${name} pipe`).seam,
   [`${key}.S`, 'Allowable S', 'MPa', 'The workbook\'s example has 19.8 ksi for A312 TP316 at 115 °C.', { group: `${name} pipe` }],
-  [`${key}.E`, 'Quality factor E', '', 'B31.3 Table A-1B (1 for seamless).', { group: `${name} pipe` }],
-  [`${key}.W`, 'Weld strength reduction W', '', 'B31.3 302.3.5(e).', { group: `${name} pipe` }],
-  [`${key}.Y`, 'Coefficient Y', '', 'B31.3 Table 304.1.1 (0.4 for steel below 482 °C).', { group: `${name} pipe` }],
+  [`${key}.E`, 'Quality factor E', '', 'On the allowable, for the longitudinal weld (B31.3 Table A-1B).', { group: `${name} pipe` }],
+  [`${key}.W`, 'Weld strength reduction W', '', 'Weld strength at high temperature (B31.3 302.3.5(e)); 1 for seamless pipe.', { group: `${name} pipe` }],
+  [`${key}.Y`, 'Coefficient Y', '', 'B31.3 Table 304.1.1, for a pressure thickness below D/6.', { group: `${name} pipe` }],
 ];
 /** Every input: [path, label, unit, help, { group }] (the page kit's fields, src/app/ui-kit/fields.js). */
 export const BRANCH_FIELDS = Object.freeze({
   design: [
     ['design.pressure', 'Design pressure (internal)', 'MPa', '1 bar = 0.1 MPa. The workbook example is 3.5 bar g.'],
     ['design.angle', 'Angle between branch and run', 'deg', '90 for a square branch; B31.3 304.3.1 allows 45 to 90.'],
-    ['design.temperature', 'Design temperature', '°C', 'For the allowable of a material chosen below. Nothing else uses it.', { required: false }],
+    ['design.temperature', 'Design temperature', '°C', 'For the allowable, W and Y of a material chosen below. Nothing else uses it.', { required: false }],
   ],
   run: pipeFields('run', 'Run'),
   branch: pipeFields('branch', 'Branch'),
@@ -73,7 +74,8 @@ export function normalizeBranchCase(raw = {}) {
 /** The inputs this case uses: the pad's only with a pad. */
 export const activeBranchFields = (c) => Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).flatMap(([, fields]) => fields);
 
-const PIPES = Object.freeze([pipePaths('run'), pipePaths('branch')]);
+const paths = (key) => pipePaths(key, Object.fromEntries(['seam', 'E', 'W', 'Y'].map((name) => [name, `${key}.${name}`])));
+const PIPES = Object.freeze([paths('run'), paths('branch')]);
 const TEMPERATURE = 'design.temperature';
 export const EXAMPLE_NAME = 'CRF branch reinforcement workbook';
 /** Where each input came from, by path: { state, text } (the page kit's states). */

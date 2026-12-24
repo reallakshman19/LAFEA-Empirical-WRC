@@ -1,12 +1,15 @@
 /**
  * A pipe chosen from the database on any tab (docs/ENGINEERING-DATABASE.md): its dropdowns, the values they fill, and
  * what happens to those values when a choice changes. A pipe is { nps, schedule, grade, outsideDiameter, wall, S }.
- * The three choices are optional: a pipe outside the tables is typed. The filled values stay required. Pure: no DOM.
+ * The three choices are optional: a pipe outside the tables is typed. The filled values stay required. A tab with a
+ * pressure thickness adds { seam, E, W, Y }: how the pipe is made, and the factors it fills. Pure: no DOM.
  */
 import { getPath, isBlank, setPath } from '../app/ui-kit/fields.js';
 import { allowableStress, pipeGradeOptions, pipeOutsideDiameter, pipeSizeOptions, pipeWall, pipeWallOptions, scheduleStandard } from './engineering-db.js';
+import { coefficientY, qualityFactor, seamOptions, specificationOf, weldFactor } from './pressure-factors.js';
 
 export const PIPE_CHOICES = Object.freeze(['nps', 'schedule', 'grade']);
+const ALL_CHOICES = Object.freeze([...PIPE_CHOICES, 'seam']);
 
 /** The dropdowns of the pipe at `key` ('run'), as page-kit fields; the schedules are those of the size chosen. */
 export function pipeChoiceFields(key, group, pipe = {}) {
@@ -17,53 +20,71 @@ export function pipeChoiceFields(key, group, pipe = {}) {
       [`${key}.schedule`, 'Schedule', '', '', { ...choice, options: pipeWallOptions(pipe.nps) }],
     ],
     grade: [`${key}.grade`, 'Material', '', '', { ...choice, options: pipeGradeOptions() }],
+    seam: [`${key}.seam`, 'How the pipe is made', '', '', { ...choice, options: seamOptions(pipe.grade) }],
   };
 }
 
-/** What the database gives for the choices made: { outsideDiameter, wall, S }, each a lookup's answer or null. */
+/** What the database gives for the choices made: { outsideDiameter, wall, S, E, W, Y }, each a lookup's answer or null. */
 export function pipeDatabase(pipe, tempC) {
   const sized = !isBlank(pipe.nps);
+  const graded = !isBlank(pipe.grade);
   return {
     outsideDiameter: sized ? pipeOutsideDiameter(pipe.nps, scheduleStandard(pipe.schedule) ?? 'B36.10M') : null,
     wall: sized && !isBlank(pipe.schedule) ? pipeWall(pipe.nps, pipe.schedule) : null,
-    S: isBlank(pipe.grade) ? null : allowableStress(pipe.grade, tempC),
+    S: graded ? allowableStress(pipe.grade, tempC) : null,
+    E: graded ? qualityFactor(pipe.grade, pipe.seam) : null,
+    W: graded ? weldFactor(pipe.grade, pipe.seam, tempC) : null,
+    Y: graded ? coefficientY(pipe.grade, tempC) : null,
   };
 }
 
 /** A line under each dropdown: what it fills, or why it could not. */
 export function pipeChoiceNotes(pipe, tempC) {
   const db = pipeDatabase(pipe, tempC);
+  const seam = () => {
+    if (isBlank(pipe.grade)) return 'Choose the material first, or type E and W.';
+    if (isBlank(pipe.seam)) return 'Not chosen: choose it to fill E and W, or type them.';
+    return [db.E, db.W].filter((a) => !a.ok).map((a) => a.problem).join(' ') || 'Fills E and W.';
+  };
   const say = (answer, chosen, none) => (answer ? (answer.ok ? chosen : answer.problem) : none);
   return {
     nps: say(db.outsideDiameter, 'Fills the outside diameter.', 'Not chosen: type the outside diameter and wall.'),
     schedule: say(db.wall, 'Fills the nominal wall.', isBlank(pipe.nps) ? 'Choose the pipe size first.' : 'Not chosen: choose it, or type the wall.'),
-    grade: say(db.S, 'Fills the allowable at the design temperature.', 'Not chosen: type the allowable.'),
+    grade: say(db.S, `Fills the allowable${'Y' in pipe ? ' and Y' : ''} at the design temperature.`, 'Not chosen: type the allowable.'),
+    seam: seam(),
   };
 }
 
 /**
- * The pipe after a choice changed. `before` and `after` are { pipe, tempC }; `changed` is 'nps', 'schedule', 'grade' or
- * 'temperature'. A new choice fills its own value. A new size clears the schedule and the wall, since the old wall
- * may not exist in it. A new temperature refills S, unless it was overridden. What the database cannot give is left blank, so it
+ * The pipe after a choice changed. `before` and `after` are { pipe, tempC }; `changed` is 'nps', 'schedule', 'grade', 'seam'
+ * or 'temperature'. A new choice fills its own value. A new size clears the schedule and the wall, since the old wall
+ * may not exist in it. A new material of another
+ * specification asks how the pipe is made again, unless there is only one way. A new temperature refills S, W and Y, unless overridden. What the database cannot give is left blank, so it
  * shows as required; it never keeps the previous choice's value. Clearing a choice keeps the numbers, now typed.
  */
 export function afterPipeChoice(changed, before, after) {
   const pipe = { ...after.pipe };
   const old = pipeDatabase(before.pipe, before.tempC);
   if (changed === 'nps') Object.assign(pipe, { schedule: '' }, isBlank(pipe.nps) ? {} : { wall: '' });
+  if (changed === 'grade') {
+    const seams = seamOptions(pipe.grade).map((o) => o.value);
+    if (specificationOf(pipe.grade) !== specificationOf(before.pipe.grade)) pipe.seam = seams.length === 1 ? seams[0] : '';
+  }
   const now = pipeDatabase(pipe, after.tempC);
   const value = (answer) => (answer.ok ? answer.value : '');
   const untouched = (key) => isBlank(pipe[key]) || (old[key]?.ok && Number(pipe[key]) === old[key].value);
   if (now.outsideDiameter && (changed === 'nps' || (changed === 'schedule' && untouched('outsideDiameter')))) pipe.outsideDiameter = value(now.outsideDiameter);
   if (now.wall && changed === 'schedule') pipe.wall = value(now.wall);
-  if (now.S && (changed === 'grade' || (changed === 'temperature' && untouched('S')))) pipe.S = value(now.S);
+  for (const name of ['S', 'W', 'Y']) if (now[name] && (changed === 'grade' || (changed === 'temperature' && untouched(name)))) pipe[name] = value(now[name]);
+  if (now.E && changed === 'grade') pipe.E = value(now.E);
+  if (now.E && changed === 'seam' && !isBlank(pipe.seam)) Object.assign(pipe, { E: value(now.E), W: value(now.W) });
   return pipe;
 }
 
 /**
  * Where a tab keeps a pipe's values: { nps, schedule, grade, outsideDiameter, wall, S }, each a path in its case. A pipe
  * whose material is not chosen on its own (a trunnion of the pipe's grade) has grade and S left out: { grade: null, S: null }.
- * A tab that keeps the outside radius gives { outsideDiameter: null, outsideRadius: path } and gets half the diameter.
+ * A tab with a pressure thickness adds { seam, E, W, Y }, each a path. A tab that keeps the outside radius gives { outsideDiameter: null, outsideRadius: path } and gets half the diameter.
  */
 export function pipePaths(key, overrides = {}) {
   const paths = Object.fromEntries([...PIPE_CHOICES, 'outsideDiameter', 'wall', 'S'].map((name) => [name, `${key}.${name}`]));
@@ -96,7 +117,7 @@ export function withPipeInput(before, path, value, pipes, temperaturePath) {
   const after = structuredClone(before);
   setPath(after, path, value);
   for (const paths of pipes) {
-    const changed = path === temperaturePath ? 'temperature' : PIPE_CHOICES.find((name) => paths[name] === path);
+    const changed = path === temperaturePath ? 'temperature' : ALL_CHOICES.find((name) => paths[name] === path);
     if (!changed) continue;
     const pipe = afterPipeChoice(changed, { pipe: pipeAt(before, paths), tempC: getPath(before, temperaturePath) }, { pipe: pipeAt(after, paths), tempC: getPath(after, temperaturePath) });
     if (paths.outsideRadius) pipe.outsideRadius = isBlank(pipe.outsideDiameter) ? '' : pipe.outsideDiameter / 2;
@@ -105,8 +126,11 @@ export function withPipeInput(before, path, value, pipes, temperaturePath) {
   return after;
 }
 
-/** The schedule dropdowns' options, which follow each pipe's size: { path: options }. */
-export const pipeSchedules = (values, pipes) => Object.fromEntries(pipes.map((paths) => [paths.schedule, pipeWallOptions(getPath(values, paths.nps))]));
+/** The options that follow another choice: { path: options }. The schedules follow the size; how it is made, the material. */
+export const pipeSchedules = (values, pipes) => Object.fromEntries(pipes.flatMap((paths) => [
+  [paths.schedule, pipeWallOptions(getPath(values, paths.nps))],
+  ...(paths.seam ? [[paths.seam, seamOptions(getPath(values, paths.grade))]] : []),
+]));
 
 /** A saved pipe from before the database: its choices stay blank, so its typed numbers are not read as overrides. */
 export const savedPipe = (pipe, choices = PIPE_CHOICES) => (pipe ? { ...Object.fromEntries(choices.map((name) => [name, ''])), ...pipe } : {});
