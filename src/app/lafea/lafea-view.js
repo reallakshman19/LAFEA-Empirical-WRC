@@ -39,6 +39,8 @@ import {
   UNIT_SYSTEMS, fromDisplay, lengthText, roundSig, stressText, toDisplay, unitSystem,
 } from '../wrc/wrc-units.js';
 import { readStoredPlate, writeStoredPlate } from '../project/plate-store.js';
+import { plateMaterialOptions, plateMaterialStates, withPlateMaterial } from './plate-material.js';
+import { isBlank } from '../ui-kit/fields.js';
 import { convergenceHtml } from '../convergence/convergence-view.js';
 import { plateKtConvergence, platePointConvergence } from '../convergence/plate-series.js';
 import { changeWords, verdictChip } from '../convergence/verdict-chip.js';
@@ -51,19 +53,22 @@ const SHEAR_HINT = { LEFT: '+y', RIGHT: '+y', BOTTOM: '+x', TOP: '+x' };
 
 /**
  * The plate form's number fields. `kind` says how a value converts for display: 'length' (stored in
- * mm), 'stress' (stored in MPa) or none. Each has a help line, read by screen readers with the input.
+ * mm), 'stress' (stored in MPa), 'temperature' (stored in °C) or none. Each has a help line, read by screen readers with
+ * the input. `source` adds a line saying where the value came from (plate-material.js).
  */
 const PLATE_FIELDS = Object.freeze([
   { key: 'length', label: 'Length L (along x)', kind: 'length', help: 'Plate size along x. The origin is the bottom-left corner.' },
   { key: 'height', label: 'Height H (along y)', kind: 'length', help: 'Plate size along y.' },
   { key: 'thickness', label: 'Thickness t', kind: 'length', help: 'Plane stress: the stresses are taken as constant through the thickness. Plane strain: the length of the slice modelled; the stresses do not depend on it.' },
   { key: 'holeDiameter', label: 'Hole diameter d', kind: 'length', hole: true, help: 'The hole is at the plate centre. It must leave at least 5% of the plate on each side.' },
-  { key: 'elasticModulus', label: 'Young\'s modulus E', kind: 'stress', help: 'For example 200 000 MPa (29 000 000 psi) for steel.' },
-  { key: 'poissonRatio', label: 'Poisson\'s ratio ν', kind: null, help: 'At least 0 and less than 0.5; 0.3 for steel.' },
+  { key: 'material', label: 'Material', kind: null, source: true, options: plateMaterialOptions(), help: 'Optional. Fills E and ν from ASME II-D 2023 (metric), by composition. For any other material, leave it and type them.' },
+  { key: 'temperature', label: 'Metal temperature', kind: 'temperature', source: true, help: 'For the material\'s E only: no thermal stress is worked out here.' },
+  { key: 'elasticModulus', label: 'Young\'s modulus E', kind: 'stress', source: true, help: 'For example 200 000 MPa (29 000 000 psi) for steel.' },
+  { key: 'poissonRatio', label: 'Poisson\'s ratio ν', kind: null, source: true, help: 'At least 0 and less than 0.5; 0.3 for steel.' },
   { key: 'meshSize', label: 'Mesh size h', kind: 'length', help: 'Target element size. The convergence study also solves h/2 and h/4; near a hole the mesh is finer automatically.' },
 ]);
 const PLATE_KIND = Object.freeze(Object.fromEntries(PLATE_FIELDS.map((f) => [f.key, f.kind])));
-const unitOf = (kind, u) => (kind === 'length' ? u.length : kind === 'stress' ? u.stress : '');
+const unitOf = (kind, u) => (kind ? u[kind] : '');
 /** Significant figures in a box: enough in SI to show any typed value again, 7 after a conversion. */
 const figures = (u) => (u.id === 'SI' ? 10 : 7);
 /** A stored value as the form shows it in system `u`. */
@@ -86,6 +91,21 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
 const fmt = (value, digits = 3) => (Number.isFinite(value) ? value.toFixed(digits) : '—');
 /** Let the browser paint a status line before a long synchronous solve. */
 const nextPaint = () => new Promise((resolve) => { setTimeout(resolve, 30); });
+
+/** One plate input: a dropdown or a number box with its unit, then its source line (if it has one) and its help. */
+function plateFieldHtml(f) {
+  const described = `aria-describedby="${f.source ? `plate-source-${f.key} ` : ''}plate-help-${f.key}"`;
+  const limits = f.kind === 'temperature' ? '' : ` min="0"${f.key === 'poissonRatio' ? ' max="0.5"' : ''}`;
+  const control = f.options
+    ? `<select data-plate="${f.key}" ${described}><option value="">Not chosen</option>${f.options.map((g) => `<optgroup label="${esc(g.label)}">${g.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}</select>`
+    : `<input data-plate="${f.key}" type="number" step="any"${limits} inputmode="decimal" ${described}>`;
+  return `
+        <div class="app-plate__field"${f.hole ? ' data-plate-hole' : ''}>
+          <label>${f.label} <span>${control}${f.kind ? ` <em data-plate-unit="${f.kind}">${unitOf(f.kind, UNIT_SYSTEMS.SI)}</em>` : ''}</span></label>
+          ${f.source ? `<p class="app-plate__source" id="plate-source-${f.key}" data-plate-source="${f.key}"></p>` : ''}
+          <p class="app-plate__fieldhelp" id="plate-help-${f.key}">${esc(f.help)}</p>
+        </div>`;
+}
 
 export function mountLafeaView(host, options = {}) {
   const doc = host.ownerDocument;
@@ -230,11 +250,7 @@ export function mountLafeaView(host, options = {}) {
             ${Object.entries(PLATE_FORMULATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <p class="app-plate__fieldhelp" id="plate-help-formulation">Plane stress for a thin plate loaded in its own plane: its faces are free, so σz = 0. Plane strain for a slice of a thick or long body that cannot stretch along its length (εz = 0), such as a long thick-walled pipe, a tunnel lining or a long retaining wall: then σz = ν(σx + σy), and the results show it. Plane strain needs ν below 0.45.</p>
         </div>
-        ${PLATE_FIELDS.map((f) => `
-        <div class="app-plate__field"${f.hole ? ' data-plate-hole' : ''}>
-          <label>${f.label} <span><input data-plate="${f.key}" type="number" step="any" min="0"${f.key === 'poissonRatio' ? ' max="0.5"' : ''} inputmode="decimal" aria-describedby="plate-help-${f.key}">${f.kind ? ` <em data-plate-unit="${f.kind}">${unitOf(f.kind, UNIT_SYSTEMS.SI)}</em>` : ''}</span></label>
-          <p class="app-plate__fieldhelp" id="plate-help-${f.key}">${esc(f.help)}</p>
-        </div>`).join('')}
+        ${PLATE_FIELDS.map(plateFieldHtml).join('')}
       </div>
       <div class="app-plate__edges-wrap"><table class="app-plate__edges">
         <thead><tr><th>Edge</th><th>Support</th><th>Normal stress σn <small><span data-plate-unit="stress">MPa</span>, + = tension</small></th><th>Shear τ <small data-plate-unit="stress">MPa</small></th></tr></thead>
@@ -281,7 +297,7 @@ export function mountLafeaView(host, options = {}) {
 
   /** Put a stored value in a box, shown in the form's units; remember the text to spot an edit. */
   function writeBox(el, kind, stored) {
-    el.value = kind ? shownText(kind, stored, unitSystem(plateInput)) : (stored ?? '');
+    el.value = kind ? shownText(kind, stored, unitSystem(plateInput)) : isBlank(stored) ? '' : stored;
     el.dataset.shown = el.value;
   }
   /** A box's value in stored units (mm, MPa). An untouched box keeps its exact stored value. */
@@ -291,9 +307,21 @@ export function mountLafeaView(host, options = {}) {
     return fromDisplay(kind, Number(el.value), unitSystem(plateInput));
   }
 
+  const writePlateBox = (key) => writeBox($p(`[data-plate="${key}"]`), PLATE_KIND[key], plateInput[key]);
+  /** Where the material, E and ν came from, under each; a blank that is needed says INPUT_REQUIRED. */
+  function showSources() {
+    for (const [key, s] of Object.entries(plateMaterialStates(plateInput))) {
+      const line = $p(`[data-plate-source="${key}"]`);
+      line.textContent = s.text;
+      line.dataset.state = s.state;
+      $p(`[data-plate="${key}"]`).setAttribute('aria-invalid', String(s.state === 'required'));
+    }
+  }
   function writePlateForm() {
     const u = unitSystem(plateInput);
-    for (const el of plateForm.querySelectorAll('[data-plate]')) writeBox(el, PLATE_KIND[el.dataset.plate], plateInput[el.dataset.plate]);
+    for (const { key } of PLATE_FIELDS) writePlateBox(key);
+    for (const key of ['shape', 'formulation']) writePlateBox(key);
+    showSources();
     for (const el of plateForm.querySelectorAll('[data-edge]')) {
       const stored = plateInput.edges[el.dataset.edge][el.dataset.field];
       writeBox(el, el.dataset.field === 'support' ? null : 'stress', stored);
@@ -565,7 +593,11 @@ export function mountLafeaView(host, options = {}) {
   const isSetting = (target) => target.matches?.('[data-plate-units], [data-plate-helptoggle]');
   plateForm.addEventListener('input', (event) => {
     if (isSetting(event.target)) return;
-    plateInput = readPlateForm(); savePlateInput(plateInput); syncPlateVisibility();
+    const before = plateInput;
+    const after = readPlateForm();
+    plateInput = normalizePlateInput(withPlateMaterial(before, after, event.target.dataset.plate));
+    for (const key of ['elasticModulus', 'poissonRatio']) if (!Object.is(plateInput[key], after[key])) writePlateBox(key);
+    savePlateInput(plateInput); syncPlateVisibility(); showSources();
   });
   plateForm.addEventListener('change', (event) => {
     if (event.target.matches?.('[data-plate-units]')) { switchPlateUnits(event.target.value); return; }

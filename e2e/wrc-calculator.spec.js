@@ -219,6 +219,16 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   // FE 2.30 with the round attachment's plug 10 walls thick (ROUND_FE_OPTIONS, 2026-12-23); 2.23 with 4 walls.
   await expect(calc.locator('.wrc__fetable caption')).toContainText('WRC 1.78 at Du, FE 2.30 at Du');
 
+  // Roadmap 3.2: the fatigue screen from the same run's hot spots, judged on its own meshes; no second case is guessed.
+  const fatigue = calc.locator('[data-role="wrc-fatigue"]');
+  await expect(fatigue.locator('[data-fatigue-row]')).toHaveCount(2);
+  await expect(fatigue).toContainText('its loads cycling together');
+  await expect(fatigue).toContainText('from 15 % low to 12 % high');
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toContainText('choose the second load state');
+  await fatigue.locator('[data-fatigue="B.case"]').selectOption({ label: 'No load' });
+  await expect(fatigue.locator('[data-fatigue-row]')).toHaveCount(2);
+
   // Stress-intensity contour: outside and inside surface plots, a legend, and a hover readout
   const contour = calc.locator('.fe-contour');
   await expect(contour.locator('svg[data-surface]')).toHaveCount(2);

@@ -247,3 +247,63 @@ EPRI's points is on the low side of EPRI's own for most models (21 % at most), w
 On the page, numbered: the hand check's five, the factors' three, the FE's seven. Not done: pressure in the FE, run-end
 loads (TR-110996 cases 4 to 6), equal tees, branches off 90 degrees or off the run's axis, B31.3 Appendix H examples
 (the edition was not available here).
+
+## 6. Which run the fatigue screen reads (2026-12-24, ADV/FEA-49 and ADV/FEA-50)
+
+The screen (docs/FATIGUE.md) first took its hot spots from the tab's main shell FE, which has no weld. Against CalculiX
+solids with the fillet weld (public/calculix/sizes.json, 8 branches without a pad, leg half the run's wall) the stress
+across the toe on the run then read low under an out-of-plane moment, the unsafe side. It now reads the run with the rigid
+weld (section 3, "The weld leg, as the stiff case"), and no other. Both on mesh 2, as the page shows them:
+
+| Mean radius ÷ wall, d/D, branch wall ÷ run wall | MC before: no weld | MC now: rigid weld | ML before | ML now |
+|---|---|---|---|---|
+| 5, 0.55, 0.5 | -11.6 % | +17.0 % | +1.5 % | +31.7 % |
+| 10, 0.35, 0.5 | -11.8 % | +21.1 % | +0.6 % | +18.9 % |
+| 10, 0.55, 0.5 | -14.8 % | +12.8 % | -2.7 % | +19.1 % |
+| 10, 0.75, 0.5 | -20.8 % | **-3.0 %** | -3.7 % | +24.6 % |
+| 10, 0.75, 1 | +0.6 % | +9.5 % | +10.8 % | +15.1 % |
+| 20, 0.35, 0.5 | -12.3 % | +13.2 % | -3.6 % | +13.5 % |
+| 20, 0.55, 0.5 | -14.9 % | +4.9 % | -3.0 % | +17.2 % |
+| 20, 0.75, 0.5 | -20.8 % | **-6.5 %** | -1.6 % | +19.8 % |
+
+- **Still low on two**, both with a branch three quarters of the run's diameter: the allowed out-of-plane range can be up to
+  7 % too large there. The tab says so. In-plane is now 13 to 32 % on the safe side; it was within 4 % before.
+- **No run, no result.** A rigid-weld run that is missing, unfinished, stopped, failed or of another case, and a pad too narrow
+  to read the toe, give the reason in place of the table. The main run is never used instead: the worker no longer gives
+  fatigue numbers for a model without a weld.
+- **The convergence verdict is the rigid run's own, and it mostly does not pass.** On all 8 branches its out-of-plane stress
+  rises by 3 to 6 % from mesh 2 to mesh 3, and the rise does not shrink; in-plane passes on one of the 8. Such a moment gets
+  "No verdict" and no allowed range:
+
+| Branch | MC, no weld, mesh 1 / 2 / 3 | | MC, rigid weld, mesh 1 / 2 / 3 | |
+|---|---|---|---|---|
+| 5, 0.55, 0.5 | 9.153 / 9.049 / 8.993 | passes | 11.696 / 11.973 / 12.441 | does not |
+| 10, 0.35, 0.5 | 67.513 / 66.973 / 66.685 | passes | 89.362 / 91.917 / 95.590 | does not |
+| 10, 0.55, 0.5 | 33.492 / 33.194 / 32.915 | passes | 42.385 / 43.965 / 46.516 | does not |
+| 10, 0.75, 0.5 | 17.318 / 17.048 / 16.912 | passes | 20.395 / 20.882 / 22.126 | does not |
+| 10, 0.75, 1 | 24.903 / 25.005 / 25.164 | passes | 26.566 / 27.234 / 28.455 | does not |
+| 20, 0.35, 0.5 | 250.414 / 248.642 / 247.490 | passes | 313.701 / 320.971 / 334.621 | does not |
+| 20, 0.55, 0.5 | 120.901 / 119.673 / 119.126 | passes | 145.518 / 147.480 / 152.470 | does not |
+| 20, 0.75, 0.5 | 62.500 / 62.312 / 61.859 | does not (0.7 %) | 72.246 / 73.497 / 75.546 | does not |
+
+  Only the number of lines round the branch moves it, not the ring steps beside the toe. The tab's own example without its pad,
+  with 48, 64, 96, 128 and 192 lines round: 554.9, 574.7, 594.9, 613.7 and 635.6 MPa per kN·m. That is a fall of the error in
+  proportion to the element, too slow for the page's meshes. Carried on so, it would settle near 680 (an estimate), so the
+  settled rigid weld would read higher against the solids than the table above. k is steady over the same meshes (17.1, 17.0, 17.1 out of plane).
+- **What moves on the page**, the tab's example at 90 degrees, leg 3.02 mm, per 1 kN·m, mesh 2 (the main run's own table and
+  every hand number stay as they were):
+
+| Case, moment | Range before, MPa | Range now, MPa | Moment range allowed at 100,000 cycles, FAT 90: before | Now |
+|---|---|---|---|---|
+| With its pad, in-plane | 33.326 | 45.483 | No verdict | No verdict |
+| With its pad, out-of-plane | 124.097 | 161.128 | 1.969 kN·m | No verdict |
+| With its pad, torsion | 0.574 | 0.540 | No verdict | No verdict |
+| Without, in-plane | 136.832 | 136.942 | 1.785 kN·m | No verdict |
+| Without, out-of-plane | 554.591 | 574.692 | 0.440 kN·m | No verdict |
+| Without, torsion | 0.871 | 0.811 | No verdict | No verdict |
+
+("Before" is with the rule of ADV/FEA-46, no verdict without convergence.)
+
+Check: `scripts/wrc-branch-fatigue-weld-check.mjs` and its falsifiers: the note's figures are worked out again from
+sizes.json, every way of having no rigid run gives no number, and a solved branch gives the rigid run's stress. It fails if
+the screen goes back to the run without a weld.

@@ -20,7 +20,7 @@ export const UG28_CHARTS = Object.freeze([
 /** The check's inputs: [path, label, unit, help, kit flags]. Which are required depends on the case: ug28Fields(). */
 export const UG28_FIELDS = Object.freeze([
   ['ug28.chart', 'Material table for factor B', '', '', { kind: 'select', options: UG28_CHARTS.map(([value, label]) => ({ value, label })) }],
-  ['ug28.temperature', 'Design temperature', '°C', 'For the material table. Inside its temperatures only: HA-5 20 to 345 °C; CS-2 up to 480 °C (its top curve reads "up to 150 °C").'],
+  ['ug28.temperature', 'Design temperature', '°C', 'For the material table, and for the E of the material chosen above. Inside the material table\'s temperatures only: HA-5 20 to 345 °C; CS-2 up to 480 °C (its top curve reads "up to 150 °C").'],
   ['ug28.B', 'Pipe: factor B, typed', 'MPa', 'Read off your material\'s chart at the pipe\'s factor A shown. Used when the material is "B typed in".'],
   ['ug28.designPressure', 'Design external pressure P', 'MPa', 'Full vacuum is 0.101 MPa.'],
   ['ug28.headRo', 'Head or sphere: outside radius Ro', 'mm', 'Optional. Sphere: its outside radius. Torispherical: the outside crown radius. Ellipsoidal: Ko·Do (Ko 0.9 for 2:1).'],
@@ -36,7 +36,7 @@ export function ug28Fields(c) {
   const u = { ...UG28_DEFAULTS, ...(c.ug28 ?? {}) };
   const typed = u.chart === 'typed';
   const head = !isBlank(u.headRo) || !isBlank(u.headT);
-  const required = { 'ug28.temperature': !typed && !isBlank(u.chart), 'ug28.B': typed, 'ug28.headRo': head, 'ug28.headT': head, 'ug28.headB': head && typed };
+  const required = { 'ug28.temperature': (!typed && !isBlank(u.chart)) || !isBlank(c.material?.composition), 'ug28.B': typed, 'ug28.headRo': head, 'ug28.headT': head, 'ug28.headB': head && typed };
   return UG28_FIELDS.map(([path, label, unit, help, flags]) => [path, label, unit, help, { ...flags, required: required[path] ?? true }]);
 }
 

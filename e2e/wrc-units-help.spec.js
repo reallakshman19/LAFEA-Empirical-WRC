@@ -102,8 +102,8 @@ test('sizes, walls and allowables come from the database with their source; a bl
   await expect(source('shellGrade')).toHaveText('Give the design temperature to fill S.');
   await k('designTemperature').fill('200');
   await expect(k('designTemperature')).toBeFocused();
-  await expect(k('allowableS')).toHaveValue('137.32');
-  await expect(source('allowableS')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(k('allowableS')).toHaveValue('137.26');
+  await expect(source('allowableS')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B');
   await expect(calc.locator('.wrc__gov strong')).toBeVisible();
 
   // An override is marked. In US units the same case reads in inches, psi and °F, still from the database.

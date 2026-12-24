@@ -42,6 +42,22 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-hand-table"] tbody tr').nth(0)).toContainText('0.0623');
   await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('past the end of the workbook\'s chart');
 
+  // A material fills both expansion coefficients, E and Poisson's ratio from II-D 2023, again at a new temperature; an
+  // override is marked and stays; what the tables do not have is asked for.
+  await tab.locator('[data-act="reset"]').click();
+  await tab.locator('[data-sk="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
+  await expect(tab.locator('[data-sk="material.alpha"]')).toHaveValue('0.0000117');
+  await expect(tab.locator('[data-sk="material.alphaTop"]')).toHaveValue('0.00001198');
+  await expect(tab.locator('[data-source="material.alpha"]')).toHaveText('Source: ASME BPVC II-D (metric), 2023, Table TE-1, p. 1116 (Group 1, mean from 25 to 34.9 °C by coefficient B)');
+  await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('0.376 mm');
+  await expect(tab.locator('[data-role="skirt-shell-table"] tbody tr').first()).toContainText('39.7');
+  await tab.locator('[data-sk="material.E"]').fill('195000');
+  await tab.locator('[data-sk="design.topC"]').fill('350');
+  await expect(tab.locator('[data-sk="material.alphaTop"]')).toHaveValue('0.00001363');
+  await expect(tab.locator('[data-source="material.E"]')).toContainText('Override: ASME BPVC II-D (metric), 2023, Table TM-1');
+  await tab.locator('[data-sk="material.composition"]').selectOption('25Cr–7.5Ni–3.5Mo–N–Cu–W');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Mean expansion α for the growth, Mean expansion α for the stress');
+
   // A blank is asked for by name, and the FE refuses it; the record has the case's numbers and sources.
   await tab.locator('[data-act="reset"]').click();
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');

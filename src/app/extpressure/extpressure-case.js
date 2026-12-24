@@ -14,8 +14,9 @@ import { MATERIAL_CHARTS } from './ug28.js';
 import { STAYS_DEFAULTS, STAYS_FIELDS } from './stayed-plate-case.js';
 import { CONE_DEFAULTS, CONE_FIELDS } from './cone-junction-case.js';
 import { EXT_PRESSURE_FE_E, EXT_PRESSURE_FE_NU, extPressureFeProblems, extPressureFeSpec } from './extpressure-fe.js';
+import { elasticModulus, materialNote, poissonsRatio, withMaterialFilled } from '../../data/material-choice.js';
 import { pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
-import { fieldStates, getPath, inputRequiredText, missingInputs } from '../ui-kit/fields.js';
+import { fieldStates, getPath, inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 export const EXT_PRESSURE_CASE_VERSION = 2;
 
@@ -24,7 +25,7 @@ export const DEFAULT_EXT_PRESSURE_CASE = Object.freeze({
   title: 'Pipe under external pressure',
   pipe: Object.freeze({ nps: '24', schedule: 'B36.10M:6.35', outsideDiameter: 610, wall: 6.35, corrosionAllowance: 0, millTolerance: 0 }),
   rings: Object.freeze({ spacing: 3000, endLoad: true }),
-  material: Object.freeze({ E: EXT_PRESSURE_FE_E, nu: EXT_PRESSURE_FE_NU }),
+  material: Object.freeze({ composition: '', E: EXT_PRESSURE_FE_E, nu: EXT_PRESSURE_FE_NU }),
   ug28: UG28_DEFAULTS,
   stays: STAYS_DEFAULTS,
   cone: CONE_DEFAULTS,
@@ -51,8 +52,17 @@ export function normalizeExtPressureCase(raw = {}) {
 const PIPES = Object.freeze([pipePaths('pipe', { grade: null, S: null })]);
 const TEMPERATURE = 'ug28.temperature';
 
-/** The case after one input changed; a pipe size or schedule fills the diameter and wall from the database. */
-export const withExtPressureInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE);
+/** What II-D gives for the material chosen, by path; none when no material is chosen. */
+const materialAnswers = (c) => (isBlank(c.material.composition) ? {} : {
+  'material.E': elasticModulus(c.material.composition, getPath(c, TEMPERATURE)),
+  'material.nu': poissonsRatio(c.material.composition),
+});
+
+/**
+ * The case after one input changed: a pipe size or schedule fills the diameter and wall from the database, a material
+ * fills E and ν, and a new design temperature fills E again.
+ */
+export const withExtPressureInput = (before, path, value) => withMaterialFilled(before, withPipeInput(before, path, value, PIPES, TEMPERATURE), path, 'material.composition', materialAnswers);
 export const extPressureScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 /** The input card's fields, as this case needs them: UG-28's own inputs depend on its material table and the head. */
@@ -68,9 +78,10 @@ function chartNote(path, factor, c) {
 /** Where every input came from, by path: { state, text } (the page kit's states). */
 export function extPressureFieldStates(c) {
   const pipes = pipeSources(c, PIPES, TEMPERATURE);
-  const notes = { 'ug28.chart': chartNote('ug28.chart', 'B', c), 'cone.chart': chartNote('cone.chart', 'A', c) };
+  const answers = materialAnswers(c);
+  const notes = { 'material.composition': materialNote(answers, 'E and ν'), 'ug28.chart': chartNote('ug28.chart', 'B', c), 'cone.chart': chartNote('cone.chart', 'A', c) };
   return fieldStates([...cardFields(c), ...STAYS_FIELDS, ...Object.values(CONE_FIELDS).flat()], c, {
-    database: pipes.database, note: (path) => notes[path] ?? pipes.note(path),
+    database: (path) => (answers[path]?.ok ? answers[path] : pipes.database(path)), note: (path) => notes[path] ?? pipes.note(path),
     example: (path) => getPath(DEFAULT_EXT_PRESSURE_CASE, path), exampleName: 'not from a workbook',
   });
 }

@@ -39,6 +39,15 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await expect(tab.locator('[data-role="ug28-problems"]')).toContainText('Input required: Corrosion allowance.');
   await tab.locator('[data-act="reset"]').click();
 
+  // A material fills E and Poisson's ratio from II-D 2023 at the design temperature; the example's own E stays until then.
+  await expect(tab.locator('[data-ep="material.E"]')).toHaveValue('200000');
+  await tab.locator('[data-ep="material.composition"]').selectOption('18Cr–8Ni');
+  await tab.locator('[data-ep="ug28.temperature"]').fill('200');
+  await expect(tab.locator('[data-ep="material.E"]')).toHaveValue('183000');
+  await expect(tab.locator('[data-ep="material.nu"]')).toHaveValue('0.31');
+  await expect(tab.locator('[data-source="material.E"]')).toHaveText('Source: ASME BPVC II-D (metric), 2023, Table TM-1, p. 1148 (Material Group G, 200 °C)');
+  await tab.locator('[data-act="reset"]').click();
+
   // The shell FE, one coarse mesh.
   await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();

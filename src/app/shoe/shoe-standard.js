@@ -9,7 +9,7 @@
 import { SHOE_DB } from './shoe-db.js';
 import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
-  DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, coldAllowable, gradesOf, hasPlateChoice, hotAllowable, isStainless, stainlessNote, standardShoe,
+  DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, allowableGrades, classPipeGrade, coldAllowable, hasPlateChoice, isStainless, stainlessNote, standardShoe,
   supportMaterial, tableClasses, tableSizes,
 } from './shoe-lookup.js';
 import { weldSectionPreset } from './shoe-weld.js';
@@ -85,8 +85,7 @@ export function standardSizes(choice) {
 
 /**
  * Sc and Sh of a pipe grade and the shoe allowable of a shoe grade, at the design temperature (and the shoe's own
- * temperature, if given). A grade that is a class's pipe grade follows that class's rules (D3, D5), and 316/316L the
- * stainless choice.
+ * temperature, if given); 316/316L by the stainless choice.
  * Returns { materials, sources, notes } with only the values it could find.
  */
 export function allowablesFrom({ grade, tempC, shoeGrade, shoeTempC = '', stainless = DEFAULT_STAINLESS }) {
@@ -95,9 +94,8 @@ export function allowablesFrom({ grade, tempC, shoeGrade, shoeTempC = '', stainl
   if (String(tempC).trim() === '' || !Number.isFinite(T)) return { materials, sources, notes: ['Give the design temperature (°C).'] };
   const sc = coldAllowable(grade, stainless);
   if (sc.ok) { materials.Sc = sc.MPa; sources['materials.Sc'] = sc.source; } else notes.push(sc.problem);
-  const cls = Object.entries(SHOE_DB.classGrade).find(([, g]) => g === grade)?.[0];
-  const sh = cls ? hotAllowable(cls, T, stainless) : allowableAt(grade, T, stainless);
-  if (sh.ok) { materials.Sh = sh.MPa; sources['materials.Sh'] = sh.source; } else notes.push(sh.problem);
+  const sh = allowableAt(grade, T, stainless);
+  if (sh.ok) { materials.Sh = sh.MPa; sources['materials.Sh'] = sh.source; } else notes.push(`Type Sh: ${sh.problem}`);
   const ownShoe = String(shoeTempC).trim() !== '' && Number.isFinite(Number(shoeTempC));
   const s = allowableAt(shoeGrade, ownShoe ? Number(shoeTempC) : T, stainless);
   if (s.ok) { materials.shoeS = s.MPa; sources['materials.shoeS'] = `support material ${s.source}, ${ownShoe ? 'the shoe temperature you set' : 'the design temperature'} (D4)`; } else notes.push(`Shoe allowable: ${s.problem}`);
@@ -139,14 +137,14 @@ export function mountStandardPicker(slot, api) {
     stainless: prev.stainless in STAINLESS ? prev.stainless : DEFAULT_STAINLESS,
     plate: prev.plate in SHOE_PLATES ? prev.plate : DEFAULT_PLATE,
   };
-  const allGrades = gradesOf('allowables');
+  const allGrades = allowableGrades();
 
   function draw(message = '') {
     const classes = tableClasses(ui.table);
     if (!classes.includes(ui.cls)) ui.cls = classes[0];
     const sizes = tableSizes(ui.table, ui.cls);
     if (!sizes.includes(Number(ui.nps))) ui.nps = sizes.includes(10) ? 10 : sizes[0];
-    const pipeGrade = (ui.table === 'weld' ? SHOE_DB.weldClassGrade : SHOE_DB.classGrade)[ui.cls];
+    const pipeGrade = ui.table === 'weld' ? SHOE_DB.weldClassGrade[ui.cls] : classPipeGrade(ui.cls);
     const T = Number(ui.tempC);
     const shoeT = String(ui.shoeTempC).trim() === '' ? T : Number(ui.shoeTempC);
     const shoeGrade = supportMaterial(ui.cls, Number(ui.nps), Number.isFinite(shoeT) ? shoeT : undefined, ui.plate).grade;

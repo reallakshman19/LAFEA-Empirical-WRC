@@ -15,8 +15,9 @@ import { esc } from '../ui-kit/fields.js';
 import { JOINTS } from './joints.js';
 import { jointConvergenceHtml } from './joint-view.js';
 
-/** getState gives the tab's case; startWorker one of its workers. Returns { refresh, finished, destroy }. */
-export function mountJointPanel(host, { getState, startWorker, tab }) {
+/** getState gives the tab's case; startWorker one of its workers; onRun is told when a run starts, moves or ends.
+ * Returns { refresh, finished, runOf, destroy }. */
+export function mountJointPanel(host, { getState, startWorker, tab, onRun = () => {} }) {
   const role = (what) => `${tab.name}-joint-${what}`;
   host.innerHTML = `
     <h2 class="wrc__h3">How much the weld matters</h2>
@@ -78,6 +79,7 @@ export function mountJointPanel(host, { getState, startWorker, tab }) {
     if (run.status === 'running') { run.status = why; run.ended = Date.now(); }
     status();
     results();
+    onRun();
   }
 
   function start() {
@@ -86,7 +88,7 @@ export function mountJointPanel(host, { getState, startWorker, tab }) {
     results();
     const state = structuredClone(getState());
     const problems = tab.problems(state);
-    if (problems.length) { setStatus(`The comparison needs: ${problems.map(esc).join(' ')}`); return; }
+    if (problems.length) { setStatus(`The comparison needs: ${problems.map(esc).join(' ')}`); onRun(); return; }
     const { specs, leg, dims, key } = tab.inputs(state);
     const mine = { key, leg, dims, state, levels: $('[data-joint="finer"]').checked ? [...FE_LEVELS] : [0], results: { line: [], rigid: [] }, workers: [], started: Date.now(), status: 'running' };
     run = mine;
@@ -113,6 +115,7 @@ export function mountJointPanel(host, { getState, startWorker, tab }) {
     status();
     results();
     refresh();
+    onRun();
   }
 
   /** After an input changed: the sketch, and whether the numbers are out of date. */
@@ -140,6 +143,16 @@ export function mountJointPanel(host, { getState, startWorker, tab }) {
       if (run?.status !== 'done' || run.key !== tab.inputs(state).key) return null;
       const [line, rigid] = shownNumbers(state);
       return { leg: run.leg, dims: run.dims, line, rigid, studies: studies(state) };
+    },
+    /**
+     * One joint's run for the case as it stands now, for a reader that must not use anything else: { state, needs,
+     * error, results }. state: 'none', 'stale' (the inputs changed since), 'running', 'stopped', 'error' or 'done'.
+     */
+    runOf(id) {
+      const state = getState();
+      if (!run) return { state: 'none', needs: tab.problems(state), results: [] };
+      if (run.key !== tab.inputs(state).key) return { state: 'stale', results: [] };
+      return { state: run.status, error: run.error, results: run.status === 'done' ? [...run.results[id]] : [] };
     },
     destroy() { stop(); host.replaceChildren(); },
   };

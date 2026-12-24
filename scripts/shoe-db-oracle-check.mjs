@@ -3,7 +3,8 @@
  * the lookups set a standard shoe up exactly as the workbook does.
  *
  * Needs the private benchmarks (scripts/lib/private-benchmarks.mjs); SKIPPED without them.
- *  1. Every cell of the two shoe tables and the schedule equals the workbook's (Excel's own values).
+ *  1. Every cell of the two shoe tables and the schedule equals the workbook's (Excel's own values);
+ *     a corrected cell (D8) keeps the workbook's value beside its own, and that one equals it.
  *  2. Every local-stress case, from the workbook's own inputs only (class, NPS, pad, load case, pressure,
  *     temperature): OD, wall, corrosion allowance, mill tolerance and its unit, pad thickness, width and length,
  *     Sc, Sh, the arrangement, L1, L2, height, the three loads and the case's allowable equal the workbook's cells.
@@ -15,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { requireShoeOracle } from './lib/private-benchmarks.mjs';
 import { SHOE_DB } from '../src/app/shoe/shoe-db.js';
-import { WORKBOOK_STAINLESS, standardShoe, supportMaterial, valueAt, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
+import { WORKBOOK_STAINLESS, scheduleCorrection, standardShoe, supportMaterial, valueAt, valueAtHundreds } from '../src/app/shoe/shoe-lookup.js';
 
 const data = requireShoeOracle();
 const same = (a, b, rel = 1e-9) => Math.abs(Number(a) - Number(b)) <= rel * Math.max(1, Math.abs(Number(b)));
@@ -48,7 +49,10 @@ const SCHED_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'N', 
 SHOE_DB.schedule.rows.forEach((r, i) => SCHED_COLS.forEach((c, k) => {
   const wb = T.schedule[`${c}${9 + i}`];
   if (typeof r[k] === 'string') assert.equal(r[k], String(wb).trim(), `schedule ${c}${9 + i}`);
-  else assert.ok(same(r[k], wb), `schedule ${c}${9 + i}: ${r[k]} vs the workbook's`);
+  else {
+    const value = scheduleCorrection(r[0], SHOE_DB.schedule.columns[k])?.workbook ?? r[k];
+    assert.ok(same(value, wb), `schedule ${c}${9 + i}: ${value} vs the workbook's`);
+  }
   cells += 1;
 }));
 
@@ -57,7 +61,7 @@ const kindOf = Object.fromEntries(SHOE_DB.rules.loadCases.map(([name, kind]) => 
 let local = 0; let lookups = 0;
 for (const run of data.localStress) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
+  const s = standardShoe({ table: 'localStress', cls: x.material, nps: x.nps, pad: x.pad === 'Y', pressure: x.pressureBarG, tempC: x.temperatureC, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookSchedule: true });
   const where = `${x.material} NPS ${x.nps} pad ${x.pad} ${x.loadCase}`;
   assert.ok(s.ok, `${where}: ${s.problems}`);
   const f = s.fields;
@@ -82,7 +86,7 @@ for (const run of data.localStress) {
 let weld = 0; let weldLookups = 0; let hundreds = 0;
 for (const run of data.weld) {
   const c = run.cells; const x = run.inputs;
-  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, stainless: WORKBOOK_STAINLESS, plate: 'CARBON' });
+  const s = standardShoe({ table: 'weld', cls: x.material, nps: x.nps, pad: true, pressure: 0, tempC: 400, stainless: WORKBOOK_STAINLESS, plate: 'CARBON', workbookSchedule: true });
   const where = `weld ${x.shoeLoad} ${x.material} NPS ${x.nps}`;
   assert.ok(s.weldSection, `${where}: ${s.problems}`);
   const w = s.weldSection; const f = s.fields;
