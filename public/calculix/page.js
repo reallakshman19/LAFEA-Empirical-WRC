@@ -145,6 +145,9 @@ export function sizesHtml(sizes, limit) {
   const heads = (...names) => names.map((n) => `<th class="n">${n}</th>`).join('');
   const across = (rows, app, load) => span(rows.map((r) => off(app(r), r, load)));
   const plain = of('trunnion'); const welded = [...of('trunnion-weld'), ...of('branch-weld')]; const branches = of('branch-weld');
+  const against = (r, run, load) => r.across[run][load] / r.across.solid[load] - 1; const wide = (rows, run, load) => span(rows.map((r) => against(r, run, load))); const bare = of('trunnion-weld').filter((r) => !r.pad);
+  const joints = (first, second, value) => table(`<tr><th rowspan="2">Joint</th>${['Rm/T', 'd/D', 't/T', 'Leg/T', 'Pad'].map((n) => `<th class="n" rowspan="2">${n}</th>`).join('')}<th class="n" colspan="3">${first}</th><th class="n" colspan="3">${second}</th></tr><tr>${heads('FA', 'MC', 'ML', 'FA', 'MC', 'ML')}</tr>`,
+    welded.map((r) => [`<td>${r.family === 'branch-weld' ? 'Branch' : r.example ? 'Trunnion, the tab\'s example' : 'Trunnion'}</td>`, ...given(r.radius, r.size, r.tube, r.leg, r.pad), ...[0, 1].flatMap((k) => ['FA', 'MC', 'ML'].map((load) => cell(value(r, k, load))))]));
   const walls = (r) => r.radius * r.size; const nozzles = of('nozzle').sort((a, b) => walls(a) - walls(b) || a.radius - b.radius);
   const [small, large] = [nozzles.filter((r) => walls(r) <= 10.01), nozzles.filter((r) => walls(r) > 12.01)]; const same = (r) => r.app;
   const low = plain.every((r) => ['FA', 'MC'].every((load) => off(r.app, r, load) < 0));
@@ -154,14 +157,17 @@ export function sizesHtml(sizes, limit) {
     <h3>Beside a trunnion, no weld bead</h3>
     <p>Stress round the pipe, outside. The app reads ${low ? 'low on every size under both loads: ' : ''}${across(plain, same, 'FA')} for a push (FA), ${across(plain, same, 'MC')} for a moment round the pipe (MC).${low ? ' It places the toe on the pipe\'s mid-wall; the real one is on the outside, nearer the trunnion.' : ''}</p>
     ${table(`<tr>${heads('Rm/T', 'd/D', 't/T', 'Pad', 'FA', 'MC')}</tr>`, plain.map((r) => [...given(r.radius, r.size, r.tube, r.pad), cell(off(r.app, r, 'FA')), cell(off(r.app, r, 'MC'))]))}
-    <h3>With a fillet weld, leg half the pipe's wall</h3>
-    <p>Largest stress intensity at the weld's toe on the pipe. The Branch and Trunnion tabs show both joints: joined at the weld line, and rigid over the weld's leg. On the ${branches.length} branches, under a moment round the run (MC), the joint at the weld line reads ${across(branches, (r) => r.app.line, 'MC')} and the rigid weld ${across(branches, (r) => r.app.rigid, 'MC')}.</p>
-    ${table(`<tr><th rowspan="2">Joint</th>${['Rm/T', 'd/D', 't/T'].map((n) => `<th class="n" rowspan="2">${n}</th>`).join('')}<th class="n" colspan="3">At the weld line</th><th class="n" colspan="3">Rigid weld</th></tr><tr>${heads('FA', 'MC', 'ML', 'FA', 'MC', 'ML')}</tr>`,
-    welded.map((r) => [`<td>${r.family === 'branch-weld' ? 'Branch' : 'Trunnion'}</td>`, ...given(r.radius, r.size, r.tube), ...['line', 'rigid'].flatMap((joint) => ['FA', 'MC', 'ML'].map((load) => cell(off(r.app[joint], r, load))))]))}
+    <h3>With a fillet weld: the two joints the tabs compare</h3>
+    <p>Largest stress intensity at the weld's toe on the pipe. The Branch and Trunnion tabs show both joints: joined at the weld line, and rigid over the weld's leg. On the ${branches.length} branches, under a moment round the run (MC), the joint at the weld line reads ${across(branches, (r) => r.app.line, 'MC')} and the rigid weld ${across(branches, (r) => r.app.rigid, 'MC')}. Leg/T: the weld's leg in walls of the pipe.</p>
+    ${joints('At the weld line', 'Rigid weld', (r, k, load) => off([r.app.line, r.app.rigid][k], r, load))}
+    <h3>With a fillet weld: the tabs' main result, which has no weld</h3>
+    <p>Largest stress across the weld's toe: along the pipe on its axis, round the pipe beside the joint. A fatigue check uses this stress. The solid has the weld; the tabs' main run does not.</p>
+    <p>On the ${branches.length} branches, under a moment round the run (MC), the main run reads ${wide(branches, 'main', 'MC')} and the rigid weld ${wide(branches, 'rigid', 'MC')}. On the ${bare.length} trunnions without a pad, the main run reads ${wide(bare, 'main', 'FA')} under FA, ${wide(bare, 'main', 'MC')} under MC and ${wide(bare, 'main', 'ML')} under ML.${low ? ' Beside a trunnion the app\'s toe is too far round the pipe, which happens to be near where a real weld ends: a close figure there does not show that the reading is right.' : ''}</p>
+    ${joints('Main run, no weld', 'Rigid weld', (r, k, load) => against(r, ['main', 'rigid'][k], load))}
     <h3>Round the nozzle check's attachment</h3>
     <p>Largest stress intensity at the attachment's edge. The app's attachment is a plate ${esc(sizes.plate)} walls thick; the solid's is a full steel bar. The attachment's radius in pipe walls, r0/T, orders the differences. Up to 10 walls the app reads ${across(small, same, 'FA')} under a push (P). Above 12 walls it reads ${across(large, same, 'FA')} under P, ${across(large, same, 'MC')} under Mc and ${across(large, same, 'ML')} under Ml.</p>
     ${table(`<tr>${heads('r0/T', 'Rm/T', 'r0/Rm', 'P', 'Mc', 'Ml')}</tr>`, nozzles.map((r) => [...given(walls(r).toFixed(1), r.radius, r.size), ...['FA', 'MC', 'ML'].map((load) => cell(off(r.app, r, load)))]))}
-    <p class="muted">Pipe outside diameter ${esc(sizes.pipe.outsideDiameter)} mm, ${esc(sizes.pipe.length)} mm long, clamped at both ends; one load at a time; no pressure. ${sizes.rows.filter((r) => r.finer).length} of the solids were solved again on a finer mesh, which moved no stress shown by more than ${percent(moved).slice(1)}. The stresses are in sizes.json.</p>
+    <p class="muted">Pipe outside diameter ${esc(sizes.pipe.outsideDiameter)} mm, ${esc(sizes.pipe.length)} mm long, clamped at both ends (the tab's example keeps its own sizes); one load at a time; no pressure. ${sizes.rows.filter((r) => r.finer).length} of the solids were solved again on a finer mesh, which moved no stress shown by more than ${percent(moved).slice(1)}. The stresses are in sizes.json.</p>
   </section>`;
 }
 

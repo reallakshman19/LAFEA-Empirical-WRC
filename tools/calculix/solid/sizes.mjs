@@ -1,6 +1,7 @@
 /**
  * The app's joint stresses against the solid model, size by size: beside a trunnion, at a trunnion's or a branch's fillet
- * weld, and round the nozzle check's attachment. See README.md.
+ * weld (both joints the tabs compare, and the tabs' main run, which has no weld), and round the nozzle check's attachment.
+ * See README.md.
  *   node tools/calculix/solid/sizes.mjs     every size, both codes; exit 1 on any failure
  *   --app     only the app's side again, beside the solids already in public/calculix/sizes.json: after a change to the app
  *   --write   also write public/calculix/sizes.json, which the results page shows
@@ -12,7 +13,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { branchFeInput } from '../../../src/app/branch/branch-fe.js';
 import { solveNozzleShell, wrcLoadsToShell } from '../../../src/app/lafea/nozzle-shell.js';
-import { solveTrunnionFe } from '../../../src/app/trunnion/trunnion-fe.js';
+import { DEFAULT_TRUNNION_CASE } from '../../../src/app/trunnion/trunnion-case.js';
+import { feTrunnionInput } from '../../../src/app/trunnion/trunnion-compare.js';
+import { buildTrunnionFe, solveTrunnionFe } from '../../../src/app/trunnion/trunnion-fe.js';
 import { ROUND_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
 import { ccxVersion } from '../lib/ccx.mjs';
 import { answer, option, runJobs } from './jobs.mjs';
@@ -27,22 +30,30 @@ const FINE = [{ side: 6, wall: 3, pad: 1, tube: 2, fine: 0.15, coarse: 1.5, blen
 
 /**
  * radius: the pipe's mean radius ÷ its whole wall (with the pad); size: d/D, or for a nozzle r0/Rm; tube: the tube's wall ÷ the pipe's;
- * pad: the pad's share of the whole wall; leg: the fillet's leg ÷ the pipe's wall; again: also solved on the finer mesh.
+ * pad: the pad's share of the whole wall; leg: the fillet's leg ÷ the pipe's wall.
  */
 const cross = (radii, sizes, rest = {}) => radii.flatMap((radius) => sizes.map((size) => ({ radius, size, ...rest })));
+/** The Trunnion tab's own example, on its pad, with two legs (mm): its trunnion's wall, and 20. The app holds no leg for it. */
+const EXAMPLE = feTrunnionInput(DEFAULT_TRUNNION_CASE); const EXAMPLE_LEGS = [EXAMPLE.trunnionWall, 20];
+function exampleSize(leg) {
+  const { pipeOutsideDiameter: D, pipeWall: T, trunnionOutsideDiameter: d, trunnionWall, pad } = EXAMPLE; const whole = T + pad.thickness; const round = (v) => Number(v.toFixed(2));
+  return { radius: round((D / 2 + pad.thickness - whole / 2) / whole), size: round(d / D), tube: round(trunnionWall / T), pad: round(pad.thickness / whole), leg: round(leg / T), example: leg };
+}
 const FAMILIES = {
   trunnion: [...cross([3, 5, 10, 20], [0.35, 0.55, 0.75], { tube: 0.5 }), { radius: 5, size: 0.55, tube: 1 }, { radius: 10, size: 0.55, tube: 1 }, { radius: 10, size: 0.75, tube: 1 },
     { radius: 5, size: 0.55, tube: 0.5, pad: 0.33 }, { radius: 10, size: 0.55, tube: 0.5, pad: 0.33 }, { radius: 10, size: 0.75, tube: 0.5, pad: 0.33 }],
-  'trunnion-weld': [[10, 0.55], [10, 0.75], [20, 0.55]].map(([radius, size]) => ({ radius, size, tube: 0.5, leg: 0.5 })),
+  'trunnion-weld': [...[[3, 0.55], [5, 0.55], [5, 0.75], [10, 0.55], [10, 0.75], [20, 0.55], [20, 0.75]].map(([radius, size]) => ({ radius, size, tube: 0.5, leg: 0.5 })),
+    { radius: 10, size: 0.55, tube: 1, leg: 0.5 }, { radius: 10, size: 0.55, tube: 0.5, leg: 0.25 }, { radius: 10, size: 0.55, tube: 0.5, leg: 1 }, { radius: 5, size: 0.75, tube: 0.5, leg: 1 }, ...EXAMPLE_LEGS.map(exampleSize)],
   'branch-weld': [[5, 0.55, 0.5], [10, 0.35, 0.5], [10, 0.55, 0.5], [10, 0.75, 0.5], [10, 0.75, 1], [20, 0.35, 0.5], [20, 0.55, 0.5], [20, 0.75, 0.5]].map(([radius, size, tube]) => ({ radius, size, tube, leg: 0.5 })),
   nozzle: [...cross([5, 10, 20, 40, 48, 60, 80], [0.2, 0.35, 0.5]), ...cross([30], [0.35, 0.5]), ...cross([100], [0.2, 0.35])],
 };
-const AGAIN = ['trunnion 10 0.55 0.5', 'trunnion 3 0.75 0.5', 'trunnion-weld 10 0.55 0.5', 'branch-weld 10 0.55 0.5', 'nozzle 10 0.5', 'nozzle 40 0.5'];
-const nameOf = (family, s) => [family, s.radius, s.size, s.tube, s.pad && `pad ${s.pad}`].filter(Boolean).join(' ');
+const AGAIN = ['trunnion 10 0.55 0.5', 'trunnion 3 0.75 0.5', 'trunnion-weld 5 0.75 0.5', 'trunnion-weld 10 0.55 0.5', `trunnion-weld example leg ${EXAMPLE_LEGS[0]}`, 'branch-weld 10 0.55 0.5', 'nozzle 10 0.5', 'nozzle 40 0.5'];
+const nameOf = (family, s) => (s.example ? `${family} example leg ${s.example}` : [family, s.radius, s.size, s.tube, s.pad && `pad ${s.pad}`, s.leg && s.leg !== 0.5 && `leg ${s.leg}`].filter(Boolean).join(' '));
 const SIZES = Object.fromEntries(Object.entries(FAMILIES).flatMap(([family, list]) => list.map((s) => [nameOf(family, s), { family, ...s }])));
 
 /** The trunnion model's input for a size; a nozzle's attachment is a full bar. */
-function inputOf({ family, radius, size, tube = 0, pad = 0, leg = 0 }) {
+function inputOf({ family, radius, size, tube = 0, pad = 0, leg = 0, example }) {
+  if (example) return { ...EXAMPLE, weldLeg: example };
   const D = PIPE.outsideDiameter; const whole = D / 2 / (radius + 0.5); const T = whole * (1 - pad);
   const base = { pipeOutsideDiameter: D, pipeWall: T, pipeLength: PIPE.length };
   if (family === 'nozzle') { const r0 = size * (D - T) / 2; return { ...base, trunnionOutsideDiameter: 2 * r0, trunnionWall: 0, arm: 1.5 * r0 }; }
@@ -61,8 +72,16 @@ function shownOf(family, surface) {
 const PLACES = [['FA', 'A'], ['FA', 'D'], ['ML', 'A'], ['MC', 'D']].flatMap(([load, p]) => [[load, `${p}u`], [load, `${p}l`]]);
 const surfaceOf = (point, along) => Object.fromEntries(PLACES.flatMap(([load, p]) => [[`${load}:${p}:h`, point(load, p).circumferential], [`${load}:${p}:x`, point(load, p)[along]]]));
 
+/** The stress across the toe, its size: along the pipe at A and B, round it at C and D. The tabs' hot spot, as a fatigue check takes it. */
+const ACROSS = { FA: ['FA:Au:x', 'FA:Al:x', 'FA:Du:h', 'FA:Dl:h'], MC: ['MC:Du:h', 'MC:Dl:h'], ML: ['ML:Au:x', 'ML:Al:x'] };
+const largestOf = (values) => Math.max(...values.map(Math.abs));
+
 const SIDES = {
-  solid: (s, root, mesh) => shownOf(s.family, solidTee(root, 'size', inputOf(s), { L: PIPE.length, nu: NU, points: true, mesh: FINE[mesh] }).surface),
+  solid(s, root, mesh) {
+    const input = inputOf(s); const L = s.example ? buildTrunnionFe(EXAMPLE, { level: 1 }).geometry.L : PIPE.length;
+    const { surface } = solidTee(root, 'size', input, { L, nu: NU, points: true, mesh: { ...FINE[mesh], ...(s.example ? { pad: FINE[mesh].pad + 1 } : {}) } }); // the example's pad is thick
+    return { ...shownOf(s.family, surface), ...(s.leg ? { across: Object.fromEntries(Object.entries(ACROSS).map(([load, at]) => [load, largestOf(at.map((k) => surface[k]))])) } : {}) };
+  },
   app(s) {
     if (s.family === 'nozzle') {
       const { pipeOutsideDiameter: D, pipeWall: T, trunnionOutsideDiameter: d } = inputOf(s);
@@ -70,11 +89,12 @@ const SIDES = {
         { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) }, { ...ROUND_FE_OPTIONS });
       return shownOf(s.family, surfaceOf((load, p) => r.cases.find((c) => c.loadCaseId === load).points.find((q) => q.location === p), 'longitudinal'));
     }
-    const read = (weldLink) => {
-      const r = solveTrunnionFe({ ...inputOf(s), ...(s.leg ? { weldLink } : {}) }, { level: 1, poissonRatio: NU });
-      return shownOf(s.family, surfaceOf((load, p) => r.cases[load].points.find((q) => q.place === 'WELD' && q.location === p), 'totalLongitudinal'));
-    };
-    return s.leg ? { line: read('LINE'), rigid: read('RIGID') } : read();
+    const solve = (more) => solveTrunnionFe({ ...inputOf(s), ...more }, { level: 1, poissonRatio: NU });
+    const read = (r) => shownOf(s.family, surfaceOf((load, p) => r.cases[load].points.find((q) => q.place === 'WELD' && q.location === p), 'totalLongitudinal'));
+    if (!s.leg) return read(solve());
+    const across = (r) => Object.fromEntries(Object.keys(ACROSS).map((load) => [load, largestOf(r.cases[load].points.filter((q) => q.place === 'WELD').map((q) => (/^[AB]/.test(q.location) ? q.totalLongitudinal : q.circumferential)))]));
+    const rigid = solve({ weldLink: 'RIGID' });
+    return { line: read(solve({ weldLink: 'LINE' })), rigid: read(rigid), acrossMain: across(solve({ weldLeg: undefined })), acrossRigid: across(rigid) };
   },
 };
 
@@ -88,12 +108,17 @@ async function main() {
   const got = await runJobs(fileURLToPath(import.meta.url), queue, Number(option('--jobs', '3')));
   const find = (name, side, mesh = 0) => got.find(([a]) => a[0] === name && a[1] === side && a[3] === mesh)?.[1];
   const rows = names.map((name) => {
-    const before = old?.rows.find((r) => r.name === name); const solid = before?.solid ?? find(name, 'solid'); const finer = find(name, 'solid', 1);
-    return { name, ...SIZES[name], solid, app: find(name, 'app'), ...(before?.finer ? { finer: before.finer } : finer ? { finer: Object.fromEntries(Object.keys(solid).map((k) => [k, finer[k] / solid[k] - 1])) } : {}) };
+    const before = old?.rows.find((r) => r.name === name); const { across, ...solid } = appOnly ? { ...before.solid, across: before.across?.solid } : find(name, 'solid');
+    const { across: finerAcross, ...finer } = find(name, 'solid', 1) ?? {}; const moves = (from, to) => Object.fromEntries(Object.keys(to).map((k) => [k, to[k] / from[k] - 1]));
+    const moved = appOnly ? before.finer : finer.FA && { ...moves(solid, finer), ...(finerAcross ? Object.fromEntries(Object.entries(moves(across, finerAcross)).map(([k, v]) => [`${k} across`, v])) : {}) };
+    const { acrossMain: main, acrossRigid: rigid, ...app } = find(name, 'app');
+    return { name, ...SIZES[name], solid, app, ...(across ? { across: { solid: across, main, rigid } } : {}), ...(moved ? { finer: moved } : {}) };
   });
   const problems = rows.flatMap((r) => Object.entries(r.finer ?? {}).filter(([, v]) => !(Math.abs(v) <= MESH)).map(([k, v]) => `${r.name}, ${k}: a finer mesh moves it by ${(v * 100).toFixed(1)} %.`));
   const off = (from, to) => Object.keys(to).map((k) => `${k} ${((from[k] / to[k] - 1) * 100).toFixed(0).padStart(4)} %`).join('  ');
   for (const r of rows) console.log(`${r.name.padEnd(30)} ${r.leg ? `line ${off(r.app.line, r.solid)}   rigid ${off(r.app.rigid, r.solid)}` : off(r.app, r.solid)}`);
+  console.log('\nAcross the toe, against the welded solid');
+  for (const r of rows.filter((x) => x.across)) console.log(`${r.name.padEnd(38)} no weld ${off(r.across.main, r.across.solid)}   rigid ${off(r.across.rigid, r.across.solid)}`);
   const today = new Date().toISOString().slice(0, 10);
   const record = { schema: 'solid-sizes/1', date: old?.date ?? today, appDate: today, calculix: old?.calculix ?? version, pipe: PIPE, plate: ROUND_FE_OPTIONS.plugFactor, rows };
   writeFileSync(join(root, 'sizes.json'), `${JSON.stringify(record, null, 1)}\n`);
