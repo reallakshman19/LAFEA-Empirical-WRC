@@ -255,6 +255,7 @@ loads (TR-110996 cases 4 to 6), equal tees, branches off 90 degrees or off the r
 ## 6. Which run the fatigue screen reads (2026-12-24, ADV/FEA-49 and ADV/FEA-50)
 
 **Since later that day (ADV/FEA-64) the screen reads both sides of that run's weld, the whole way round, and the branch's side is the higher one: docs/FATIGUE.md, section 9.
+A range with torsion in it gets no pass, because torsion can still read low there.
 The tables here are the run's side at the axis points, as the screen read it before.**
 
 The screen (docs/FATIGUE.md) first took its hot spots from the tab's main shell FE, which has no weld. Against CalculiX

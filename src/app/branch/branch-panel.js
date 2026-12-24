@@ -98,7 +98,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'branch',
     notRead: () => NOT_READ.branch,
-    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the highest hot-spot stress across the weld toe, on the run or on the branch, for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the highest hot-spot stress across the weld toe, on the run or on the branch, for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them. Torsion gets no allowed range, because it can read low; to see whether a torsion already fails, type it between two load states. Torsion that is the same in both states has no range.',
     zeroWords: 'For 1 kN·m of each moment alone',
     statesHtml: (s) => ['A', 'B'].map((k) => loadStateHtml(k, `State ${k}, moments on the branch's end`, BRANCH_STATE_LOADS, s)).join(''),
     rowsOf: (settings) => branchFatigueData(joint.runOf('rigid'), settings),

@@ -7,6 +7,7 @@
  */
 import { SHOWN_MESHES } from '../convergence/convergence-view.js';
 import { BRANCH_PARTS, BRANCH_UNIT_MOMENTS, judgedRanges, judgedUnitRanges, roundToeRanges } from '../fatigue/fatigue-ranges.js';
+import { BRANCH_TORSION_HELD } from '../fatigue/not-read.js';
 import { rigidRunProblem } from '../fatigue/rigid-run.js';
 import { readLoadState } from '../fatigue/fatigue-card.js';
 import { inputRequiredText } from '../ui-kit/fields.js';
@@ -17,7 +18,8 @@ export const BRANCH_STATE_LOADS = Object.freeze(BRANCH_UNIT_MOMENTS.map(({ id, n
 /**
  * The screen's data from the rigid joint's run (joint-panel.js runOf('rigid')): { groups, perUnit }, or { problem } in
  * words. With settings.mode 'STATES' the groups hold the range between the two moment states typed, signs kept; else
- * perUnit holds each moment alone. run: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results }.
+ * perUnit holds each moment alone. Torsion reads low on some branches, so what has torsion in its range carries `held`, the reason it gets no
+ * pass: torsion alone, and two states whose torsion differs, by however little. Torsion that is the same in both has no range and holds nothing. run: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results }.
  */
 export function branchFatigueData(run, settings = {}) {
   const problem = rigidRunProblem(run);
@@ -29,7 +31,7 @@ export function branchFatigueData(run, settings = {}) {
     const missing = [['A', a], ['B', b]].flatMap(([k, s]) => (s.missing ?? []).map((m) => `${m}, state ${k}`));
     if (missing.length) return { problem: `${inputRequiredText(missing)} Type 0 for none.` };
     const change = Object.fromEntries(Object.keys(a.loads).map((k) => [k, a.loads[k] - b.loads[k]]));
-    return { groups: [{ title: 'Between state A and state B', rows: judgedRanges(results, (r) => roundToeRanges({ geometry: r.geometry, cases: r.fatigueCases }, change, { signed: true, parts: BRANCH_PARTS }), shown) }] };
+    return { groups: [{ title: 'Between state A and state B', ...(change.MT === 0 ? {} : { held: BRANCH_TORSION_HELD }), rows: judgedRanges(results, (r) => roundToeRanges({ geometry: r.geometry, cases: r.fatigueCases }, change, { signed: true, parts: BRANCH_PARTS }), shown) }] };
   }
-  return { groups: [], perUnit: judgedUnitRanges(results, shown) };
+  return { groups: [], perUnit: judgedUnitRanges(results, shown).map((u) => (u.id === 'unit-MT' ? { ...u, held: BRANCH_TORSION_HELD } : u)) };
 }

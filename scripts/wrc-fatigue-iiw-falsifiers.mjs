@@ -21,7 +21,7 @@ export const FALSIFIERS = [
   one('a row with no verdict hides one that fails', CORE, "out.some((r) => r.status === 'FAILS') ? 'FAILS'", "out.every((r) => r.status === 'FAILS') ? 'FAILS'"),
   one('the page calls it a fit', CARD, "NO_VERDICT: 'No verdict'", "NO_VERDICT: 'Fits'"),
   one('the page colours it as a fit', CARD, "NO_VERDICT: ''", "NO_VERDICT: 'shoe__verdict--ok'"),
-  one('the branch table gives an allowed moment anyway', CARD, "u.status === 'NO_VERDICT' ? 'No verdict' : ", ''),
+  one('the branch table gives an allowed moment anyway', CARD, "u.held || u.status === 'NO_VERDICT'", 'u.held'),
   one('the slope after the knee', CORE, 'kneeCycles: 1e7, slopeAfterKnee: 22', 'kneeCycles: 1e7, slopeAfterKnee: 5'),
   one('the knee', CORE, 'kneeCycles: 1e7', 'kneeCycles: 5e6'),
   one('the thickness exponent', CORE, 'exponent: 0.3', 'exponent: 0.2'),

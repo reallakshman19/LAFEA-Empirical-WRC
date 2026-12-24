@@ -11,7 +11,8 @@
  * the load range that the typed cycles allow. statesHtml(settings): the tab's inputs for the range between two load states
  * (loadStateHtml below, or its own), shown while settings.mode is 'STATES'; a tab without it has no such choice. limits: the
  * tab's own limits, added to the screen's. notRead(): what the tab's screen misses (not-read.js), shown above the results at every draw. A range that has not passed its convergence verdict gets no cycles, no
- * allowed range and no verdict on either table (iiw-fatigue.js).
+ * allowed range and no verdict on either table (iiw-fatigue.js). A group or a unit load can carry `held`, the reason it gets no cycles, allowed
+ * range or "Fits" though the rest of the tab does (branch-fatigue.js); a hot spot in it that already fails still says so.
  */
 import { verdictCell } from '../convergence/verdict-chip.js';
 import {
@@ -74,12 +75,12 @@ export function fatigueBodyHtml(name, settings, data, { withhold = false } = {})
   if (data.problem) return `<p class="wrc__help" data-role="${name}-fatigue-none"><strong>${esc(data.problem)}</strong></p>`;
   const parts = [];
   for (const group of data.groups) {
-    const screen = screenFatigue(group.rows, settings, { withhold });
+    const screen = screenFatigue(group.rows, settings, { withhold: withhold || Boolean(group.held) });
     if (!screen.ok) return `<p class="wrc__help" data-role="${name}-fatigue-problems">${screen.problems.map(esc).join(' ')}</p>`;
     if (!screen.rows.length) continue;
     const g = screen.governing;
     parts.push(`${group.title ? `<h4 class="wrc__h3">${esc(group.title)}</h4>` : ''}
-      <div class="shoe__verdict ${STATUS_CLASS[screen.status]}" data-role="${name}-fatigue-verdict" data-status="${screen.status}"><strong>${esc(FATIGUE_STATUS_WORDS[screen.status])}</strong>${g ? ` Governing${screen.rows.some((r) => r.status === 'NO_VERDICT') ? ' of the converged ones' : ''}: ${esc(g.label)}, ${f1(g.range)} MPa, ${cyclesWords(g.allowable)} cycles${screen.cycles === null ? '' : `, damage ${f3(g.damage)}`}.` : ''}</div>
+      <div class="shoe__verdict ${STATUS_CLASS[screen.status]}" data-role="${name}-fatigue-verdict" data-status="${screen.status}"><strong>${esc(group.held && screen.status === 'NOT_ALL_READ' ? `No fatigue verdict: ${group.held}` : FATIGUE_STATUS_WORDS[screen.status])}</strong>${g ? ` Governing${screen.rows.some((r) => r.status === 'NO_VERDICT') ? ' of the converged ones' : ''}: ${esc(g.label)}, ${f1(g.range)} MPa, ${cyclesWords(g.allowable)} cycles${screen.cycles === null ? '' : `, damage ${f3(g.damage)}`}.` : ''}${group.held && screen.status === 'FAILS' ? ` For the others: ${esc(group.held)}` : ''}</div>
       ${fatigueTableHtml(name, screen, settings)}`);
   }
   if (data.perUnit?.length) {
@@ -89,7 +90,7 @@ export function fatigueBodyHtml(name, settings, data, { withhold = false } = {})
     parts.push(`<table class="wrc__table" data-role="${name}-fatigue-per-unit"><thead><tr><th>Load</th><th>Class of that hot spot</th><th>Hot-spot range per unit, MPa</th><th>Wall, mm</th><th>f(t)</th><th>Range of this load alone that the typed cycles allow</th><th>Convergence of the range</th></tr></thead><tbody>
       ${screen.rows.map((u) => {
         const allowed = u.allowedRange === null ? null : u.allowedRange / u.range;
-        return `<tr data-fatigue-unit="${esc(u.unitId)}"><td>${esc(u.name)}${whereWords(u) ? ` <small>(${esc(whereWords(u))})</small>` : ''}</td>${classCell(u.id, settings)}<td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${f3(u.thicknessFactor)}</td><td>${withhold || u.status === 'NO_VERDICT' ? 'No verdict' : allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
+        return `<tr data-fatigue-unit="${esc(u.unitId)}"><td>${esc(u.name)}${whereWords(u) ? ` <small>(${esc(whereWords(u))})</small>` : ''}</td>${classCell(u.id, settings)}<td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${f3(u.thicknessFactor)}</td><td>${withhold || u.held || u.status === 'NO_VERDICT' ? `No verdict${u.held ? `: ${esc(u.held)}` : ''}` : allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
       }).join('')}
     </tbody></table>`);
   }

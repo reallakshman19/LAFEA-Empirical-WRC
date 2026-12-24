@@ -7,13 +7,16 @@
  *  N4. Each tab hands its own note to the screen: branch, trunnion (hollow or solid), the WRC 537 tab by the attachment solved, and the shoe, which only warns.
  *  N5. The Branch tab's sentence on the two joints calls neither hot spot the highest stress.
  *  N6. The trunnion's data.
+ *  N7. The branch's torsion: no "Fits", cycles, damage or allowed moment, alone or in a range between two states, however small; the reason beside it;
+ *      one that fails still fails. The same torsion in both states holds nothing, and bending and the trunnion's torsion are judged as before.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { branchFatigueData } from '../src/app/branch/branch-fatigue.js';
 import { JOINT_AGAINST_SOLIDS } from '../src/app/branch/branch-joint-view.js';
 import { fatigueBodyHtml, mountFatigue } from '../src/app/fatigue/fatigue-card.js';
 import { FATIGUE_STATUS_WORDS, screenFatigue } from '../src/app/fatigue/iiw-fatigue.js';
-import { AGAINST_SOLIDS as F, NOT_READ, trunnionNotRead } from '../src/app/fatigue/not-read.js';
+import { AGAINST_SOLIDS as F, BRANCH_TORSION_HELD, NOT_READ, trunnionNotRead } from '../src/app/fatigue/not-read.js';
 import { trunnionFatigueData } from '../src/app/trunnion/trunnion-fatigue.js';
 import { wrcNotRead } from '../src/app/wrc/wrc-fatigue.js';
 
@@ -46,7 +49,7 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
     console.log(`  ${r.name.padEnd(26)} ${ratio((l) => r.app[r.family === 'branch' ? 'rigid' : 'main'][l])}   ${ratio((l) => Math.max(r.app.round[l], r.app.tube[l]))}`);
   }
   assert.ok([...branch, ...family('trunnion')].every((r) => r.tube === 0.5), 'every one has half the pipe\'s wall');
-  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']) }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
+  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
   const trunnion = family('trunnion');
   assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']) }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
   const nozzle = family('nozzle');
@@ -57,7 +60,8 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
   assert.deepEqual({ models: lugs.length, torsionLow: lugLow(['MT']).map(pct), otherLow: pct(lugLow(PULL_AND_BENDING)[1]) }, { ...F.lug, torsionLow: [...F.lug.torsionLow] }, 'N1 lug');
   assert.ok(lugs.every((r) => r.solid.MT.at > 0.4 && r.solid.MT.at < 1), 'under torsion the highest is off the middle');
   const said = (key, words) => { for (const w of words) assert.ok(NOT_READ[key].text.includes(w), `N1 the ${key} warning holds "${w}"`); };
-  said('branch', ['17 to 37 % high under bending', 'from 11 % low to 19 % high', 'as thick as the run was not compared']);
+  said('branch', ['17 to 37 % high under bending', 'from 11 % low to 19 % high', 'as thick as the run was not compared', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
+  assert.match(BRANCH_TORSION_HELD, /up to 11 % low \(on 6 of 10 solid models\)/u);
   said('trunnion', ['22 to 44 % high under a pull or bending', '3 to 26 % high under torsion']);
   said('nozzle', ['shell\'s side only', 'up to 3.8 times', '1.8 to 5.1 times', '9 to 64 % low', 'up to 46 % low']);
   said('lug', ['middles', '59 to 77 % low', 'up to 23 % low', 'not compared']);
@@ -163,5 +167,45 @@ ok('N5. the Branch tab points to neither joint\'s hot spot as the highest');
   assert.match(trunnionFatigueData({ state: 'done', results: [mesh(0, 'LINE')] }, state).problem, /no rigid weld/u);
 }
 ok('N6. the trunnion\'s screen: both sides of the rigid weld at the loads typed, or the reason why not');
+
+// N7.
+{
+  const point = (place, v) => ({ place, angle: 0, face: 'outside', across: v, along: 0, shear: 0 });
+  const unit = (id, range) => ({ id: `unit-${id}`, spot: 'fatigue-WELD_TUBE', name: id, unit: 'kN·m', range, thickness: 4, location: 'x' });
+  const results = [0, 1, 2].map((i) => ({ mesh: { unknowns: 5000 * 4 ** i }, geometry: { T: 8, Tpad: 8, tw: 4, toeWeld: 6, toePad: null, weld: { link: 'RIGID' } },
+    fatigueUnit: [unit('ML', 20), unit('MC', 40), unit('MT', 10)],
+    fatigueCases: Object.fromEntries([['ML', 20], ['MC', 40], ['MT', 10]].map(([l, v]) => [l, { round: [point('WELD', v / 2), point('WELD_TUBE', v)] }])) }));
+  const run = { state: 'done', results };
+  const page = (cycles, settings = {}) => fatigueBodyHtml('branch', { classId: 'FAT90', gammaM: 1, cycles, ...settings }, branchFatigueData(run, settings), { withhold: NOT_READ.branch.withhold });
+  const why = 'under torsion this screen reads up to 11 % low';
+  // Each moment alone.
+  for (const cycles of ['', '1000', '100000']) {
+    const [ml, mc, mt] = page(cycles).match(/<tr data-fatigue-unit.*?<\/tr>/gsu);
+    assert.match(mt, new RegExp(`<td>No verdict: ${why}`, 'u'), `N7 torsion alone at ${cycles || 'no'} cycles`);
+    assert.doesNotMatch(mt, /\d kN·m<\/td>/u); assert.match(mt, /<td>10\.000 per kN·m<\/td>/u, 'N7 its range is shown');
+    for (const row of [ml, mc]) { assert.doesNotMatch(row, /No verdict/u); if (cycles) assert.match(row, /<td>[\d.]+ kN·m<\/td>/u, 'N7 bending keeps its allowed moment'); }
+  }
+  // Between two states.
+  const typed = (a, b) => ({ mode: 'STATES', ...Object.fromEntries(Object.entries({ A: a, B: b }).flatMap(([k, [ML, MC, MT]]) => [[`${k}.ML`, ML], [`${k}.MC`, MC], [`${k}.MT`, MT]])) });
+  const verdictOf = (html) => /data-role="branch-fatigue-verdict" data-status="([A-Z_]+)"/u.exec(html)[1];
+  for (const [a, b] of [[['0', '0', '1'], ['0', '0', '0']], [['1', '1', '1'], ['0', '0', '-1']], [['0', '1', '0'], ['0', '0', '0.001']]]) {
+    for (const cycles of ['', '1000']) {
+      const html = page(cycles, typed(a, b));
+      assert.equal(verdictOf(html), 'NOT_ALL_READ', `N7 states ${a} and ${b}`);
+      assert.doesNotMatch(html, /Fits|shoe__verdict--ok|Governing|\d,\d{3}|over 10/u); assert.ok(html.includes(`No fatigue verdict: ${why}`));
+      assert.equal((html.match(/<td>—<\/td><td>—<\/td><td>No verdict<\/td>/gu) ?? []).length, 2, 'N7 no cycles or damage in any row');
+    }
+  }
+  const failing = page('2000000', typed(['0', '3', '1'], ['0', '0', '0'])); // 130 MPa on the branch, 65 on the run
+  assert.equal(verdictOf(failing), 'FAILS', 'N7 one that already fails still fails');
+  assert.match(failing, /Does not fit.*Governing.*For the others: under torsion/su); assert.match(failing, /<td>No verdict<\/td>/u); assert.doesNotMatch(failing, /<td>Fits<\/td>/u);
+  for (const mt of ['0', '5', '-0.3']) assert.equal(verdictOf(page('1000', typed(['0', '1', mt], ['0', '0', mt]))), 'OK', `N7 the same torsion in both (${mt}) has no range`);
+  assert.equal(verdictOf(page('2000000', typed(['0', '3', '1'], ['0', '0', '1']))), 'FAILS');
+  // The trunnion's torsion reads high, so it is judged.
+  const trunnion = trunnionFatigueData({ state: 'done', results: results.map((r) => ({ ...r, cases: Object.fromEntries(['FA', 'FL', 'FC', 'ML', 'MC', 'MT'].map((l) => [l, r.fatigueCases[l] ?? r.fatigueCases.ML])) })) },
+    { loads: { FA: '0', FL: '0', FC: '0', ML: '0', MC: '0', MT: '1000' }, trunnion: { wall: '4' } });
+  assert.ok(trunnion.groups.every((g) => !g.held)); assert.match(fatigueBodyHtml('trunnion', { cycles: 1000 }, trunnion), /data-status="OK"/u, 'N7 the trunnion\'s torsion is judged');
+}
+ok('N7. a branch\'s torsion gets no pass, alone or in a range between two states; what fails still fails');
 
 console.log(`wrc-fatigue-not-read-check: ${checks} pass`);
