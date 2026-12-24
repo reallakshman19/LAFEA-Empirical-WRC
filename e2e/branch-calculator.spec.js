@@ -100,6 +100,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(noFatigue).toContainText('it needs the run with the rigid weld');
   await expect(fatigueMoments).toHaveCount(0);
   await expect(tab.locator('[data-role="branch-fatigue-note"]')).toContainText('by up to 7 %');
+  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('1.8 to 6.7 times with one');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');

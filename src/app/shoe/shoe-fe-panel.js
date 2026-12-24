@@ -17,6 +17,7 @@ import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
 import { judgedRanges, shoeStationRanges } from '../fatigue/fatigue-ranges.js';
+import { NOT_READ } from '../fatigue/not-read.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -65,6 +66,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
   // Roadmap 3.2: each load case's hot spots from the latest run, the case's loads taken as the range from zero to them.
   const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'shoe',
+    notRead: () => NOT_READ.shoe,
     intro: 'From the shell FE run above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, from zero to them, or between two of the load cases, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
     zeroWords: 'From zero to each load case, each load cycling on its own',
     statesHtml: (s) => caseChoiceHtml((run?.state ?? getState()).cases, s),

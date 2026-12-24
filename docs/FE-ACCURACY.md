@@ -2,6 +2,9 @@
 
 2026-12-24, agent ADV/FEA (roadmap 1.4). A study: no solver, mesh, default, recorded value or limit changed.
 
+**Decided by the owner on 2026-12-24:** the meshes stay, and joints and thick walls are judged against the solid models, not CalculiX's shells
+(`tools/calculix/judge.mjs`; 46 of 70 quantities then pass the unchanged 3 %).
+
 31 of the 70 numbers compared with CalculiX's shells are more than 3 % apart (`tools/calculix/recorded-misses.json`).
 `tools/calculix/HANDOVER-SHELL-CORE.md`, section 5, sorts them: 14 a finer mesh, 9 through-wall shear, 3 both, 5 neither.
 This page asks the next question: **does closing them make the app more right?** The solid (3-D) CalculiX models are the judge.

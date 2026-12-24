@@ -7,14 +7,16 @@
 import { sectionFromSurfaces, stressCategories, withMembrane } from '../../core/stress-categories/index.js';
 import { TRUNNION_FIELDS, normalizeTrunnionCase } from '../trunnion/trunnion-case.js';
 import { unitFactors } from '../trunnion/trunnion-compare.js';
+import { weldToeRead } from '../trunnion/trunnion-fe.js';
 import { wrcPressureStress } from '../wrc/wrc-pressure.js';
 import { ALLOWABLE_NOTE, BEAM_NOTE, pressureNote } from './notes.js';
 
 const PLACES = Object.freeze({ WELD: 'Weld', PAD_EDGE: 'Pad edge' });
 const value = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
-/** raw: the tab's case; result: one mesh's solveTrunnionFe. */
+/** raw: the tab's case; result: one mesh's solveTrunnionFe. { problem } where the weld toe cannot be read on every side. */
 export function trunnionCategories(raw, result) {
+  if (!weldToeRead(result)) return { problem: 'No stress categories: the section at the weld toe beside the trunnion (C and D) cannot be read, so the highest is not known.' };
   const c = normalizeTrunnionCase(raw);
   const { Rm, T, Tpad } = result.geometry;
   const pressure = value(c.design.pressure);

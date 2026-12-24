@@ -62,6 +62,8 @@ const SCRIPT_TIMEOUT = {
   // The pipe trunnion's shell FE: six EPRI benchmark trunnions, the nozzle-model comparison and a three-level mesh
   // study, about 1¾ minutes alone.
   'wrc-pipe-trunnion-fe-check.mjs': 900000,
+  'wrc-trunnion-toe-check.mjs': 600000,
+  'wrc-trunnion-toe-falsifiers.mjs': 900000, // 17 runs of that check, side by side
   // The bare pipe's shell FE: three benchmarks and the workbook example on two meshes, about 1¾ minutes alone.
   'wrc-bare-pipe-fe-check.mjs': 900000,
   // The branch connection's shell FE: six EPRI TR-110996 models and the checks of the model, about 35 s alone.
@@ -69,6 +71,12 @@ const SCRIPT_TIMEOUT = {
   // Where the branch's C is read and the flag on its weld-line peak: nine solves, about 1¼ minutes alone; its falsifiers
   // run the quick part (about 8 s) once each.
   'wrc-branch-peak-check.mjs': 900000,
+  // One attachment on the in-browser mesh beside its own tab's model: fourteen solves, four at a time, about 3 minutes
+  // alone; its falsifiers run the quick part (about 10 s) once each.
+  'wrc-vessel-shell-check.mjs': 900000,
+  'wrc-vessel-shell-falsifiers.mjs': 900000,
+  'wrc-several-attachments-check.mjs': 900000,
+  'wrc-several-attachments-falsifiers.mjs': 900000,
   'wrc-branch-peak-falsifiers.mjs': 900000,
   // The weld-aware joint: eight coarse solves, about 25 s alone; its falsifiers run the quick part once each.
   'wrc-weld-link-falsifiers.mjs': 900000,

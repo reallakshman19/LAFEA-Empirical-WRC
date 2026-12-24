@@ -1,0 +1,27 @@
+/** Falsifiers for scripts/wrc-fatigue-not-read-check.mjs (docs/FATIGUE.md section 8): each break must fail the check. */
+import { isMain, runFalsifiers } from './lib/falsify.mjs';
+
+const TEXT = 'src/app/fatigue/not-read.js';
+const CORE = 'src/app/fatigue/iiw-fatigue.js';
+const CARD = 'src/app/fatigue/fatigue-card.js';
+const one = (name, file, find, replace) => ({ name, mutations: [{ file, find, replace }] });
+
+export const CHECK = 'scripts/wrc-fatigue-not-read-check.mjs';
+export const FALSIFIERS = [
+  one('the branch\'s side said to be lower than it is', TEXT, "'6.7'", "'2.7'"),
+  one('the trunnion\'s torsion said to be better than it is', TEXT, 'torsionLow: Object.freeze([19, 49])', 'torsionLow: Object.freeze([1, 9])'),
+  one('the lug\'s corner left out', TEXT, 'torsionLow: Object.freeze([59, 77])', 'torsionLow: Object.freeze([33, 54])'),
+  one('a hot spot that would fit gets its cycles', CORE, "if (withhold && status !== 'FAILS')", 'if (false)'),
+  one('a hot spot that fails is hidden too', CORE, "if (withhold && status !== 'FAILS')", 'if (withhold)'),
+  one('the screen as a whole still fits', CORE, "withhold ? 'NOT_ALL_READ' : ", ''),
+  one('the page calls it a fit', CARD, "NOT_ALL_READ: 'No verdict'", "NOT_ALL_READ: 'Fits'"),
+  one('the page colours it as a fit', CARD, "NOT_ALL_READ: ''", "NOT_ALL_READ: 'shoe__verdict--ok'"),
+  one('the allowed moment is given anyway', CARD, "withhold || u.status === 'NO_VERDICT'", "u.status === 'NO_VERDICT'"),
+  one('the warning is not drawn', CARD, "put('fatigue-not-read', notReadHtml(name, missed));", "put('fatigue-not-read', '');"),
+  one('the warning withholds nothing', CARD, 'withhold: Boolean(missed?.withhold)', 'withhold: false'),
+  one('the warning is below the results', CARD, '    <div data-slot="fatigue-not-read"></div>\n    <div data-slot="fatigue-inputs"></div>\n    <div data-slot="fatigue-states"></div>\n    <div data-slot="fatigue-body"></div>', '    <div data-slot="fatigue-inputs"></div>\n    <div data-slot="fatigue-states"></div>\n    <div data-slot="fatigue-body"></div>\n    <div data-slot="fatigue-not-read"></div>'),
+  one('the trunnion tab has no warning', 'src/app/trunnion/trunnion-panel.js', '    notRead: () => NOT_READ.trunnion,\n', ''),
+  one('a lug gets the nozzle\'s warning', 'src/app/wrc/wrc-fatigue.js', "'halfWidth' in run.result.geometry ? NOT_READ.lug : NOT_READ.nozzle", 'NOT_READ.nozzle'),
+  one('the joint sentence sends them to the rigid weld again', 'src/app/branch/branch-joint-view.js', "Neither hot spot is the highest stress at the weld: both are on the run's side only.", 'Use the rigid-weld hot spot.'),
+];
+if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

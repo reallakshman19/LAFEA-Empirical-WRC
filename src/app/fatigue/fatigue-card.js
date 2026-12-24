@@ -10,7 +10,7 @@
  * `perUnit: [{ name, unit, range, thickness }]`: the hot-spot range per unit of each load, from which the screen gives
  * the load range that the typed cycles allow. statesHtml(settings): the tab's inputs for the range between two load states
  * (loadStateHtml below, or its own), shown while settings.mode is 'STATES'; a tab without it has no such choice. limits: the
- * tab's own limits, added to the screen's. A range that has not passed its convergence verdict gets no cycles, no
+ * tab's own limits, added to the screen's. notRead(): what the tab's screen misses (not-read.js), shown above the results at every draw. A range that has not passed its convergence verdict gets no cycles, no
  * allowed range and no verdict on either table (iiw-fatigue.js).
  */
 import { verdictCell } from '../convergence/verdict-chip.js';
@@ -26,8 +26,8 @@ const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 export const cyclesWords = (n) => (n === null ? '—' : n === Infinity ? 'no limit (no range)' : n > 1e9 ? 'over 10⁹' : Math.round(n).toLocaleString('en'));
 
 export const DEFAULT_FATIGUE_SETTINGS = Object.freeze({ cycles: '', amplitude: IIW_DEFAULT_AMPLITUDE, classId: IIW_DEFAULT_CLASS, gammaM: IIW_DEFAULT_GAMMA_M, mode: 'ZERO' });
-const STATUS_CLASS = Object.freeze({ OK: 'shoe__verdict--ok', NO_VERDICT: '', FAILS: 'shoe__verdict--bad', NO_CYCLES: '' });
-const ROW_WORDS = Object.freeze({ OK: 'Fits', NO_VERDICT: 'No verdict', FAILS: 'Does not fit', NO_CYCLES: '—' });
+const STATUS_CLASS = Object.freeze({ OK: 'shoe__verdict--ok', NO_VERDICT: '', NOT_ALL_READ: '', FAILS: 'shoe__verdict--bad', NO_CYCLES: '' });
+const ROW_WORDS = Object.freeze({ OK: 'Fits', NO_VERDICT: 'No verdict', NOT_ALL_READ: 'No verdict', FAILS: 'Does not fit', NO_CYCLES: '—' });
 
 const options = (list, chosen) => list.map((c) => `<option value="${esc(c.id)}"${c.id === chosen ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
 
@@ -65,13 +65,16 @@ export function fatigueTableHtml(name, screen, settings = {}) {
   </tbody></table>`;
 }
 
-/** The section's body for settings and the tab's rows (null before an FE run). Pure: HTML. */
-export function fatigueBodyHtml(name, settings, data) {
+/** What the screen does not read, above its results: { title, text }, or null for nothing (not-read.js). */
+export const notReadHtml = (name, notRead) => (notRead ? `<div class="shoe__verdict shoe__verdict--bad" role="note" data-role="${name}-fatigue-not-read"><strong>${esc(notRead.title)}</strong> ${esc(notRead.text)}</div>` : '');
+
+/** The section's body for settings and the tab's rows (null before an FE run). withhold: no cycles, allowed load or "Fits" (not-read.js). Pure: HTML. */
+export function fatigueBodyHtml(name, settings, data, { withhold = false } = {}) {
   if (!data) return '<p class="wrc__help">Run the shell FE above: the screen uses its hot spots.</p>';
   if (data.problem) return `<p class="wrc__help" data-role="${name}-fatigue-none"><strong>${esc(data.problem)}</strong></p>`;
   const parts = [];
   for (const group of data.groups) {
-    const screen = screenFatigue(group.rows, settings);
+    const screen = screenFatigue(group.rows, settings, { withhold });
     if (!screen.ok) return `<p class="wrc__help" data-role="${name}-fatigue-problems">${screen.problems.map(esc).join(' ')}</p>`;
     if (!screen.rows.length) continue;
     const g = screen.governing;
@@ -86,7 +89,7 @@ export function fatigueBodyHtml(name, settings, data) {
     parts.push(`<table class="wrc__table" data-role="${name}-fatigue-per-unit"><thead><tr><th>Load</th><th>Class of that hot spot</th><th>Hot-spot range per unit, MPa</th><th>Wall, mm</th><th>f(t)</th><th>Range of this load alone that the typed cycles allow</th><th>Convergence of the range</th></tr></thead><tbody>
       ${screen.rows.map((u) => {
         const allowed = u.allowedRange === null ? null : u.allowedRange / u.range;
-        return `<tr data-fatigue-unit="${esc(u.unitId)}"><td>${esc(u.name)}${whereWords(u) ? ` <small>(${esc(whereWords(u))})</small>` : ''}</td>${classCell(u.id, settings)}<td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${f3(u.thicknessFactor)}</td><td>${u.status === 'NO_VERDICT' ? 'No verdict' : allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
+        return `<tr data-fatigue-unit="${esc(u.unitId)}"><td>${esc(u.name)}${whereWords(u) ? ` <small>(${esc(whereWords(u))})</small>` : ''}</td>${classCell(u.id, settings)}<td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${f3(u.thicknessFactor)}</td><td>${withhold || u.status === 'NO_VERDICT' ? 'No verdict' : allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
       }).join('')}
     </tbody></table>`);
   }
@@ -98,6 +101,7 @@ export function fatigueBodyHtml(name, settings, data) {
 export function fatigueSectionHtml(name, { intro, limits = [] }) {
   return `<h3 class="wrc__h3">Fatigue screen (IIW hot spot)</h3>
     <p class="wrc__help">${esc(intro)} Method: ${esc(IIW_SOURCE)}; S-N curve 2·10⁶ cycles at FAT, slope 3 to 10⁷ cycles, then slope 22 (5 for cycles of mixed size); f(t) = (25/t)^0.3 above 25 mm. ${esc(IIW_CURVE_BASIS)} A hot spot that has not converged gets no verdict. A screen beside the FE: no hand number or verdict above changes.</p>
+    <div data-slot="fatigue-not-read"></div>
     <div data-slot="fatigue-inputs"></div>
     <div data-slot="fatigue-states"></div>
     <div data-slot="fatigue-body"></div>
@@ -105,7 +109,7 @@ export function fatigueSectionHtml(name, { intro, limits = [] }) {
 }
 
 /** Keeps the section's inputs and draws it. Returns { refresh, settings, destroy }. */
-export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, zeroWords = 'From zero to the loads typed, each load cycling on its own', limits = [], storage = globalThis.localStorage }) {
+export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, notRead = () => null, zeroWords = 'From zero to the loads typed, each load cycling on its own', limits = [], storage = globalThis.localStorage }) {
   const key = `lafea.fatigue.${name}`;
   let settings = { ...DEFAULT_FATIGUE_SETTINGS };
   try { settings = { ...settings, ...JSON.parse(storage?.getItem(key) ?? '{}') }; } catch { /* a bad saved value: defaults */ }
@@ -126,7 +130,9 @@ export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, zer
   };
   const draw = () => {
     drawStates();
-    put('fatigue-body', fatigueBodyHtml(name, settings, rowsOf(settings)));
+    const missed = notRead();
+    put('fatigue-not-read', notReadHtml(name, missed));
+    put('fatigue-body', fatigueBodyHtml(name, settings, rowsOf(settings), { withhold: Boolean(missed?.withhold) }));
   };
   const onInput = (event) => {
     const el = event.target.closest('[data-fatigue]');

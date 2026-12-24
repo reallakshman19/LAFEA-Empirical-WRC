@@ -14,7 +14,7 @@ import { lessMillTolerance } from '../shoe/shoe-kellogg.js';
 import { tresca } from '../shoe/shoe-fe.js';
 import { TRUNNION_FIELDS, kelloggInput, normalizeTrunnionCase } from './trunnion-case.js';
 import { inputRequiredText, missingInputs } from '../ui-kit/fields.js';
-import { trunnionFeProblems } from './trunnion-fe.js';
+import { trunnionFeProblems, weldToeRead } from './trunnion-fe.js';
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 
@@ -44,7 +44,20 @@ export function unitFactors(raw) {
   return { FA: k.FA / 1000, FL: k.FL / 1000, FC: k.FC / 1000, ML: k.ML / 1e6, MC: k.MC / 1e6, MT: k.MT / 1e6 };
 }
 
-/** The FE result (one mesh) combined for the case. */
+/** What stands beside the FE's numbers for this case, in words: [{ id, text }]. result: any one mesh's. */
+export function trunnionFeNotes(raw, result) {
+  const c = normalizeTrunnionCase(raw);
+  return [
+    ...(weldToeRead(result) ? [] : [{ id: 'unread', text: 'No governing stress at the weld toe: beside the trunnion (C and D) the toe is so close to the shells\' own weld line that this model has no stress to read there. The numbers at A and B are not the largest until C and D are known. Check the weld toe another way.' }]),
+    ...(c.pad.on ? [{ id: 'pad', text: 'With a pad, do not rely on the weld toe stress alone: this model has no weld. In the one padded trunnion checked against a solid model with its weld, this tab\'s example, the stress under the moment around the pipe read 13 % low, and with the toe where it now is that case cannot be read.' }] : []),
+  ];
+}
+
+/** Why no governing stress is named: a toe that cannot be read, or a load still blank. */
+export const noGoverningWords = (notes) => (notes.some((n) => n.id === 'unread') ? 'as C and D cannot be read' : 'until every load is typed');
+
+/** The FE result (one mesh) combined for the case. A place with a point that cannot be read has no largest stress, and the
+ * weld then no governing one (null): the points that are left may not hold it. */
 export function combineFe(result, raw) {
   const f = unitFactors(raw);
   const names = Object.keys(f);
@@ -59,13 +72,15 @@ export function combineFe(result, raw) {
     };
   });
   const places = {};
-  for (const r of rows) {
+  const unread = new Set(rows.filter((r) => !Number.isFinite(r.signed.stressIntensity)).map((r) => r.place));
+  for (const place of unread) places[place] = { along: { value: NaN }, around: { value: NaN } };
+  for (const r of rows.filter((x) => !unread.has(x.place))) {
     const p = (places[r.place] ??= { along: { value: 0 }, around: { value: 0 } });
     if (r.kellogg.along > p.along.value) p.along = { value: r.kellogg.along, location: r.location, beam: r.kellogg.beam };
     if (r.kellogg.around > p.around.value) p.around = { value: r.kellogg.around, location: r.location };
   }
   const weld = rows.filter((r) => r.place === 'WELD');
-  const governing = weld.reduce((a, b) => (b.signed.stressIntensity > a.signed.stressIntensity ? b : a));
+  const governing = unread.has('WELD') ? null : weld.reduce((a, b) => (b.signed.stressIntensity > a.signed.stressIntensity ? b : a));
   return { rows, places, governing };
 }
 
@@ -95,5 +110,5 @@ export function trunnionFeComparison(raw, kellogg, results) {
       }
     }
   }
-  return { rows, governing: last.governing, points: last.rows.filter((r) => r.place === 'WELD') };
+  return { rows, governing: last.governing, points: last.rows.filter((r) => r.place === 'WELD'), notes: trunnionFeNotes(c, results.at(-1)) };
 }

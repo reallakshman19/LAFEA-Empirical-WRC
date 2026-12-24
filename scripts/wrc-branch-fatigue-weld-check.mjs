@@ -40,7 +40,7 @@ const rows = sizes.rows.filter((r) => r.family === 'branch-weld');
   assert.equal(pct(1 / (1 + Math.min(...mc)) - 1), F.allowedRangeOver, 'the allowed range too large by');
   const main = off('main', 'MC').filter((v) => v < -0.03);
   const { text } = branchFatigueNote();
-  for (const words of [`read ${pct(Math.max(...main))} to ${pct(Math.min(...main))} % low`, `on ${F.branches} branches without a pad`, `low on ${F.outOfPlane.low},`, `by up to ${F.outOfPlane.mostLow} %`, `up to ${F.outOfPlane.highest} % high`, `up to ${F.allowedRangeOver} % too large`, `In-plane read ${F.inPlane.least} to ${F.inPlane.highest} % high`, 'Torsion, and a branch with a pad, were not compared']) assert.ok(text.includes(words), `the note holds "${words}"`);
+  for (const words of [`read ${pct(Math.max(...main))} to ${pct(Math.min(...main))} % low`, `on ${F.branches} branches without a pad`, `low on ${F.outOfPlane.low},`, `by up to ${F.outOfPlane.mostLow} %`, `up to ${F.outOfPlane.highest} % high`, `up to ${F.allowedRangeOver} % too large there`, `In-plane read ${F.inPlane.least} to ${F.inPlane.highest} % high`, 'are in the warning above']) assert.ok(text.includes(words), `the note holds "${words}"`);
   const p = (v) => `${v < 0 ? '-' : '+'}${Math.abs(v * 100).toFixed(1)} %`.padStart(8);
   console.log('  radius d/D tube   MC no weld  rigid   ML no weld  rigid');
   rows.forEach((r, i) => console.log(`  ${String(r.radius).padStart(4)} ${r.size} ${r.tube}   ${p(off('main', 'MC')[i])} ${p(mc[i])}   ${p(off('main', 'ML')[i])} ${p(ml[i])}`));

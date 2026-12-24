@@ -129,11 +129,12 @@ export function solveRigidFaces(root, name, mesh, { E, nu, held, faces, dofs, lo
   }));
 }
 
-/** Stress along the pipe (x) or round it (h) at a point: an angle from the top, x and a radius. A node must be there. */
+/** Stress along the pipe (x), round it (h) or the shear between the two (s) at a point: an angle from the top, x and a radius. A node must be there. */
 export function pipeStress(mesh, solved, { x, angle, radius, key }) {
   const id = mesh.find([x, radius * Math.sin(angle), radius * Math.cos(angle)]);
   if (!id) throw new Error('A read point has no node.');
   const s = solved.stress(id); const [c, d] = [Math.cos(angle), Math.sin(angle)];
+  if (key === 's') return c * s[3] - d * s[5];
   return key === 'x' ? s[0] : c * c * s[1] + d * d * s[2] - 2 * c * d * s[4];
 }
 

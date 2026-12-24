@@ -15,7 +15,7 @@ import { branchFeInput } from '../../../src/app/branch/branch-fe.js';
 import { solveNozzleShell, wrcLoadsToShell } from '../../../src/app/lafea/nozzle-shell.js';
 import { DEFAULT_TRUNNION_CASE } from '../../../src/app/trunnion/trunnion-case.js';
 import { feTrunnionInput } from '../../../src/app/trunnion/trunnion-compare.js';
-import { buildTrunnionFe, solveTrunnionFe } from '../../../src/app/trunnion/trunnion-fe.js';
+import { buildTrunnionFe, solveTrunnionFe, weldToeRead } from '../../../src/app/trunnion/trunnion-fe.js';
 import { ROUND_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
 import { ccxVersion } from '../lib/ccx.mjs';
 import { answer, option, runJobs } from './jobs.mjs';
@@ -91,10 +91,12 @@ const SIDES = {
     }
     const solve = (more) => solveTrunnionFe({ ...inputOf(s), ...more }, { level: 1, poissonRatio: NU });
     const read = (r) => shownOf(s.family, surfaceOf((load, p) => r.cases[load].points.find((q) => q.place === 'WELD' && q.location === p), 'totalLongitudinal'));
-    if (!s.leg) return read(solve());
+    /** Beside a large trunnion on a thick wall the app has no stress to read (toeBeside): null, under the loads whose largest needs it. */
+    const known = (r, values) => (weldToeRead(r) ? values : Object.fromEntries(Object.entries(values).map(([load, v]) => [load, Number.isFinite(v) ? v : null])));
+    if (!s.leg) { const r = solve(); return known(r, read(r)); }
     const across = (r) => Object.fromEntries(Object.keys(ACROSS).map((load) => [load, largestOf(r.cases[load].points.filter((q) => q.place === 'WELD').map((q) => (/^[AB]/.test(q.location) ? q.totalLongitudinal : q.circumferential)))]));
-    const rigid = solve({ weldLink: 'RIGID' });
-    return { line: read(solve({ weldLink: 'LINE' })), rigid: read(rigid), acrossMain: across(solve({ weldLeg: undefined })), acrossRigid: across(rigid) };
+    const [line, rigid, main] = [solve({ weldLink: 'LINE' }), solve({ weldLink: 'RIGID' }), solve({ weldLeg: undefined })];
+    return { line: known(line, read(line)), rigid: read(rigid), acrossMain: known(main, across(main)), acrossRigid: across(rigid) };
   },
 };
 
@@ -115,7 +117,7 @@ async function main() {
     return { name, ...SIZES[name], solid, app, ...(across ? { across: { solid: across, main, rigid } } : {}), ...(moved ? { finer: moved } : {}) };
   });
   const problems = rows.flatMap((r) => Object.entries(r.finer ?? {}).filter(([, v]) => !(Math.abs(v) <= MESH)).map(([k, v]) => `${r.name}, ${k}: a finer mesh moves it by ${(v * 100).toFixed(1)} %.`));
-  const off = (from, to) => Object.keys(to).map((k) => `${k} ${((from[k] / to[k] - 1) * 100).toFixed(0).padStart(4)} %`).join('  ');
+  const off = (from, to) => Object.keys(to).map((k) => `${k} ${from[k] === null ? 'none' : ((from[k] / to[k] - 1) * 100).toFixed(0).padStart(4)} %`).join('  ');
   for (const r of rows) console.log(`${r.name.padEnd(30)} ${r.leg ? `line ${off(r.app.line, r.solid)}   rigid ${off(r.app.rigid, r.solid)}` : off(r.app, r.solid)}`);
   console.log('\nAcross the toe, against the welded solid');
   for (const r of rows.filter((x) => x.across)) console.log(`${r.name.padEnd(38)} no weld ${off(r.across.main, r.across.solid)}   rigid ${off(r.across.rigid, r.across.solid)}`);
@@ -130,6 +132,6 @@ async function main() {
 if (process.argv[2] === '--one') {
   const [name, side, root, mesh] = process.argv.slice(3);
   const values = SIDES[side](SIZES[name], root, Number(mesh));
-  for (const v of Object.values(values).flatMap((x) => (typeof x === 'object' ? Object.values(x) : [x]))) if (!Number.isFinite(v)) throw new Error(`${name}, ${side}: a stress has no number.`);
+  for (const v of Object.values(values).flatMap((x) => (x && typeof x === 'object' ? Object.values(x) : [x]))) if (v !== null && !Number.isFinite(v)) throw new Error(`${name}, ${side}: a stress has no number.`);
   answer(values);
 } else await main();
