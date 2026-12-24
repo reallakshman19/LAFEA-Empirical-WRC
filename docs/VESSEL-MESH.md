@@ -105,7 +105,27 @@ Two or more attachments on one shell, each with its own six unit loads. Copied f
 not the distance at which the other's loads stop mattering: at 190 mm the second nozzle's pull still puts 28 % of its own highest stress
 beside the first, at 320 mm 15 %. At 124 mm, both pulled, the stress beside the first is 41 % above what it is pulled alone.
 
-## 5. Limits
+## 5. Step 3.4b: "Solve the whole shell" on the WRC 537 tab
+
+A box under "Shell FE for every attachment" (`whole-shell.js`, `whole-shell-panel.js`, `whole-shell-worker.js`; loaded when it is first opened). For each
+load case and attachment it shows the highest stress intensity of WRC 537's 8 points **alone** and **in the whole shell**, and the change:
+what the other attachments do. The whole shell is judged on three meshes. It changes no WRC 537 number, no other FE result and no verdict.
+
+- **Each attachment is the tab's own cross-check model of it:** the same plug (10 walls round, 4 for a lug), at the pad's edge where there is a pad.
+- **Load cases act together by name**, whatever their capitals. An attachment without a case of that name is not loaded, and the table says so.
+- **Refused in words:** one attachment only, overlaps, a sphere, a missing length, angle or load, two cases of one name on an attachment.
+
+**Which way things point.** With one attachment the signs of the sideways loads and moments only matter between themselves. With two they decide whether a
+nozzle tips towards its neighbour. The model takes them from the app's own conversion of global loads (`vessel-axes.js`), and the check holds it to
+that at 15 positions: the loads on the shell are exactly the reverse of the forces typed, which act on the pipe.
+
+**Found on the way, not changed:** by that same conversion a positive Ml tips the attachment towards the *far* end, so WRC 537's A is on that side.
+The tab's own cross-check has A towards the end the station is measured from. For an attachment at mid length that is only a name. For one nearer an end it is
+solved as if it stood as far from the other end: on the example's N1 (1000 mm along 4000 mm) 95.3 MPa at D where this model has 99.7, 5 % more, and
+with the station turned about the two agree within 1 %. The cross-check's picture on the unrolled shell is turned about in the same way. Its
+numbers are recorded in several checks, so a change is the owner's decision.
+
+## 6. Limits
 
 Cylinders only: no head, sphere or cone. An attachment's radius at most 0.95 of the shell's. The size round the cylinder is at most a twelfth of the way round. Holes need at least two of
 their own steps between them, and one step to an end.

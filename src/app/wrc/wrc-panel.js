@@ -115,6 +115,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
+  let wholeShell = null; // roadmap 3.4b: whole-shell-panel.js, once its box has been opened
   let feMapOn = false; // Phase 7.2: the shell-FE field drawn next to the estimate
   let lastFe = null; // …as last drawn: { fields, cases }, for the probe
   // Shared drawing step K2: undo and redo of the inputs (not of which attachment or load case is selected).
@@ -199,6 +200,10 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         </div>
         <p class="wrc__help" data-slot="vfeStatus"></p>
         <div data-slot="vfeTable"></div>
+      </details>
+      <details class="wrc__vfe" data-role="whole-shell"><summary>Solve the whole shell: attachments that affect each other (on request)</summary>
+        <p class="wrc__fieldhelp">Puts every attachment on one shell in one shell FE model and shows how far the others change the stress at each, against the same attachment by itself. Give load cases that act together the same name. It runs in the background, changes no WRC 537 number and no other FE result, and decides no pass or fail.</p>
+        <div data-slot="wholeShell"></div>
       </details>
     </section>
     <div class="wrc__body">
@@ -682,7 +687,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     checks = vesselChecks(cases, check.rows.map((r) => r.batch));
     // Step E1: the drawings, the layout and the FE are for a cylinder; a sphere or head shows a note instead.
     const sphere = isSphereShell(state);
-    for (const sel of ['.wrc__sketch', '.wrc__unrolled', '[data-role="preview3d"]', '[data-role="vessel-fe"]', '[data-slot="fe"]']) $(sel).hidden = sphere;
+    for (const sel of ['.wrc__sketch', '.wrc__unrolled', '[data-role="preview3d"]', '[data-role="vessel-fe"]', '[data-role="whole-shell"]', '[data-slot="fe"]']) $(sel).hidden = sphere;
     $('[data-role="sphere-canvas-note"]').hidden = !sphere;
     if (sphere) {
       lastMap = null;
@@ -713,6 +718,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       </div>` : '';
     $('[data-slot="vesselChecks"]').innerHTML = vesselChecksHtml(cases);
     renderVesselFe();
+    if (wholeShell && (wholeShell.running || $('[data-role="whole-shell"]').open)) wholeShell.refresh();
     if (!sphere && preview3d && $('[data-role="preview3d"]').open) preview3d.update(cases, vessel.active);
     if (focusSel && !focusedAtt.isConnected) $(focusSel)?.focus({ preventScroll: true });
   }
@@ -1718,6 +1724,15 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   bindUndoKeys(doc, host, { undo: undoStep, redo: redoStep });
 
   $('[data-role="vessel-fe"]').addEventListener('toggle', () => renderVesselFe());
+  // Roadmap 3.4b: every attachment in one model, loaded the first time it is opened.
+  $('[data-role="whole-shell"]').addEventListener('toggle', async (event) => {
+    if (!event.target.open || wholeShell) { wholeShell?.refresh(); return; }
+    const slot = $('[data-slot="wholeShell"]');
+    try {
+      const { mountWholeShell } = await import('../vessel-mesh/whole-shell-panel.js');
+      wholeShell ??= mountWholeShell(slot, { getVessel: () => vessel, stress: (mpa) => S(mpa, 2), unit: () => U().stress, announce });
+    } catch { slot.innerHTML = '<p class="wrc__help">This part could not be loaded. Check the connection, then close it and open it again.</p>'; }
+  });
 
   // Canvas A6: the 3-D preview's code is fetched the first time it is opened, so the first load does not grow.
   $('[data-role="preview3d"]').addEventListener('toggle', async (event) => {
@@ -1807,7 +1822,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       : null),
     setCase,
     setVessel,
-    destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
+    destroy() { clearTimeout(announceTimer); wholeShell?.destroy(); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
   };
 }
 
