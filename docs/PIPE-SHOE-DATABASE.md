@@ -61,7 +61,7 @@ A blank force counts as 0, as in the workbook (only NPS 0.5 CS has one). The loo
 | Arrangement (local stress) | NPS below 3: A; below 30: E; otherwise F |
 | Shoe section (weld) | NPS up to 4: section A (one web); otherwise B (web with end gussets) |
 | Sc | The class's pipe grade in B31.3-2022 Table A-1's first column (up to 100 °F) × 6.894757; SS by the stainless choice (D3) |
-| Sh | The grade's B31.3-2022 row, interpolated between neighbouring columns (D3, D5). CRA: the workbook's own value at 200 °C, typed elsewhere. |
+| Sh | The grade's B31.3-2022 row, interpolated between neighbouring columns (D3, D5). |
 | Shoe allowable | The support material at the design temperature (D4): CS → A283 Gr.C; SS → A240 316/316L, or by choice (D7) A387 Gr.11 Cl.1 from 450 °C, else A283 Gr.C, except NPS up to 1.5, which takes the material table's line-stop plate grade |
 | Load cases | Five: Sustain, Thermal, Hydrotest, Occasional and Blast. Each gets the table's three loads and the design pressure. |
 | Criteria ("Shoe workbook rules") | Sustain 2·Sh; Thermal 1.25·Sc + 0.25·Sh; Hydrotest 2.4·Sc; Occasional 1.5·(Sc + Sh); Blast 2·Sc; each at most 206.84 MPa (30,000 psi: Kellogg 3810 Table B note 1, which the workbook leaves out; K2 in `docs/PIPE-SHOE-PLAN.md` §9) |
@@ -72,7 +72,7 @@ and class. Each row brings what the rules above set by NPS: the OD, wall, pad si
 arrangement (or, for the weld table, the weld sheet's plates), the shoe allowable and the table's three loads, which go
 into every load case. What does not change with the NPS (the class's Sc and Sh, the pressure, the criteria, the load
 cases' names and kinds, pad on or off) is the shoe's own. A size whose own shoe material has no allowable at the
-temperature (the small duplex and CRA sizes, whose line stop is the class's material) is left out with a note, never
+temperature (the small duplex sizes, whose line stop is the class's material) is left out with a note, never
 given another size's allowable. The sizes the table gives no loads for (local-stress NPS 0.5 to 1.5) are checked
 with 0, as the workbook does, and named in a note: their pass is for pressure alone.
 
@@ -81,7 +81,7 @@ with 0, as the workbook does, and named in a note: their pass is for pressure al
 | Id | In the workbook | In the app |
 |---|---|---|
 | D2 | Its two shoe tables disagree: for the 26 sizes in both, most dimensions differ, and the loads range from 0.07× to 11×. So it checks local stress and the weld on different shoes. Its "Standard / High" switch on the weld sheet feeds no formula. | Both tables are kept exactly, named after their sheets, and the lookup sets a shoe up from either. **Settled by the owner, 2026-12-19: the weld table is the standard**, for the pipe and the weld alike. It is the default; the other is named "(older)" and its shoes say so. Only the older one has the other classes and NPS 0.5 to 1. |
-| D3 | The SS hot allowable at 200 and 400 °C is 316L's, while its own row "A312 TP316/316L" holds 316's, which are higher (about 111 against 91 MPa at 400 °C). CRA's value matches no row. CS and SDSS equal their rows; DSS is 0.03 % off. | **SS, settled by the owner 2026-12-19: a choice, 316L by default or 316**, one set for Sc, Sh and the small shoes' plate. The workbook mixed them: 316L's Sh with 316's Sc and plate. **Since 2026-12-24 each reads its own B31.3-2022 row up to 900 °F (482 °C).** The workbook's two SS values are the 316L row's, to 0.02 MPa. Before, 316L had only those two and used the next hotter one in between and for Sc, and 316 stopped at 427 °C, where the workbook's row drops and rises again. CRA's 160.64 MPa is not alloy 625's: it is 23.3 ksi, which the 2022 table gives for alloy 825 (N08825) at 200 °C. Which alloy the class means is the owner's to say. Until then CRA keeps the workbook's value at 200 °C, and you type Sh elsewhere. |
+| D3 | The SS hot allowable at 200 and 400 °C is 316L's, while its own row "A312 TP316/316L" holds 316's, which are higher (about 111 against 91 MPa at 400 °C). CRA's value matches no row. CS and SDSS equal their rows; DSS is 0.03 % off. | **SS, settled by the owner 2026-12-19: a choice, 316L by default or 316**, one set for Sc, Sh and the small shoes' plate. The workbook mixed them: 316L's Sh with 316's Sc and plate. **Since 2026-12-24 each reads its own B31.3-2022 row up to 900 °F (482 °C).** The workbook's two SS values are the 316L row's, to 0.02 MPa. Before, 316L had only those two and used the next hotter one in between and for Sc, and 316 stopped at 427 °C, where the workbook's row drops and rises again. **CRA is alloy 825, settled by the owner 2026-12-24.** The workbook names alloy 625 (B444 N06625), but its Sh, 160.64 MPa, is 23.3 ksi: alloy 825's (B423 N08825). Its Sc was alloy 625's 275.8 MPa, 1.7 times too high. Now Sc and Sh are both alloy 825's, at any temperature up to 482 °C, and the small shoes' plate is B424 N08825. |
 | D4 | The weld check uses a fixed shoe temperature (CS 206 °C, SS 450 °C), not the design temperature. The fillet sits on the pipe, so on a hotter pipe this is unconservative. | The shoe is checked at the design temperature, or at a shoe temperature you set and justify, and the source says so. This shows what the workbook hid: A283 Gr.C, the CS shoe plate, has no tabulated allowable above 750 °F (399 °C), so at 400 °C you are asked for it. The private check proves the workbook's SH at its own fixed temperature. |
 | D5 | Sh uses the 400 °C value at every temperature except exactly 200 °C, which is unconservative above 400 °C. | Interpolates the grade's row at the design temperature, and refuses outside the table or at a blank. At 400 °C this equals the workbook for CS. |
 | D6 | The weld sheet interpolates allowables between whole hundreds of °F, skipping the 50 °F columns. | Interpolates between neighbouring columns. It is equal for CS (A283 Gr.C at 206 °C); the SS shoe (A387 at 450 °C) differs, and the private check proves the workbook's way gives its number. |
@@ -114,6 +114,6 @@ with 0, as the workbook does, and named in a note: their pass is for pressure al
 Its falsifiers break the database and the rules 12 ways. Each break must fail the check.
 
 **`scripts/shoe-sizes-db-check.mjs`** (CI): for both tables, every class, 300 and 400 °C, with and without a pad,
-all 740 standard size rows check exactly as filling that NPS by hand (220 to a verdict; the rest stop at the same
+all 756 standard size rows check exactly as filling that NPS by hand (496 to a verdict; the rest stop at the same
 input problem either way, D3 or D4). Its 18 falsifiers break the size rows, the pasted loads and the report's title
 block.

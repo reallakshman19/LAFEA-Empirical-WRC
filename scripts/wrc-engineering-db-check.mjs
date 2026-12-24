@@ -143,7 +143,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
 
 {
   const pin = crypto.createHash('sha256').update(JSON.stringify(ALLOWABLE_ROWS)).digest('hex');
-  assert.equal(pin, '5d40375214cb160394568bc3cf38dcb9780e22f93fa120e5fc385fd2746af0b1', 'the Table A-1 rows changed');
+  assert.equal(pin, '5cc3a6f34477cc85817afa89006bbfdf2e2febac940bf72668870d6ef4e494d4', 'the Table A-1 rows changed');
   // The workbook copied the 2014 table by itself: at every column it did not interpolate, the two agree but for these.
   const changed = []; let same = 0;
   for (const [grade, { S, interpolated }] of Object.entries(SHOE_DB.allowables.grades)) {
@@ -164,8 +164,8 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
     ...[[100, 18.3, 16.8], [200, 18.3, 16.8], [300, 17.7, 16.3], [400, 17.1, 15.7], [500, 16.3, 15], [600, 15.3, 14.1], [650, 14.8, 13.6], [700, 14.3, 13.2], [750, 13, 12]].map(([T, a, b]) => `A283 Gr.C ${T}: ${a} → ${b}`),
   ]);
   const pipe = pipeGradeOptions().map((o) => o.value);
-  assert.deepEqual(materialOptions().map((g) => [g.label, g.options.length]), [['Plate', 7], ['Pipe', 13]]);
-  assert.ok(pipe.every((g) => !/^(A283|A516|A240|A387)/u.test(g)), 'plate grades are not offered for pipe');
+  assert.deepEqual(materialOptions().map((g) => [g.label, g.options.length]), [['Plate', 8], ['Pipe', 14]]);
+  assert.ok(pipe.every((g) => !/^(A283|A516|A240|A387|B424)/u.test(g)), 'plate grades are not offered for pipe');
   assert.deepEqual(materialOptions().flatMap((g) => g.options).filter((o) => /certified/u.test(o.label)).map((o) => o.label), ['A240 316, or certified 316 and 316L', 'A312 TP316, or certified 316 and 316L']);
   for (const [grade, row] of Object.entries(ALLOWABLE_ROWS)) {
     assert.ok(row.S.every((v, i) => i === 0 || v <= row.S[i - 1]), `${grade}: S never rises with temperature`);

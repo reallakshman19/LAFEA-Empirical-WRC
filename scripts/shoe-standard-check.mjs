@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import { CASE_KINDS, DEFAULT_SHOE_CASE, KELLOGG_TOTAL_LIMIT_MPA, isCapped, normalizeShoeCase, runShoeCase, sourceChanges } from '../src/app/shoe/shoe-case.js';
 import { kindOf } from '../src/app/shoe/shoe-loads.js';
+import { KSI_TO_MPA } from '../src/app/shoe/shoe-db.js';
 import { allowableAt, standardShoe } from '../src/app/shoe/shoe-lookup.js';
 import { allowablesFrom, applyAllowables, applyStandardShoe, standardSizes, weldTablePlates } from '../src/app/shoe/shoe-standard.js';
 
@@ -85,6 +86,8 @@ for (const k of ['Sc', 'Sh', 'shoeS']) assert.ok(ss316.materials[k] > 1.1 * ss.m
 assert.ok(!al.notes.some((n) => /^Stainless/u.test(n)), 'carbon steel says nothing about stainless');
 const hot = allowablesFrom({ grade: 'A312 TP316/316L', tempC: 500, shoeGrade: 'A240 TP316/316L' });
 assert.ok(hot.materials.Sh === undefined && hot.materials.shoeS === undefined && hot.notes.some((n) => /up to 482 °C/u.test(n)), 'past the last 316L value: type it');
+// A grade is its own row, also where the workbook gave its class another alloy's value (CRA, D3).
+assert.ok(rel(allowablesFrom({ grade: 'B444 N06625', tempC: 200, shoeGrade: 'A283 Gr.C' }).materials.Sh, (39.6 + 0.92 * (39.2 - 39.6)) * KSI_TO_MPA), 'alloy 625 at 200 °C (392 °F)');
 // Changing the choice leaves one stainless note, the new one.
 const both = applyAllowables(applyAllowables(c, ss, 'x'), ss316, 'x');
 assert.deepEqual(both.source.notes.filter((n) => /^Stainless/u.test(n)).map((n) => n.slice(0, 15)), ['Stainless: 316 ']);

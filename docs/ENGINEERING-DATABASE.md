@@ -10,7 +10,7 @@ ends. It is loaded with the tab that uses it, not with the first page.
 |---|---|---|---|
 | Outside diameter and nominal wall, 44 sizes (NPS 1/8 to 80), 766 walls | ASME B36.10M-2004 | Owner's PipeComponentData, `Piwt/B36-10 2004.csv` | `src/data/pipe-dimensions.js` |
 | Outside diameter and nominal wall, 25 sizes (NPS 1/8 to 30), 93 walls | ASME B36.19M-2004 | Owner's PipeComponentData, `Piwt/B36-19 2004.csv` | `src/data/pipe-dimensions.js` |
-| Allowable stress S of 13 pipe and 7 plate grades, to 900 °F at most | ASME B31.3-2022 Table A-1 (US customary) | The owner's copy, page by page | `src/data/allowable-stress.js` |
+| Allowable stress S of 14 pipe and 8 plate grades, to 900 °F at most | ASME B31.3-2022 Table A-1 (US customary) | The owner's copy, page by page | `src/data/allowable-stress.js` |
 | E of 10 material rows, mean thermal expansion of 7, Poisson's ratio of 9 materials | ASME BPVC Section II Part D, 2023 Edition, Metric: Tables TM-1, TM-3, TM-4, TM-5, TE-1, TE-4, TE-5, PRD | The owner's licensed copy, page by page | `src/data/physical-properties.js` |
 
 The owner confirmed these sources and editions, and publishing the pipe tables in this repository, on 2026-12-22. The
@@ -31,7 +31,7 @@ How the values are read:
 On 2026-12-24 the owner moved every tab from the retired shoe workbook's B31.3-2014 values to the 2022 edition, and
 approved publishing the values the tabs use. The pages are not in this repository.
 
-- **Checked twice.** All 222 values were compared with the book's text and read by eye on their pages. At the 139 columns
+- **Checked twice.** All 246 values were compared with the book's text and read by eye on their pages. At the 139 columns
   the workbook copied from the 2014 table, 117 are the same and 22 changed; the check names all 22.
 - **What changed:** A283 Gr.C is 8 % lower at every temperature (18.3 to 16.8 ksi cold). A516 Gr.60 is 6 % lower at 399 °C.
   A387 Gr.11 Cl.1 is 9 % lower at 482 °C. Titanium Gr.2 is 2.5 % lower at 66 °C. 316 no longer drops at 454 °C:

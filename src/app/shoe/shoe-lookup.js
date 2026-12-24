@@ -7,9 +7,9 @@
  * the WORKBOOK choice below reads it, and nothing offers that choice.
  *
  * Where the workbook took a shortcut, the app does the general thing and says so:
- *  - Sh at any temperature is the grade's row, linear between neighbouring columns (D5). A class whose own values are not
- *    its row's (CRA) keeps the workbook's value at its own temperature and gets no Sh elsewhere: the reason says to type
- *    it (D3).
+ *  - Sh at any temperature is the grade's row, linear between neighbouring columns (D5).
+ *  - CRA is alloy 825 (the owner, 2026-12-24). The workbook names alloy 625 for it, but its only Sh is alloy 825's, and
+ *    its Sc is alloy 625's, 1.7 times too high (D3).
  *  - Stainless 316/316L takes 316L's or 316's row throughout, by choice; 316L unless chosen (D3, the owner 2026-12-19).
  *    The workbook mixed them: 316L's Sh with 316's Sc and shoe plate.
  *  - The weld check's shoe allowable is the support material at the design temperature: the fillet sits on the pipe,
@@ -21,6 +21,7 @@
  * The owner's rule (2026-12-17): the workbook is not followed where it is technically wrong.
  * Pure: no DOM.
  */
+import { ALLOWABLE_ROWS } from '../../data/allowable-stress.js';
 import { allowableStress } from '../../data/engineering-db.js';
 import { KSI_TO_MPA, SHOE_DB } from './shoe-db.js';
 import { KELLOGG_TOTAL_LIMIT_MPA } from './shoe-case.js';
@@ -34,9 +35,6 @@ const AGREE = 1e-3;
 
 export const cToF = (c) => c * 1.8 + 32;
 const fmt = (v, d = 1) => Number(v.toFixed(d)).toString();
-
-/** The grades of a temperature table ('allowables' or 'hotYield'). */
-export const gradesOf = (table = 'allowables') => Object.keys(SHOE_DB[table].grades);
 
 /**
  * A grade's value in the workbook's own tables at a temperature (°C), linear between neighbouring columns (°F); the first column covers -20 to
@@ -76,6 +74,14 @@ export const isStainless = (grade) => /TP316\/316L$/u.test(String(grade));
 /** 316L's own rows, by the name both grades share. */
 const ROW_316L = Object.freeze({ 'A312 TP316/316L': 'A312 TP316L', 'A240 TP316/316L': 'A240 316L' });
 
+/** The grades to pick an allowable from. 316L's own rows are left out: the stainless choice picks them. */
+export const allowableGrades = () => Object.keys(ALLOWABLE_ROWS).filter((g) => !Object.values(ROW_316L).includes(g));
+
+/** CRA is alloy 825, not the alloy 625 the workbook names (D3, the owner 2026-12-24): its pipe, and its small shoes' plate. */
+const CRA = Object.freeze({ pipe: 'B423 N08825', plate: 'B424 N08825' });
+/** The pipe grade of a class; the workbook's own with its mixture. */
+export const classPipeGrade = (cls, stainless = DEFAULT_STAINLESS) => (cls === 'CRA' && stainless !== WORKBOOK_STAINLESS ? CRA.pipe : SHOE_DB.classGrade[cls]);
+
 /** Any grade's allowable at a temperature (°C), from Table A-1; 316/316L by the stainless choice. */
 export function allowableAt(grade, tempC, stainless = DEFAULT_STAINLESS) {
   if (stainless === WORKBOOK_STAINLESS) return valueAt(grade, tempC);
@@ -107,28 +113,24 @@ function classAgreesWithRow(cls) {
   });
 }
 
-/**
- * Sh of a class's pipe at a temperature (°C): its grade's row, 316/316L by the stainless choice (D3, D5). Where the
- * workbook's own class value is not its row's (CRA), that value at its own temperature and none elsewhere.
- */
-export function hotAllowable(cls, tempC, stainless = DEFAULT_STAINLESS) {
+/** The workbook's own Sh of a class (MPa): its class value at its temperatures, else its row where the two agree. */
+function workbookHotAllowable(cls, tempC) {
   const grade = SHOE_DB.classGrade[cls];
-  if (!grade) return { ok: false, problem: `No pipe grade for class "${cls}".` };
-  const workbook = stainless === WORKBOOK_STAINLESS;
-  const follows = classAgreesWithRow(cls);
-  if (!workbook && (follows || isStainless(grade))) {
-    const r = allowableAt(grade, tempC, stainless);
-    return r.ok ? r : { ...r, problem: `Type Sh: ${r.problem}` };
-  }
   const temps = SHOE_DB.classHotAllowable.temperaturesC;
   const own = SHOE_DB.classHotAllowable.MPa[cls] ?? [];
   const i = temps.indexOf(tempC);
   if (i >= 0 && own[i] !== null && own[i] !== undefined) return { ok: true, MPa: own[i], source: `the workbook's ${cls} hot allowable at ${tempC} °C` };
-  if (!follows) {
-    const at = temps.filter((_, k) => own[k] !== null && own[k] !== undefined).join(' and ');
-    return { ok: false, problem: `Type Sh: the workbook gives ${cls} its own hot allowable only at ${at} °C, and the ${grade} row gives higher values (D3).` };
-  }
+  if (!classAgreesWithRow(cls)) return { ok: false, problem: `Type Sh: the workbook has no ${cls} hot allowable of its own at ${fmt(tempC)} °C (D3).` };
   return valueAt(grade, tempC);
+}
+
+/** Sh of a class's pipe at a temperature (°C): its grade's row, 316/316L by the stainless choice (D3, D5). */
+export function hotAllowable(cls, tempC, stainless = DEFAULT_STAINLESS) {
+  const grade = classPipeGrade(cls, stainless);
+  if (!grade) return { ok: false, problem: `No pipe grade for class "${cls}".` };
+  if (stainless === WORKBOOK_STAINLESS) return workbookHotAllowable(cls, tempC);
+  const r = allowableAt(grade, tempC, stainless);
+  return r.ok ? r : { ...r, problem: `Type Sh: ${r.problem}` };
 }
 
 /** The plate of a stainless pipe's shoe (D7), the default first. CARBON is the workbook's weld rule. */
@@ -142,12 +144,13 @@ export const hasPlateChoice = (cls) => cls === 'SS';
  * design temperature, as the app uses) the material is picked and checked at it; without, at the workbook's fixed
  * shoe temperature (D4). `plate`: for SS, STAINLESS is the material table's own shoe plate at any size and temperature.
  */
-export function supportMaterial(cls, nps, tempC, plate = DEFAULT_PLATE) {
+export function supportMaterial(cls, nps, tempC, plate = DEFAULT_PLATE, stainless = DEFAULT_STAINLESS) {
   const rule = SHOE_DB.rules.support[cls === 'CS' ? 'CS' : 'SS'];
   const temperatureC = Number.isFinite(tempC) ? tempC : rule.temperatureC;
   if (hasPlateChoice(cls) && plate === 'STAINLESS') return { grade: SHOE_DB.classes.find((c) => c.code === cls).shoe, temperatureC };
   let grade = rule.grade;
   if (rule.smallUpToNps !== undefined && nps <= rule.smallUpToNps) {
+    if (cls === 'CRA' && stainless !== WORKBOOK_STAINLESS) return { grade: CRA.plate, temperatureC };
     const pipeGrade = SHOE_DB.weldClassGrade[cls] ?? SHOE_DB.classGrade[cls];
     grade = SHOE_DB.classes.find((c) => c.pipe === pipeGrade)?.[rule.smallFrom] ?? grade;
   } else if (rule.hotFromC !== undefined && temperatureC >= rule.hotFromC) grade = rule.hotGrade;
@@ -239,7 +242,7 @@ export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pre
   if (problems.length) return { ok: false, problems };
 
   const T = Number(tempC);
-  const grade = (table === 'weld' ? db.weldClassGrade : db.classGrade)[cls];
+  const grade = table === 'weld' ? db.weldClassGrade[cls] : classPipeGrade(cls, stainless);
   const ca = cls === 'CS' ? db.rules.corrosionAllowance.CS : db.rules.corrosionAllowance.other;
   const mill = millToleranceFor(n);
   const wall = tc === 'CS' ? S('csWall') : S('ssWall');
@@ -257,7 +260,7 @@ export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pre
   const Sc = coldAllowable(grade, stainless);
   const Sh = hotAllowable(table === 'weld' ? (cls === 'CS' ? 'CS' : 'SS') : cls, T, stainless);
   const ownShoeT = String(shoeTempC).trim() !== '' && Number.isFinite(Number(shoeTempC));
-  const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T, plate);
+  const support = supportMaterial(cls, n, ownShoeT ? Number(shoeTempC) : T, plate, stainless);
   const shoeS = allowableAt(support.grade, support.temperatureC, stainless);
   if (hasPlateChoice(cls) && !isStainless(support.grade)) notes.push(`Shoe plate: ${support.grade} on a stainless pipe, as the workbook's weld check takes it. Its own material table says stainless (D7).`);
   const usesStainless = isStainless(grade) || isStainless(support.grade);
