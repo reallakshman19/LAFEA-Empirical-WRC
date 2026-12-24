@@ -21,7 +21,7 @@ const list = (a, b, words) => { assert.equal(a.length, b.length); a.forEach((v, 
   const NAMES = { FA: 1, FL: 2, FC: 3, ML: 4, MC: 5, MT: 6 };
   const WEIGHT = { A: 1, B: -1, C: 2, D: 0.5 };
   const points = (n, places = ['WELD', 'PAD_EDGE']) => places.flatMap((place, k) => ['A', 'B', 'C', 'D'].flatMap((id) => ['u', 'l'].map((s) => ({
-    place, location: `${id}${s}`, longitudinal: 1e6, circumferential: 1e6, shear: 1e6, // the hot spots: never to be used here
+    place, location: `${id}${s}`, longitudinal: 1e6, circumferential: 1e6, shear: 1e6, stressIntensity: 1e6, // the hot spots: never to be used here
     section: { circumferential: (n * WEIGHT[id] * (s === 'u' ? 1 : 0.5)) / (k + 1), longitudinal: n * (s === 'u' ? 2 : -1), shear: n / 10 },
   }))));
   const result = (places) => ({ geometry: { Rm: 100, T: 20, Tpad: 40 }, cases: Object.fromEntries(Object.entries(NAMES).map(([name, n]) => [name, { points: points(n, places) }])) });
@@ -42,6 +42,9 @@ const list = (a, b, words) => { assert.equal(a.length, b.length); a.forEach((v, 
   assert.equal(cat.junction.id, 'WELDED_ATTACHMENT');
   assert.deepEqual(trunnionCategories({ ...c, design: { ...c.design, thermal: true } }, result()).items.map((i) => i.id), ['PLPBQ'], 'thermal: the range only');
   assert.equal(trunnionCategories(c, result(['WELD'])).sections.length, 4, 'no pad, no pad\'s edge');
+  // A toe that cannot be read (Cu here): no categories at all, and why; never a highest of the rest.
+  const unread = result(); Object.values(unread.cases)[0].points.find((p) => p.location === 'Cu').stressIntensity = NaN;
+  assert.deepEqual(Object.keys(trunnionCategories(c, unread)), ['problem']);
   for (const [more, word] of [[{ design: { ...c.design, Sh: '' } }, 'allowable stress S'], [{ design: { ...c.design, pressure: '' } }, 'design pressure'], [{ loads: { ...c.loads, FC: '' } }, 'FC around the pipe']]) {
     const blank = trunnionCategories({ ...c, ...more }, result());
     assert.equal(blank.status, 'INPUT_REQUIRED', word);
