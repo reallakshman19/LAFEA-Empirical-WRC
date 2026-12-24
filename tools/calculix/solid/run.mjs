@@ -6,7 +6,6 @@
  * Not part of the gate and not run in CI: it changes no mark. Fails when a finer mesh moves a value by more than MESH, or
  * when, on thin walls, its bending flexibility is not the CalculiX shells' within CONTROL.
  */
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +17,7 @@ import * as branch from '../cases/branch.mjs';
 import { solveTee } from '../cases/tee.mjs';
 import * as trunnion from '../cases/trunnion.mjs';
 import { ccxVersion } from '../lib/ccx.mjs';
+import { answer, option, runJobs } from './jobs.mjs';
 import { solidShoe } from './shoe.mjs';
 import { solidTee } from './tee.mjs';
 
@@ -76,33 +76,14 @@ const JOBS = {
 };
 function pickShoe({ 'W:gussetEnd:out': stress }) { return { 'W:gussetEnd:out': stress }; }
 
-const option = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
-const start = (name, mesh, root) => new Promise((done) => {
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--one', name, String(mesh), root], { stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = ''; let err = '';
-  child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
-  child.on('close', (code) => {
-    const line = out.split('\n').findLast((l) => l.startsWith('@@'));
-    done(code === 0 && line ? JSON.parse(line.slice(2)) : { error: err.split('\n').find((l) => /Error/.test(l)) ?? `stopped with exit ${code}` });
-  });
-});
-
 async function main() {
   const root = resolve(option('--out', 'reports/calculix-solid')); mkdirSync(root, { recursive: true });
   const version = ccxVersion();
   if (!version) { console.error('CalculiX is not installed: nothing was run.'); process.exit(1); }
   const queue = Object.keys(JOBS).flatMap((name) => (/control (app|calculix)/.test(name) ? [[name, 1]] : [[name, 1], [name, 0]])).sort((a, b) => b[1] - a[1]);
   const got = {}; const problems = [];
-  await Promise.all(Array.from({ length: Number(option('--jobs', '3')) }, async () => {
-    while (queue.length) {
-      const [name, mesh] = queue.shift(); const began = Date.now();
-      const r = await start(name, mesh, join(root, `mesh-${mesh}`));
-      if (r.error) problems.push(`${name}, mesh ${mesh}: ${r.error}`);
-      (got[name] ??= [])[mesh] = r;
-      console.log(`${name.padEnd(18)} mesh ${mesh}  ${((Date.now() - began) / 1000).toFixed(0)} s${r.error ? `  ERROR ${r.error}` : ''}`);
-    }
-  }));
-  if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  const answers = await runJobs(fileURLToPath(import.meta.url), queue.map(([name, mesh]) => [name, mesh, join(root, `mesh-${mesh}`)]), Number(option('--jobs', '3')));
+  for (const [[name, mesh], values] of answers) (got[name] ??= [])[mesh] = values;
   const moved = (name, id) => got[name][1][id] / got[name][0][id] - 1;
   const rows = Object.keys(JOBS).filter((n) => /^(trunnion|branch)/.test(n) || n === 'shoe toe').flatMap((name) => Object.entries(got[name][1]).map(([id, solid]) => ({
     case: name.split(' ')[0], id, solid, finer: moved(name, id),
@@ -126,5 +107,5 @@ if (process.argv[2] === '--one') {
   const [name, mesh, root] = process.argv.slice(3);
   const values = JOBS[name](root, Number(mesh));
   for (const [id, v] of Object.entries(values)) if (!Number.isFinite(v)) throw new Error(`${id} has no number.`);
-  console.log(`\n@@${JSON.stringify(values)}`);
+  answer(values);
 } else await main();

@@ -11,6 +11,7 @@ on:
     paths:
       - 'src/core/local-shell/**'
       - 'src/app/lafea/nozzle-shell.js'
+      - 'src/app/wrc/vessel-fe.js'
       - 'src/app/shoe/shoe-fe*.js'
       - 'src/app/trunnion/trunnion-fe*.js'
       - 'src/app/branch/branch-fe*.js'

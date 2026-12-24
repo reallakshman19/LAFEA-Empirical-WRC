@@ -22,9 +22,23 @@ const SURFACES = [
   { key: 'l', title: 'Inside surface (l)' },
 ];
 
-/** Method note shown under the FE comparison in the panel and the report. */
+/**
+ * Method note for the modeller's own nozzle FE record (fe-results.js), whose plug thickness is one of its settings. The
+ * ratios are those of a plug 4 walls thick. The WRC tab's round attachment uses FE_ROUND_METHOD_NOTE.
+ */
 export const FE_METHOD_NOTE = 'FE: CST/DKT thin-shell triangles, with the attachment modelled as a near-rigid plug and stresses extrapolated to the attachment edge. '
   + 'On the CAESAR II check case, FE / WRC (maximum stress intensity, one load at a time) is P 1.29, Vc 1.21, Vl 0.36, Mc 1.45, Ml 1.13 and Mt 1.19. '
+  + 'WRC 537 treats Vc and Vl as pure shear. FE also finds bearing stress on the loaded side, and for Vc, shell bending at C and D, so for those two loads FE and WRC differ in kind, not only in size. '
+  + 'Treat a large FE / WRC ratio as a reason to look closer, not as a pass or fail.';
+
+/**
+ * Method note under the WRC tab's FE for a round attachment, in the panel and the report: a plug 10 walls thick
+ * (ROUND_FE_OPTIONS, vessel-fe.js). The ratios are frozen in scripts/wrc-nozzle-fe-check.mjs and
+ * scripts/wrc-nozzle-fe-shear-check.mjs. The Ml sentence is from ADV/CCX's CalculiX comparison of 23 Dec 2026.
+ */
+export const FE_ROUND_METHOD_NOTE = 'FE: CST/DKT thin-shell triangles, with the attachment modelled as a stiff plug 10 shell walls thick and stresses extrapolated to the attachment edge. '
+  + 'On the CAESAR II check case, FE / WRC (maximum stress intensity, one load at a time) is P 1.37, Vc 1.18, Vl 0.38, Mc 1.49, Ml 1.10 and Mt 1.17. '
+  + 'Against a solid model of a steel bar on the pipe (attachment radius 7 to 40 shell walls), this FE still reads the moment along the axis (Ml) 1 to 14 % low; shells in another code do the same, and the cause is not yet found. '
   + 'WRC 537 treats Vc and Vl as pure shear. FE also finds bearing stress on the loaded side, and for Vc, shell bending at C and D, so for those two loads FE and WRC differ in kind, not only in size. '
   + 'Treat a large FE / WRC ratio as a reason to look closer, not as a pass or fail.';
 

@@ -1,5 +1,5 @@
 /**
- * The results page: draws results.json (written by tools/calculix/run.mjs), convergence.json and solid.json. It judges nothing and
+ * The results page: draws results.json (written by tools/calculix/run.mjs), convergence.json, solid.json and sizes.json. It judges nothing and
  * holds no result of its own. The same page, in its light look, is what is printed and what "Download record" saves.
  */
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -13,8 +13,9 @@ const STEPS = [
   ['Surface stress from CalculiX', 'σ = (σ₁ + σ₂)/2 ± √3·(σ₁ − σ₂)/2, with σ₁, σ₂ at the two points through the wall', 'CalculiX solves an S8R shell as a 20-node solid with 2 × 2 × 2 points (CalculiX CrunchiX manual, S8R); a straight line through ±1/√3 of the half wall'],
   ['Hot-spot stress', 'σ = 1.67·σ(0.4·t) − 0.67·σ(1.0·t) from the weld toe', 'IIW structural hot-spot stress, linear extrapolation, as the app reads it'],
   ['Flexibility k', 'the cap\'s turn less the beam parts, as a length of pipe in its own diameters: EPRI\'s definition', 'EPRI TR-110162 (trunnion), EPRI TR-110996 (branch); the app\'s own function, given CalculiX\'s turns'],
-  ['Solid model', 'rigid cap moved by unit amounts; the unit loads are the sums of those steps whose reactions give them', 'CalculiX C3D20R, 20-node bricks; no weld bead; the pad joined to the pipe over its whole face, as both shell codes take it'],
+  ['Solid model', 'rigid cap moved by unit amounts; the unit loads are the sums of those steps whose reactions give them', 'CalculiX C3D20R, 20-node bricks; no weld bead unless a leg is named; the pad joined to the pipe over its whole face, as both shell codes take it'],
   ['Hot-spot stress in the solid', 'the same equation, on the surface, from the toe on the outside of the wall', 'IIW structural hot-spot stress; the shells place their toe on the mid-wall'],
+  ['Largest stress intensity, by size', 'max(|σₕ|, |σₓ|, |σₕ − σₓ|), σₕ round the pipe and σₓ along it, the pipe\'s beam stress included', 'Tresca, at the points on the attachment\'s two axes that the load bends, outside and inside; no shear there by symmetry'],
   ['Buckling pressure', 'p = factor × reference pressure × (1 + t/(2·Rm))', 'CalculiX *BUCKLE; the last term brings its pressure, on the outer face, to the app\'s mid-wall'],
 ];
 
@@ -133,7 +134,38 @@ export function solidHtml(results, solid) {
   </section>`;
 }
 
-export function pageHtml(results, convergence, solid) {
+/** sizes.json (tools/calculix/solid/sizes.mjs): the app's stress against the solid's, size by size. */
+export function sizesHtml(sizes, limit) {
+  const of = (family) => sizes.rows.filter((r) => r.family === family);
+  const off = (app, r, load) => app[load] / r.solid[load] - 1;
+  const span = (list) => { const [a, b] = [Math.min(...list), Math.max(...list)]; return `${percent(a)} to ${percent(b)}`.replaceAll(' %', '\u00a0%'); };
+  const cell = (d) => `<td class="n${d < -limit ? ' MISS' : ''}">${percent(d)}</td>`;
+  const table = (head, rows) => `<div class="scroll"><table>${head}${rows.map((r) => `<tr>${r.join('')}</tr>`).join('')}</table></div>`;
+  const given = (...values) => values.map((v) => `<td class="n">${v === undefined ? '—' : esc(v)}</td>`);
+  const heads = (...names) => names.map((n) => `<th class="n">${n}</th>`).join('');
+  const across = (rows, app, load) => span(rows.map((r) => off(app(r), r, load)));
+  const plain = of('trunnion'); const welded = [...of('trunnion-weld'), ...of('branch-weld')]; const branches = of('branch-weld');
+  const walls = (r) => r.radius * r.size; const nozzles = of('nozzle').sort((a, b) => walls(a) - walls(b) || a.radius - b.radius);
+  const [small, large] = [nozzles.filter((r) => walls(r) <= 10.01), nozzles.filter((r) => walls(r) > 12.01)]; const same = (r) => r.app;
+  const low = plain.every((r) => ['FA', 'MC'].every((load) => off(r.app, r, load) < 0));
+  const moved = Math.max(...sizes.rows.flatMap((r) => Object.values(r.finer ?? {}).map(Math.abs)));
+  return `<section class="card" id="sizes"><div class="casehead"><h2>By size: the app's joint stresses against the solid</h2><span class="muted">CalculiX ${esc(sizes.calculix)}, C3D20R, run ${esc(sizes.date)}; app run ${esc(sizes.appDate)}; changes no mark</span></div>
+    <p>App ÷ solid − 1 for the hot-spot stress at the toe, on ${sizes.rows.length} sizes. Red: the app reads low by more than ${limit * 100} %. Rm and T are the pipe's mean radius and wall, d/D the two outside diameters, t the trunnion's or branch's wall. Pad: its share of pipe and pad together.</p>
+    <h3>Beside a trunnion, no weld bead</h3>
+    <p>Stress round the pipe, outside. The app reads ${low ? 'low on every size under both loads: ' : ''}${across(plain, same, 'FA')} for a push (FA), ${across(plain, same, 'MC')} for a moment round the pipe (MC).${low ? ' It places the toe on the pipe\'s mid-wall; the real one is on the outside, nearer the trunnion.' : ''}</p>
+    ${table(`<tr>${heads('Rm/T', 'd/D', 't/T', 'Pad', 'FA', 'MC')}</tr>`, plain.map((r) => [...given(r.radius, r.size, r.tube, r.pad), cell(off(r.app, r, 'FA')), cell(off(r.app, r, 'MC'))]))}
+    <h3>With a fillet weld, leg half the pipe's wall</h3>
+    <p>Largest stress intensity at the weld's toe on the pipe. The Branch and Trunnion tabs show both joints: joined at the weld line, and rigid over the weld's leg. On the ${branches.length} branches, under a moment round the run (MC), the joint at the weld line reads ${across(branches, (r) => r.app.line, 'MC')} and the rigid weld ${across(branches, (r) => r.app.rigid, 'MC')}.</p>
+    ${table(`<tr><th rowspan="2">Joint</th>${['Rm/T', 'd/D', 't/T'].map((n) => `<th class="n" rowspan="2">${n}</th>`).join('')}<th class="n" colspan="3">At the weld line</th><th class="n" colspan="3">Rigid weld</th></tr><tr>${heads('FA', 'MC', 'ML', 'FA', 'MC', 'ML')}</tr>`,
+    welded.map((r) => [`<td>${r.family === 'branch-weld' ? 'Branch' : 'Trunnion'}</td>`, ...given(r.radius, r.size, r.tube), ...['line', 'rigid'].flatMap((joint) => ['FA', 'MC', 'ML'].map((load) => cell(off(r.app[joint], r, load))))]))}
+    <h3>Round the nozzle check's attachment</h3>
+    <p>Largest stress intensity at the attachment's edge. The app's attachment is a plate ${esc(sizes.plate)} walls thick; the solid's is a full steel bar. The attachment's radius in pipe walls, r0/T, orders the differences. Up to 10 walls the app reads ${across(small, same, 'FA')} under a push (P). Above 12 walls it reads ${across(large, same, 'FA')} under P, ${across(large, same, 'MC')} under Mc and ${across(large, same, 'ML')} under Ml.</p>
+    ${table(`<tr>${heads('r0/T', 'Rm/T', 'r0/Rm', 'P', 'Mc', 'Ml')}</tr>`, nozzles.map((r) => [...given(walls(r).toFixed(1), r.radius, r.size), ...['FA', 'MC', 'ML'].map((load) => cell(off(r.app, r, load)))]))}
+    <p class="muted">Pipe outside diameter ${esc(sizes.pipe.outsideDiameter)} mm, ${esc(sizes.pipe.length)} mm long, clamped at both ends; one load at a time; no pressure. ${sizes.rows.filter((r) => r.finer).length} of the solids were solved again on a finer mesh, which moved no stress shown by more than ${percent(moved).slice(1)}. The stresses are in sizes.json.</p>
+  </section>`;
+}
+
+export function pageHtml(results, convergence, solid, sizes) {
   const rows = results.cases.flatMap((c) => c.rows);
   const count = (mark) => rows.filter((r) => r.mark === mark).length;
   const found = rows.map((r) => r.difference).filter((d) => d !== null);
@@ -149,6 +181,7 @@ export function pageHtml(results, convergence, solid) {
     <p class="muted">CalculiX's own shell elements were first run on the repository's NC01 benchmarks: ${results.elementChecks.filter((e) => e.ok).length} of ${results.elementChecks.length} pass.</p></section>
     ${results.cases.map((c) => caseHtml(c, convergence[c.id], scale, results.limit)).join('')}
     ${solidHtml(results, solid)}
+    ${sizesHtml(sizes, results.limit)}
     <section class="card"><h2>How the numbers are made</h2><div class="scroll"><table><tr><th>Step</th><th>Equation</th><th>Source</th></tr>${STEPS.map((s) => `<tr>${s.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
     <p class="muted">Not compared: peak stresses on a weld line, which rise with every finer mesh in both codes. The decks and the scripts are in tools/calculix.</p></section>`;
 }
@@ -159,7 +192,7 @@ async function start() {
   let results;
   try {
     results = await (await read('./results.json')).json();
-    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json(), await (await read('./solid.json')).json());
+    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json(), await (await read('./solid.json')).json(), await (await read('./sizes.json')).json());
   } catch (error) { page.textContent = `The results could not be shown: ${error.message}`; return; }
   const show = (e) => {
     const target = e.target.closest?.('[data-tip]');
