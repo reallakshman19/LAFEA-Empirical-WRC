@@ -1,5 +1,5 @@
 {
-  "schema": "app-vs-calculix/1",
+  "schema": "app-vs-calculix/2",
   "date": "2026-12-24",
   "calculix": "2.21",
   "limit": 0.03,
@@ -641,7 +641,8 @@
           "unit": "MPa",
           "app": -0.7243112534681382,
           "calculix": -0.6903834354865033,
-          "difference": 0.04914344151047967,
+          "solid": -0.8507831762031859,
+          "difference": -0.1486535303853298,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -803,10 +804,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 5.010416599665704,
           "calculix": 5.2161760440719025,
-          "difference": -0.0394464148962228,
-          "mark": "MISS",
+          "solid": 4.973616009776605,
+          "difference": 0.007399161860658365,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E1:outOfPlane",
@@ -816,10 +818,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 19.61671019626953,
           "calculix": 20.310952493560674,
-          "difference": -0.034180686381460657,
-          "mark": "MISS",
+          "solid": 19.75077952913678,
+          "difference": -0.006788052728221028,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E1:torsion",
@@ -829,10 +832,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 0.629866181957736,
           "calculix": 0.6388338748788921,
-          "difference": -0.01403759768195778,
-          "mark": "PASS",
+          "solid": 0.6083246232992608,
+          "difference": 0.035411288370416516,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E3:inPlane",
@@ -842,10 +846,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 1.5842894540880863,
           "calculix": 1.676137353364832,
-          "difference": -0.05479735839808231,
-          "mark": "MISS",
+          "solid": 1.615508027939648,
+          "difference": -0.01932430746963021,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E3:outOfPlane",
@@ -855,10 +860,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 4.539017734101816,
           "calculix": 4.684547782939725,
-          "difference": -0.031065975966325432,
-          "mark": "MISS",
+          "solid": 4.608085098559917,
+          "difference": -0.014988300558877454,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E3:torsion",
@@ -868,10 +874,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 0.5932450125286484,
           "calculix": 0.601870483672598,
-          "difference": -0.01433110839946361,
-          "mark": "PASS",
+          "solid": 0.5694249450454717,
+          "difference": 0.04183179484923083,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E4:inPlane",
@@ -881,10 +888,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 5.816375168070087,
           "calculix": 6.197986432220394,
-          "difference": -0.061570199987287966,
-          "mark": "MISS",
+          "solid": 5.77308788977402,
+          "difference": 0.00749811524136712,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E4:outOfPlane",
@@ -894,10 +902,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 24.540742052136128,
           "calculix": 25.883876323073206,
-          "difference": -0.05189076992072439,
-          "mark": "MISS",
+          "solid": 24.169184043163117,
+          "difference": 0.015373212778282186,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E4:torsion",
@@ -907,7 +916,8 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 1.300915922800049,
           "calculix": 1.3410261828851473,
-          "difference": -0.029910124497944612,
+          "solid": 1.3032018353939623,
+          "difference": -0.0017540741056600861,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -918,7 +928,8 @@
           "unit": "",
           "app": 0.369204093872589,
           "calculix": 0.44245138783415366,
-          "difference": -0.1655487946825478,
+          "solid": 0.28541151039885027,
+          "difference": 0.29358515834432275,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -929,7 +940,8 @@
           "unit": "",
           "app": 0.5109196395630616,
           "calculix": 0.5869287677805701,
-          "difference": -0.12950315675432245,
+          "solid": 0.4476867249907038,
+          "difference": 0.1412436667039232,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -940,7 +952,8 @@
           "unit": "",
           "app": 0.30291993898007336,
           "calculix": 0.31823039648713647,
-          "difference": -0.048111235369315164,
+          "solid": 0.14547307966765882,
+          "difference": 1.0823092469899618,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -951,7 +964,8 @@
           "unit": "MPa",
           "app": 2.504260483880154,
           "calculix": 2.2879414929062807,
-          "difference": 0.0945474312365795,
+          "solid": 2.0442348227911564,
+          "difference": 0.2250356250466803,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -962,7 +976,8 @@
           "unit": "MPa",
           "app": -1.2948762384635382,
           "calculix": -1.2335661574539756,
-          "difference": 0.049701494029395166,
+          "solid": -1.6602864897665623,
+          "difference": -0.22008867358452167,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -973,7 +988,8 @@
           "unit": "MPa",
           "app": 2.070401220222004,
           "calculix": 2.093872458383567,
-          "difference": -0.01120948798365784,
+          "solid": 2.029850059342782,
+          "difference": 0.01997741689962651,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -984,10 +1000,11 @@
           "unit": "MPa",
           "app": -1.2966149854505873,
           "calculix": -1.3066857964502345,
-          "difference": -0.007707140482437147,
-          "mark": "PASS",
+          "solid": -1.4102524033583281,
+          "difference": -0.08057948891781963,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "BE:MC:Du",
@@ -995,7 +1012,8 @@
           "unit": "MPa",
           "app": 55.50839823322936,
           "calculix": 56.07250771854639,
-          "difference": -0.010060357709495649,
+          "solid": 54.211392207171365,
+          "difference": 0.02392497173106012,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -1006,10 +1024,11 @@
           "unit": "MPa",
           "app": -41.594808121081144,
           "calculix": -41.956267687784525,
-          "difference": -0.008615150646696379,
-          "mark": "PASS",
+          "solid": -43.858254691524,
+          "difference": -0.05160822258803399,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         }
       ],
       "errors": [],
@@ -1080,7 +1099,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 5.4341991315063884,
           "calculix": 5.721961540374154,
-          "difference": -0.05029086736031241,
+          "solid": 5.164446641928059,
+          "difference": 0.05223260269325225,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1093,7 +1113,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 20.987180413343534,
           "calculix": 22.03635652373828,
-          "difference": -0.0476111424892105,
+          "solid": 20.08905135040696,
+          "difference": 0.044707390472093156,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1106,10 +1127,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 0.610733647381699,
           "calculix": 0.6195315539395089,
-          "difference": -0.014200901474453187,
-          "mark": "PASS",
+          "solid": 0.5878346919908655,
+          "difference": 0.03895475327133191,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "13:inPlane",
@@ -1119,10 +1141,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 4.890864301835571,
           "calculix": 5.161843308944354,
-          "difference": -0.052496558087928524,
-          "mark": "MISS",
+          "solid": 4.748432533205281,
+          "difference": 0.02999553381758724,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "13:outOfPlane",
@@ -1132,10 +1155,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 17.1126425252373,
           "calculix": 17.987880055990075,
-          "difference": -0.04865706953951576,
-          "mark": "MISS",
+          "solid": 17.071740559587454,
+          "difference": 0.0023958872563156763,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "13:torsion",
@@ -1145,10 +1169,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 1.0351050859865891,
           "calculix": 1.074008617417882,
-          "difference": -0.0362227367642769,
-          "mark": "MISS",
+          "solid": 1.0081361002421825,
+          "difference": 0.026751334207680832,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "17:inPlane",
@@ -1158,7 +1183,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 7.3978416810529986,
           "calculix": 8.040142223051514,
-          "difference": -0.07988671396346769,
+          "solid": 7.724582943501279,
+          "difference": -0.04229888718110908,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1171,7 +1197,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 33.94315381873641,
           "calculix": 37.08581934576213,
-          "difference": -0.0847403558143266,
+          "solid": 35.83279505068551,
+          "difference": -0.052734966091152025,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1184,7 +1211,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 3.466228002853051,
           "calculix": 3.7138146401839327,
-          "difference": -0.06666639596170565,
+          "solid": 3.6059800318833393,
+          "difference": -0.03875563031259999,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"

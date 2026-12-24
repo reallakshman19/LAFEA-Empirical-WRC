@@ -91,14 +91,15 @@ export function sketchSvg(s) {
 
 function caseHtml(c, study, scale, limit) {
   const passed = c.rows.filter((r) => r.mark === 'PASS').length;
-  const known = c.rows.some((r) => r.known !== undefined);
+  const known = c.rows.some((r) => r.known !== undefined); const judged = c.rows.some((r) => r.solid !== undefined);
   const sources = [...new Set(c.rows.map((r) => r.knownSource).filter(Boolean))];
   const plotted = study && c.rows.find((r) => r.id === study.quantity);
-  const row = (r) => `<tr><td>${esc(r.quantity)}</td>${known ? `<td class="n">${num(r.known)}</td>` : ''}<td class="n">${r.whole ? r.app : num(r.app)}</td><td class="n">${r.whole ? r.calculix : num(r.calculix)}</td><td>${esc(r.unit)}</td><td class="n">${percent(r.difference)}</td><td class="bar">${differenceBar(r.difference, { ...scale, limit }, r.mark)}</td><td class="mark ${r.mark.split(' ')[0]}">${r.mark}</td></tr>`;
+  const row = (r) => `<tr><td>${esc(r.quantity)}</td>${known ? `<td class="n">${num(r.known)}</td>` : ''}<td class="n">${r.whole ? r.app : num(r.app)}</td><td class="n">${r.whole ? r.calculix : num(r.calculix)}</td>${judged ? `<td class="n">${num(r.solid)}</td>` : ''}<td>${esc(r.unit)}</td><td class="n">${percent(r.difference)}</td><td class="bar">${differenceBar(r.difference, { ...scale, limit }, r.mark)}</td><td class="mark ${r.mark.split(' ')[0]}">${r.mark}</td></tr>`;
   return `<section class="card" id="${esc(c.id)}">
     <div class="casehead"><h2>${esc(c.title)}</h2><span class="mark ${passed === c.rows.length ? 'PASS' : 'MISS'}">${passed} of ${c.rows.length} within 3 %</span></div>
     <p>${esc(c.about.compares)}</p>${c.errors.map((e) => `<p class="mark MISS">${esc(e)}</p>`).join('')}
-    <div class="scroll"><table><tr><th>Quantity</th>${known ? '<th class="n">Published or exact</th>' : ''}<th class="n">App</th><th class="n">CalculiX</th><th>Unit</th><th class="n">Difference</th><th>Band: ±3 %</th><th>Mark</th></tr>${c.rows.map(row).join('')}</table></div>
+    <div class="scroll"><table><tr><th>Quantity</th>${known ? '<th class="n">Published or exact</th>' : ''}<th class="n">App</th><th class="n">CalculiX${judged ? ' shells' : ''}</th>${judged ? '<th class="n">Solid model</th>' : ''}<th>Unit</th><th class="n">Difference</th><th>Band: ±3 %</th><th>Mark</th></tr>${c.rows.map(row).join('')}</table></div>
+    ${judged ? '<p class="muted">Where there is a solid model\'s value, the difference and the mark are against it; otherwise against CalculiX\'s shells.</p>' : ''}
     ${sources.map((s) => `<p class="muted">Published or exact: ${esc(s)}.</p>`).join('')}
     <div class="pair"><div><h3>Model${c.about.sketch.name ? ` (${esc(c.about.sketch.name)})` : ''}, mm</h3>${sketchSvg(c.about.sketch)}</div>
     <div>${plotted ? `<h3>Mesh convergence: ${esc(plotted.quantity)}${plotted.unit ? `, ${esc(plotted.unit)}` : ''}</h3><div class="legend"><span><i style="background:var(--app)"></i>App</span><span><i style="background:var(--ccx)"></i>CalculiX</span>${plotted.known === undefined ? '' : '<span>Dashed: published or exact</span>'}<span>Large dot: the mesh compared</span></div>${convergencePlot(study, plotted)}` : `<h3>Mesh convergence</h3><p class="muted">${c.id === 'flange' ? 'Both codes solve the same mesh, so none is plotted.' : 'None: both codes give the closed-form answer already.'}</p>`}</div></div>
@@ -122,7 +123,7 @@ export function solidHtml(results, solid) {
   const spot = rows.find((r) => r.shellSpot !== undefined);
   const names = Object.fromEntries(results.cases.find((c) => c.id === 'trunnion').rows.map((r) => [r.id, r]));
   const within = published.filter((r) => Math.abs(r.app / r.solid - 1) <= results.limit).length;
-  return `<section class="card" id="solid"><div class="casehead"><h2>Against a solid model</h2><span class="muted">CalculiX ${esc(solid.calculix)}, C3D20R, run ${esc(solid.date)}; changes no mark</span></div>
+  return `<section class="card" id="solid"><div class="casehead"><h2>Against a solid model</h2><span class="muted">CalculiX ${esc(solid.calculix)}, C3D20R, run ${esc(solid.date)}; the judge of these quantities</span></div>
     <p>Both codes above treat a wall as a shell. A solid model does not, so it shows which of them to believe where they differ. On the ${published.length} EPRI flexibilities the app is nearer the solid on ${published.filter((r) => closer(r) === 'App').length}, and within 3 % of it on ${within}.</p>
     <h3>Flexibility k</h3>${table(flexible)}
     <h3>Hot-spot stress at the weld toe</h3>${table(rows.filter((r) => r.unit !== ''))}
@@ -183,7 +184,7 @@ export function pageHtml(results, convergence, solid, sizes) {
   return `<header class="head"><div><h1>App FE against CalculiX</h1><div class="muted">CalculiX ${esc(results.calculix)}, run ${esc(results.date)}. A second finite element code on the same cases, each on its own mesh (the flange: the same mesh).</div></div>
     <div class="actions"><button type="button" data-do="print">Print</button><button type="button" data-do="download">Download record</button></div></header>
     <section class="card"><div class="casehead"><h2>${count('PASS')} of ${rows.length} quantities within 3 %</h2><span class="mark ${count('PASS') === rows.length ? 'PASS' : 'MISS'}">${count('PASS') === rows.length ? 'PASS' : `${rows.length - count('PASS')} outside`}</span></div>
-    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''} At a joint, or on a thick wall, a shell is not the judge: see <a href="#solid">the solid model</a>.</p>` : ''}
+    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''} At a joint, or on a thick wall, a shell is not the judge: ${rows.filter((r) => r.solid !== undefined).length} quantities there are judged against <a href="#solid">the solid model</a>, the others against CalculiX's shells.</p>` : ''}
     <div class="scroll"><table><tr><th>Case</th><th class="n">Within 3 %</th><th class="n">Largest difference</th><th>Mark</th></tr>${results.cases.map(line).join('')}</table></div>
     <p class="muted">CalculiX's own shell elements were first run on the repository's NC01 benchmarks: ${results.elementChecks.filter((e) => e.ok).length} of ${results.elementChecks.length} pass.</p></section>
     ${results.cases.map((c) => caseHtml(c, convergence[c.id], scale, results.limit)).join('')}
