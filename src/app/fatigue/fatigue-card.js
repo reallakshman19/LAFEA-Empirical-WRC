@@ -7,11 +7,12 @@
  * re-draws when the tab calls refresh(). rowsOf(settings) gives { groups: [{ title, rows }] } from the tab's latest FE
  * run, rows judged by fatigue-ranges.js, or null before a run. A tab with unit loads (the branch) also gives
  * `perUnit: [{ name, unit, range, thickness }]`: the hot-spot range per unit of each load, from which the screen gives
- * the load range that the typed cycles allow.
+ * the load range that the typed cycles allow. A range that has not passed its convergence verdict gets no cycles, no
+ * allowed range and no verdict on either table (iiw-fatigue.js).
  */
 import { verdictCell } from '../convergence/verdict-chip.js';
 import {
-  FATIGUE_LIMITS, FATIGUE_STATUS_WORDS, IIW_DEFAULT_CLASS, IIW_DEFAULT_GAMMA_M, IIW_HOT_SPOT_CLASSES, IIW_SOURCE,
+  FATIGUE_LIMITS, FATIGUE_STATUS_WORDS, IIW_CURVE_BASIS, IIW_DEFAULT_CLASS, IIW_DEFAULT_GAMMA_M, IIW_HOT_SPOT_CLASSES, IIW_SOURCE,
   allowableRange, designFat, fatigueSettingsProblems, screenFatigue,
 } from './iiw-fatigue.js';
 
@@ -19,11 +20,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;',
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 /** Cycles in words: 1.23e6 as "1,230,000"; above a billion as "over 10⁹". */
-export const cyclesWords = (n) => (n === Infinity ? 'no limit (no range)' : n > 1e9 ? 'over 10⁹' : Math.round(n).toLocaleString('en'));
+export const cyclesWords = (n) => (n === null ? '—' : n === Infinity ? 'no limit (no range)' : n > 1e9 ? 'over 10⁹' : Math.round(n).toLocaleString('en'));
 
 export const DEFAULT_FATIGUE_SETTINGS = Object.freeze({ cycles: '', classId: IIW_DEFAULT_CLASS, gammaM: IIW_DEFAULT_GAMMA_M });
-const STATUS_CLASS = Object.freeze({ OK: 'shoe__verdict--ok', OK_NOT_CONVERGED: 'shoe__verdict--ok', FAILS: 'shoe__verdict--bad', NO_CYCLES: '' });
-const ROW_WORDS = Object.freeze({ OK: 'Fits', OK_NOT_CONVERGED: 'Fits (not converged)', FAILS: 'Does not fit', NO_CYCLES: '—' });
+const STATUS_CLASS = Object.freeze({ OK: 'shoe__verdict--ok', NO_VERDICT: '', FAILS: 'shoe__verdict--bad', NO_CYCLES: '' });
+const ROW_WORDS = Object.freeze({ OK: 'Fits', NO_VERDICT: 'No verdict', FAILS: 'Does not fit', NO_CYCLES: '—' });
 
 function inputsHtml(name, s) {
   return `<div data-role="${name}-fatigue-inputs">
@@ -50,7 +51,7 @@ export function fatigueBodyHtml(name, settings, data) {
     if (!screen.rows.length) continue;
     const g = screen.governing;
     parts.push(`${group.title ? `<h4 class="wrc__h3">${esc(group.title)}</h4>` : ''}
-      <div class="shoe__verdict ${STATUS_CLASS[screen.status]}" data-role="${name}-fatigue-verdict" data-status="${screen.status}"><strong>${esc(FATIGUE_STATUS_WORDS[screen.status])}</strong> Governing: ${esc(g.label)}, ${f1(g.range)} MPa, ${cyclesWords(g.allowable)} cycles${screen.cycles === null ? '' : `, damage ${f3(g.damage)}`}.</div>
+      <div class="shoe__verdict ${STATUS_CLASS[screen.status]}" data-role="${name}-fatigue-verdict" data-status="${screen.status}"><strong>${esc(FATIGUE_STATUS_WORDS[screen.status])}</strong>${g ? ` Governing${screen.rows.some((r) => r.status === 'NO_VERDICT') ? ' of the converged ones' : ''}: ${esc(g.label)}, ${f1(g.range)} MPa, ${cyclesWords(g.allowable)} cycles${screen.cycles === null ? '' : `, damage ${f3(g.damage)}`}.` : ''}</div>
       ${fatigueTableHtml(name, screen)}`);
   }
   if (data.perUnit?.length) {
@@ -61,8 +62,8 @@ export function fatigueBodyHtml(name, settings, data) {
     const n = Number(s.cycles) > 0 ? Number(s.cycles) : null;
     parts.push(`<table class="wrc__table" data-role="${name}-fatigue-per-unit"><thead><tr><th>Load</th><th>Hot-spot range per unit, MPa</th><th>Wall, mm</th><th>Range of this load alone that the typed cycles allow</th><th>Convergence of the range</th></tr></thead><tbody>
       ${data.perUnit.map((u) => {
-        const allowed = n && cls ? allowableRange(n, designFat({ fat: cls.fat, thickness: u.thickness, gammaM: Number(s.gammaM) })) / u.range : null;
-        return `<tr data-fatigue-unit="${esc(u.id)}"><td>${esc(u.name)}${u.location ? ` <small>(${esc(u.location)})</small>` : ''}</td><td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
+        const allowed = n && cls && u.verdict === 'PASS' ? allowableRange(n, designFat({ fat: cls.fat, thickness: u.thickness, gammaM: Number(s.gammaM) })) / u.range : null;
+        return `<tr data-fatigue-unit="${esc(u.id)}"><td>${esc(u.name)}${u.location ? ` <small>(${esc(u.location)})</small>` : ''}</td><td>${f3(u.range)} per ${esc(u.unit)}</td><td>${f1(u.thickness)}</td><td>${u.verdict !== 'PASS' ? 'No verdict' : allowed === null || !Number.isFinite(allowed) ? '—' : `${f3(allowed)} ${esc(u.unit)}`}</td>${verdictCell(u.judged)}</tr>`;
       }).join('')}
     </tbody></table>`);
   }
@@ -73,7 +74,7 @@ export function fatigueBodyHtml(name, settings, data) {
 /** The whole section. */
 export function fatigueSectionHtml(name, { intro }) {
   return `<h3 class="wrc__h3">Fatigue screen (IIW hot spot)</h3>
-    <p class="wrc__help">${esc(intro)} Method: ${esc(IIW_SOURCE)}; S-N curve 2·10⁶ cycles at FAT, slope 3 to 10⁷ cycles, then slope 22; f(t) = (25/t)^0.3 above 25 mm. A screen beside the FE: no hand number or verdict above changes.</p>
+    <p class="wrc__help">${esc(intro)} Method: ${esc(IIW_SOURCE)}; S-N curve 2·10⁶ cycles at FAT, slope 3 to 10⁷ cycles, then slope 22; f(t) = (25/t)^0.3 above 25 mm. ${esc(IIW_CURVE_BASIS)} A hot spot that has not converged gets no verdict. A screen beside the FE: no hand number or verdict above changes.</p>
     <div data-slot="fatigue-inputs"></div>
     <div data-slot="fatigue-body"></div>
     <details class="wrc__limits"><summary>Limits of the fatigue screen</summary><ol>${FATIGUE_LIMITS.map((l) => `<li>${esc(l)}</li>`).join('')}</ol></details>`;

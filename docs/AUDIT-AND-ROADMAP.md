@@ -80,6 +80,13 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-24: fatigue screen, no verdict without convergence (ADV/FEA-46, roadmap 3.2).** A hot spot whose range has not
+passed the convergence verdict on three meshes (not converged, singular or not judged) now shows that flag and no cycles,
+damage, allowed load or verdict; before, it read "Fits (not converged)". The curve was read in the IIW's 2008 edition
+(knee 10⁷, slope 22, constant amplitude), and the screen says that the 2016 edition was not opened. No stress, class,
+limit, recorded value or solver setting moves. Check `wrc-fatigue-iiw-check` (F9, F10 new) and its 12 falsifiers;
+docs/FATIGUE.md sections 3 and 6.
+
 **2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
 could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
 coarse study mesh (12 / 8), P = 10 kN, IC(0) ran its 50,000 iterations (3 to 5 minutes) and stopped at 0.0061 N against

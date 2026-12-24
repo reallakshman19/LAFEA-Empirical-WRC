@@ -84,6 +84,11 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
+  // Fatigue (docs/FATIGUE.md): on one mesh no hot spot is judged, so no moment gets an allowed range.
+  await tab.locator('[data-role="branch-fatigue"] [data-fatigue="cycles"]').fill('100000');
+  const fatigueMoments = tab.locator('[data-role="branch-fatigue-per-unit"] tbody tr');
+  await expect(fatigueMoments).toHaveCount(3);
+  for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');

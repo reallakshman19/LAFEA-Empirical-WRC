@@ -51,12 +51,29 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   // Roadmap 3.2 (docs/FATIGUE.md): the fatigue screen from the same run's hot spots, with its own inputs.
   const fatigue = tab.locator('[data-role="trunnion-fatigue"]');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_CYCLES');
+  // Neither of the example's hot spots passes the convergence verdict (the weld toe oscillates by 0.5 %, the pad's edge
+  // converges slowly), so neither gets cycles or a verdict, whatever is typed.
+  const fatigueVerdict = fatigue.locator('[data-role="trunnion-fatigue-verdict"]');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
   await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).not.toHaveAttribute('data-status', 'FAILS');
-  await fatigue.locator('[data-fatigue="gammaM"]').fill('10');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('12');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  for (const id of ['WELD', 'PAD_EDGE']) {
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"]`)).toHaveAttribute('data-status', 'NO_VERDICT');
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"]`)).toContainText('No verdict');
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"] .cv-chip`)).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  }
+  // FC alone (the unit cases need no new run): the weld toe has converged and gets its verdict, the pad's edge still none.
+  for (const load of ['FA', 'FL']) await tab.locator(`[data-tk="loads.${load}"]`).fill('0');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'FAILS');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-PAD_EDGE"]')).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'OK');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  await tab.locator('[data-tk="loads.FA"]').fill('10000');
+  await tab.locator('[data-tk="loads.FL"]').fill('8000');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('0.5');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-problems"]')).toContainText('γM must be 1 or more');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
