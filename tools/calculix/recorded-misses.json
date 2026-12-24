@@ -1,10 +1,9 @@
 {
-  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. 32 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
+  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. Later on 23 Dec 2026 the nozzle case took the WRC tab's plate, 10 walls thick in place of 4 since PR 151, in both codes: its longitudinal stress at Al under Ml, 3.7 % low before, is now 2.0 % low and passes; the two movement misses stay. 31 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
   "misses": {
     "nozzle": {
-      "P:move": -0.0412,
-      "Mc:move": -0.0307,
-      "Ml:Al:longitudinal": -0.0373
+      "P:move": -0.0407,
+      "Mc:move": -0.0325
     },
     "shoe": {
       "WC:move": -0.0472,

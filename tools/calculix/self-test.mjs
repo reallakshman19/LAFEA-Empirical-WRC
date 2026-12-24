@@ -52,7 +52,8 @@ const tests = {
   'the page shows every quantity, and no broken number': () => {
     const results = read('../../public/calculix/results.json');
     const solid = read('../../public/calculix/solid.json');
-    const html = pageHtml(results, read('../../public/calculix/convergence.json'), solid);
+    const sizes = read('../../public/calculix/sizes.json');
+    const html = pageHtml(results, read('../../public/calculix/convergence.json'), solid, sizes);
     assert.equal(html.match(/<td class="mark (PASS|MISS)">/g).length, results.cases.length + results.cases.flatMap((c) => c.rows).length);
     assert.doesNotMatch(html, /NaN|undefined|Infinity/);
   },
@@ -65,6 +66,19 @@ const tests = {
     }
     const bending = solid.control.filter((r) => /(inPlane|outOfPlane)$/.test(r.id));
     assert.equal(bending.length, 2); for (const r of bending) assert.ok(Math.abs(r.calculix / r.solid - 1) <= 0.01, r.id);
+  },
+  'the record by size: every size has both codes\' stresses, and the ones solved again are settled': () => {
+    const { rows } = read('../../public/calculix/sizes.json');
+    assert.equal(new Set(rows.map((r) => r.name)).size, rows.length);
+    for (const family of ['trunnion', 'trunnion-weld', 'branch-weld', 'nozzle']) {
+      const list = rows.filter((r) => r.family === family); assert.ok(list.length, family);
+      assert.ok(list.some((r) => r.finer), `${family}: none solved again`);
+      for (const r of list) {
+        const loads = Object.keys(r.solid); assert.ok(loads.length >= 2, r.name);
+        for (const app of r.leg ? [r.app.line, r.app.rigid] : [r.app]) for (const load of loads) assert.ok(r.solid[load] > 0 && Number.isFinite(app[load]), `${r.name} ${load}`);
+        for (const v of Object.values(r.finer ?? {})) assert.ok(Math.abs(v) <= 0.03, r.name);
+      }
+    }
   },
 };
 let failed = 0;

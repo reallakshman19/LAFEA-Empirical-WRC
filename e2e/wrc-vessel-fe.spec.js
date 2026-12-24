@@ -35,20 +35,22 @@ test('FE for the selected attachment: progress, result next to WRC 537, no WRC n
 
   await expect(table.nth(0)).toHaveAttribute('data-fe-state', 'done', { timeout: 200_000 });
   await expect(table.nth(0)).toContainText('58.64');
-  await expect(table.nth(0)).toContainText('79.45');
-  await expect(table.nth(0)).toContainText('1.35');
+  // FE 81.62 (FE / WRC 1.39) with the round attachment's plug 10 walls thick (ROUND_FE_OPTIONS, 2026-12-23); 79.45 and
+  // 1.35 with 4 walls.
+  await expect(table.nth(0)).toContainText('81.62');
+  await expect(table.nth(0)).toContainText('1.39');
   // The number comes first; the two meshes that judge it follow (roadmap 1.1).
   await expect(table.nth(0).locator('.cv-cell')).toContainText('Judging');
   await expect(box.locator('[data-slot="vfeStatus"]')).toContainText('All 1 runs are solved', { timeout: 200_000 });
   await expect(table.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', /^(PASS|NOT_CONVERGED)$/u);
-  await expect(table.nth(0)).toContainText('79.45'); // unchanged by them
+  await expect(table.nth(0)).toContainText('81.62'); // unchanged by them
   await expect(box.locator('[data-act="runVesselFe"]')).toBeVisible();
   expect(await calc.locator('.wrc__vessel').innerText()).toBe(wrcBefore);
 
   // The single cross-check for N2 shows the same result without solving again.
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('FE 79.45 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('FE 81.62 at Du');
   await calc.locator('[data-act="runFe"]').click();
-  await expect(calc.locator('.wrc__fetable caption')).toContainText('FE 79.45 at Du');
+  await expect(calc.locator('.wrc__fetable caption')).toContainText('FE 81.62 at Du');
 
   // A change to N2 makes its row "not run" again; changing it back shows the kept result.
   await calc.locator('[data-k="attachmentStation"]').fill('2500');
