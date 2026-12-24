@@ -15,6 +15,8 @@ import { categoriesHtml } from '../stress-categories/category-view.js';
 import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
+import { mountFatigue } from '../fatigue/fatigue-card.js';
+import { judgedRanges, shoeStationRanges } from '../fatigue/fatigue-ranges.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -48,10 +50,22 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     <div data-role="shoe-fe-status" aria-live="polite"></div>
     <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe, its loads, pressure or allowables have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
     <div data-slot="fe-results"></div>
-    <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>`;
+    <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>
+    <section data-slot="fatigue" data-role="shoe-fatigue"></section>`;
   const $ = (sel) => slot.querySelector(sel);
   let run = null; // { key, shoe, results: [], started, status: 'running' | 'done' | 'stopped' | 'error', error, worker }
   let tick = null;
+
+  // Roadmap 3.2: each load case's hot spots from the latest run, the case's loads taken as the range from zero to them.
+  const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+    name: 'shoe',
+    intro: 'From the shell FE run above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, taken as the range from zero to them, each load added as its size, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
+    rowsOf() {
+      if (!run?.results.length) return null;
+      const shown = Math.min(run.results.length, SHOWN_MESHES) - 1;
+      return { groups: run.state.cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judgedRanges(run.results, (r) => shoeStationRanges(r, lc), shown) })) };
+    },
+  });
 
   const setStatus = (text) => { $('[data-role="shoe-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
 
@@ -71,6 +85,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
 
   function renderResults() {
     const out = $('[data-slot="fe-results"]');
+    fatigue.refresh();
     if (!run?.results.length) { out.innerHTML = ''; return; }
     const shown = shownResults(run.results);
     const last = shown.at(-1);

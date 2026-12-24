@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // The Pipe trunnion tab (src/app/trunnion/): loaded the first time it is shown; the CRF workbook's example
 // (d/D 0.74, past WRC 537's β 0.5) with each input's source; Kellogg at the weld and the pad's edge and the trunnion's
 // stress; WRC 537 refused with its reason; both limit lists; the shell FE on one coarse mesh beside Kellogg, following
-// new loads without a new run, and out of date after a new geometry.
+// new loads without a new run, and out of date after a new geometry; the fatigue screen from that run (roadmap 3.2).
 test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and the shell FE', async ({ page }) => {
   test.setTimeout(240000);
   const requests = [];
@@ -47,6 +47,20 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(rows.nth(1).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
   await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
   await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(14);
+
+  // Roadmap 3.2 (docs/FATIGUE.md): the fatigue screen from the same run's hot spots, with its own inputs.
+  const fatigue = tab.locator('[data-role="trunnion-fatigue"]');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_CYCLES');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
+  await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).not.toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('10');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('0.5');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-problems"]')).toContainText('γM must be 1 or more');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
+  await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails'); // the hand verdict is the tab's, unchanged
 
   // Roadmap 1.2: the toe sections as stress categories. The example's pressure alone is over Sh, as Kellogg finds too.
   const categories = tab.locator('[data-role="stress-categories"]');

@@ -1,0 +1,124 @@
+/**
+ * Fatigue screening from the structural hot-spot stresses the shell FE already reads (roadmap 3.2). Pure: no DOM.
+ *
+ * The method is the IIW recommendations' structural hot-spot route (Hobbacher, "Recommendations for Fatigue Design of
+ * Welded Joints and Components", IIW document XIII-2460-13 / XV-1440-13, 2nd edition, Springer 2016), chosen as the
+ * default because the FE's hot spot IS that route's stress: read 0.4·t and 1.0·t from the weld toe and carried in a
+ * straight line to it (the same two points, src/app/joint/joints.js HOT_SPOT_BASIS). The ASME VIII-2 5.5 routes need
+ * other stresses (5.5.3 a peak stress with a fatigue strength reduction factor; 5.5.5 the equivalent structural stress
+ * range of the through-wall section with its own master curve), so they are not built here; the owner can ask for one.
+ *
+ * What it does, for one hot spot:
+ *  - the stress range Δσ is the hot-spot stress across the weld toe at the typed loads, taken as the range from zero to
+ *    those loads; for loads that each cycle on their own, every load's stress is added as its size (signs disregarded,
+ *    as the tabs' Kellogg comparison does), which is never less than the range of the same loads cycling together;
+ *  - the pipe's own beam stress is NOT taken away: it is part of the structural stress at the toe (the tables beside
+ *    Kellogg take it away only to compare like with like);
+ *  - the S-N curve: N = 2·10⁶·(FAT_d / Δσ)^3 down to the knee at 10⁷ cycles, then slope 22 (no fatigue limit), with
+ *    FAT_d = FAT · f(t) / γM;
+ *  - f(t) = (25 / t)^n for a wall thicker than 25 mm, n = 0.3 (as-welded toes of fillet welded attachments), else 1;
+ *  - no mean stress or post-weld treatment benefit (f(R) = 1, as-welded with high residual stress), steel, in air,
+ *    below 100 °C, constant amplitude: the Miner sum D = n / N against 1.
+ * A screen, not a code assessment: it says how many cycles the hot spot would take, and whether the typed cycles fit.
+ */
+
+/** The two hot-spot classes the recommendations give for fillet welded joints (their table of structural hot-spot S-N classes). */
+export const IIW_HOT_SPOT_CLASSES = Object.freeze([
+  Object.freeze({ id: 'FAT90', fat: 90, name: 'FAT 90: load-carrying fillet weld (the weld carries the load into the pipe)' }),
+  Object.freeze({ id: 'FAT100', fat: 100, name: 'FAT 100: non-load-carrying fillet weld, or a butt weld' }),
+]);
+/** The default: a trunnion, shoe or branch weld carries the load, so FAT 90. */
+export const IIW_DEFAULT_CLASS = 'FAT90';
+
+/** The characteristic S-N curve for steel, normal stress (2 million cycles at FAT, slope 3 to the knee, then 22). */
+export const IIW_CURVE = Object.freeze({ referenceCycles: 2e6, slope: 3, kneeCycles: 1e7, slopeAfterKnee: 22 });
+/** Thickness correction: reference 25 mm, exponent 0.3 for as-welded toes of attachments and T-joints. */
+export const IIW_THICKNESS = Object.freeze({ reference: 25, exponent: 0.3 });
+export const IIW_DEFAULT_GAMMA_M = 1;
+export const IIW_SOURCE = 'IIW recommendations for fatigue design of welded joints (Hobbacher, 2nd edition 2016): structural hot-spot route';
+
+export const FATIGUE_LIMITS = Object.freeze([
+  'Fatigue screen by the IIW structural hot-spot route, from this app\'s shell FE hot spots: not a code fatigue assessment (no ASME VIII-2 5.5, B31.3 or EN 13445 check).',
+  'The range is the hot spot at the typed loads, from zero to them; loads that cycle together but reverse sign, or a range between two load sets, are not taken apart.',
+  'Each load\'s stress is added as its size (signs disregarded): a range never smaller than the true one for the same loads.',
+  'Stress across the weld toe only; the beam stress of the pipe is kept in. No pressure in the FE, so a pressure range is not in it.',
+  'Steel in air below 100 °C, as-welded (no mean stress or toe treatment benefit), constant amplitude (Miner sum against 1).',
+  'The hot spot is a thin-shell reading on the mid-surface: the weld\'s own throat and root are not checked.',
+]);
+
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** f(t): 1 up to 25 mm, (25 / t)^0.3 above. */
+export function thicknessFactor(thickness, { reference = IIW_THICKNESS.reference, exponent = IIW_THICKNESS.exponent } = {}) {
+  if (!(thickness > 0)) throw new RangeError('The wall thickness at the hot spot must be above zero.');
+  return thickness > reference ? (reference / thickness) ** exponent : 1;
+}
+
+/** The design class: FAT · f(t) / γM, MPa at 2 million cycles. */
+export function designFat({ fat, thickness, gammaM = IIW_DEFAULT_GAMMA_M }) {
+  if (!(fat > 0)) throw new RangeError('The fatigue class must be above zero.');
+  if (!(gammaM >= 1)) throw new RangeError('The partial safety factor γM must be 1 or more.');
+  return (fat * thicknessFactor(thickness)) / gammaM;
+}
+
+/** The stress range at the knee (10⁷ cycles) of a design class. */
+export const kneeRange = (fatD) => fatD * (IIW_CURVE.referenceCycles / IIW_CURVE.kneeCycles) ** (1 / IIW_CURVE.slope);
+
+/** Cycles to failure at a stress range Δσ (MPa) on the design curve; Infinity for no range. */
+export function allowableCycles(range, fatD) {
+  if (!(range >= 0)) throw new RangeError('The stress range must be zero or more.');
+  if (range === 0) return Infinity;
+  const knee = kneeRange(fatD);
+  return range >= knee
+    ? IIW_CURVE.referenceCycles * (fatD / range) ** IIW_CURVE.slope
+    : IIW_CURVE.kneeCycles * (knee / range) ** IIW_CURVE.slopeAfterKnee;
+}
+
+/** The stress range the design curve allows for a number of cycles (the inverse of allowableCycles). */
+export function allowableRange(cycles, fatD) {
+  if (!(cycles > 0)) throw new RangeError('The number of cycles must be above zero.');
+  return cycles <= IIW_CURVE.kneeCycles
+    ? fatD * (IIW_CURVE.referenceCycles / cycles) ** (1 / IIW_CURVE.slope)
+    : kneeRange(fatD) * (IIW_CURVE.kneeCycles / cycles) ** (1 / IIW_CURVE.slopeAfterKnee);
+}
+
+/** The screen's settings as typed: { cycles (blank allowed), classId, gammaM }; returns the problems in words. */
+export function fatigueSettingsProblems({ cycles, classId, gammaM }) {
+  const out = [];
+  if (cycles !== null && cycles !== undefined && cycles !== '' && !(Number(cycles) > 0)) out.push('The number of load cycles must be above zero.');
+  if (!IIW_HOT_SPOT_CLASSES.some((c) => c.id === classId)) out.push('Choose a fatigue class.');
+  if (!(Number(gammaM) >= 1)) out.push('γM must be 1 or more.');
+  return out;
+}
+
+/**
+ * Screens hot spots. rows: [{ id, label, range (MPa), thickness (mm), verdict? (the convergence verdict word of the
+ * range: 'PASS', 'NOT_CONVERGED', 'SINGULAR', 'NOT_JUDGED', or undefined) }]. settings: { cycles (number or blank),
+ * classId, gammaM }. Returns { ok, problems, cls, rows: [{ ..., fatD, knee, allowable (cycles), allowedRange (at the
+ * typed cycles), damage, status }], governing, status }.
+ * status: 'OK' (fits, on a converged hot spot), 'OK_NOT_CONVERGED' (fits, but the hot spot has not converged on the
+ * mesh), 'FAILS' (D over 1), 'NO_CYCLES' (none typed: only the allowable cycles are given).
+ */
+export function screenFatigue(rows, { cycles, classId = IIW_DEFAULT_CLASS, gammaM = IIW_DEFAULT_GAMMA_M } = {}) {
+  const problems = fatigueSettingsProblems({ cycles, classId, gammaM });
+  const cls = IIW_HOT_SPOT_CLASSES.find((c) => c.id === classId) ?? null;
+  if (problems.length) return { ok: false, problems, cls, rows: [], governing: null, status: null };
+  const n = cycles === '' || cycles === null || cycles === undefined ? null : Number(cycles);
+  const out = rows.filter((r) => finite(r.range)).map((r) => {
+    const fatD = designFat({ fat: cls.fat, thickness: r.thickness, gammaM: Number(gammaM) });
+    const allowable = allowableCycles(Math.abs(r.range), fatD);
+    const damage = n === null ? null : n / allowable;
+    const status = n === null ? 'NO_CYCLES' : damage > 1 ? 'FAILS' : r.verdict === 'PASS' ? 'OK' : 'OK_NOT_CONVERGED';
+    return { ...r, range: Math.abs(r.range), fatD, knee: kneeRange(fatD), allowable, allowedRange: n === null ? null : allowableRange(n, fatD), damage, status };
+  });
+  const governing = out.reduce((a, b) => (a === null || b.allowable < a.allowable ? b : a), null);
+  const status = !out.length ? null : n === null ? 'NO_CYCLES' : out.some((r) => r.status === 'FAILS') ? 'FAILS' : out.every((r) => r.status === 'OK') ? 'OK' : 'OK_NOT_CONVERGED';
+  return { ok: true, problems: [], cls, cycles: n, rows: out, governing, status };
+}
+
+export const FATIGUE_STATUS_WORDS = Object.freeze({
+  OK: 'Fits: every hot spot takes the typed cycles, and each has converged on the mesh.',
+  OK_NOT_CONVERGED: 'Fits at the hot spots shown, but at least one has not converged on the mesh: run the finer meshes, or treat it as a first look.',
+  FAILS: 'Does not fit: at least one hot spot takes fewer cycles than typed.',
+  NO_CYCLES: 'No load cycles typed: the cycles each hot spot would take are shown.',
+});
