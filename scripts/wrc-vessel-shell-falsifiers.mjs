@@ -20,6 +20,8 @@ export const FALSIFIERS = [
   one('the load taken at the wrong height', 'const about = add(M, cross(sub(a.loadPoint, transform.ref[a.cap]), F));', 'const about = add(M, cross(sub(add(a.loadPoint, axes.out), transform.ref[a.cap]), F));'),
   one('the points read a quarter turn off', '{ A: 3 * n, B: n, C: 2 * n, D: 0 }', '{ A: 0, B: 2 * n, C: 3 * n, D: n }'),
   one('an end left free', "n.end === 'A' || (n.end === 'B' && !one)", "n.end === 'A'"),
+  one('the weld toe beside a tube left on the mid-wall', "g.kind === 'TUBE' ? toeBeside(", 'false ? toeBeside('),
+  one('a toe that cannot be read is read', '(weld.readable ? ', '(true ? '),
   one('any size is taken', 'if (!(g.half[0] <= VESSEL_FE_MAX_RATIO * Rm))', 'if (false)'),
   one('a name used twice', 'ids.has(a.id) ||', ''),
 ];

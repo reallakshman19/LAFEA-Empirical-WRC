@@ -17,7 +17,7 @@ import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js'
 import { averageSurfaceStress, cross, dot, inPlane, project, qualificationProfile, shearProject, sub, tresca } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
 import { gradedPoints, groupTransform } from '../shoe/shoe-fe.js';
-import { TRUNNION_TUBE_STEP } from '../trunnion/trunnion-fe.js';
+import { TRUNNION_TUBE_STEP, toeBeside } from '../trunnion/trunnion-fe.js';
 import { meshSheet, sheetProblems } from './sheet-mesher.js';
 
 export const VESSEL_FE_E = 200000;
@@ -325,7 +325,7 @@ function placer({ shell, flat, attachments }, caps, crossing) {
  * The stresses at the points round an attachment: A and B along the shell (− and + x), C and D round it (− and +), outside
  * (u) and inside (l). `edge`: carried straight to the footprint from the first two rings, as nozzle-shell.js reads WRC 537's
  * points. `hot`: the IIW hot spot at the weld's toe, and at a pad's edge, from 0.4 and 1.0 walls beyond it, as
- * trunnion-fe.js reads them. The shell's own bending as a beam is in all of them.
+ * trunnion-fe.js reads them: beside a tube that is not open the toe is its toeBeside, NaN where that cannot be read. The shell's own bending as a beam is in all of them.
  */
 function reader(fe, evidence, dofIndex) {
   const { m, shell } = fe; const n = m / 4; const byId = new Map(evidence.map((e) => [e.elementId, e]));
@@ -334,6 +334,7 @@ function reader(fe, evidence, dofIndex) {
   return (a, u, loadCaseId) => {
     const { g, offsets } = a; const edge = []; const hot = [];
     const reach = Math.max(...[{ toe: g.toe, t: g.Tpad }, ...(g.pad ? [{ toe: g.toe + g.pad.width, t: shell.T }] : [])].map((p) => p.toe + p.t));
+    const beside = g.kind === 'TUBE' ? toeBeside({ ...g, OD: shell.OD, Rm: shell.Rm, T: shell.T }) : null;
     for (const [label, q] of Object.entries(columns)) {
       const rows = [];
       for (let k = 0; k < offsets.length - 1 && (rows.length < 3 || rows.at(-1).d <= reach); k += 1) {
@@ -354,9 +355,10 @@ function reader(fe, evidence, dofIndex) {
       const at = (d, face, key) => { let k = 0; while (k < rows.length - 2 && rows[k + 1].d < d) k += 1; const [p, r] = [rows[k], rows[k + 1]]; return p[face][key] + ((r[face][key] - p[face][key]) * (d - p.d)) / (r.d - p.d); };
       const turn = label === 'C' || label === 'D' ? -1 : 1; // WRC 537's sign of shear
       const point = (place, face, value) => { const [x, h, xh] = [value('x'), value('h'), turn * value('xh')]; return { place, location: `${label}${face}`, longitudinal: x, circumferential: h, shear: xh, stressIntensity: tresca(x, h, xh) }; };
+      const weld = ((label === 'C' || label === 'D') && beside) || { toe: g.toe, t: g.Tpad, readable: true };
       for (const face of ['u', 'l']) {
         edge.push(point('EDGE', face, (key) => at(0, face, key)));
-        hot.push(point('WELD', face, (key) => 1.67 * at(g.toe + 0.4 * g.Tpad, face, key) - 0.67 * at(g.toe + g.Tpad, face, key)));
+        hot.push(point('WELD', face, (key) => (weld.readable ? 1.67 * at(weld.toe + 0.4 * weld.t, face, key) - 0.67 * at(weld.toe + weld.t, face, key) : NaN)));
         if (g.pad) { const toe = g.toe + g.pad.width; hot.push(point('PAD_EDGE', face, (key) => 1.67 * at(toe + 0.4 * shell.T, face, key) - 0.67 * at(toe + shell.T, face, key))); }
       }
     }

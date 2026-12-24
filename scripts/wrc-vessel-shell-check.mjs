@@ -1,13 +1,14 @@
 /**
  * One attachment on the in-browser mesh (roadmap 3.5b, src/app/vessel-mesh/vessel-fe.js, docs/VESSEL-MESH.md section 3): the
- * trunnion tab's example, EPRI TR-110996 model 13 and the WRC 537 nozzle (CAESAR II, gamma 48), each solved by its own tab's
+ * trunnion tab's example (its trunnion 114.3 mm: beside its own the weld toe cannot be read since 24 Dec 2026), EPRI TR-110996 model 13 and the WRC 537 nozzle (CAESAR II, gamma 48), each solved by its own tab's
  * model and by this one. The acceptance was written before the first run (2026-12-24): stresses and k within 2 %, strain
  * energy within 1 %, on the same mesh level.
  *  S1. The model as built, for every kind of attachment: each shell edge joins two triangles (but for the ends, an open
  *      footprint and the tubes' own edges), facets within 5° of the wall's normal (7° in
  *      an attachment's own rings and beside them, where the tab models' divisions rule), the area the wall's within 0.5 %.
  *  S2. Refused in words: too large, too near an end, overlapping, unnamed, unfinished.
- *  S3. Every unit load: equilibrium, energy equal to work, and the same answer wherever the attachment stands round the shell.
+ *  S3. Every unit load: equilibrium, energy equal to work, and the same answer wherever the attachment stands round the shell;
+ *      beside a tube the weld toe is read where the trunnion tab reads it, or not at all (toeBeside).
  *  S4. At the weld toe (trunnion) and at the edge (nozzle), every stress within 2 % of that load's largest, on mesh 2.
  *  S5. Mesh 3: the pad's edge and branch k within 2 %. On mesh 2 those miss by up to 3.6 %, and the nozzle's energy by 2.0 %: these
  *      are recorded, not allowed for: a move of half a point fails. There the tabs' own numbers move towards these ones as
@@ -97,6 +98,9 @@ ok('S2 what cannot be modelled is refused in words');
   assert.ok(Math.abs(at('FA', 'Au').longitudinal / at('FA', 'Bu').longitudinal - 1) < 0.02, 'S3 both ends held: a pull at mid length is the same towards each');
   assert.ok(at('ML', 'Au').longitudinal * at('ML', 'Bu').longitudinal < 0 && at('MC', 'Cu').circumferential * at('MC', 'Du').circumferential < 0, 'S3 a moment pulls one side and pushes the other');
   assert.ok(at('ML', 'Au').longitudinal > 0 && at('MC', 'Du').circumferential > 0 && at('FC', 'Cu').circumferential > 0, 'S3 ML tips the tube along the shell and stretches A, MC tips it back round and stretches D, FC pushes it round and stretches C');
+  // Beside a large tube on a thick pad the weld toe is inside the shells' own weld line: no number, and the rest is read.
+  const [{ points }] = solveVesselFe({ shell, attachments: [tube({ outsideDiameter: 150, pad: { width: 20, thickness: 5 } })] }, { level: 0 }).cases;
+  for (const p of points.T1.hot) assert.equal(Number.isFinite(p.stressIntensity), !(p.place === 'WELD' && /^[CD]/u.test(p.location)), `S3 ${p.place} ${p.location}: read where it can be, and nowhere else`);
 }
 ok('S3 equilibrium, energy, and the same answer anywhere round the shell');
 

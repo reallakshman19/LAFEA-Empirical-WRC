@@ -12,7 +12,8 @@ import { solveVesselFe } from '../../src/app/vessel-mesh/vessel-fe.js';
 import { serveJobs } from './parallel.mjs';
 
 const IN = 25.4;
-const trunnion = feTrunnionInput(DEFAULT_TRUNNION_CASE); const LENGTH = 1460; // the length the tab's model takes for this case
+/** The trunnion tab's example with a 114.3 mm tube: beside its own 168.3 mm one the weld toe cannot be read (wrc-trunnion-toe-check). */
+const trunnion = { ...feTrunnionInput(DEFAULT_TRUNNION_CASE), trunnionOutsideDiameter: 114.3 }; const LENGTH = 1460; // the length the tab's model takes for this case
 const [, Do, T, d, t] = EPRI_TR110996_MODELS.find((m) => m[0] === 13);
 const spec = { runOutsideDiameter: Do * IN, runWall: T * IN, branchOutsideDiameter: d * IN, branchWall: t * IN, branchLength: EPRI_BRANCH_LENGTH_IN * IN, runLength: EPRI_RUN_LENGTH_IN * IN, runEnds: 'one' };
 const nozzle = deriveWrcGeometry({ ...EXAMPLE_CASES.CAESAR_GAMMA48 });
