@@ -12,7 +12,8 @@ export const FALSIFIERS = [
   one('a failed run still gives numbers', DATA, "run.state === 'error'", "run.state === 'never'"),
   one('a stopped run still gives numbers', DATA, "run.state === 'stopped'", "run.state === 'never'"),
   one('a pad too narrow to read is read', DATA, '!run.results.every((r) => hotSpotReadable(r.geometry))', 'false'),
-  one('the worker gives numbers without a weld', 'src/app/branch/branch-worker.js', 'fatigueCases: branchCases(r) } : {}', 'fatigueCases: branchCases(r) } : { fatigueUnit: branchUnitRanges(r) }'),
+  one('the worker reads the weld-line joint too, which has no toe to read', 'src/app/branch/branch-worker.js', 'r.cases.MC.round ?', 'spec.weldLeg ?'),
+  one('the worker sends no fatigue numbers', 'src/app/branch/branch-worker.js', 'r.cases.MC.round ?', 'false ?'),
   one('a blank moment is taken as none', 'src/app/fatigue/fatigue-card.js', "value(key) === undefined || value(key) === '' || ", ''),
 ];
 if (isMain(import.meta.url)) {

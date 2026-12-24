@@ -4,8 +4,8 @@
  *  W2. No run, or one that is stale, running, stopped or failed: no number, and the reason. The same for a run without a
  *      weld, or with the weld-line joint, and for a pad too narrow to read the toe.
  *  W3. A finished rigid run: its own ranges, judged on its own meshes; one mesh is not judged, so no allowed range.
- *  W4. The wiring: the tab hands the screen joint.runOf('rigid') and nothing else, and the worker gives no fatigue numbers
- *      for a model without a weld.
+ *  W4. The wiring: the tab hands the screen joint.runOf('rigid') and nothing else, and the worker, run here, solves all three
+ *      joints and gives fatigue numbers for the rigid weld alone.
  *  W5. Solved: a branch of the solids' results with the rigid weld gives the file's own number, on the branch's side, above both the run without a
  *      weld and the solid.
  * BRANCH_FATIGUE_QUICK=1 (the falsifiers) leaves out W5.
@@ -92,7 +92,18 @@ const page = (data) => fatigueBodyHtml('branch', { cycles: '100000', classId: 'F
   const panel = read('src/app/branch/branch-panel.js');
   assert.match(panel, /rowsOf: \(settings\) => branchFatigueData\(joint\.runOf\('rigid'\), settings\)/u, 'the screen reads the rigid joint\'s run');
   assert.doesNotMatch(panel, /judgedUnitRanges|branchUnitRanges|fatigueUnit/u, 'the tab gives it nothing of its main run');
-  assert.match(read('src/app/branch/branch-worker.js'), /\.\.\.\(spec\.weldLeg \? \{ joint: jointNumbers\(r\), fatigueUnit: branchUnitRanges\(r\), fatigueCases: branchCases\(r\) \} : \{\}\)/u, 'no weld, no fatigue numbers from the worker');
+  // The worker itself, with a stand-in for its page: every joint the tab solves comes back, and only the rigid one with fatigue numbers.
+  const sent = [];
+  globalThis.self = { postMessage: (m) => sent.push(structuredClone(m)) };
+  await import('../src/app/branch/branch-worker.js');
+  const spec = { runOutsideDiameter: 168.3, runWall: 7, branchOutsideDiameter: 60.3, branchWall: 4, branchLength: 80, runLength: 700 };
+  for (const [link, joint, fatigue] of [[{}, false, false], [{ weldLeg: 4, weldLink: 'LINE' }, true, false], [{ weldLeg: 4, weldLink: 'RIGID' }, true, true]]) {
+    globalThis.self.onmessage({ data: { spec: { ...spec, ...link }, level: 0 } });
+    const { ok: solved, error, result } = sent.at(-1);
+    assert.equal(solved, true, `${link.weldLink ?? 'no weld'}: ${error}`);
+    assert.deepEqual([Boolean(result.joint), Boolean(result.fatigueUnit), Boolean(result.fatigueCases)], [joint, fatigue, fatigue], `${link.weldLink ?? 'no weld'}: what the worker sends`);
+  }
+  delete globalThis.self;
   ok('W4. the tab hands the screen the rigid weld\'s run and no other');
 }
 
