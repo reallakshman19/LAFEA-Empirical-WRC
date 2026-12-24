@@ -143,7 +143,6 @@ ok('V2 the triangulation has empty circles, on a cloud and on a grid of ties');
 {
   const next = random(20261224); const rows = []; const count = QUICK ? 6 : 20;
   const levels = [{ cap: 0.6, growth: 1.35, n: 48 }, { cap: 0.4, growth: 1.3, n: 64 }, { cap: 0.28, growth: 1.25, n: 96 }]; // the trunnion model's
-  const started = Date.now();
   for (let k = 0; k < count; k += 1) {
     const Rm = 100 + 900 * next(); const T = Rm * (0.015 + 0.045 * next()); const level = levels[k % (QUICK ? 2 : 3)];
     const input = { width: 2 * Math.PI * Rm, length: Rm * (3 + 2 * next()), holes: [], cap: level.cap * Math.sqrt(Rm * T), growth: level.growth };
@@ -158,7 +157,7 @@ ok('V2 the triangulation has empty circles, on a cloud and on a grid of ties');
     rows.push(inspect(input, meshSheet(input), `V3 layout ${k + 1}`));
   }
   const total = rows.reduce((sum, r) => sum + r.triangles, 0);
-  console.log(`  ${rows.length} layouts, ${total} triangles in ${((Date.now() - started) / 1000).toFixed(1)} s (meshing and this check); least angle ${Math.min(...rows.map((r) => r.leastAngle)).toFixed(1)} degrees, least mean ratio ${Math.min(...rows.map((r) => r.leastRatio)).toFixed(2)}`);
+  console.log(`  ${rows.length} layouts, ${total} triangles; least angle ${Math.min(...rows.map((r) => r.leastAngle)).toFixed(1)} degrees, least mean ratio ${Math.min(...rows.map((r) => r.leastRatio)).toFixed(2)}`);
 }
 ok('V3 random layouts of 1 to 5 holes meet the limits');
 
