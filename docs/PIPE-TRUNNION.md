@@ -176,7 +176,8 @@ What it changed (level 1, EPRI's 10 in pipe; "old" is the earlier default, repro
 - **Convergence along the tube.** On E5 at level 1, halving the cap again (0.05·d) moves in-plane k by +0.6 % and
   out-of-plane by +0.2 %, so 0.1·d is converged for bending. Torsion keeps falling as the tube is refined (0.366,
   0.361, 0.339 for the old default, 0.1·d and 0.05·d), so the torsion k is not yet converged along the tube; at 0.05·d
-  E5's torsion would be −20 % against EPRI. Recorded, not chased here.
+  E5's torsion would be −20 % against EPRI. Recorded, not chased here. Chased on 2026-12-24: the drift is in
+  the tube's own twist, not the joint, and 0.1·d can stay ([FE-ACCURACY.md](FE-ACCURACY.md), section 4).
 - The tab's example (β 0.73): in-plane k at levels 0, 1, 2 is 0.305, 0.303, 0.299 (was 0.285, 0.294, 0.297), so the
   three levels now agree within 2 % (was 4 %). Unknowns 12,284 / 19,200 / 37,082 (was 10,604 / 17,600 / 36,122).
 - Against CalculiX (tools/calculix, the trunnion case): every k moves towards CalculiX or stays. The example's in-plane
