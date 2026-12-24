@@ -202,6 +202,8 @@ PR 160, a second screen built on 2026-12-23, was read as a source for the nozzle
 
 ## 8. What the screens do not read (2026-12-24, ADV/FEA-63)
 
+The Branch and Trunnion rows are from before section 9, which reads both sides of the weld there; their warnings are gone. The WRC 537 tab's stand.
+
 Every screen reads the pipe's, run's or shell's side of the weld, at the axis points. CalculiX solids of 30 joints, 10 nozzles among them, and
 4 lugs (`tools/calculix/solid/README.md`) show a higher stress elsewhere, so a "Fits" could be wrong:
 
@@ -212,7 +214,7 @@ Every screen reads the pipe's, run's or shell's side of the weld, at the axis po
 | WRC 537 tab, 10 nozzles | up to 3.8 times under a pull or bending, 1.8 to 5.1 under torsion | torsion 9 to 64 % low, ML up to 46 % low |
 | WRC 537 tab, 4 lugs | not compared | torsion 59 to 77 % low (towards a corner), the rest up to 23 % low |
 
-**What the four screens do now.** A warning stands above their inputs and results (`src/app/fatigue/not-read.js`). The stress ranges are shown as before, but no cycles, no
+**What a screen does that has such a warning.** A warning stands above their inputs and results (`src/app/fatigue/not-read.js`). The stress ranges are shown as before, but no cycles, no
 damage, no allowed moment and no "Fits" (`withhold`; status `NOT_ALL_READ`). A hot spot that already fails still says "Does not fit", with its
 cycles: the stress read is one that acts at the weld, and dropping the failure would hide it. The Branch tab's table of allowed moments never gives a number.
 
@@ -225,3 +227,54 @@ the attachment's side and the way round the toe. Then the warning goes, tab by t
 The examples and figures in sections 3, 6 and 7 that give cycles or an allowed moment are from before this change.
 
 Check: `scripts/wrc-fatigue-not-read-check.mjs` and its falsifiers. The warnings' figures are worked out again from the solids' result files.
+
+## 9. Both sides of the weld, the whole way round (2026-12-24, ADV/FEA-64)
+
+The Branch and Trunnion tabs' screens now read the toe on the pipe (or its pad) and on the tube at every column of the mesh, on both faces, and the pad's
+edge the same way (`src/app/trunnion/toe-round.js`). The largest on each side is a row of its own. No factor is applied: each is a stress the FE has there.
+
+- **Which run.** The one with the rigid weld ("How much the weld matters"), on both tabs. Its rigid piece ends at the two toes, so both can be
+  read. Without a weld the model has no toe on the tube, and the weld-line joint read 21 to 74 % low there under a pull or bending in a trial on these solids. So the Trunnion tab's screen now needs a weld leg and that run, where it
+  read the main run before. No other number on either tab changes.
+- **How.** 0.4 and 1.0 of the wall on from the toe, carried to it, as before. On the pipe the stress is turned to the toe's own direction; on the tube the wall is the tube's.
+- **A solid trunnion** is a stiff stand-in in this model, so its own side is not read, and its screen still gives no pass.
+
+**Against the solids** (`tools/calculix/solid/more.json`; branch or trunnion of half the pipe's wall, mesh 2). The highest range on either side of the weld, app over solid. Under 1 is the
+unsafe side:
+
+| Joint: Rm/T, d/D, pad | Before: FA | ML | MC | MT | Now: FA | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|
+| branch 5, 0.55, 0.33 | 0.38 | 0.25 | 0.42 | 0.30 | 1.52 | 1.32 | 1.24 | 1.17 |
+| branch 10, 0.35, 0.33 | 0.45 | 0.29 | 0.41 | 0.22 | 1.45 | 1.35 | 1.25 | 0.96 |
+| branch 10, 0.55, 0.33 | 0.33 | 0.24 | 0.34 | 0.34 | 1.38 | 1.36 | 1.28 | 0.92 |
+| branch 10, 0.55, 0.5 | 0.23 | 0.15 | 0.23 | 0.26 | 1.42 | 1.35 | 1.33 | 0.89 |
+| branch 10, 0.75, 0.33 | 0.27 | 0.22 | 0.29 | 0.56 | 1.30 | 1.32 | 1.27 | 1.10 |
+| branch 20, 0.55, 0.33 | 0.26 | 0.19 | 0.26 | 0.18 | 1.25 | 1.22 | 1.22 | 0.98 |
+| trunnion 5, 0.55, 0.33 | 0.76 | 0.51 | 0.90 | 0.23 | 1.44 | 1.22 | 1.31 | 1.26 |
+| trunnion 10, 0.35, 0.33 | 0.81 | 0.61 | 0.88 | 0.23 | 1.42 | 1.30 | 1.31 | 1.13 |
+| trunnion 10, 0.55, 0.33 | 0.83 | 0.61 | 0.91 | 0.23 | 1.37 | 1.30 | 1.33 | 1.20 |
+| trunnion 10, 0.55, 0.5 | 0.77 | 0.51 | 0.82 | 0.19 | 1.36 | 1.26 | 1.31 | 1.22 |
+| trunnion 10, 0.75, 0.33 | none | none | none | none | 1.30 | 1.25 | 1.31 | 1.24 |
+| trunnion 20, 0.55, 0.33 | 0.88 | 0.65 | 0.88 | 0.26 | 1.29 | 1.22 | 1.29 | 1.12 |
+| branch 10, 0.35, none | 0.75 | 0.51 | 0.69 | 0.31 | 1.43 | 1.35 | 1.20 | 0.99 |
+| branch 10, 0.55, none | 0.55 | 0.45 | 0.57 | 0.44 | 1.36 | 1.37 | 1.21 | 0.94 |
+| branch 10, 0.75, none | 0.40 | 0.41 | 0.47 | 0.62 | 1.27 | 1.33 | 1.18 | 1.19 |
+| branch 20, 0.55, none | 0.47 | 0.40 | 0.46 | 0.30 | 1.23 | 1.24 | 1.17 | 1.03 |
+| trunnion 10, 0.35, none | 0.97 | 0.85 | 1.12 | 0.32 | 1.42 | 1.34 | 1.30 | 1.09 |
+| trunnion 10, 0.55, none | 0.95 | 0.82 | 1.07 | 0.33 | 1.39 | 1.35 | 1.31 | 1.13 |
+| trunnion 10, 0.75, none | 0.89 | 0.82 | 1.00 | 0.33 | 1.32 | 1.29 | 1.28 | 1.18 |
+| trunnion 20, 0.55, none | 0.99 | 0.85 | 1.00 | 0.37 | 1.31 | 1.27 | 1.27 | 1.03 |
+
+- **Now on the safe side under a pull and bending in all 20:** 17 to 52 % high. Under torsion from 11 % low (a branch on a thick pad) to 26 % high.
+- **Torsion on a branch gets no pass (owner's choice, 2026-12-24).** It reads low on 6 of the 10 branches, by up to 11 %, which can make a life 1.4 times
+  too long. So on the Branch tab torsion alone, and any two load states whose torsion differs, by however little, get "No verdict" with the reason beside
+  it: no "Fits", no cycles, no allowed moment. The range is still shown, and a hot spot that already fails still says so. Torsion that is the same in both
+  states has no range and changes nothing, so those two states keep their verdict. Bending alone and the Trunnion tab (3 to 26 % high) are as they were.
+- **It reads high because the weld is rigid.** A real weld gives a little. The solids have a weld of the same leg.
+- **It settles better than the old reading.** On the 10, 0.55 branch without a pad, mesh 1 to 2 to 3, the largest moves by 0.1 and -1.4 % (ML), -2.6 and -7.3 % (MC), and -0.1 and 0.2 % (MT). On the
+  run's side, which the screen read before, MC rises by 3.6 and 5.7 %. A range that does not pass the verdict still gets no cycles.
+- **Not compared:** a tube as thick as the pipe, other weld legs, the inside face, the pad's edge.
+
+**Checks.** `scripts/wrc-toe-round-check.mjs`: the stresses read on the tube carry the load applied (within 8 %), the pipe's agree with the axis points (within
+1 %), and a made-up linear stress is read exactly; `wrc-fatigue-not-read-check.mjs`: the figures on the screens, from the solids' file, and that a branch's torsion gets no pass (N7).
+The WRC 537 tab's nozzle and lug still read the shell's side only (section 8).

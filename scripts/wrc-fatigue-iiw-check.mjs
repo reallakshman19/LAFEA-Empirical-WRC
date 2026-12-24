@@ -7,10 +7,10 @@
  *  F3. f(t) = 1 to 25 mm, (25/t)^0.3 above; γM divides the class; a class or γM that cannot be is refused.
  *  F4. A worked example by hand: FAT 90, 30 mm wall, γM 1.15, Δσ 80 MPa, 400,000 cycles.
  *  F5. The screen's words: no cycles, fits, does not fit; blank and bad settings.
- *  F6. A trunnion FE (the tab's example, mesh 0): each place's range is the largest near-perpendicular principal stress over
+ *  F6. A trunnion FE with its rigid weld (the tab's example, mesh 0): each place's range is the largest near-perpendicular principal stress over
  *      every sign of the loads, worked out again from the raw points; never less than the sum of the sizes of the stresses
  *      straight across the toe; twice the loads, twice the range; the beam stress
- *      is in it (never below the stress the table beside Kellogg shows with the beam taken away, at a point along the pipe).
+ *      is in it.
  *  F7. A branch FE (EPRI TR-110996 model 13 dimensions, mesh 0): the per-unit ranges are the same as one moment of 1
  *      kN·m through the trunnion route; each above zero.
  *  F8. A shoe's stations (a made-up result): each toe's own direction, the total with the beam; sides and ends apart; signs
@@ -34,11 +34,12 @@ import {
   FATIGUE_LIMITS, FATIGUE_STATUS_WORDS, IIW_CURVE, IIW_CURVE_BASIS, IIW_DEFAULT_CLASS, allowableCycles, allowableRange, designFat,
   kneeRange, screenFatigue, thicknessFactor,
 } from '../src/app/fatigue/iiw-fatigue.js';
-import { axisPointRanges, branchUnitRanges, judgedRanges, ringSpotRanges, shoeStationRanges } from '../src/app/fatigue/fatigue-ranges.js';
+import { BRANCH_PARTS, branchUnitRanges, judgedRanges, ringSpotRanges, roundToeRanges, shoeStationRanges } from '../src/app/fatigue/fatigue-ranges.js';
 import { fatigueBodyHtml, fatigueSectionHtml, loadStateHtml, mountFatigue, readLoadState } from '../src/app/fatigue/fatigue-card.js';
 import { signedRange, toeRange, worstSignRange } from '../src/app/fatigue/hot-spot-range.js';
+import { roundPoint } from './lib/as-round.mjs';
 import { solveTrunnionFe } from '../src/app/trunnion/trunnion-fe.js';
-import { combineFe, feTrunnionInput, unitFactors } from '../src/app/trunnion/trunnion-compare.js';
+import { feTrunnionInput, unitFactors } from '../src/app/trunnion/trunnion-compare.js';
 import { DEFAULT_TRUNNION_CASE } from '../src/app/trunnion/trunnion-case.js';
 import { solveBranchFe } from '../src/app/branch/branch-fe.js';
 import { ringHotSpots } from '../src/app/lafea/ring-hot-spots.js';
@@ -122,22 +123,21 @@ ok('F5 the screen\'s words and refusals');
 
 // F6.
 if (!QUICK) {
-  // The tab's example with a 114.3 mm trunnion: beside its own, the weld toe cannot be read (wrc-trunnion-toe-check).
+  // The tab's example with a 114.3 mm trunnion and the rigid weld, the run the screen reads.
   const c = { ...DEFAULT_TRUNNION_CASE, trunnion: { ...DEFAULT_TRUNNION_CASE.trunnion, outsideDiameter: 114.3 } };
-  const input = feTrunnionInput(c);
+  const input = { ...feTrunnionInput(c), weldLeg: 6, weldLink: 'RIGID' };
   const result = solveTrunnionFe(input, { level: 0 });
   const factors = unitFactors(c);
-  const ranges = axisPointRanges(result, factors);
-  const pts = result.cases.FA.points;
+  const ranges = roundToeRanges(result, factors);
+  const pts = result.cases.FA.round;
   const loaded = Object.keys(factors).filter((n) => factors[n]);
   assert.ok(loaded.length >= 3, 'F6 the example has three loads and more');
-  for (const place of ['WELD', 'PAD_EDGE']) {
+  for (const place of ['WELD', 'WELD_TUBE', 'PAD_EDGE']) {
     let best = 0;
     let straight = 0;
     pts.forEach((p, i) => {
       if (p.place !== place) return;
-      const onAxis = p.location[0] === 'A' || p.location[0] === 'B';
-      const of = (n) => { const q = result.cases[n].points[i]; const x = q.longitudinal + q.beamLongitudinal; return onAxis ? [x, q.circumferential, q.shear] : [q.circumferential, x, q.shear]; };
+      const of = (n) => { const q = result.cases[n].round[i]; return [q.across, q.along, q.shear]; };
       straight = Math.max(straight, loaded.reduce((s, n) => s + Math.abs(factors[n] * of(n)[0]), 0));
       for (let mask = 0; mask < 2 ** loaded.length; mask += 1) {
         const sum = [0, 0, 0];
@@ -148,23 +148,20 @@ if (!QUICK) {
     const row = ranges.find((r) => r.id === `fatigue-${place}`);
     close(row.range, best, 1e-12, `F6 ${place} range`);
     assert.ok(row.range >= straight * (1 - 1e-12), `F6 ${place}: never below the sum of the sizes straight across`);
-    const signed = axisPointRanges(result, factors, { signed: true }).find((r) => r.id === row.id);
+    const signed = roundToeRanges(result, factors, { signed: true }).find((r) => r.id === row.id);
     assert.ok(signed.range > 0 && signed.range <= row.range * (1 + 1e-12), `F6 ${place}: with the signs kept, never above it`);
   }
   assert.equal(ranges.find((r) => r.id === 'fatigue-WELD').thickness, result.geometry.Tpad);
   assert.equal(ranges.find((r) => r.id === 'fatigue-PAD_EDGE').thickness, result.geometry.T);
-  const twice = axisPointRanges(result, Object.fromEntries(Object.entries(factors).map(([k, v]) => [k, 2 * v])));
+  const twice = roundToeRanges(result, Object.fromEntries(Object.entries(factors).map(([k, v]) => [k, 2 * v])));
   twice.forEach((r, i) => close(r.range, 2 * ranges[i].range, 1e-12, 'F6 twice the loads'));
-  const kellogg = combineFe(result, c);
-  // At a point along the pipe the local stress with the beam taken away is never above the range with it kept in, by
-  // more than the beam stress itself; and with the beam in, the weld's range is at least the largest local stress there
-  // less the beam (the triangle inequality on each load's term).
-  const weld = ranges.find((r) => r.id === 'fatigue-WELD').range;
-  assert.ok(weld >= kellogg.places.WELD.around.value - 1e-9, 'F6 the weld\'s range takes in the stress around');
-  assert.ok(weld >= kellogg.places.WELD.along.value - kellogg.places.WELD.along.beam - 1e-9, 'F6 along, beam in');
-  const judged = judgedRanges([result, result, result], (r) => axisPointRanges(r, factors), 1, [100, 400, 1600]);
+  assert.equal(ranges.find((r) => r.id === 'fatigue-WELD_TUBE').thickness, result.geometry.tw);
+  // The beam stress is in it: at the side of the pipe that a push along it bends, the range is never below the axis point's total, only below its local part.
+  const local = (key) => Math.max(...result.cases.FL.points.filter((p) => p.place === 'WELD' && /^[AB]/u.test(p.location)).map((p) => Math.abs(p[key])));
+  assert.ok(roundToeRanges(result, { FL: 1 })[0].range >= 0.98 * local('totalLongitudinal'), 'F6 the beam stress is kept in');
+  const judged = judgedRanges([result, result, result], (r) => roundToeRanges(r, factors), 1, [100, 400, 1600]);
   assert.equal(judged[0].verdict, 'PASS', 'F6 three equal meshes: no change, a pass');
-  const one = judgedRanges([result], (r) => axisPointRanges(r, factors), 0);
+  const one = judgedRanges([result], (r) => roundToeRanges(r, factors), 0);
   assert.equal(one[0].verdict, 'NOT_JUDGED');
 }
 if (!QUICK) ok('F6 trunnion: ranges read again from the raw points, linear, beam kept in, judged');
@@ -173,14 +170,14 @@ if (!QUICK) ok('F6 trunnion: ranges read again from the raw points, linear, beam
 if (!QUICK) {
   const IN = 25.4;
   const spec = { runOutsideDiameter: 10 * IN, runWall: 0.29 * IN, branchOutsideDiameter: 5.22 * IN, branchWall: 0.275 * IN, branchLength: 14.5 * IN, runLength: 39 * IN, runEnds: 'both' };
-  const r = solveBranchFe(spec, { level: 0 });
+  const r = solveBranchFe({ ...spec, weldLeg: 4, weldLink: 'RIGID' }, { level: 0 });
   const unit = branchUnitRanges(r);
   assert.deepEqual(unit.map((u) => u.id), ['unit-ML', 'unit-MC', 'unit-MT']);
   for (const u of unit) {
-    const direct = Math.max(...axisPointRanges(r, { [u.id.slice(5)]: 1 }).map((x) => x.range));
+    const direct = Math.max(...roundToeRanges(r, { [u.id.slice(5)]: 1 }, { parts: BRANCH_PARTS }).map((x) => x.range));
     close(u.range, direct, 1e-12, `F7 ${u.id}`);
     assert.ok(u.range > 0, `F7 ${u.id} above zero`);
-    close(u.thickness, 0.29 * IN, 1e-12, 'F7 run wall');
+    close(u.thickness, (u.spot === 'fatigue-WELD' ? 0.29 : 0.275) * IN, 1e-9, 'F7 the wall of the side it is on');
   }
   // Out-of-plane bending of a branch this size loads the run's wall hardest (EPRI's C out-of-plane is the largest).
   assert.ok(unit[1].range > unit[0].range && unit[1].range > unit[2].range, 'F7 out-of-plane governs');
@@ -306,10 +303,10 @@ ok('F12 mixed sizes: slope 5 and a sum of 0.5; a class for each hot spot; f(t) s
 
 // F13.
 {
-  const point = (location, x, h, xh) => ({ place: 'WELD', location, totalLongitudinal: x, circumferential: h, shear: xh });
-  const result = { geometry: { T: 8, Tpad: 8 }, cases: { ML: { points: [point('Au', 30, 5, 2), point('Du', 1, 3, 0)] }, MC: { points: [point('Au', 4, 1, -6), point('Du', 2, 70, 1)] }, MT: { points: [point('Au', 0, 0, 9), point('Du', 0, 0, 9)] } } };
+  const point = (location, x, h, xh) => roundPoint({ place: 'WELD', location, totalLongitudinal: x, circumferential: h, shear: xh });
+  const result = { geometry: { T: 8, Tpad: 8 }, cases: { ML: { round: [point('Au', 30, 5, 2), point('Du', 1, 3, 0)] }, MC: { round: [point('Au', 4, 1, -6), point('Du', 2, 70, 1)] }, MT: { round: [point('Au', 0, 0, 9), point('Du', 0, 0, 9)] } } };
   const change = { ML: 2, MC: -1.5, MT: 1 };
-  const at = (f) => axisPointRanges(result, f, { signed: true })[0];
+  const at = (f) => roundToeRanges(result, f, { signed: true })[0];
   const byHand = Math.max(eigenRange(2 * 30 - 1.5 * 4, 2 * 5 - 1.5 * 1, 2 * 2 + 1.5 * 6 + 9), eigenRange(2 * 3 - 1.5 * 70, 2 * 1 - 1.5 * 2, -1.5 + 9));
   close(at(change).range, byHand, 1e-12, 'F13 the difference of the two states');
   close(at({ ML: -2, MC: 1.5, MT: -1 }).range, byHand, 1e-12, 'F13 whichever comes first');

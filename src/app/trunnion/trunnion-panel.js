@@ -25,11 +25,11 @@ import { TRUNNION_CASE_KEY } from './trunnion-lazy.js';
 import { DEFAULT_TRUNNION_CASE, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunnionCase, trunnionScheduleOptions, withTrunnionInput } from './trunnion-case.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
-import { esc, inputRequiredText } from '../ui-kit/fields.js';
+import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
-import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison, unitFactors } from './trunnion-compare.js';
+import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison } from './trunnion-compare.js';
 import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
@@ -38,9 +38,9 @@ import { trunnionConvergence } from '../convergence/trunnion-series.js';
 import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
-import { loadStateHtml, mountFatigue, readLoadState } from '../fatigue/fatigue-card.js';
-import { axisPointRanges, judgedRanges } from '../fatigue/fatigue-ranges.js';
-import { NOT_READ } from '../fatigue/not-read.js';
+import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
+import { trunnionNotRead } from '../fatigue/not-read.js';
+import { TRUNNION_STATE_LOADS, trunnionFatigueData } from './trunnion-fatigue.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -63,9 +63,6 @@ function weldHtml(w) {
     </tbody></table>
     <p class="wrc__help">A ring of fillet weld on the trunnion's outside diameter (${f1(r.Dw)} mm), throat a = s/√2 = ${f2(r.a)} mm: A ${f1(r.A)} mm², Z ${f1(r.Z)} mm³ (the owner's TRN-001 hand calcs). M ${f1(w.M / 1000)} N·m, V ${f1(w.V)} N. ${w.pass ? 'Passes' : '<strong>Fails</strong>'} against the limits typed. MPa.</p>`;
 }
-
-/** The fatigue screen's second load state: the tab's own loads, by the same names. */
-const STATE_LOADS = Object.freeze(TRUNNION_FIELDS.loads.map(([path, label, unit]) => [path.split('.')[1], label, unit]));
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
@@ -110,8 +107,8 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-        <section data-slot="fatigue" data-role="trunnion-fatigue"></section>
         <section data-slot="joint"></section>
+        <section data-slot="fatigue" data-role="trunnion-fatigue"></section>
       </div>
       </div>
     </div>`;
@@ -120,26 +117,15 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
-  const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
-  // Roadmap 3.2: the hot spots of the latest run, at the loads as typed (the unit cases do not depend on them).
-  const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+  let fatigue = null;
+  const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker, onRun: () => fatigue?.refresh() });
+  // Roadmap 3.2: both sides of the rigid weld, at the loads as typed (the unit cases do not depend on them).
+  fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'trunnion',
-    notRead: () => NOT_READ.trunnion,
-    intro: 'From the shell FE run above: the hot-spot stress across the weld toe at the loads typed, from zero to them or between them and a second load state, with the pipe\'s beam stress kept in.',
-    statesHtml: (s) => `<p class="wrc__help">State A: the loads typed under "Loads at the trunnion's end".</p>${loadStateHtml('B', 'State B', STATE_LOADS, s)}`,
-    rowsOf(settings) {
-      if (!run?.results.length || run.key !== runKey()) return null;
-      const factors = unitFactors(state);
-      const shown = Math.min(run.results.length, SHOWN_MESHES) - 1;
-      if (settings.mode === 'STATES') {
-        const b = readLoadState('B', STATE_LOADS, settings);
-        if (b.missing) return { problem: `${inputRequiredText(b.missing)} The range needs every load of state B; type 0 for none.` };
-        const other = unitFactors({ ...state, loads: b.loads });
-        const change = Object.fromEntries(Object.keys(factors).map((k) => [k, factors[k] - other[k]]));
-        return { groups: [{ title: 'Between state A and state B', rows: judgedRanges(run.results, (r) => axisPointRanges(r, change, { signed: true }), shown) }] };
-      }
-      return { groups: [{ rows: judgedRanges(run.results, (r) => axisPointRanges(r, factors), shown) }] };
-    },
+    notRead: () => trunnionNotRead(state),
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the hot-spot stress across the weld toe on the pipe and on the trunnion, the whole way round, at the loads typed, from zero to them or between them and a second load state, with the pipe\'s beam stress kept in.',
+    statesHtml: (s) => `<p class="wrc__help">State A: the loads typed under "Loads at the trunnion's end".</p>${loadStateHtml('B', 'State B', TRUNNION_STATE_LOADS, s)}`,
+    rowsOf: (settings) => trunnionFatigueData(joint.runOf('rigid'), state, settings),
   });
 
   function fill() {

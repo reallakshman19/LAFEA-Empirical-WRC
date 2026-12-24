@@ -99,8 +99,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   const fatigueMoments = tab.locator('[data-role="branch-fatigue-per-unit"] tbody tr');
   await expect(noFatigue).toContainText('it needs the run with the rigid weld');
   await expect(fatigueMoments).toHaveCount(0);
-  await expect(tab.locator('[data-role="branch-fatigue-note"]')).toContainText('by up to 7 %');
-  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('1.8 to 6.7 times with one');
+  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('any torsion in it gets no "Fits"');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');
@@ -113,13 +112,21 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(noFatigue).toHaveCount(0);
   await expect(fatigueMoments).toHaveCount(3);
   for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
+  await expect(fatigueMoments.nth(2)).toContainText('No verdict: under torsion this screen reads up to 11 % low');
   // Between two moment states: a blank is asked for; then one table of hot spots.
   const fatigue = tab.locator('[data-role="branch-fatigue"]');
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
   await expect(noFatigue).toContainText('Input required: In-plane moment, state A');
   for (const s of ['A', 'B']) for (const m of ['ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="${s}.${m}"]`).fill(s === 'A' && m === 'MC' ? '1' : '0');
-  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(2);
+  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(3);
   await expect(fatigue.locator('[data-fatigue="B.MT"]')).toBeFocused(); // still the field typed in last
+  // Torsion between the two states gets no pass, with the reason; the same torsion in both holds nothing.
+  const fatigueVerdict = fatigue.locator('[data-role="branch-fatigue-verdict"]');
+  await expect(fatigueVerdict).not.toContainText('under torsion');
+  await fatigue.locator('[data-fatigue="A.MT"]').fill('0.5');
+  await expect(fatigueVerdict).toContainText('No fatigue verdict: under torsion this screen reads up to 11 % low');
+  await fatigue.locator('[data-fatigue="B.MT"]').fill('0.5');
+  await expect(fatigueVerdict).not.toContainText('under torsion');
   await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
   await expect(fatigueMoments).toHaveCount(3);
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer

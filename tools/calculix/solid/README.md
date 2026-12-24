@@ -2,6 +2,7 @@
 
 ```
 node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube's side, hollow nozzles: 38 solids, about an hour with --jobs 2
+node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 ```
 
@@ -10,7 +11,7 @@ CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing
 
 **What is compared.** The largest stress range across the weld's toe as the fatigue screen takes it (`toeRange`: the hot spot carried from 0.4 and 1.0 of the
 wall, the principal stress within 60 degrees of the perpendicular), per unit load, on the outside. FA pulls the attachment, ML bends it along the pipe, MC across, MT twists it.
-The solids are read at every column of the mesh round the toe; the app at the four axis points, which is all its screens read.
+The solids are read at every column of the mesh round the toe; the app at the four axis points, which was all its screens read.
 Welds have a leg of half the pipe's wall, and the attachment half the pipe's wall, where not said. Sizes are mean radius over the whole wall (Rm/T), d/D, and the pad's share of the whole wall.
 
 **Settled.** 10 of the 34 sizes are solved again on a finer mesh. All stay within 3 % but for one recorded miss: branch 10, 0.75 with a pad, ML, the largest range round the toe, -9.2 %. The
@@ -19,15 +20,16 @@ principal stress to the other (6.65 to 5.08 MPa with stresses that hardly change
 
 ## 1. The branch's own side of the weld is the higher one
 
-The Branch tab's fatigue screen reads the run only (the rigid weld's run). In the solids the toe on the branch, a leg up, has the higher range in every size and
+The Branch tab's fatigue screen read the run only (the rigid weld's run) when this was found. Since later the same day the Branch and Trunnion tabs' screens read both sides,
+the whole way round: `more.json` has that as `round` and `tube`, and docs/FATIGUE.md section 9 has the table before and after. The tables below are the old reading. In the solids the toe on the branch, a leg up, has the higher range in every size and
 under every load: 1.2 to 2.6 times the run's without a pad, 1.7 to 5.4 times with one. Against what the screen reads it is 1.3 to 3.4 times without a pad
 and 1.8 to 6.7 times with one. **So the screen can give a range several times too low, the unsafe side.** All these branches have half the run's wall.
 The app's own shells say the same where they read both sides (the stress index C, `branch-fe.js`): at 10, 0.55, half the wall, out of plane, 92 MPa on the branch and 43 on the run, and
 about equal at 51 and 50 when the branch is as thick as the run. With a pad the difference is larger: the branch then has half the run's wall but stands on run and pad together.
 
-On a trunnion the tube's side is higher too: 1.1 to 2.6 times the pipe's under FA, ML and MC, and 1.6 to 3.8 under MT. The Trunnion tab reads the pipe's side.
+On a trunnion the tube's side is higher too: 1.1 to 2.6 times the pipe's under FA, ML and MC, and 1.6 to 3.8 under MT. The Trunnion tab read the pipe's side.
 
-## 2. Branches, the rigid weld's run (what the screen reads)
+## 2. Branches, the rigid weld's run at the run's axis points (what the screen read)
 
 Left: the app over the solid's largest on the run (under 1 is the unsafe side). Right: the solid's branch side over its run side.
 

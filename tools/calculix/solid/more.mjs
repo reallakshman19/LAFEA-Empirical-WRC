@@ -7,9 +7,11 @@
  *
  * For each load: the largest hot-spot range across the toe as the fatigue screen takes it (hot-spot-range.js toeRange), in MPa
  * per 1 kN (FA) or 1 kN·m, of the solid at the four axis points, the whole way round the toe, and on the tube a leg up; and of the app
- * at its axis points: its main run (no weld), the weld-line joint and the rigid weld.
+ * at its axis points: its main run (no weld), the weld-line joint and the rigid weld; and of the rigid weld the whole way round on both sides (`round`, `tube`),
+ * as the Branch and Trunnion tabs' fatigue screens read it since 2026-12-24.
+ *   --app   keep the solids' numbers in more.json and run only the app's side again
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { branchFeInput } from '../../../src/app/branch/branch-fe.js';
@@ -67,38 +69,40 @@ const SIDES = {
         { FA: wrcLoadsToShell({ P: -1000 }), ML: wrcLoadsToShell({ Ml: -1e6 }), MC: wrcLoadsToShell({ Mc: 1e6 }), MT: wrcLoadsToShell({ Mt: 1e6 }) }, { ...ROUND_FE_OPTIONS });
       return { edge: each((l) => Math.max(...r.cases.find((c) => c.loadCaseId === l).points.filter((p) => p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.longitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.longitudinal, shear: p.shear }).range))) };
     }
-    const read = (more) => {
-      const r = solveTrunnionFe({ ...inputOf(s), ...more }, { level: 1, poissonRatio: NU });
-      return each((l) => {
-        const ranges = r.cases[l].points.filter((p) => p.place === 'WELD' && p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.totalLongitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.totalLongitudinal, shear: p.shear }).range);
-        return ranges.every(Number.isFinite) ? Math.max(...ranges) : null;
-      });
-    };
-    return { main: read({ weldLeg: undefined }), line: read({ weldLink: 'LINE' }), rigid: read({ weldLink: 'RIGID' }) };
+    const solve = (more) => solveTrunnionFe({ ...inputOf(s), ...more }, { level: 1, poissonRatio: NU });
+    const read = (r) => each((l) => {
+      const ranges = r.cases[l].points.filter((p) => p.place === 'WELD' && p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.totalLongitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.totalLongitudinal, shear: p.shear }).range);
+      return ranges.every(Number.isFinite) ? Math.max(...ranges) : null;
+    });
+    const rigid = solve({ weldLink: 'RIGID' });
+    const round = (place) => each((l) => top(rigid.cases[l].round.filter((p) => p.place === place && p.face === 'outside')).range);
+    return { main: read(solve({ weldLeg: undefined })), line: read(solve({ weldLink: 'LINE' })), rigid: read(rigid), round: round('WELD'), tube: round('WELD_TUBE') };
   },
 };
 
 async function main() {
-  const version = ccxVersion();
+  const kept = process.argv.includes('--app') ? JSON.parse(readFileSync(PAGE, 'utf8')) : null;
+  const version = kept?.calculix ?? ccxVersion();
   if (!version) { console.error('CalculiX is not installed: nothing was run.'); process.exit(1); }
   const only = option('--only', ''); const names = Object.keys(MODELS).filter((n) => n.includes(only));
   const root = resolve(option('--out', 'reports/calculix-solid/more')); mkdirSync(root, { recursive: true });
   const folder = (name, mesh) => join(root, `${name.replaceAll(' ', '_')}-${mesh}`);
-  const queue = [...AGAIN.filter((n) => names.includes(n)).map((n) => [n, 'solid', folder(n, 1), 1]), ...names.map((n) => [n, 'solid', folder(n, 0), 0]), ...names.map((n) => [n, 'app', root, 0])];
+  const queue = [...(kept ? [] : [...AGAIN.filter((n) => names.includes(n)).map((n) => [n, 'solid', folder(n, 1), 1]), ...names.map((n) => [n, 'solid', folder(n, 0), 0])]), ...names.map((n) => [n, 'app', root, 0])];
   const got = await runJobs(fileURLToPath(import.meta.url), queue, Number(option('--jobs', '3')));
   const find = (name, side, mesh = 0) => got.find(([a]) => a[0] === name && a[1] === side && a[3] === mesh)?.[1];
   const problems = []; const recorded = [];
   const rows = names.map((name) => {
-    const [solid, app, finer] = [find(name, 'solid'), find(name, 'app'), find(name, 'solid', 1)];
-    const moved = finer && Object.fromEntries(['axis', 'round', 'tube'].map((k) => [k, each((l) => finer[k][l] / solid[k][l] - 1)]));
+    const was = kept?.rows.find((r) => r.name === name);
+    const [solid, app, finer] = [was?.solid ?? find(name, 'solid'), find(name, 'app'), find(name, 'solid', 1)];
+    const moved = was ? was.finer : finer && Object.fromEntries(['axis', 'round', 'tube'].map((k) => [k, each((l) => finer[k][l] / solid[k][l] - 1)]));
     for (const [k, by] of Object.entries(moved ?? {})) for (const [l, v] of Object.entries(by)) if (!(Math.abs(v) <= MESH)) (RECORDED.includes(`${name}, ${k}, ${l}`) ? recorded : problems).push(`${name}, ${k}, ${l}: a finer mesh moves it by ${(100 * v).toFixed(1)} %.`);
     return { name, ...MODELS[name], solid, app, ...(moved ? { finer: moved } : {}) };
   });
   const pct = (a, b) => (a === null ? 'none' : `${((a / b - 1) * 100).toFixed(0)}`).padStart(5);
-  for (const r of rows) console.log(`${r.name.padEnd(26)} ${Object.entries(r.app).map(([k, v]) => `${k} ${LOADS.map((l) => pct(v[l], r.solid.round[l])).join('')}`).join('  ')}  | round/axis ${LOADS.map((l) => pct(r.solid.round[l], r.solid.axis[l])).join('')}  tube/run ${LOADS.map((l) => pct(r.solid.tube[l], r.solid.round[l])).join('')}`);
+  for (const r of rows) console.log(`${r.name.padEnd(26)} ${Object.entries(r.app).map(([k, v]) => `${k} ${LOADS.map((l) => pct(v[l], r.solid[k === 'tube' ? 'tube' : 'round'][l])).join('')}`).join('  ')}  | round/axis ${LOADS.map((l) => pct(r.solid.round[l], r.solid.axis[l])).join('')}  tube/run ${LOADS.map((l) => pct(r.solid.tube[l], r.solid.round[l])).join('')}`);
   console.log(`(% against the solid the whole way round, ${LOADS.join(', ')})`);
   if (recorded.length) console.log(`Recorded misses:\n${recorded.join('\n')}`);
-  const record = { schema: 'solid-more/1', date: new Date().toISOString().slice(0, 10), calculix: version, pipe: PIPE, plate: ROUND_FE_OPTIONS.plugFactor, rows };
+  const record = { schema: 'solid-more/1', date: kept?.date ?? new Date().toISOString().slice(0, 10), calculix: version, pipe: PIPE, plate: ROUND_FE_OPTIONS.plugFactor, rows };
   writeFileSync(join(root, 'more.json'), `${JSON.stringify(record, null, 1)}\n`);
   console.log(problems.length ? `FAIL\n${problems.join('\n')}` : 'PASS: every solid that was solved again has settled, but for the recorded misses.');
   if (process.argv.includes('--write') && names.length === LIST.length) writeFileSync(PAGE, `${JSON.stringify(record, null, 1)}\n`);

@@ -24,7 +24,7 @@ export const FALSIFIERS = [
   one('no word on the tab', COMPARE, '...(weldToeRead(result) ? [] :', '...(true ? [] :'),
   one('no word on a pad', COMPARE, '...(c.pad.on ? [{', '...(false ? [{'),
   one('stress categories from what is left', 'src/app/stress-categories/trunnion-categories.js', 'if (!weldToeRead(result)) return {', 'if (false) return {'),
-  one('fatigue reads past the gap', RANGES, 'const read = Object.values(result.cases)', 'const read = true || Object.values(result.cases)'),
+  one('fatigue reads past the gap', RANGES, 'const read = all.every(', 'const read = true || all.every('),
   one('the unread toe dropped from the fatigue screen', IIW, 'r.unread || finite(r.range)', 'finite(r.range)'),
   one('the fatigue screen names the pad\'s edge as governing', IIW, 'const governing = unread ? null :', 'const governing ='),
   one('the weld-line joint read all the same', JOINT, 'const readable = wide && weldToeRead(result);', 'const readable = wide;'),
