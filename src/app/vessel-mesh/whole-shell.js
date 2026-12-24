@@ -13,6 +13,7 @@
  */
 import { meshesOf, judgedItem } from '../convergence/series.js';
 import { WRC_FE_MODE } from '../wrc/wrc-calc.js';
+import { shellLoads } from '../wrc/shell-loads.js';
 import { FE_LOAD_KEYS, feOptionsFor, feReferenceFor } from '../wrc/vessel-fe.js';
 import { VESSEL_FE_LEVELS, vesselFeProblems } from './vessel-fe.js';
 import { addUpLoads, largestOf } from './vessel-loads.js';
@@ -22,11 +23,7 @@ export const WHOLE_SHELL_SHOWN = 1;
 /** WRC 537's points by the model's (its A is on the station end's side). */
 const POINT = Object.freeze({ A: 'B', B: 'A', C: 'C', D: 'D' });
 
-/** WRC 537 loads (N, N·mm) as the forces and moments on the shell, in the model's directions. */
-export function shellLoads(loads) {
-  const v = (key) => Number(loads?.[key] ?? 0);
-  return { FA: -v('P'), FL: -v('Vl'), FC: v('Vc'), ML: v('Ml'), MC: v('Mc'), MT: v('Mt') };
-}
+export { shellLoads };
 
 /**
  * The vessel as one model: { ok, problems, input, cases }. input: solveVesselFe's. cases: one for each load case name, in the

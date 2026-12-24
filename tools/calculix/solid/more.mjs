@@ -8,7 +8,8 @@
  * For each load: the largest hot-spot range across the toe as the fatigue screen takes it (hot-spot-range.js toeRange), in MPa
  * per 1 kN (FA) or 1 kN·m, of the solid at the four axis points, the whole way round the toe, and on the tube a leg up; and of the app
  * at its axis points: its main run (no weld), the weld-line joint and the rigid weld; and of the rigid weld the whole way round on both sides (`round`, `tube`),
- * as the Branch and Trunnion tabs' fatigue screens read it since 2026-12-24.
+ * as the Branch and Trunnion tabs' fatigue screens read it since 2026-12-24, and the WRC 537 tab's for a nozzle or pipe trunnion solved with its weld. A nozzle's `edge` is that
+ * tab's cross-check, a stiff plug, at its axis points.
  *   --app   keep the solids' numbers in more.json and run only the app's side again
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,6 +57,10 @@ function inputOf({ family, radius, size, tube, pad, leg }) {
 const top = (list) => list.reduce((best, r) => { const { range } = toeRange(r); return range > best.range ? { range, angle: r.angle } : best; }, { range: 0, angle: null });
 const each = (f) => Object.fromEntries(LOADS.map((load) => [load, f(load)]));
 
+/** The app's run with the rigid weld, and its largest range on the outside at one side of the weld, the whole way round. */
+const weldRun = (s) => solveTrunnionFe({ ...inputOf(s), weldLink: 'RIGID' }, { level: 1, poissonRatio: NU });
+const roundOf = (run, place) => each((l) => top(run.cases[l].round.filter((p) => p.place === place && p.face === 'outside')).range);
+
 const SIDES = {
   solid(s, root, mesh) {
     const { round } = solidTee(root, 'more', inputOf(s), { L: PIPE.length, nu: NU, points: true, round: true, mesh: FINE[mesh] });
@@ -67,16 +72,16 @@ const SIDES = {
       const { pipeOutsideDiameter: D, pipeWall: T, trunnionOutsideDiameter: d } = inputOf(s);
       const r = solveNozzleShell({ meanRadius: (D - T) / 2, thickness: T, attachmentRadius: d / 2, length: PIPE.length, station: PIPE.length / 2 },
         { FA: wrcLoadsToShell({ P: -1000 }), ML: wrcLoadsToShell({ Ml: -1e6 }), MC: wrcLoadsToShell({ Mc: 1e6 }), MT: wrcLoadsToShell({ Mt: 1e6 }) }, { ...ROUND_FE_OPTIONS });
-      return { edge: each((l) => Math.max(...r.cases.find((c) => c.loadCaseId === l).points.filter((p) => p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.longitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.longitudinal, shear: p.shear }).range))) };
+      const run = weldRun(s);
+      return { round: roundOf(run, 'WELD'), tube: roundOf(run, 'WELD_TUBE'), edge: each((l) => Math.max(...r.cases.find((c) => c.loadCaseId === l).points.filter((p) => p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.longitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.longitudinal, shear: p.shear }).range))) };
     }
     const solve = (more) => solveTrunnionFe({ ...inputOf(s), ...more }, { level: 1, poissonRatio: NU });
     const read = (r) => each((l) => {
       const ranges = r.cases[l].points.filter((p) => p.place === 'WELD' && p.location.endsWith('u')).map((p) => toeRange(/^[AB]/.test(p.location) ? { across: p.totalLongitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.totalLongitudinal, shear: p.shear }).range);
       return ranges.every(Number.isFinite) ? Math.max(...ranges) : null;
     });
-    const rigid = solve({ weldLink: 'RIGID' });
-    const round = (place) => each((l) => top(rigid.cases[l].round.filter((p) => p.place === place && p.face === 'outside')).range);
-    return { main: read(solve({ weldLeg: undefined })), line: read(solve({ weldLink: 'LINE' })), rigid: read(rigid), round: round('WELD'), tube: round('WELD_TUBE') };
+    const rigid = weldRun(s);
+    return { main: read(solve({ weldLeg: undefined })), line: read(solve({ weldLink: 'LINE' })), rigid: read(rigid), round: roundOf(rigid, 'WELD'), tube: roundOf(rigid, 'WELD_TUBE') };
   },
 };
 

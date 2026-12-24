@@ -40,8 +40,9 @@
  * `weldLeg` puts a fillet weld's two toes on the mesh and reads the hot spots from its toe; `weldLink: 'RIGID'` also joins
  * the shells over the whole leg instead of at the intersection only: the stiff end of a sensitivity, never the default.
  * `open` (a hollow tube over a hole: nothing inside the weld line), `runEnds: 'one'` (only the end at x = 0 clamped,
- * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm). Every
- * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side,
+ * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm).
+ * `station` puts the attachment that far from the x = 0 end of a pipe exactly `pipeLength` long (the WRC 537 tab, wrc/wrc-weld-run.js); without
+ * it, it stands in the middle of a pipe made long enough. Every case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side,
  * and for an open branch without a pad `junction.beside`: the largest one wall-overlap away from it (besideReader).
  */
 import { BASE_LIMITATIONS, CANONICAL_UNITS, DOFS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../../core/local-shell/index.js';
@@ -68,6 +69,8 @@ export const TRUNNION_FE_LEVELS = Object.freeze([
 ]);
 /** How a fillet weld (`weldLeg`) joins the two shells: at the intersection only, or as a rigid piece over both its legs. */
 export const WELD_LINK = Object.freeze({ LINE: 'LINE', RIGID: 'RIGID' });
+/** The least pipe on each side of a placed trunnion's centre (`station`), times the half size of its patch of mesh. */
+export const STATION_ROOM = 1.2;
 /** The largest trunnion the model takes: its mid radius at most this share of the pipe's mean radius. */
 export const TRUNNION_FE_MAX_RATIO = 0.95;
 export const TRUNNION_FE_LIMITS = Object.freeze([
@@ -158,8 +161,10 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   const a = Math.min(0.85 * Math.PI * Rm, Math.max(2.5 * rt, 1.5 * reach));
   if (!(a > 1.15 * reach)) throw new Error('The pad reaches too far round the pipe for this model: make it narrower.');
   const Lmin = 2 * a + g.OD;
-  const L = Number.isFinite(input.pipeLength) && input.pipeLength >= Lmin ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
-  const xc = L / 2;
+  const placed = Number.isFinite(input.station);
+  const L = Number.isFinite(input.pipeLength) && (placed || input.pipeLength >= Lmin) ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
+  const xc = placed ? input.station : L / 2;
+  if (placed && !(Math.min(xc, L - xc) >= STATION_ROOM * a)) throw new Error(`The trunnion is too near the end of the pipe for this model: it needs ${Math.ceil(STATION_ROOM * a)} mm of pipe on each side of its centre.`);
 
   // Grid lines (s periodic over the full circumference, x over the length), as the nozzle model.
   // Optional caps on the element length (mm): along the pipe away from the patch, and along the tube. The defaults are

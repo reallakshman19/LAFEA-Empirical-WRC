@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
-  classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
+  classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, loadsToBase, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselReportHtml } from './vessel-report.js';
@@ -110,7 +110,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
   let feView = null; // stress-categories/nozzle-view.js (the convergence plots and stress categories), loaded when an FE run starts
   let feViewLoading = false;
-  let feFatigue = null; // wrc-fatigue.js's screen (roadmap 3.2), mounted with the first FE result
+  let feFatigue = null; // wrc-fatigue.js's screen (roadmap 3.2), mounted with the first FE result or by its button
   let feFatigueLoading = false;
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
@@ -300,7 +300,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
-          <section data-slot="feFatigue" data-role="wrc-fatigue"></section>
+          <section data-slot="feFatigue" data-role="wrc-fatigue"><button type="button" data-act="openFatigue">Open the fatigue screen</button></section>
         </section>
         <div data-slot="notes"></div>
       </section>
@@ -1121,16 +1121,17 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   function fatigueRuns() {
     const current = fe?.status === 'done' && fe.key === feKey() ? { name: activeCase().name, result: fe.result } : null;
     // The other cases are worked out only when the screen asks for them: this runs with every edit.
-    return { run: current, get cases() {
+    const loadsOf = (c) => loadsToBase({ ...state, loads: { ...c.loads } });
+    return { run: current, attachment: { input: state, name: activeCase().name, loads: loadsOf(activeCase()) }, get cases() {
       return state.loadCases.map((c, i) => {
         const reference = wrcFeReference({ ...state, loads: { ...c.loads } });
-        return { id: String(i), name: c.name, result: reference.feMode === WRC_FE_MODE.BLOCKED ? null : feCache.get(feRunKey(reference)) ?? null };
+        return { id: String(i), name: c.name, loads: loadsOf(c), result: reference.feMode === WRC_FE_MODE.BLOCKED ? null : feCache.get(feRunKey(reference)) ?? null };
       });
     } };
   }
-  function renderFatigue() {
+  function renderFatigue(asked = false) {
     if (feFatigue) { feFatigue.refresh(); return; }
-    if (feFatigueLoading || fe?.status !== 'done') return;
+    if (feFatigueLoading || !(asked || fe?.status === 'done')) return;
     feFatigueLoading = true;
     import('./wrc-fatigue.js').then((m) => { feFatigue = m.mountWrcFatigue($('[data-slot="feFatigue"]'), { getRuns: fatigueRuns }); }, () => {}).finally(() => { feFatigueLoading = false; });
   }
@@ -1489,6 +1490,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (act === 'limitsRun') { runLimits(); return; }
     if (act === 'pasteClear') { $('[data-paste="text"]').value = ''; renderPastePreview(); $('[data-paste="text"]').focus(); return; }
     if (act === 'runFe') { runFe(); return; }
+    if (act === 'openFatigue') { renderFatigue(true); return; }
     if (act === 'openModeller') { saveVessel(sync()); doc.defaultView.location.assign(`${MODELLER_URL}#wrc-lug`); return; }
     if (act === 'modellerBack') { $('[data-slot="modellerNote"]').hidden = true; setVessel(arrival.before); return; }
     if (act === 'runVesselFe') { runVesselFe(); return; }

@@ -277,4 +277,41 @@ unsafe side:
 
 **Checks.** `scripts/wrc-toe-round-check.mjs`: the stresses read on the tube carry the load applied (within 8 %), the pipe's agree with the axis points (within
 1 %), and a made-up linear stress is read exactly; `wrc-fatigue-not-read-check.mjs`: the figures on the screens, from the solids' file, and that a branch's torsion gets no pass (N7).
-The WRC 537 tab's nozzle and lug still read the shell's side only (section 8).
+The WRC 537 tab's nozzle and pipe trunnion do the same once solved with their weld (section 10); its lug and solid bar still read the shell's side only (section 8).
+
+## 10. The WRC 537 tab: a nozzle or pipe trunnion solved with its weld (2026-12-24, ADV/FEA-65)
+
+The tab's cross-check has a stiff plug, with no wall and no weld, so the attachment's side cannot be read from it. "Solve with the weld", above the fatigue screen, solves
+the attachment as the Branch and Trunnion tabs do (`src/app/wrc/wrc-weld-run.js`): a tube of its own wall, open to the shell for a nozzle and closed for a trunnion,
+a rigid piece over the weld's leg, three meshes in the background. The screen then reads it as section 9 says.
+
+- **What it needs.** Two inputs under "Attachment": the fillet weld leg (new) and the wall thickness at the shell. Both are saved with the case. No other number uses the leg.
+- **Loads.** Solved for unit loads, so one run serves every load case, and the second load state needs no run of its own. The case's loads act where the attachment meets the shell's
+  outside surface; the bending that a sideways force would add over the tube's length is taken off again.
+- **Without that run** the screen reads the cross-check as before, warns as before and gives no pass. The cross-check itself changes in nothing.
+- **Torsion on a nozzle gets no pass,** as on the Branch tab, because it is the same model: low on 7 of the 20 solids of branches and nozzles, by up to 11 %. On the 10 nozzles
+  alone it is 1 % low to 12 % high. A trunnion's torsion reads high and is judged.
+
+**Against the solids** (`more.json`; the highest range on either side of the weld, app over solid; under 1 is the unsafe side; a pad was compared on branches only):
+
+| Nozzle: Rm/T, d/D, its wall over the shell's | Before: P | ML | MC | MT | Now: P | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|
+| 10, 0.35, 0.5 | 1.27 | 0.79 | 1.01 | 0.34 | 1.43 | 1.35 | 1.20 | 0.99 |
+| 10, 0.35, 1 | 1.81 | 1.54 | 1.55 | 0.53 | 1.31 | 1.18 | 1.18 | 1.06 |
+| 20, 0.35, 0.5 | 0.91 | 0.61 | 0.83 | 0.32 | 1.31 | 1.31 | 1.20 | 1.04 |
+| 20, 0.35, 1 | 1.41 | 1.14 | 1.37 | 0.54 | 1.17 | 1.11 | 1.11 | 1.12 |
+| 20, 0.5, 0.5 | 0.79 | 0.47 | 0.77 | 0.29 | 1.26 | 1.25 | 1.18 | 1.04 |
+| 20, 0.5, 1 | 1.32 | 0.92 | 1.36 | 0.49 | 1.12 | 1.10 | 1.08 | 1.12 |
+| 40, 0.35, 0.5 | 0.69 | 0.39 | 0.67 | 0.23 | 1.19 | 1.19 | 1.14 | 1.07 |
+| 40, 0.35, 1 | 1.20 | 0.77 | 1.26 | 0.41 | 1.08 | 1.07 | 1.05 | 1.07 |
+| 40, 0.5, 0.5 | 0.62 | 0.26 | 0.63 | 0.20 | 1.15 | 1.16 | 1.11 | 1.06 |
+| 40, 0.5, 1 | 1.12 | 0.54 | 1.22 | 0.35 | 1.05 | 1.06 | 1.02 | 1.04 |
+
+**A lug gets no such run, and still no pass.** Tried on its cross-check: read along the whole of its four sides, up to the corners, the highest range is 7 to 38 % high under a pull and
+bending against the 4 solids, but still 22 to 70 % low under torsion, on three meshes alike. And its own side of the weld has never been compared. It needs a model of the plate with
+its weld, and solids to hold it to. **A solid bar** has no wall of its own to read in this model.
+
+**Not modelled:** the other attachments on the shell, pressure, other ends than clamped ones. An attachment too near an end is refused.
+
+**Checks.** `scripts/wrc-weld-run-check.mjs` and its falsifiers: the model from the case, the loads by statics and against the cross-check's directions, a case that gives `more.json`'s
+numbers, the run's states, the screen with and without it, and that the weld leg moves no WRC 537 number.
