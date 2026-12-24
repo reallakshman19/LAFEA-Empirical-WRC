@@ -51,6 +51,10 @@ ok('W1 the loads and the places are the vessel\'s, in every direction');
   assert.deepEqual(model.cases.map((c) => [c.name, Object.keys(c.loads), c.without]), [['Operating', ['A0', 'A1'], ['L1']], ['Case 1', ['A2'], ['N1', 'N2']]]);
   assert.deepEqual(wholeShellJobs(model).map((j) => [j.id, j.level, j.input.attachments.length]), [['whole-1', 1, 3], ['alone-A0', 1, 1], ['alone-A1', 1, 1], ['alone-A2', 1, 1], ['whole-0', 0, 3], ['whole-2', 2, 3]]);
   assert.equal(wholeShellKey(wholeShellModel(clone(EXAMPLE))), wholeShellKey(model));
+  // The point is named as WRC 537 names it: the model's B, towards the far end, is A (a made-up answer, 5 MPa there and 1 elsewhere).
+  const edge = ['A', 'B', 'C', 'D'].flatMap((p) => ['u', 'l'].map((f) => ({ place: 'EDGE', location: `${p}${f}`, longitudinal: p === 'B' ? 5 : 1, circumferential: 0, shear: 0 })));
+  const madeUp = { attachments: [{ id: 'A0' }], cases: [{ attachment: 'A0', load: 'FA', unit: model.cases[0].loads.A0.FA, points: { A0: { edge, hot: [] } } }] };
+  assert.deepEqual(wholeShellRows(model, { 'alone-A0': madeUp })[0].alone, { value: 5, location: 'Au' });
   const changed = (f) => { const v = clone(EXAMPLE); f(v); return wholeShellModel(v); };
   assert.notEqual(wholeShellKey(changed((v) => { v.attachments[1].attachmentStation = 2401; })), wholeShellKey(model));
   assert.notEqual(wholeShellKey(changed((v) => { v.attachments[1].loadCases[0].loads.Mt += 1; })), wholeShellKey(model));

@@ -1,6 +1,6 @@
 # Agent handover: LAFEA + Empirical/WRC
 
-**Start here.** Brought up to date 2026-12-10, when `main` was at `d6bdc03` (PR #57, modelling tool step C3,
+**Start here, with section 0 for the FE work since.** Sections 1 to 9 were brought up to date 2026-12-10, when `main` was at `d6bdc03` (PR #57, modelling tool step C3,
 merged). CI was green on that PR. The same commit locally gave 353 node checks passing, 12 KNOWN, 0 failing, and
 62 browser tests passing. The core of the modelling tool (C0–C3) is done. The next work is six cards for
 low-effort agents ([modelling-tool/LOW-EFFORT-PLAN.md](modelling-tool/LOW-EFFORT-PLAN.md)). This file is the
@@ -21,6 +21,41 @@ Then read, as needed:
 | [01_WRC537_METHOD_DEFINITION.md](01_WRC537_METHOD_DEFINITION.md) | The WRC 537 method as implemented (inherited spec). |
 | [LUG-BENCHMARK-REQUEST.md](LUG-BENCHMARK-REQUEST.md) | The 3 lug cases the owner is asked to run in a licensed program (PL-02). |
 | `src/app/status/status-content.js` | The in-app "Status & roadmap" page: known issues (KI-xx), planned items (PL-xx), roadmap stages, open decisions. Every fact on it is checked against its source by `scripts/wrc-app-status-content-check.mjs`. |
+
+---
+
+## 0. The FE work since 10 December (written 2026-12-24)
+
+The rest of this file describes 10 December. Since then the app has gained tabs and a second code. Each part has its own document, which is
+the authority; this is the index. The app has two kinds of result, hand methods and shell FE, side by side. **FE never changes a hand number or a verdict.**
+
+| Part | Code | Read | Checked by |
+|---|---|---|---|
+| Pipe trunnion tab | `src/app/trunnion/` | [PIPE-TRUNNION.md](PIPE-TRUNNION.md) | EPRI TR-110162, solid models, CalculiX |
+| Branch tab (the trunnion's model with the hole open) | `src/app/branch/` | [BRANCH.md](BRANCH.md) | EPRI TR-110996, solid models, CalculiX |
+| Pipe shoe, bare pipe, skirt, external pressure tabs | `src/app/shoe/`, `barepipe/`, `skirt/`, `extpressure/` | PIPE-SHOE-PLAN, BARE-PIPE, SKIRT, EXTERNAL-PRESSURE | Their own checks, CalculiX for the shoe, a skirt and a buckling case |
+| Three meshes and a verdict for every FE number | `src/core/mesh-convergence/`, `src/app/convergence/` | HANDOVER §3 | `*convergence*` checks |
+| Stress categories; fatigue screen (IIW hot spots) | `src/app/stress-categories/`, `src/app/fatigue/` | [STRESS-CATEGORIES.md](STRESS-CATEGORIES.md), [FATIGUE.md](FATIGUE.md) | `lafea-toe-categories`, `wrc-fatigue-*` |
+| Several attachments in one model | `src/app/vessel-mesh/` | [VESSEL-MESH.md](VESSEL-MESH.md) | `wrc-vessel-mesh`, `wrc-vessel-shell`, `wrc-several-attachments`, `wrc-whole-shell` |
+| The second code, CalculiX: shells in CI, solids by hand | `tools/calculix/`, page `public/calculix/` | [tools/calculix/README.md](../tools/calculix/README.md), [FE-ACCURACY.md](FE-ACCURACY.md) | `.github/workflows/calculix.yml` |
+| Materials, pipe sizes, pressure factors | `src/data/` | [ENGINEERING-DATABASE.md](ENGINEERING-DATABASE.md) | Each table page by page |
+
+**Rules that came with it**
+
+- A solver, mesh or model default, a frozen value, a limit or a tolerance moves only on the owner's own words for that change. A miss is recorded and stays a miss.
+- Write the acceptance down before the first run, and give every check falsifiers (`scripts/lib/falsify.mjs`, `falsify-parallel.mjs`).
+- A file runs in CI only if its name holds `wrc`, `lafea`, `emp1` or `shoe`; a new browser test also goes in `ci.yml`'s list.
+- The judge of a joint or a thick wall is the solid model, not another shell code (owner, 2026-12-24).
+- A shell has no weld and no wall at its foot. Where a stress cannot be read the app says so (`toeBeside`, 2026-12-24); it never shows the nearest number.
+- The repository is public: no code-book text, no company file.
+
+**Open, as of 2026-12-24**
+
+- Six shoe checks need data that is only on the owner's PC.
+- The Branch tab's rigid-weld run does not settle under most moments, so the fatigue screen gives no range there. A weld with its own stiffness was offered, not decided.
+- The WRC tab's FE cross-check has WRC 537's A on the wrong side for an attachment away from mid length: up to 5 % on the example (VESSEL-MESH section 5). Not changed.
+- Database: yield at temperature, flange and bolt data, some Poisson's ratios (ENGINEERING-DATABASE, "Data needed").
+- 3D_Converters' own step R5.4 waits on that project.
 
 ---
 
