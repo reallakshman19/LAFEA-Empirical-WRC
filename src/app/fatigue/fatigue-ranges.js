@@ -4,43 +4,54 @@
  * stress is kept in: the structural hot-spot stress is the whole stress at the toe. By default each load cycles on its own,
  * so the worst of their signs is taken; `signed` keeps them, for the difference between two load states.
  *
- * Across the toe: at the four WRC axis points of a trunnion or branch, A and B lie on the pipe's axis, where the toe
- * runs around the pipe, so the stress across it is the one along the pipe; at C and D the toe runs along the pipe and
- * the stress across it is the one around. A shoe's stations say which way their toe runs (shoe-fe.js `across`).
+ * A trunnion or branch is read the whole way round its weld, on the pipe and on the tube (trunnion/toe-round.js), which gives each
+ * stress in its toe's own direction. A shoe's stations say which way their toe runs (shoe-fe.js `across`).
  * Units: MPa, mm.
  */
 import { judgeConvergence } from '../../core/mesh-convergence/index.js';
 import { meshesOf } from '../convergence/series.js';
 import { scaled, signedRange, worstSignRange } from './hot-spot-range.js';
 
-const toeStress = (p) => (/^[AB]/u.test(p.location) ? { across: p.totalLongitudinal, along: p.circumferential, shear: p.shear } : { across: p.circumferential, along: p.totalLongitudinal, shear: p.shear });
 const rangeOf = (terms, signed) => (signed ? signedRange : worstSignRange)(terms);
-const PLACE_WORDS = Object.freeze({ WELD: 'At the weld toe', PAD_EDGE: 'At the pad\'s edge' });
+const PLACE_WORDS = Object.freeze({
+  WELD: ({ pipe }) => `At the weld toe, on the ${pipe}`, WELD_TUBE: ({ tube }) => `At the weld toe, on the ${tube}`, PAD_EDGE: () => 'At the pad\'s edge',
+});
+/** What is welded, in the tab's words. */
+export const TRUNNION_PARTS = Object.freeze({ pipe: 'pipe', tube: 'trunnion' });
+export const BRANCH_PARTS = Object.freeze({ pipe: 'run', tube: 'branch' });
 
-/** The wall the crack would grow through at a place of a trunnion or branch model, the one the FE reads its hot spot on:
- * the pipe and pad together at the weld toe (Tpad is the pipe's wall where there is no pad), the pipe at the pad's edge. */
-const wallAt = (g, place) => (place === 'WELD' ? g.Tpad : g.T);
+/** The wall the crack would grow through: the pipe and pad together at the weld toe (Tpad is the pipe's wall where there is no pad), the tube's
+ * on its side, the pipe at the pad's edge. */
+const wallAt = (g, place) => ({ WELD: g.Tpad, WELD_TUBE: g.tw, PAD_EDGE: g.T })[place];
+
+/** An angle round the tube as words: from the side (0, C or D) to the line along the pipe (90, A or B). */
+const roundWords = (angle, { pipe }) => {
+  const turned = Math.round(Math.abs((Math.asin(Math.sin((angle * Math.PI) / 180)) * 180) / Math.PI));
+  return turned === 0 ? `beside it, round the ${pipe}` : turned === 90 ? `in line with the ${pipe}` : `${turned}° round from beside it towards the line of the ${pipe}`;
+};
 
 /**
- * A trunnion or branch FE result (trunnion-fe.js) scaled by load factors ({ caseName: multiple of its unit load }):
- * for each place, the largest range over the 8 readings (4 axis points, outside and inside).
- * A place with a reading that is not a number (a toe that cannot be read) has no largest range: NaN, `unread`.
- * Returns [{ id, label, range, angle (degrees from the perpendicular to the toe), across, thickness, location }].
+ * A trunnion or branch FE result with its rigid weld (trunnion-fe.js, cases' `round`) scaled by load factors ({ caseName: multiple of its unit
+ * load }): for each place, the largest range over every reading round the weld, outside and inside. A place with a reading that is not a number has no
+ * largest range: NaN, `unread`. Returns [{ id, label, range, angle (degrees from the perpendicular to the toe), across, thickness, location }].
  */
-export function axisPointRanges(result, factors, { signed = false } = {}) {
+export function roundToeRanges(result, factors, { signed = false, parts = TRUNNION_PARTS } = {}) {
   const names = Object.keys(factors).filter((n) => result.cases[n] && factors[n]);
-  const first = result.cases[Object.keys(result.cases)[0]].points;
+  const all = Object.values(result.cases);
   const out = new Map();
-  first.forEach((p, i) => {
+  all[0].round.forEach((p, i) => {
     const best = out.get(p.place);
     if (best?.unread) return;
     // Asked of the stresses, not of the range: the search for the worst signs passes over what is not a number.
-    const read = Object.values(result.cases).every((c) => Object.values(toeStress(c.points[i])).every(Number.isFinite));
-    const r = read ? rangeOf(names.map((n) => scaled(toeStress(result.cases[n].points[i]), factors[n])), signed) : { range: NaN, angle: NaN, across: NaN };
-    const unread = read ? {} : { unread: true, location: 'beside the trunnion, at C and D, it cannot be read' };
-    if (!best || !read || r.range > best.range) out.set(p.place, { id: `fatigue-${p.place}`, label: PLACE_WORDS[p.place] ?? p.place, ...r, thickness: wallAt(result.geometry, p.place), location: p.location, ...unread });
+    const read = all.every((c) => [c.round[i].across, c.round[i].along, c.round[i].shear].every(Number.isFinite));
+    const r = read ? rangeOf(names.map((n) => scaled(result.cases[n].round[i], factors[n])), signed) : { range: NaN, angle: NaN, across: NaN };
+    if (best && read && r.range <= best.range) return;
+    out.set(p.place, {
+      id: `fatigue-${p.place}`, label: PLACE_WORDS[p.place](parts), ...r, thickness: wallAt(result.geometry, p.place),
+      ...(read ? { location: `${p.face}, ${roundWords(p.angle, parts)}` } : { unread: true, location: 'it cannot be read: the mesh ends too near the weld' }),
+    });
   });
-  return [...out.values()];
+  return Object.keys(PLACE_WORDS).flatMap((place) => out.get(place) ?? []);
 }
 
 /**
@@ -100,20 +111,18 @@ export const BRANCH_UNIT_MOMENTS = Object.freeze([
 ]);
 
 /**
- * A branch FE result: for each unit moment alone, the largest hot-spot range across a toe on the run (MPa per kN·m),
- * at the weld toe or the pad's edge, with that place's wall. [{ id, name, unit, range, thickness, location }].
+ * A branch FE result with its rigid weld: for each unit moment alone, the largest hot-spot range round the weld (MPa per kN·m), on the run or the
+ * branch, or at the pad's edge, with that place's wall. [{ id, name, unit, range, thickness, location }].
  */
 export function branchUnitRanges(result) {
   return BRANCH_UNIT_MOMENTS.map(({ id, name }) => {
-    const top = axisPointRanges(result, { [id]: 1 }).reduce((a, b) => (b.range > a.range ? b : a));
-    return { id: `unit-${id}`, spot: top.id, name, unit: 'kN·m', range: top.range, thickness: top.thickness, location: `${top.label}, ${top.location}` };
+    const top = roundToeRanges(result, { [id]: 1 }, { parts: BRANCH_PARTS }).reduce((a, b) => (b.range > a.range || b.unread ? b : a));
+    return { id: `unit-${id}`, spot: top.id, name, unit: 'kN·m', range: top.range, angle: top.angle, thickness: top.thickness, location: `${top.label}, ${top.location}` };
   });
 }
 
-/** The point stresses under the three unit moments, for a worker's message: what axisPointRanges needs of a branch result. */
-export const branchCases = (result) => Object.fromEntries(BRANCH_UNIT_MOMENTS.map(({ id }) => [id, {
-  points: result.cases[id].points.map(({ place, location, totalLongitudinal, circumferential, shear }) => ({ place, location, totalLongitudinal, circumferential, shear })),
-}]));
+/** The stresses round the weld under the three unit moments, for a worker's message: what roundToeRanges needs of a branch result. */
+export const branchCases = (result) => Object.fromEntries(BRANCH_UNIT_MOMENTS.map(({ id }) => [id, { round: result.cases[id].round }]));
 
 /** The branch's per-unit ranges judged over the run's meshes (each result carries `fatigueUnit`, from the worker). */
 export const judgedUnitRanges = (results, shown) => judgedRanges(results, (r) => r.fatigueUnit ?? [], shown);

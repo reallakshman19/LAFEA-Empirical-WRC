@@ -99,8 +99,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   const fatigueMoments = tab.locator('[data-role="branch-fatigue-per-unit"] tbody tr');
   await expect(noFatigue).toContainText('it needs the run with the rigid weld');
   await expect(fatigueMoments).toHaveCount(0);
-  await expect(tab.locator('[data-role="branch-fatigue-note"]')).toContainText('by up to 7 %');
-  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('1.8 to 6.7 times with one');
+  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('reads both sides of the weld');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');
@@ -118,7 +117,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
   await expect(noFatigue).toContainText('Input required: In-plane moment, state A');
   for (const s of ['A', 'B']) for (const m of ['ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="${s}.${m}"]`).fill(s === 'A' && m === 'MC' ? '1' : '0');
-  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(2);
+  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(3);
   await expect(fatigue.locator('[data-fatigue="B.MT"]')).toBeFocused(); // still the field typed in last
   await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
   await expect(fatigueMoments).toHaveCount(3);

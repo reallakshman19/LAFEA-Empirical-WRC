@@ -65,8 +65,8 @@ export function fatigueTableHtml(name, screen, settings = {}) {
   </tbody></table>`;
 }
 
-/** What the screen does not read, above its results: { title, text }, or null for nothing (not-read.js). */
-export const notReadHtml = (name, notRead) => (notRead ? `<div class="shoe__verdict shoe__verdict--bad" role="note" data-role="${name}-fatigue-not-read"><strong>${esc(notRead.title)}</strong> ${esc(notRead.text)}</div>` : '');
+/** What the screen reads and does not, above its results: { title, text, read (nothing to warn of) }, or null for nothing (not-read.js). */
+export const notReadHtml = (name, notRead) => (notRead ? `<div class="shoe__verdict${notRead.read ? '' : ' shoe__verdict--bad'}" role="note" data-role="${name}-fatigue-not-read"><strong>${esc(notRead.title)}</strong> ${esc(notRead.text)}</div>` : '');
 
 /** The section's body for settings and the tab's rows (null before an FE run). withhold: no cycles, allowed load or "Fits" (not-read.js). Pure: HTML. */
 export function fatigueBodyHtml(name, settings, data, { withhold = false } = {}) {

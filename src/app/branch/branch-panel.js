@@ -31,7 +31,7 @@ import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus,
 
 import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
 import { NOT_READ } from '../fatigue/not-read.js';
-import { BRANCH_STATE_LOADS, branchFatigueData, branchFatigueNote } from './branch-fatigue.js';
+import { BRANCH_STATE_LOADS, branchFatigueData } from './branch-fatigue.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -42,11 +42,6 @@ const store = {
 };
 
 const CONTROLS = Object.freeze({ prefix: 'branch', attr: 'data-bk' });
-function fatigueNoteHtml() {
-  const { title, text } = branchFatigueNote();
-  return `<strong>${esc(title)}</strong> ${esc(text)}`;
-}
-
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./branch-worker.js', import.meta.url), { type: 'module' }));
@@ -88,7 +83,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <section data-slot="joint"></section>
         <section data-slot="fatigue" data-role="branch-fatigue"></section>
-        <div class="shoe__verdict" role="note" data-role="branch-fatigue-note">${fatigueNoteHtml()}</div>
       </div>
       </div>
     </div>`;
@@ -104,7 +98,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'branch',
     notRead: () => NOT_READ.branch,
-    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the hot-spot stress on the run across the weld toe for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in. No allowed moment is given, for the reason in the warning. Moments that cycle together add their stresses; this table does not combine them.',
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the highest hot-spot stress across the weld toe, on the run or on the branch, for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
     zeroWords: 'For 1 kN·m of each moment alone',
     statesHtml: (s) => ['A', 'B'].map((k) => loadStateHtml(k, `State ${k}, moments on the branch's end`, BRANCH_STATE_LOADS, s)).join(''),
     rowsOf: (settings) => branchFatigueData(joint.runOf('rigid'), settings),

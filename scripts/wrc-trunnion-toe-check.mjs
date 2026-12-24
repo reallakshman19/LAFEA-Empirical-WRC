@@ -14,7 +14,8 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { trunnionConvergence } from '../src/app/convergence/trunnion-series.js';
 import { fatigueBodyHtml } from '../src/app/fatigue/fatigue-card.js';
-import { axisPointRanges, judgedRanges } from '../src/app/fatigue/fatigue-ranges.js';
+import { judgedRanges, roundToeRanges } from '../src/app/fatigue/fatigue-ranges.js';
+import { asRound } from './lib/as-round.mjs';
 import { screenFatigue } from '../src/app/fatigue/iiw-fatigue.js';
 import { trunnionFeView } from '../src/app/modeller/trunnion-link-fe.js';
 import { trunnionCategories } from '../src/app/stress-categories/trunnion-categories.js';
@@ -76,7 +77,8 @@ const kellogg = runTrunnionCase(c).kellogg;
 const one = solveTrunnionFe(example, { level: 0 });
 const meshes = [1, 4, 16].map((k) => ({ ...one, mesh: { ...one.mesh, unknowns: one.mesh.unknowns * k } }));
 const factors = unitFactors(c);
-const judged = judgedRanges(meshes, (r) => axisPointRanges(r, factors), 1);
+// The screen reads the rigid weld's run, whose toe can be read here; were a place not readable, it must say so: this run's points stand in for one.
+const judged = judgedRanges(meshes.map(asRound), (r) => roundToeRanges(r, factors), 1);
 {
   assert.equal(weldToeRead(one), false);
   for (const load of Object.values(one.cases)) for (const p of load.points) {
@@ -99,8 +101,8 @@ const judged = judgedRanges(meshes, (r) => axisPointRanges(r, factors), 1);
   const study = trunnionConvergence(c, kellogg, meshes, { toes: true });
   assert.equal(study.items.filter((i) => i.category).length, 0, 'no category to judge');
   for (const i of study.items) assert.equal(i.judged.verdict, /^(row-[01]|point-[CD].)$/u.test(i.id) ? 'NOT_JUDGED' : 'PASS', i.id);
-  for (const signed of [false, true]) assert.deepEqual(axisPointRanges(one, factors, { signed }).map((r) => [r.id, Boolean(r.unread), Number.isFinite(r.range)]), [['fatigue-WELD', true, false], ['fatigue-PAD_EDGE', false, true]]);
-  assert.equal(axisPointRanges(one, { ML: 1 })[0].unread, true, 'one load alone, though its own largest is along the pipe');
+  for (const signed of [false, true]) assert.deepEqual(roundToeRanges(asRound(one), factors, { signed }).map((r) => [r.id, Boolean(r.unread), Number.isFinite(r.range)]), [['fatigue-WELD', true, false], ['fatigue-PAD_EDGE', false, true]]);
+  assert.equal(roundToeRanges(asRound(one), { ML: 1 })[0].unread, true, 'one load alone, though its own largest is along the pipe');
   for (const cycles of ['', 1000]) {
     const screen = screenFatigue(judged, { cycles, amplitude: 'CONSTANT', classId: 'FAT90', gammaM: 1 });
     assert.equal(screen.ok, true, screen.problems.join(' '));
@@ -136,7 +138,7 @@ ok('T3. the example: C and D have no number, and nothing names the largest of wh
   assert.match(html, /no largest FE stress intensity, as C and D cannot be read/u);
   assert.match(html, /data-role="trunnion-link-note-pad"/u);
   const fatigue = fatigueBodyHtml('trunnion', { cycles: '', amplitude: 'CONSTANT', classId: 'FAT90', gammaM: 1 }, { groups: [{ rows: judged }] });
-  assert.match(fatigue, /at C and D, it cannot be read/u);
+  assert.match(fatigue, /it cannot be read/u);
   assert.match(fatigue, /data-status="NO_VERDICT"/u);
   for (const text of [html, fatigue]) assert.doesNotMatch(text, /NaN|undefined|Governing/u);
 }
