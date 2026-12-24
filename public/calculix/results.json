@@ -1,6 +1,6 @@
 {
   "schema": "app-vs-calculix/1",
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "calculix": "2.21",
   "limit": 0.03,
   "elementChecks": [
@@ -732,9 +732,9 @@
     },
     {
       "id": "trunnion",
-      "title": "Trunnion: EPRI TR-110162 cases and the tab's example",
+      "title": "Trunnion: EPRI TR-110162 cases, the tab's example and one without a pad",
       "about": {
-        "compares": "A hollow trunnion on a pipe clamped at both ends: how much the joint turns under each moment (EPRI's flexibility k) and, on the tab's example, the hot-spot stress at the weld.",
+        "compares": "A hollow trunnion on a pipe clamped at both ends: how much the joint turns under each moment (EPRI's flexibility k) and the hot-spot stress at the weld: along the pipe on the tab's example, round the pipe on a trunnion without a pad. Beside the example's trunnion the app has no stress to read: it is large and its wall thick, so the toe is too close to the shells' own weld line.",
         "inputs": [
           {
             "label": "E1: pipe wall, trunnion OD, trunnion wall (pipe OD 10.00 in)",
@@ -771,6 +771,12 @@
             "value": "88, 13",
             "unit": "mm",
             "source": "the Trunnion tab's starting case"
+          },
+          {
+            "label": "No pad: pipe OD, pipe wall, trunnion OD, trunnion wall, arm",
+            "value": "254, 12.1, 139.7, 6.05, 355.6",
+            "unit": "mm",
+            "source": "tools/calculix/solid/sizes.mjs, Rm/T 10, d/D 0.55"
           }
         ],
         "sketch": {
@@ -940,28 +946,6 @@
           "why": "recorded miss, unchanged"
         },
         {
-          "id": "EX:FA:Cu",
-          "quantity": "Example, FA 1 kN: circumferential hot spot at Cu",
-          "unit": "MPa",
-          "app": 0.0325211476663018,
-          "calculix": 0.029870845878953185,
-          "difference": 0.08872536780808082,
-          "mark": "MISS",
-          "gate": "ok",
-          "why": "recorded miss, unchanged"
-        },
-        {
-          "id": "EX:FA:Cl",
-          "quantity": "Example, FA 1 kN: circumferential hot spot at Cl",
-          "unit": "MPa",
-          "app": 0.06604984396733721,
-          "calculix": 0.07180967907385243,
-          "difference": -0.0802097319024575,
-          "mark": "MISS",
-          "gate": "ok",
-          "why": "recorded miss, unchanged"
-        },
-        {
           "id": "EX:ML:Au",
           "quantity": "Example, ML 1 kN·m: longitudinal hot spot at Au",
           "unit": "MPa",
@@ -984,26 +968,48 @@
           "why": "recorded miss, unchanged"
         },
         {
-          "id": "EX:MC:Du",
-          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Du",
+          "id": "BE:FA:Cu",
+          "quantity": "No pad, FA 1 kN: circumferential hot spot at Cu",
           "unit": "MPa",
-          "app": 2.591607862359558,
-          "calculix": 2.5838817347997924,
-          "difference": 0.0029901242985350684,
+          "app": 2.070401220222004,
+          "calculix": 2.093872458383567,
+          "difference": -0.01120948798365784,
           "mark": "PASS",
           "gate": "ok",
           "why": null
         },
         {
-          "id": "EX:MC:Dl",
-          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Dl",
+          "id": "BE:FA:Cl",
+          "quantity": "No pad, FA 1 kN: circumferential hot spot at Cl",
           "unit": "MPa",
-          "app": -1.3915799818532733,
-          "calculix": -1.2708018389973919,
-          "difference": 0.09504089398483262,
-          "mark": "MISS",
+          "app": -1.2966149854505873,
+          "calculix": -1.3066857964502345,
+          "difference": -0.007707140482437147,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
+        },
+        {
+          "id": "BE:MC:Du",
+          "quantity": "No pad, MC 1 kN·m: circumferential hot spot at Du",
+          "unit": "MPa",
+          "app": 55.50839823322936,
+          "calculix": 56.07250771854639,
+          "difference": -0.010060357709495649,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "BE:MC:Dl",
+          "quantity": "No pad, MC 1 kN·m: circumferential hot spot at Dl",
+          "unit": "MPa",
+          "app": -41.594808121081144,
+          "calculix": -41.956267687784525,
+          "difference": -0.008615150646696379,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
         }
       ],
       "errors": [],

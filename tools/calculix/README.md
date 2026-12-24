@@ -85,6 +85,7 @@ over its whole face, as both shell codes take it.
 | With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
 | With the nozzle's CalculiX stresses read correctly | 38 of 70 | 68 of 70 |
 | With the nozzle's plate 10 walls thick, as the WRC tab has it since PR 151 | 39 of 70 | 68 of 70 |
+| With the trunnion's weld toe where the outside surfaces meet (24 Dec 2026) | 42 of 70 | 68 of 70 |
 
 CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
 branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
@@ -94,12 +95,17 @@ branch bending values. Skirt T1 and the flange use other solvers and agree withi
   the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
 - **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
   showed the app 14 to 20 % low; read correctly it was within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
-- **31 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
+- **28 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts the 31 there were before 24 Dec 2026 by tested cause.
+- **Beside a trunnion the app had the weld toe too far round the pipe,** and this comparison had its reading points at the same wrong
+  place, so the two agreed and only the solids showed it. Both now read where the outside surfaces meet (`toeBeside`). The example
+  trunnion has no stress to read there, so its four quantities at C and D were replaced by the same four on a trunnion without a pad
+  (Rm/T 10, d/D 0.55): all within 1.2 % of CalculiX's shells, and within 2 % of the solid outside, 5 to 8 % low inside. Three of the four replaced ones were misses,
+  so the three misses fewer come from the change of case, not from a better match of the two shell codes. `docs/PIPE-TRUNNION.md`, "Where the weld toe is read".
 - **A miss is not always the app's error.** Against the solid model the app is nearer than CalculiX's shells on 11 of the 14 EPRI
   flexibility misses. On the example trunnion neither is right: its wall is too thick for a shell, and the app's hot spots beside
-  the trunnion under MC read 29 % (outside) and 60 % (inside) low. Handover, section 5a.
+  the trunnion under MC read 29 % (outside) and 60 % (inside) low until 24 Dec 2026, and cannot be read since. Handover, section 5a.
 - **Which way it errs now:** movements and flexibilities still read low, by up to 17 % (the trunnion tab's example, in-plane).
-  Local stresses miss both ways, from 8.0 % low to 9.5 % high (both on the example trunnion).
+  Local stresses miss both ways, from 5.1 % low (the shoe) to 9.5 % high (the example trunnion).
 - **Two got worse by more than 1 point with the repair:** the example trunnion's longitudinal hot spots under ML at Au
   (-3.7 to +9.5 %) and Al (-3.6 to +5.0 %).
 

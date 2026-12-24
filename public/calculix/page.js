@@ -137,15 +137,16 @@ export function solidHtml(results, solid) {
 /** sizes.json (tools/calculix/solid/sizes.mjs): the app's stress against the solid's, size by size. */
 export function sizesHtml(sizes, limit) {
   const of = (family) => sizes.rows.filter((r) => r.family === family);
-  const off = (app, r, load) => app[load] / r.solid[load] - 1;
-  const span = (list) => { const [a, b] = [Math.min(...list), Math.max(...list)]; return `${percent(a)} to ${percent(b)}`.replaceAll(' %', '\u00a0%'); };
-  const cell = (d) => `<td class="n${d < -limit ? ' MISS' : ''}">${percent(d)}</td>`;
+  /** null where the app has no stress to read: beside a large trunnion on a thick wall or pad. */
+  const off = (app, r, load) => (app[load] === null ? null : app[load] / r.solid[load] - 1);
+  const span = (all) => { const list = all.filter((v) => v !== null); const [a, b] = [Math.min(...list), Math.max(...list)]; return `${percent(a)} to ${percent(b)}`.replaceAll(' %', '\u00a0%'); };
+  const cell = (d) => `<td class="n${d !== null && d < -limit ? ' MISS' : ''}">${percent(d)}</td>`;
   const table = (head, rows) => `<div class="scroll"><table>${head}${rows.map((r) => `<tr>${r.join('')}</tr>`).join('')}</table></div>`;
   const given = (...values) => values.map((v) => `<td class="n">${v === undefined ? '—' : esc(v)}</td>`);
   const heads = (...names) => names.map((n) => `<th class="n">${n}</th>`).join('');
   const across = (rows, app, load) => span(rows.map((r) => off(app(r), r, load)));
   const plain = of('trunnion'); const welded = [...of('trunnion-weld'), ...of('branch-weld')]; const branches = of('branch-weld');
-  const against = (r, run, load) => r.across[run][load] / r.across.solid[load] - 1; const wide = (rows, run, load) => span(rows.map((r) => against(r, run, load))); const bare = of('trunnion-weld').filter((r) => !r.pad);
+  const against = (r, run, load) => (r.across[run][load] === null ? null : r.across[run][load] / r.across.solid[load] - 1); const wide = (rows, run, load) => span(rows.map((r) => against(r, run, load))); const bare = of('trunnion-weld').filter((r) => !r.pad);
   const joints = (first, second, value) => table(`<tr><th rowspan="2">Joint</th>${['Rm/T', 'd/D', 't/T', 'Leg/T', 'Pad'].map((n) => `<th class="n" rowspan="2">${n}</th>`).join('')}<th class="n" colspan="3">${first}</th><th class="n" colspan="3">${second}</th></tr><tr>${heads('FA', 'MC', 'ML', 'FA', 'MC', 'ML')}</tr>`,
     welded.map((r) => [`<td>${r.family === 'branch-weld' ? 'Branch' : r.example ? 'Trunnion, the tab\'s example' : 'Trunnion'}</td>`, ...given(r.radius, r.size, r.tube, r.leg, r.pad), ...[0, 1].flatMap((k) => ['FA', 'MC', 'ML'].map((load) => cell(value(r, k, load))))]));
   const walls = (r) => r.radius * r.size; const nozzles = of('nozzle').sort((a, b) => walls(a) - walls(b) || a.radius - b.radius);
@@ -155,7 +156,7 @@ export function sizesHtml(sizes, limit) {
   return `<section class="card" id="sizes"><div class="casehead"><h2>By size: the app's joint stresses against the solid</h2><span class="muted">CalculiX ${esc(sizes.calculix)}, C3D20R, run ${esc(sizes.date)}; app run ${esc(sizes.appDate)}; changes no mark</span></div>
     <p>App ÷ solid − 1 for the hot-spot stress at the toe, on ${sizes.rows.length} sizes. Red: the app reads low by more than ${limit * 100} %. Rm and T are the pipe's mean radius and wall, d/D the two outside diameters, t the trunnion's or branch's wall. Pad: its share of pipe and pad together.</p>
     <h3>Beside a trunnion, no weld bead</h3>
-    <p>Stress round the pipe, outside. The app reads ${low ? 'low on every size under both loads: ' : ''}${across(plain, same, 'FA')} for a push (FA), ${across(plain, same, 'MC')} for a moment round the pipe (MC).${low ? ' It places the toe on the pipe\'s mid-wall; the real one is on the outside, nearer the trunnion.' : ''}</p>
+    <p>Stress round the pipe, outside. The app reads ${low ? 'low on every size under both loads: ' : ''}${across(plain, same, 'FA')} for a push (FA), ${across(plain, same, 'MC')} for a moment round the pipe (MC).${low ? ' It places the toe on the pipe\'s mid-wall; the real one is on the outside, nearer the trunnion.' : ' It reads at the toe where the two outside surfaces meet.'}${plain.some((r) => r.app.FA === null) ? ' A dash: the toe is so close to the shells\' own weld line that the app has no stress to read, and it says so.' : ''}</p>
     ${table(`<tr>${heads('Rm/T', 'd/D', 't/T', 'Pad', 'FA', 'MC')}</tr>`, plain.map((r) => [...given(r.radius, r.size, r.tube, r.pad), cell(off(r.app, r, 'FA')), cell(off(r.app, r, 'MC'))]))}
     <h3>With a fillet weld: the two joints the tabs compare</h3>
     <p>Largest stress intensity at the weld's toe on the pipe. The Branch and Trunnion tabs show both joints: joined at the weld line, and rigid over the weld's leg. On the ${branches.length} branches, under a moment round the run (MC), the joint at the weld line reads ${across(branches, (r) => r.app.line, 'MC')} and the rigid weld ${across(branches, (r) => r.app.rigid, 'MC')}. Leg/T: the weld's leg in walls of the pipe.</p>

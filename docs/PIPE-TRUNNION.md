@@ -208,7 +208,20 @@ the mid-wall, as at A and B: further round the pipe, where the stress has alread
 a weld (tools/calculix/solid, `sizes.json`) that read 6 to 69 % low. `toeBeside` now puts it where the surfaces meet. It is
 geometry only: no factor, and the model, its solution and k are unchanged.
 
-SIZES_TABLE
+Stress round the pipe outside, app ÷ solid − 1, on the 18 sizes (`public/calculix/sizes.json`, CalculiX 2.21):
+
+| Solid without a weld | FA before → now | MC before → now |
+|---|---|---|
+| No pad, Rm/T 10 and 20 (8) | -8 to -26 % → -4 to +3 % | -6 to -19 % → -3 to +3 % |
+| No pad, Rm/T 3 and 5 (7) | -15 to -69 % → +4 to +17 % | -9 to -33 % → +6 to +15 % |
+| Pad a third of the whole wall, d/D 0.55 (2) | -10 to -16 % → +13 to +20 % | -7 to -9 % → +11 to +18 % |
+| Pad a third of the whole wall, d/D 0.75 (1) | -20 % → cannot be read | -14 % → cannot be read |
+
+**Against a trunnion with its weld it now reads high, by a lot on thick walls.** The old place happened to be near where a real weld
+ends. Stress across the toe on the 11 welded solids without a pad, main run: FA -7 to +26 % before, +10 to +57 % now; MC -5 to +38 %
+before, +10 to +101 % now; ML unchanged at +6 to +60 %. That is the safe side.
+
+CalculiX's own shells, read at the same new points, agree within 1.1 % at all four points tried (Rm/T 10, d/D 0.55).
 
 - **Not moved:** A and B; the rigid-weld column of "How much the weld matters", which agrees with the solids where it is; the
   Branch tab, which was not part of the approval.
