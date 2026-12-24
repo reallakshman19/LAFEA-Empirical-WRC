@@ -8,6 +8,7 @@ FLANGE_DIR=../Advanced_Analysis node tools/calculix/run.mjs   # every case, abou
 node tools/calculix/run.mjs --case shoe,nozzle                # some cases
 node tools/calculix/self-test.mjs                             # the gate can fail (no CalculiX needed)
 node tools/calculix/solid/run.mjs                             # the solid model, about 5 minutes; not in CI
+node tools/calculix/solid/sizes.mjs                           # joint stresses by size against solids, about 15 minutes; not in CI
 ```
 
 CalculiX: `ccx` on the path, or its path in `CCX`. The numbers here are from CalculiX 2.21.
@@ -35,7 +36,7 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
 ## Files
 
 `cases/` one module a case (`app()`, `calculix()`, `quantities`, `about`); `lib/` decks, meshes and reading;
-`solid/` the solid model; `run.mjs --write` writes `public/calculix/results.json`; `solid/run.mjs --write` writes `public/calculix/solid.json`; `convergence.mjs` writes `public/calculix/convergence.json`.
+`solid/` the solid model; `run.mjs --write` writes `public/calculix/results.json`; `solid/run.mjs --write` writes `public/calculix/solid.json`, `solid/sizes.mjs --write` writes `sizes.json` beside it; `convergence.mjs` writes `public/calculix/convergence.json`.
 
 ## Things to know about CalculiX
 
@@ -66,7 +67,12 @@ of the gate or of CI. `solid/run.mjs` exits 1, and writes nothing, when a finer 
 not reciprocal, or when the thin-wall control fails: with every wall of the example trunnion at a tenth, its bending flexibility
 must be the CalculiX shells' within 1 %.
 
-Limits: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
+`solid/sizes.mjs` takes the same solid through many sizes and reads the app's stress at the toe against it: beside a trunnion
+without a weld, at a fillet weld on a trunnion or a branch (both joints the tabs show), and round the nozzle check's attachment,
+which is a full bar in the solid. After a change to the app, `--app --write` runs only the app's side again. Six of the solids are
+solved again on a finer mesh, with the same 3 % rule. No branch or welded trunnion with a pad, no torsion, no rectangular attachment.
+
+Limits of `solid/run.mjs`: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
 over its whole face, as both shell codes take it.
 
 ## What it shows (23 Dec 2026)
@@ -76,6 +82,7 @@ over its whole face, as both shell codes take it.
 | First comparison | 17 of 70 | 34 of 70 |
 | With the repaired shell core (PR 128) | 33 of 70 | 62 of 70 |
 | With the nozzle's CalculiX stresses read correctly | 38 of 70 | 68 of 70 |
+| With the nozzle's plate 10 walls thick, as the WRC tab has it since PR 151 | 39 of 70 | 68 of 70 |
 
 CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
 branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.
@@ -84,8 +91,8 @@ branch bending values. Skirt T1 and the flange use other solvers and agree withi
   turn about the wall's normal, which added stiffness that is not there, on any mesh. PR 122 has the repair and PR 128 makes it
   the default. The core check went from 24 % low to 0.4 % low, and buckling B2 from +5.0 % to +1.1 %.
 - **Six nozzle misses were this comparison's own error, not the app's.** They were read in the two elements described above. They
-  showed the app 14 to 20 % low; read correctly it is within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
-- **32 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
+  showed the app 14 to 20 % low; read correctly it was within 1.6 %. The tilt under Mc went the other way, from 2.9 % to 3.1 % low.
+- **31 quantities still miss.** `HANDOVER-SHELL-CORE.md`, section 5, sorts them by tested cause.
 - **A miss is not always the app's error.** Against the solid model the app is nearer than CalculiX's shells on 11 of the 14 EPRI
   flexibility misses. On the example trunnion neither is right: its wall is too thick for a shell, and the app's hot spots beside
   the trunnion under MC read 29 % (outside) and 60 % (inside) low. Handover, section 5a.

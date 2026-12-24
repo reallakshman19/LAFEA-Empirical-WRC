@@ -29,7 +29,7 @@ import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allow
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
-  FE_RUN_STATUS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feRunKey, vesselFeRuns,
+  FE_RUN_STATUS, createFeQueue, estimateFeSeconds, feComparison, feOptionsFor, feRunKey, vesselFeRuns,
 } from './vessel-fe.js';
 import { FE_MAP_CAPTION, feCoverageText, feFields, feMapLegendHtml, feMapPaths, feProbeAt, sharedScaleMax } from './vessel-fe-map.js';
 import {
@@ -41,7 +41,7 @@ import {
   removeAttachment, vesselFile, vesselFromCase, vesselFromFile, withCase,
 } from './vessel-model.js';
 import {
-  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText, insideAttachment, triangleAt,
+  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_ROUND_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText, insideAttachment, triangleAt,
 } from './fe-contour.js';
 import {
   UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, unitSystem,
@@ -289,7 +289,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         </details>
         <section class="wrc__fe" data-slot="fe">
           <h3 class="wrc__h">Shell FE cross-check <small>(LAFEA shell solver)</small></h3>
-          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a rigid attachment (round, or a stiff plate the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It runs in the background: the results come in about 1–2 minutes, then a coarser and a finer mesh judge whether each number has converged, in about three times as long again.</p>
+          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a stiff attachment (a round plug 10 shell walls thick, or a plate 4 walls thick the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It runs in the background: the results come in about 1–2 minutes, then a coarser and a finer mesh judge whether each number has converged, in about three times as long again.</p>
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
@@ -952,7 +952,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       renderFe();
       announce(`${what} failed. ${fe.error}`);
     };
-    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...feOptionsFor(reference) } });
   }
 
   /** One FE run in its own background worker, for the vessel queue. Cancel ends the worker at once. */
@@ -984,7 +984,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         if (shown) resolve({ ...shown, convergence: null, convergenceError: event.message || 'the background solver failed' });
         else reject(new Error(event.message || 'The background solver failed.'));
       };
-      worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+      worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...feOptionsFor(reference) } });
     });
   }
 
@@ -1171,7 +1171,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       ${stale || !feView ? '' : feView.nozzleCategoriesHtml({ input: activeInput(), reference: ref, result: r, units: u, judging: isJudging(r) })}
       ${feConvergenceHtml(r, u)}
       ${field ? buildFeContourHtml(field, { caption: FE_CONTOUR_CAPTION, unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0 }) : ''}
-      <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE}</p>`;
+      <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_ROUND_METHOD_NOTE}</p>`;
     const contour = slot.querySelector('.fe-contour');
     if (contour && field) attachContourHover(contour, field, u);
   }

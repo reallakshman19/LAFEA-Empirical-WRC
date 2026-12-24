@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { crossCheckWrc537 } from '../src/app/lafea/nozzle-shell.js';
-import { VESSEL_FE_OPTIONS, vesselFeRuns } from '../src/app/wrc/vessel-fe.js';
+import { feOptionsFor, vesselFeRuns } from '../src/app/wrc/vessel-fe.js';
 import {
   feBand, feCoverageText, feFields, feMapLegendHtml, feMapPaths, feProbeAt, sharedScaleMax,
 } from '../src/app/wrc/vessel-fe-map.js';
@@ -126,7 +126,7 @@ await ok('the estimate drawing is unchanged by the new options', () => {
 
 await ok('a real FE run: drawn on the shell, and the probe at the peak element reads the peak', () => {
   const [run] = vesselFeRuns(vessel, { only: 1 }).runs;
-  const result = crossCheckWrc537(run.reference, { ...VESSEL_FE_OPTIONS });
+  const result = crossCheckWrc537(run.reference, { ...feOptionsFor(run.reference) });
   const fields = feFields([{ index: 1, caseIndex: 0, run, result }], counts);
   const map = stressMap(cases, checkVessel(vessel).rows.map((r) => r.batch), layout);
   const max = sharedScaleMax(map, fields);
