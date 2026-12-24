@@ -143,7 +143,8 @@ export function screenFatigue(rows, settings = {}) {
   if (rows.some((r) => !classOf(settings, r.id))) problems.push('Choose a fatigue class for each hot spot.');
   if (problems.length) return { ok: false, problems: [...new Set(problems)], amplitude, rows: [], governing: null, status: null };
   const n = cycles === '' || cycles === null || cycles === undefined ? null : Number(cycles);
-  const out = rows.filter((r) => finite(r.range)).map((r) => {
+  const unread = rows.some((r) => r.unread);
+  const out = rows.filter((r) => r.unread || finite(r.range)).map((r) => {
     const cls = classOf(settings, r.id);
     const fatD = designFat({ fat: cls.fat, thickness: r.thickness, gammaM: Number(gammaM) });
     const base = { ...r, range: Math.abs(r.range), cls, thicknessFactor: thicknessFactor(r.thickness), fatD, knee: kneeRange(fatD) };
@@ -153,7 +154,8 @@ export function screenFatigue(rows, settings = {}) {
     const status = n === null ? 'NO_CYCLES' : damage > amplitude.damageLimit ? 'FAILS' : 'OK';
     return { ...base, allowable: life * amplitude.damageLimit, allowedRange: n === null ? null : allowedLoadRange(n, fatD, amplitude), damage, status };
   });
-  const governing = out.filter((r) => r.status !== 'NO_VERDICT').reduce((a, b) => (a === null || b.allowable < a.allowable ? b : a), null);
+  // A hot spot that cannot be read may be the one that governs, so none is named then.
+  const governing = unread ? null : out.filter((r) => r.status !== 'NO_VERDICT').reduce((a, b) => (a === null || b.allowable < a.allowable ? b : a), null);
   const status = !out.length ? null : out.some((r) => r.status === 'FAILS') ? 'FAILS'
     : n === null && governing ? 'NO_CYCLES' : out.some((r) => r.status === 'NO_VERDICT') ? 'NO_VERDICT' : 'OK';
   return { ok: true, problems: [], amplitude, cycles: n, rows: out, governing, status };
@@ -161,7 +163,7 @@ export function screenFatigue(rows, settings = {}) {
 
 export const FATIGUE_STATUS_WORDS = Object.freeze({
   OK: 'Fits: every hot spot takes the typed cycles, and each has converged on the mesh.',
-  NO_VERDICT: 'No fatigue verdict: at least one hot spot has not passed the convergence check on three meshes, so its cycles are not given.',
+  NO_VERDICT: 'No fatigue verdict: at least one hot spot could not be read or has not passed the convergence check on three meshes, so its cycles are not given.',
   FAILS: 'Does not fit: at least one hot spot takes fewer cycles than typed.',
   NO_CYCLES: 'No load cycles typed: the cycles each converged hot spot would take are shown.',
 });

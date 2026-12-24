@@ -58,7 +58,7 @@ every hot spot has a verdict and fits; one converged hot spot that fails makes i
 
 | Tab, load | Hot spot | Range | Over the three meshes | Fatigue |
 |---|---|---|---|---|
-| Trunnion, as typed | Weld toe | 11.917 MPa | oscillating, 0.5 % in all | no verdict |
+| Trunnion, as typed | Weld toe | none (11.917 MPa until 2026-12-24) | cannot be read beside the trunnion | no verdict |
 | Trunnion, as typed | Pad's edge | 6.035 MPa | slow, 7.2 % left (GCI) | no verdict |
 | Branch, in-plane, 1 kN·m (rigid weld) | Weld toe | 45.526 MPa | diverging, -2.6 % on mesh 3 | no verdict |
 | Branch, out-of-plane, 1 kN·m (rigid weld) | Weld toe | 161.130 MPa | diverging, +5.2 % on mesh 3 | no verdict |
@@ -76,7 +76,8 @@ low out of plane against welded solids; no rigid run, no result. That run seldom
 is rare: docs/BRANCH.md, section 6, has the figures before and after. Moments that cycle together add their
 stresses; that table does not combine them.
 
-**The trunnion tab is unchanged, and the rigid weld would not help it** (ADV/FEA-50, figures only). Against the welded solid of
+**The trunnion tab reads its main run, and the rigid weld would not help it** (ADV/FEA-50, figures only, taken before the weld toe moved on
+2026-12-24: docs/PIPE-TRUNNION.md, "Where the weld toe is read"; on this example the main run now has no weld-toe range at all). Against the welded solid of
 the tab's own padded example (public/calculix/sizes.json; whole wall 40.8 mm, too thick for shell theory), stress across the toe:
 
 | Weld leg | Moment round the pipe (MC): no weld / rigid | Along (ML): no weld / rigid | Pull (FA): no weld / rigid |
@@ -85,7 +86,7 @@ the tab's own padded example (public/calculix/sizes.json; whole wall 40.8 mm, to
 | 20 mm | +1.8 % / -10.9 % | +60.4 % / +24.7 % | +23.7 % / +35.4 % |
 
 The rigid weld reads lower than the main run there under MC, the one low figure. Without a pad (11 trunnions) the main run
-reads from 6.8 % low to 60 % high over the three loads. Whether the tab should warn is the owner's to decide.
+reads from 6.8 % low to 60 % high over the three loads. The tab now warns when there is a pad.
 
 ## 4. Criteria, written before the first run (2026-12-23)
 
@@ -98,8 +99,8 @@ no cycles, damage, allowed range or verdict, in the numbers and on the page (add
 is F10). F10 the screen says where the curve was read
 and what was not checked. All pass, with F11 to F15 (section 7), and every falsifier is killed. F4's hand value was corrected once before it passed (a rounding slip in the hand working, 74.0961 to 74.0952 MPa); the code did not change.
 
-The tabs' examples, mesh 0 (shown here, not frozen): the trunnion's weld toe 9.5 MPa (pipe and pad 40.8 mm thick) and
-pad edge 5.9 MPa at its typed loads.
+The tabs' examples, mesh 0 (shown here, not frozen): the trunnion's pad edge 5.9 MPa at its typed loads; its weld toe
+cannot be read (docs/PIPE-TRUNNION.md).
 
 ## 5. Limits (also on each tab)
 
@@ -151,7 +152,7 @@ range is below what the screen gave before, and one with much shear is higher:
 
 | Tab's example, mesh 2 | Straight across, as before | Now |
 |---|---|---|
-| Trunnion, weld toe | 9.458 MPa | 11.917 MPa, 37° from straight across |
+| Trunnion, weld toe (as read until 2026-12-24) | 9.458 MPa | 11.917 MPa, 37° from straight across |
 | Trunnion, pad's edge | 5.905 MPa | 6.035 MPa |
 | Branch with its pad, rigid weld, in-plane, 1 kN·m | 45.483 MPa | 45.526 MPa |
 | The same, out-of-plane | 161.128 MPa | 161.130 MPa |
@@ -162,7 +163,7 @@ range is below what the screen gave before, and one with much shear is higher:
 **Two load states.** "Between two load states, signs kept" takes the difference of the two states' stresses, whichever comes
 first. State A is the trunnion's typed loads, a shoe's load case, or the WRC 537 tab's case shown; the branch, which has no
 loads, asks for both. A blank load is asked for, never taken as 0. Trunnion example, FC turned from +10,000 to -10,000 N with
-FA and FL at 0 in both: twice FC's own range, 15.17 MPa.
+FA and FL at 0 in both: twice FC's own range (15.17 MPa as the toe was read then).
 
 **A class for each hot spot.** Each row has its own choice, FAT 90 or 100, or the screen's. A shoe's toes beside its plates and
 beyond their ends are now rows of their own, since their welds can differ.

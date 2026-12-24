@@ -13,7 +13,7 @@ import { REAL_WELD_LIMIT, changeOf, hotSpotReadable } from '../joint/joints.js';
 import { inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 import { TRUNNION_FIELDS, normalizeTrunnionCase } from './trunnion-case.js';
 import { combineFe, feCompareProblems, feTrunnionInput } from './trunnion-compare.js';
-import { WELD_LINK, trunnionFeProblems, trunnionFlexibility } from './trunnion-fe.js';
+import { WELD_LINK, trunnionFeProblems, trunnionFlexibility, weldToeRead } from './trunnion-fe.js';
 
 export const TRUNNION_JOINT_LIMITS = Object.freeze([
   REAL_WELD_LIMIT,
@@ -52,12 +52,14 @@ export function trunnionJointProblems(raw) {
   return out.length ? out : trunnionFeProblems({ ...feTrunnionInput(c), weldLeg: leg, weldLink: WELD_LINK.RIGID });
 }
 
-/** The numbers of one solved joint for the case: { values: { row id: number or null }, at: { row id: where }, solid, narrow, padded }. */
+/** The numbers of one solved joint for the case: { values: { row id: number or null }, at: { row id: where }, solid, narrow,
+ * unread (the toe beside the trunnion cannot be read), padded }. */
 export function trunnionJointNumbers(result, raw) {
   const c = normalizeTrunnionCase(raw);
   const g = result.geometry;
   const padded = g.Tpad > g.T;
-  const readable = hotSpotReadable(g);
+  const wide = hotSpotReadable(g);
+  const readable = wide && weldToeRead(result);
   const k = g.solid ? null : trunnionFlexibility(result).k;
   const fe = jointLoadsMissing(c).length ? null : combineFe(result, c);
   const values = Object.fromEntries(['inPlane', 'outOfPlane', 'torsion'].map((key) => [`k-${key}`, k?.[key] ?? null]));
@@ -66,12 +68,12 @@ export function trunnionJointNumbers(result, raw) {
   const weld = readable ? fe?.places.WELD : null;
   read('weld-along', weld?.along);
   read('weld-around', weld?.around);
-  read('weld-signed', readable && fe ? { value: fe.governing.signed.stressIntensity, location: fe.governing.location } : null);
+  read('weld-signed', readable && fe?.governing ? { value: fe.governing.signed.stressIntensity, location: fe.governing.location } : null);
   if (padded) {
     read('pad-along', fe?.places.PAD_EDGE.along);
     read('pad-around', fe?.places.PAD_EDGE.around);
   }
-  return { values, at, solid: g.solid, narrow: !readable, padded };
+  return { values, at, solid: g.solid, narrow: !wide, unread: wide && !readable, padded };
 }
 
 /** The table's rows: { id, group, title, label, line, rigid, change, at }; the pad's only with a pad. */

@@ -24,6 +24,7 @@ const wallAt = (g, place) => (place === 'WELD' ? g.Tpad : g.T);
 /**
  * A trunnion or branch FE result (trunnion-fe.js) scaled by load factors ({ caseName: multiple of its unit load }):
  * for each place, the largest range over the 8 readings (4 axis points, outside and inside).
+ * A place with a reading that is not a number (a toe that cannot be read) has no largest range: NaN, `unread`.
  * Returns [{ id, label, range, angle (degrees from the perpendicular to the toe), across, thickness, location }].
  */
 export function axisPointRanges(result, factors, { signed = false } = {}) {
@@ -31,9 +32,13 @@ export function axisPointRanges(result, factors, { signed = false } = {}) {
   const first = result.cases[Object.keys(result.cases)[0]].points;
   const out = new Map();
   first.forEach((p, i) => {
-    const r = rangeOf(names.map((n) => scaled(toeStress(result.cases[n].points[i]), factors[n])), signed);
     const best = out.get(p.place);
-    if (!best || r.range > best.range) out.set(p.place, { id: `fatigue-${p.place}`, label: PLACE_WORDS[p.place] ?? p.place, ...r, thickness: wallAt(result.geometry, p.place), location: p.location });
+    if (best?.unread) return;
+    // Asked of the stresses, not of the range: the search for the worst signs passes over what is not a number.
+    const read = Object.values(result.cases).every((c) => Object.values(toeStress(c.points[i])).every(Number.isFinite));
+    const r = read ? rangeOf(names.map((n) => scaled(toeStress(result.cases[n].points[i]), factors[n])), signed) : { range: NaN, angle: NaN, across: NaN };
+    const unread = read ? {} : { unread: true, location: 'beside the trunnion, at C and D, it cannot be read' };
+    if (!best || !read || r.range > best.range) out.set(p.place, { id: `fatigue-${p.place}`, label: PLACE_WORDS[p.place] ?? p.place, ...r, thickness: wallAt(result.geometry, p.place), location: p.location, ...unread });
   });
   return [...out.values()];
 }

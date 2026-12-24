@@ -98,6 +98,9 @@ number are unchanged.
   the rigid case that is a sharp corner, so it is judged as one and never passes.
 - The hot spot is the largest stress intensity at the four axis points at the weld toe, on M/Z, from the points 0.4·t and 1.0·t. It is not
   given where a narrow pad puts the outer point past the pad's edge.
+- **Which joint's hot spot to use** (ADV-CCX's sentence, on the page since 2026-12-24): the rigid weld's, for moments along and around the
+  run. Against solid models of eight branches with their weld and no pad (`public/calculix/sizes.json`), under the moment round the
+  run the weld-line joint read 20 to 40 % low, the rigid weld from 7 % low to 21 % high. Torsion and pads were not compared.
 
 The workbook's example at 90 degrees, leg 3.02 mm, mesh 2, joined at the line → rigid, in-plane / out-of-plane / torsion:
 

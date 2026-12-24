@@ -29,7 +29,7 @@ import { esc, inputRequiredText } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
-import { feCompareProblems, feTrunnionInput, trunnionFeComparison, unitFactors } from './trunnion-compare.js';
+import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison, unitFactors } from './trunnion-compare.js';
 import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
@@ -204,16 +204,18 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     const cmp = trunnionFeComparison(now, kellogg, shown);
     const last = shown.at(-1);
     const study = trunnionConvergence(now, kellogg, run.results, { toes: true });
+    const categories = trunnionCategories(now, last);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging: running && run.levels.length > 2 });
     out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
       <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
       ${cmp.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${verdict(`row-${i}`)}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">With signs, at the weld (beside WRC 537's 8 points; no pressure): the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}.</p>
+      ${cmp.notes.map((n) => `<p class="wrc__help" data-role="trunnion-fe-note-${n.id}"><strong>${esc(n.text)}</strong></p>`).join('')}
+      <p class="wrc__help" data-role="trunnion-fe-governing">With signs, at the weld (beside WRC 537's 8 points; no pressure): ${cmp.governing ? `the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}` : `no governing stress intensity, ${noGoverningWords(cmp.notes)}`}.</p>
       <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th><th>Convergence</th></tr></thead><tbody>
       ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td>${verdict(`point-${p.location}`)}</tr>`).join('')}
       </tbody></table>
-      ${categoriesHtml(trunnionCategories(now, last), { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
+      ${categories.problem ? `<section class="sc" data-role="stress-categories" data-status="NOT_READ"><h3 class="wrc__h3">Stress categories at the junction, from the FE</h3><p class="sc__required">${esc(categories.problem)}</p></section>` : categoriesHtml(categories, { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
       ${convergenceHtml(study, { judging: running && run.levels.length > 2 })}`;
     fatigue.refresh();
   }

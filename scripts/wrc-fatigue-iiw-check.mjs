@@ -122,9 +122,11 @@ ok('F5 the screen\'s words and refusals');
 
 // F6.
 if (!QUICK) {
-  const input = feTrunnionInput(DEFAULT_TRUNNION_CASE);
+  // The tab's example with a 114.3 mm trunnion: beside its own, the weld toe cannot be read (wrc-trunnion-toe-check).
+  const c = { ...DEFAULT_TRUNNION_CASE, trunnion: { ...DEFAULT_TRUNNION_CASE.trunnion, outsideDiameter: 114.3 } };
+  const input = feTrunnionInput(c);
   const result = solveTrunnionFe(input, { level: 0 });
-  const factors = unitFactors(DEFAULT_TRUNNION_CASE);
+  const factors = unitFactors(c);
   const ranges = axisPointRanges(result, factors);
   const pts = result.cases.FA.points;
   const loaded = Object.keys(factors).filter((n) => factors[n]);
@@ -153,7 +155,7 @@ if (!QUICK) {
   assert.equal(ranges.find((r) => r.id === 'fatigue-PAD_EDGE').thickness, result.geometry.T);
   const twice = axisPointRanges(result, Object.fromEntries(Object.entries(factors).map(([k, v]) => [k, 2 * v])));
   twice.forEach((r, i) => close(r.range, 2 * ranges[i].range, 1e-12, 'F6 twice the loads'));
-  const kellogg = combineFe(result, DEFAULT_TRUNNION_CASE);
+  const kellogg = combineFe(result, c);
   // At a point along the pipe the local stress with the beam taken away is never above the range with it kept in, by
   // more than the beam stress itself; and with the beam in, the weld's range is at least the largest local stress there
   // less the beam (the triangle inequality on each load's term).

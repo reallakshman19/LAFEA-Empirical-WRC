@@ -27,7 +27,9 @@ const MESH = 0.03; const CONTROL = 0.01;
 /** The control's walls, as a share of the example's: the pipe with its pad is then 4 mm on a 113 mm mean radius. */
 const THIN = 0.1;
 const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
-const SPOTS = { Cu: ['FA:Cu', 'FA', 'circumferential'], Cl: ['FA:Cl', 'FA', 'circumferential'], Au: ['ML:Au', 'ML', 'totalLongitudinal'], Al: ['ML:Al', 'ML', 'totalLongitudinal'], Du: ['MC:Du', 'MC', 'circumferential'], Dl: ['MC:Dl', 'MC', 'circumferential'] };
+/** Along the pipe on the example (EX); beside the trunnion on the one without a pad (BE), as the app cannot read the example there. */
+const SPOTS = { Au: ['ML:Au', 'ML', 'totalLongitudinal'], Al: ['ML:Al', 'ML', 'totalLongitudinal'] };
+const BESIDE_SPOTS = { Cu: ['FA:Cu', 'FA'], Cl: ['FA:Cl', 'FA'], Du: ['MC:Du', 'MC'], Dl: ['MC:Dl', 'MC'] };
 const FLEX = [{ side: 5, fine: 0.35, coarse: 1.5 }, { side: 7, fine: 0.25, coarse: 1.1 }];
 const STRESS = [{ side: 5, wall: 3, pad: 1, fine: 0.2, coarse: 1.5 }, { side: 6, wall: 4, pad: 2, fine: 0.12, coarse: 1.5 }];
 
@@ -37,7 +39,7 @@ const example = (f = 1) => {
 };
 const lengthOf = (input) => buildTrunnionFe(input, { level: 1 }).geometry.L;
 const named = (id, k) => Object.fromEntries(KEYS.map((key) => [`${id}:${key}`, k[key]]));
-const spots = (id, from) => Object.fromEntries(Object.entries(SPOTS).map(([p, [key, load]]) => [`${id}:${load}:${p}`, from[key]]));
+const spots = (id, from, of = SPOTS) => Object.fromEntries(Object.entries(of).map(([p, [key, load]]) => [`${id}:${load}:${p}`, from[key]]));
 
 /** Each job gives { rows: { id: value } } in the comparison's own row ids; mesh 0 is the coarser, 1 the one recorded. */
 const JOBS = {
@@ -50,6 +52,7 @@ const JOBS = {
     const r = solidTee(root, 'EX', input, { L, nu: 0.3, points: true, mesh: STRESS[mesh] });
     return { ...named('EX', trunnion.flexibility(input, L, r.cases)), ...spots('EX', r.toe) };
   },
+  'trunnion BE': (root, mesh) => spots('BE', solidTee(root, 'BE', trunnion.BESIDE, { L: trunnion.BESIDE.pipeLength, nu: 0.3, points: true, mesh: STRESS[mesh] }).toe, BESIDE_SPOTS),
   ...Object.fromEntries(branch.MODELS.map((id) => [`branch ${id}`, (root, mesh) => {
     const spec = branch.specOf(id); const none = { tube: { stressIntensity: 0 }, pipe: { stressIntensity: 0 } };
     const r = solidTee(root, `B${id}`, branchFeInput(spec), { L: spec.runLength, nu: branch.NU, mesh: FLEX[mesh] });
