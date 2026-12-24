@@ -1,7 +1,7 @@
 # The in-browser shell mesher and the whole-vessel FE (roadmap 3.5 and 3.4)
 
 Agent ADV/FEA, from 2026-12-24. Scope: [WHOLE-VESSEL-FE-SCOPE.md](WHOLE-VESSEL-FE-SCOPE.md). Code: `src/app/vessel-mesh/`.
-Nothing in the app uses it yet, so no tab, number, default or limit changes with step 3.5a.
+Nothing in the app uses it yet, so no tab, number, default or limit changes with steps 3.5a and 3.5b.
 
 ## 1. What it does (3.5a)
 
@@ -57,7 +57,29 @@ rings, rolled up. Copied from the hand-over:
 5. Falsifiers: a circle in place of the saddle at d/D 0.9 moves the hot spots past 2 %; an even column count on a free cylinder
    is refused or caught.
 
+**The model** (`vessel-fe.js`): a TUBE (trunnion, or an open branch, with or without a pad) or a PLUG (the WRC 537 tab's, round or
+rectangular), at any station and angle. Six unit loads each, one factorisation. Beside a tube the weld toe is read where the
+trunnion tab reads it since 2026-12-24 (`toeBeside`), or not at all.
+
+**What came out** (`scripts/wrc-vessel-shell-check.mjs`, about 8 minutes alone; 14 falsifiers). The trunnion is the tab's example with a 114.3 mm tube,
+because beside its own 168.3 mm one the toe cannot be read.
+
+| Asked | Measured |
+|---|---|
+| Stresses at the weld toe (trunnion) and the edge (nozzle) within 2 % | 0.2 to 0.8 % and 0.5 to 1.4 % |
+| Stresses at the pad's edge within 2 % | **Missed on mesh 2** under FC, ML and MC (2.0 to 2.3 %); 0.6 to 1.3 % on mesh 3 |
+| Branch k within 2 % | In-plane 1.2 %. **Missed on mesh 2** out-of-plane (2.5 %) and in torsion (2.1 %); 0.2 to 1.2 % on mesh 3 |
+| Nozzle's strain energy within 1 % | ML 0.7 %. **Missed** under FA (2.0 %) and MC (1.6 %): this model gives more, as CalculiX does (its nozzle moves 4.3 and 3.4 % more than the tab's) |
+| Three meshes pass where the tab's do | Yes, every load |
+| Equilibrium, energy equal to work | Yes, every load and kind of attachment |
+
+The misses are recorded in the check, not allowed for: a move of half a point fails. They close as the tab's own mesh gets finer.
+
+Two things differ from the hand-over. The facets are held to 5° of the wall, but 7° in an attachment's own rings, where the tab models'
+divisions rule. And the free cylinder of falsifier 5 cannot be asked for: both ends are held here, or one held and the other kept round.
+An end left free is caught instead.
+
 ## 4. Limits
 
-Cylinders only: no head, sphere or cone. The size round the cylinder is at most a twelfth of the way round. Holes need at least two of
+Cylinders only: no head, sphere or cone. An attachment's radius at most 0.95 of the shell's. The size round the cylinder is at most a twelfth of the way round. Holes need at least two of
 their own steps between them, and one step to an end.

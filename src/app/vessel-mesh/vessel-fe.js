@@ -285,7 +285,7 @@ function applyUnit(fe, a, load, size, { f, transform, nodeAt }) {
   let sum = none; let turn = none;
   ring.forEach((id, q) => {
     const node = fe.nodes.find((n) => n.nodeId === id); const round = [0, node.director[2], -node.director[1]];
-    const [fs, fx] = load === 'FC' ? [size * share[q], 0] : load === 'FL' ? [0, size * share[q]] : [(-Math.sin(angle[q]) * size * share[q]) / total, (Math.cos(angle[q]) * size * share[q]) / total];
+    const [fs, fx] = load === 'FC' ? [size * share[q], 0] : load === 'FL' ? [0, size * share[q]] : [(Math.sin(angle[q]) * size * share[q]) / total, (-Math.cos(angle[q]) * size * share[q]) / total]; // about straight out, as a tube's
     const p = add(scale(round, fs), [fx, 0, 0]); const d = dofsOf(id);
     for (let j = 0; j < 3; j += 1) f[d[j]] += p[j];
     sum = add(sum, p); turn = add(turn, cross(node.position, p));
