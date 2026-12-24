@@ -53,6 +53,7 @@ import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js'
 import { qualificationProfile } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
 import { gradedPoints, groupTransform, tresca } from '../shoe/shoe-fe.js';
+import { toeRound } from './toe-round.js';
 
 export const TRUNNION_FE_E = 200000;
 /** The longest default tube element, as a share of the trunnion's outside diameter (as the branch model's 0.1·do). */
@@ -327,7 +328,7 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   if (g.runEnds === 'one') groups.push(nodes.flatMap((node, i) => (node.nodeId.startsWith('G:') && Math.abs(node.position[0] - L) < 1e-9 ? [i] : [])));
   return {
     input, level, nodes, elements, groups, fixed, index,
-    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
+    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, tubeHeight: (q, j) => height(q, levels[j]), weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
 }
 
@@ -380,6 +381,7 @@ export function solveTrunnionFe(input, options = {}) {
   const pipeEvidence = evidence.filter((e) => e.elementId.startsWith('RQ:') || e.elementId.startsWith('Q:'));
   const fixedSet = new Set(fixed);
   const beside = besideReader(g, evidence, elementNodes, positions);
+  const byElement = new Map(evidence.map((e) => [e.elementId, e]));
   const cases = {};
   for (const [name, { F, M: M0 }] of Object.entries(unitCases)) {
     const f = Array(transform.size).fill(0);
@@ -418,12 +420,15 @@ export function solveTrunnionFe(input, options = {}) {
       stress.set(e.elementId, value);
     }
     const beam = beamFromSections(g, stress);
+    // Every hot spot round the weld, on both sides of it: only where the weld is a rigid piece, whose ends are the toes (docs/FATIGUE.md section 9).
+    const round = g.weld?.link !== WELD_LINK.RIGID ? null : toeRound(g, { pipe: (id) => stress.get(id), tube: tubeStress(g, byElement, elementNodes, positions, dofIndex, u, name) });
     const junction = { ...junctionPeaks(g, evidence, dofIndex, u, name), beside: beside ? beside(dofIndex, u, name) : null };
     cases[name] = {
       equilibrium: { force: add(applied.force, totals.force), moment: add(applied.moment, totals.moment), appliedForce: applied.force, appliedMoment: applied.moment },
       energy, work,
       cap: { translation: q.slice(capStart, capStart + 3), rotation: q.slice(capStart + 3, capStart + 6) },
       points: readPoints(g, stress, beam),
+      ...(round ? { round } : {}),
       beamSections: beam.sides,
       junction,
     };
@@ -528,6 +533,22 @@ function besideReader(g, evidence, elementNodes, positions) {
       out[part] = { ...best, distance: at[part] };
     }
     return out;
+  };
+}
+
+/** One tube element's stress up the tube (x), round it (h) and the shear, on both faces, worked out when it is asked for. */
+function tubeStress(g, byElement, elementNodes, positions, dofIndex, u, loadCaseId) {
+  const kept = new Map();
+  return (id) => {
+    if (!kept.has(id)) {
+      const e = byElement.get(id);
+      const r = recoverElement(e, { dofIndex }, u, { loadCaseId });
+      const c = centroid(elementNodes.get(id), positions);
+      const phi = Math.atan2(c[0] - g.xc, c[1]);
+      const [ua, ub] = inPlane([0, 0, 1], e.localFrame); const [ca, cb] = inPlane([Math.cos(phi), -Math.sin(phi), 0], e.localFrame);
+      kept.set(id, Object.fromEntries([['out', 'TOP'], ['in', 'BOTTOM']].map(([key, surface]) => { const s = averageSurface(r, surface); return [key, { x: project(s, ua, ub), h: project(s, ca, cb), xh: ua * ca * s.sigmaX + ub * cb * s.sigmaY + (ua * cb + ub * ca) * s.tauXY }]; })));
+    }
+    return kept.get(id);
   };
 }
 
