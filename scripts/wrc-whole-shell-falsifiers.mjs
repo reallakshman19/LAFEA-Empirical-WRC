@@ -18,7 +18,7 @@ export const FALSIFIERS = [
   one('every attachment\'s first load case under every name', 'at.loads[id] = shellLoads(references[i].loadsBase)', 'at.loads[id] = shellLoads(references[0].loadsBase)'),
   one('two load cases of one name: the last is taken', 'if (at.loads[id]) {', 'if (false) {'),
   one('the change against the whole', 'whole.value / alone.value - 1', '1 - alone.value / whole.value'),
-  one('alone, but with the others\' loads', 'largest(single, { [id]: c.loads[id] }, id)', 'largest(wholes[WHOLE_SHELL_SHOWN], { [id]: c.loads[id] }, id)'),
+  one('alone, but from the whole shell\'s run', 'largest(single, { [id]: c.loads[id] }, id)', 'largest(wholes[WHOLE_SHELL_SHOWN] ?? single, { [id]: c.loads[id] }, id)'),
   one('an attachment without the case is shown as loaded', 'loaded: Boolean(c.loads[id])', 'loaded: true'),
   one('the loads are not in the key', 'model.cases.map(({ name, loads }) => [name, loads])', 'model.cases.map(({ name }) => [name])'),
 ];
