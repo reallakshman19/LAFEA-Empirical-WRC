@@ -18,8 +18,11 @@ const DOF = { FA: [2, 1000], ML: [4, 1e6], MC: [3, 1e6], MT: [5, 1e6] };
  * far off, a share of 0.55 radii; blend = the first step out from the rings, a share of the way to the grid; wall, pad, tube = elements through each.
  * Returns the cap's turns by load and, with `points`, each hot spot where the solid's own toe is and where the shells read,
  * and `surface`, both stresses there: 'load:place face:h' round the pipe, ':x' along it.
+ * With `round`, also the outside's hot spot at every column of the mesh round the toe, for FA, ML, MC and MT, as
+ * { angle (0 beside the tube, 90 along the pipe), across, along, shear } to the toe: `run` on the pipe or pad, `tube` on the tube, a
+ * leg up it, from 0.4 and 1.0 of the tube's wall.
  */
-export function solidTee(root, name, input, { L, E = 200000, nu, centred = false, points = false, mesh: options = {}, threads }) {
+export function solidTee(root, name, input, { L, E = 200000, nu, centred = false, points = false, round = false, mesh: options = {}, threads }) {
   const { side: n = 7, fine = 0.25, coarse = 1.1, blend: first = 0.2, wall = 2, pad = 1, tube = 2 } = options;
   const g = trunnionFeGeometry(input);
   const { Ro, Rm, T, ro, rt, tw } = g; const ri = g.solid ? ro : ro - tw; const leg = g.weld?.leg ?? 0; const tp = g.pad ? g.pad.thickness : 0; const Tp = T + tp;
@@ -44,7 +47,8 @@ export function solidTee(root, name, input, { L, E = 200000, nu, centred = false
 
   // Heights up the tube, as shares of its length: a weld's leg first, in the steps the weld is cut into.
   const share = (v) => v / (top - Rs); const CUTS = 4;
-  const up = [...(leg ? Array.from({ length: CUTS }, (_, i) => (share(leg) * i) / CUTS) : []), ...graded(leg ? share(leg) : 0, 1, { fine: share(fine * Math.min(Tp, 3 * (g.solid ? ro : tw))), coarse: 0.12 * coarse, growth: 1.5, at: 'start' })];
+  const tubeRead = round && !g.solid ? [share(leg + 0.4 * tw), share(leg + tw)] : [];
+  const up = [...(leg ? Array.from({ length: CUTS }, (_, i) => (share(leg) * i) / CUTS) : []), ...(tubeRead.length ? [share(leg), lerp(share(leg), tubeRead[0], 0.5), tubeRead[0], lerp(...tubeRead, 0.5)] : []), ...graded(tubeRead[1] ?? (leg ? share(leg) : 0), 1, { fine: share(fine * Math.min(Tp, 3 * (g.solid ? ro : tw))), coarse: 0.12 * coarse, growth: 1.5, at: 'start' })];
   /** The metal standing on the wall over a patch of its plan, (y, x). */
   const standing = (plan) => { for (let j = 0; j < up.length - 1; j += 1) both((u, v, w) => { const [y, x] = plan(u, v); return [x, y, lerp(Math.sqrt(Rs * Rs - y * y), top, lerp(up[j], up[j + 1], w))]; }); };
 
@@ -100,6 +104,26 @@ export function solidTee(root, name, input, { L, E = 200000, nu, centred = false
   const turn = (c) => [3, 4, 5].map((d) => solved[c].movement[d] ?? 0);
   const out = { elements: mesh.elements.length, cases: Object.fromEntries(['ML', 'MC', 'MT'].map((c) => [c, { cap: { rotation: turn(c) } }])), toe: {}, shellSpot: {}, surface: {} };
   if (!points) return out;
+  if (round) {
+    const columns = Array.from({ length: m + 1 }, (_, q) => phi(q));
+    const extrapolate = (read) => { const [a, b] = read; return Object.fromEntries(Object.keys(a).map((k) => [k, hotSpot(a[k], b[k])])); };
+    const run = (load) => columns.map((p) => {
+      const f = foot(ro, p); const l = Math.hypot(...f); const [ns, nx] = f.map((v) => v / l); // across the toe, on the wall laid flat
+      return { angle: (p * 180) / Math.PI, ...extrapolate([0.4 * Tp, Tp].map((d) => {
+        const [t, x] = beyond(p, leg + d); const at = { x, angle: t / Rs, radius: Rs };
+        const [h, along, s] = ['h', 'x', 's'].map((key) => pipeStress(mesh, solved[load], { ...at, key }));
+        return { across: ns * ns * h + nx * nx * along + 2 * ns * nx * s, along: nx * nx * h + ns * ns * along - 2 * ns * nx * s, shear: (along - h) * ns * nx + s * (ns * ns - nx * nx) };
+      })) };
+    });
+    const tubeSide = (load) => columns.map((p) => ({ angle: (p * 180) / Math.PI, ...extrapolate(tubeRead.map((height) => {
+      const [x, y] = [ro * Math.sin(p), ro * Math.cos(p)]; const id = mesh.find([x, y, lerp(Math.sqrt(Rs * Rs - y * y), top, height)]);
+      if (!id) throw new Error('A read point on the tube has no node.');
+      const s = solved[load].stress(id); const [c, d] = [Math.cos(p), Math.sin(p)]; // round the tube: (c, -d) in (x, y)
+      return { across: s[2], along: c * c * s[0] + d * d * s[1] - 2 * c * d * s[3], shear: c * s[5] - d * s[4] };
+    })) }));
+    const loads = ['FA', 'ML', 'MC', 'MT'];
+    out.round = { run: Object.fromEntries(loads.map((load) => [load, run(load)])), ...(tubeRead.length ? { tube: Object.fromEntries(loads.map((load) => [load, tubeSide(load)])) } : {}) };
+  }
   const through = [...inner.slice(0, -1), ...pipe, ...outer.slice(1)];
   /** The hot spot at the solid's own toe. place A: along the pipe; D: beside the tube. By symmetry C, at y < 0, has D's stress under FA. */
   const atToe = (load, place, radius, key) => hotSpot(...[0.4 * Tp, Tp].map((d) => { const [t, x] = beyond(place === 'A' ? Math.PI / 2 : 0, leg + d); return pipeStress(mesh, solved[load], { x: place === 'A' ? -x : x, angle: t / Rs, radius, key }); }));
