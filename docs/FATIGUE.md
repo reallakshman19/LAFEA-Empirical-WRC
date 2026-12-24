@@ -199,3 +199,29 @@ rule, each axis with its own toe direction, nothing read where the rings end sho
 F8 now work out the principal stress over every sign of the loads.
 
 PR 160, a second screen built on 2026-12-23, was read as a source for the nozzle and lug rings. No code of it was taken over.
+
+## 8. What the screens do not read (2026-12-24, ADV/FEA-63)
+
+Every screen reads the pipe's, run's or shell's side of the weld, at the axis points. CalculiX solids of 30 joints, 10 nozzles among them, and
+4 lugs (`tools/calculix/solid/README.md`) show a higher stress elsewhere, so a "Fits" could be wrong:
+
+| Screen | Attachment's own side, against what the screen reads | On the side it reads |
+|---|---|---|
+| Branch (rigid weld's run), 10 branches with half the run's wall | 1.5 to 3.4 times without a pad, 1.8 to 6.7 with one | torsion up to 53 % low |
+| Trunnion (main run), 9 trunnions with half the pipe's wall | up to 2.0 times under a pull or bending, 2.7 to 5.4 under torsion | torsion 19 to 49 % low |
+| WRC 537 tab, 10 nozzles | up to 3.8 times under a pull or bending, 1.8 to 5.1 under torsion | torsion 9 to 64 % low, ML up to 46 % low |
+| WRC 537 tab, 4 lugs | not compared | torsion 59 to 77 % low (towards a corner), the rest up to 23 % low |
+
+**What the four screens do now.** A warning stands above their inputs and results (`src/app/fatigue/not-read.js`). The stress ranges are shown as before, but no cycles, no
+damage, no allowed moment and no "Fits" (`withhold`; status `NOT_ALL_READ`). A hot spot that already fails still says "Does not fit", with its
+cycles: the stress read is one that acts at the weld, and dropping the failure would hide it. The Branch tab's table of allowed moments never gives a number.
+
+**Why not only a warning.** Life goes with the stress cubed: a stress 2 times too low gives 8 times the cycles, one 6.7 times too low 300 times.
+**Why no factor.** The figures come from a few shapes and scatter by 2 to 5 times, so multiplying by them would be a guess. The repair is to read
+the attachment's side and the way round the toe. Then the warning goes, tab by tab.
+
+**The shoe** has a warning only. Its plates' side was never compared, so nothing here shows its verdict wrong.
+
+The examples and figures in sections 3, 6 and 7 that give cycles or an allowed moment are from before this change.
+
+Check: `scripts/wrc-fatigue-not-read-check.mjs` and its falsifiers. The warnings' figures are worked out again from the solids' result files.

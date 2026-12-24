@@ -8,6 +8,7 @@
 import { NOZZLE_SHOWN } from '../convergence/nozzle-series.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
 import { judgedRanges, ringSpotRanges } from '../fatigue/fatigue-ranges.js';
+import { NOT_READ } from '../fatigue/not-read.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 export const WRC_FATIGUE_LIMITS = Object.freeze([
@@ -48,9 +49,13 @@ export function wrcFatigueData(runs, settings = {}) {
   return { groups: [{ title, rows: judgedRanges(paired, (m) => ringSpotRanges(m.hotSpots, run.result.geometry.thickness, m.other), a.shown) }] };
 }
 
+/** What the screen misses, by the shape of the attachment solved: a lug's shell FE has a half width (lug-shell.js), a nozzle's a radius. */
+export const wrcNotRead = ({ run }) => (!run ? null : 'halfWidth' in run.result.geometry ? NOT_READ.lug : NOT_READ.nozzle);
+
 /** Mounts the screen; getRuns gives wrcFatigueData's first argument. */
 export const mountWrcFatigue = (host, { getRuns }) => mountFatigue(host, {
   name: 'wrc',
+  notRead: () => wrcNotRead(getRuns()),
   intro: 'From the shell FE cross-check above, at the edge of the attachment, or of its pad: the structural hot spot read 0.4 and 1.0 walls out, at the loads of the case shown. In MPa and mm, whatever the units above.',
   zeroWords: 'From zero to the case shown, its loads cycling together',
   limits: WRC_FATIGUE_LIMITS,

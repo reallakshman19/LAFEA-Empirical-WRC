@@ -223,6 +223,8 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   const fatigue = calc.locator('[data-role="wrc-fatigue"]');
   await expect(fatigue.locator('[data-fatigue-row]')).toHaveCount(2);
   await expect(fatigue).toContainText('its loads cycling together');
+  await expect(fatigue.locator('[data-role="wrc-fatigue-not-read"]')).toContainText('No fatigue pass from this screen');
+  await expect(fatigue.locator('[data-role="wrc-fatigue-verdict"]')).toHaveAttribute('data-status', 'NOT_ALL_READ');
   await expect(fatigue).toContainText('from 15 % low to 12 % high');
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
   await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toContainText('choose the second load state');

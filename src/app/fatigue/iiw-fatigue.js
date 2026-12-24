@@ -135,8 +135,10 @@ export function fatigueSettingsProblems({ cycles, classId = IIW_DEFAULT_CLASS, g
  * 'FAILS' (D over the sum allowed) or 'NO_CYCLES' (none typed: only the allowable cycles are given). The screen's: 'FAILS' when any
  * row fails; 'NO_CYCLES' when none are typed and at least one row has cycles to show; 'NO_VERDICT' when any other row has
  * none; 'OK' when every row fits. governing: the row with the fewest cycles of those that have any, or null.
+ * withhold: the tab does not read every place where the weld is stressed (not-read.js). A row that fails still does; any other gets 'NOT_ALL_READ', with
+ * no cycles, allowed range or damage, and so does the screen when none fails.
  */
-export function screenFatigue(rows, settings = {}) {
+export function screenFatigue(rows, settings = {}, { withhold = false } = {}) {
   const { cycles, gammaM = IIW_DEFAULT_GAMMA_M } = settings;
   const amplitude = amplitudeOf(settings.amplitude);
   const problems = fatigueSettingsProblems(settings);
@@ -152,18 +154,20 @@ export function screenFatigue(rows, settings = {}) {
     const life = allowableCycles(base.range, fatD, amplitude);
     const damage = n === null ? null : n / life;
     const status = n === null ? 'NO_CYCLES' : damage > amplitude.damageLimit ? 'FAILS' : 'OK';
+    if (withhold && status !== 'FAILS') return { ...base, allowable: null, allowedRange: null, damage: null, status: 'NOT_ALL_READ' };
     return { ...base, allowable: life * amplitude.damageLimit, allowedRange: n === null ? null : allowedLoadRange(n, fatD, amplitude), damage, status };
   });
   // A hot spot that cannot be read may be the one that governs, so none is named then.
-  const governing = unread ? null : out.filter((r) => r.status !== 'NO_VERDICT').reduce((a, b) => (a === null || b.allowable < a.allowable ? b : a), null);
+  const governing = unread ? null : out.filter((r) => r.allowable !== null).reduce((a, b) => (a === null || b.allowable < a.allowable ? b : a), null);
   const status = !out.length ? null : out.some((r) => r.status === 'FAILS') ? 'FAILS'
-    : n === null && governing ? 'NO_CYCLES' : out.some((r) => r.status === 'NO_VERDICT') ? 'NO_VERDICT' : 'OK';
+    : withhold ? 'NOT_ALL_READ' : n === null && governing ? 'NO_CYCLES' : out.some((r) => r.status === 'NO_VERDICT') ? 'NO_VERDICT' : 'OK';
   return { ok: true, problems: [], amplitude, cycles: n, rows: out, governing, status };
 }
 
 export const FATIGUE_STATUS_WORDS = Object.freeze({
   OK: 'Fits: every hot spot takes the typed cycles, and each has converged on the mesh.',
   NO_VERDICT: 'No fatigue verdict: at least one hot spot could not be read or has not passed the convergence check on three meshes, so its cycles are not given.',
+  NOT_ALL_READ: 'No fatigue verdict: this screen does not read every place where the weld is stressed (see the warning above), so no cycles are given.',
   FAILS: 'Does not fit: at least one hot spot takes fewer cycles than typed.',
   NO_CYCLES: 'No load cycles typed: the cycles each converged hot spot would take are shown.',
 });

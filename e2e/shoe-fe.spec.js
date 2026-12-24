@@ -54,6 +54,7 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   const fatigue = section.locator('[data-role="shoe-fatigue"]');
   const spots = fatigue.locator('[data-fatigue-row]');
   await expect(spots).toHaveCount(2);
+  await expect(fatigue.locator('[data-role="shoe-fatigue-not-read"]')).toContainText('not been compared with a solid model');
   const ranges = async () => (await spots.locator('td:nth-child(3)').allInnerTexts()).map(Number);
   const disregarded = await ranges();
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
