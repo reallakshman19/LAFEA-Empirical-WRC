@@ -27,8 +27,8 @@ export const RIGID_AGAINST_SOLID = Object.freeze({
 export function branchFatigueNote(f = RIGID_AGAINST_SOLID) {
   const { outOfPlane: o, inPlane: i } = f;
   return {
-    title: 'The out-of-plane stress can still read a little low.',
-    text: `This screen reads the shell FE with the rigid weld, not the main run, which has no weld and read 12 to 21 % low. Against solid FE models with the weld, on ${f.branches} branches without a pad, the rigid weld's out-of-plane hot-spot stress read low on ${o.low}, both with a branch three quarters of the run's diameter, by up to ${o.mostLow} %, and up to ${o.highest} % high on the others. Where it reads low, the range shown can be up to ${f.allowedRangeOver} % too large. In-plane read ${i.least} to ${i.highest} % high. Torsion, and a branch with a pad, were not compared. The rigid weld's stress often keeps rising with each finer mesh; then no range is given.`,
+    title: 'On the run\'s side too, the out-of-plane stress can read a little low.',
+    text: `This screen reads the shell FE with the rigid weld, not the main run, which has no weld and read 12 to 21 % low. Against solid FE models with the weld, on ${f.branches} branches without a pad, the rigid weld's out-of-plane hot-spot stress read low on ${o.low}, both with a branch three quarters of the run's diameter, by up to ${o.mostLow} %, and up to ${o.highest} % high on the others. So an allowed moment range would be up to ${f.allowedRangeOver} % too large there, on that side alone. In-plane read ${i.least} to ${i.highest} % high. Torsion, a branch with a pad and the branch's own side are in the warning above. The rigid weld's stress often keeps rising with each finer mesh; then no range is given.`,
   };
 }
 

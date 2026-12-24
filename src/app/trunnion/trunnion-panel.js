@@ -40,6 +40,7 @@ import { categoriesHtml } from '../stress-categories/category-view.js';
 import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
 import { loadStateHtml, mountFatigue, readLoadState } from '../fatigue/fatigue-card.js';
 import { axisPointRanges, judgedRanges } from '../fatigue/fatigue-ranges.js';
+import { NOT_READ } from '../fatigue/not-read.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -123,6 +124,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   // Roadmap 3.2: the hot spots of the latest run, at the loads as typed (the unit cases do not depend on them).
   const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'trunnion',
+    notRead: () => NOT_READ.trunnion,
     intro: 'From the shell FE run above: the hot-spot stress across the weld toe at the loads typed, from zero to them or between them and a second load state, with the pipe\'s beam stress kept in.',
     statesHtml: (s) => `<p class="wrc__help">State A: the loads typed under "Loads at the trunnion's end".</p>${loadStateHtml('B', 'State B', STATE_LOADS, s)}`,
     rowsOf(settings) {

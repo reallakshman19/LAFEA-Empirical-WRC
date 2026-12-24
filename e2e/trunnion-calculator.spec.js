@@ -48,7 +48,7 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="stress-categories"]')).toHaveAttribute('data-status', 'NOT_READ');
   await expect(tab.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('it cannot be read');
   await expect(tab.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'NO_VERDICT');
-  await expect(tab.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(tab.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NOT_ALL_READ');
   await expect(tab).not.toContainText('NaN');
 
   // A 114.3 mm trunnion on three meshes: the second is shown, the third judges it (roadmap 1.1).
@@ -74,17 +74,19 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   // Roadmap 3.2 (docs/FATIGUE.md): the fatigue screen from the same run's hot spots, with its own inputs.
   const fatigue = tab.locator('[data-role="trunnion-fatigue"]');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
-  // The weld toe does not pass the convergence verdict, so it gets no cycles or verdict, whatever is typed; the pad's edge does.
+  // The screen misses the trunnion's side of the weld (docs/FATIGUE.md section 8): a warning above it, and no cycles unless a hot spot fails.
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-not-read"]')).toContainText('No fatigue pass from this screen');
+  // The weld toe does not pass the convergence verdict either, whatever is typed; the pad's edge does.
   const fatigueVerdict = fatigue.locator('[data-role="trunnion-fatigue-verdict"]');
-  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_CYCLES'); // none typed: the pad's edge shows its cycles
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NOT_ALL_READ');
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
   await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
-  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NOT_ALL_READ');
   const toeRow = fatigue.locator('[data-fatigue-row="fatigue-WELD"]');
   await expect(toeRow).toHaveAttribute('data-status', 'NO_VERDICT');
   await expect(toeRow).toContainText('No verdict');
   await expect(toeRow.locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
-  // FC alone (the unit cases need no new run): the pad's edge has converged and gets its verdict, the weld toe still none.
+  // FC alone (the unit cases need no new run): the pad's edge has converged and is said to fail where it does, the weld toe still has no verdict.
   for (const load of ['FA', 'FL']) await tab.locator(`[data-tk="loads.${load}"]`).fill('0');
   const padRow = fatigue.locator('[data-fatigue-row="fatigue-PAD_EDGE"]');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('40');
@@ -92,8 +94,9 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(toeRow).toHaveAttribute('data-status', 'NO_VERDICT');
   await expect(fatigueVerdict).toHaveAttribute('data-status', 'FAILS');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
-  await expect(padRow).toHaveAttribute('data-status', 'OK');
-  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(padRow).toHaveAttribute('data-status', 'NOT_ALL_READ');
+  await expect(padRow).toContainText('No verdict');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NOT_ALL_READ');
   // Its own class for one hot spot: FAT 100 at the pad's edge, the weld toe as chosen above.
   const at90 = await padRow.locator('td').nth(5).innerText();
   await padRow.locator('[data-fatigue="class:fatigue-PAD_EDGE"]').selectOption('FAT100');
