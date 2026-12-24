@@ -4,8 +4,10 @@ import { expect, test } from '@playwright/test';
 // (d/D 0.74, past WRC 537's β 0.5) with each input's source; Kellogg at the weld and the pad's edge and the trunnion's
 // stress; WRC 537 refused with its reason; both limit lists; the shell FE on one coarse mesh beside Kellogg, following
 // new loads without a new run, and out of date after a new geometry; the fatigue screen from that run (roadmap 3.2).
+// Beside the example's trunnion the weld toe cannot be read (24 Dec 2026), and the page says so; a smaller trunnion on the
+// same pad has the rest.
 test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and the shell FE', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(360000);
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
   await page.goto('/index.html#EMPIRICAL');
@@ -30,33 +32,88 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await tab.locator('[data-tk="pipe.outsideDiameter"]').fill('273.05');
   await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: Typed');
 
-  // The shell FE on three meshes: the second is shown, the third judges it (roadmap 1.1).
+  // The example, one coarse mesh: C and D have no number, and nothing is called the governing stress.
   await tab.locator('[data-act="reset"]').click();
-  await expect(tab.getByLabel('Then two finer meshes, to judge whether each number has converged')).toBeChecked();
+  const finer = tab.getByLabel('Then two finer meshes, to judge whether each number has converged');
+  await expect(finer).toBeChecked();
+  await finer.uncheck();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 100000 });
+  await expect(tab.locator('[data-role="trunnion-fe-note-unread"]')).toContainText('No governing stress at the weld toe');
+  await expect(tab.locator('[data-role="trunnion-fe-note-pad"]')).toContainText('this model has no weld');
+  await expect(tab.locator('[data-role="trunnion-fe-governing"]')).toContainText('no governing stress intensity, as C and D cannot be read');
+  const points = tab.locator('[data-role="trunnion-fe-points"] tbody tr');
+  await expect(points.filter({ hasText: 'Cu' }).locator('td').nth(4)).toHaveText('—');
+  await expect(points.filter({ hasText: 'Au' }).locator('td').nth(4)).not.toHaveText('—');
+  await expect(tab.locator('[data-role="stress-categories"]')).toHaveAttribute('data-status', 'NOT_READ');
+  await expect(tab.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('it cannot be read');
+  await expect(tab.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(tab.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(tab).not.toContainText('NaN');
+
+  // A 114.3 mm trunnion on three meshes: the second is shown, the third judges it (roadmap 1.1).
+  await tab.locator('[data-tk="trunnion.outsideDiameter"]').fill('114.3');
+  await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
+  await finer.check();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="trunnion-fe-note-unread"]')).toHaveCount(0);
+  await expect(tab.locator('[data-role="trunnion-fe-governing"]')).toContainText('the governing stress intensity is 28.8 MPa at Cu');
   await expect(tab.locator('[data-role="trunnion-fe-table"] tbody tr')).toHaveCount(4);
   await expect(tab.locator('[data-role="trunnion-fe-points"] tbody tr')).toHaveCount(8);
   await expect(tab.locator('[data-role="trunnion-verdict"]')).toContainText('Fails');
   const rows = tab.locator('[data-role="trunnion-fe-table"] tbody tr');
-  // Mesh 2's numbers; 7.1 and 6.8 before 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5).
-  await expect(rows.nth(0)).toContainText('6.56.40.97'); // Kellogg, FE, FE / Kellogg
-  await expect(rows.nth(1)).toContainText('8.0');
+  // Mesh 2's numbers; 11.5 and 18.3 with the toe at the old place (docs/PIPE-TRUNNION.md, "Where the weld toe is read").
+  await expect(rows.nth(0).locator('td').nth(2)).toHaveText('13.9');
+  await expect(rows.nth(1).locator('td').nth(2)).toHaveText('28.6');
   await expect(rows.nth(0).locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
-  await expect(rows.nth(0)).toContainText('oscillating');
-  await expect(rows.nth(1).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
+  await expect(rows.nth(2).locator('.cv-chip')).toHaveAttribute('data-verdict', 'PASS');
   await expect(tab.locator('[data-role="trunnion-fe-points"] .cv-chip')).toHaveCount(8);
   await expect(tab.locator('[data-role="convergence"] [data-convergence-plot] svg')).toHaveCount(14);
 
   // Roadmap 3.2 (docs/FATIGUE.md): the fatigue screen from the same run's hot spots, with its own inputs.
   const fatigue = tab.locator('[data-role="trunnion-fatigue"]');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_CYCLES');
+  // The weld toe does not pass the convergence verdict, so it gets no cycles or verdict, whatever is typed; the pad's edge does.
+  const fatigueVerdict = fatigue.locator('[data-role="trunnion-fatigue-verdict"]');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
   await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).not.toHaveAttribute('data-status', 'FAILS');
-  await fatigue.locator('[data-fatigue="gammaM"]').fill('10');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'FAILS');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  const toeRow = fatigue.locator('[data-fatigue-row="fatigue-WELD"]');
+  await expect(toeRow).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(toeRow).toContainText('No verdict');
+  await expect(toeRow.locator('.cv-chip')).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  // FC alone (the unit cases need no new run): the pad's edge has converged and gets its verdict, the weld toe still none.
+  for (const load of ['FA', 'FL']) await tab.locator(`[data-tk="loads.${load}"]`).fill('0');
+  const padRow = fatigue.locator('[data-fatigue-row="fatigue-PAD_EDGE"]');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('40');
+  await expect(padRow).toHaveAttribute('data-status', 'FAILS');
+  await expect(toeRow).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
+  await expect(padRow).toHaveAttribute('data-status', 'OK');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  // Its own class for one hot spot: FAT 100 at the pad's edge, the weld toe as chosen above.
+  const at90 = await padRow.locator('td').nth(5).innerText();
+  await padRow.locator('[data-fatigue="class:fatigue-PAD_EDGE"]').selectOption('FAT100');
+  await expect(padRow.locator('td').nth(5)).not.toHaveText(at90);
+  await padRow.locator('[data-fatigue="class:fatigue-PAD_EDGE"]').selectOption('');
+  await expect(padRow.locator('td').nth(5)).toHaveText(at90);
+  // Between two load states: a blank load is asked for; FC turned about gives about twice FC's range from zero.
+  const fromZero = Number(await padRow.locator('td').nth(2).innerText());
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-none"]')).toContainText('Input required: FA along the trunnion');
+  const fc = await tab.locator('[data-tk="loads.FC"]').inputValue();
+  for (const load of ['FA', 'FL', 'ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="B.${load}"]`).fill('0');
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(String(-Number(fc)));
+  await expect(padRow).toBeVisible();
+  expect(Math.abs(Number(await padRow.locator('td').nth(2).innerText()) - 2 * fromZero)).toBeLessThan(0.11);
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(fc);
+  await expect(padRow.locator('td').nth(2)).toHaveText('0.0'); // the same state twice: no range
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
+  await tab.locator('[data-tk="loads.FA"]').fill('10000');
+  await tab.locator('[data-tk="loads.FL"]').fill('8000');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('0.5');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-problems"]')).toContainText('γM must be 1 or more');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
@@ -125,7 +182,12 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Done in', { timeout: 100000 });
   await expect(joint.locator('[data-joint-row]')).toHaveCount(8);
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
-  const toe = joint.locator('[data-joint-row="weld-along"] td').nth(1);
+  // Beside this trunnion the weld-line joint's toe cannot be read; the rigid weld's can, and the pad's edge in both.
+  const weldRow = joint.locator('[data-joint-row="weld-around"] td');
+  await expect(weldRow.nth(1)).toHaveText('—');
+  await expect(weldRow.nth(3)).toHaveText(/^\d/u);
+  await expect(joint.locator('[data-role="trunnion-joint-note"]')).toContainText('No hot spot at the weld for the weld-line joint');
+  const toe = joint.locator('[data-joint-row="pad-along"] td').nth(1);
   const k = joint.locator('[data-joint-row="k-inPlane"] td').nth(1);
   const [toeBefore, kBefore] = [await toe.innerText(), await k.innerText()];
   await tab.locator('[data-tk="loads.FL"]').fill('16000');
@@ -155,8 +217,8 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   await expect(tab.locator('[data-source="pipe.grade"]')).toHaveText('Give the design temperature to fill S.');
   await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('INPUT_REQUIRED');
   await tab.locator('[data-tk="design.temperature"]').fill('200');
-  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.32');
-  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.26');
+  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
 
   const download = page.waitForEvent('download');

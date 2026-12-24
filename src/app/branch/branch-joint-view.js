@@ -19,8 +19,10 @@ export const jointSummary = (line, rigid) => `Over the three moments, making the
 /** The table. line, rigid: jointNumbers() of the shown mesh (null while solving); studies: { line, rigid } or null. */
 export const jointTableHtml = (line, rigid, studies = null, options = {}) => pairTableHtml(viewRows(line, rigid), { role: 'branch-joint-table', head: 'Moment on the branch', studies, ...options });
 
+/** Against the solid models by size (public/calculix/sizes.json, eight branches without a pad, each with its weld): which joint's hot spot to use. */
+export const JOINT_AGAINST_SOLIDS = 'Use the rigid-weld hot spot for moments along and around the run. Against a solid model of eight branches without a pad, the weld-line joint read 20 to 40 % low for the moment around the run; the rigid weld read from 7 % low to 21 % high. Torsion and pads were not compared.';
 const noHotSpot = (numbers) => numbers && numbers.hot.inPlane === null;
-export const jointNoteHtml = (leg, numbers) => `<p class="wrc__help" data-role="branch-joint-note">Weld leg ${fixed(leg)} mm: ${esc(WELD_LEG_BASIS)}. Hot spot: ${esc(HOT_SPOT_BASIS)}.${noHotSpot(numbers) ? ' <strong>No hot spot here:</strong> the pad is too narrow, so the outer reading point falls past its edge.' : ''}</p>`;
+export const jointNoteHtml = (leg, numbers) => `<p class="wrc__help" data-role="branch-joint-note">Weld leg ${fixed(leg)} mm: ${esc(WELD_LEG_BASIS)}. Hot spot: ${esc(HOT_SPOT_BASIS)}.${noHotSpot(numbers) ? ' <strong>No hot spot here:</strong> the pad is too narrow, so the outer reading point falls past its edge.' : ` ${esc(JOINT_AGAINST_SOLIDS)}`}</p>`;
 
 /** The record's section: joint is the panel's finished run, { leg, dims, line, rigid, studies }. */
 export function jointRecordHtml(joint) {

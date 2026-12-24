@@ -3,7 +3,7 @@
  * solves both with one model (src/app/trunnion/trunnion-fe.js), so CalculiX does too: its own S8R mesh, the tube's end
  * a rigid cap that carries the unit moments, the pipe's ends clamped (or, 'one', x = L a rigid ring).
  */
-import { trunnionFeGeometry } from '../../../src/app/trunnion/trunnion-fe.js';
+import { toeBeside, trunnionFeGeometry } from '../../../src/app/trunnion/trunnion-fe.js';
 import { runDeck } from '../lib/ccx.mjs';
 import { saddleMesh } from '../lib/saddle.mjs';
 import { at, perStep, pipeSurfaceStresses, profile } from '../lib/read.mjs';
@@ -54,7 +54,9 @@ export function solveTee(root, name, input, { L, E = 200000, nu, cases, points =
       for (const [label, [sign, along]] of Object.entries(AXES)) {
         const start = along === 's' ? weld(0)[0] : g.rt;
         const near = all.filter(({ position: p }) => { const [s, x] = flat(p); const [u, v] = along === 'x' ? [x, s] : [s, x]; return u * sign > 3 * Math.abs(v); });
-        const places = [['WELD', toe, g.Tpad], ...(g.pad ? [['PAD_EDGE', padEdge, g.T]] : [])];
+        // The app's own reading points: beside a trunnion its toe is where the outside surfaces meet, not half the tube's wall on.
+        const weldToe = (along === 's' && toeBeside(g)) || { toe, t: g.Tpad, readable: true };
+        const places = [...(weldToe.readable ? [['WELD', weldToe.toe, weldToe.t]] : []), ...(g.pad ? [['PAD_EDGE', padEdge, g.T]] : [])];
         for (const [place, from, t] of places) {
           // Only points beyond this toe: the wall changes thickness at a pad's edge.
           const line = profile(near, (p) => Math.hypot(...flat(p)) - start, 0.02 * thin).filter((r) => r.d > from - 0.02 * t && r.d < from + 1.6 * t);

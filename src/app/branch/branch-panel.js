@@ -29,8 +29,8 @@ import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFiel
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
-import { mountFatigue } from '../fatigue/fatigue-card.js';
-import { judgedUnitRanges } from '../fatigue/fatigue-ranges.js';
+import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
+import { BRANCH_STATE_LOADS, branchFatigueData, branchFatigueNote } from './branch-fatigue.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -41,6 +41,10 @@ const store = {
 };
 
 const CONTROLS = Object.freeze({ prefix: 'branch', attr: 'data-bk' });
+function fatigueNoteHtml() {
+  const { title, text } = branchFatigueNote();
+  return `<strong>${esc(title)}</strong> ${esc(text)}`;
+}
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
@@ -81,8 +85,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-        <section data-slot="fatigue" data-role="branch-fatigue"></section>
         <section data-slot="joint"></section>
+        <section data-slot="fatigue" data-role="branch-fatigue"></section>
+        <div class="shoe__verdict" role="note" data-role="branch-fatigue-note">${fatigueNoteHtml()}</div>
       </div>
       </div>
     </div>`;
@@ -91,15 +96,16 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
-  const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  let fatigue = null;
+  const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker, onRun: () => fatigue?.refresh() });
   // Roadmap 3.2: the tab has no loads, so the screen gives, for each moment alone, the range the typed cycles allow.
-  const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+  // Read from the run with the rigid weld only (branch-fatigue.js says why).
+  fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'branch',
-    intro: 'From the shell FE run above: the hot-spot stress on the run across the weld toe for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
-    rowsOf() {
-      if (!run?.results.length || run.key !== runKey()) return null;
-      return { groups: [], perUnit: judgedUnitRanges(run.results, Math.min(run.results.length, SHOWN_MESHES) - 1) };
-    },
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the hot-spot stress on the run across the weld toe for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
+    zeroWords: 'For 1 kN·m of each moment alone',
+    statesHtml: (s) => ['A', 'B'].map((k) => loadStateHtml(k, `State ${k}, moments on the branch's end`, BRANCH_STATE_LOADS, s)).join(''),
+    rowsOf: (settings) => branchFatigueData(joint.runOf('rigid'), settings),
   });
 
   function fill() {
@@ -147,6 +153,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
     joint.refresh();
+    fatigue.refresh();
   }
 
   const runKey = () => JSON.stringify(branchFeSpec(state));
@@ -157,7 +164,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    fatigue.refresh();
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);

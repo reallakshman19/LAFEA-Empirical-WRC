@@ -127,3 +127,46 @@ test('LAFEA plate form: plane strain (Phase 8.3) reports σz = ν(σx + σy) and
   await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
   await expect(page.locator('[data-role="lafea-plate"] [data-plate="formulation"]')).toHaveValue('PLANE_STRAIN');
 });
+
+test('LAFEA plate form: a material fills E and ν from II-D, says where they came from, and marks an override', async ({ page }) => {
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => localStorage.removeItem('lafea-emp-app/lafea-plate'));
+  await page.goto('/index.html#LAFEA');
+  await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
+  const form = page.locator('[data-role="lafea-plate"]');
+  await form.locator('summary').click();
+  const box = (key) => form.locator(`[data-plate="${key}"]`);
+  const source = (key) => form.locator(`[data-plate-source="${key}"]`);
+  await expect(box('elasticModulus')).toHaveValue('200000');
+  await expect(source('elasticModulus')).toHaveText('Source: Example (a round value for steel)');
+
+  // Without a temperature E is asked for, not guessed.
+  await box('material').selectOption('18Cr–8Ni');
+  await expect(box('elasticModulus')).toHaveValue('');
+  await expect(source('temperature')).toHaveText('INPUT_REQUIRED');
+  await expect(box('temperature')).toHaveAttribute('aria-invalid', 'true');
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-errors]')).toContainText('Young\'s modulus E must be a positive number');
+
+  await box('temperature').fill('200');
+  await expect(box('elasticModulus')).toHaveValue('183000');
+  await expect(box('poissonRatio')).toHaveValue('0.31');
+  await expect(source('elasticModulus')).toContainText('II-D (metric), 2023, Table TM-1, p. 1148');
+  await expect(box('elasticModulus')).toHaveAccessibleDescription(/Table TM-1/);
+  await form.locator('[data-plate-act="build"]').click();
+  await expect(form.locator('[data-plate-result]')).toContainText('Model built');
+
+  // A typed E is marked, and a new temperature leaves it alone. The units change the words only.
+  await box('elasticModulus').fill('180000');
+  await box('temperature').fill('100');
+  await expect(box('elasticModulus')).toHaveValue('180000');
+  await expect(source('elasticModulus')).toContainText(/^Override: .* gives 189000 MPa$/);
+  await form.locator('[data-plate-units]').selectOption('US');
+  await expect(box('temperature')).toHaveValue('212');
+  await expect(source('elasticModulus')).toContainText(/gives \d+ psi$/);
+
+  await page.reload();
+  await page.evaluate(() => globalThis.LafeaEmpApp.whenReady('LAFEA'));
+  await expect(box('material')).toHaveValue('18Cr–8Ni');
+  await expect(box('temperature')).toHaveValue('212');
+});

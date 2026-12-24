@@ -80,6 +80,26 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-24: the rest of the fatigue screen (ADV/FEA-48, roadmap 3.2).** The WRC 537 tab's nozzle, trunnion and lug FE have the
+screen too; each hot spot can have its own class; the range can be taken between two load states with the signs kept; it is
+now the principal stress within 60° of the perpendicular to the toe, never below the stress straight across; cycles of mixed size
+(slope 5, sum 0.5) can be chosen; f(t) is shown. Ranges can only rise (trunnion example's weld toe 9.458 to 11.917 MPa). The 8 WRC
+points, every hand number, recorded value, limit and solver default are unchanged. `wrc-fatigue-iiw-check` F11 to F15;
+docs/FATIGUE.md section 7.
+
+**2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
+no weld, and its out-of-plane stress read 12 to 21 % low against welded CalculiX solids on 7 of 8 branches. The rigid-weld run
+reads from 6.5 % low (two branches, d/D 0.75) to 21 % high, and the tab says so. Without that run there is no fatigue result, and
+the reason is given. Its stress seldom converges, so most moments get no allowed range. No solver default, recorded value or limit
+moves; the main run's own table is unchanged. Check `wrc-branch-fatigue-weld-check` and its falsifiers; docs/BRANCH.md section 6.
+
+**2026-12-24: fatigue screen, no verdict without convergence (ADV/FEA-46, roadmap 3.2).** A hot spot whose range has not
+passed the convergence verdict on three meshes (not converged, singular or not judged) now shows that flag and no cycles,
+damage, allowed load or verdict; before, it read "Fits (not converged)". The curve was read in the IIW's 2008 edition
+(knee 10⁷, slope 22, constant amplitude), and the screen says that the 2016 edition was not opened. No stress, class,
+limit, recorded value or solver setting moves. Check `wrc-fatigue-iiw-check` (F9, F10 new) and its 12 falsifiers;
+docs/FATIGUE.md sections 3 and 6.
+
 **2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
 could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
 coarse study mesh (12 / 8), P = 10 kN, IC(0) ran its 50,000 iterations (3 to 5 minutes) and stopped at 0.0061 N against

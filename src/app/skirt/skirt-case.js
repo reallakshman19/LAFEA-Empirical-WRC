@@ -11,7 +11,8 @@
  * the FE and the shell estimate only, start at example values marked as such.
  */
 import { INSULATION_K, INSULATION_WORDS, finSkirt, shellSkirt, workbookSkirt, finM } from './skirt-hand.js';
-import { FIELD_STATES, fieldStates, getPath, inputRequiredText, missingInputs, setPath } from '../ui-kit/fields.js';
+import { elasticModulus, materialNote, meanExpansion, physicalMaterialOptions, poissonsRatio, withMaterialFilled } from '../../data/material-choice.js';
+import { FIELD_STATES, fieldStates, getPath, inputRequiredText, isBlank, missingInputs, setPath } from '../ui-kit/fields.js';
 
 export const SKIRT_CASE_VERSION = 1;
 /** The workbook's carbon-steel table between 70 °F (0) and 100 °F (0.23 in/100 ft): 0.23/1200 over 16.67 °C. */
@@ -22,7 +23,7 @@ export const DEFAULT_SKIRT_CASE = Object.freeze({
   title: 'Vessel skirt',
   design: Object.freeze({ topC: 80, ambientC: 25, S: '' }),
   skirt: Object.freeze({ height: 3250, wall: 18, insulation: 'INSULATED', K: 1 }),
-  material: Object.freeze({ alpha: WORKBOOK_CS_ALPHA, E: 200000, nu: 0.3 }),
+  material: Object.freeze({ composition: '', alpha: WORKBOOK_CS_ALPHA, alphaTop: WORKBOOK_CS_ALPHA, E: 200000, nu: 0.3 }),
   vessel: Object.freeze({ insideRadius: 1000, shellWall: 18, headWall: 18, skirtInsideRadius: 1018, junctionDepth: 18 }),
 });
 
@@ -43,8 +44,10 @@ export const SKIRT_FIELDS = Object.freeze({
     ['skirt.K', 'Insulation constant K', '', 'The workbook\'s K: 1 fully insulated, 1.7 fireproofed, 2.7 not insulated. Pick above, or type your own.'],
   ],
   material: [
-    ['material.alpha', 'Mean expansion coefficient α', '1/°C', 'Between Ta and the skirt\'s average temperature. The start is the slope of the workbook\'s carbon-steel table from 70 to 100 °F; use your code\'s table for your material and temperature.'],
-    ['material.E', 'Elastic modulus E', 'MPa', 'FE and shell estimate only. A placeholder, not from a code table.'],
+    ['material.composition', 'Material', '', '', { kind: 'select', required: false, options: physicalMaterialOptions() }],
+    ['material.alpha', 'Mean expansion α for the growth', '1/°C', 'Between Ta and the skirt\'s average temperature T′ (the workbook\'s).'],
+    ['material.alphaTop', 'Mean expansion α for the stress', '1/°C', 'FE and shell estimate: between Ta and the top of the skirt, the hottest part.'],
+    ['material.E', 'Elastic modulus E', 'MPa', 'FE and shell estimate only. At the temperature of the top of the skirt, where the stress is taken.'],
     ['material.nu', 'Poisson\'s ratio ν', '', 'FE and shell estimate only.'],
   ],
   vessel: [
@@ -65,13 +68,13 @@ export const SOURCE_WORDS = Object.freeze({
 });
 
 const ALL_FIELDS = Object.values(SKIRT_FIELDS).flat();
-/** The hand check's inputs; E, ν and the vessel's are the shell estimate's and the FE's. */
-const HAND_FIELDS = [...SKIRT_FIELDS.design, ...SKIRT_FIELDS.skirt, SKIRT_FIELDS.material[0]];
-const SHELL_FIELDS = ALL_FIELDS.filter(([path]) => ['material.E', 'material.nu', 'vessel.skirtInsideRadius'].includes(path));
+/** The hand check's inputs; the α up to T, E, ν and the vessel's are the shell estimate's and the FE's. */
+const HAND_FIELDS = [...SKIRT_FIELDS.design, ...SKIRT_FIELDS.skirt, ...SKIRT_FIELDS.material.filter(([path]) => path === 'material.alpha')];
+const SHELL_FIELDS = ALL_FIELDS.filter(([path]) => ['material.alphaTop', 'material.E', 'material.nu', 'vessel.skirtInsideRadius'].includes(path));
 
 const DEFAULT_SOURCE = Object.freeze({
   'design.topC': 'example', 'design.ambientC': 'example', 'skirt.height': 'example', 'skirt.wall': 'example', 'skirt.K': 'example',
-  'material.alpha': 'workbookTable', 'material.E': 'placeholder', 'material.nu': 'placeholder',
+  'material.alpha': 'workbookTable', 'material.alphaTop': 'workbookTable', 'material.E': 'placeholder', 'material.nu': 'placeholder',
   'vessel.insideRadius': 'assumed', 'vessel.shellWall': 'assumed', 'vessel.headWall': 'assumed', 'vessel.skirtInsideRadius': 'assumed', 'vessel.junctionDepth': 'assumed',
 });
 
@@ -88,7 +91,8 @@ export function normalizeSkirtCase(raw = {}) {
     title: typeof r.title === 'string' ? r.title.slice(0, 120) : d.title,
     design: { ...d.design, ...(r.design ?? {}) },
     skirt,
-    material: { ...d.material, ...(r.material ?? {}) },
+    // A case saved with one α used it for the stress too: it keeps its results.
+    material: { ...d.material, ...(r.material ?? {}), ...(r.material && !('alphaTop' in r.material) && 'alpha' in r.material ? { alphaTop: r.material.alpha } : {}) },
     vessel: { ...d.vessel, ...(r.vessel ?? {}) },
   };
 }
@@ -99,8 +103,32 @@ export function withInsulation(c, insulation) {
   return { ...c, skirt: { ...c.skirt, insulation, K: K ?? c.skirt.K } };
 }
 
-/** The case after one input changed: an insulation choice sets the workbook's K, a typed K is the user's own. */
+/** The skirt's average temperature T′ by the workbook (°C), or NaN while an input it needs is blank or out of range. */
+function averageC(c) {
+  const v = { ambientC: num(c.design.ambientC), topC: num(c.design.topC), K: num(c.skirt.K), heightMm: num(c.skirt.height), thicknessMm: num(c.skirt.wall) };
+  try { return workbookSkirt({ ...v, expansion: { alpha: 1 } }).meanC; } catch { return NaN; }
+}
+
+/** What II-D gives for the material chosen, by path; none when no material is chosen. */
+function materialAnswers(c) {
+  const material = c.material.composition;
+  if (isBlank(material)) return {};
+  return {
+    'material.alpha': meanExpansion(material, c.design.ambientC, averageC(c)),
+    'material.alphaTop': meanExpansion(material, c.design.ambientC, c.design.topC),
+    'material.E': elasticModulus(material, c.design.topC),
+    'material.nu': poissonsRatio(material),
+  };
+}
+
+/**
+ * The case after one input changed: an insulation choice sets the workbook's K, a typed K is the user's own, and a
+ * material fills α, E and ν from II-D, again when the temperatures (or what sets T′) change.
+ */
 export function withSkirtInput(before, path, value) {
+  return withMaterialFilled(before, typedInput(before, path, value), path, 'material.composition', materialAnswers);
+}
+function typedInput(before, path, value) {
   if (path === 'skirt.insulation') return withInsulation(before, value === '' ? 'TYPED' : value);
   const c = structuredClone(before);
   setPath(c, path, value);
@@ -110,9 +138,15 @@ export function withSkirtInput(before, path, value) {
 
 /** Where each input came from, by path: { state, text } (the page kit's states). */
 export function skirtFieldStates(c) {
+  const answers = materialAnswers(c);
+  const notes = {
+    'skirt.insulation': c.skirt.insulation === 'TYPED' ? 'Not chosen: type K below.' : 'Sets K.',
+    'material.composition': materialNote(answers, 'both α, E and ν'),
+  };
   const states = fieldStates(ALL_FIELDS, c, {
+    database: (path) => (answers[path]?.ok ? answers[path] : null),
     example: (path) => getPath(DEFAULT_SKIRT_CASE, path),
-    note: (path) => (path === 'skirt.insulation' ? (c.skirt.insulation === 'TYPED' ? 'Not chosen: type K below.' : 'Sets K.') : ''),
+    note: (path) => notes[path] ?? '',
   });
   for (const [path, s] of Object.entries(states)) if (s.state === FIELD_STATES.EXAMPLE) s.text = `Source: ${SOURCE_WORDS[DEFAULT_SOURCE[path]]}`;
   const K = states['skirt.K'];
@@ -123,14 +157,20 @@ export function skirtFieldStates(c) {
 /** What stops the FE: a blank input it uses, by name. Its own geometry checks are skirt-fe.js's. */
 export const feMissingInputs = (c) => missingInputs(ALL_FIELDS, c);
 
-/** The FE input (skirt-fe.js skirtFeSpec). */
+/** The FE input (skirt-fe.js skirtFeSpec). Its one α is the stress's, from Ta to the top; growthWithOwnAlpha() after it. */
 export function feSkirtInput(c) {
   return {
     insideRadius: num(c.vessel.insideRadius), shellWall: num(c.vessel.shellWall), headWall: num(c.vessel.headWall),
     skirtWall: num(c.skirt.wall), skirtHeight: num(c.skirt.height), skirtInsideRadius: num(c.vessel.skirtInsideRadius),
     junctionDepth: num(c.vessel.junctionDepth), topC: num(c.design.topC), ambientC: num(c.design.ambientC), K: num(c.skirt.K),
-    E: num(c.material.E), nu: num(c.material.nu), alpha: num(c.material.alpha),
+    E: num(c.material.E), nu: num(c.material.nu), alpha: num(c.material.alphaTop),
   };
+}
+
+/** An FE result with its growth on the growth's own α (the FE's growth is proportional to the one α it was run with). */
+export function growthWithOwnAlpha(result, c) {
+  const ratio = num(c.material.alpha) / num(c.material.alphaTop);
+  return { ...result, growthMm: result.growthMm * ratio, growthFromMean: result.growthFromMean * ratio };
 }
 
 /** Runs the hand checks. { ok, reasons, missing, workbook, fin, shell, states }. */
@@ -141,7 +181,7 @@ export function runSkirtCase(raw) {
   if (blank.length) return { ...base, ok: false, reasons: [inputRequiredText(blank)] };
   const v = {
     ambientC: num(c.design.ambientC), topC: num(c.design.topC), K: num(c.skirt.K), heightMm: num(c.skirt.height),
-    thicknessMm: num(c.skirt.wall), alpha: num(c.material.alpha), E: num(c.material.E), nu: num(c.material.nu),
+    thicknessMm: num(c.skirt.wall), alpha: num(c.material.alpha), alphaTop: num(c.material.alphaTop), E: num(c.material.E), nu: num(c.material.nu),
     Ri: num(c.vessel.insideRadius), Rsi: num(c.vessel.skirtInsideRadius), S: num(c.design.S),
   };
   const reasons = [];
@@ -157,12 +197,13 @@ export function runSkirtCase(raw) {
   const shellBlank = missingInputs(SHELL_FIELDS, c);
   const shellReasons = [];
   if (shellBlank.length) shellReasons.push(inputRequiredText(shellBlank));
+  else if (!(v.alphaTop > 0)) shellReasons.push('The expansion coefficient from Ta to T must be above zero.');
   else if (!(v.E > 0)) shellReasons.push('E must be above zero.');
   else if (!(v.nu > 0 && v.nu < 0.5)) shellReasons.push('Enter ν between 0 and 0.5.');
   else if (!(v.Rsi > 0)) shellReasons.push('The skirt inside radius must be above zero.');
   if (!shellReasons.length) {
     const radius = v.Rsi + v.thicknessMm / 2;
-    const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alpha, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });
+    const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alphaTop, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });
     shell = { radius, beta: s.beta, topBending: s.topBending, topHoop: s.topHoop, semiInfinite: s.semiInfinite };
   }
   const rangeLimit = v.S > 0 ? RANGE_FACTOR * v.S : NaN;

@@ -37,7 +37,7 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 12, STD)');
   await tab.locator('[data-bp="design.temperature"]').fill('200');
   await tab.locator('[data-bp="pipe.grade"]').selectOption('A106 Gr.B');
-  await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.32');
+  await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.26');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
 
   // The shell FE, one coarse mesh, on the example.

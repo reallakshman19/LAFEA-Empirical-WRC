@@ -128,8 +128,8 @@ ok('H2. a second path through 304.3.3 agrees on three more cases (90 and 60 degr
   const inState = (s) => states.filter(([, v]) => v.state === s).map(([path]) => path).sort();
   assert.deepEqual(inState('database'), ['branch.outsideDiameter', 'branch.wall', 'run.outsideDiameter', 'run.wall']);
   assert.deepEqual(inState('choice'), ['branch.nps', 'branch.schedule', 'run.nps', 'run.schedule']);
-  assert.deepEqual(inState('empty'), ['branch.grade', 'run.grade']);
-  assert.equal(inState('example').length, states.length - 10);
+  assert.deepEqual(inState('empty'), ['branch.grade', 'branch.seam', 'run.grade', 'run.seam']);
+  assert.equal(inState('example').length, states.length - 12);
   const run = runBranchCase(c);
   rel(run.reinforcement.available, 690.6001135693675, 1e-9, 'tab default = workbook');
   assert.equal(branchFieldStates({ ...c, design: { ...c.design, angle: 90 } })['design.angle'].state, 'typed');

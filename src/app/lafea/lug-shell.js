@@ -47,6 +47,7 @@ import {
   tresca,
   wrcLoadsToShell,
 } from './nozzle-shell.js';
+import { ringHotSpots } from './ring-hot-spots.js';
 
 export const LUG_FE_DEFAULTS = Object.freeze({
   patchFactor: 2.5, // patch margin d = (patchFactor − 1)·max(c1, c2)/0.875
@@ -278,9 +279,12 @@ export function solveLugShell(geometry, loads, options = {}) {
   const cases = result.loadCaseResults.map((lc) => {
     const byElement = new Map(lc.elementResults.map((e) => [e.elementId, e]));
     const field = stressIntensityField(mesh, source.elements, byElement, positions);
+    const rowValue = axisRows(mesh, frames, byElement, positions, elementNodes);
+    const rings = Array.from({ length: mesh.ringIds.length - 1 }, (_, k) => k);
     return {
       loadCaseId: lc.loadCaseId,
-      points: wrcPoints(mesh, frames, byElement, positions, elementNodes),
+      points: wrcPoints(rowValue),
+      hotSpots: ringHotSpots((label, surface) => rings.map((k) => rowValue(label, k, surface)), geometry.thickness),
       edgePeak: edgePeak(field),
       field: options.field ? field : undefined,
     };
@@ -327,7 +331,8 @@ function edgePeak(field) {
   return best;
 }
 
-function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
+/** (label, k, surface) => the mean surface stress of element row k at the middle of a footprint edge: { circ, long, shear, d }. */
+function axisRows(mesh, frames, byElement, positions, elementNodes) {
   const { m, ns, nx, R, c1, c2 } = mesh;
   // Ring node in the middle of each footprint edge, and the edge's normal distance function.
   const targets = {
@@ -336,10 +341,10 @@ function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
     C: { q: 2 * ns + nx + nx / 2, dist: (s) => -s - c1 }, // left edge, s = −c1
     D: { q: ns + nx / 2, dist: (s) => s - c1 }, // right edge, s = +c1
   };
-  const out = {};
+  const byLabel = {};
   for (const [label, { q, dist }] of Object.entries(targets)) {
     const columns = [(q - 1 + m) % m, q];
-    const rowValue = (k, surface) => {
+    byLabel[label] = (k, surface) => {
       const ids = columns.flatMap((col) => ['a', 'b'].map((side) => `RQ${k}-${col}${side}`));
       const acc = { circ: 0, long: 0, shear: 0, d: 0 };
       for (const id of ids) {
@@ -358,9 +363,16 @@ function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
       }
       return Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, v / ids.length]));
     };
+  }
+  return (label, k, surface) => byLabel[label](k, surface);
+}
+
+function wrcPoints(rowValue) {
+  const out = {};
+  for (const label of ['A', 'B', 'C', 'D']) {
     for (const [suffix, surface] of [['u', 'TOP'], ['l', 'BOTTOM']]) {
-      const v1 = rowValue(0, surface);
-      const v2 = rowValue(1, surface);
+      const v1 = rowValue(label, 0, surface);
+      const v2 = rowValue(label, 1, surface);
       const f = (0 - v1.d) / (v2.d - v1.d); // extrapolate to the edge (f < 0)
       const ex = (k) => v1[k] + f * (v2[k] - v1[k]);
       const circ = ex('circ');
@@ -399,6 +411,7 @@ export function crossCheckWrc537Rectangular(wrcResult, options = {}) {
     mesh: fe.mesh,
     milliseconds: Date.now() - started,
     rows,
+    hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
     edgePeak: fe.cases[0].edgePeak,
     field: fe.cases[0].field,

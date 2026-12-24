@@ -186,7 +186,7 @@ export const SKIRT_HAND_LIMITS = Object.freeze([
   'The workbook\'s F is read from a digitised chart (K·h/√t up to 34; held at its last value beyond). One point of the digitised chart goes the wrong way (K·h/√t 14.5 to 15); it is kept as the workbook has it.',
   'K is the workbook\'s insulation constant: 1 fully insulated, 1.7 fireproofed, 2.7 not insulated. Where its values come from is not stated in the workbook.',
   'The top of the skirt is taken at the vessel\'s design temperature (the workbook\'s input). The base is not cooled by the foundation (adiabatic end, as the fin model behind the chart).',
-  'The growth uses the skirt\'s average temperature and a mean expansion coefficient that you enter; this app holds no code table of expansion or conductivity.',
-  'The workbook\'s guard checks T\' above 450 °C, but its expansion table stops at 450 °F (232 °C). Here the coefficient you enter is used at any temperature.',
+  'The growth uses the skirt\'s average temperature and one mean expansion coefficient, from ASME II-D for the material chosen or typed. II-D calls its expansion values typical, to within 10 %. No conductivity is used.',
+  'The workbook\'s guard checks T\' above 450 °C, but its expansion table stops at 450 °F (232 °C). Here a typed coefficient is used at any temperature; II-D\'s is given only inside its table.',
   'Shell theory at the top assumes a rigid vessel at the top of the skirt (no rotation, radial growth of the vessel at the top temperature): an upper estimate for that temperature profile. It gives no stress at a hot box, a knuckle or a weld.',
 ]);

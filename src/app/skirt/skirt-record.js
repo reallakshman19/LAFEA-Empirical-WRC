@@ -51,7 +51,7 @@ ${table('record-steps', [
     step('2.1', 'Chart parameter', 'K h / √t, h in ft, t in in', fmt(w.chartParameter), S.WORKBOOK),
     step('2.2', 'Fraction F', 'from the chart, rounded to 3 decimals', `${fmt(w.F, 4)}${w.beyondChart ? ' (past the chart\'s end: its last value)' : ''}`, S.CHART),
     step('2.3', 'Average temperature', 'T′ = Ta + F (T − Ta)', `${fmt(w.meanC)} °C`, S.WORKBOOK),
-    step('2.4', 'Growth', 'h α (T′ − Ta)', `${fmt(w.growthMm, 3)} mm`, S.WORKBOOK),
+    step('2.4', 'Growth', 'h α (T′ − Ta), α from Ta to T′', `${fmt(w.growthMm, 3)} mm`, S.WORKBOOK),
     step('2.5', 'Fin theory beside it', `F = tanh(mh) / mh, mh = ${FIN_CHART_CONSTANT} K h / √t`, `F ${fmt(fin.F, 4)}, T′ ${fmt(fin.meanC)} °C, growth ${fmt(fin.growthMm, 3)} mm`, S.FIN),
   ])}`;
 }
@@ -64,7 +64,7 @@ function shellHtml(run) {
   const rows = [
     step('3.1', 'Mean radius', 'R = Rsi + t / 2', `${fmt(s.radius, 1)} mm`, S.SHELL),
     step('3.2', 'Decay constant', 'β = [3(1 − ν²)]^¼ / √(R t)', `${fmt(s.beta, 4)} /mm`, S.SHELL),
-    step('3.3', 'Axial bending, outside', 'the top held at R α (T − Ta) with no rotation, the skirt\'s free growth R α θ(x)', `${fmt(s.topBending, 1)} MPa${s.semiInfinite ? '' : ' (rough: the skirt is short, β h below 3)'}`, S.SHELL),
+    step('3.3', 'Axial bending, outside', 'the top held at R α (T − Ta) with no rotation, the skirt\'s free growth R α θ(x), α from Ta to T', `${fmt(s.topBending, 1)} MPa${s.semiInfinite ? '' : ' (rough: the skirt is short, β h below 3)'}`, S.SHELL),
     ...(s.screen ? [step('3.4', 'Thermal range screen', 'bending / 3 S', `${fmt(s.screen.value, 1)} / ${fmt(s.screen.limit, 1)} = ${fmt(s.screen.ratio, 3)}`, S.SCREEN)] : []),
   ];
   return `${head}${table('record-shell', rows)}${s.screen

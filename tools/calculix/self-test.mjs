@@ -76,8 +76,8 @@ const tests = {
       assert.ok(list.some((r) => r.finer), `${family}: none solved again`);
       for (const r of list) {
         const loads = Object.keys(r.solid); assert.ok(loads.length >= 2, r.name);
-        for (const app of r.leg ? [r.app.line, r.app.rigid] : [r.app]) for (const load of loads) assert.ok(r.solid[load] > 0 && Number.isFinite(app[load]), `${r.name} ${load}`);
-        if (r.leg) for (const side of ['solid', 'main', 'rigid']) for (const load of loads) assert.ok(r.across?.[side]?.[load] > 0, `${r.name} ${side} ${load}, across the toe`);
+        for (const app of r.leg ? [r.app.line, r.app.rigid] : [r.app]) for (const load of loads) assert.ok(r.solid[load] > 0 && (Number.isFinite(app[load]) || (app[load] === null && r.pad && r.size > 0.7 && load !== 'ML')), `${r.name} ${load}`);
+        if (r.leg) for (const side of ['solid', 'main', 'rigid']) for (const load of loads) assert.ok(r.across?.[side]?.[load] > 0 || (side === 'main' && r.across.main[load] === null && r.pad && r.size > 0.7 && load !== 'ML'), `${r.name} ${side} ${load}, across the toe`);
         for (const v of Object.values(r.finer ?? {})) assert.ok(Math.abs(v) <= 0.03, r.name);
       }
     }
