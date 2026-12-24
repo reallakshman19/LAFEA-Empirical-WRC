@@ -1,5 +1,5 @@
 {
-  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. Later on 23 Dec 2026 the nozzle case took the WRC tab's plate, 10 walls thick in place of 4 since PR 151, in both codes: its longitudinal stress at Al under Ml, 3.7 % low before, is now 2.0 % low and passes; the two movement misses stay. On 24 Dec 2026 the app's weld toe beside a trunnion moved to where the outside surfaces meet (docs/PIPE-TRUNNION.md), and the shells' reading points here with it. The example trunnion has no stress to read there, so its three misses at Cu and Cl under FA and at Dl under MC went with the quantities; a trunnion without a pad has their place, and its four pass. 28 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
+  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. Later on 23 Dec 2026 the nozzle case took the WRC tab's plate, 10 walls thick in place of 4 since PR 151, in both codes: its longitudinal stress at Al under Ml, 3.7 % low before, is now 2.0 % low and passes; the two movement misses stay. On 24 Dec 2026 the app's weld toe beside a trunnion moved to where the outside surfaces meet (docs/PIPE-TRUNNION.md), and the shells' reading points here with it. The example trunnion has no stress to read there, so its three misses at Cu and Cl under FA and at Dl under MC went with the quantities; a trunnion without a pad has their place, and its four pass. The same day the owner had joints and thick walls judged against the solid model instead of CalculiX's shells: the 28 quantities under \"shells\", which holds the app's difference from those shells for them. Under \"misses\" their numbers are then against the solid. 24 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
   "misses": {
     "nozzle": {
       "P:move": -0.0407,
@@ -7,7 +7,7 @@
     },
     "shoe": {
       "WC:move": -0.0472,
-      "W:gussetEnd:out": 0.0491,
+      "W:gussetEnd:out": -0.1487,
       "W:padEnd:out": -0.051,
       "WL:padEnd:out": -0.0395,
       "WC:gussetEnd:in": 0.0891,
@@ -15,21 +15,53 @@
       "WC:padSide:out": -0.042
     },
     "trunnion": {
+      "E1:torsion": 0.0354,
+      "E3:torsion": 0.0418,
+      "EX:inPlane": 0.2936,
+      "EX:outOfPlane": 0.1412,
+      "EX:torsion": 1.0823,
+      "EX:ML:Au": 0.225,
+      "EX:ML:Al": -0.2201,
+      "BE:FA:Cl": -0.0806,
+      "BE:MC:Dl": -0.0516
+    },
+    "branch": {
+      "8:inPlane": 0.0522,
+      "8:outOfPlane": 0.0447,
+      "8:torsion": 0.039,
+      "17:inPlane": -0.0423,
+      "17:outOfPlane": -0.0527,
+      "17:torsion": -0.0388
+    }
+  },
+  "shells": {
+    "shoe": {
+      "W:gussetEnd:out": 0.0491
+    },
+    "trunnion": {
       "E1:inPlane": -0.0394,
       "E1:outOfPlane": -0.0342,
+      "E1:torsion": -0.014,
       "E3:inPlane": -0.0548,
       "E3:outOfPlane": -0.0311,
+      "E3:torsion": -0.0143,
       "E4:inPlane": -0.0616,
       "E4:outOfPlane": -0.0519,
+      "E4:torsion": -0.0299,
       "EX:inPlane": -0.1655,
       "EX:outOfPlane": -0.1295,
       "EX:torsion": -0.0481,
       "EX:ML:Au": 0.0945,
-      "EX:ML:Al": 0.0497
+      "EX:ML:Al": 0.0497,
+      "BE:FA:Cu": -0.0112,
+      "BE:FA:Cl": -0.0077,
+      "BE:MC:Du": -0.0101,
+      "BE:MC:Dl": -0.0086
     },
     "branch": {
       "8:inPlane": -0.0503,
       "8:outOfPlane": -0.0476,
+      "8:torsion": -0.0142,
       "13:inPlane": -0.0525,
       "13:outOfPlane": -0.0487,
       "13:torsion": -0.0362,
