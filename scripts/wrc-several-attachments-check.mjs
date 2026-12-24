@@ -2,7 +2,7 @@
  * Several attachments on one shell (roadmap 3.4a, src/app/vessel-mesh/, docs/VESSEL-MESH.md section 4). The acceptance was
  * written before the first run (2026-12-24).
  *  M1. Two nozzles in one model: every unit load in equilibrium, energy equal to work, and each nozzle moves under the
- *      other's load as the other does under its own (reciprocity). Far apart (3.6 diameters) each nozzle's own stresses are within 2 %
+ *      other's load as the other does under its own (reciprocity). Far apart (320 mm) each nozzle's own stresses are within 2 %
  *      of its single run. At the 2.5·√(Rm·T) of the acceptance (beyond both reaches; here a little more) FA misses: 2.2 %, recorded:
  *      the other nozzle does stiffen the shell there.
  *  M2. The same pair is its own mirror image: mirrored loads, mirrored results within 1 %.

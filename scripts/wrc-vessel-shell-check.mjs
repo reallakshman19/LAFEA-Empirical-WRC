@@ -10,7 +10,7 @@
  *  S3. Every unit load: equilibrium, energy equal to work, and the same answer wherever the attachment stands round the shell;
  *      beside a tube the weld toe is read where the trunnion tab reads it, or not at all (toeBeside).
  *  S4. At the weld toe (trunnion) and at the edge (nozzle), every stress within 2 % of that load's largest, on mesh 2.
- *  S5. Mesh 3: the pad's edge and branch k within 2 %. On mesh 2 those miss by up to 3.6 %, and the nozzle's energy by 2.0 %: these
+ *  S5. Mesh 3: the pad's edge and branch k within 2 %. On mesh 2 those are up to 2.5 % off, and the nozzle's energy by 2.0 %: these
  *      are recorded, not allowed for: a move of half a point fails. There the tabs' own numbers move towards these ones as
  *      their mesh gets finer, and so does CalculiX (nozzle movement 4.3 and 3.4 % above the tab's).
  *  S6. Three meshes: the largest stress of every load passes judgeConvergence wherever the tab's own model does.
@@ -88,6 +88,9 @@ ok('S2 what cannot be modelled is refused in words');
     for (const c of r.cases) {
       const force = Math.max(1000, Math.hypot(...c.equilibrium.appliedForce)); const moment = Math.max(1e6, Math.hypot(...c.equilibrium.appliedMoment));
       assert.ok(Math.hypot(...c.equilibrium.force) < 1e-5 * force && Math.hypot(...c.equilibrium.moment) < 1e-5 * moment, `S3 ${c.load}: equilibrium`);
+      // One set of axes for every kind of attachment: each load along or about its own, the way unit loads are named.
+      const { axes } = r.attachments[0]; const [axis, applied] = { FA: ['out', 'appliedForce'], FL: ['along', 'appliedForce'], FC: ['round', 'appliedForce'], ML: ['round', 'appliedMoment'], MC: ['along', 'appliedMoment'], MT: ['out', 'appliedMoment'] }[c.load];
+      assert.ok(dot(c.equilibrium[applied], axes[axis]) > 0.98 * c.unit, `S3 ${r.attachments[0].kind} ${c.load}: which way`);
       assert.ok(c.energy > 0 && Math.abs(c.energy / c.work - 1) < 1e-5, `S3 ${c.load}: energy and work`);
     }
   }
@@ -128,21 +131,21 @@ if (!QUICK) {
   const energy = (load) => run('nozzle here', 1).cases[load].energy / run('nozzle tab').cases[load].energy - 1;
   const pad = (level, load) => gap(run('trunnion tab', level), run('trunnion here', level), load, 'hot', 'PAD_EDGE');
   const RECORD = [
-    ['pad edge FA, mesh 2', pad(1, 'FA'), 0.02, null], ['pad edge FL, mesh 2', pad(1, 'FL'), 0.02, 2.27], ['pad edge FC, mesh 2', pad(1, 'FC'), 0.02, null],
-    ['pad edge ML, mesh 2', pad(1, 'ML'), 0.02, 2.80], ['pad edge MC, mesh 2', pad(1, 'MC'), 0.02, null], ['pad edge MT, mesh 2', pad(1, 'MT'), 0.02, 3.64],
-    ...['FA', 'FL', 'FC', 'ML', 'MC'].map((load) => [`pad edge ${load}, mesh 3`, pad(2, load), 0.02, null]), ['pad edge MT, mesh 3', pad(2, 'MT'), 0.02, 2.58],
+    ['pad edge FA, mesh 2', pad(1, 'FA'), 0.02, null], ['pad edge FL, mesh 2', pad(1, 'FL'), 0.02, null], ['pad edge FC, mesh 2', pad(1, 'FC'), 0.02, 2.02],
+    ['pad edge ML, mesh 2', pad(1, 'ML'), 0.02, 2.27], ['pad edge MC, mesh 2', pad(1, 'MC'), 0.02, 2.25], ['pad edge MT, mesh 2', pad(1, 'MT'), 0.02, null],
+    ...LOADS.map((load) => [`pad edge ${load}, mesh 3`, pad(2, load), 0.02, null]),
     ['branch k in-plane, mesh 2', k(1).inPlane, 0.02, null], ['branch k out-of-plane, mesh 2', k(1).outOfPlane, 0.02, 2.48], ['branch k torsion, mesh 2', k(1).torsion, 0.02, 2.14],
     ...['inPlane', 'outOfPlane', 'torsion'].map((key) => [`branch k ${key}, mesh 3`, k(2)[key], 0.02, null]),
     ['nozzle energy FA', energy('FA'), 0.01, 2.00], ['nozzle energy ML', energy('ML'), 0.01, null], ['nozzle energy MC', energy('MC'), 0.01, 1.56],
   ];
+  for (const [what, value, limit, miss] of RECORD) console.log(`  ${what}: ${pct(value)}${miss === null ? '' : ` (a recorded miss of ${100 * limit} %)`}`);
   for (const [what, value, limit, miss] of RECORD) {
-    console.log(`  ${what}: ${pct(value)}${miss === null ? '' : ` (a recorded miss of ${100 * limit} %)`}`);
     if (miss === null) assert.ok(Math.abs(value) <= limit, `S5 ${what}: ${pct(value)} is past ${100 * limit} %`);
     else assert.ok(Math.abs(100 * value - miss) < 0.5, `S5 ${what}: the recorded miss was ${miss} %, now ${pct(value)}`);
   }
   // The tab's own numbers move towards these as its mesh gets finer.
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) assert.ok(Math.abs(k(2)[key]) < Math.abs(k(1)[key]), `S5 k ${key} closes`);
-  for (const load of ['FL', 'ML', 'MT']) assert.ok(pad(2, load) < pad(1, load), `S5 pad edge ${load} closes`);
+  for (const load of ['FC', 'ML', 'MC']) assert.ok(pad(2, load) < pad(1, load), `S5 pad edge ${load} closes`);
   ok('S5 the pad\'s edge and branch k close on mesh 3; the misses are as recorded');
 
   // S6.

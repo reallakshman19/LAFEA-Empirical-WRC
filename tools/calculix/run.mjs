@@ -20,7 +20,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** The results page (public/ is copied into the built app as it is). */
 const PAGE = join(HERE, '../../public/calculix');
 /** In the order shown. */
-export const CASES = ['cylinder', 'skirt-t1', 'buckling-b2', 'nozzle', 'shoe', 'trunnion', 'branch', 'flange'];
+export const CASES = ['cylinder', 'skirt-t1', 'buckling-b2', 'nozzle', 'shoe', 'trunnion', 'branch', 'pair', 'flange'];
 /** The solid model's value of a quantity, where there is one: it is the judge there. */
 export const solidOf = (rows, name, id) => { const row = rows.find((r) => r.case === name && r.id === id); return row ? { solid: row.solid } : {}; };
 const option = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
