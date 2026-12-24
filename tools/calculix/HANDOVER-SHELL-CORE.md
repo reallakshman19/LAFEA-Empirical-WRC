@@ -112,6 +112,7 @@ browser tests, and the falsifiers.
 ## 5. What is left after the repair
 
 This section is about matching CalculiX's shells. Section 5a says where that is the right aim.
+`docs/FE-ACCURACY.md` (24 Dec 2026) solves 18 of these numbers on finer meshes: nearer to the shells, no nearer to the solids.
 
 31 quantities stay outside 3 % (23 Dec 2026). They were sorted by changing one thing at a time, on a scratch copy, when there
 were 32. The one that went is the nozzle's longitudinal stress at Al under Ml, which passes with the plate 10 walls thick:
