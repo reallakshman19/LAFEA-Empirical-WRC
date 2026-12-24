@@ -71,8 +71,8 @@ must be the CalculiX shells' within 1 %.
 without a weld, at a fillet weld on a trunnion or a branch, and round the nozzle check's attachment, which is a full bar in the solid. At a
 weld it reads three runs of the app: both joints the tabs compare, and the tabs' main run, which has no weld. The main run is read as the
 stress across the toe, which a fatigue check uses. After a change to the app, `--app --write` runs only the app's side again. Eight of the solids are
-solved again on a finer mesh, with the same 3 % rule. The one welded joint with a pad is the Trunnion tab's example. No branch with a pad, no
-torsion, no rectangular attachment.
+solved again on a finer mesh, with the same 3 % rule. The one welded joint with a pad is the Trunnion tab's example. Branches with a pad,
+torsion, the tube's side of the weld, hollow nozzles and rectangular lugs: `solid/README.md`.
 
 Limits of `solid/run.mjs`: no weld bead, so a toe is a sharp corner and its stress is evidence, not an exact value; the pad is joined to the pipe
 over its whole face, as both shell codes take it.
