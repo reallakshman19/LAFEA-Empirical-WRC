@@ -84,17 +84,13 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
-  // Fatigue (docs/FATIGUE.md): on one mesh no hot spot is judged, so no moment gets an allowed range.
+  // Fatigue (docs/BRANCH.md section 6): the main run, which has no weld, never gives a fatigue number.
   await tab.locator('[data-role="branch-fatigue"] [data-fatigue="cycles"]').fill('100000');
+  const noFatigue = tab.locator('[data-role="branch-fatigue-none"]');
   const fatigueMoments = tab.locator('[data-role="branch-fatigue-per-unit"] tbody tr');
-  await expect(fatigueMoments).toHaveCount(3);
-  for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
-
-  // The fatigue screen's out-of-plane stress reads low (docs/BRANCH.md section 6): the tab says so, above the screen.
-  const warning = tab.locator('[data-role="branch-fatigue-warning"]');
-  await expect(warning).toBeVisible();
-  await expect(warning).toContainText('out-of-plane range below can be unsafe');
-  await expect(warning).toContainText('12 to 21 % low on 7 of them');
+  await expect(noFatigue).toContainText('it needs the run with the rigid weld');
+  await expect(fatigueMoments).toHaveCount(0);
+  await expect(tab.locator('[data-role="branch-fatigue-note"]')).toContainText('by up to 7 %');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');
@@ -103,6 +99,10 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await joint.getByRole('button', { name: 'Compare the two joints' }).click();
   await expect(joint.locator('[data-role="branch-joint-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(joint.locator('[data-joint-row]')).toHaveCount(9);
+  // The fatigue screen now has the rigid weld's run; on one mesh no hot spot is judged, so no moment gets a range.
+  await expect(noFatigue).toHaveCount(0);
+  await expect(fatigueMoments).toHaveCount(3);
+  for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
   const jointPopup = page.waitForEvent('popup');
   await tab.locator('[data-act="printRecord"]').click();
@@ -112,6 +112,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await jointRecord.close();
   await tab.locator('[data-bk="branch.wall"]').fill('6.02');
   await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeVisible();
+  await expect(noFatigue).toContainText('inputs have changed');
   await tab.locator('[data-bk="branch.wall"]').fill('3.05');
   await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeHidden();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();

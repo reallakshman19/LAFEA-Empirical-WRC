@@ -80,6 +80,12 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
+no weld, and its out-of-plane stress read 12 to 21 % low against welded CalculiX solids on 7 of 8 branches. The rigid-weld run
+reads from 6.5 % low (two branches, d/D 0.75) to 21 % high, and the tab says so. Without that run there is no fatigue result, and
+the reason is given. Its stress seldom converges, so most moments get no allowed range. No solver default, recorded value or limit
+moves; the main run's own table is unchanged. Check `wrc-branch-fatigue-weld-check` and its falsifiers; docs/BRANCH.md section 6.
+
 **2026-12-24: fatigue screen, no verdict without convergence (ADV/FEA-46, roadmap 3.2).** A hot spot whose range has not
 passed the convergence verdict on three meshes (not converged, singular or not judged) now shows that flag and no cycles,
 damage, allowed load or verdict; before, it read "Fits (not converged)". The curve was read in the IIW's 2008 edition

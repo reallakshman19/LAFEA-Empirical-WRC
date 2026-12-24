@@ -57,9 +57,9 @@ every hot spot has a verdict and fits; one converged hot spot that fails makes i
 |---|---|---|---|---|
 | Trunnion, as typed | Weld toe | 9.458 MPa | oscillating, 0.5 % in all | no verdict |
 | Trunnion, as typed | Pad's edge | 5.905 MPa | slow, 15.1 % left (GCI) | no verdict |
-| Branch, in-plane, 1 kN·m | Weld toe | 33.326 MPa | oscillating, 1.7 % in all | no verdict |
-| Branch, out-of-plane, 1 kN·m | Weld toe | 124.097 MPa | -1.1 % on mesh 3, passes | has one |
-| Branch, torsion, 1 kN·m | Pad's edge | 0.574 MPa | -115 % on mesh 3 | no verdict |
+| Branch, in-plane, 1 kN·m (rigid weld) | Weld toe | 45.483 MPa | diverging, -2.6 % on mesh 3 | no verdict |
+| Branch, out-of-plane, 1 kN·m (rigid weld) | Weld toe | 161.128 MPa | diverging, +5.2 % on mesh 3 | no verdict |
+| Branch, torsion, 1 kN·m (rigid weld) | Pad's edge | 0.540 MPa | -120 % on mesh 3 | no verdict |
 
 An oscillating number never passes the shared verdict, however small the swing (src/core/mesh-convergence/verdict.js).
 That rule is the app's, for every FE number, and is unchanged here; whether a swing well inside the limit should pass is
@@ -67,8 +67,22 @@ the owner's to decide. The torsion row shows why the flag matters: the stress ac
 (torsion loads the toe in shear, which this screen does not read), and the tab used to turn it into an allowed torsion.
 
 **The branch tab** has no loads, so it gives, for 1 kN·m of each moment alone (in-plane, out-of-plane, torsion), the
-hot-spot range on the run and the range of that moment the typed cycles allow. Moments that cycle together add their
+hot-spot range on the run and the range of that moment the typed cycles allow. Since 2026-12-24 (ADV/FEA-50) it reads the
+run with the rigid weld ("How much the weld matters") and no other, because the main run, which has no weld, read 12 to 21 %
+low out of plane against welded solids; no rigid run, no result. That run seldom converges, so an allowed out-of-plane range
+is rare: docs/BRANCH.md, section 6, has the figures before and after. Moments that cycle together add their
 stresses; that table does not combine them.
+
+**The trunnion tab is unchanged, and the rigid weld would not help it** (ADV/FEA-50, figures only). Against the welded solid of
+the tab's own padded example (public/calculix/sizes.json; whole wall 40.8 mm, too thick for shell theory), stress across the toe:
+
+| Weld leg | Moment round the pipe (MC): no weld / rigid | Along (ML): no weld / rigid | Pull (FA): no weld / rigid |
+|---|---|---|---|
+| 10.97 mm | -13.1 % / -15.1 % | +41.1 % / +26.7 % | +18.9 % / +29.7 % |
+| 20 mm | +1.8 % / -10.9 % | +60.4 % / +24.7 % | +23.7 % / +35.4 % |
+
+The rigid weld reads lower than the main run there under MC, the one low figure. Without a pad (11 trunnions) the main run
+reads from 6.8 % low to 60 % high over the three loads. Whether the tab should warn is the owner's to decide.
 
 ## 4. Criteria, written before the first run (2026-12-23)
 

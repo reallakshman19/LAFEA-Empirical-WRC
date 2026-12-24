@@ -5,7 +5,7 @@
  *
  * mountFatigue(host, { name, intro, rowsOf, unit }) keeps the inputs (kept in this browser, apart from the case) and
  * re-draws when the tab calls refresh(). rowsOf(settings) gives { groups: [{ title, rows }] } from the tab's latest FE
- * run, rows judged by fatigue-ranges.js, or null before a run. A tab with unit loads (the branch) also gives
+ * run, rows judged by fatigue-ranges.js, null before a run, or { problem } when it has none, in words. A tab with unit loads (the branch) also gives
  * `perUnit: [{ name, unit, range, thickness }]`: the hot-spot range per unit of each load, from which the screen gives
  * the load range that the typed cycles allow. A range that has not passed its convergence verdict gets no cycles, no
  * allowed range and no verdict on either table (iiw-fatigue.js).
@@ -44,6 +44,7 @@ export function fatigueTableHtml(name, screen) {
 /** The section's body for settings and the tab's rows (null before an FE run). Pure: HTML. */
 export function fatigueBodyHtml(name, settings, data) {
   if (!data) return '<p class="wrc__help">Run the shell FE above: the screen uses its hot spots.</p>';
+  if (data.problem) return `<p class="wrc__help" data-role="${name}-fatigue-none"><strong>${esc(data.problem)}</strong></p>`;
   const parts = [];
   for (const group of data.groups) {
     const screen = screenFatigue(group.rows, settings);
