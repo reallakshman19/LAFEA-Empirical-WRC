@@ -86,13 +86,14 @@ const judged = judgedRanges(meshes, (r) => axisPointRanges(r, factors), 1);
   }
   const combined = combineFe(one, c);
   assert.equal(combined.governing, null, 'no governing stress');
-  assert.ok(Number.isNaN(combined.places.WELD.along.value) && Number.isNaN(combined.places.WELD.around.value), 'nor a largest at the weld');
+  assert.ok(Number.isNaN(combined.places.WELD?.along.value) && Number.isNaN(combined.places.WELD?.around.value), 'nor a largest at the weld');
   assert.ok(combined.places.PAD_EDGE.around.value > 0, 'the pad\'s edge is read as before');
   const { rows, governing, points } = trunnionFeComparison(c, kellogg, meshes.slice(0, 2));
   assert.equal(governing, null);
   assert.deepEqual(rows.map((r) => Number.isFinite(r.fe)), [false, false, true, true]);
   assert.deepEqual(points.filter((p) => Number.isFinite(p.signed.stressIntensity)).map((p) => p.location), ['Au', 'Al', 'Bu', 'Bl'], 'what was read is still shown');
-  const categories = trunnionCategories(c, one);
+  let categories = null;
+  assert.doesNotThrow(() => { categories = trunnionCategories(c, one); }, 'said in words, not an error');
   assert.match(categories.problem, /cannot be read/u);
   assert.equal(categories.items, undefined);
   const study = trunnionConvergence(c, kellogg, meshes, { toes: true });

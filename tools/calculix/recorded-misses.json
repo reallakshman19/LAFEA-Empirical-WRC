@@ -1,5 +1,5 @@
 {
-  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. Later on 23 Dec 2026 the nozzle case took the WRC tab's plate, 10 walls thick in place of 4 since PR 151, in both codes: its longitudinal stress at Al under Ml, 3.7 % low before, is now 2.0 % low and passes; the two movement misses stay. 31 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
+  "note": "Differences outside 3 % (app / CalculiX - 1). Recorded on 22 Dec 2026 (UTC) for PR 128, which makes the repaired normal-rotation rule the shell FE's default. The nozzle was re-recorded on 23 Dec 2026: its CalculiX stresses along the attachment's edge had been read in elements where CalculiX is wrong (README, Things to know about CalculiX). Six nozzle misses were that error and now pass; the tilt under Mc, 2.9 % low before, is now 3.1 % low and recorded. The app's numbers did not change. Later on 23 Dec 2026 the nozzle case took the WRC tab's plate, 10 walls thick in place of 4 since PR 151, in both codes: its longitudinal stress at Al under Ml, 3.7 % low before, is now 2.0 % low and passes; the two movement misses stay. On 24 Dec 2026 the app's weld toe beside a trunnion moved to where the outside surfaces meet (docs/PIPE-TRUNNION.md), and the shells' reading points here with it. The example trunnion has no stress to read there, so its three misses at Cu and Cl under FA and at Dl under MC went with the quantities; a trunnion without a pad has their place, and its four pass. 28 misses are below, still marked MISS on the results page. Change one only with a PR that says why it moved.",
   "misses": {
     "nozzle": {
       "P:move": -0.0407,
@@ -24,11 +24,8 @@
       "EX:inPlane": -0.1655,
       "EX:outOfPlane": -0.1295,
       "EX:torsion": -0.0481,
-      "EX:FA:Cu": 0.0887,
-      "EX:FA:Cl": -0.0802,
       "EX:ML:Au": 0.0945,
-      "EX:ML:Al": 0.0497,
-      "EX:MC:Dl": 0.095
+      "EX:ML:Al": 0.0497
     },
     "branch": {
       "8:inPlane": -0.0503,
