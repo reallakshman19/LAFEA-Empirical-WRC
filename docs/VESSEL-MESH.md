@@ -57,7 +57,17 @@ rings, rolled up. Copied from the hand-over:
 5. Falsifiers: a circle in place of the saddle at d/D 0.9 moves the hot spots past 2 %; an even column count on a free cylinder
    is refused or caught.
 
-## 4. Limits
+## 4. Step 3.4a: acceptance, written before its first run
+
+Two or more attachments on one shell, each with its own six unit loads. Copied from the hand-over:
+
+1. Two nozzles far apart (centres beyond 2.5·√(Rm·T) plus both reaches): each within 2 % of its own single run.
+2. Two identical attachments placed symmetrically with mirrored loads: the results mirror within 1 %.
+3. Two close nozzles against a new CalculiX S8R model (`tools/calculix/cases/pair.mjs`): within 3 % at the hot spots. A miss is recorded with its reason.
+4. One attachment on the native Gmsh route and here: strain energy within 2 %, if that is cheap.
+5. Falsifiers: swap two attachments' loads and the results swap; take one attachment away and the other returns to its single run.
+
+## 5. Limits
 
 Cylinders only: no head, sphere or cone. The size round the cylinder is at most a twelfth of the way round. Holes need at least two of
 their own steps between them, and one step to an end.

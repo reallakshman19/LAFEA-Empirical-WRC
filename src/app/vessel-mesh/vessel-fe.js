@@ -249,9 +249,14 @@ export function solveVesselFe(input, options = {}) {
       const totals = generalizedTotals(mNodes, full.map((v, i) => (fixedSet.has(mNodes[Math.floor(i / 5)].nodeId) ? v : 0)));
       const appliedMoment = add(moment, cross(point, force));
       const work = 0.5 * q.reduce((s, v, i) => s + v * f[i], 0);
-      const cap = a.cap === undefined ? null : { translation: q.slice(transform.start.get(a.cap), transform.start.get(a.cap) + 3), rotation: q.slice(transform.start.get(a.cap) + 3, transform.start.get(a.cap) + 6) };
+      // The movement of the point each tube is loaded at (its cap is one rigid piece).
+      const moved = (b) => {
+        if (b.cap === undefined) return null;
+        const start = transform.start.get(b.cap); const rotation = q.slice(start + 3, start + 6);
+        return { translation: add(q.slice(start, start + 3), cross(rotation, sub(b.loadPoint, transform.ref[b.cap]))), rotation };
+      };
       cases.push({
-        attachment: a.g.id, load, unit: size, energy, work, cap,
+        attachment: a.g.id, load, unit: size, energy, work, cap: moved(a), caps: Object.fromEntries(attachments.map((b) => [b.g.id, moved(b)])),
         equilibrium: { force: add(force, totals.force), moment: add(appliedMoment, totals.moment), appliedForce: force, appliedMoment },
         points: Object.fromEntries(attachments.map((b) => [b.g.id, read(b, u, `${k}:${load}`)])),
       });

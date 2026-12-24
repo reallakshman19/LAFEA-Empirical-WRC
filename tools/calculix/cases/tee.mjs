@@ -10,7 +10,27 @@ import { at, perStep, pipeSurfaceStresses, profile } from '../lib/read.mjs';
 
 const AXES = { A: [-1, 'x'], B: [1, 'x'], C: [-1, 's'], D: [1, 's'] };
 /** Unit loads on the cap, as the app's: forces of 1 kN, moments of 1 kN·m; [rigid node, dof, value]. */
-const LOADS = { FA: ['REF', 3, 1000], FL: ['REF', 1, 1000], FC: ['REF', 2, 1000], ML: ['ROT', 2, 1e6], MC: ['ROT', 1, 1e6], MT: ['ROT', 3, 1e6] };
+export const LOADS = { FA: ['REF', 3, 1000], FL: ['REF', 1, 1000], FC: ['REF', 2, 1000], ML: ['ROT', 2, 1e6], MC: ['ROT', 1, 1e6], MT: ['ROT', 3, 1e6] };
+
+/** The app's hot-spot readings round the tube at x = xc, from the surface stresses of the rings there. */
+export function hotSpots(all, { g, weld, xc, toe, padEdge, thin }) {
+  const flat = ([x, y, z]) => [g.Rm * Math.atan2(y, z), x - xc]; const points = {};
+  for (const [label, [sign, along]] of Object.entries(AXES)) {
+    const start = along === 's' ? weld(0)[0] : g.rt;
+    const near = all.filter(({ position: p }) => { const [s, x] = flat(p); const [u, v] = along === 'x' ? [x, s] : [s, x]; return u * sign > 3 * Math.abs(v); });
+    // The app's own reading points: beside a trunnion its toe is where the outside surfaces meet, not half the tube's wall on.
+    const weldToe = (along === 's' && toeBeside(g)) || { toe, t: g.Tpad, readable: true };
+    const places = [...(weldToe.readable ? [['WELD', weldToe.toe, weldToe.t]] : []), ...(g.pad ? [['PAD_EDGE', padEdge, g.T]] : [])];
+    for (const [place, from, t] of places) {
+      // Only points beyond this toe: the wall changes thickness at a pad's edge.
+      const line = profile(near, (p) => Math.hypot(...flat(p)) - start, 0.02 * thin).filter((r) => r.d > from - 0.02 * t && r.d < from + 1.6 * t);
+      for (const [suffix, face] of [['u', 'out'], ['l', 'in']]) for (const [key, name2] of [['h', 'circumferential'], ['x', 'totalLongitudinal']]) {
+        points[`${place}:${label}${suffix}:${name2}`] = 1.67 * at(line, from + 0.4 * t, face, key) - 0.67 * at(line, from + t, face, key);
+      }
+    }
+  }
+  return points;
+}
 
 /** Runs the asked unit cases. input: the app's own model input; L: its pipe length. */
 export function solveTee(root, name, input, { L, E = 200000, nu, cases, points = false, mesh: options = {} }) {
@@ -46,25 +66,11 @@ export function solveTee(root, name, input, { L, E = 200000, nu, cases, points =
   const stress = perStep(dat, /^stresses/i);
   const coords = perStep(dat, /coordinates/i);
   const out = { nodes: mesh.nodes.length, elements: mesh.elements.length, cases: {} };
-  const flat = ([x, y, z]) => [g.Rm * Math.atan2(y, z), x - xc];
   cases.forEach((c, step) => {
     const result = { cap: { rotation: turns[step][0].slice(1, 4) }, points: {} };
     if (points) {
       const all = pipeSurfaceStresses(stress[step], coords[step]);
-      for (const [label, [sign, along]] of Object.entries(AXES)) {
-        const start = along === 's' ? weld(0)[0] : g.rt;
-        const near = all.filter(({ position: p }) => { const [s, x] = flat(p); const [u, v] = along === 'x' ? [x, s] : [s, x]; return u * sign > 3 * Math.abs(v); });
-        // The app's own reading points: beside a trunnion its toe is where the outside surfaces meet, not half the tube's wall on.
-        const weldToe = (along === 's' && toeBeside(g)) || { toe, t: g.Tpad, readable: true };
-        const places = [...(weldToe.readable ? [['WELD', weldToe.toe, weldToe.t]] : []), ...(g.pad ? [['PAD_EDGE', padEdge, g.T]] : [])];
-        for (const [place, from, t] of places) {
-          // Only points beyond this toe: the wall changes thickness at a pad's edge.
-          const line = profile(near, (p) => Math.hypot(...flat(p)) - start, 0.02 * thin).filter((r) => r.d > from - 0.02 * t && r.d < from + 1.6 * t);
-          for (const [suffix, face] of [['u', 'out'], ['l', 'in']]) for (const [key, name2] of [['h', 'circumferential'], ['x', 'totalLongitudinal']]) {
-            result.points[`${place}:${label}${suffix}:${name2}`] = 1.67 * at(line, from + 0.4 * t, face, key) - 0.67 * at(line, from + t, face, key);
-          }
-        }
-      }
+      result.points = hotSpots(all, { g, weld, xc, toe, padEdge, thin });
     }
     out.cases[c] = result;
   });
