@@ -69,6 +69,10 @@ const SCRIPT_TIMEOUT = {
   // Where the branch's C is read and the flag on its weld-line peak: nine solves, about 1¼ minutes alone; its falsifiers
   // run the quick part (about 8 s) once each.
   'wrc-branch-peak-check.mjs': 900000,
+  // One attachment on the in-browser mesh beside its own tab's model: fourteen solves, four at a time, about 3 minutes
+  // alone; its falsifiers run the quick part (about 10 s) once each.
+  'wrc-vessel-shell-check.mjs': 900000,
+  'wrc-vessel-shell-falsifiers.mjs': 900000,
   'wrc-branch-peak-falsifiers.mjs': 900000,
   // The weld-aware joint: eight coarse solves, about 25 s alone; its falsifiers run the quick part once each.
   'wrc-weld-link-falsifiers.mjs': 900000,
