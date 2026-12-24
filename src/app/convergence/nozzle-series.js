@@ -39,7 +39,9 @@ export function solveOnThreeMeshes(solve, options, onShown = () => {}) {
   onShown(shown);
   try {
     const [coarse, fine] = [0, 2].map((i) => solve({ ...options, ...NOZZLE_FE_MESHES[i], field: false }));
-    return { ...shown, convergence: nozzleConvergence([coarse, shown, fine]) };
+    // The hot spots of all three meshes, for the fatigue screen, which judges its own ranges (fatigue-ranges.js).
+    const hotSpotMeshes = [coarse, shown, fine].map(({ mesh, hotSpots }) => ({ mesh: { unknowns: mesh.dofs }, hotSpots }));
+    return { ...shown, convergence: nozzleConvergence([coarse, shown, fine]), hotSpotMeshes };
   } catch (error) {
     return { ...shown, convergence: null, convergenceError: String(error?.message ?? error) };
   }

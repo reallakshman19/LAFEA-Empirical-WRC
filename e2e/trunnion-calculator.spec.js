@@ -51,12 +51,48 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   // Roadmap 3.2 (docs/FATIGUE.md): the fatigue screen from the same run's hot spots, with its own inputs.
   const fatigue = tab.locator('[data-role="trunnion-fatigue"]');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'NO_CYCLES');
+  // Neither of the example's hot spots passes the convergence verdict (the weld toe oscillates by 0.5 %, the pad's edge
+  // converges slowly), so neither gets cycles or a verdict, whatever is typed.
+  const fatigueVerdict = fatigue.locator('[data-role="trunnion-fatigue-verdict"]');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
   await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).not.toHaveAttribute('data-status', 'FAILS');
-  await fatigue.locator('[data-fatigue="gammaM"]').fill('10');
-  await expect(fatigue.locator('[data-role="trunnion-fatigue-verdict"]')).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('12');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  for (const id of ['WELD', 'PAD_EDGE']) {
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"]`)).toHaveAttribute('data-status', 'NO_VERDICT');
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"]`)).toContainText('No verdict');
+    await expect(fatigue.locator(`[data-fatigue-row="fatigue-${id}"] .cv-chip`)).toHaveAttribute('data-verdict', 'NOT_CONVERGED');
+  }
+  // FC alone (the unit cases need no new run): the weld toe has converged and gets its verdict, the pad's edge still none.
+  for (const load of ['FA', 'FL']) await tab.locator(`[data-tk="loads.${load}"]`).fill('0');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'FAILS');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-PAD_EDGE"]')).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'FAILS');
+  await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'OK');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  // Its own class for one hot spot: FAT 100 at the weld toe, the pad's edge as chosen above.
+  const weldRow = fatigue.locator('[data-fatigue-row="fatigue-WELD"]');
+  const at90 = await weldRow.locator('td').nth(5).innerText();
+  await weldRow.locator('[data-fatigue="class:fatigue-WELD"]').selectOption('FAT100');
+  await expect(weldRow.locator('td').nth(5)).not.toHaveText(at90);
+  await weldRow.locator('[data-fatigue="class:fatigue-WELD"]').selectOption('');
+  await expect(weldRow.locator('td').nth(5)).toHaveText(at90);
+  // Between two load states: a blank load is asked for; FC turned about gives about twice FC's range from zero.
+  const fromZero = Number(await weldRow.locator('td').nth(2).innerText());
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-none"]')).toContainText('Input required: FA along the trunnion');
+  const fc = await tab.locator('[data-tk="loads.FC"]').inputValue();
+  for (const load of ['FA', 'FL', 'ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="B.${load}"]`).fill('0');
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(String(-Number(fc)));
+  await expect(weldRow).toBeVisible();
+  expect(Math.abs(Number(await weldRow.locator('td').nth(2).innerText()) - 2 * fromZero)).toBeLessThan(0.11);
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(fc);
+  await expect(weldRow.locator('td').nth(2)).toHaveText('0.0'); // the same state twice: no range
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
+  await tab.locator('[data-tk="loads.FA"]').fill('10000');
+  await tab.locator('[data-tk="loads.FL"]').fill('8000');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('0.5');
   await expect(fatigue.locator('[data-role="trunnion-fatigue-problems"]')).toContainText('γM must be 1 or more');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
