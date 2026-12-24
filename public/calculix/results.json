@@ -526,8 +526,8 @@
           "calculix": 46.764729076242986,
           "difference": -0.02011696198495405,
           "mark": "PASS",
-          "gate": "fail",
-          "why": "a recorded miss now passes: update recorded-misses.json"
+          "gate": "ok",
+          "why": null
         }
       ],
       "errors": [],
