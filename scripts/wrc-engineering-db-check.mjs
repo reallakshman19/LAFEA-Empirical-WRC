@@ -121,8 +121,8 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
     }
   }
   assert.ok(compared >= 35, `${compared} walls compared`);
-  assert.deepEqual(differ, ['NPS 10 10S: 4.49 against 4.19']);
-  ok(`D3. the two standards agree, and ${compared - 1} of ${compared} walls equal the shoe workbook's (NPS 10 Sch 10S: its 4.49 mm, B36.19M 4.19 mm)`);
+  assert.deepEqual(differ, []);
+  ok(`D3. the two standards agree, and all ${compared} walls they share with the shoe tab's tables are equal`);
 }
 
 {

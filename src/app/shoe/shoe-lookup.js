@@ -198,6 +198,9 @@ export function ruleType(rules, nps) {
   return null;
 }
 
+/** The correction of a schedule cell, or null: a value the owner replaced, with the workbook's own (D8). */
+export const scheduleCorrection = (nps, column) => SHOE_DB.corrections.find((c) => c.table === 'schedule' && c.nps === Number(nps) && c.column === column) ?? null;
+
 export const millToleranceFor = (nps) => ({ ...(nps > SHOE_DB.rules.millTolerance.npsAbove ? SHOE_DB.rules.millTolerance.large : SHOE_DB.rules.millTolerance.small) });
 
 /**
@@ -214,12 +217,14 @@ export const workbookCriteria = () => ({
 /**
  * A standard shoe, as the workbook would set it up. Input: { table: 'localStress' | 'weld', cls, nps, pad (bool),
  * pressure (bar g), tempC, shoeTempC (optional: the shoe's own temperature; blank = the design temperature),
- * stainless ('316L' or '316', for 316/316L pipe and shoe plate), plate ('STAINLESS' or 'CARBON', an SS shoe's) }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
+ * stainless ('316L' or '316', for 316/316L pipe and shoe plate), plate ('STAINLESS' or 'CARBON', an SS shoe's),
+ * workbookSchedule (true: the workbook's own wall and pad thickness where they were corrected, D8; only the checks
+ * against the workbook use it) }. Returns { ok, problems, notes, fields, sources, weldSection }: `fields` are the
  * calculator case's pipe, pad, pressure, materials, shoe, criteria and cases; `sources` says where each field came
  * from (a path such as "pipe.wall" → words). The weld table's shoe is the weld sheet's own section
  * (`weldSection`: type and d, b1, b2), which the caller turns into plates.
  */
-export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pressure, tempC, shoeTempC = '', stainless = DEFAULT_STAINLESS, plate = DEFAULT_PLATE } = {}) {
+export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pressure, tempC, shoeTempC = '', stainless = DEFAULT_STAINLESS, plate = DEFAULT_PLATE, workbookSchedule = false } = {}) {
   const problems = []; const notes = []; const sources = {};
   const db = SHOE_DB;
   const t = db.shoeTables[table];
@@ -245,17 +250,28 @@ export function standardShoe({ table = STANDARD_TABLE, cls, nps, pad = true, pre
   const grade = table === 'weld' ? db.weldClassGrade[cls] : classPipeGrade(cls, stainless);
   const ca = cls === 'CS' ? db.rules.corrosionAllowance.CS : db.rules.corrosionAllowance.other;
   const mill = millToleranceFor(n);
-  const wall = tc === 'CS' ? S('csWall') : S('ssWall');
+  const [wallColumn, padColumn] = tc === 'CS' ? ['csWall', 'csPadThickness'] : ['ssWall', 'ssPadThickness'];
+  const wallFix = scheduleCorrection(n, wallColumn);
+  const padFix = scheduleCorrection(n, padColumn);
+  const wall = wallFix && workbookSchedule ? wallFix.workbook : S(wallColumn);
   const schedName = tc === 'CS' ? S('csSchedule') : S('ssSchedule');
-  const padT = tc === 'CS' ? S('csPadThickness') : S('ssPadThickness');
+  const padT = padFix && workbookSchedule ? padFix.workbook : S(padColumn);
   const pipe = { outsideDiameter: od, wall, corrosionAllowance: ca, millTolerance: mill };
   sources['pipe.outsideDiameter'] = `NPS ${n}, OD table`;
   sources['pipe.wall'] = `NPS ${n} schedule ${schedName} (${tc})`;
+  if (wallFix && !workbookSchedule) {
+    sources['pipe.wall'] += `: ${wallFix.source}`;
+    notes.push(`Pipe wall: ${wallFix.value} mm, from ${wallFix.source}. The retired workbook had ${wallFix.workbook} mm.`);
+  }
   sources['pipe.corrosionAllowance'] = `rule: ${cls === 'CS' ? 'CS' : 'not CS'}`;
   sources['pipe.millTolerance'] = `rule: NPS ${n > db.rules.millTolerance.npsAbove ? 'above' : 'up to'} ${db.rules.millTolerance.npsAbove}`;
   const padFields = { on: pad === true, width: col('padWidth'), length: col('padLength'), thickness: padT, millTolerance: { ...mill } };
   sources['pad.width'] = `${t.label}, NPS ${n}`; sources['pad.length'] = sources['pad.width'];
   sources['pad.thickness'] = `NPS ${n} schedule (${tc} pad)`;
+  if (padFix && pad === true && !workbookSchedule) {
+    sources['pad.thickness'] += `: ${padFix.source}`;
+    notes.push(`Pad thickness: ${padFix.value} mm, ${padFix.source}. The retired workbook had ${padFix.workbook} mm.`);
+  }
 
   const Sc = coldAllowable(grade, stainless);
   const Sh = hotAllowable(table === 'weld' ? (cls === 'CS' ? 'CS' : 'SS') : cls, T, stainless);
