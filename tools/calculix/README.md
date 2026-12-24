@@ -22,6 +22,7 @@ CalculiX: `ccx` on the path, or its path in `CCX`. The numbers here are from Cal
 | 10 in shoe | `src/app/shoe/shoe-fe.js` | S8R |
 | Trunnion | `src/app/trunnion/trunnion-fe.js` | S8R |
 | Branch | `src/app/branch/branch-fe.js` | S8R |
+| Two nozzles close together | `src/app/vessel-mesh/vessel-fe.js` (whole-shell FE, docs/VESSEL-MESH.md) | S8R |
 | Flange NPS 18 Class 300 | Advanced_Analysis, its own cross-check script, run as it is | CAX8 |
 
 The repository's NC01 shell benchmarks run first, on the same CalculiX.
@@ -29,7 +30,7 @@ The repository's NC01 shell benchmarks run first, on the same CalculiX.
 ## Pass mark and gate (`judge.mjs`)
 
 - Within ±3 % of the judge: PASS. Otherwise MISS. The judge is CalculiX's shells, and the solid model where `solid.json` has the
-  quantity: the joints and thick walls of the trunnion, the branch and the shoe's gusset end (28 of the 70). The owner decided this on 24 Dec 2026,
+  quantity: the joints and thick walls of the trunnion, the branch and the shoe's gusset end (28 of the 79). The owner decided this on 24 Dec 2026,
   because there two shell codes can agree and both be wrong. The 3 % did not move, nor did any mesh.
 - The run exits 1 when a quantity misses that is not in `recorded-misses.json`, when a recorded miss passes or moves by
   more than 1 percentage point, when the app moves by more than 1 point against CalculiX's shells on a quantity the solid judges (the solids
@@ -90,6 +91,7 @@ over its whole face, as both shell codes take it.
 | With the nozzle's plate 10 walls thick, as the WRC tab has it since PR 151 | 39 of 70 | 68 of 70 |
 | With the trunnion's weld toe where the outside surfaces meet (24 Dec 2026) | 42 of 70 | 68 of 70 |
 | With joints and thick walls judged against the solid model (24 Dec 2026) | 46 of 70 | 64 of 70 |
+| With two nozzles close together added, 9 quantities, all within 2 % (24 Dec 2026) | 55 of 79 | 73 of 79 |
 
 CalculiX is within 0.2 % of the exact answer on the core check, and within about 2.5 % of EPRI's own published FE on the
 branch bending values. Skirt T1 and the flange use other solvers and agree within 0.02 %.

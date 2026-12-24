@@ -36,6 +36,7 @@ export const about = {
     { label: 'Pipe OD, wall, length', value: `${PIPE.outsideDiameter}, ${PIPE.wall}, ${PIPE.length}`, unit: 'mm', source: 'EPRI TR-110162 E1, as the trunnion case' },
     { label: 'Nozzle OD, wall, length to the load', value: `${NOZZLE.outsideDiameter}, ${NOZZLE.wall}, ${NOZZLE.arm}`, unit: 'mm', source: 'chosen: 3 in schedule 40' },
     { label: 'Between the two centres', value: APART.toFixed(2), unit: 'mm', source: 'chosen: 1.4 nozzle diameters' }],
+  sketch: { kind: 'pipe', name: 'one of the two', D: PIPE.outsideDiameter, L: PIPE.length, t: PIPE.wall, attachment: { width: NOZZLE.outsideDiameter, height: NOZZLE.arm, label: 'OD 88.9, two in a row', tall: 'arm 200' }, load: 'FA, ML, MC' },
 };
 
 export function app({ level = 1 } = {}) {

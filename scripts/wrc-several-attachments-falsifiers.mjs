@@ -7,7 +7,7 @@ const one = (name, file, find, replace) => ({ name, mutations: [{ file, find, re
 
 export const CHECK = 'scripts/wrc-several-attachments-check.mjs';
 export const FALSIFIERS = [
-  one('every load on the first attachment', FE, 'applyUnit(fe, a, load, size,', 'applyUnit(fe, attachments[0], load, size,'),
+  one('every load on the first attachment', FE, '= applyUnit(fe, a, load, size,', '= applyUnit(fe, attachments[0], load, size,'),
   one('every point read round the loaded attachment', FE, 'read(b, u, `${k}:${load}`)', 'read(a, u, `${k}:${load}`)'),
   one('the movement read at the wrong height', FE, 'cross(rotation, sub(b.loadPoint, transform.ref[b.cap]))', 'cross(rotation, sub(transform.ref[b.cap], b.loadPoint))'),
   one('the second tube\'s cap is not one piece', FE, 'groups.push(rings[0].map((_, q) => index.get(tubeId(q, levels.length - 1))));', "groups.push((g.id === 'N2' ? rings[0].slice(0, 8) : rings[0]).map((_, q) => index.get(tubeId(q, levels.length - 1))));"),
