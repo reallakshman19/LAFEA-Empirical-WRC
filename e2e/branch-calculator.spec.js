@@ -85,6 +85,12 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
 
+  // The fatigue screen's out-of-plane stress reads low (docs/BRANCH.md section 6): the tab says so, above the screen.
+  const warning = tab.locator('[data-role="branch-fatigue-warning"]');
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('out-of-plane range below can be unsafe');
+  await expect(warning).toContainText('12 to 21 % low on 7 of them');
+
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');
   await expect(joint.locator('[data-role="branch-joint-sketch"]')).toContainText('weld leg 3.02 mm');
