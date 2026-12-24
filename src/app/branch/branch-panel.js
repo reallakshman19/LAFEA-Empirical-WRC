@@ -29,6 +29,9 @@ import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFiel
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
+import { mountFatigue } from '../fatigue/fatigue-card.js';
+import { judgedUnitRanges } from '../fatigue/fatigue-ranges.js';
+
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
@@ -78,6 +81,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <section data-slot="fatigue" data-role="branch-fatigue"></section>
         <section data-slot="joint"></section>
       </div>
       </div>
@@ -88,6 +92,15 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let run = null;
   let tick = null;
   const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  // Roadmap 3.2: the tab has no loads, so the screen gives, for each moment alone, the range the typed cycles allow.
+  const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+    name: 'branch',
+    intro: 'From the shell FE run above: the hot-spot stress on the run across the weld toe for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
+    rowsOf() {
+      if (!run?.results.length || run.key !== runKey()) return null;
+      return { groups: [], perUnit: judgedUnitRanges(run.results, Math.min(run.results.length, SHOWN_MESHES) - 1) };
+    },
+  });
 
   function fill() {
     for (const [path, options] of Object.entries(branchScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -144,6 +157,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
+    fatigue.refresh();
     if (!run) { setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
@@ -233,6 +247,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     getCase: () => structuredClone(state),
     setCase(c) { state = normalizeBranchCase(c); store.set(state); fill(); render(); },
     getResult: () => result,
-    destroy() { stop(); joint.destroy(); host.replaceChildren(); },
+    destroy() { stop(); joint.destroy(); fatigue.destroy(); host.replaceChildren(); },
   };
 }

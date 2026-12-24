@@ -45,6 +45,7 @@ const tests = {
     for (const c of results.cases) for (const r of c.rows) {
       const again = judge(r, misses[c.id]);
       assert.equal(again.mark, r.mark, `${c.id} ${r.id}`); assert.equal(again.gate, 'ok', `${c.id} ${r.id}: ${again.why}`);
+      assert.deepEqual([r.gate, r.why], [again.gate, again.why], `${c.id} ${r.id}: results.json is older than recorded-misses.json`);
       if (r.mark === 'MISS') (missed[c.id] ??= []).push(r.id);
     }
     assert.deepEqual(Object.fromEntries(Object.entries(misses).map(([k, v]) => [k, Object.keys(v)])), missed);
@@ -76,6 +77,7 @@ const tests = {
       for (const r of list) {
         const loads = Object.keys(r.solid); assert.ok(loads.length >= 2, r.name);
         for (const app of r.leg ? [r.app.line, r.app.rigid] : [r.app]) for (const load of loads) assert.ok(r.solid[load] > 0 && Number.isFinite(app[load]), `${r.name} ${load}`);
+        if (r.leg) for (const side of ['solid', 'main', 'rigid']) for (const load of loads) assert.ok(r.across?.[side]?.[load] > 0, `${r.name} ${side} ${load}, across the toe`);
         for (const v of Object.values(r.finer ?? {})) assert.ok(Math.abs(v) <= 0.03, r.name);
       }
     }
