@@ -10,7 +10,9 @@
  */
 import { SHOWN_MESHES } from '../convergence/convergence-view.js';
 import { hotSpotReadable } from '../joint/joints.js';
-import { judgedUnitRanges } from '../fatigue/fatigue-ranges.js';
+import { BRANCH_UNIT_MOMENTS, axisPointRanges, judgedRanges, judgedUnitRanges } from '../fatigue/fatigue-ranges.js';
+import { readLoadState } from '../fatigue/fatigue-card.js';
+import { inputRequiredText } from '../ui-kit/fields.js';
 
 export const RIGID_AGAINST_SOLID = Object.freeze({
   branches: 8,
@@ -30,12 +32,16 @@ export function branchFatigueNote(f = RIGID_AGAINST_SOLID) {
   };
 }
 
+/** The two load states' moments, kN·m. */
+export const BRANCH_STATE_LOADS = Object.freeze(BRANCH_UNIT_MOMENTS.map(({ id, name }) => [id, name, 'kN·m']));
+
 const PRESS = 'Press "Compare the two joints" above';
 /**
  * The screen's data from the rigid joint's run (joint-panel.js runOf('rigid')): { groups, perUnit }, or { problem } in
- * words. run: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results }.
+ * words. With settings.mode 'STATES' the groups hold the range between the two moment states typed, signs kept; else
+ * perUnit holds each moment alone. run: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results }.
  */
-export function branchFatigueData(run) {
+export function branchFatigueData(run, settings = {}) {
   const none = (problem) => ({ problem: `No fatigue result: ${problem}` });
   if (run.state === 'none') return none(run.needs?.length ? `the run with the rigid weld needs: ${run.needs.join(' ')}` : `it needs the run with the rigid weld. ${PRESS}.`);
   if (run.state === 'stale') return none(`the inputs have changed since the run with the rigid weld. ${PRESS} again.`);
@@ -45,5 +51,13 @@ export function branchFatigueData(run) {
   const { results } = run;
   if (!results.length || results.some((r) => r.geometry.weld?.link !== 'RIGID')) return none('the run solved has no rigid weld in it.');
   if (!results.every((r) => hotSpotReadable(r.geometry))) return none('the pad is too narrow, so the outer reading point at the weld\'s toe falls past its edge.');
-  return { groups: [], perUnit: judgedUnitRanges(results, Math.min(results.length, SHOWN_MESHES) - 1) };
+  const shown = Math.min(results.length, SHOWN_MESHES) - 1;
+  if (settings.mode === 'STATES') {
+    const [a, b] = ['A', 'B'].map((k) => readLoadState(k, BRANCH_STATE_LOADS, settings));
+    const missing = [['A', a], ['B', b]].flatMap(([k, s]) => (s.missing ?? []).map((m) => `${m}, state ${k}`));
+    if (missing.length) return { problem: `${inputRequiredText(missing)} Type 0 for none.` };
+    const change = Object.fromEntries(Object.keys(a.loads).map((k) => [k, a.loads[k] - b.loads[k]]));
+    return { groups: [{ title: 'Between state A and state B', rows: judgedRanges(results, (r) => axisPointRanges({ geometry: r.geometry, cases: r.fatigueCases }, change, { signed: true }), shown) }] };
+  }
+  return { groups: [], perUnit: judgedUnitRanges(results, shown) };
 }

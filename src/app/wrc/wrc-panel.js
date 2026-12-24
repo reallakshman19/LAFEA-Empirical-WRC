@@ -110,6 +110,8 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
   let feView = null; // stress-categories/nozzle-view.js (the convergence plots and stress categories), loaded when an FE run starts
   let feViewLoading = false;
+  let feFatigue = null; // wrc-fatigue.js's screen (roadmap 3.2), mounted with the first FE result
+  let feFatigueLoading = false;
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
@@ -293,6 +295,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
+          <section data-slot="feFatigue" data-role="wrc-fatigue"></section>
         </section>
         <div data-slot="notes"></div>
       </section>
@@ -1108,7 +1111,28 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   function feCategoriesHtml(run) {
     return feView?.nozzleCategoriesReportHtml(run) ?? '<p data-role="categories-missing"><b>Stress categories are missing: that part of the app had not loaded. Make the report again.</b></p>';
   }
+  /** The fatigue screen's runs: the case shown, with its result where it is current, and the attachment's cases. */
+  function fatigueRuns() {
+    const current = fe?.status === 'done' && fe.key === feKey() ? { name: activeCase().name, result: fe.result } : null;
+    // The other cases are worked out only when the screen asks for them: this runs with every edit.
+    return { run: current, get cases() {
+      return state.loadCases.map((c, i) => {
+        const reference = wrcFeReference({ ...state, loads: { ...c.loads } });
+        return { id: String(i), name: c.name, result: reference.feMode === WRC_FE_MODE.BLOCKED ? null : feCache.get(feRunKey(reference)) ?? null };
+      });
+    } };
+  }
+  function renderFatigue() {
+    if (feFatigue) { feFatigue.refresh(); return; }
+    if (feFatigueLoading || fe?.status !== 'done') return;
+    feFatigueLoading = true;
+    import('./wrc-fatigue.js').then((m) => { feFatigue = m.mountWrcFatigue($('[data-slot="feFatigue"]'), { getRuns: fatigueRuns }); }, () => {}).finally(() => { feFatigueLoading = false; });
+  }
   function renderFe() {
+    renderFeResult();
+    renderFatigue();
+  }
+  function renderFeResult() {
     loadFeView();
     const slot = $('[data-slot="feResult"]');
     const button = $('[data-act="runFe"]');

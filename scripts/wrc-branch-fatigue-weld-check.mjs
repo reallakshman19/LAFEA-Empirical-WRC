@@ -88,16 +88,24 @@ const page = (data) => fatigueBodyHtml('branch', { cycles: '100000', classId: 'F
   const one = branchFatigueData({ state: 'done', results: meshes().slice(0, 1) });
   assert.notEqual(one.perUnit[0].verdict, 'PASS');
   assert.match(page(one), /No verdict/u);
+  // Between two moment states: the same run, the difference of the two, and a blank moment is asked for.
+  const point = (f) => [{ place: 'WELD', location: 'Du', totalLongitudinal: 0, circumferential: f, shear: 0 }];
+  const states = (settings, geometry) => branchFatigueData({ state: 'done', results: meshes(geometry).map((m) => ({ ...m, fatigueCases: { ML: { points: point(3) }, MC: { points: point(m.fatigueUnit[0].range) }, MT: { points: point(0) } } })) }, { mode: 'STATES', ...settings });
+  const typed = { 'A.ML': '2', 'A.MC': '1', 'A.MT': '0', 'B.ML': '0', 'B.MC': '-1', 'B.MT': '0' };
+  const [row] = states(typed).groups[0].rows;
+  assert.ok(Math.abs(row.range - (2 * 3 + 2 * 101)) < 1e-9 && row.verdict === 'PASS', `the range between the states: ${row.range}`);
+  assert.match(states({ ...typed, 'B.MC': '' }).problem, /^Input required: Out-of-plane moment, state B\. Type 0/u);
+  assert.match(states(typed, { weld: null }).problem, /no rigid weld/u, 'the states read the rigid run too');
   ok('W3. a finished rigid run: its own ranges and its own convergence verdict');
 }
 
 // W4.
 {
   const panel = read('src/app/branch/branch-panel.js');
-  assert.match(panel, /rowsOf: \(\) => branchFatigueData\(joint\.runOf\('rigid'\)\)/u, 'the screen reads the rigid joint\'s run');
+  assert.match(panel, /rowsOf: \(settings\) => branchFatigueData\(joint\.runOf\('rigid'\), settings\)/u, 'the screen reads the rigid joint\'s run');
   assert.doesNotMatch(panel, /judgedUnitRanges|branchUnitRanges|fatigueUnit/u, 'the tab gives it nothing of its main run');
   assert.match(panel, /data-role="branch-fatigue-note">\$\{fatigueNoteHtml\(\)\}/u, 'the note is on the tab');
-  assert.match(read('src/app/branch/branch-worker.js'), /\.\.\.\(spec\.weldLeg \? \{ joint: jointNumbers\(r\), fatigueUnit: branchUnitRanges\(r\) \} : \{\}\)/u, 'no weld, no fatigue numbers from the worker');
+  assert.match(read('src/app/branch/branch-worker.js'), /\.\.\.\(spec\.weldLeg \? \{ joint: jointNumbers\(r\), fatigueUnit: branchUnitRanges\(r\), fatigueCases: branchCases\(r\) \} : \{\}\)/u, 'no weld, no fatigue numbers from the worker');
   ok('W4. the tab hands the screen the rigid weld\'s run and no other');
 }
 

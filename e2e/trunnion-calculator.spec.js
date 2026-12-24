@@ -72,6 +72,25 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await fatigue.locator('[data-fatigue="gammaM"]').fill('1');
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toHaveAttribute('data-status', 'OK');
   await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  // Its own class for one hot spot: FAT 100 at the weld toe, the pad's edge as chosen above.
+  const weldRow = fatigue.locator('[data-fatigue-row="fatigue-WELD"]');
+  const at90 = await weldRow.locator('td').nth(5).innerText();
+  await weldRow.locator('[data-fatigue="class:fatigue-WELD"]').selectOption('FAT100');
+  await expect(weldRow.locator('td').nth(5)).not.toHaveText(at90);
+  await weldRow.locator('[data-fatigue="class:fatigue-WELD"]').selectOption('');
+  await expect(weldRow.locator('td').nth(5)).toHaveText(at90);
+  // Between two load states: a blank load is asked for; FC turned about gives about twice FC's range from zero.
+  const fromZero = Number(await weldRow.locator('td').nth(2).innerText());
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(fatigue.locator('[data-role="trunnion-fatigue-none"]')).toContainText('Input required: FA along the trunnion');
+  const fc = await tab.locator('[data-tk="loads.FC"]').inputValue();
+  for (const load of ['FA', 'FL', 'ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="B.${load}"]`).fill('0');
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(String(-Number(fc)));
+  await expect(weldRow).toBeVisible();
+  expect(Math.abs(Number(await weldRow.locator('td').nth(2).innerText()) - 2 * fromZero)).toBeLessThan(0.11);
+  await fatigue.locator('[data-fatigue="B.FC"]').fill(fc);
+  await expect(weldRow.locator('td').nth(2)).toHaveText('0.0'); // the same state twice: no range
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
   await tab.locator('[data-tk="loads.FA"]').fill('10000');
   await tab.locator('[data-tk="loads.FL"]').fill('8000');
   await fatigue.locator('[data-fatigue="gammaM"]').fill('0.5');

@@ -80,6 +80,13 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-24: the rest of the fatigue screen (ADV/FEA-48, roadmap 3.2).** The WRC 537 tab's nozzle, trunnion and lug FE have the
+screen too; each hot spot can have its own class; the range can be taken between two load states with the signs kept; it is
+now the principal stress within 60° of the perpendicular to the toe, never below the stress straight across; cycles of mixed size
+(slope 5, sum 0.5) can be chosen; f(t) is shown. Ranges can only rise (trunnion example's weld toe 9.458 to 11.917 MPa). The 8 WRC
+points, every hand number, recorded value, limit and solver default are unchanged. `wrc-fatigue-iiw-check` F11 to F15;
+docs/FATIGUE.md section 7.
+
 **2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
 no weld, and its out-of-plane stress read 12 to 21 % low against welded CalculiX solids on 7 of 8 branches. The rigid-weld run
 reads from 6.5 % low (two branches, d/D 0.75) to 21 % high, and the tab says so. Without that run there is no fatigue result, and

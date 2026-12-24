@@ -103,6 +103,14 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(noFatigue).toHaveCount(0);
   await expect(fatigueMoments).toHaveCount(3);
   for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
+  // Between two moment states: a blank is asked for; then one table of hot spots.
+  const fatigue = tab.locator('[data-role="branch-fatigue"]');
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(noFatigue).toContainText('Input required: In-plane moment, state A');
+  for (const s of ['A', 'B']) for (const m of ['ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="${s}.${m}"]`).fill(s === 'A' && m === 'MC' ? '1' : '0');
+  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(2);
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
+  await expect(fatigueMoments).toHaveCount(3);
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
   const jointPopup = page.waitForEvent('popup');
   await tab.locator('[data-act="printRecord"]').click();

@@ -12,7 +12,8 @@ export const FALSIFIERS = [
   one('a failed run still gives numbers', DATA, "run.state === 'error'", "run.state === 'never'"),
   one('a stopped run still gives numbers', DATA, "run.state === 'stopped'", "run.state === 'never'"),
   one('a pad too narrow to read is read', DATA, '!results.every((r) => hotSpotReadable(r.geometry))', 'false'),
-  one('the worker gives numbers without a weld', 'src/app/branch/branch-worker.js', '{ joint: jointNumbers(r), fatigueUnit: branchUnitRanges(r) } : {}', '{ joint: jointNumbers(r), fatigueUnit: branchUnitRanges(r) } : { fatigueUnit: branchUnitRanges(r) }'),
+  one('the worker gives numbers without a weld', 'src/app/branch/branch-worker.js', 'fatigueCases: branchCases(r) } : {}', 'fatigueCases: branchCases(r) } : { fatigueUnit: branchUnitRanges(r) }'),
+  one('a blank moment is taken as none', 'src/app/fatigue/fatigue-card.js', "value(key) === undefined || value(key) === '' || ", ''),
   one('the note hides that it can still read low', DATA, 'mostLow: 7', 'mostLow: 0'),
 ];
 if (isMain(import.meta.url)) {

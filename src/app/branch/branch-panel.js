@@ -29,8 +29,8 @@ import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFiel
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
-import { mountFatigue } from '../fatigue/fatigue-card.js';
-import { branchFatigueData, branchFatigueNote } from './branch-fatigue.js';
+import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
+import { BRANCH_STATE_LOADS, branchFatigueData, branchFatigueNote } from './branch-fatigue.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -103,7 +103,9 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'branch',
     intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the hot-spot stress on the run across the weld toe for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them.',
-    rowsOf: () => branchFatigueData(joint.runOf('rigid')),
+    zeroWords: 'For 1 kN·m of each moment alone',
+    statesHtml: (s) => ['A', 'B'].map((k) => loadStateHtml(k, `State ${k}, moments on the branch's end`, BRANCH_STATE_LOADS, s)).join(''),
+    rowsOf: (settings) => branchFatigueData(joint.runOf('rigid'), settings),
   });
 
   function fill() {

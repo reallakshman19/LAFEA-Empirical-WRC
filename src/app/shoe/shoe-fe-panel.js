@@ -22,6 +22,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;',
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const KIND_WORDS = Object.freeze({ web: 'web', gusset: 'gusset' });
 
+/** The fatigue screen's two load states: two of the tab's load cases, or no load. */
+const NO_LOAD = 'zero';
+const caseLoads = (cases, id) => (id === NO_LOAD ? { name: 'no load', loads: { W: 0, WL: 0, WC: 0 } }
+  : id !== undefined && id !== '' && cases[Number(id)] ? { name: cases[Number(id)].name, loads: Object.fromEntries(['W', 'WL', 'WC'].map((k) => [k, Number(cases[Number(id)][k]) || 0])) } : null);
+const caseChoiceHtml = (cases, s) => ['A', 'B'].map((k) => `<label class="wrc__row"><span>Load state ${k}</span><select data-fatigue="${k}.case"><option value="">Choose…</option><option value="${NO_LOAD}"${s[`${k}.case`] === NO_LOAD ? ' selected' : ''}>No load</option>${cases.map((c, i) => `<option value="${i}"${s[`${k}.case`] === String(i) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('');
+
 /** What the numbers shown depend on: the FE's shoe and the load cases; for the stress categories also the pressures and allowables. */
 const runKey = (c) => JSON.stringify({ shoe: feShoeFromCase(c), cases: c.cases.map(({ name, kind, W, WL, WC, pressure }) => ({ name, kind, W, WL, WC, pressure })), pressure: c.pressure, Sc: c.materials?.Sc, Sh: c.materials?.Sh, rules: c.criteria?.rules, cap: c.criteria?.cap });
 
@@ -59,10 +65,18 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
   // Roadmap 3.2: each load case's hot spots from the latest run, the case's loads taken as the range from zero to them.
   const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'shoe',
-    intro: 'From the shell FE run above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, taken as the range from zero to them, each load added as its size, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
-    rowsOf() {
+    intro: 'From the shell FE run above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, from zero to them, or between two of the load cases, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
+    zeroWords: 'From zero to each load case, each load cycling on its own',
+    statesHtml: (s) => caseChoiceHtml((run?.state ?? getState()).cases, s),
+    rowsOf(settings) {
       if (!run?.results.length) return null;
       const shown = Math.min(run.results.length, SHOWN_MESHES) - 1;
+      if (settings.mode === 'STATES') {
+        const [a, b] = ['A', 'B'].map((k) => caseLoads(run.state.cases, settings[`${k}.case`]));
+        if (!a || !b) return { problem: 'Input required: choose load state A and load state B.' };
+        const change = Object.fromEntries(['W', 'WL', 'WC'].map((k) => [k, a.loads[k] - b.loads[k]]));
+        return { groups: [{ title: `Between ${a.name} and ${b.name}`, rows: judgedRanges(run.results, (r) => shoeStationRanges(r, change, { signed: true }), shown) }] };
+      }
       return { groups: run.state.cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judgedRanges(run.results, (r) => shoeStationRanges(r, lc), shown) })) };
     },
   });

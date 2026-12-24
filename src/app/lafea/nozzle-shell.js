@@ -30,6 +30,7 @@ import {
   calculateLocalShell,
   createCanonicalLocalShellModel,
 } from '../../core/local-shell/index.js';
+import { ringHotSpots } from './ring-hot-spots.js';
 
 export const NOZZLE_FE_DEFAULTS = Object.freeze({
   patchFactor: 2.5, // a = patchFactor · r0
@@ -260,9 +261,12 @@ export function solveNozzleShell(geometry, loads, options = {}) {
   const elementNodes = new Map(source.elements.map((e) => [e.elementId, e.nodeIds]));
   const cases = result.loadCaseResults.map((lc) => {
     const byElement = new Map(lc.elementResults.map((e) => [e.elementId, e]));
+    const ringValue = axisRings(mesh, frames, byElement, positions, elementNodes);
+    const rings = Array.from({ length: mesh.ringIds.length - 1 }, (_, k) => k);
     return {
       loadCaseId: lc.loadCaseId,
-      points: wrcPoints(mesh, frames, byElement, positions, elementNodes),
+      points: wrcPoints(mesh, ringValue),
+      hotSpots: ringHotSpots((label, surface) => rings.map((k) => { const { r, ...stress } = ringValue(label, k, surface); return { ...stress, d: r - mesh.r0 }; }), geometry.thickness),
       field: options.field ? stressIntensityField(mesh, source.elements, byElement, positions) : undefined,
       solver: lc.solverEvidence?.method,
     };
@@ -295,17 +299,19 @@ function stressIntensityField(mesh, elements, byElement, positions) {
   return { attachmentRadius: mesh.r0, halfSize: mesh.a, triangles };
 }
 
-function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
+const AXES = Object.freeze({ A: -Math.PI / 2, B: Math.PI / 2, C: Math.PI, D: 0 }); // A/B: −x/+x along the axis; C/D: −s/+s around
+
+/** (label, k, surface) => the mean surface stress of ring k on an axis line: { circ, long, shear, r }. */
+function axisRings(mesh, frames, byElement, positions, elementNodes) {
   const { m, R, angles } = mesh;
   // Ring-quad columns q whose angle straddles each WRC axis direction (angles measured in (s, x)).
-  const targets = { A: -Math.PI / 2, B: Math.PI / 2, C: Math.PI, D: 0 }; // A/B: −x/+x along the axis; C/D: −s/+s around
-  const out = {};
-  for (const [label, angle] of Object.entries(targets)) {
+  const byLabel = {};
+  for (const [label, angle] of Object.entries(AXES)) {
     // Ring node on this axis (n is even, so a square mid-side node lies exactly on each axis).
     const gap = (b) => Math.abs(Math.atan2(Math.sin(b - angle), Math.cos(b - angle)));
     const q = angles.reduce((best, b, idx) => (gap(b) < gap(angles[best]) ? idx : best), 0);
     const columns = [(q - 1 + m) % m, q];
-    const ringValue = (k, surface) => {
+    byLabel[label] = (k, surface) => {
       // Average of the 4 triangles in the two ring-quads that share the axis line.
       const rows = columns.flatMap((c) => ['a', 'b'].map((side) => `RQ${k}-${c}${side}`));
       const acc = { circ: 0, long: 0, shear: 0, r: 0 };
@@ -326,9 +332,16 @@ function wrcPoints(mesh, frames, byElement, positions, elementNodes) {
       }
       return Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, v / rows.length]));
     };
+  }
+  return (label, k, surface) => byLabel[label](k, surface);
+}
+
+function wrcPoints(mesh, ringValue) {
+  const out = {};
+  for (const label of Object.keys(AXES)) {
     for (const [suffix, surface] of [['u', 'TOP'], ['l', 'BOTTOM']]) {
-      const v1 = ringValue(0, surface);
-      const v2 = ringValue(1, surface);
+      const v1 = ringValue(label, 0, surface);
+      const v2 = ringValue(label, 1, surface);
       const f = (mesh.r0 - v1.r) / (v2.r - v1.r); // extrapolate to r0 (f < 0)
       const ex = (k) => v1[k] + f * (v2[k] - v1[k]);
       const circ = ex('circ');
@@ -448,6 +461,7 @@ export function crossCheckWrc537(wrcResult, options = {}) {
     mesh: fe.mesh,
     milliseconds: Date.now() - started,
     rows,
+    hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
     field: fe.cases[0].field,
   };
