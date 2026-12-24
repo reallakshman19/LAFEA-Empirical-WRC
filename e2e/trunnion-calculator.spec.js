@@ -191,8 +191,8 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   await expect(tab.locator('[data-source="pipe.grade"]')).toHaveText('Give the design temperature to fill S.');
   await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('INPUT_REQUIRED');
   await tab.locator('[data-tk="design.temperature"]').fill('200');
-  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.32');
-  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B');
+  await expect(tab.locator('[data-tk="design.Sh"]')).toHaveValue('137.26');
+  await expect(tab.locator('[data-source="design.Sh"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
 
   const download = page.waitForEvent('download');

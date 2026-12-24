@@ -237,6 +237,11 @@ body {
 .app-plate__field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .app-plate__fieldhelp { margin: 0; font-size: 12px; line-height: 1.35; color: var(--ui-muted); }
 .app-plate--nohelp .app-plate__fieldhelp { display: none; }
+/* Where the material, E and Poisson's ratio came from: shown even with the help text off. */
+.app-plate__source { margin: 0; font-size: 12px; line-height: 1.35; color: var(--ui-text-soft); overflow-wrap: anywhere; }
+.app-plate__source[data-state='override'] { color: var(--ui-warn-text); }
+.app-plate__source[data-state='required'] { color: var(--ui-bad-text); font-weight: 600; }
+.app-plate__grid select { min-width: 0; max-width: 100%; }
 .app-plate em[data-plate-unit] { font-style: normal; }
 .app-plate__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The layout rules above set display, which would override the hidden attribute. */

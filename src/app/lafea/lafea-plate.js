@@ -32,6 +32,7 @@ import {
 import { requireLafeaStageComposition } from '../../workspace/lafea-stage-composition-root.js';
 import { issueLafeaSourceAuthority } from '../../workspace/lafea-source-authority.js';
 import { MM_PER_IN } from '../wrc/wrc-units.js';
+import { plateMaterialChoice } from './plate-material.js';
 
 // The labels are plain data in plate-labels.js, so the project report can use them without the FE core.
 export { PLATE_EDGES, PLATE_FORMULATIONS, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from './plate-labels.js';
@@ -94,6 +95,7 @@ export function normalizePlateInput(raw = {}) {
     height: num(raw.height ?? base.height),
     thickness: num(raw.thickness ?? base.thickness),
     holeDiameter: num(raw.holeDiameter ?? base.holeDiameter),
+    ...plateMaterialChoice(raw),
     elasticModulus: num(raw.elasticModulus ?? base.elasticModulus),
     poissonRatio: num(raw.poissonRatio ?? base.poissonRatio),
     edges,
