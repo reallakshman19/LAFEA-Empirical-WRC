@@ -115,8 +115,17 @@ export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, zer
   // Only what changed is drawn again, so a tab that refreshes every second while it solves does not close an open list.
   const drawn = {};
   const put = (slot, html) => { if (drawn[slot] !== html) { drawn[slot] = html; $(`[data-slot="${slot}"]`).innerHTML = html; } };
+  // The two states' fields hold what is typed in them, so they are drawn again only when the fields themselves change (the
+  // choice above, or the tab's own list), never for a new value: that would take the field away while it is being typed in.
+  let fields = '';
+  const drawStates = () => {
+    const now = statesHtml && settings.mode === 'STATES' ? statesHtml({ mode: 'STATES' }) : '';
+    if (now === fields) return;
+    fields = now;
+    $('[data-slot="fatigue-states"]').innerHTML = now && statesHtml(settings);
+  };
   const draw = () => {
-    if (!host.contains(document.activeElement?.closest?.('[data-slot="fatigue-states"]') ?? null)) put('fatigue-states', statesHtml && settings.mode === 'STATES' ? statesHtml(settings) : '');
+    drawStates();
     put('fatigue-body', fatigueBodyHtml(name, settings, rowsOf(settings)));
   };
   const onInput = (event) => {

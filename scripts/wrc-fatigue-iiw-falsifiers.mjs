@@ -36,6 +36,7 @@ export const FALSIFIERS = [
   one('the toe turned a quarter round on the rings', RINGS, "label === 'A' || label === 'B'", "label === 'C' || label === 'D'"),
   one('a hot spot read past the rings', RINGS, 'samples.length < 2 || far > samples.at(-1).d', 'false'),
   one('another case\'s missing result is taken as none', WRC, 'if (chosen !== NO_LOAD) {', 'if (chosen !== NO_LOAD && runs.cases.some((c) => c.id === chosen && c.result)) {'),
+  one('the states\' fields drawn again for every key', CARD, "statesHtml({ mode: 'STATES' }) : ''", "statesHtml(settings) : ''"),
   one('the edition read left off the page', CARD, '${esc(IIW_CURVE_BASIS)} ', ''),
 ];
 

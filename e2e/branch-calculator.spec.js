@@ -109,6 +109,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(noFatigue).toContainText('Input required: In-plane moment, state A');
   for (const s of ['A', 'B']) for (const m of ['ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="${s}.${m}"]`).fill(s === 'A' && m === 'MC' ? '1' : '0');
   await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(2);
+  await expect(fatigue.locator('[data-fatigue="B.MT"]')).toBeFocused(); // still the field typed in last
   await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
   await expect(fatigueMoments).toHaveCount(3);
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer

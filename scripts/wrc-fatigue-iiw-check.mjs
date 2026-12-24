@@ -26,6 +26,7 @@
  *  F14. The nozzle and lug rings: a stress linear in the distance is carried to the edge exactly; the toe's direction on
  *      each axis; no reading where the rings end short of one wall.
  *  F15. The WRC 537 tab's data: no FE, no result; the case from zero, or against another solved case; never a guess.
+ *  F16 the two states' fields are not written again while they are typed in.
  * FATIGUE_QUICK=1 leaves out the FE solves (F6, F7): the falsifiers run it that way.
  */
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ import {
   kneeRange, screenFatigue, thicknessFactor,
 } from '../src/app/fatigue/iiw-fatigue.js';
 import { axisPointRanges, branchUnitRanges, judgedRanges, ringSpotRanges, shoeStationRanges } from '../src/app/fatigue/fatigue-ranges.js';
-import { fatigueBodyHtml, fatigueSectionHtml, readLoadState } from '../src/app/fatigue/fatigue-card.js';
+import { fatigueBodyHtml, fatigueSectionHtml, loadStateHtml, mountFatigue, readLoadState } from '../src/app/fatigue/fatigue-card.js';
 import { signedRange, toeRange, worstSignRange } from '../src/app/fatigue/hot-spot-range.js';
 import { solveTrunnionFe } from '../src/app/trunnion/trunnion-fe.js';
 import { combineFe, feTrunnionInput, unitFactors } from '../src/app/trunnion/trunnion-compare.js';
@@ -354,5 +355,26 @@ ok('F14 the nozzle and lug rings: read 0.4 and 1.0 walls out, carried to the edg
   assert.match(wrcFatigueData({ run: { name: 'Hot', result: { ...early, hotSpots: spots(1).map((s) => ({ ...s, readable: false })) } }, cases: [] }).problem, /cannot be read/u);
 }
 ok('F15 the WRC 537 tab: a case from zero, or against another solved case, or the reason why not');
+
+// F16. A small stand-in for the page: the slots record what is written in them.
+{
+  const slots = {}; const heard = {};
+  const host = {
+    querySelector: (sel) => { const key = /data-slot="([^"]+)"/u.exec(sel)[1]; slots[key] ??= { written: [], set innerHTML(v) { this.written.push(v); } }; return slots[key]; },
+    addEventListener: (type, f) => { heard[type] = f; }, removeEventListener() {}, replaceChildren() {}, contains: () => false,
+  };
+  const fields = [['ML', 'In-plane', 'kN·m'], ['MC', 'Out-of-plane', 'kN·m']]; const seen = [];
+  let names = 'one';
+  const card = mountFatigue(host, { name: 'x', intro: '', storage: null, statesHtml: (s) => `${names}${loadStateHtml('A', 'State A', fields, s)}`, rowsOf: (s) => { seen.push({ ...s }); return null; } });
+  const type = (name, value) => { for (const e of ['input', 'change']) heard[e]({ target: { closest: () => ({ dataset: { fatigue: name }, value }) } }); };
+  type('mode', 'STATES'); type('A.ML', '1'); type('A.MC', '2');
+  const states = slots['fatigue-states'].written;
+  assert.equal(states.filter(Boolean).length, 1, 'F16 typing a load must not write the fields again: the one being typed in would be lost');
+  assert.equal(seen.at(-1)['A.MC'], '2'); assert.equal(seen.at(-1)['A.ML'], '1');
+  type('mode', 'ZERO'); assert.equal(states.at(-1), '', 'F16 no fields from zero');
+  type('mode', 'STATES'); assert.match(states.at(-1), /data-fatigue="A\.ML" value="1"/u, 'F16 back again with what was typed');
+  names = 'two'; card.refresh(); assert.match(states.at(-1), /^two/u, 'F16 the tab\'s own list changed');
+}
+ok('F16 the two states\' fields stay in place while they are typed in');
 
 console.log(`wrc-fatigue-iiw-check: ${checks} pass`);
