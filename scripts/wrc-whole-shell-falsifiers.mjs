@@ -3,15 +3,16 @@ import { isMain } from './lib/falsify.mjs';
 import { runFalsifiersInParallel } from './lib/falsify-parallel.mjs';
 
 const M = 'src/app/vessel-mesh/whole-shell.js';
-const one = (name, find, replace) => ({ name, mutations: [{ file: M, find, replace }] });
+const LOADS = 'src/app/wrc/shell-loads.js';
+const one = (name, find, replace, file = M) => ({ name, mutations: [{ file, find, replace }] });
 
 export const CHECK = 'scripts/wrc-whole-shell-check.mjs';
 export const FALSIFIERS = [
-  one('P pulls', "FA: -v('P')", "FA: v('P')"),
-  one('the sideways shear turned about', "FC: v('Vc')", "FC: -v('Vc')"),
-  one('the shear along taken as the cross-check has it', "FL: -v('Vl')", "FL: v('Vl')"),
-  one('Ml tips it towards the near end', "ML: v('Ml')", "ML: -v('Ml')"),
-  one('the torsion turned about', "MT: v('Mt')", "MT: -v('Mt')"),
+  one('P pulls', "FA: -v('P')", "FA: v('P')", LOADS),
+  one('the sideways shear turned about', "FC: v('Vc')", "FC: -v('Vc')", LOADS),
+  one('the shear along taken as the cross-check has it', "FL: -v('Vl')", "FL: v('Vl')", LOADS),
+  one('Ml tips it towards the near end', "ML: v('Ml')", "ML: -v('Ml')", LOADS),
+  one('the torsion turned about', "MT: v('Mt')", "MT: -v('Mt')", LOADS),
   one('the angle grows the model\'s way', 'angle: -Number(a.attachmentAngle)', 'angle: Number(a.attachmentAngle)'),
   one('A and B not changed over', "A: 'B', B: 'A'", "A: 'A', B: 'B'"),
   one('one plug for every shape', 'walls: feOptionsFor(first).plugFactor', 'walls: 10'),
