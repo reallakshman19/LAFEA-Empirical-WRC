@@ -76,7 +76,7 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(fatigue.locator('[data-role="trunnion-fatigue-table"] tbody tr')).toHaveCount(2);
   // The weld toe does not pass the convergence verdict, so it gets no cycles or verdict, whatever is typed; the pad's edge does.
   const fatigueVerdict = fatigue.locator('[data-role="trunnion-fatigue-verdict"]');
-  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
+  await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_CYCLES'); // none typed: the pad's edge shows its cycles
   await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('40.8'); // pipe and pad at the weld toe
   await fatigue.locator('[data-fatigue="cycles"]').fill('2000000');
   await expect(fatigueVerdict).toHaveAttribute('data-status', 'NO_VERDICT');
