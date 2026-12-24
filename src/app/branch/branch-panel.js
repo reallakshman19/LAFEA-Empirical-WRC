@@ -31,6 +31,7 @@ import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus,
 
 import { mountFatigue } from '../fatigue/fatigue-card.js';
 import { judgedUnitRanges } from '../fatigue/fatigue-ranges.js';
+import { branchFatigueWarning } from './branch-fatigue-basis.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -41,6 +42,10 @@ const store = {
 };
 
 const CONTROLS = Object.freeze({ prefix: 'branch', attr: 'data-bk' });
+function fatigueWarningHtml() {
+  const { title, text } = branchFatigueWarning();
+  return `<strong>${esc(title)}</strong> ${esc(text)}`;
+}
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
@@ -81,6 +86,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-role="branch-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <div class="shoe__verdict shoe__verdict--bad" role="note" data-role="branch-fatigue-warning">${fatigueWarningHtml()}</div>
         <section data-slot="fatigue" data-role="branch-fatigue"></section>
         <section data-slot="joint"></section>
       </div>

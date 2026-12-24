@@ -247,3 +247,24 @@ EPRI's points is on the low side of EPRI's own for most models (21 % at most), w
 On the page, numbered: the hand check's five, the factors' three, the FE's seven. Not done: pressure in the FE, run-end
 loads (TR-110996 cases 4 to 6), equal tees, branches off 90 degrees or off the run's axis, B31.3 Appendix H examples
 (the edition was not available here).
+
+## 6. The fatigue screen reads the out-of-plane moment low (2026-12-24, ADV/FEA-49)
+
+The screen (docs/FATIGUE.md) takes its hot spots from the tab's main shell FE, which has no weld. Against CalculiX solids
+with the fillet weld (public/calculix/sizes.json, 8 branches without a pad, leg half the run's wall), the stress across the
+toe on the run reads:
+
+| Mean radius ÷ wall, d/D, branch wall ÷ run wall | Out-of-plane (MC), no weld | In-plane (ML), no weld |
+|---|---|---|
+| 5, 0.55, 0.5 | -11.6 % | +1.5 % |
+| 10, 0.35, 0.5 | -11.8 % | +0.6 % |
+| 10, 0.55, 0.5 | -14.8 % | -2.7 % |
+| 10, 0.75, 0.5 | -20.8 % | -3.7 % |
+| 10, 0.75, 1 | +0.6 % | +10.8 % |
+| 20, 0.35, 0.5 | -12.3 % | -3.6 % |
+| 20, 0.55, 0.5 | -14.9 % | -3.0 % |
+| 20, 0.75, 0.5 | -20.8 % | -1.6 % |
+
+A stress 12 to 21 % low makes the allowed moment range 13 to 26 % too large and the life 1.4 to 2 times too long. The tab
+now says so above the screen, whatever the case. Nothing else moves: no stress, class, limit or default. The words' figures
+are worked out again from sizes.json by `scripts/wrc-branch-fatigue-warning-check.mjs` (with its falsifiers).
