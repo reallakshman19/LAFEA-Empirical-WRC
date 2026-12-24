@@ -11,6 +11,7 @@ const one = (name, file, find, replace) => ({ name, mutations: [{ file, find, re
 export const CHECK = 'scripts/lafea-toe-categories-check.mjs';
 export const FALSIFIERS = [
   one('the trunnion takes the hot spots', TRUNNION, 'points[i].section[key]', 'points[i][key]'),
+  one('a weld toe that cannot be read is passed over', TRUNNION, 'if (!weldToeRead(result))', 'if (false)'),
   one('the trunnion\'s loads lose their signs', TRUNNION, 's + f * result', 's + Math.abs(f) * result'),
   one('the pipe\'s wall at the weld, though there is a pad', TRUNNION, "t: place === 'WELD' ? Tpad : T", 't: T'),
   one('the trunnion\'s pressure on the pipe and pad', TRUNNION, 'Rm, T });', 'Rm, T: Tpad });'),
