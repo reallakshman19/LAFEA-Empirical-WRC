@@ -54,7 +54,7 @@ The branch tab fills these (the owner's word, 2026-12-24). All were compared wit
 - **Y** is 0.4 for every grade up to 482 °C and linear between the columns above it (Table 304.1.1), for a pressure
   thickness below D/6. Duplex and S31254 have no row of their own, so they stop at 482 °C.
 - **Asked for, with the reason on the page:** E of B423 (alloy 825), which Table A-1B does not list although the book's
-  index calls it seamless (p. 165); W of welded duplex and S31254, which needs the start of the creep range from
+  index calls it seamless (p. 165): the owner keeps it typed (2026-12-24); W of welded duplex and S31254, which needs the start of the creep range from
   Section II Part D.
 - **E is the basic factor.** The higher ones for extra examination (Table 302.3.4) are typed.
 
@@ -91,7 +91,7 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 | Flange dimensions, NPS 24 and below | ASME B16.5 with its edition |
 | Flange dimensions, above NPS 24 | ASME B16.47 with its edition |
 | Gasket m and y | Section VIII Division 1 Appendix 2 with its edition |
-| E of B423 pipe (alloy 825) | Table A-1B has no row for it: the owner's word, or another source |
+| E of B423 pipe (alloy 825) | Table A-1B has no row for it; typed, as the owner decided, unless another source gives it |
 | W of welded duplex and S31254 | Section II Part D: the temperature where their creep range starts |
 
 ## For the owner to look at
