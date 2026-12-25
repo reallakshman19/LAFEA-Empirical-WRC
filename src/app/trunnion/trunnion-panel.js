@@ -29,7 +29,7 @@ import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
-import { feCompareProblems, feTrunnionInput, trunnionFeComparison } from './trunnion-compare.js';
+import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison } from './trunnion-compare.js';
 import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
@@ -38,6 +38,9 @@ import { trunnionConvergence } from '../convergence/trunnion-series.js';
 import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { trunnionCategories } from '../stress-categories/trunnion-categories.js';
+import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
+import { trunnionNotRead } from '../fatigue/not-read.js';
+import { TRUNNION_STATE_LOADS, trunnionFatigueData } from './trunnion-fatigue.js';
 
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
@@ -105,6 +108,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${TRUNNION_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <section data-slot="joint"></section>
+        <section data-slot="fatigue" data-role="trunnion-fatigue"></section>
       </div>
       </div>
     </div>`;
@@ -113,7 +117,16 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
-  const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  let fatigue = null;
+  const joint = mountTrunnionJoint($('[data-slot="joint"]'), { getState: () => state, startWorker, onRun: () => fatigue?.refresh() });
+  // Roadmap 3.2: both sides of the rigid weld, at the loads as typed (the unit cases do not depend on them).
+  fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+    name: 'trunnion',
+    notRead: () => trunnionNotRead(state),
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the hot-spot stress across the weld toe on the pipe and on the trunnion, the whole way round, at the loads typed, from zero to them or between them and a second load state, with the pipe\'s beam stress kept in.',
+    statesHtml: (s) => `<p class="wrc__help">State A: the loads typed under "Loads at the trunnion's end".</p>${loadStateHtml('B', 'State B', TRUNNION_STATE_LOADS, s)}`,
+    rowsOf: (settings) => trunnionFatigueData(joint.runOf('rigid'), state, settings),
+  });
 
   function fill() {
     for (const [path, options] of Object.entries(trunnionScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -165,13 +178,13 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    if (!run) { setStatus(''); out.innerHTML = ''; fatigue.refresh(); return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { out.innerHTML = ''; fatigue.refresh(); return; }
     // The unit cases do not depend on the loads: while the geometry is the run's, the FE follows the loads as typed.
     const now = run.key === runKey() ? state : run.state;
     const kellogg = runTrunnionCase(now).kellogg;
@@ -179,17 +192,20 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     const cmp = trunnionFeComparison(now, kellogg, shown);
     const last = shown.at(-1);
     const study = trunnionConvergence(now, kellogg, run.results, { toes: true });
+    const categories = trunnionCategories(now, last);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging: running && run.levels.length > 2 });
     out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
       <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
       ${cmp.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${verdict(`row-${i}`)}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
       </tbody></table>
-      <p class="wrc__help">With signs, at the weld (beside WRC 537's 8 points; no pressure): the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}.</p>
+      ${cmp.notes.map((n) => `<p class="wrc__help" data-role="trunnion-fe-note-${n.id}"><strong>${esc(n.text)}</strong></p>`).join('')}
+      <p class="wrc__help" data-role="trunnion-fe-governing">With signs, at the weld (beside WRC 537's 8 points; no pressure): ${cmp.governing ? `the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}` : `no governing stress intensity, ${noGoverningWords(cmp.notes)}`}.</p>
       <table class="wrc__table" data-role="trunnion-fe-points"><thead><tr><th>Point</th><th>Around</th><th>Along (beam taken away)</th><th>Shear</th><th>Stress intensity</th><th>Convergence</th></tr></thead><tbody>
       ${cmp.points.map((p) => `<tr><td>${esc(p.location)}</td><td>${f1(p.signed.circumferential)}</td><td>${f1(p.signed.longitudinal)}</td><td>${f1(p.signed.shear)}</td><td>${f1(p.signed.stressIntensity)}</td>${verdict(`point-${p.location}`)}</tr>`).join('')}
       </tbody></table>
-      ${categoriesHtml(trunnionCategories(now, last), { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
+      ${categories.problem ? `<section class="sc" data-role="stress-categories" data-status="NOT_READ"><h3 class="wrc__h3">Stress categories at the junction, from the FE</h3><p class="sc__required">${esc(categories.problem)}</p></section>` : categoriesHtml(categories, { verdictOf: (item) => judgedOf(study, toeVerdictId(item)), judging: running && run.levels.length > 2 })}
       ${convergenceHtml(study, { judging: running && run.levels.length > 2 })}`;
+    fatigue.refresh();
   }
 
   function stop(status = 'stopped') {
@@ -260,6 +276,6 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     getCase: () => structuredClone(state),
     setCase(c) { state = normalizeTrunnionCase(c); store.set(state); fill(); render(); },
     getResult: () => result,
-    destroy() { stop(); joint.destroy(); host.replaceChildren(); },
+    destroy() { stop(); joint.destroy(); fatigue.destroy(); host.replaceChildren(); },
   };
 }

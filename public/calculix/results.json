@@ -1,6 +1,6 @@
 {
-  "schema": "app-vs-calculix/1",
-  "date": "2026-12-23",
+  "schema": "app-vs-calculix/2",
+  "date": "2026-12-24",
   "calculix": "2.21",
   "limit": 0.03,
   "elementChecks": [
@@ -339,9 +339,9 @@
           },
           {
             "label": "Attachment stiffness",
-            "value": "4 × pipe wall",
+            "value": "10 × pipe wall",
             "unit": "",
-            "source": "scripts/wrc-nozzle-fe-check.mjs"
+            "source": "ROUND_FE_OPTIONS, src/app/wrc/vessel-fe.js"
           },
           {
             "label": "E, ν",
@@ -368,9 +368,9 @@
           "id": "P:move",
           "quantity": "P 10 kN: the attachment's push at its edge",
           "unit": "mm",
-          "app": -0.12388462309797196,
-          "calculix": -0.12921020750000006,
-          "difference": -0.04121643719230228,
+          "app": -0.12084055884939993,
+          "calculix": -0.12597143125000002,
+          "difference": -0.04073044459118258,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -379,9 +379,9 @@
           "id": "P:Cu:circumferential",
           "quantity": "P 10 kN: circumferential stress at Cu",
           "unit": "MPa",
-          "app": -21.651499215039756,
-          "calculix": -21.794931888405756,
-          "difference": -0.0065810103972979705,
+          "app": -22.990518973132396,
+          "calculix": -23.323232869219243,
+          "difference": -0.014265342114126223,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -390,9 +390,9 @@
           "id": "P:Cu:longitudinal",
           "quantity": "P 10 kN: longitudinal stress at Cu",
           "unit": "MPa",
-          "app": -7.10597894796958,
-          "calculix": -7.137483742271637,
-          "difference": -0.0044139917427020725,
+          "app": -7.263820952945721,
+          "calculix": -7.297275708253402,
+          "difference": -0.004584554105560579,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -401,9 +401,9 @@
           "id": "P:Cl:circumferential",
           "quantity": "P 10 kN: circumferential stress at Cl",
           "unit": "MPa",
-          "app": 17.813511439734583,
-          "calculix": 17.950374121874415,
-          "difference": -0.007624503044371123,
+          "app": 18.863305029665067,
+          "calculix": 19.16490644380952,
+          "difference": -0.01573717122119711,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -412,9 +412,9 @@
           "id": "P:Cl:longitudinal",
           "quantity": "P 10 kN: longitudinal stress at Cl",
           "unit": "MPa",
-          "app": 5.02111950450917,
-          "calculix": 5.095196335233973,
-          "difference": -0.014538562569719082,
+          "app": 5.58010569552777,
+          "calculix": 5.6480310931119595,
+          "difference": -0.012026385206523993,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -423,9 +423,9 @@
           "id": "Mc:move",
           "quantity": "Mc 10 kN·m: the attachment's tilt round the pipe",
           "unit": "mrad",
-          "app": 2.993779119144153,
-          "calculix": 3.088476626771554,
-          "difference": -0.030661558778377507,
+          "app": 2.9381876714124795,
+          "calculix": 3.0368698309055997,
+          "difference": -0.03249469519202042,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -434,9 +434,9 @@
           "id": "Mc:Cu:circumferential",
           "quantity": "Mc 10 kN·m: circumferential stress at Cu",
           "unit": "MPa",
-          "app": -150.68555222244993,
-          "calculix": -151.76789691595008,
-          "difference": -0.0071315786506520595,
+          "app": -154.43718899603556,
+          "calculix": -156.15733590104568,
+          "difference": -0.011015472920850478,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -445,9 +445,9 @@
           "id": "Mc:Cu:longitudinal",
           "quantity": "Mc 10 kN·m: longitudinal stress at Cu",
           "unit": "MPa",
-          "app": -50.52885989317372,
-          "calculix": -50.45624866746321,
-          "difference": 0.0014390928304848227,
+          "app": -49.32285534669116,
+          "calculix": -49.38330283126745,
+          "difference": -0.001224047018135277,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -456,9 +456,9 @@
           "id": "Mc:Cl:circumferential",
           "quantity": "Mc 10 kN·m: circumferential stress at Cl",
           "unit": "MPa",
-          "app": 133.3141665272185,
-          "calculix": 134.81659706771072,
-          "difference": -0.011144255033656014,
+          "app": 134.56926993528197,
+          "calculix": 136.67250501463442,
+          "difference": -0.01538886756430824,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -467,9 +467,9 @@
           "id": "Mc:Cl:longitudinal",
           "quantity": "Mc 10 kN·m: longitudinal stress at Cl",
           "unit": "MPa",
-          "app": 37.91375755654032,
-          "calculix": 38.12115555762953,
-          "difference": -0.00544049617739617,
+          "app": 39.47006168648529,
+          "calculix": 39.59838030239047,
+          "difference": -0.0032405016297455402,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -478,9 +478,9 @@
           "id": "Ml:move",
           "quantity": "Ml 10 kN·m: the attachment's tilt along the pipe",
           "unit": "mrad",
-          "app": 0.8696060511928487,
-          "calculix": 0.8884708122820684,
-          "difference": -0.021232842799601803,
+          "app": 0.8247769679339518,
+          "calculix": 0.8436849005969252,
+          "difference": -0.022411130802027723,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -489,9 +489,9 @@
           "id": "Ml:Au:circumferential",
           "quantity": "Ml 10 kN·m: circumferential stress at Au",
           "unit": "MPa",
-          "app": -28.051927799272235,
-          "calculix": -28.489887175815905,
-          "difference": -0.015372450366017532,
+          "app": -23.54810131401906,
+          "calculix": -23.74835435908604,
+          "difference": -0.008432291435400585,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -500,9 +500,9 @@
           "id": "Ml:Au:longitudinal",
           "quantity": "Ml 10 kN·m: longitudinal stress at Au",
           "unit": "MPa",
-          "app": -68.48522893835248,
-          "calculix": -70.54057952587024,
-          "difference": -0.029137137819572057,
+          "app": -67.04657042707493,
+          "calculix": -68.34153033556494,
+          "difference": -0.018948359835251116,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -511,9 +511,9 @@
           "id": "Ml:Al:circumferential",
           "quantity": "Ml 10 kN·m: circumferential stress at Al",
           "unit": "MPa",
-          "app": 11.142381914932233,
-          "calculix": 11.197342598559255,
-          "difference": -0.004908368493975801,
+          "app": 11.26844296428402,
+          "calculix": 11.383417028399627,
+          "difference": -0.010100136349987632,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -522,12 +522,12 @@
           "id": "Ml:Al:longitudinal",
           "quantity": "Ml 10 kN·m: longitudinal stress at Al",
           "unit": "MPa",
-          "app": 50.27384972216644,
-          "calculix": 52.21912804032161,
-          "difference": -0.03725221755240915,
-          "mark": "MISS",
+          "app": 45.82396479917953,
+          "calculix": 46.764729076242986,
+          "difference": -0.02011696198495405,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         }
       ],
       "errors": [],
@@ -641,7 +641,8 @@
           "unit": "MPa",
           "app": -0.7243112534681382,
           "calculix": -0.6903834354865033,
-          "difference": 0.04914344151047967,
+          "solid": -0.8507831762031859,
+          "difference": -0.1486535303853298,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -732,9 +733,9 @@
     },
     {
       "id": "trunnion",
-      "title": "Trunnion: EPRI TR-110162 cases and the tab's example",
+      "title": "Trunnion: EPRI TR-110162 cases, the tab's example and one without a pad",
       "about": {
-        "compares": "A hollow trunnion on a pipe clamped at both ends: how much the joint turns under each moment (EPRI's flexibility k) and, on the tab's example, the hot-spot stress at the weld.",
+        "compares": "A hollow trunnion on a pipe clamped at both ends: how much the joint turns under each moment (EPRI's flexibility k) and the hot-spot stress at the weld: along the pipe on the tab's example, round the pipe on a trunnion without a pad. Beside the example's trunnion the app has no stress to read: it is large and its wall thick, so the toe is too close to the shells' own weld line.",
         "inputs": [
           {
             "label": "E1: pipe wall, trunnion OD, trunnion wall (pipe OD 10.00 in)",
@@ -771,6 +772,12 @@
             "value": "88, 13",
             "unit": "mm",
             "source": "the Trunnion tab's starting case"
+          },
+          {
+            "label": "No pad: pipe OD, pipe wall, trunnion OD, trunnion wall, arm",
+            "value": "254, 12.1, 139.7, 6.05, 355.6",
+            "unit": "mm",
+            "source": "tools/calculix/solid/sizes.mjs, Rm/T 10, d/D 0.55"
           }
         ],
         "sketch": {
@@ -797,10 +804,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 5.010416599665704,
           "calculix": 5.2161760440719025,
-          "difference": -0.0394464148962228,
-          "mark": "MISS",
+          "solid": 4.973616009776605,
+          "difference": 0.007399161860658365,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E1:outOfPlane",
@@ -810,10 +818,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 19.61671019626953,
           "calculix": 20.310952493560674,
-          "difference": -0.034180686381460657,
-          "mark": "MISS",
+          "solid": 19.75077952913678,
+          "difference": -0.006788052728221028,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E1:torsion",
@@ -823,10 +832,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 0.629866181957736,
           "calculix": 0.6388338748788921,
-          "difference": -0.01403759768195778,
-          "mark": "PASS",
+          "solid": 0.6083246232992608,
+          "difference": 0.035411288370416516,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E3:inPlane",
@@ -836,10 +846,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 1.5842894540880863,
           "calculix": 1.676137353364832,
-          "difference": -0.05479735839808231,
-          "mark": "MISS",
+          "solid": 1.615508027939648,
+          "difference": -0.01932430746963021,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E3:outOfPlane",
@@ -849,10 +860,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 4.539017734101816,
           "calculix": 4.684547782939725,
-          "difference": -0.031065975966325432,
-          "mark": "MISS",
+          "solid": 4.608085098559917,
+          "difference": -0.014988300558877454,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E3:torsion",
@@ -862,10 +874,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 0.5932450125286484,
           "calculix": 0.601870483672598,
-          "difference": -0.01433110839946361,
-          "mark": "PASS",
+          "solid": 0.5694249450454717,
+          "difference": 0.04183179484923083,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "E4:inPlane",
@@ -875,10 +888,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 5.816375168070087,
           "calculix": 6.197986432220394,
-          "difference": -0.061570199987287966,
-          "mark": "MISS",
+          "solid": 5.77308788977402,
+          "difference": 0.00749811524136712,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E4:outOfPlane",
@@ -888,10 +902,11 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 24.540742052136128,
           "calculix": 25.883876323073206,
-          "difference": -0.05189076992072439,
-          "mark": "MISS",
+          "solid": 24.169184043163117,
+          "difference": 0.015373212778282186,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "E4:torsion",
@@ -901,7 +916,8 @@
           "knownSource": "EPRI TR-110162 (1998), section 7 regression of its shell FE",
           "app": 1.300915922800049,
           "calculix": 1.3410261828851473,
-          "difference": -0.029910124497944612,
+          "solid": 1.3032018353939623,
+          "difference": -0.0017540741056600861,
           "mark": "PASS",
           "gate": "ok",
           "why": null
@@ -912,7 +928,8 @@
           "unit": "",
           "app": 0.369204093872589,
           "calculix": 0.44245138783415366,
-          "difference": -0.1655487946825478,
+          "solid": 0.28541151039885027,
+          "difference": 0.29358515834432275,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -923,7 +940,8 @@
           "unit": "",
           "app": 0.5109196395630616,
           "calculix": 0.5869287677805701,
-          "difference": -0.12950315675432245,
+          "solid": 0.4476867249907038,
+          "difference": 0.1412436667039232,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -934,29 +952,8 @@
           "unit": "",
           "app": 0.30291993898007336,
           "calculix": 0.31823039648713647,
-          "difference": -0.048111235369315164,
-          "mark": "MISS",
-          "gate": "ok",
-          "why": "recorded miss, unchanged"
-        },
-        {
-          "id": "EX:FA:Cu",
-          "quantity": "Example, FA 1 kN: circumferential hot spot at Cu",
-          "unit": "MPa",
-          "app": 0.0325211476663018,
-          "calculix": 0.029870845878953185,
-          "difference": 0.08872536780808082,
-          "mark": "MISS",
-          "gate": "ok",
-          "why": "recorded miss, unchanged"
-        },
-        {
-          "id": "EX:FA:Cl",
-          "quantity": "Example, FA 1 kN: circumferential hot spot at Cl",
-          "unit": "MPa",
-          "app": 0.06604984396733721,
-          "calculix": 0.07180967907385243,
-          "difference": -0.0802097319024575,
+          "solid": 0.14547307966765882,
+          "difference": 1.0823092469899618,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -967,7 +964,8 @@
           "unit": "MPa",
           "app": 2.504260483880154,
           "calculix": 2.2879414929062807,
-          "difference": 0.0945474312365795,
+          "solid": 2.0442348227911564,
+          "difference": 0.2250356250466803,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -978,29 +976,56 @@
           "unit": "MPa",
           "app": -1.2948762384635382,
           "calculix": -1.2335661574539756,
-          "difference": 0.049701494029395166,
+          "solid": -1.6602864897665623,
+          "difference": -0.22008867358452167,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
         },
         {
-          "id": "EX:MC:Du",
-          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Du",
+          "id": "BE:FA:Cu",
+          "quantity": "No pad, FA 1 kN: circumferential hot spot at Cu",
           "unit": "MPa",
-          "app": 2.591607862359558,
-          "calculix": 2.5838817347997924,
-          "difference": 0.0029901242985350684,
+          "app": 2.070401220222004,
+          "calculix": 2.093872458383567,
+          "solid": 2.029850059342782,
+          "difference": 0.01997741689962651,
           "mark": "PASS",
           "gate": "ok",
           "why": null
         },
         {
-          "id": "EX:MC:Dl",
-          "quantity": "Example, MC 1 kN·m: circumferential hot spot at Dl",
+          "id": "BE:FA:Cl",
+          "quantity": "No pad, FA 1 kN: circumferential hot spot at Cl",
           "unit": "MPa",
-          "app": -1.3915799818532733,
-          "calculix": -1.2708018389973919,
-          "difference": 0.09504089398483262,
+          "app": -1.2966149854505873,
+          "calculix": -1.3066857964502345,
+          "solid": -1.4102524033583281,
+          "difference": -0.08057948891781963,
+          "mark": "MISS",
+          "gate": "ok",
+          "why": "recorded miss, unchanged"
+        },
+        {
+          "id": "BE:MC:Du",
+          "quantity": "No pad, MC 1 kN·m: circumferential hot spot at Du",
+          "unit": "MPa",
+          "app": 55.50839823322936,
+          "calculix": 56.07250771854639,
+          "solid": 54.211392207171365,
+          "difference": 0.02392497173106012,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "BE:MC:Dl",
+          "quantity": "No pad, MC 1 kN·m: circumferential hot spot at Dl",
+          "unit": "MPa",
+          "app": -41.594808121081144,
+          "calculix": -41.956267687784525,
+          "solid": -43.858254691524,
+          "difference": -0.05160822258803399,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1074,7 +1099,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 5.4341991315063884,
           "calculix": 5.721961540374154,
-          "difference": -0.05029086736031241,
+          "solid": 5.164446641928059,
+          "difference": 0.05223260269325225,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1087,7 +1113,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 20.987180413343534,
           "calculix": 22.03635652373828,
-          "difference": -0.0476111424892105,
+          "solid": 20.08905135040696,
+          "difference": 0.044707390472093156,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1100,10 +1127,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 0.610733647381699,
           "calculix": 0.6195315539395089,
-          "difference": -0.014200901474453187,
-          "mark": "PASS",
+          "solid": 0.5878346919908655,
+          "difference": 0.03895475327133191,
+          "mark": "MISS",
           "gate": "ok",
-          "why": null
+          "why": "recorded miss, unchanged"
         },
         {
           "id": "13:inPlane",
@@ -1113,10 +1141,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 4.890864301835571,
           "calculix": 5.161843308944354,
-          "difference": -0.052496558087928524,
-          "mark": "MISS",
+          "solid": 4.748432533205281,
+          "difference": 0.02999553381758724,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "13:outOfPlane",
@@ -1126,10 +1155,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 17.1126425252373,
           "calculix": 17.987880055990075,
-          "difference": -0.04865706953951576,
-          "mark": "MISS",
+          "solid": 17.071740559587454,
+          "difference": 0.0023958872563156763,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "13:torsion",
@@ -1139,10 +1169,11 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 1.0351050859865891,
           "calculix": 1.074008617417882,
-          "difference": -0.0362227367642769,
-          "mark": "MISS",
+          "solid": 1.0081361002421825,
+          "difference": 0.026751334207680832,
+          "mark": "PASS",
           "gate": "ok",
-          "why": "recorded miss, unchanged"
+          "why": null
         },
         {
           "id": "17:inPlane",
@@ -1152,7 +1183,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 7.3978416810529986,
           "calculix": 8.040142223051514,
-          "difference": -0.07988671396346769,
+          "solid": 7.724582943501279,
+          "difference": -0.04229888718110908,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1165,7 +1197,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 33.94315381873641,
           "calculix": 37.08581934576213,
-          "difference": -0.0847403558143266,
+          "solid": 35.83279505068551,
+          "difference": -0.052734966091152025,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1178,7 +1211,8 @@
           "knownSource": "EPRI TR-110996 (1998), Table 4-2, load cases 1 to 3 (its own shell FE)",
           "app": 3.466228002853051,
           "calculix": 3.7138146401839327,
-          "difference": -0.06666639596170565,
+          "solid": 3.6059800318833393,
+          "difference": -0.03875563031259999,
           "mark": "MISS",
           "gate": "ok",
           "why": "recorded miss, unchanged"
@@ -1188,6 +1222,153 @@
       "elements": {
         "app": 7032,
         "calculix": 1740
+      }
+    },
+    {
+      "id": "pair",
+      "title": "Two nozzles close together on one pipe (whole-shell FE, roadmap 3.4a)",
+      "about": {
+        "compares": "Two equal nozzles 1.4 diameters apart in a row along one pipe, in one model: the stress at each weld toe with the other nozzle's effect in it. The app's model is the whole-shell FE that no tab uses yet.",
+        "inputs": [
+          {
+            "label": "Pipe OD, wall, length",
+            "value": "254, 6.35, 990.6",
+            "unit": "mm",
+            "source": "EPRI TR-110162 E1, as the trunnion case"
+          },
+          {
+            "label": "Nozzle OD, wall, length to the load",
+            "value": "88.9, 5.49, 200",
+            "unit": "mm",
+            "source": "chosen: 3 in schedule 40"
+          },
+          {
+            "label": "Between the two centres",
+            "value": "124.46",
+            "unit": "mm",
+            "source": "chosen: 1.4 nozzle diameters"
+          }
+        ],
+        "sketch": {
+          "kind": "pipe",
+          "name": "one of the two",
+          "D": 254,
+          "L": 990.6,
+          "t": 6.35,
+          "attachment": {
+            "width": 88.9,
+            "height": 200,
+            "label": "OD 88.9, two in a row",
+            "tall": "arm 200"
+          },
+          "load": "FA, ML, MC"
+        }
+      },
+      "rows": [
+        {
+          "id": "PULL:1:Au",
+          "quantity": "both pulled, 1 kN: longitudinal hot spot at Au of the first",
+          "unit": "MPa",
+          "app": 2.7279316553668753,
+          "calculix": 2.781957573267207,
+          "difference": -0.019420108494638932,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "PULL:1:Bu",
+          "quantity": "both pulled, 1 kN: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": 3.838477160288441,
+          "calculix": 3.815466112683178,
+          "difference": 0.00603099252507322,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "PULL:1:Cu",
+          "quantity": "both pulled, 1 kN: circumferential hot spot at Cu of the first",
+          "unit": "MPa",
+          "app": 15.430541141757644,
+          "calculix": 15.353851876359894,
+          "difference": 0.004994789972920577,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:1:Bu",
+          "quantity": "only the first pulled, 1 kN: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": 4.167259433983987,
+          "calculix": 4.10603249352257,
+          "difference": 0.014911460286299416,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:1:Cu",
+          "quantity": "only the first pulled, 1 kN: circumferential hot spot at Cu of the first",
+          "unit": "MPa",
+          "app": 10.965820651142305,
+          "calculix": 10.916478555509794,
+          "difference": 0.004519964508848506,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ONE:2:Cu",
+          "quantity": "only the first pulled, 1 kN: circumferential hot spot at Cu of the second",
+          "unit": "MPa",
+          "app": 4.464714893806593,
+          "calculix": 4.437373342323375,
+          "difference": 0.00616165226000609,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ALONG:1:Au",
+          "quantity": "both bent along the pipe, 1 kN·m: longitudinal hot spot at Au of the first",
+          "unit": "MPa",
+          "app": 143.28186543814365,
+          "calculix": 144.0601423543775,
+          "difference": -0.005402444447953791,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ALONG:1:Bu",
+          "quantity": "both bent along the pipe, 1 kN·m: longitudinal hot spot at Bu of the first",
+          "unit": "MPa",
+          "app": -191.61604364883803,
+          "calculix": -188.93655790816484,
+          "difference": 0.01418193371541987,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        },
+        {
+          "id": "ACROSS:1:Du",
+          "quantity": "both bent across it, 1 kN·m: circumferential hot spot at Du of the first",
+          "unit": "MPa",
+          "app": 447.73534132931616,
+          "calculix": 447.0167507481508,
+          "difference": 0.0016075249528404445,
+          "mark": "PASS",
+          "gate": "ok",
+          "why": null
+        }
+      ],
+      "errors": [],
+      "elements": {
+        "app": 19790,
+        "calculix": 3344
       }
     },
     {

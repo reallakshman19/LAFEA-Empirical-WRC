@@ -29,6 +29,10 @@ import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFiel
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
+import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
+import { NOT_READ } from '../fatigue/not-read.js';
+import { BRANCH_STATE_LOADS, branchFatigueData } from './branch-fatigue.js';
+
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
@@ -38,7 +42,6 @@ const store = {
 };
 
 const CONTROLS = Object.freeze({ prefix: 'branch', attr: 'data-bk' });
-
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
 export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./branch-worker.js', import.meta.url), { type: 'module' }));
@@ -79,6 +82,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
         <div data-slot="fe-results"></div>
         <details class="wrc__limits"><summary>Limits of the shell FE</summary><ol data-role="fe-limits">${BRANCH_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <section data-slot="joint"></section>
+        <section data-slot="fatigue" data-role="branch-fatigue"></section>
       </div>
       </div>
     </div>`;
@@ -87,7 +91,18 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   let result = null;
   let run = null;
   let tick = null;
-  const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker });
+  let fatigue = null;
+  const joint = mountBranchJoint($('[data-slot="joint"]'), { getState: () => state, startWorker, onRun: () => fatigue?.refresh() });
+  // Roadmap 3.2: the tab has no loads, so the screen gives, for each moment alone, the range the typed cycles allow.
+  // Read from the run with the rigid weld only (branch-fatigue.js says why).
+  fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+    name: 'branch',
+    notRead: () => NOT_READ.branch,
+    intro: 'From the shell FE with the rigid weld ("How much the weld matters" above): the highest hot-spot stress across the weld toe, on the run or on the branch, for 1 kN·m of each moment on the branch, with the run\'s beam stress kept in, and the range of that moment alone that the typed cycles allow. Moments that cycle together add their stresses; this table does not combine them. Torsion gets no allowed range, because it can read low; to see whether a torsion already fails, type it between two load states. Torsion that is the same in both states has no range.',
+    zeroWords: 'For 1 kN·m of each moment alone',
+    statesHtml: (s) => ['A', 'B'].map((k) => loadStateHtml(k, `State ${k}, moments on the branch's end`, BRANCH_STATE_LOADS, s)).join(''),
+    rowsOf: (settings) => branchFatigueData(joint.runOf('rigid'), settings),
+  });
 
   function fill() {
     for (const [path, options] of Object.entries(branchScheduleOptions(state))) setOptions(host, CONTROLS.attr, path, options);
@@ -134,6 +149,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
     joint.refresh();
+    fatigue.refresh();
   }
 
   const runKey = () => JSON.stringify(branchFeSpec(state));
@@ -233,6 +249,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     getCase: () => structuredClone(state),
     setCase(c) { state = normalizeBranchCase(c); store.set(state); fill(); render(); },
     getResult: () => result,
-    destroy() { stop(); joint.destroy(); host.replaceChildren(); },
+    destroy() { stop(); joint.destroy(); fatigue.destroy(); host.replaceChildren(); },
   };
 }

@@ -1,5 +1,5 @@
 /**
- * The results page: draws results.json (written by tools/calculix/run.mjs), convergence.json and solid.json. It judges nothing and
+ * The results page: draws results.json (written by tools/calculix/run.mjs), convergence.json, solid.json and sizes.json. It judges nothing and
  * holds no result of its own. The same page, in its light look, is what is printed and what "Download record" saves.
  */
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -13,8 +13,9 @@ const STEPS = [
   ['Surface stress from CalculiX', 'σ = (σ₁ + σ₂)/2 ± √3·(σ₁ − σ₂)/2, with σ₁, σ₂ at the two points through the wall', 'CalculiX solves an S8R shell as a 20-node solid with 2 × 2 × 2 points (CalculiX CrunchiX manual, S8R); a straight line through ±1/√3 of the half wall'],
   ['Hot-spot stress', 'σ = 1.67·σ(0.4·t) − 0.67·σ(1.0·t) from the weld toe', 'IIW structural hot-spot stress, linear extrapolation, as the app reads it'],
   ['Flexibility k', 'the cap\'s turn less the beam parts, as a length of pipe in its own diameters: EPRI\'s definition', 'EPRI TR-110162 (trunnion), EPRI TR-110996 (branch); the app\'s own function, given CalculiX\'s turns'],
-  ['Solid model', 'rigid cap moved by unit amounts; the unit loads are the sums of those steps whose reactions give them', 'CalculiX C3D20R, 20-node bricks; no weld bead; the pad joined to the pipe over its whole face, as both shell codes take it'],
+  ['Solid model', 'rigid cap moved by unit amounts; the unit loads are the sums of those steps whose reactions give them', 'CalculiX C3D20R, 20-node bricks; no weld bead unless a leg is named; the pad joined to the pipe over its whole face, as both shell codes take it'],
   ['Hot-spot stress in the solid', 'the same equation, on the surface, from the toe on the outside of the wall', 'IIW structural hot-spot stress; the shells place their toe on the mid-wall'],
+  ['Largest stress intensity, by size', 'max(|σₕ|, |σₓ|, |σₕ − σₓ|), σₕ round the pipe and σₓ along it, the pipe\'s beam stress included', 'Tresca, at the points on the attachment\'s two axes that the load bends, outside and inside; no shear there by symmetry'],
   ['Buckling pressure', 'p = factor × reference pressure × (1 + t/(2·Rm))', 'CalculiX *BUCKLE; the last term brings its pressure, on the outer face, to the app\'s mid-wall'],
 ];
 
@@ -90,14 +91,15 @@ export function sketchSvg(s) {
 
 function caseHtml(c, study, scale, limit) {
   const passed = c.rows.filter((r) => r.mark === 'PASS').length;
-  const known = c.rows.some((r) => r.known !== undefined);
+  const known = c.rows.some((r) => r.known !== undefined); const judged = c.rows.some((r) => r.solid !== undefined);
   const sources = [...new Set(c.rows.map((r) => r.knownSource).filter(Boolean))];
   const plotted = study && c.rows.find((r) => r.id === study.quantity);
-  const row = (r) => `<tr><td>${esc(r.quantity)}</td>${known ? `<td class="n">${num(r.known)}</td>` : ''}<td class="n">${r.whole ? r.app : num(r.app)}</td><td class="n">${r.whole ? r.calculix : num(r.calculix)}</td><td>${esc(r.unit)}</td><td class="n">${percent(r.difference)}</td><td class="bar">${differenceBar(r.difference, { ...scale, limit }, r.mark)}</td><td class="mark ${r.mark.split(' ')[0]}">${r.mark}</td></tr>`;
+  const row = (r) => `<tr><td>${esc(r.quantity)}</td>${known ? `<td class="n">${num(r.known)}</td>` : ''}<td class="n">${r.whole ? r.app : num(r.app)}</td><td class="n">${r.whole ? r.calculix : num(r.calculix)}</td>${judged ? `<td class="n">${num(r.solid)}</td>` : ''}<td>${esc(r.unit)}</td><td class="n">${percent(r.difference)}</td><td class="bar">${differenceBar(r.difference, { ...scale, limit }, r.mark)}</td><td class="mark ${r.mark.split(' ')[0]}">${r.mark}</td></tr>`;
   return `<section class="card" id="${esc(c.id)}">
     <div class="casehead"><h2>${esc(c.title)}</h2><span class="mark ${passed === c.rows.length ? 'PASS' : 'MISS'}">${passed} of ${c.rows.length} within 3 %</span></div>
     <p>${esc(c.about.compares)}</p>${c.errors.map((e) => `<p class="mark MISS">${esc(e)}</p>`).join('')}
-    <div class="scroll"><table><tr><th>Quantity</th>${known ? '<th class="n">Published or exact</th>' : ''}<th class="n">App</th><th class="n">CalculiX</th><th>Unit</th><th class="n">Difference</th><th>Band: ±3 %</th><th>Mark</th></tr>${c.rows.map(row).join('')}</table></div>
+    <div class="scroll"><table><tr><th>Quantity</th>${known ? '<th class="n">Published or exact</th>' : ''}<th class="n">App</th><th class="n">CalculiX${judged ? ' shells' : ''}</th>${judged ? '<th class="n">Solid model</th>' : ''}<th>Unit</th><th class="n">Difference</th><th>Band: ±3 %</th><th>Mark</th></tr>${c.rows.map(row).join('')}</table></div>
+    ${judged ? '<p class="muted">Where there is a solid model\'s value, the difference and the mark are against it; otherwise against CalculiX\'s shells.</p>' : ''}
     ${sources.map((s) => `<p class="muted">Published or exact: ${esc(s)}.</p>`).join('')}
     <div class="pair"><div><h3>Model${c.about.sketch.name ? ` (${esc(c.about.sketch.name)})` : ''}, mm</h3>${sketchSvg(c.about.sketch)}</div>
     <div>${plotted ? `<h3>Mesh convergence: ${esc(plotted.quantity)}${plotted.unit ? `, ${esc(plotted.unit)}` : ''}</h3><div class="legend"><span><i style="background:var(--app)"></i>App</span><span><i style="background:var(--ccx)"></i>CalculiX</span>${plotted.known === undefined ? '' : '<span>Dashed: published or exact</span>'}<span>Large dot: the mesh compared</span></div>${convergencePlot(study, plotted)}` : `<h3>Mesh convergence</h3><p class="muted">${c.id === 'flange' ? 'Both codes solve the same mesh, so none is plotted.' : 'None: both codes give the closed-form answer already.'}</p>`}</div></div>
@@ -121,7 +123,7 @@ export function solidHtml(results, solid) {
   const spot = rows.find((r) => r.shellSpot !== undefined);
   const names = Object.fromEntries(results.cases.find((c) => c.id === 'trunnion').rows.map((r) => [r.id, r]));
   const within = published.filter((r) => Math.abs(r.app / r.solid - 1) <= results.limit).length;
-  return `<section class="card" id="solid"><div class="casehead"><h2>Against a solid model</h2><span class="muted">CalculiX ${esc(solid.calculix)}, C3D20R, run ${esc(solid.date)}; changes no mark</span></div>
+  return `<section class="card" id="solid"><div class="casehead"><h2>Against a solid model</h2><span class="muted">CalculiX ${esc(solid.calculix)}, C3D20R, run ${esc(solid.date)}; the judge of these quantities</span></div>
     <p>Both codes above treat a wall as a shell. A solid model does not, so it shows which of them to believe where they differ. On the ${published.length} EPRI flexibilities the app is nearer the solid on ${published.filter((r) => closer(r) === 'App').length}, and within 3 % of it on ${within}.</p>
     <h3>Flexibility k</h3>${table(flexible)}
     <h3>Hot-spot stress at the weld toe</h3>${table(rows.filter((r) => r.unit !== ''))}
@@ -133,7 +135,45 @@ export function solidHtml(results, solid) {
   </section>`;
 }
 
-export function pageHtml(results, convergence, solid) {
+/** sizes.json (tools/calculix/solid/sizes.mjs): the app's stress against the solid's, size by size. */
+export function sizesHtml(sizes, limit) {
+  const of = (family) => sizes.rows.filter((r) => r.family === family);
+  /** null where the app has no stress to read: beside a large trunnion on a thick wall or pad. */
+  const off = (app, r, load) => (app[load] === null ? null : app[load] / r.solid[load] - 1);
+  const span = (all) => { const list = all.filter((v) => v !== null); const [a, b] = [Math.min(...list), Math.max(...list)]; return `${percent(a)} to ${percent(b)}`.replaceAll(' %', '\u00a0%'); };
+  const cell = (d) => `<td class="n${d !== null && d < -limit ? ' MISS' : ''}">${percent(d)}</td>`;
+  const table = (head, rows) => `<div class="scroll"><table>${head}${rows.map((r) => `<tr>${r.join('')}</tr>`).join('')}</table></div>`;
+  const given = (...values) => values.map((v) => `<td class="n">${v === undefined ? '—' : esc(v)}</td>`);
+  const heads = (...names) => names.map((n) => `<th class="n">${n}</th>`).join('');
+  const across = (rows, app, load) => span(rows.map((r) => off(app(r), r, load)));
+  const plain = of('trunnion'); const welded = [...of('trunnion-weld'), ...of('branch-weld')]; const branches = of('branch-weld');
+  const against = (r, run, load) => (r.across[run][load] === null ? null : r.across[run][load] / r.across.solid[load] - 1); const wide = (rows, run, load) => span(rows.map((r) => against(r, run, load))); const bare = of('trunnion-weld').filter((r) => !r.pad);
+  const joints = (first, second, value) => table(`<tr><th rowspan="2">Joint</th>${['Rm/T', 'd/D', 't/T', 'Leg/T', 'Pad'].map((n) => `<th class="n" rowspan="2">${n}</th>`).join('')}<th class="n" colspan="3">${first}</th><th class="n" colspan="3">${second}</th></tr><tr>${heads('FA', 'MC', 'ML', 'FA', 'MC', 'ML')}</tr>`,
+    welded.map((r) => [`<td>${r.family === 'branch-weld' ? 'Branch' : r.example ? 'Trunnion, the tab\'s example' : 'Trunnion'}</td>`, ...given(r.radius, r.size, r.tube, r.leg, r.pad), ...[0, 1].flatMap((k) => ['FA', 'MC', 'ML'].map((load) => cell(value(r, k, load))))]));
+  const walls = (r) => r.radius * r.size; const nozzles = of('nozzle').sort((a, b) => walls(a) - walls(b) || a.radius - b.radius);
+  const [small, large] = [nozzles.filter((r) => walls(r) <= 10.01), nozzles.filter((r) => walls(r) > 12.01)]; const same = (r) => r.app;
+  const low = plain.every((r) => ['FA', 'MC'].every((load) => off(r.app, r, load) < 0));
+  const moved = Math.max(...sizes.rows.flatMap((r) => Object.values(r.finer ?? {}).map(Math.abs)));
+  return `<section class="card" id="sizes"><div class="casehead"><h2>By size: the app's joint stresses against the solid</h2><span class="muted">CalculiX ${esc(sizes.calculix)}, C3D20R, run ${esc(sizes.date)}; app run ${esc(sizes.appDate)}; changes no mark</span></div>
+    <p>App ÷ solid − 1 for the hot-spot stress at the toe, on ${sizes.rows.length} sizes. Red: the app reads low by more than ${limit * 100} %. Rm and T are the pipe's mean radius and wall, d/D the two outside diameters, t the trunnion's or branch's wall. Pad: its share of pipe and pad together.</p>
+    <h3>Beside a trunnion, no weld bead</h3>
+    <p>Stress round the pipe, outside. The app reads ${low ? 'low on every size under both loads: ' : ''}${across(plain, same, 'FA')} for a push (FA), ${across(plain, same, 'MC')} for a moment round the pipe (MC).${low ? ' It places the toe on the pipe\'s mid-wall; the real one is on the outside, nearer the trunnion.' : ' It reads at the toe where the two outside surfaces meet.'}${plain.some((r) => r.app.FA === null) ? ' A dash: the toe is so close to the shells\' own weld line that the app has no stress to read, and it says so.' : ''}</p>
+    ${table(`<tr>${heads('Rm/T', 'd/D', 't/T', 'Pad', 'FA', 'MC')}</tr>`, plain.map((r) => [...given(r.radius, r.size, r.tube, r.pad), cell(off(r.app, r, 'FA')), cell(off(r.app, r, 'MC'))]))}
+    <h3>With a fillet weld: the two joints the tabs compare</h3>
+    <p>Largest stress intensity at the weld's toe on the pipe. The Branch and Trunnion tabs show both joints: joined at the weld line, and rigid over the weld's leg. On the ${branches.length} branches, under a moment round the run (MC), the joint at the weld line reads ${across(branches, (r) => r.app.line, 'MC')} and the rigid weld ${across(branches, (r) => r.app.rigid, 'MC')}. Leg/T: the weld's leg in walls of the pipe.</p>
+    ${joints('At the weld line', 'Rigid weld', (r, k, load) => off([r.app.line, r.app.rigid][k], r, load))}
+    <h3>With a fillet weld: the tabs' main result, which has no weld</h3>
+    <p>Largest stress across the weld's toe: along the pipe on its axis, round the pipe beside the joint. A fatigue check uses this stress. The solid has the weld; the tabs' main run does not.</p>
+    <p>On the ${branches.length} branches, under a moment round the run (MC), the main run reads ${wide(branches, 'main', 'MC')} and the rigid weld ${wide(branches, 'rigid', 'MC')}. On the ${bare.length} trunnions without a pad, the main run reads ${wide(bare, 'main', 'FA')} under FA, ${wide(bare, 'main', 'MC')} under MC and ${wide(bare, 'main', 'ML')} under ML.${low ? ' Beside a trunnion the app\'s toe is too far round the pipe, which happens to be near where a real weld ends: a close figure there does not show that the reading is right.' : ''}</p>
+    ${joints('Main run, no weld', 'Rigid weld', (r, k, load) => against(r, ['main', 'rigid'][k], load))}
+    <h3>Round the nozzle check's attachment</h3>
+    <p>Largest stress intensity at the attachment's edge. The app's attachment is a plate ${esc(sizes.plate)} walls thick; the solid's is a full steel bar. The attachment's radius in pipe walls, r0/T, orders the differences. Up to 10 walls the app reads ${across(small, same, 'FA')} under a push (P). Above 12 walls it reads ${across(large, same, 'FA')} under P, ${across(large, same, 'MC')} under Mc and ${across(large, same, 'ML')} under Ml.</p>
+    ${table(`<tr>${heads('r0/T', 'Rm/T', 'r0/Rm', 'P', 'Mc', 'Ml')}</tr>`, nozzles.map((r) => [...given(walls(r).toFixed(1), r.radius, r.size), ...['FA', 'MC', 'ML'].map((load) => cell(off(r.app, r, load)))]))}
+    <p class="muted">Pipe outside diameter ${esc(sizes.pipe.outsideDiameter)} mm, ${esc(sizes.pipe.length)} mm long, clamped at both ends (the tab's example keeps its own sizes); one load at a time; no pressure. ${sizes.rows.filter((r) => r.finer).length} of the solids were solved again on a finer mesh, which moved no stress shown by more than ${percent(moved).slice(1)}. The stresses are in sizes.json.</p>
+  </section>`;
+}
+
+export function pageHtml(results, convergence, solid, sizes) {
   const rows = results.cases.flatMap((c) => c.rows);
   const count = (mark) => rows.filter((r) => r.mark === mark).length;
   const found = rows.map((r) => r.difference).filter((d) => d !== null);
@@ -144,11 +184,12 @@ export function pageHtml(results, convergence, solid) {
   return `<header class="head"><div><h1>App FE against CalculiX</h1><div class="muted">CalculiX ${esc(results.calculix)}, run ${esc(results.date)}. A second finite element code on the same cases, each on its own mesh (the flange: the same mesh).</div></div>
     <div class="actions"><button type="button" data-do="print">Print</button><button type="button" data-do="download">Download record</button></div></header>
     <section class="card"><div class="casehead"><h2>${count('PASS')} of ${rows.length} quantities within 3 %</h2><span class="mark ${count('PASS') === rows.length ? 'PASS' : 'MISS'}">${count('PASS') === rows.length ? 'PASS' : `${rows.length - count('PASS')} outside`}</span></div>
-    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''} At a joint, or on a thick wall, a shell is not the judge: see <a href="#solid">the solid model</a>.</p>` : ''}
+    ${core ? `<p>Which code to believe: on a cylinder with an exact answer (${esc(core.quantity.split(',')[1].trim())}), CalculiX is ${percent(core.calculix / core.known - 1)} from it and the app ${percent(core.app / core.known - 1)}.${stiffer ? ' Wherever a number below is outside 3 %, the app is the stiffer code: it moves less, shows lower stress, or buckles at a higher pressure.' : ''} At a joint, or on a thick wall, a shell is not the judge: ${rows.filter((r) => r.solid !== undefined).length} quantities there are judged against <a href="#solid">the solid model</a>, the others against CalculiX's shells.</p>` : ''}
     <div class="scroll"><table><tr><th>Case</th><th class="n">Within 3 %</th><th class="n">Largest difference</th><th>Mark</th></tr>${results.cases.map(line).join('')}</table></div>
     <p class="muted">CalculiX's own shell elements were first run on the repository's NC01 benchmarks: ${results.elementChecks.filter((e) => e.ok).length} of ${results.elementChecks.length} pass.</p></section>
     ${results.cases.map((c) => caseHtml(c, convergence[c.id], scale, results.limit)).join('')}
     ${solidHtml(results, solid)}
+    ${sizesHtml(sizes, results.limit)}
     <section class="card"><h2>How the numbers are made</h2><div class="scroll"><table><tr><th>Step</th><th>Equation</th><th>Source</th></tr>${STEPS.map((s) => `<tr>${s.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
     <p class="muted">Not compared: peak stresses on a weld line, which rise with every finer mesh in both codes. The decks and the scripts are in tools/calculix.</p></section>`;
 }
@@ -159,7 +200,7 @@ async function start() {
   let results;
   try {
     results = await (await read('./results.json')).json();
-    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json(), await (await read('./solid.json')).json());
+    page.innerHTML = pageHtml(results, await (await read('./convergence.json')).json(), await (await read('./solid.json')).json(), await (await read('./sizes.json')).json());
   } catch (error) { page.textContent = `The results could not be shown: ${error.message}`; return; }
   const show = (e) => {
     const target = e.target.closest?.('[data-tip]');

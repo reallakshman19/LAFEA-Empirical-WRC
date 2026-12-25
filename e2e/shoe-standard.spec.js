@@ -62,12 +62,17 @@ test('a standard shoe fills in from the database, shows where it came from and w
   expect((await caseOf(page)).cases.length).toBe(before.cases.length);
 });
 
-test('the source is kept in this browser, and stainless 316L above 400 °C asks for Sh (D3)', async ({ page }) => {
+test('the source is kept in this browser, and stainless 316L past the table asks for Sh', async ({ page }) => {
   const shoe = shoeOf(page);
-  const db = await fill(shoe, { cls: 'SS', tempC: '450' });
-  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Type Sh');
+  const db = await fill(shoe, { cls: 'SS', tempC: '500' });
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText(/Type Sh: .*up to 482 °C/u);
   await expect(shoe.locator('[data-sk="materials.Sh"]')).toHaveValue('');
   await expect(shoe.locator('.shoe__notes').first()).toContainText('D3');
+  // NPS 10 Sch 10S takes B36.19M's wall, and says what the workbook had (D8).
+  await expect(shoe.locator('[data-sk="pipe.wall"]')).toHaveValue('4.19');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('ASME B36.19M-2004, NPS 10 Sch 10S. The retired workbook had 4.49 mm');
+  await expect(shoe.locator('[data-sk="pad.thickness"]')).toHaveValue('4.19');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Pad thickness: 4.19 mm');
   await page.reload();
   await page.locator('#empirical-tab-SHOE').click();
   await expect(shoeOf(page).locator('[data-role="shoe-source"]')).toContainText('NPS 10 SS');
@@ -85,8 +90,8 @@ test('the weld table gives the weld sheet\'s own section, and allowables fill fr
   await db.getByRole('button', { name: 'Fill only Sc, Sh and the shoe allowable' }).click();
   await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Allowables filled');
   const want = await page.evaluate(async () => {
-    const { valueAt } = await import('/src/app/shoe/shoe-lookup.js');
-    return [valueAt('A106 Gr.B', 250).MPa, valueAt('A283 Gr.C', 250).MPa];
+    const { allowableAt } = await import('/src/app/shoe/shoe-lookup.js');
+    return [allowableAt('A106 Gr.B', 250).MPa, allowableAt('A283 Gr.C', 250).MPa];
   });
   const c = await caseOf(page);
   expect([c.materials.Sh, c.materials.shoeS]).toEqual(want);
@@ -187,7 +192,7 @@ test('stainless: 316L by default, 316 by choice; only shown where it matters', a
   await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
   const source = shoe.locator('[data-role="shoe-source"]');
   await expect(source).toContainText('300 °C, 316L values');
-  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('the next hotter one is used: the safe side');
+  await expect(db.locator('[data-role="shoe-standard-notes"]')).toContainText('Stainless: 316L values, the lower ones');
   const low = (await caseOf(page)).materials;
   await expect(shoe.locator('[data-case-result]')).toHaveCount(5); // it runs: nothing is left to type
 
@@ -195,7 +200,7 @@ test('stainless: 316L by default, 316 by choice; only shown where it matters', a
   await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
   await expect(source).toContainText('300 °C, 316 values');
   const high = (await caseOf(page)).materials;
-  expect(Number(high.Sc)).toBeGreaterThan(1.2 * Number(low.Sc));
+  expect(Number(high.Sc)).toBeGreaterThan(1.19 * Number(low.Sc));
   expect(Number(high.Sh)).toBeGreaterThan(1.2 * Number(low.Sh));
   // The choice is kept with the case.
   await page.reload();
@@ -260,7 +265,7 @@ test('the size, schedule and materials are chosen from the database, an override
   await at('chosen.tempC').fill('200');
   await at('chosen.grade').selectOption('A106 Gr.B');
   await at('chosen.shoeGrade').selectOption('A516 Gr.60');
-  for (const path of ['materials.Sc', 'materials.Sh', 'materials.shoeS']) await expect(source(path)).toContainText('Source: ASME B31.3, 2014, Table A-1');
+  for (const path of ['materials.Sc', 'materials.Sh', 'materials.shoeS']) await expect(source(path)).toContainText('Source: ASME B31.3, 2022, Table A-1');
   await expect(shoe.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
   await at('pipe.wall').fill('8');
   await expect(source('pipe.wall')).toContainText('Override: ASME B36.10M, 2004');

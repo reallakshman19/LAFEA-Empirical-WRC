@@ -10,8 +10,17 @@ import { WRC_FE_MODE, wrcFeReference } from './wrc-calc.js';
 import { caseFor } from './vessel-model.js';
 
 export const FE_LOAD_KEYS = Object.freeze(['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt']);
-/** The options the panel's single-attachment cross-check passes to the worker. */
-export const VESSEL_FE_OPTIONS = Object.freeze({ plugFactor: 4 });
+/**
+ * The options the tab's cross-check passes to the worker, by the attachment's shape. A rectangular attachment (the lug
+ * model, lug-shell.js, here and in the modeller) keeps a plate 4 walls thick. A round attachment gets a plug 10 walls
+ * thick (owner, 23 Dec 2026, after ADV/CCX's solid comparison): with 4 walls the plug bent on thin shells with a large
+ * attachment and the stress at its edge read low, up to 37 % at r0/T 40; with 10 walls it reads from 8 % low to 18 %
+ * high under P, 4 % low to 13 % high under Mc, and 1 to 14 % low under Ml (r0/T 7 to 40).
+ */
+export const VESSEL_FE_OPTIONS = Object.freeze({ plugFactor: 4 }); // lugs, unchanged
+export const ROUND_FE_OPTIONS = Object.freeze({ plugFactor: 10 });
+/** The options for the attachment a reference stands for: 4 walls for a rectangle (lug), 10 for a round attachment. */
+export const feOptionsFor = (reference) => (reference?.geometry?.rectangular ? VESSEL_FE_OPTIONS : ROUND_FE_OPTIONS);
 /**
  * Rough seconds per run, for the estimate shown before starting: a nozzle 25–60 s on the shown mesh, a lug model longer;
  * with the two meshes that judge it (roadmap 1.1) about 3.8 times that, measured on the example vessel.
@@ -36,9 +45,9 @@ export function feReferenceFor(vessel, index, caseIndex) {
 
 /**
  * What a run depends on: the FE reads only the geometry and the loads in N and N·mm (nozzle-shell.js,
- * lug-shell.js), plus the options. Same key, same FE answer.
+ * lug-shell.js), plus the options (by default those for its shape, feOptionsFor). Same key, same FE answer.
  */
-export function feRunKey(reference, options = VESSEL_FE_OPTIONS) {
+export function feRunKey(reference, options = feOptionsFor(reference)) {
   // Numbers to 10 significant figures: switching units and back leaves round-off (−1500.0000000000002 N), not a new case.
   return JSON.stringify({ ok: Boolean(reference?.ok), geometry: reference?.geometry ?? null, loads: reference?.loadsBase ?? null, options },
     (_, value) => (typeof value === 'number' && Number.isFinite(value) ? Number(value.toPrecision(10)) : value));
@@ -46,9 +55,9 @@ export function feRunKey(reference, options = VESSEL_FE_OPTIONS) {
 
 /**
  * Every run the vessel needs, in order (attachment, then load case), and those that cannot run, with the reason.
- * `only` limits it to one attachment index.
+ * `only` limits it to one attachment index; `options` replaces the options by shape (feOptionsFor) for every run.
  */
-export function vesselFeRuns(vessel, { only = null, options = VESSEL_FE_OPTIONS } = {}) {
+export function vesselFeRuns(vessel, { only = null, options = null } = {}) {
   const runs = [];
   const skipped = [];
   vessel.attachments.forEach((attachment, index) => {
@@ -61,7 +70,7 @@ export function vesselFeRuns(vessel, { only = null, options = VESSEL_FE_OPTIONS 
       } else if (!FE_LOAD_KEYS.some((k) => reference.loadsBase?.[k])) {
         skipped.push({ ...base, reason: 'This load case has no loads.' });
       } else {
-        runs.push({ ...base, feMode: reference.feMode, rectangular: Boolean(reference.geometry?.rectangular), reference, key: feRunKey(reference, options) });
+        runs.push({ ...base, feMode: reference.feMode, rectangular: Boolean(reference.geometry?.rectangular), reference, key: feRunKey(reference, options ?? feOptionsFor(reference)) });
       }
     });
   });

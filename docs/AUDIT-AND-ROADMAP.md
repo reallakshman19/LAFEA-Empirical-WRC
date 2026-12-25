@@ -80,20 +80,50 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
-**2026-12-23: the nozzle FE's built-in plug is 4 walls (ADV/FEA-43).** On the owner's pick after ADV/FEA-42.
-`NOZZLE_FE_DEFAULTS.plugFactor` 20 to 4, the value the WRC tab (`VESSEL_FE_OPTIONS`), the modeller and the lug model
-pass, and the frozen nozzle checks and CalculiX use. The 20-wall plug made thin pipes ill-conditioned: on Rm 500, T 10,
-r0 50, L 4000, default mesh, P = 10 kN alone, the energy check (element energies against u·K·u, 1e-6 relative) failed
-on rounding (about 1.4e-6), with either solver. With 4 walls it passes, by IC(0) alone.
-- Only callers that passed no plug factor change. `wrc-pipe-trunnion-fe-check` section 3 compares a solid trunnion with
-  the nozzle model and now passes `plugFactor: 20` explicitly, so its recorded values stay (with 4 walls they would be
-  7.8, 7.4, 0.9, -1.2, -7.5 and -21.6 % apart instead of 0.1 to -5.9 %). `lafea-pl08-shell-direct-fallback-check`
-  keeps its 20-wall stall case the same way. `lafea-modeller-fe-whole-pipe-check` now compares with the tab's own plug
-  and still passes.
+**2026-12-25: the nozzle FE's built-in plug is 10 walls (ADV/FEA-43).** On the owner's pick after ADV/FEA-42 and
+PR 151. `NOZZLE_FE_DEFAULTS.plugFactor` 20 to 10, the plug the WRC tab passes for a round attachment
+(`ROUND_FE_OPTIONS`); lugs keep 4. The 20-wall plug made thin pipes ill-conditioned: on Rm 500, T 10, r0 50, L 4000,
+default mesh, P = 10 kN alone, the energy check (element energies against u·K·u, 1e-6 relative) failed on rounding
+(about 1.4e-6), with either solver. With 10 walls it passes, by IC(0) alone (governing 130.28 MPa); the coarse and
+fine study meshes pass too (the fine one through the PL-08 direct fallback).
+- Every app route already passes its plug, so no tab result moves. Only callers that passed none change:
+  `wrc-pipe-trunnion-fe-check` section 3 compares a solid trunnion with the nozzle model and now passes
+  `plugFactor: 20` explicitly, so its recorded values stay (with 10 walls they would be 9.3, 10.1, 6.5, 6.3, -5.3 and
+  -12.3 % apart instead of 8.8, 10.0, 6.1, 6.7, -3.7 and -5.9 %). `lafea-pl08-shell-direct-fallback-check` keeps its
+  20-wall stall case the same way. `lafea-modeller-fe-whole-pipe-check` now compares with the tab's round plug and
+  still passes.
 
 Checks:
-- new `scripts/wrc-nozzle-plug-default-check.mjs` (3 checks): the default is the app's 4; the energy case above is
-  accepted with the defaults; with a 20-wall plug it is still refused.
+- new `scripts/wrc-nozzle-plug-default-check.mjs` (3 checks): the default is the tab's round 10 and lugs keep 4; the
+  energy case above is accepted with the defaults; with a 20-wall plug it is still refused.
+
+**2026-12-24: the rest of the fatigue screen (ADV/FEA-48, roadmap 3.2).** The WRC 537 tab's nozzle, trunnion and lug FE have the
+screen too; each hot spot can have its own class; the range can be taken between two load states with the signs kept; it is
+now the principal stress within 60° of the perpendicular to the toe, never below the stress straight across; cycles of mixed size
+(slope 5, sum 0.5) can be chosen; f(t) is shown. Ranges can only rise (trunnion example's weld toe 9.458 to 11.917 MPa). The 8 WRC
+points, every hand number, recorded value, limit and solver default are unchanged. `wrc-fatigue-iiw-check` F11 to F15;
+docs/FATIGUE.md section 7.
+
+**2026-12-25: a lug solved with its weld on the WRC 537 tab (ADV/FEA-67, roadmap 3.2).** A plate with a rigid weld round it, read on both sides, so a lug can now get a fatigue verdict. Against 13 new CalculiX
+solids the higher side is level to 54 % high under a pull and bending. Torsion is judged on lugs up to 2 shell walls thick (39 to 82 % high) and gets no pass on thicker ones, whose own side reads up to 34 % low. No
+WRC 537 number, cross-check or limit changes. `wrc-lug-weld-check` and its falsifiers; docs/FATIGUE.md section 12.
+
+**2026-12-25: the rigid weld may twist round the joint (ADV/FEA-66, roadmap 3.2).** Its stresses drifted without end as the mesh round the weld was refined, because each
+cross-section also held the surface's turn about the weld's leg. That turn is now free. Over 30 joints and four loads 48 of 120 readings pass the convergence check, 19 before. A trunnion's torsion gets
+no pass any more: it reads up to 6 % low once settled. Only the rigid weld's numbers move; its six recorded values were recorded again. `wrc-weld-twist-check` and its falsifiers; docs/FATIGUE.md section 11.
+
+**2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
+no weld, and its out-of-plane stress read 12 to 21 % low against welded CalculiX solids on 7 of 8 branches. The rigid-weld run
+reads from 6.5 % low (two branches, d/D 0.75) to 21 % high, and the tab says so. Without that run there is no fatigue result, and
+the reason is given. Its stress seldom converges, so most moments get no allowed range. No solver default, recorded value or limit
+moves; the main run's own table is unchanged. Check `wrc-branch-fatigue-weld-check` and its falsifiers; docs/BRANCH.md section 6.
+
+**2026-12-24: fatigue screen, no verdict without convergence (ADV/FEA-46, roadmap 3.2).** A hot spot whose range has not
+passed the convergence verdict on three meshes (not converged, singular or not judged) now shows that flag and no cycles,
+damage, allowed load or verdict; before, it read "Fits (not converged)". The curve was read in the IIW's 2008 edition
+(knee 10⁷, slope 22, constant amplitude), and the screen says that the 2016 edition was not opened. No stress, class,
+limit, recorded value or solver setting moves. Check `wrc-fatigue-iiw-check` (F9, F10 new) and its 12 falsifiers;
+docs/FATIGUE.md sections 3 and 6.
 
 **2026-12-23: PL-08 step 2 for the shell core (ADV/FEA-42, KI-13).** The nozzle FE with its own default plug (20 walls)
 could not finish a small nozzle on a long thin pipe under a radial force: on Rm 500, T 10, r0 50, L 4000 (8·Rm) and the
@@ -229,7 +259,8 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity:
 | P 10 kN | 21.58 | 16.83 | 1.28 | 21.88 | 22.91 |
 
 These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Ml 68.49 (1.13), Mc 150.69
-(1.45), P 21.65 (1.29).
+(1.45), P 21.65 (1.29). Since 2026-12-23, with the round attachment's plug 10 walls thick in place of 4 (owner's approval of
+ADV/CCX's request; `ROUND_FE_OPTIONS` in src/app/wrc/vessel-fe.js): Ml 67.05 (1.10), Mc 154.44 (1.49), P 22.99 (1.37).
 
 - **Mesh-independent:** the finer mesh changes the maxima by under 2%.
 - **Plug stiffness:** a stiffer plug changes them by up to 6%.
@@ -297,7 +328,7 @@ CAESAR II nozzle (γ 48, β 0.155), per unit load, maximum stress intensity, MPa
 | Vl 10 kN | 0.76 (Du) | 2.07 | 0.37 | 0.35–0.37 | 0.77 | 0.79 | 0.75 |
 
 These are the values of 2026-11-26. Since 2026-12-22 (docs/SHELL-NORMAL-ROTATION.md section 5): Mt 7.63 (1.19), Vc 2.51
-(1.21), Vl 0.75 (0.36).
+(1.21), Vl 0.75 (0.36). Since 2026-12-23, with the round plug 10 walls thick: Mt 7.50 (1.17), Vc 2.44 (1.18), Vl 0.78 (0.38).
 
 What the FE shows:
 

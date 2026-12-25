@@ -25,7 +25,9 @@ export function trunnionJointNote(leg, numbers, raw) {
   return `<p class="wrc__help" data-role="trunnion-joint-note">Weld leg ${fixed(leg)} mm, as typed. k: (φ_FE − φ_beam)·E·It / (M·do), EPRI TR-110162 eq. 6-4. Hot spot: ${esc(HOT_SPOT_BASIS)}; along and around the pipe, each load's stress added as its size, the larger of outside and inside; the stress intensity with signs, the largest of the 8 points. A and B are along the pipe from the trunnion, C and D around it; u outside, l inside.`
     + `${missing.length ? ` <strong>${esc(inputRequiredText(missing))}</strong> The stresses wait for it.` : ''}`
     + `${numbers?.solid ? ' <strong>No k for a solid trunnion:</strong> that report is on pipe trunnions.' : ''}`
-    + `${numbers?.narrow ? ' <strong>No hot spot at the weld:</strong> the pad is too narrow, so the outer reading point falls past its edge.' : ''}</p>`;
+    + `${numbers?.narrow ? ' <strong>No hot spot at the weld:</strong> the pad is too narrow, so the outer reading point falls past its edge.' : ''}`
+    + `${numbers?.unread ? ' <strong>No hot spot at the weld for the weld-line joint:</strong> beside the trunnion the toe is too close to the shells\' own weld line to read.' : ''}`
+    + `${numbers?.padded ? ' <strong>With a pad</strong> the rigid weld has been checked on one trunnion only, the tab\'s example: under the moment around the pipe it read 11 to 15 % low.' : ''}</p>`;
 }
 
 /** The record's section. joint: the panel's finished run, { leg, dims, line, rigid, studies }. */

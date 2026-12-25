@@ -68,10 +68,14 @@ No acceptance band was set: at Rm/T = 5 both methods are outside thin-shell terr
 
 | Point | PL, WRC 537 | PL, FE | FE/WRC | PL + Pb + Q, WRC 537 | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|---|---|
-| A | 36.25 | 31.84 | 0.88 | 72.67 | 84.00 | 1.16 |
-| B | 35.36 | 32.60 | 0.92 | 66.32 | 74.89 | 1.13 |
-| C | 36.23 | 40.70 | 1.12 | 60.14 | 72.68 | 1.21 |
-| D | 34.79 | 28.43 | 0.82 | 65.43 | 65.20 | 1.00 |
+| A | 36.25 | 32.33 | 0.89 | 72.67 | 85.77 | 1.18 |
+| B | 35.36 | 32.61 | 0.92 | 66.32 | 75.40 | 1.14 |
+| C | 36.23 | 41.20 | 1.14 | 60.14 | 73.34 | 1.22 |
+| D | 34.79 | 27.57 | 0.79 | 65.43 | 64.60 | 0.99 |
+
+Since 2026-12-23 the round attachment's plug is 10 walls thick in place of 4 (`ROUND_FE_OPTIONS`, src/app/wrc/vessel-fe.js;
+the owner's approval of ADV/CCX's request). With 4 walls the FE columns were A 31.84 / 84.00, B 32.60 / 74.89,
+C 40.70 / 72.68, D 28.43 / 65.20. PL still governs at C and PL + Pb + Q at A.
 
 These are with the shell core's repaired rule for the rotation about the wall's normal, the default since 2026-12-22
 (docs/SHELL-NORMAL-ROTATION.md). PL now governs at C (at A before).
@@ -121,12 +125,13 @@ shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged again
 
 | Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
 |---|---|---|---|---|---|
-| Trunnion, no load type | 211.0 | 213.5 | 220.5 | 137.9, 206.9, 413.8 | PL not passed, the sum passed |
 | Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | PL not passed, the sum passed |
 | Shoe, thermal | – | – | 52.0 | 360 | passed |
 | Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | neither passed |
 
-The trunnion is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
+**The trunnion's example has no categories since 2026-12-24:** beside its trunnion the weld toe cannot be read
+(docs/PIPE-TRUNNION.md, "Where the weld toe is read"), so the highest section is not known, and the tab says so. It had Pm 211.0, PL 213.5
+and 220.5 with Q. It is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
 none moves more than 0.3 % between meshes, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
 never passes. The page then says "unconfirmed".
 

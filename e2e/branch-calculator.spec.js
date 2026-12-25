@@ -55,9 +55,18 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await pick('run.grade', 'A106 Gr.B');
   await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('137.9');
   await tab.locator('[data-bk="design.temperature"]').fill('371');
-  await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2014, Table A-1 (A106 Gr.B, 16.7');
+  await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B, 16.7');
   await tab.locator('[data-bk="run.wall"]').fill('7');
   await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Override: ASME B36.10M, 2004, pipe dimension table (NPS 8, Sch 40 / STD) gives 8.18 mm');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');
+  // How the pipe is made fills E and W: A106 is only seamless, A312 is asked for.
+  await expect(tab.locator('[data-bk="run.seam"]')).toHaveValue('SEAMLESS');
+  await pick('run.grade', 'A312 TP316L');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W');
+  await pick('run.seam', 'EFW-DOUBLE');
+  await expect(tab.locator('[data-bk="run.E"]')).toHaveValue('0.85');
+  await expect(tab.locator('[data-source="run.E"]')).toHaveText('Source: ASME B31.3, 2022, Table A-1B, p. 363 (A312, electric fusion welded, double butt seam)');
+  await expect(tab.locator('[data-source="run.Y"]')).toContainText('Table 304.1.1, p. 23');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given; 1 database value overridden.');
   await tab.locator('[data-act="reset"]').click();
 
@@ -84,6 +93,13 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-table"] tbody tr')).toHaveCount(3);
+  // Fatigue (docs/BRANCH.md section 6): the main run, which has no weld, never gives a fatigue number.
+  await tab.locator('[data-role="branch-fatigue"] [data-fatigue="cycles"]').fill('100000');
+  const noFatigue = tab.locator('[data-role="branch-fatigue-none"]');
+  const fatigueMoments = tab.locator('[data-role="branch-fatigue-per-unit"] tbody tr');
+  await expect(noFatigue).toContainText('it needs the run with the rigid weld');
+  await expect(fatigueMoments).toHaveCount(0);
+  await expect(tab.locator('[data-role="branch-fatigue-not-read"]')).toContainText('any torsion in it gets no "Fits"');
 
   // How much the weld matters: both joints on one coarse mesh, side by side; then in the record.
   const joint = tab.locator('[data-slot="joint"]');
@@ -92,6 +108,27 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await joint.getByRole('button', { name: 'Compare the two joints' }).click();
   await expect(joint.locator('[data-role="branch-joint-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(joint.locator('[data-joint-row]')).toHaveCount(9);
+  // The fatigue screen now has the rigid weld's run; on one mesh no hot spot is judged, so no moment gets a range.
+  await expect(noFatigue).toHaveCount(0);
+  await expect(fatigueMoments).toHaveCount(3);
+  for (const i of [0, 1, 2]) await expect(fatigueMoments.nth(i)).toContainText('No verdict');
+  await expect(fatigueMoments.nth(2)).toContainText('No verdict: under torsion this screen reads up to 11 % low');
+  // Between two moment states: a blank is asked for; then one table of hot spots.
+  const fatigue = tab.locator('[data-role="branch-fatigue"]');
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
+  await expect(noFatigue).toContainText('Input required: In-plane moment, state A');
+  for (const s of ['A', 'B']) for (const m of ['ML', 'MC', 'MT']) await fatigue.locator(`[data-fatigue="${s}.${m}"]`).fill(s === 'A' && m === 'MC' ? '1' : '0');
+  await expect(fatigue.locator('[data-role="branch-fatigue-table"] tbody tr')).toHaveCount(3);
+  await expect(fatigue.locator('[data-fatigue="B.MT"]')).toBeFocused(); // still the field typed in last
+  // Torsion between the two states gets no pass, with the reason; the same torsion in both holds nothing.
+  const fatigueVerdict = fatigue.locator('[data-role="branch-fatigue-verdict"]');
+  await expect(fatigueVerdict).not.toContainText('under torsion');
+  await fatigue.locator('[data-fatigue="A.MT"]').fill('0.5');
+  await expect(fatigueVerdict).toContainText('No fatigue verdict: under torsion this screen reads up to 11 % low');
+  await fatigue.locator('[data-fatigue="B.MT"]').fill('0.5');
+  await expect(fatigueVerdict).not.toContainText('under torsion');
+  await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
+  await expect(fatigueMoments).toHaveCount(3);
   for (const key of ['inPlane', 'outOfPlane', 'torsion']) await expect(joint.locator(`[data-joint-row="k-${key}"] td`).last()).toContainText('−'); // the rigid leg is stiffer
   const jointPopup = page.waitForEvent('popup');
   await tab.locator('[data-act="printRecord"]').click();
@@ -101,6 +138,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await jointRecord.close();
   await tab.locator('[data-bk="branch.wall"]').fill('6.02');
   await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeVisible();
+  await expect(noFatigue).toContainText('inputs have changed');
   await tab.locator('[data-bk="branch.wall"]').fill('3.05');
   await expect(joint.locator('[data-role="branch-joint-stale"]')).toBeHidden();
   await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden();

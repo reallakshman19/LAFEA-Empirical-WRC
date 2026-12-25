@@ -34,5 +34,5 @@ export function trunnionFeView(c, results) {
     const p = places.get(row.place);
     return { ...row, utilisation: (i % 2 ? p.SC : p.SL) / allowable.value };
   });
-  return { kellogg, wrc, allowable, rows, governing: comparison.governing, study: trunnionConvergence(c, kellogg, results) };
+  return { kellogg, wrc, allowable, rows, governing: comparison.governing, notes: comparison.notes, study: trunnionConvergence(c, kellogg, results) };
 }

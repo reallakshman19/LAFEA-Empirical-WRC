@@ -20,7 +20,7 @@ import '../stress-categories/stress-categories.css';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { skirtCategories, skirtVerdictId } from '../stress-categories/skirt-categories.js';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
-import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feMissingInputs, feSkirtInput, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
+import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feMissingInputs, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
 import { SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
 import { SKIRT_FE_LIMITS, skirtFeSpec } from './skirt-fe.js';
 import { skirtSketchSvg } from './skirt-sketch.js';
@@ -181,7 +181,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
-  const runKey = () => JSON.stringify(feSkirtInput(state));
+  const runKey = () => JSON.stringify([feSkirtInput(state), state.material.alpha]);
   const setStatus = (text) => { $('[data-role="skirt-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
 
   function renderFe() {
@@ -242,7 +242,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     w.onmessage = (event) => {
       if (run !== mine) return;
       if (!event.data.ok) { mine.status = 'error'; mine.error = event.data.error; stop('error'); return; }
-      mine.results.push(event.data.result);
+      mine.results.push(growthWithOwnAlpha(event.data.result, mine.state));
       if (mine.results.length < mine.levels.length) { next(); renderFe(); return; }
       mine.status = 'done';
       stop('done');

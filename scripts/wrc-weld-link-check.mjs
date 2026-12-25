@@ -26,8 +26,9 @@ const spec = { runOutsideDiameter: 10 * IN, runWall: 0.29 * IN, branchOutsideDia
 const trunnion = { pipeOutsideDiameter: 273.1, pipeWall: 9.27, trunnionOutsideDiameter: 114.3, trunnionWall: 6.02, arm: 300, pad: { width: 50, thickness: 9 } };
 // k then C (in-plane, out-of-plane, torsion) with the rigid leg, mesh level 0, as run on 2026-12-23.
 // With the shell core's DISPLACEMENT rule (2026-12-22, docs/SHELL-NORMAL-ROTATION.md); before: [2.985, 10.922, 0.814, 4.06,
-// 11.38, 1.71].
-const FROZEN_RIGID = [3.216, 11.582, 0.868, 4.27, 11.36, 1.841];
+// 11.38, 1.71]. Recorded again on 2026-12-25, when the rigid weld was let twist round the joint (docs/FATIGUE.md section 11);
+// before: [3.216, 11.582, 0.868, 4.27, 11.36, 1.841].
+const FROZEN_RIGID = [3.269, 11.749, 0.967, 4.277, 10.948, 1.795];
 let checks = 0;
 const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
 

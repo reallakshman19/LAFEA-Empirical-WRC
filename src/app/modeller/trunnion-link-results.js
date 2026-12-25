@@ -4,6 +4,7 @@
  */
 import '../convergence/convergence.css';
 import { convergenceHtml, judgedOf } from '../convergence/convergence-view.js';
+import { noGoverningWords } from '../trunnion/trunnion-compare.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -22,7 +23,8 @@ export function trunnionFeHtml(view, { limits, padFromTab, judging }) {
     <div class="trunnion-fe__scroll"><table data-role="trunnion-link-table"><thead><tr><th>Where</th><th>Shell FE, no pressure</th><th>Convergence</th><th>Kellogg, no pressure</th><th>FE ÷ Kellogg</th><th>Kellogg with pressure ÷ allowable ${f1(view.allowable.value)}</th></tr></thead><tbody>
     ${view.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td data-fe>${f1(r.fe)}</td>${verdictCell(judgedOf(study, `row-${i}`), { judging })}<td>${f1(r.kellogg)}</td><td>${f2(r.ratio)}</td><td>${bar(r.utilisation)}</td></tr>`).join('')}
     </tbody></table></div>
-    <p>With signs, at the weld, no pressure: the largest FE stress intensity is ${f1(view.governing.signed.stressIntensity)} MPa at ${esc(view.governing.location)}. The FE is a cross-check: it does not pass or fail the trunnion.</p>
+    ${view.notes.map((n) => `<p data-role="trunnion-link-note-${n.id}"><strong>${esc(n.text)}</strong></p>`).join('')}
+    <p data-role="trunnion-link-governing">With signs, at the weld, no pressure: ${view.governing ? `the largest FE stress intensity is ${f1(view.governing.signed.stressIntensity)} MPa at ${esc(view.governing.location)}` : `no largest FE stress intensity, ${noGoverningWords(view.notes)}`}. The FE is a cross-check: it does not pass or fail the trunnion.</p>
     ${study.meshes.length < 3 && !judging ? '<p>Convergence is not judged: it needs all three meshes. Run it again.</p>' : convergenceHtml(study, { judging })}
     <details><summary>Limits of the shell FE</summary><ol>${limits.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>`;
 }

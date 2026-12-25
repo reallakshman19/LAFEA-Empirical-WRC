@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { crossCheckWrc537 } from '../src/app/lafea/nozzle-shell.js';
 import { buildProjectReportHtml } from '../src/app/project/project-report.js';
 import { FE_MODEL_LIMITS, FE_REPORT_TITLE, vesselFeChapterHtml, vesselFeReportRuns } from '../src/app/wrc/vessel-fe-report.js';
-import { VESSEL_FE_OPTIONS, feComparison, vesselFeRuns } from '../src/app/wrc/vessel-fe.js';
+import { feComparison, feOptionsFor, vesselFeRuns } from '../src/app/wrc/vessel-fe.js';
 import { EXAMPLE_VESSELS, normalizeVessel } from '../src/app/wrc/vessel-model.js';
 import { buildVesselReportHtml } from '../src/app/wrc/vessel-report.js';
 import { fmt } from '../src/app/wrc/wrc-calc.js';
@@ -120,7 +120,7 @@ await ok('US units: the chapter\'s stresses are in psi', () => {
 
 await ok('a real FE run (N2): the field on the unrolled shell and the 8-point table', () => {
   const [run] = vesselFeRuns(vessel, { only: 1 }).runs;
-  const result = crossCheckWrc537(run.reference, { ...VESSEL_FE_OPTIONS });
+  const result = crossCheckWrc537(run.reference, { ...feOptionsFor(run.reference) });
   const html = vesselFeChapterHtml(vessel, new Map([[run.key, result]]), { number: 'B.1' });
   assert.match(html, /data-role="fe-report-map"/u);
   assert.match(html, /<g class="vmap vmap--fe" data-role="fe-map" clip-path="url\(#vunroll-fe-clip\)"/u);

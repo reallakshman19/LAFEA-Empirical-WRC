@@ -12,7 +12,7 @@ import { branchJointSketch, jointNoteHtml, jointSummary, jointTableHtml } from '
 const legOf = (state) => jointWeldLeg(runBranchCase(state).reinforcement);
 const TAB = Object.freeze({
   name: 'branch',
-  intro: 'The shell FE above joins the two pipes at one line, which is the joint that gives most. This solves the same branch twice, joined at that line and as one rigid piece over the fillet weld\'s leg, and puts k, C and the hot spots side by side. No number above changes.',
+  intro: 'The shell FE above joins the two pipes at one line, which is the joint that gives most. This solves the same branch twice, joined at that line and as one rigid piece over the fillet weld\'s leg, and puts k, C and the hot spots side by side. The fatigue screen below reads the rigid run. No number above changes.',
   limits: JOINT_LIMITS,
   inputs(state) {
     const spec = branchFeSpec(state);
@@ -29,5 +29,5 @@ const TAB = Object.freeze({
   note: jointNoteHtml,
 });
 
-/** getState gives the tab's case; startWorker a branch worker. Returns { refresh, finished, destroy }. */
+/** getState gives the tab's case; startWorker a branch worker; onRun hears of each run. Returns { refresh, finished, runOf, destroy }. */
 export const mountBranchJoint = (host, options) => mountJointPanel(host, { ...options, tab: TAB });

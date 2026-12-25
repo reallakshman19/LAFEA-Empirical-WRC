@@ -1,6 +1,7 @@
 /**
- * Pipe trunnion, the FE beside the hand checks (src/app/trunnion/trunnion-compare.js), on the tab's example (one
- * level-0 solve):
+ * Pipe trunnion, the FE beside the hand checks (src/app/trunnion/trunnion-compare.js), on the tab's example with a 114.3 mm
+ * trunnion (one level-0 solve; on the example's own 168.3 mm the weld toe beside the trunnion cannot be read since
+ * 24 Dec 2026, which scripts/wrc-trunnion-toe-check.mjs holds):
  *  1. like for like: the FE has Kellogg's walls (the pipe less mill tolerance and corrosion, the pad less its mill
  *     tolerance), the trunnion and the arm; the case's loads become multiples of the unit cases;
  *  2. Kellogg beside the FE is the tab's own Kellogg with exactly its pressure terms taken away; the FE values are the
@@ -23,12 +24,13 @@ assert.deepEqual(feCompareProblems(c), []);
 assert.ok(feCompareProblems({ ...c, trunnion: { ...c.trunnion, arm: 0 } }).length > 0, 'no arm: the FE says what it needs');
 console.log('PASS 1. like for like');
 
-const before = structuredClone(c);
-const tab = runTrunnionCase(c);
-const r0 = solveTrunnionFe(input, { level: 0 });
-const cmp = trunnionFeComparison(c, tab.kellogg, [r0, r0]);
-assert.deepEqual(c, before, 'the case is not changed');
-assert.deepEqual(runTrunnionCase(c), tab, 'every hand number is as it was');
+const s = normalizeTrunnionCase({ ...DEFAULT_TRUNNION_CASE, trunnion: { ...DEFAULT_TRUNNION_CASE.trunnion, outsideDiameter: 114.3 } });
+const before = structuredClone(s);
+const tab = runTrunnionCase(s);
+const r0 = solveTrunnionFe(feTrunnionInput(s), { level: 0 });
+const cmp = trunnionFeComparison(s, tab.kellogg, [r0, r0]);
+assert.deepEqual(s, before, 'the case is not changed');
+assert.deepEqual(runTrunnionCase(s), tab, 'every hand number is as it was');
 assert.equal(cmp.rows.length, 4, 'SL and SC at the weld and the pad\'s edge');
 const P = 58.4; const R = 228.7 / 2;
 for (const row of cmp.rows) {
@@ -42,7 +44,7 @@ for (const row of cmp.rows) {
   close(row.ratio, row.fe / row.kellogg, 'ratio');
   close(row.change, 0, 'the same mesh twice: no change');
 }
-const comb = combineFe(r0, c);
+const comb = combineFe(r0, s);
 const i = r0.cases.FA.points.findIndex((p) => p.place === 'WELD' && p.location === 'Au');
 close(comb.rows[i].signed.longitudinal, 10 * r0.cases.FA.points[i].longitudinal + 8 * r0.cases.FL.points[i].longitudinal + 10 * r0.cases.FC.points[i].longitudinal, 'with signs at Au');
 assert.ok(cmp.points.length === 8 && cmp.points.every((p) => p.place === 'WELD'), 'the 8 points at the weld');

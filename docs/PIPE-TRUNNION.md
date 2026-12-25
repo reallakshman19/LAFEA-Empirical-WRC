@@ -176,7 +176,8 @@ What it changed (level 1, EPRI's 10 in pipe; "old" is the earlier default, repro
 - **Convergence along the tube.** On E5 at level 1, halving the cap again (0.05·d) moves in-plane k by +0.6 % and
   out-of-plane by +0.2 %, so 0.1·d is converged for bending. Torsion keeps falling as the tube is refined (0.366,
   0.361, 0.339 for the old default, 0.1·d and 0.05·d), so the torsion k is not yet converged along the tube; at 0.05·d
-  E5's torsion would be −20 % against EPRI. Recorded, not chased here.
+  E5's torsion would be −20 % against EPRI. Recorded, not chased here. Chased on 2026-12-24: the drift is in
+  the tube's own twist, not the joint, and 0.1·d can stay ([FE-ACCURACY.md](FE-ACCURACY.md), section 4).
 - The tab's example (β 0.73): in-plane k at levels 0, 1, 2 is 0.305, 0.303, 0.299 (was 0.285, 0.294, 0.297), so the
   three levels now agree within 2 % (was 4 %). Unknowns 12,284 / 19,200 / 37,082 (was 10,604 / 17,600 / 36,122).
 - Against CalculiX (tools/calculix, the trunnion case): every k moves towards CalculiX or stays. The example's in-plane
@@ -190,13 +191,50 @@ What it changed (level 1, EPRI's 10 in pipe; "old" is the earlier default, repro
 ### Beside the nozzle cross-check
 
 At β 0.32 (a solid 4 in trunnion on a 12 in pipe, the same pipe length), where the saddle hardly differs from the
-circle, against the existing rigid-plug model: the same signs at every point, 0.1 to 5.9 % apart (1.8 to 10.9 % before 2026-12-22) (the two read their
-points differently: extrapolation to the edge against the IIW hot spot). Frozen in the check.
+circle, against the existing rigid-plug model: the same signs at every point, 3.7 to 10.0 % apart (the two read their
+points differently: extrapolation to the edge against the IIW hot spot). At C and D it was 0.1 to 2.1 % until 2026-12-24, when the
+toe there moved (next section); the plug model still has its edge further round the pipe. Frozen in the check.
 
 ### Mesh study
 
 On the tab's example (β 0.73 on the FE's wall): from level 1 to level 2 the flexibilities move under 3 % and the
-governing hot spots under 10 % (12,284 / 19,200 / 37,082 unknowns with the 0.1·d tube default).
+hot spots along the pipe under 10 %, as do the governing ones with a 114.3 mm trunnion on the same pipe (12,284 / 19,200 / 37,082 unknowns with the 0.1·d tube default).
+
+## Where the weld toe is read (ADV-CCX's finding, approved by the owner 2026-12-23, changed 2026-12-24)
+
+Beside the trunnion (C and D) the pipe falls away, so its outside surface meets the trunnion's at the angle asin(ro/Rs), Rs the
+radius of the outside surface (of the pad, if there is one). The model had the toe half the tube's wall on from the weld line along
+the mid-wall, as at A and B: further round the pipe, where the stress has already dropped. Against CalculiX solid models without
+a weld (tools/calculix/solid, `sizes.json`) that read 6 to 69 % low. `toeBeside` now puts it where the surfaces meet. It is
+geometry only: no factor, and the model, its solution and k are unchanged.
+
+Stress round the pipe outside, app ÷ solid − 1, on the 18 sizes (`public/calculix/sizes.json`, CalculiX 2.21):
+
+| Solid without a weld | FA before → now | MC before → now |
+|---|---|---|
+| No pad, Rm/T 10 and 20 (8) | -8 to -26 % → -4 to +3 % | -6 to -19 % → -3 to +3 % |
+| No pad, Rm/T 3 and 5 (7) | -15 to -69 % → +4 to +17 % | -9 to -33 % → +6 to +15 % |
+| Pad a third of the whole wall, d/D 0.55 (2) | -10 to -16 % → +13 to +20 % | -7 to -9 % → +11 to +18 % |
+| Pad a third of the whole wall, d/D 0.75 (1) | -20 % → cannot be read | -14 % → cannot be read |
+
+**Against a trunnion with its weld it now reads high, by a lot on thick walls.** The old place happened to be near where a real weld
+ends. Stress across the toe on the 11 welded solids without a pad, main run: FA -7 to +26 % before, +10 to +57 % now; MC -5 to +38 %
+before, +10 to +101 % now; ML unchanged at +6 to +60 %. That is the safe side.
+
+CalculiX's own shells, read at the same new points, agree within 1.1 % at all four points tried (Rm/T 10, d/D 0.55).
+
+- **Not moved:** A and B; the rigid-weld column of "How much the weld matters", which agrees with the solids where it is; the
+  Branch tab, which was not part of the approval.
+- **Sometimes there is nothing to read.** On a large trunnion or a thick pad the first reading point falls inside the shells' own
+  weld line: from a pad of about 20 % of the whole wall at d/D 0.75, 40 % at 0.65, never up to 60 % at 0.55 (tube wall half the
+  pipe's). The tab's own example (d/D 0.74, pad 32 %) is one. Those points then have no number, and the tab, its stress
+  categories, the fatigue screen, the weld comparison and the modeller name no governing stress: what is left may not hold it.
+- **It converges less often.** The stress is steeper nearer the weld. With a 114.3 mm trunnion on the example's pipe and pad, the
+  weld rows pass on three meshes before and not after, so the fatigue screen gives no verdict there more often.
+- **With a pad the tab warns.** No padded trunnion with its weld can be compared at the new place: the one solved, the tab's
+  example, cannot be read. At the old place it read 13 % low under MC.
+
+Check: `scripts/wrc-trunnion-toe-check.mjs`, 17 falsifiers.
 
 ## How much the weld matters (roadmap 1.3, ADV/JNC-06, 2026-12-23)
 
@@ -209,18 +247,20 @@ section 7 to the printed record. The tab's own FE and every hand number are unch
   required" and nothing is filled in. The weld's limits are not needed for this.
 - k is EPRI TR-110162's (eq. 6-4), the same whatever the loads. It is not given for a solid trunnion.
 - The hot spots are put together for the loads typed as the FE table is, but from the weld's own toe at the end of the leg, so
-  they differ from that table. New loads need no new solve. None is given where a narrow pad puts the outer reading point
+  they differ from that table; beside the trunnion the weld-line joint's toe is where the outside surfaces meet, a leg further out
+  (the section above), and the rigid weld's stays half the tube's wall and the leg on. New loads need no new solve. None is given where a narrow pad puts the outer reading point
   past the pad's edge, or while a load is blank.
 
 Mesh 2, a 6 mm leg, the example's loads, joined at the line → rigid:
 
 | | k in-plane / out-of-plane / torsion | Weld toe along / around the pipe, MPa | Weld toe, stress intensity, MPa | Pad's edge along / around, MPa |
 |---|---|---|---|---|
-| The tab's example (thick pipe, with its pad) | 0.37→0.16 / 0.51→0.28 / 0.30→0.09 | 5.1→6.7 / 6.9→7.9 | 9.0→9.2 | 2.0→1.8 / 5.9→4.9 |
-| 168.3 × 7.11 on 273 × 9.27, no pad, no corrosion | 3.64→2.81 / 16.19→12.61 / 0.72→0.61 | 110.8→106.0 / 215.6→289.9 | 215.2→290.1 | |
+| The tab's example (thick pipe, with its pad) | 0.37→0.17 / 0.51→0.29 / 0.30→0.13 | 5.1→6.5 / 6.9→7.5 | 9.0→8.9 | 2.0→1.9 / 5.9→5.1 |
+| 168.3 × 7.11 on 273 × 9.27, no pad, no corrosion | 3.64→2.85 / 16.19→12.77 / 0.72→0.66 | 110.8→100.9 / 215.6→282.2 | 215.2→282.2 | |
 
-So a rigid weld lowers k by 15 to 23 % on the thin pipe and raises its largest hot spot by about a third. On the thick example
-k is close to 0, so its 46 to 71 % are small changes in rotation. **5 of these 28 numbers pass the page's convergence
+The rigid column was run again on 2026-12-25, when that weld was let twist round the joint (docs/FATIGUE.md section 11).
+So a rigid weld lowers k by 8 to 22 % on the thin pipe and raises its largest hot spot by about a third. On the thick example
+k is close to 0, so its 43 to 57 % are small changes in rotation. Before that change, **5 of these 28 numbers pass the page's convergence
 check;** the others are marked "Not converged". On the third mesh the thin pipe's move by up to 3.7 %, the example's by up
 to 11.9 % (torsion k, rigid). Read the differences as sizes, not exact values. No published test or model with this weld was
 found to compare with.

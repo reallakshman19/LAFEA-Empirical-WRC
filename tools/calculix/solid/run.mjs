@@ -6,7 +6,6 @@
  * Not part of the gate and not run in CI: it changes no mark. Fails when a finer mesh moves a value by more than MESH, or
  * when, on thin walls, its bending flexibility is not the CalculiX shells' within CONTROL.
  */
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +17,7 @@ import * as branch from '../cases/branch.mjs';
 import { solveTee } from '../cases/tee.mjs';
 import * as trunnion from '../cases/trunnion.mjs';
 import { ccxVersion } from '../lib/ccx.mjs';
+import { answer, option, runJobs } from './jobs.mjs';
 import { solidShoe } from './shoe.mjs';
 import { solidTee } from './tee.mjs';
 
@@ -27,7 +27,9 @@ const MESH = 0.03; const CONTROL = 0.01;
 /** The control's walls, as a share of the example's: the pipe with its pad is then 4 mm on a 113 mm mean radius. */
 const THIN = 0.1;
 const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
-const SPOTS = { Cu: ['FA:Cu', 'FA', 'circumferential'], Cl: ['FA:Cl', 'FA', 'circumferential'], Au: ['ML:Au', 'ML', 'totalLongitudinal'], Al: ['ML:Al', 'ML', 'totalLongitudinal'], Du: ['MC:Du', 'MC', 'circumferential'], Dl: ['MC:Dl', 'MC', 'circumferential'] };
+/** Along the pipe on the example (EX); beside the trunnion on the one without a pad (BE), as the app cannot read the example there. */
+const SPOTS = { Au: ['ML:Au', 'ML', 'totalLongitudinal'], Al: ['ML:Al', 'ML', 'totalLongitudinal'] };
+const BESIDE_SPOTS = { Cu: ['FA:Cu', 'FA'], Cl: ['FA:Cl', 'FA'], Du: ['MC:Du', 'MC'], Dl: ['MC:Dl', 'MC'] };
 const FLEX = [{ side: 5, fine: 0.35, coarse: 1.5 }, { side: 7, fine: 0.25, coarse: 1.1 }];
 const STRESS = [{ side: 5, wall: 3, pad: 1, fine: 0.2, coarse: 1.5 }, { side: 6, wall: 4, pad: 2, fine: 0.12, coarse: 1.5 }];
 
@@ -37,7 +39,7 @@ const example = (f = 1) => {
 };
 const lengthOf = (input) => buildTrunnionFe(input, { level: 1 }).geometry.L;
 const named = (id, k) => Object.fromEntries(KEYS.map((key) => [`${id}:${key}`, k[key]]));
-const spots = (id, from) => Object.fromEntries(Object.entries(SPOTS).map(([p, [key, load]]) => [`${id}:${load}:${p}`, from[key]]));
+const spots = (id, from, of = SPOTS) => Object.fromEntries(Object.entries(of).map(([p, [key, load]]) => [`${id}:${load}:${p}`, from[key]]));
 
 /** Each job gives { rows: { id: value } } in the comparison's own row ids; mesh 0 is the coarser, 1 the one recorded. */
 const JOBS = {
@@ -50,6 +52,7 @@ const JOBS = {
     const r = solidTee(root, 'EX', input, { L, nu: 0.3, points: true, mesh: STRESS[mesh] });
     return { ...named('EX', trunnion.flexibility(input, L, r.cases)), ...spots('EX', r.toe) };
   },
+  'trunnion BE': (root, mesh) => spots('BE', solidTee(root, 'BE', trunnion.BESIDE, { L: trunnion.BESIDE.pipeLength, nu: 0.3, points: true, mesh: STRESS[mesh] }).toe, BESIDE_SPOTS),
   ...Object.fromEntries(branch.MODELS.map((id) => [`branch ${id}`, (root, mesh) => {
     const spec = branch.specOf(id); const none = { tube: { stressIntensity: 0 }, pipe: { stressIntensity: 0 } };
     const r = solidTee(root, `B${id}`, branchFeInput(spec), { L: spec.runLength, nu: branch.NU, mesh: FLEX[mesh] });
@@ -76,33 +79,14 @@ const JOBS = {
 };
 function pickShoe({ 'W:gussetEnd:out': stress }) { return { 'W:gussetEnd:out': stress }; }
 
-const option = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
-const start = (name, mesh, root) => new Promise((done) => {
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--one', name, String(mesh), root], { stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = ''; let err = '';
-  child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
-  child.on('close', (code) => {
-    const line = out.split('\n').findLast((l) => l.startsWith('@@'));
-    done(code === 0 && line ? JSON.parse(line.slice(2)) : { error: err.split('\n').find((l) => /Error/.test(l)) ?? `stopped with exit ${code}` });
-  });
-});
-
 async function main() {
   const root = resolve(option('--out', 'reports/calculix-solid')); mkdirSync(root, { recursive: true });
   const version = ccxVersion();
   if (!version) { console.error('CalculiX is not installed: nothing was run.'); process.exit(1); }
   const queue = Object.keys(JOBS).flatMap((name) => (/control (app|calculix)/.test(name) ? [[name, 1]] : [[name, 1], [name, 0]])).sort((a, b) => b[1] - a[1]);
   const got = {}; const problems = [];
-  await Promise.all(Array.from({ length: Number(option('--jobs', '3')) }, async () => {
-    while (queue.length) {
-      const [name, mesh] = queue.shift(); const began = Date.now();
-      const r = await start(name, mesh, join(root, `mesh-${mesh}`));
-      if (r.error) problems.push(`${name}, mesh ${mesh}: ${r.error}`);
-      (got[name] ??= [])[mesh] = r;
-      console.log(`${name.padEnd(18)} mesh ${mesh}  ${((Date.now() - began) / 1000).toFixed(0)} s${r.error ? `  ERROR ${r.error}` : ''}`);
-    }
-  }));
-  if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  const answers = await runJobs(fileURLToPath(import.meta.url), queue.map(([name, mesh]) => [name, mesh, join(root, `mesh-${mesh}`)]), Number(option('--jobs', '3')));
+  for (const [[name, mesh], values] of answers) (got[name] ??= [])[mesh] = values;
   const moved = (name, id) => got[name][1][id] / got[name][0][id] - 1;
   const rows = Object.keys(JOBS).filter((n) => /^(trunnion|branch)/.test(n) || n === 'shoe toe').flatMap((name) => Object.entries(got[name][1]).map(([id, solid]) => ({
     case: name.split(' ')[0], id, solid, finer: moved(name, id),
@@ -126,5 +110,5 @@ if (process.argv[2] === '--one') {
   const [name, mesh, root] = process.argv.slice(3);
   const values = JOBS[name](root, Number(mesh));
   for (const [id, v] of Object.entries(values)) if (!Number.isFinite(v)) throw new Error(`${id} has no number.`);
-  console.log(`\n@@${JSON.stringify(values)}`);
+  answer(values);
 } else await main();

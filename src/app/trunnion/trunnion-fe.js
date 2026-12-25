@@ -30,7 +30,7 @@
  *  - the hot-spot stress on the pipe at the four WRC axis points (A, B along the pipe, C, D around it), outside and
  *    inside, at the trunnion weld toe and at the pad's edge: the IIW extrapolation from 0.4·t and 1.0·t beyond the toe
  *    (t the shell's thickness there) of the element stresses along the axis; the toe at the trunnion's outside surface
- *    (no weld leg modelled); each with the pipe's own beam stress taken away, the beam stress read from the FE's own
+ *    (no weld leg modelled), and beside the trunnion (C, D) where the two outside surfaces meet (toeBeside); each with the pipe's own beam stress taken away, the beam stress read from the FE's own
  *    section forces far from the trunnion (as the shoe model does), so what is left is what Kellogg and WRC 537 compute;
  *  - the cap's rotation, for the local flexibility (EPRI TR-110162's k);
  *  - force and moment equilibrium, and strain energy against the work done.
@@ -40,8 +40,9 @@
  * `weldLeg` puts a fillet weld's two toes on the mesh and reads the hot spots from its toe; `weldLink: 'RIGID'` also joins
  * the shells over the whole leg instead of at the intersection only: the stiff end of a sensitivity, never the default.
  * `open` (a hollow tube over a hole: nothing inside the weld line), `runEnds: 'one'` (only the end at x = 0 clamped,
- * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm). Every
- * case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side,
+ * the other a rigid ring), `tubeStep` and `runStep` (caps on the element length along the tube and the pipe, mm).
+ * `station` puts the attachment that far from the x = 0 end of a pipe exactly `pipeLength` long (the WRC 537 tab, wrc/wrc-weld-run.js); without
+ * it, it stands in the middle of a pipe made long enough. Every case also reads `junction`: the largest stress intensity in the elements touching the weld line, pipe and tube side,
  * and for an open branch without a pad `junction.beside`: the largest one wall-overlap away from it (besideReader).
  */
 import { BASE_LIMITATIONS, CANONICAL_UNITS, DOFS, FORMULATION, MODEL_SCHEMA, RESULT_REQUEST, createCanonicalLocalShellModel } from '../../core/local-shell/index.js';
@@ -53,6 +54,7 @@ import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js'
 import { qualificationProfile } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
 import { gradedPoints, groupTransform, tresca } from '../shoe/shoe-fe.js';
+import { toeRound } from './toe-round.js';
 
 export const TRUNNION_FE_E = 200000;
 /** The longest default tube element, as a share of the trunnion's outside diameter (as the branch model's 0.1·do). */
@@ -67,10 +69,12 @@ export const TRUNNION_FE_LEVELS = Object.freeze([
 ]);
 /** How a fillet weld (`weldLeg`) joins the two shells: at the intersection only, or as a rigid piece over both its legs. */
 export const WELD_LINK = Object.freeze({ LINE: 'LINE', RIGID: 'RIGID' });
+/** The least pipe on each side of a placed trunnion's centre (`station`), times the half size of its patch of mesh. */
+export const STATION_ROOM = 1.2;
 /** The largest trunnion the model takes: its mid radius at most this share of the pipe's mean radius. */
 export const TRUNNION_FE_MAX_RATIO = 0.95;
 export const TRUNNION_FE_LIMITS = Object.freeze([
-  'Linear elastic thin shells (CST + DKT triangles). No weld bead: the toe is placed at the trunnion\'s outside surface.',
+  'Linear elastic thin shells (CST + DKT triangles). No weld bead: the toe is placed at the trunnion\'s outside surface, and beside the trunnion (C, D) where that surface meets the outside of the pipe or its pad.',
   'The pad is one shell with the pipe (their thicknesses added), as Kellogg takes it: no gap and no pad-edge weld of its own.',
   'A solid trunnion is a stiff tube with a near-rigid plug in the pipe under it; a hollow one is its own tube on the pipe wall.',
   'The pipe is clamped at both ends; its beam bending is read from the model\'s own section forces away from the trunnion and taken away.',
@@ -157,8 +161,10 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   const a = Math.min(0.85 * Math.PI * Rm, Math.max(2.5 * rt, 1.5 * reach));
   if (!(a > 1.15 * reach)) throw new Error('The pad reaches too far round the pipe for this model: make it narrower.');
   const Lmin = 2 * a + g.OD;
-  const L = Number.isFinite(input.pipeLength) && input.pipeLength >= Lmin ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
-  const xc = L / 2;
+  const placed = Number.isFinite(input.station);
+  const L = Number.isFinite(input.pipeLength) && (placed || input.pipeLength >= Lmin) ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
+  const xc = placed ? input.station : L / 2;
+  if (placed && !(Math.min(xc, L - xc) >= STATION_ROOM * a)) throw new Error(`The trunnion is too near the end of the pipe for this model: it needs ${Math.ceil(STATION_ROOM * a)} mm of pipe on each side of its centre.`);
 
   // Grid lines (s periodic over the full circumference, x over the length), as the nozzle model.
   // Optional caps on the element length (mm): along the pipe away from the patch, and along the tube. The defaults are
@@ -312,11 +318,16 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   // The first free ring and tube level outside the weld (0 and 0 without one).
   const weldRing = weld ? offsets.findIndex((d) => d >= weld.along - 1e-9 * g.OD) : 0;
   const weldLevel = weld ? steps.length - 1 : 0;
-  // A rigid weld: at each column its cross-section moves as one piece, from the intersection to both toes.
+  // A rigid weld: at each column its cross-section moves as one piece, from the intersection to both toes. It may still
+  // twist round the joint: each node away from the intersection turns freely about its own leg (`twist`). A thin-shell
+  // element allows no shear through the wall, so without that turn it resists the twist more and more as the mesh round
+  // the weld gets finer (docs/FATIGUE.md section 11).
+  const twist = new Map();
   if (weld?.link === WELD_LINK.RIGID) {
     for (let q = 0; q < m; q += 1) {
       for (let k = 1; k <= weldRing; k += 1) groups[q].push(index.get(ringIds[k][q]));
       for (let j = 1; j <= weldLevel; j += 1) groups[q].push(index.get(tubeId(q, j)));
+      for (const i of groups[q].slice(2)) twist.set(i, legDirection(nodes[groups[q][0]], nodes[i]));
     }
   }
   // Both pipe ends clamped (default), or (runEnds 'one', the EPRI TR-110996 load cases 1–3) only the end at x = 0.
@@ -326,9 +337,17 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   // that can carry the run-end loads of TR-110996's cases 4–6 must be.
   if (g.runEnds === 'one') groups.push(nodes.flatMap((node, i) => (node.nodeId.startsWith('G:') && Math.abs(node.position[0] - L) < 1e-9 ? [i] : [])));
   return {
-    input, level, nodes, elements, groups, fixed, index,
-    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
+    input, level, nodes, elements, groups, twist, fixed, index,
+    geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, tubeHeight: (q, j) => height(q, levels[j]), weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
+}
+
+/** The unit direction from the intersection to a node of the weld, laid in that node's own surface. */
+export function legDirection(from, node) {
+  const arm = sub(node.position, from.position);
+  const out = dot(arm, node.director);
+  const flat = arm.map((v, k) => v - out * node.director[k]);
+  return flat.map((v) => v / Math.hypot(...flat));
 }
 
 /** Solves the six unit cases and reads the hot spots, the cap rotations and the checks. */
@@ -356,7 +375,8 @@ export function solveTrunnionFe(input, options = {}) {
     const out = lift ? [p[0] + lift * Math.sign(p[0] - g.xc || 1), s + lift * Math.sign(s || 1)] : [p[0], s];
     return { at: out, last: gi === capIndex || members.some((x) => x.nodeId.startsWith('G:0:')) };
   };
-  const transform = groupTransform(mNodes, mGroups, fixed, place);
+  const mTwist = new Map([...fe.twist].map(([i, axis]) => [nodeAt.get(nodes[i].nodeId), axis]));
+  const transform = groupTransform(mNodes, mGroups, fixed, place, mTwist);
   const dofIndex = new Map(mNodes.flatMap((node, i) => DOFS.map((dof, j) => [`${node.nodeId}:${dof}`, 5 * i + j])));
   const contributions = evidence.map((e) => reduceElement(transform, e.globalDofOrdering.map((d) => dofIndex.get(d)), e.globalStiffness)).filter((c) => c.indices.length);
   const K = assembleSparseSymmetric(transform.size, contributions);
@@ -380,6 +400,7 @@ export function solveTrunnionFe(input, options = {}) {
   const pipeEvidence = evidence.filter((e) => e.elementId.startsWith('RQ:') || e.elementId.startsWith('Q:'));
   const fixedSet = new Set(fixed);
   const beside = besideReader(g, evidence, elementNodes, positions);
+  const byElement = new Map(evidence.map((e) => [e.elementId, e]));
   const cases = {};
   for (const [name, { F, M: M0 }] of Object.entries(unitCases)) {
     const f = Array(transform.size).fill(0);
@@ -418,12 +439,15 @@ export function solveTrunnionFe(input, options = {}) {
       stress.set(e.elementId, value);
     }
     const beam = beamFromSections(g, stress);
+    // Every hot spot round the weld, on both sides of it: only where the weld is a rigid piece, whose ends are the toes (docs/FATIGUE.md section 9).
+    const round = g.weld?.link !== WELD_LINK.RIGID ? null : toeRound(g, { pipe: (id) => stress.get(id), tube: tubeStress(g, byElement, elementNodes, positions, dofIndex, u, name) });
     const junction = { ...junctionPeaks(g, evidence, dofIndex, u, name), beside: beside ? beside(dofIndex, u, name) : null };
     cases[name] = {
       equilibrium: { force: add(applied.force, totals.force), moment: add(applied.moment, totals.moment), appliedForce: applied.force, appliedMoment: applied.moment },
       energy, work,
       cap: { translation: q.slice(capStart, capStart + 3), rotation: q.slice(capStart + 3, capStart + 6) },
       points: readPoints(g, stress, beam),
+      ...(round ? { round } : {}),
       beamSections: beam.sides,
       junction,
     };
@@ -431,11 +455,18 @@ export function solveTrunnionFe(input, options = {}) {
   return {
     level: fe.level, solver: solve.evidence,
     mesh: { nodes: nodes.length, elements: elements.length, unknowns: transform.size, aroundTrunnion: g.m, pipeLength: g.L },
-    geometry: { Rm: g.Rm, T: g.T, Tpad: g.Tpad, rt: g.rt, ro: g.ro, tw: g.tw, solid: g.solid, open: g.open, runEnds: g.runEnds, OD: g.OD, d: g.d, H: g.H, L: g.L, a: g.a, toeWeld: g.toeWeld, toePad: g.toePad, weld: g.weld, beta: (0.875 * g.ro) / g.Rm, dOverD: g.d / g.OD },
+    geometry: { Rm: g.Rm, T: g.T, Tpad: g.Tpad, rt: g.rt, ro: g.ro, tw: g.tw, solid: g.solid, open: g.open, runEnds: g.runEnds, OD: g.OD, d: g.d, H: g.H, L: g.L, a: g.a, toeWeld: g.toeWeld, toePad: g.toePad, weld: g.weld, beside: toeBeside(g), beta: (0.875 * g.ro) / g.Rm, dOverD: g.d / g.OD },
     units: { force: 'per 1 kN (FA, FL, FC)', moment: 'per 1 kN·m (ML, MC, MT)', stress: 'MPa' },
     cases, limits: [...TRUNNION_FE_LIMITS],
   };
 }
+
+const unreadPoint = (place, location) => ({
+  place, location, longitudinal: NaN, circumferential: NaN, shear: NaN, beamLongitudinal: NaN, totalLongitudinal: NaN, stressIntensity: NaN,
+  section: { longitudinal: NaN, circumferential: NaN, shear: NaN },
+});
+/** Whether a result has a stress at every weld toe point: false when the toe beside the trunnion cannot be read. */
+export const weldToeRead = (result) => Object.values(result.cases)[0].points.every((p) => p.place !== 'WELD' || Number.isFinite(p.stressIntensity));
 
 /**
  * The largest stress intensity (Tresca, at either surface, element average) in the elements that touch the weld line:
@@ -524,6 +555,22 @@ function besideReader(g, evidence, elementNodes, positions) {
   };
 }
 
+/** One tube element's stress up the tube (x), round it (h) and the shear, on both faces, worked out when it is asked for. */
+function tubeStress(g, byElement, elementNodes, positions, dofIndex, u, loadCaseId) {
+  const kept = new Map();
+  return (id) => {
+    if (!kept.has(id)) {
+      const e = byElement.get(id);
+      const r = recoverElement(e, { dofIndex }, u, { loadCaseId });
+      const c = centroid(elementNodes.get(id), positions);
+      const phi = Math.atan2(c[0] - g.xc, c[1]);
+      const [ua, ub] = inPlane([0, 0, 1], e.localFrame); const [ca, cb] = inPlane([Math.cos(phi), -Math.sin(phi), 0], e.localFrame);
+      kept.set(id, Object.fromEntries([['out', 'TOP'], ['in', 'BOTTOM']].map(([key, surface]) => { const s = averageSurface(r, surface); return [key, { x: project(s, ua, ub), h: project(s, ca, cb), xh: ua * ca * s.sigmaX + ub * cb * s.sigmaY + (ua * cb + ub * ca) * s.tauXY }]; })));
+    }
+    return kept.get(id);
+  };
+}
+
 function centroid(ids, positions) {
   return [0, 1, 2].map((k) => ids.reduce((s, id) => s + positions.get(id)[k], 0) / ids.length);
 }
@@ -582,18 +629,39 @@ function beamFromSections(g, stress) {
 }
 
 /**
+ * The weld toe beside the trunnion (C and D), along the shell from its weld line, and the wall to step off from it. There the
+ * pipe falls away from the trunnion, so the two outside surfaces meet at the angle asin(ro / Rs), Rs the radius of the
+ * outside surface (of the pad, if there is one): nearer the top than the weld line's asin(rt / Rm) plus half the tube's
+ * wall, which is where A and B have it and where C and D were read until 24 Dec 2026, 6 to 69 % low against solid models
+ * (tools/calculix/solid). A weld leg is laid off on the outside surface. Distances are the same angles on the mid-wall.
+ * `readable`: the first reading point, 0.4 of the wall on, is outside the shells' own weld line. On a large trunnion or a
+ * thick pad it is not, and there is no stress to read.
+ * Null where the toe stays as it was: a branch (`open`), and a rigid weld, whose stress there agrees with the solids and
+ * whose rigid piece covers this toe.
+ */
+export function toeBeside(g) {
+  if (g.open || g.weld?.link === WELD_LINK.RIGID) return null;
+  const Rs = g.OD / 2 + (g.Tpad - g.T);
+  const toe = g.Rm * (Math.asin(g.ro / Rs) + (g.weld ? g.weld.leg : 0) / Rs - Math.asin(g.rt / g.Rm));
+  const t = (g.Tpad * g.Rm) / Rs;
+  return { toe, t, readable: toe + 0.4 * t >= 0 };
+}
+
+/**
  * The hot spots at the four WRC axis points: A (−x) and B (+x) along the pipe, C (−s) and D (+s) around it, outside
  * ('u') and inside ('l'), at the weld toe and (with a pad) at the pad's edge. Along each axis, the ring elements that
  * straddle it give a value at each ring's mid-offset; the IIW points 0.4·t and 1.0·t beyond the toe are read by a
  * straight line between neighbours, and extrapolated to the toe.
  * `section` (roadmap 1.2) is the stress at the toe itself, for the stress categories, not a hot spot: the two rings of
  * elements next beyond the toe, on that side's wall, carried straight to it. The beam stress is taken away there too.
+ * Beside the trunnion the weld toe is toeBeside's; where that cannot be read every stress of the point is NaN, never 0.
  */
 function readPoints(g, stress, beam) {
   const { phis, m, offsets, toeWeld, toePad, T, Tpad, pad } = g;
   const axes = { A: -Math.PI / 2, B: Math.PI / 2, C: Math.PI, D: 0 };
   const places = [{ id: 'WELD', toe: toeWeld, t: pad ? Tpad : T }];
   if (pad) places.push({ id: 'PAD_EDGE', toe: toePad, t: T });
+  const beside = toeBeside(g);
   const out = [];
   for (const [label, angle] of Object.entries(axes)) {
     const gap = (b) => Math.abs(Math.atan2(Math.sin(b - angle), Math.cos(b - angle)));
@@ -613,7 +681,13 @@ function readPoints(g, stress, beam) {
     };
     const rows = [];
     for (let k = 0; k < offsets.length - 1; k += 1) rows.push(row(k));
-    for (const p of places) {
+    for (const place of places) {
+      const moved = place.id === 'WELD' && (label === 'C' || label === 'D') ? beside : null;
+      const p = moved ? { ...place, ...moved } : place;
+      if (moved && !moved.readable) {
+        for (const suffix of ['u', 'l']) out.push(unreadPoint(p.id, `${label}${suffix}`));
+        continue;
+      }
       const at = (d, sf, key) => {
         let k = 0;
         while (k < rows.length - 2 && rows[k + 1].d < d) k += 1;

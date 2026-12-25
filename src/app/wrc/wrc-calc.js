@@ -144,6 +144,7 @@ export const DEFAULT_CASE = Object.freeze({
   trunnionConstruction: 'SOLID',
   attachmentOutsideDiameter: 219.1,
   attachmentThickness: '',
+  weldLeg: '',
   attachmentLength: '',
   attachmentWidth: '',
   padOutsideDiameter: '',

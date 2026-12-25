@@ -11,9 +11,10 @@ import { fmt } from '../wrc/wrc-calc.js';
 import { REPORT_STYLE, SIGN_HTML, feChapterHtml, generatedLine, reportDocument } from '../wrc/wrc-report.js';
 import { vesselReportContent } from '../wrc/vessel-report.js';
 import { vesselFeChapterHtml } from '../wrc/vessel-fe-report.js';
-import { lengthText, stressText, unitSystem } from '../wrc/wrc-units.js';
+import { lengthText, stressText, toDisplay, unitSystem } from '../wrc/wrc-units.js';
 import { PLATE_EDGES, PLATE_FORMULATIONS, PLATE_PROBE_QUANTITIES, PLATE_SUPPORTS } from '../lafea/plate-labels.js';
 import { samePlate } from './project-file.js';
+import { plateMaterialStates } from '../lafea/plate-material.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -109,6 +110,7 @@ function plateInputsHtml(p) {
   const hole = p.shape === 'HOLE';
   // Phase 8.3: a plate saved before plane strain existed has no formulation; it is plane stress.
   const strain = p.formulation === 'PLANE_STRAIN';
+  const from = plateMaterialStates(p);
   const edges = PLATE_EDGES.map((id) => {
     const e = p.edges?.[id] ?? {};
     return `<tr><td>${id.toLowerCase()}</td><td>${esc(PLATE_SUPPORTS[e.support] ?? 'Free')}</td><td class="n">${S(e.normal ?? 0)}</td><td class="n">${S(e.shear ?? 0)}</td></tr>`;
@@ -124,7 +126,9 @@ function plateInputsHtml(p) {
 <tr><td>Analysis</td><td class="n" data-role="plate-formulation">${esc(PLATE_FORMULATIONS[strain ? 'PLANE_STRAIN' : 'PLANE_STRESS'])}</td><td>—</td></tr>
 <tr><td>Length × height × thickness</td><td class="n">${L(p.length)} × ${L(p.height)} × ${L(p.thickness)}</td><td>${u.length}</td></tr>
 ${hole ? `<tr><td>Hole diameter</td><td class="n">${L(p.holeDiameter)}</td><td>${u.length}</td></tr>` : ''}
+${p.material ? `<tr><td>Material, at its temperature</td><td class="n">${esc(p.material)}, ${fmt(toDisplay('temperature', p.temperature, u), 1)}</td><td>${u.temperature}</td></tr>` : ''}
 <tr><td>Elastic modulus / Poisson's ratio</td><td class="n">${S(p.elasticModulus)} / ${fmt(Number(p.poissonRatio), 3)}</td><td>${u.stress} / —</td></tr>
+<tr><td>Where they came from</td><td data-role="plate-material-source" colspan="2">E: ${esc(from.elasticModulus.text)}.<br>ν: ${esc(from.poissonRatio.text)}.</td></tr>
 <tr><td>Mesh size h (the study also solves h/2 and h/4)</td><td class="n">${L(p.meshSize)}</td><td>${u.length}</td></tr>
 <tr><td>Result point</td><td class="n">${probe}</td><td>—</td></tr>
 </table>

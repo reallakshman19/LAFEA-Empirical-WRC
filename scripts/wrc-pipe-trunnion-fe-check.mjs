@@ -16,10 +16,12 @@
  *  3. Beside the existing nozzle cross-check (lafea/nozzle-shell.js, a rigid plug on a circle) at β 0.32, where the
  *     saddle hardly differs from the circle: a solid 4 in trunnion on a 12 in pipe of the same length, unit FA, MC, ML.
  *     The two read their points differently (the nozzle model extrapolates to the edge from two element rings, this one
- *     takes the IIW hot spot from 0.4·t and 1.0·t), so they are compared, not equated: observed 0.1 to 5.9 % apart
- *     (1.8 to 10.9 % before 2026-12-22), frozen ±2 percentage points.
+ *     takes the IIW hot spot from 0.4·t and 1.0·t), so they are compared, not equated: observed 3.7 to 10.0 % apart,
+ *     frozen ±2 percentage points. At C and D it was 0.1 to 2.1 % until 24 Dec 2026, when the toe there moved to where the two
+ *     outside surfaces meet, nearer the trunnion: the nozzle model has its edge further round the pipe.
  *  4. Mesh study on the tab's example (d/D 0.74, β 0.73 on the FE's wall, past WRC 537): the three levels; from level 1 to 2 the
- *     flexibilities move under 3 % and the governing hot spots under 10 %.
+ *     flexibilities move under 3 % and the hot spots along the pipe under 10 %; the governing ones under 10 % on the same
+ *     pipe with a 114.3 mm trunnion, as beside the example's own the toe cannot be read (scripts/wrc-trunnion-toe-check.mjs).
  */
 import assert from 'node:assert/strict';
 import { TRUNNION_FE_LIMITS, TRUNNION_TUBE_STEP, buildTrunnionFe, epriFlexibility, saddlePoint, solveTrunnionFe, trunnionFeProblems, trunnionFlexibility } from '../src/app/trunnion/trunnion-fe.js';
@@ -113,11 +115,11 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
   const nz = solveNozzleShell({ meanRadius: (OD - T) / 2, thickness: T, attachmentRadius: d / 2, length: L, station: L / 2 },
     { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) },
     // A solid trunnion is compared, so the nozzle model keeps the stiff 20-wall plug it had as its default until
-    // ADV/FEA-43. With the 4-wall default the rows would be 7.8, 7.4, 0.9, -1.2, -7.5 and -21.6 % apart.
+    // ADV/FEA-43. With the 10-wall default the rows would be 9.3, 10.1, 6.5, 6.3, -5.3 and -12.3 % apart.
     { plugFactor: 20 });
   const rows = [
-    ['FA', 'Cu', 'circumferential', 'circumferential', 0.1], ['FA', 'Cl', 'circumferential', 'circumferential', -0.1],
-    ['MC', 'Du', 'circumferential', 'circumferential', -1.9], ['MC', 'Dl', 'circumferential', 'circumferential', -2.1],
+    ['FA', 'Cu', 'circumferential', 'circumferential', 8.8], ['FA', 'Cl', 'circumferential', 'circumferential', 10.0],
+    ['MC', 'Du', 'circumferential', 'circumferential', 6.1], ['MC', 'Dl', 'circumferential', 'circumferential', 6.7],
     ['ML', 'Au', 'longitudinal', 'totalLongitudinal', -3.7], ['ML', 'Al', 'longitudinal', 'totalLongitudinal', -5.9],
   ];
   for (const [name, loc, nk, tk, observed] of rows) {
@@ -128,7 +130,7 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
     assert.ok(Math.sign(n) === Math.sign(t), `${name} ${loc}: same sign`);
     assert.ok(Math.abs(diff - observed) <= 2, `${name} ${loc}: ${diff.toFixed(1)} % vs the recorded ${observed} %`);
   }
-  ok('3. beside the nozzle cross-check at β 0.32: same signs, 0.1 to 5.9 % apart as recorded');
+  ok('3. beside the nozzle cross-check at β 0.32: same signs, 3.7 to 10.0 % apart as recorded');
 }
 
 // 4. Mesh study on the tab's example.
@@ -137,10 +139,10 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
   const levels = [0, 1, 2].map((level) => solveTrunnionFe(input, { level }));
   const k = levels.map((r) => trunnionFlexibility(r).k);
   for (const key of KEYS) within(k[2][key], k[1][key], 0.03, `example ${key}: level 1 to 2`);
-  for (const name of ['FA', 'ML', 'MC']) {
-    const gov = (r) => Math.max(...r.cases[name].points.filter((p) => p.place === 'WELD').map((p) => p.stressIntensity));
-    within(gov(levels[2]), gov(levels[1]), 0.1, `example ${name} governing hot spot: level 1 to 2`);
-  }
+  const top = (r, name, at) => Math.max(...r.cases[name].points.filter((p) => p.place === 'WELD' && at.includes(p.location[0])).map((p) => p.stressIntensity));
+  for (const name of ['FA', 'ML', 'MC']) within(top(levels[2], name, 'AB'), top(levels[1], name, 'AB'), 0.1, `example ${name} hot spot along the pipe: level 1 to 2`);
+  const smaller = [1, 2].map((level) => solveTrunnionFe({ ...input, trunnionOutsideDiameter: 114.3 }, { level }));
+  for (const name of ['FA', 'ML', 'MC']) within(top(smaller[1], name, 'ABCD'), top(smaller[0], name, 'ABCD'), 0.1, `114.3 mm trunnion, ${name} governing hot spot: level 1 to 2`);
   assert.ok(levels[2].geometry.beta > 0.5, 'past WRC 537\'s β');
   console.log(`example: β ${levels[2].geometry.beta.toFixed(3)}, unknowns ${levels.map((r) => r.mesh.unknowns).join(' / ')}`);
   ok('4. mesh study on the example (β 0.73): k within 3 %, hot spots within 10 % from level 1 to 2');

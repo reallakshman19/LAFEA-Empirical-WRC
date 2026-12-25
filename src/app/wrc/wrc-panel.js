@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
-  classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, wrcFeReference,
+  classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, loadsToBase, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselReportHtml } from './vessel-report.js';
@@ -29,7 +29,7 @@ import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allow
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
 import { overlapMessages, probeAt, probeText, stressMap, stressMapNote } from './vessel-stressmap.js';
 import {
-  FE_RUN_STATUS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feRunKey, vesselFeRuns,
+  FE_RUN_STATUS, createFeQueue, estimateFeSeconds, feComparison, feOptionsFor, feRunKey, vesselFeRuns,
 } from './vessel-fe.js';
 import { FE_MAP_CAPTION, feCoverageText, feFields, feMapLegendHtml, feMapPaths, feProbeAt, sharedScaleMax } from './vessel-fe-map.js';
 import {
@@ -41,7 +41,7 @@ import {
   removeAttachment, vesselFile, vesselFromCase, vesselFromFile, withCase,
 } from './vessel-model.js';
 import {
-  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText, insideAttachment, triangleAt,
+  FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_ROUND_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText, insideAttachment, triangleAt,
 } from './fe-contour.js';
 import {
   UNIT_SYSTEMS, convertCaseUnits, feFieldIn, fromDisplay, lengthText, roundSig, stressText, unitSystem,
@@ -110,9 +110,12 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   let feJudging = false; // the single run's shown mesh is solved, and the two meshes that judge it are being solved
   let feView = null; // stress-categories/nozzle-view.js (the convergence plots and stress categories), loaded when an FE run starts
   let feViewLoading = false;
+  let feFatigue = null; // wrc-fatigue.js's screen (roadmap 3.2), mounted with the first FE result or by its button
+  let feFatigueLoading = false;
   const feQueue = createFeQueue({ solve: solveInWorker, cache: feCache });
   let vfe = null; // the vessel queue while it runs: { started, runStarted, done, total, run }
   let vfeOnly = false;
+  let wholeShell = null; // roadmap 3.4b: whole-shell-panel.js, once its box has been opened
   let feMapOn = false; // Phase 7.2: the shell-FE field drawn next to the estimate
   let lastFe = null; // …as last drawn: { fields, cases }, for the probe
   // Shared drawing step K2: undo and redo of the inputs (not of which attachment or load case is selected).
@@ -197,6 +200,10 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         </div>
         <p class="wrc__help" data-slot="vfeStatus"></p>
         <div data-slot="vfeTable"></div>
+      </details>
+      <details class="wrc__vfe" data-role="whole-shell"><summary>Solve the whole shell: attachments that affect each other (on request)</summary>
+        <p class="wrc__fieldhelp">Puts every attachment on one shell in one shell FE model and shows how far the others change the stress at each, against the same attachment by itself. Give load cases that act together the same name. It runs in the background, changes no WRC 537 number and no other FE result, and decides no pass or fail.</p>
+        <div data-slot="wholeShell"></div>
       </details>
     </section>
     <div class="wrc__body">
@@ -289,10 +296,11 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         </details>
         <section class="wrc__fe" data-slot="fe">
           <h3 class="wrc__h">Shell FE cross-check <small>(LAFEA shell solver)</small></h3>
-          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a rigid attachment (round, or a stiff plate the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It runs in the background: the results come in about 1–2 minutes, then a coarser and a finer mesh judge whether each number has converged, in about three times as long again.</p>
+          <p class="wrc__help">Solves this geometry with a thin-shell FE model: a stiff attachment (a round plug 10 shell walls thick, or a plate 4 walls thick the size of a rectangular footprint) on a cylinder with clamped ends, about 10 000 DOF. It uses all six of this case's loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. It compares stress intensity at the 8 WRC points and draws the FE stress around the attachment. It runs in the background: the results come in about 1–2 minutes, then a coarser and a finer mesh judge whether each number has converged, in about three times as long again.</p>
           <p class="wrc__help" data-slot="feScope"></p>
           <button type="button" data-act="runFe">Run shell FE cross-check</button>
           <div data-slot="feResult"></div>
+          <section data-slot="feFatigue" data-role="wrc-fatigue"><button type="button" data-act="openFatigue">Open the fatigue screen</button></section>
         </section>
         <div data-slot="notes"></div>
       </section>
@@ -679,7 +687,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     checks = vesselChecks(cases, check.rows.map((r) => r.batch));
     // Step E1: the drawings, the layout and the FE are for a cylinder; a sphere or head shows a note instead.
     const sphere = isSphereShell(state);
-    for (const sel of ['.wrc__sketch', '.wrc__unrolled', '[data-role="preview3d"]', '[data-role="vessel-fe"]', '[data-slot="fe"]']) $(sel).hidden = sphere;
+    for (const sel of ['.wrc__sketch', '.wrc__unrolled', '[data-role="preview3d"]', '[data-role="vessel-fe"]', '[data-role="whole-shell"]', '[data-slot="fe"]']) $(sel).hidden = sphere;
     $('[data-role="sphere-canvas-note"]').hidden = !sphere;
     if (sphere) {
       lastMap = null;
@@ -710,6 +718,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       </div>` : '';
     $('[data-slot="vesselChecks"]').innerHTML = vesselChecksHtml(cases);
     renderVesselFe();
+    if (wholeShell && (wholeShell.running || $('[data-role="whole-shell"]').open)) wholeShell.refresh();
     if (!sphere && preview3d && $('[data-role="preview3d"]').open) preview3d.update(cases, vessel.active);
     if (focusSel && !focusedAtt.isConnected) $(focusSel)?.focus({ preventScroll: true });
   }
@@ -952,7 +961,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       renderFe();
       announce(`${what} failed. ${fe.error}`);
     };
-    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+    worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...feOptionsFor(reference) } });
   }
 
   /** One FE run in its own background worker, for the vessel queue. Cancel ends the worker at once. */
@@ -984,7 +993,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         if (shown) resolve({ ...shown, convergence: null, convergenceError: event.message || 'the background solver failed' });
         else reject(new Error(event.message || 'The background solver failed.'));
       };
-      worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...VESSEL_FE_OPTIONS } });
+      worker.postMessage({ wrcResult: JSON.parse(JSON.stringify(reference)), options: { ...feOptionsFor(reference) } });
     });
   }
 
@@ -1108,7 +1117,29 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   function feCategoriesHtml(run) {
     return feView?.nozzleCategoriesReportHtml(run) ?? '<p data-role="categories-missing"><b>Stress categories are missing: that part of the app had not loaded. Make the report again.</b></p>';
   }
+  /** The fatigue screen's runs: the case shown, with its result where it is current, and the attachment's cases. */
+  function fatigueRuns() {
+    const current = fe?.status === 'done' && fe.key === feKey() ? { name: activeCase().name, result: fe.result } : null;
+    // The other cases are worked out only when the screen asks for them: this runs with every edit.
+    const loadsOf = (c) => loadsToBase({ ...state, loads: { ...c.loads } });
+    return { run: current, attachment: { input: state, name: activeCase().name, loads: loadsOf(activeCase()) }, get cases() {
+      return state.loadCases.map((c, i) => {
+        const reference = wrcFeReference({ ...state, loads: { ...c.loads } });
+        return { id: String(i), name: c.name, loads: loadsOf(c), result: reference.feMode === WRC_FE_MODE.BLOCKED ? null : feCache.get(feRunKey(reference)) ?? null };
+      });
+    } };
+  }
+  function renderFatigue(asked = false) {
+    if (feFatigue) { feFatigue.refresh(); return; }
+    if (feFatigueLoading || !(asked || fe?.status === 'done')) return;
+    feFatigueLoading = true;
+    import('./wrc-fatigue.js').then((m) => { feFatigue = m.mountWrcFatigue($('[data-slot="feFatigue"]'), { getRuns: fatigueRuns }); }, () => {}).finally(() => { feFatigueLoading = false; });
+  }
   function renderFe() {
+    renderFeResult();
+    renderFatigue();
+  }
+  function renderFeResult() {
     loadFeView();
     const slot = $('[data-slot="feResult"]');
     const button = $('[data-act="runFe"]');
@@ -1171,7 +1202,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       ${stale || !feView ? '' : feView.nozzleCategoriesHtml({ input: activeInput(), reference: ref, result: r, units: u, judging: isJudging(r) })}
       ${feConvergenceHtml(r, u)}
       ${field ? buildFeContourHtml(field, { caption: FE_CONTOUR_CAPTION, unitsLabel: u.stress, lengthLabel: u.length, stressDigits: u.id === 'SI' ? 2 : 0 }) : ''}
-      <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_METHOD_NOTE}</p>`;
+      <p class="wrc__help">${r.rectangular ? FE_LUG_METHOD_NOTE : FE_ROUND_METHOD_NOTE}</p>`;
     const contour = slot.querySelector('.fe-contour');
     if (contour && field) attachContourHover(contour, field, u);
   }
@@ -1459,6 +1490,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (act === 'limitsRun') { runLimits(); return; }
     if (act === 'pasteClear') { $('[data-paste="text"]').value = ''; renderPastePreview(); $('[data-paste="text"]').focus(); return; }
     if (act === 'runFe') { runFe(); return; }
+    if (act === 'openFatigue') { renderFatigue(true); return; }
     if (act === 'openModeller') { saveVessel(sync()); doc.defaultView.location.assign(`${MODELLER_URL}#wrc-lug`); return; }
     if (act === 'modellerBack') { $('[data-slot="modellerNote"]').hidden = true; setVessel(arrival.before); return; }
     if (act === 'runVesselFe') { runVesselFe(); return; }
@@ -1694,6 +1726,15 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   bindUndoKeys(doc, host, { undo: undoStep, redo: redoStep });
 
   $('[data-role="vessel-fe"]').addEventListener('toggle', () => renderVesselFe());
+  // Roadmap 3.4b: every attachment in one model, loaded the first time it is opened.
+  $('[data-role="whole-shell"]').addEventListener('toggle', async (event) => {
+    if (!event.target.open || wholeShell) { wholeShell?.refresh(); return; }
+    const slot = $('[data-slot="wholeShell"]');
+    try {
+      const { mountWholeShell } = await import('../vessel-mesh/whole-shell-panel.js');
+      wholeShell ??= mountWholeShell(slot, { getVessel: () => vessel, stress: (mpa) => S(mpa, 2), unit: () => U().stress, announce });
+    } catch { slot.innerHTML = '<p class="wrc__help">This part could not be loaded. Check the connection, then close it and open it again.</p>'; }
+  });
 
   // Canvas A6: the 3-D preview's code is fetched the first time it is opened, so the first load does not grow.
   $('[data-role="preview3d"]').addEventListener('toggle', async (event) => {
@@ -1783,7 +1824,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       : null),
     setCase,
     setVessel,
-    destroy() { clearTimeout(announceTimer); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
+    destroy() { clearTimeout(announceTimer); wholeShell?.destroy(); host.replaceChildren(); host.classList.remove('wrc', 'kit'); },
   };
 }
 

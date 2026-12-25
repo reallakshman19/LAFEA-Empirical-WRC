@@ -7,13 +7,17 @@
  *  4. Cancel stops the run in progress and those after it; a failing run is reported and the others go on.
  *  5. No empirical number changes: the vessel's WRC 537 results are identical before and after a queue run.
  *  6. A real FE run through the queue equals the single-attachment cross-check on the same input.
+ *  7. The options go by shape: a round attachment gets a plug 10 walls thick (ROUND_FE_OPTIONS), a lug 4
+ *     (VESSEL_FE_OPTIONS, unchanged, shared with the modeller's lug link), and the run key carries them.
  */
 import assert from 'node:assert/strict';
 import { crossCheckWrc537 } from '../src/app/lafea/nozzle-shell.js';
 import { crossCheckWrc537Rectangular } from '../src/app/lafea/lug-shell.js';
 import {
-  FE_RUN_STATUS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feReferenceFor, feRunKey, vesselFeRuns,
+  FE_RUN_STATUS, ROUND_FE_OPTIONS, VESSEL_FE_OPTIONS, createFeQueue, estimateFeSeconds, feComparison, feOptionsFor, feReferenceFor, feRunKey,
+  vesselFeRuns,
 } from '../src/app/wrc/vessel-fe.js';
+import { lugFePlan } from '../src/app/modeller/lug-link-fe.js';
 import { EXAMPLE_VESSELS, caseFor, checkVessel, normalizeVessel } from '../src/app/wrc/vessel-model.js';
 import { WRC_FE_MODE, wrcFeReference } from '../src/app/wrc/wrc-calc.js';
 
@@ -24,7 +28,7 @@ const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o
 /** What the worker does (nozzle-worker.js), run in this process. */
 const solveHere = (reference) => (reference.geometry?.rectangular
   ? crossCheckWrc537Rectangular(reference, { ...VESSEL_FE_OPTIONS })
-  : crossCheckWrc537(reference, { ...VESSEL_FE_OPTIONS }));
+  : crossCheckWrc537(reference, { ...ROUND_FE_OPTIONS }));
 const fakeResult = (fe) => ({ feGoverning: { fe, location: 'Du' }, rows: [], mesh: { dofs: 1 }, milliseconds: 1 });
 
 await ok('every attachment × load case is a run, with the single cross-check\'s own reference', () => {
@@ -147,12 +151,46 @@ await ok('a real FE run through the queue equals the single-attachment cross-che
   const out = await queue.run(runs);
   assert.equal(out.runs[0].status, FE_RUN_STATUS.SOLVED);
   const state = { ...caseFor(vessel, 1), activeCase: 0 };
-  const single = crossCheckWrc537(wrcFeReference({ ...state, loads: { ...state.loadCases[0].loads } }), { plugFactor: 4 });
+  const single = crossCheckWrc537(wrcFeReference({ ...state, loads: { ...state.loadCases[0].loads } }), { plugFactor: 10 });
   const strip = (r) => ({ rows: r.rows, feGoverning: r.feGoverning, mesh: r.mesh, geometry: r.geometry });
   assert.deepEqual(strip(out.runs[0].result), strip(single));
   const c = feComparison(out.runs[0], out.runs[0].result);
   console.log(`    N2: WRC ${c.wrcSI.toFixed(2)} MPa at ${c.wrcLocation}, FE ${c.feSI.toFixed(2)} MPa at ${c.feLocation}, FE/WRC ${c.ratio.toFixed(2)}; `
     + `${single.mesh.dofs} DOF`);
+});
+
+await ok('a round attachment gets a plug 10 walls thick and a lug 4; the run key carries it', () => {
+  assert.deepEqual({ ...ROUND_FE_OPTIONS }, { plugFactor: 10 });
+  assert.deepEqual({ ...VESSEL_FE_OPTIONS }, { plugFactor: 4 }, 'lugs unchanged');
+  const vessel = example();
+  const { runs } = vesselFeRuns(vessel);
+  const round = runs.filter((r) => !r.rectangular);
+  const lugs = runs.filter((r) => r.rectangular);
+  assert.ok(round.length >= 2 && lugs.length >= 1, 'the example has nozzles and a lug');
+  for (const run of round) {
+    assert.equal(feOptionsFor(run.reference).plugFactor, 10, run.name);
+    assert.equal(JSON.parse(run.key).options.plugFactor, 10, `${run.name}: the key carries 10 walls`);
+    assert.notEqual(run.key, feRunKey(run.reference, VESSEL_FE_OPTIONS), `${run.name}: an answer solved with 4 walls is not taken for 10`);
+  }
+  for (const run of lugs) {
+    assert.equal(feOptionsFor(run.reference).plugFactor, 4, run.name);
+    assert.equal(JSON.parse(run.key).options.plugFactor, 4, `${run.name}: the key carries 4 walls`);
+  }
+  assert.equal(feOptionsFor(null).plugFactor, 10, 'no reference: the round default');
+  // An explicit option still wins, for every run.
+  assert.ok(vesselFeRuns(vessel, { options: VESSEL_FE_OPTIONS }).runs.every((r) => JSON.parse(r.key).options.plugFactor === 4));
+});
+
+await ok('the panel sends the worker the options for the shape, in both of its calls; the modeller\'s lug link keeps 4', async () => {
+  const { readFileSync } = await import('node:fs');
+  const panel = readFileSync(new URL('../src/app/wrc/wrc-panel.js', import.meta.url), 'utf8');
+  const posts = [...panel.matchAll(/worker\.postMessage\(\{ wrcResult: [^\n]*\}\);/gu)].map((m) => m[0]);
+  assert.equal(posts.length, 2);
+  for (const post of posts) assert.match(post, /options: \{ \.\.\.feOptionsFor\(reference\) \}/u);
+  assert.doesNotMatch(panel, /VESSEL_FE_OPTIONS|plugFactor/u, 'no fixed plug in the panel');
+  const lug = readFileSync(new URL('../src/app/modeller/lug-link-fe.js', import.meta.url), 'utf8');
+  assert.match(lug, /options: \{ \.\.\.VESSEL_FE_OPTIONS \}/u);
+  assert.equal(typeof lugFePlan, 'function');
 });
 
 console.log(`wrc-vessel-fe-check: ${passed} checks passed`);

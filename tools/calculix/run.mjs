@@ -20,7 +20,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** The results page (public/ is copied into the built app as it is). */
 const PAGE = join(HERE, '../../public/calculix');
 /** In the order shown. */
-export const CASES = ['cylinder', 'skirt-t1', 'buckling-b2', 'nozzle', 'shoe', 'trunnion', 'branch', 'flange'];
+export const CASES = ['cylinder', 'skirt-t1', 'buckling-b2', 'nozzle', 'shoe', 'trunnion', 'branch', 'pair', 'flange'];
+/** The solid model's value of a quantity, where there is one: it is the judge there. */
+export const solidOf = (rows, name, id) => { const row = rows.find((r) => r.case === name && r.id === id); return row ? { solid: row.solid } : {}; };
 const option = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 
 /** One half of one case, in this process: prints its numbers as the last line. */
@@ -58,7 +60,8 @@ async function main() {
   if (!version) { console.error(`CalculiX ("${CCX}") is not installed: nothing was checked.`); process.exit(1); }
   const names = option('--case') ? option('--case').split(',') : CASES;
   for (const n of names) if (!CASES.includes(n)) { console.error(`No case "${n}". Cases: ${CASES.join(', ')}.`); process.exit(1); }
-  const recorded = JSON.parse(readFileSync(join(HERE, 'recorded-misses.json'), 'utf8')).misses;
+  const { misses: recorded, shells } = JSON.parse(readFileSync(join(HERE, 'recorded-misses.json'), 'utf8'));
+  const solids = JSON.parse(readFileSync(join(PAGE, 'solid.json'), 'utf8')).rows;
   console.log(`CalculiX ${version}`);
   const elements = await elementChecks(join(root, 'nc01'));
   for (const e of elements) console.log(`${e.ok ? 'PASS' : 'FAIL'}  ${e.id} error ${e.error.toExponential(2)}, limit ${e.limit}`);
@@ -80,8 +83,8 @@ async function main() {
     const { title, quantities, about } = await import(`./cases/${name}.mjs`);
     const g = got[name];
     const rows = quantities.map((q) => {
-      const row = { id: q.id, quantity: q.quantity, unit: q.unit, ...(q.whole ? { whole: true } : {}), ...(q.known === undefined ? {} : { known: q.known, knownSource: q.knownSource }), app: g.app?.[q.id] ?? null, calculix: g.calculix?.[q.id] ?? null };
-      return { ...row, ...judge(row, recorded[name]) };
+      const row = { id: q.id, quantity: q.quantity, unit: q.unit, ...(q.whole ? { whole: true } : {}), ...(q.known === undefined ? {} : { known: q.known, knownSource: q.knownSource }), app: g.app?.[q.id] ?? null, calculix: g.calculix?.[q.id] ?? null, ...solidOf(solids, name, q.id) };
+      return { ...row, ...judge(row, recorded[name], shells[name]) };
     });
     failures += rows.filter((r) => r.gate === 'fail').length;
     cases.push({ id: name, title, about, rows, errors: g.errors ?? [], elements: { app: g.app?.elements ?? null, calculix: g.calculix?.elements ?? null } });
@@ -89,11 +92,11 @@ async function main() {
     for (const e of g.errors ?? []) console.log(`  ERROR ${e}`);
     for (const r of rows) {
       const show = (v) => (v === null ? 'none' : String(Number(v.toPrecision(5)))).padStart(10);
-      console.log(`  ${r.gate === 'ok' ? '    ' : 'FAIL'} ${r.mark.padEnd(9)} ${r.quantity.padEnd(78)} app ${show(r.app)}  CalculiX ${show(r.calculix)} ${r.unit.padEnd(5)} ${r.difference === null ? '' : `${(r.difference * 100).toFixed(2)} %`}${r.gate === 'fail' ? `  ← ${r.why}` : ''}`);
+      console.log(`  ${r.gate === 'ok' ? '    ' : 'FAIL'} ${r.mark.padEnd(9)} ${r.quantity.padEnd(78)} app ${show(r.app)}  CalculiX ${show(r.calculix)}${r.solid === undefined ? ' '.repeat(18) : `  solid ${show(r.solid)}`} ${r.unit.padEnd(5)} ${r.difference === null ? '' : `${(r.difference * 100).toFixed(2)} %`}${r.gate === 'fail' ? `  ← ${r.why}` : ''}`);
     }
   }
   const all = cases.flatMap((c) => c.rows);
-  const record = { schema: 'app-vs-calculix/1', date: new Date().toISOString().slice(0, 10), calculix: version, limit: LIMIT, elementChecks: elements, cases };
+  const record = { schema: 'app-vs-calculix/2', date: new Date().toISOString().slice(0, 10), calculix: version, limit: LIMIT, elementChecks: elements, cases };
   writeFileSync(join(root, 'summary.json'), `${JSON.stringify(record, null, 2)}\n`);
   if (process.argv.includes('--write')) {
     if (names.length !== CASES.length) { console.error('--write needs every case.'); process.exit(1); }

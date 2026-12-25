@@ -26,8 +26,8 @@ const PROJECT_FAMILY = 'lafea-emp-app/project/';
 
 /** The plate form's input keys; anything else in a plate section is dropped on opening. */
 export const PLATE_KEYS = Object.freeze([
-  'title', 'units', 'formulation', 'shape', 'length', 'height', 'thickness', 'holeDiameter', 'elasticModulus', 'poissonRatio',
-  'edges', 'meshSize', 'probe',
+  'title', 'units', 'formulation', 'shape', 'length', 'height', 'thickness', 'holeDiameter',
+  'material', 'temperature', 'elasticModulus', 'poissonRatio', 'edges', 'meshSize', 'probe',
 ]);
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -131,11 +131,12 @@ export function projectFileName(title) {
 
 /**
  * True when two plate inputs are the same (numbers compared as numbers, key order ignored). A plate saved before
- * plane strain existed has no formulation and is plane stress (Phase 8.3), so it equals one that says so.
+ * plane strain existed has no formulation and is plane stress (Phase 8.3), so it equals one that says so; one saved
+ * before the material dropdown equals one with none chosen.
  */
 export function samePlate(a, b) {
-  const withMode = (p) => (p && typeof p === 'object' && !Object.hasOwn(p, 'formulation') ? { ...p, formulation: 'PLANE_STRESS' } : p);
-  return JSON.stringify(canonical(withMode(a))) === JSON.stringify(canonical(withMode(b)));
+  const full = (p) => (p && typeof p === 'object' ? { formulation: 'PLANE_STRESS', material: '', temperature: null, ...p } : p);
+  return JSON.stringify(canonical(full(a))) === JSON.stringify(canonical(full(b)));
 }
 
 function canonical(value) {

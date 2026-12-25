@@ -143,11 +143,11 @@ const rel = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(Mat
   for (const [path, label] of Object.values(SKIRT_FIELDS).flat().filter((f) => f[4]?.required !== false && f[0] !== 'skirt.insulation')) {
     const blank = withSkirtInput(c, path, '');
     const run = runSkirtCase(blank);
-    const hand = !path.startsWith('vessel') && !['material.E', 'material.nu'].includes(path);
+    const hand = !path.startsWith('vessel') && !['material.alphaTop', 'material.E', 'material.nu'].includes(path);
     assert.equal(run.ok, !hand, path);
     if (hand) assert.deepEqual(run.reasons, [`Input required: ${label}.`]);
     assert.deepEqual([run.missing, feMissingInputs(blank)], [[label], [label]], path);
-    if (['material.E', 'material.nu', 'vessel.skirtInsideRadius'].includes(path)) assert.deepEqual([run.shell, run.shellReasons], [null, [`Input required: ${label}.`]]);
+    if (['material.alphaTop', 'material.E', 'material.nu', 'vessel.skirtInsideRadius'].includes(path)) assert.deepEqual([run.shell, run.shellReasons], [null, [`Input required: ${label}.`]]);
   }
   assert.throws(() => workbookSkirt({ ambientC: 25, topC: 80, K: 1, heightMm: 3250, thicknessMm: 18, expansion: { table: [[0, 0], [30, 1e-4]] } }), /past the end/u);
   ok('6 the case: sources, T\' 34.9 °C, growth 0.3700 mm with the mean coefficient, shell estimate 38.2 MPa, insulation, refusals');
