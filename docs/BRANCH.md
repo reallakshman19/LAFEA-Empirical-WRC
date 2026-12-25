@@ -77,9 +77,11 @@ out-of-plane / torsion:
 | 11 | before | 9.00 / 52.5 / 1.11 | 7.30 / 44.3 / 1.05 | -19 / -16 / -6 % |
 | 13 | before | 4.50 / 15.7 / 0.99 | 2.99 / 11.0 / 0.81 | -33 / -30 / -18 % |
 | 33 | before | 3.91 / 10.3 / 0.24 | 2.84 / 8.24 / 0.16 | -27 / -20 / -35 % |
-| 11 | repaired (the default) | 9.78 / 57.1 / 1.17 | 7.99 / 48.1 / 1.10 | -18 / -16 / -6 % |
-| 13 | repaired (the default) | 4.89 / 17.1 / 1.04 | 3.24 / 11.7 / 0.85 | -34 / -32 / -18 % |
-| 33 | repaired (the default) | 4.77 / 13.8 / 0.26 | 3.30 / 9.93 / 0.18 | -31 / -28 / -32 % |
+| 11 | repaired (the default) | 9.78 / 57.1 / 1.17 | 8.01 / 48.1 / 1.11 | -18 / -16 / -5 % |
+| 13 | repaired (the default) | 4.89 / 17.1 / 1.04 | 3.31 / 11.9 / 0.96 | -32 / -30 / -7 % |
+| 33 | repaired (the default) | 4.77 / 13.8 / 0.26 | 3.33 / 10.1 / 0.21 | -30 / -27 / -21 % |
+
+The "repaired" rows were run again on 2026-12-25, when the rigid weld was let twist round the joint (docs/FATIGUE.md section 11); before, 7.99 / 48.1 / 1.10, 3.24 / 11.7 / 0.85 and 3.30 / 9.93 / 0.18.
 
 Putting the toes on the mesh without tying them moves k by about 2 % at most. **The rigid leg is not the way to EPRI's k**: EPRI's
 models have no weld leg, our k is already low against them, and the rigid leg lowers it further. No published result with a
@@ -100,17 +102,17 @@ number are unchanged.
   given where a narrow pad puts the outer point past the pad's edge.
 - **Which joint's hot spot to use** (ADV-CCX's sentence, on the page since 2026-12-24): the rigid weld's, for moments along and around the
   run. Against solid models of eight branches with their weld and no pad (`public/calculix/sizes.json`), under the moment round the
-  run the weld-line joint read 20 to 40 % low, the rigid weld from 7 % low to 21 % high. Both read the run's side only, and
+  run the weld-line joint read 20 to 40 % low, the rigid weld from 8 % low to 8 % high. Both read the run's side only, and
   the branch's own side is higher (docs/FATIGUE.md section 8), so the tab calls neither the highest stress at the weld.
 
 The workbook's example at 90 degrees, leg 3.02 mm, mesh 2, joined at the line → rigid, in-plane / out-of-plane / torsion:
 
 | | k | C outside the toes | Hot spot |
 |---|---|---|---|
-| With its pad | 3.05→2.35 / 11.09→8.29 / 0.97→0.88 | 2.96→4.63 / 7.64→12.39 / 1.37→1.46 | 2.94→2.23 / 3.60→4.78 / 1.04→0.96 |
-| Without | 5.29→4.13 / 21.75→17.14 / 1.37→1.30 | 5.52→5.58 / 12.65→16.85 / 1.88→1.83 | 5.47→4.04 / 12.49→17.04 / 1.84→1.79 |
+| With its pad | 3.05→2.37 / 11.09→8.43 / 0.97→0.92 | 2.96→4.79 / 7.64→13.13 / 1.37→1.38 | 2.94→2.29 / 3.60→4.56 / 1.04→0.98 |
+| Without | 5.29→4.15 / 21.75→17.22 / 1.37→1.34 | 5.52→5.80 / 12.65→16.96 / 1.88→1.82 | 5.47→4.09 / 12.49→16.80 / 1.84→1.79 |
 
-These are with the repaired rotation rule, the default since 2026-12-23. 13 of the 36 pass the page's convergence check;
+These are with the repaired rotation rule, the default since 2026-12-23, and the rigid column with the weld free to twist since 2026-12-25 (docs/FATIGUE.md section 11). Before that, 13 of the 36 pass the page's convergence check;
 the others are marked "Not converged" or, at the rigid weld's sharp corner, "Singular". Screens:
 [before](branch-joint/before.png), [with the pad](branch-joint/after-pad.png), [without](branch-joint/after-nopad.png),
 [the record](branch-joint/record.png). Check: `scripts/wrc-branch-joint-check.mjs` and its falsifiers.
@@ -253,6 +255,22 @@ loads (TR-110996 cases 4 to 6), equal tees, branches off 90 degrees or off the r
 (the edition was not available here).
 
 ## 6. Which run the fatigue screen reads (2026-12-24, ADV/FEA-49 and ADV/FEA-50)
+
+**On 2026-12-25 (ADV/FEA-66) the rigid weld was let twist round the joint, and its stresses now settle (docs/FATIGUE.md section 11).** The tables further down are from before that. The same eight
+branches now, mesh 2, against the solids on the run's side at the axis points, and mesh 1 / 2 / 3 under MC:
+
+| Mean radius ÷ wall, d/D, branch wall ÷ run wall | MC before | MC now | ML before | ML now | MC now, mesh 1 / 2 / 3 |
+|---|---|---|---|---|---|
+| 5, 0.55, 0.5 | +17.0 % | +1.1 % | +31.7 % | +38.1 % | 10.361 / 10.343 / 10.408 |
+| 10, 0.35, 0.5 | +21.1 % | +7.6 % | +18.9 % | +26.4 % | 81.425 / 81.684 / 82.149 |
+| 10, 0.55, 0.5 | +12.8 % | +2.5 % | +19.1 % | +28.5 % | 39.769 / 39.961 / 40.040 |
+| 10, 0.75, 0.5 | -3.0 % | -7.7 % | +24.6 % | +31.1 % | 19.863 / 19.861 / 19.948 |
+| 10, 0.75, 1 | +9.5 % | +4.7 % | +15.1 % | +19.3 % | 25.843 / 26.029 / 26.285 |
+| 20, 0.35, 0.5 | +13.2 % | +7.6 % | +13.5 % | +18.6 % | 303.868 / 304.981 / 306.253 |
+| 20, 0.55, 0.5 | +4.9 % | +2.8 % | +17.2 % | +19.0 % | 144.227 / 144.560 / 145.378 |
+| 20, 0.75, 0.5 | -6.5 % | -6.9 % | +19.8 % | +20.1 % | 72.360 / 73.245 / 73.765 |
+
+Under MC the run's side is closer to the solids, under ML further on the safe side. From mesh 2 to 3 MC moves by 0.2 to 1.0 %, where it rose by 3 to 6 %.
 
 **Since later that day (ADV/FEA-64) the screen reads both sides of that run's weld, the whole way round, and the branch's side is the higher one: docs/FATIGUE.md, section 9.
 A range with torsion in it gets no pass, because torsion can still read low there.

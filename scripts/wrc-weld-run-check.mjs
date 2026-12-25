@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toeRange } from '../src/app/fatigue/hot-spot-range.js';
 import { fatigueBodyHtml } from '../src/app/fatigue/fatigue-card.js';
-import { NOT_READ, NOZZLE_TORSION_HELD } from '../src/app/fatigue/not-read.js';
+import { NOT_READ, NOZZLE_TORSION_HELD, TRUNNION_TORSION_HELD } from '../src/app/fatigue/not-read.js';
 import { solveNozzleShell, wrcLoadsToShell } from '../src/app/lafea/nozzle-shell.js';
 import { buildTrunnionFe, solveTrunnionFe } from '../src/app/trunnion/trunnion-fe.js';
 import { DEFAULT_CASE, calculateWrcAttachment } from '../src/app/wrc/wrc-calc.js';
@@ -99,7 +99,8 @@ const LOADS = ['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt'];
   const twist = runs({ P: -10000, Mt: 1000 });
   assert.equal(status(page(twist)), 'NOT_ALL_READ'); assert.ok(page(twist).includes(`No fatigue verdict: ${NOZZLE_TORSION_HELD}`)); assert.doesNotMatch(page(twist), /<td>Fits/u);
   assert.equal(status(page(runs({ P: -200000, Mt: 1000 }), { cycles: '2000000' })), 'FAILS', 'V5 one that already fails still does');
-  assert.equal(status(page(runs({ P: -10000, Mt: 1000 }, { open: false }))), 'OK', 'V5 a trunnion\'s torsion reads high');
+  assert.ok(page(runs({ P: -10000, Mt: 1000 }, { open: false })).includes(`No fatigue verdict: ${TRUNNION_TORSION_HELD}`), 'V5 a trunnion\'s torsion, the same');
+  assert.equal(status(page(runs({ P: -10000 }, { open: false }))), 'OK');
   assert.equal(wrcNotRead(runs({}, { open: false })), NOT_READ.trunnion);
   assert.match(page(runs({ P: -10000 }, { open: false })), /At the weld toe, on the trunnion/u);
   // Between two states.
@@ -116,7 +117,7 @@ const LOADS = ['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt'];
   assert.equal(weldBoxHtml({ weld: null }), ''); assert.match(box('none'), /data-act="weldRun"/u); assert.match(box('running', { solved: 1, seconds: 4 }), /1 of 3 meshes done… 4 s.*|data-act="weldStop"/u);
   assert.match(box('none', { needs: ['Input required: Fillet weld leg at the shell.'] }), /Input required: Fillet weld leg/u); assert.doesNotMatch(box('none', { needs: ['x'] }), /<button/u);
   assert.match(box('error', { error: '<b>' }), /could not be solved: &lt;b&gt;/u); assert.match(box('stale'), /sizes have changed/u); assert.doesNotMatch(box('done'), /<button/u);
-  ok('V5. the screen reads the run with the weld, holds a nozzle\'s torsion, and else gives no pass');
+  ok('V5. the screen reads the run with the weld, holds torsion, and else gives no pass');
 }
 
 // V6.

@@ -255,11 +255,12 @@ Mesh 2, a 6 mm leg, the example's loads, joined at the line → rigid:
 
 | | k in-plane / out-of-plane / torsion | Weld toe along / around the pipe, MPa | Weld toe, stress intensity, MPa | Pad's edge along / around, MPa |
 |---|---|---|---|---|
-| The tab's example (thick pipe, with its pad) | 0.37→0.16 / 0.51→0.28 / 0.30→0.09 | 5.1→6.7 / 6.9→7.9 | 9.0→9.2 | 2.0→1.8 / 5.9→4.9 |
-| 168.3 × 7.11 on 273 × 9.27, no pad, no corrosion | 3.64→2.81 / 16.19→12.61 / 0.72→0.61 | 110.8→106.0 / 215.6→289.9 | 215.2→290.1 | |
+| The tab's example (thick pipe, with its pad) | 0.37→0.17 / 0.51→0.29 / 0.30→0.13 | 5.1→6.5 / 6.9→7.5 | 9.0→8.9 | 2.0→1.9 / 5.9→5.1 |
+| 168.3 × 7.11 on 273 × 9.27, no pad, no corrosion | 3.64→2.85 / 16.19→12.77 / 0.72→0.66 | 110.8→100.9 / 215.6→282.2 | 215.2→282.2 | |
 
-So a rigid weld lowers k by 15 to 23 % on the thin pipe and raises its largest hot spot by about a third. On the thick example
-k is close to 0, so its 46 to 71 % are small changes in rotation. **5 of these 28 numbers pass the page's convergence
+The rigid column was run again on 2026-12-25, when that weld was let twist round the joint (docs/FATIGUE.md section 11).
+So a rigid weld lowers k by 8 to 22 % on the thin pipe and raises its largest hot spot by about a third. On the thick example
+k is close to 0, so its 43 to 57 % are small changes in rotation. Before that change, **5 of these 28 numbers pass the page's convergence
 check;** the others are marked "Not converged". On the third mesh the thin pipe's move by up to 3.7 %, the example's by up
 to 11.9 % (torsion k, rigid). Read the differences as sizes, not exact values. No published test or model with this weld was
 found to compare with.
