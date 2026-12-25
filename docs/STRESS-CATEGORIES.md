@@ -68,14 +68,18 @@ No acceptance band was set: at Rm/T = 5 both methods are outside thin-shell terr
 
 | Point | PL, WRC 537 | PL, FE | FE/WRC | PL + Pb + Q, WRC 537 | PL + Pb + Q, FE | FE/WRC |
 |---|---|---|---|---|---|---|
-| A | 36.25 | 32.33 | 0.89 | 72.67 | 85.77 | 1.18 |
-| B | 35.36 | 32.61 | 0.92 | 66.32 | 75.40 | 1.14 |
-| C | 36.23 | 41.20 | 1.14 | 60.14 | 73.34 | 1.22 |
-| D | 34.79 | 27.57 | 0.79 | 65.43 | 64.60 | 0.99 |
+| A | 36.25 | 30.72 | 0.85 | 72.67 | 77.31 | 1.06 |
+| B | 35.36 | 31.10 | 0.88 | 66.32 | 82.80 | 1.25 |
+| C | 36.23 | 44.08 | 1.22 | 60.14 | 64.91 | 1.08 |
+| D | 34.79 | 30.01 | 0.86 | 65.43 | 77.24 | 1.18 |
+
+Since 2026-12-25 the nozzle is solved at its true place, 80 mm along this 300 mm shell; it had been solved as if 80 mm from the other end
+(docs/VESSEL-MESH.md section 5). Before, the FE columns were A 32.33 / 85.77, B 32.61 / 75.40, C 41.20 / 73.34, D 27.57 / 64.60, and PL + Pb + Q
+governed at A; it now governs at B. The highest value moves by 3 %, single points by up to 20 %: the ends are close on so short a shell.
 
 Since 2026-12-23 the round attachment's plug is 10 walls thick in place of 4 (`ROUND_FE_OPTIONS`, src/app/wrc/vessel-fe.js;
 the owner's approval of ADV/CCX's request). With 4 walls the FE columns were A 31.84 / 84.00, B 32.60 / 74.89,
-C 40.70 / 72.68, D 28.43 / 65.20. PL still governs at C and PL + Pb + Q at A.
+C 40.70 / 72.68, D 28.43 / 65.20. PL still governed at C and PL + Pb + Q at A.
 
 These are with the shell core's repaired rule for the rotation about the wall's normal, the default since 2026-12-22
 (docs/SHELL-NORMAL-ROTATION.md). PL now governs at C (at A before).

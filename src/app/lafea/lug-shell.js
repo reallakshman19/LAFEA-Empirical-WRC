@@ -43,9 +43,11 @@ import {
   project,
   qualificationProfile,
   shearProject,
+  shellwards,
   sub,
   tresca,
   wrcLoadsToShell,
+  wrcShellPlace,
 } from './nozzle-shell.js';
 import { ringHotSpots } from './ring-hot-spots.js';
 
@@ -392,11 +394,10 @@ function wrcPoints(rowValue) {
 export function crossCheckWrc537Rectangular(wrcResult, options = {}) {
   const g = wrcResult?.geometry;
   if (!g?.rectangular || !wrcResult.loadsBase) throw new Error('LUG_FE_RECTANGULAR_RESULT_REQUIRED');
-  const L = Number.isFinite(g.L) && g.L > 0 ? g.L : 8 * g.Rm;
-  const station = Number.isFinite(g.x) && g.L > 0 ? g.x : L / 2;
-  const geometry = { meanRadius: g.Rm, thickness: g.T, halfWidth: g.c1, halfLength: g.c2, length: L, station };
+  const { length, station, modelStation } = wrcShellPlace(g); // the model starts at the far end (nozzle-shell.js)
+  const geometry = { meanRadius: g.Rm, thickness: g.T, halfWidth: g.c1, halfLength: g.c2, length, station };
   const started = Date.now();
-  const fe = solveLugShell(geometry, { WRC: wrcLoadsToShell(wrcResult.loadsBase) }, { field: true, ...options });
+  const fe = solveLugShell({ ...geometry, station: modelStation }, { WRC: wrcLoadsToShell(wrcResult.loadsBase) }, { field: true, ...options });
   const rows = fe.cases[0].points.map((p) => ({
     location: p.location,
     fe: p.stressIntensity,
@@ -413,7 +414,7 @@ export function crossCheckWrc537Rectangular(wrcResult, options = {}) {
     rows,
     hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
-    edgePeak: fe.cases[0].edgePeak,
-    field: fe.cases[0].field,
+    edgePeak: fe.cases[0].edgePeak && { ...fe.cases[0].edgePeak, x: 0 - fe.cases[0].edgePeak.x },
+    field: fe.cases[0].field && shellwards(fe.cases[0].field),
   };
 }

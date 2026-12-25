@@ -83,7 +83,7 @@ export function feOnlyReasonText(reasons = []) {
 
 /** Caption under the contour plots. */
 export const FE_CONTOUR_CAPTION = 'Element-average stress intensity in the shell around the attachment, unrolled flat: s around the shell, x along its axis, both from the attachment centre. '
-  + 'A and B are on the longitudinal axis, C and D on the circumferential axis. The 8-point table uses values extrapolated to the attachment edge, so it can be a little higher than the nearest element.';
+  + 'A and B are on the longitudinal axis, A towards the shell\'s far end and B towards the end the position is measured from; C and D are on the circumferential axis. The 8-point table uses values extrapolated to the attachment edge, so it can be a little higher than the nearest element.';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -135,7 +135,7 @@ function plotSvg(field, surface, scale, { unitsLabel, lengthLabel, stressDigits 
   const paths = RAMP.map(() => []);
   for (const t of field.triangles) {
     const [s1, x1, s2, x2, s3, x3] = t.v;
-    // SVG y points down, so draw −x: B (+x) is at the top, A (−x) at the bottom.
+    // SVG y points down, so draw −x: A, on the far end's side (+x), is at the top, B at the bottom.
     paths[bandIndex(t[surface.key], scale)].push(`M${num(s1)} ${num(-x1)}L${num(s2)} ${num(-x2)}L${num(s3)} ${num(-x3)}Z`);
   }
   const bands = paths.map((d, i) => (d.length
@@ -145,8 +145,8 @@ function plotSvg(field, surface, scale, { unitsLabel, lengthLabel, stressDigits 
   const fs = 10 * k;
   const dot = 4 * k; // 8 px marker
   const points = [
-    { label: 'A', s: 0, x: -shape.a2, dx: 0, dy: 1 },
-    { label: 'B', s: 0, x: shape.a2, dx: 0, dy: -1 },
+    { label: 'A', s: 0, x: shape.a2, dx: 0, dy: -1 },
+    { label: 'B', s: 0, x: -shape.a2, dx: 0, dy: 1 },
     { label: 'C', s: -shape.a1, x: 0, dx: -1, dy: 0 },
     { label: 'D', s: shape.a1, x: 0, dx: 1, dy: 0 },
   ].map((p) => {

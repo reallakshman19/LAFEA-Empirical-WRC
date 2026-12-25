@@ -53,7 +53,6 @@ the authority; this is the index. The app has two kinds of result, hand methods 
 
 - Six shoe checks need data that is only on the owner's PC.
 - The Branch tab's rigid-weld run does not settle under most moments, so the fatigue screen gives no range there. A weld with its own stiffness was offered, not decided.
-- The WRC tab's FE cross-check has WRC 537's A on the wrong side for an attachment away from mid length: up to 5 % on the example (VESSEL-MESH section 5). Not changed.
 - Database: yield at temperature, flange and bolt data, some Poisson's ratios (ENGINEERING-DATABASE, "Data needed").
 - 3D_Converters' own step R5.4 waits on that project.
 
