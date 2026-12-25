@@ -1778,7 +1778,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
   `runContinuumConvergenceStudy`'s policy, not typed again.
 - **The rule.** Pass = a publishable trend, the last change within the policy's limit, **and** the grid convergence
   index (factor 1.25, three meshes) within the same limit. The third condition is new here: the skirt's axial bending
-  moves 1.7 % on its last mesh but has about 10 % left. Oscillating never passes, however small the swing. A peak
+  moves 1.7 % on its last mesh but has about 10 % left. Oscillating passed never, however small the
+  swing, until 2026-12-25: since then it passes when it swings by no more than 2 % in all (the owner's decision; docs/MESH-SWINGS.md). A peak
   that keeps growing at a sharp corner (the shoe's corner, the skirt's corners, the attachment's edge) is SINGULAR.
 - `src/app/convergence/`: the chip, the plot and table, and one file per tab saying which numbers are judged and
   against which limit. Unknowns N give the mesh size as N^(-1/2).

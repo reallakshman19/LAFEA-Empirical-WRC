@@ -21,6 +21,7 @@ import { solveNozzleShell, wrcLoadsToShell } from '../../../src/app/lafea/nozzle
 import { solveTrunnionFe } from '../../../src/app/trunnion/trunnion-fe.js';
 import { ROUND_FE_OPTIONS } from '../../../src/app/wrc/vessel-fe.js';
 import { ccxVersion } from '../lib/ccx.mjs';
+import { isMain } from '../../../scripts/lib/falsify.mjs';
 import { answer, option, runJobs } from './jobs.mjs';
 import { solidTee } from './tee.mjs';
 
@@ -114,7 +115,10 @@ async function main() {
   if (problems.length) process.exit(1);
 }
 
-if (process.argv[2] === '--one') {
+/** A model's input for the app's rigid weld, for settle.mjs. */
+export const weldInputs = () => LIST.map((s) => ({ name: nameOf(s), input: { ...inputOf(s), weldLink: 'RIGID' } }));
+
+if (!isMain(import.meta.url)) { /* read by settle.mjs */ } else if (process.argv[2] === '--one') {
   const [name, side, root, mesh] = process.argv.slice(3);
   answer(SIDES[side](MODELS[name], root, Number(mesh)));
 } else await main();

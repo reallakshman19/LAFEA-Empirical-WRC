@@ -5,6 +5,7 @@ node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube'
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
+node tools/calculix/solid/settle.mjs --write     # no solids: the app's own three meshes of every joint above, and what the 2 % swing lets pass (docs/MESH-SWINGS.md), about 25 minutes
 ```
 
 CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing in the app was changed for them. `--write` writes `more.json`,

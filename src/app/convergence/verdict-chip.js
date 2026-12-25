@@ -36,7 +36,7 @@ export function verdictWords(judged) {
 /** What a report says over the verdicts: the meshes and the rule. */
 export function reportConvergenceNote(convergence) {
   return convergence
-    ? `Convergence: each number judged on three meshes of ${convergence.meshes.map((m) => m.count.toLocaleString('en')).join(', ')} unknowns; the numbers are the second mesh's. A pass needs a converging trend, and both the change on the finest mesh and the estimated error left (GCI) within 5 %.`
+    ? `Convergence: each number judged on three meshes of ${convergence.meshes.map((m) => m.count.toLocaleString('en')).join(', ')} unknowns; the numbers are the second mesh's. A pass needs a converging trend, and both the change on the finest mesh and the estimated error left (GCI) within 5 %; a number that goes up and down between meshes passes only when it swings by no more than 2 % in all.`
     : 'Convergence: not judged on three meshes.';
 }
 

@@ -2,13 +2,17 @@
  * The one convergence verdict every FE tab shows beside its numbers (roadmap 1.1): PASS, NOT_CONVERGED or SINGULAR from
  * three meshes of the same model, or NOT_JUDGED when there are not three values to judge. Pure: no DOM.
  *
- * PASS needs all of these, with the core's own rules and no new number:
+ * PASS needs all of these, with the core's own rules:
  *  1. a publishable trend (sequence.js; the list is runContinuumConvergenceStudy's publication policy);
  *  2. the core's acceptance limit on the change between the two finest meshes (mesh-convergence-framework.js, spec
  *     §10.4): 5 % weld structural stress, 3 % section (SCL) stress, 2 % strain energy, 1 % displacement;
  *  3. the grid convergence index (the estimated error left, GCI with the study's factor 1.25) within the same limit.
  *     A number that converges slowly can move little between two meshes and still be far from its limit value.
- * An oscillating series never passes: it has no trend to extrapolate, and the core accepts monotonic histories only.
+ * Or, since 2026-12-25 (the owner's decision), a small swing: a series that goes up and down between meshes passes when its
+ * lowest and highest mesh are within SWING_LIMIT (2 %) of each other, or within the quantity's own limit where that is less
+ * (1 % for a displacement). It has no trend to extrapolate, so it gets no Richardson value and no GCI, and it says so. The core
+ * itself accepts monotonic histories only, and its own study is unchanged. A number that keeps moving one way without its
+ * changes shrinking (DIVERGENT) is not a swing, however little it moves: nothing on three meshes says where it stops.
  *
  * kind says what the model's geometry allows:
  *  - SMOOTH: read where the exact stress is finite (a hot spot 0.4 t from the weld, a section, a displacement, a load);
@@ -27,6 +31,9 @@ export const VERDICT_WORDS = Object.freeze({ PASS: 'Pass', NOT_CONVERGED: 'Not c
 /** As LAFEA_CONTINUUM_CONVERGENCE_PUBLICATION_POLICY (the check holds the two together). */
 export const SEQUENCE_RULES = Object.freeze({ gciSafetyFactor: 1.25, nearZeroAbsolute: 1e-12, orderStabilityRelativeTolerance: 0.2 });
 export const PUBLISHABLE_TRENDS = Object.freeze(['ASYMPTOTIC', 'MONOTONIC_CONVERGING', 'NEAR_ZERO_FINE_DIFFERENCE']);
+
+/** The most a number may go up and down in all over the meshes, as a share of the finest, and still pass (owner, 2026-12-25). */
+export const SWING_LIMIT = 0.02;
 
 export const QUANTITY_WORDS = Object.freeze({
   STRAIN_ENERGY: 'an energy ratio',
@@ -90,7 +97,12 @@ export function judgeConvergence({ values, meshSizes, quantity, kind = 'SMOOTH' 
   }
   if (kind === 'CORNER') return done('NOT_CONVERGED', 'Read at a sharp corner, where elastic stress has no finite value: do not use it against a limit.', more);
   const limitWords = `the ${pc(core.limit)} limit for ${QUANTITY_WORDS[quantity] ?? 'this quantity'}`;
-  if (sequence.classification === 'OSCILLATORY') return done('NOT_CONVERGED', `Oscillating: it goes up and down between meshes, within ${pc(swing)} in all. There is no trend to extrapolate.`, more);
+  if (sequence.classification === 'OSCILLATORY') {
+    const allowed = Math.min(SWING_LIMIT, core.limit); const inAll = `it goes up and down between meshes, within ${pc(swing)} in all`;
+    return swing !== null && swing <= allowed
+      ? done('PASS', `Settled to a small swing: ${inAll}, inside the ${pc(allowed)} allowed. There is no trend, so the error left is not estimated.`, more)
+      : done('NOT_CONVERGED', `Oscillating: ${inAll}, over the ${pc(allowed)} allowed. There is no trend to extrapolate.`, more);
+  }
   if (sequence.classification === 'DIVERGENT') return done('NOT_CONVERGED', `Diverging: its changes do not shrink as the mesh gets finer (${pc(change)} on the last).`, more);
   if (!PUBLISHABLE_TRENDS.includes(sequence.classification)) return done('NOT_CONVERGED', 'Its rate of convergence has not settled yet.', more);
   if (Math.abs(change) > core.limit || !core.accepted) return done('NOT_CONVERGED', `Converging, but it still moves ${pc(change)} on the last mesh, over ${limitWords}.`, more);
