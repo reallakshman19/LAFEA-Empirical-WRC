@@ -49,19 +49,21 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
     await expect(cells.nth(6)).toContainText(/web 1|the pad/u);
   }
   await expect(section.locator('[data-role="shoe-fe-mesh"]')).toContainText('unknowns');
-  // Roadmap 3.2: the fatigue screen, sides and ends apart; between the load case and no load the signs are kept, so no
+  // Roadmap 3.2: the fatigue screen, sides and ends apart, on the pipe and on the plates; it gives no pass; between the load case and no load the signs are kept, so no
   // range is above the one with the signs disregarded.
   const fatigue = section.locator('[data-role="shoe-fatigue"]');
   const spots = fatigue.locator('[data-fatigue-row]');
-  await expect(spots).toHaveCount(2);
-  await expect(fatigue.locator('[data-role="shoe-fatigue-not-read"]')).toContainText('not been compared with a solid model');
+  await expect(spots).toHaveCount(4);
+  await expect(fatigue.locator('[data-role="shoe-fatigue-not-read"]')).toContainText('No fatigue pass from this screen');
+  await expect(fatigue.getByText('At the weld toe on the plates, at their ends')).toHaveCount(1);
+  await expect(fatigue.getByText('Fits', { exact: true })).toHaveCount(0);
   const ranges = async () => (await spots.locator('td:nth-child(3)').allInnerTexts()).map(Number);
   const disregarded = await ranges();
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
   await expect(fatigue.locator('[data-role="shoe-fatigue-none"]')).toContainText('choose load state A and load state B');
   await fatigue.locator('[data-fatigue="A.case"]').selectOption({ label: 'Sustained' });
   await fatigue.locator('[data-fatigue="B.case"]').selectOption({ label: 'No load' });
-  await expect(spots).toHaveCount(2);
+  await expect(spots).toHaveCount(4);
   (await ranges()).forEach((v, i) => { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(disregarded[i] + 0.05); });
   await fatigue.locator('[data-fatigue="mode"]').selectOption('ZERO');
   // Roadmap 1.2: the toe sections of the case as stress categories, on the tab's Sh; one mesh judges nothing.

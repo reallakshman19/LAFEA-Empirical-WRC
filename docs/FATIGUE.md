@@ -222,7 +222,7 @@ cycles: the stress read is one that acts at the weld, and dropping the failure w
 **Why no factor.** The figures come from a few shapes and scatter by 2 to 5 times, so multiplying by them would be a guess. The repair is to read
 the attachment's side and the way round the toe. Then the warning goes, tab by tab.
 
-**The shoe** has a warning only. Its plates' side was never compared, so nothing here shows its verdict wrong.
+**The shoe** had a warning only until 2026-12-25, because its plates' side had never been compared. Section 13 compares it: it gives no pass now.
 
 The examples and figures in sections 3, 6 and 7 that give cycles or an allowed moment are from before this change.
 
@@ -446,3 +446,41 @@ app over solid, under 1 is the unsafe side):
 
 **Checks.** `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
 the file's numbers, and the figures on the page. `e2e/wrc-calculator.spec.js` solves the tab's lug example.
+
+## 13. A pipe shoe's own plates (2026-12-25, ADV/FEA-70)
+
+**Before:** the shoe's screen read the pipe's side of the weld only and could say "Fits", with a warning that the plates' side was never compared.
+
+**Now** it is compared, the screen reads the plates too, and it gives no cycles and no pass, because it reads low.
+
+**What is read on a plate** (`plateToes` in `shoe-fe.js`): the plate's own stress a weld's leg above the pipe, 0.4 and 1.0 of its thickness further up, on both faces, at every column of its mesh. Two rows: along the
+plates, and at their ends. The last leg and thickness before an end is in neither row, and nor is the line that close to a plate that crosses it: two plates meet there in a corner, where a shell's stress grows with the mesh.
+On the tab's own example the plates' ends have 1.5 to 1.6 times the stress of the highest row read before.
+
+**Against the solids** (`tools/calculix/solid/shoe-plates.mjs` and its `.json`): one web along the pipe or one gusset round it, a fillet weld all round, its top held as the shoe's rigid base, 1 kN at the top. CalculiX; 2 of the 9 solved
+again on a finer mesh, within 1.5 %. The app on the mesh whose numbers it shows. App over solid, W / WL / WC; under 1 is the unsafe side:
+
+| Plate, Rm/T, length ÷ Rm, thickness ÷ T, leg ÷ T | On the pipe | On the plate | Higher side of both, as read now | The pipe's rows alone, as read before |
+|---|---|---|---|---|
+| web, 10, 0.8, 0.8, 0.6 | 0.87 / 0.65 / 1.05 | 0.81 / 0.81 / 1.00 | 0.87 / 0.81 / 1.00 | 0.87 / 0.48 / 0.27 |
+| web, 10, 1, 0.5, 0.5 | 0.93 / 0.70 / 1.05 | 0.64 / 0.67 / 0.99 | 0.69 / 0.67 / 0.99 | 0.69 / 0.31 / 0.12 |
+| web, 14, 2.3, 1.1, 0.65 | 0.78 / 0.71 / 1.02 | 0.87 / 0.88 / 1.04 | 0.78 / 0.71 / 1.04 | 0.78 / 0.71 / 0.54 |
+| web, 20, 1, 1, 0.6 | 0.81 / 0.70 / 1.03 | 0.87 / 0.87 / 1.03 | 0.81 / 0.70 / 1.03 | 0.81 / 0.70 / 0.46 |
+| web, 20, 2, 1, 0.6 | 0.79 / 0.71 / 1.02 | 0.85 / 0.85 / 1.02 | 0.79 / 0.71 / 1.02 | 0.79 / 0.71 / 0.45 |
+| gusset, 10, 0.8, 0.8, 0.6 | 0.66 / 0.99 / 0.65 | 0.80 / 0.91 / 0.85 | 0.80 / 0.91 / 0.85 | 0.49 / 0.24 / 0.52 |
+| gusset, 14, 0.9, 1.1, 0.65 | 0.60 / 0.96 / 0.67 | 0.86 / 0.92 / 0.90 | 0.83 / 0.92 / 0.82 | 0.60 / 0.41 / 0.67 |
+| gusset, 20, 1, 1, 0.6 | 0.62 / 0.97 / 0.66 | 0.88 / 0.96 / 0.89 | 0.86 / 0.96 / 0.85 | 0.62 / 0.39 / 0.66 |
+| gusset, 20, 0.6, 1, 0.6 | 0.65 / 1.00 / 0.70 | 0.84 / 0.94 / 0.88 | 0.71 / 0.94 / 0.73 | 0.65 / 0.38 / 0.70 |
+
+- **The higher side reads from 33 % low to 4 % high.** Only a web pushed across its plane (WC) reads level, 0.99 to 1.04.
+- **Before, it read up to 88 % low,** because the higher stress was on the plate: in the solids up to 8.9 times the pipe's. At a third of the stress, the cycles come out 27 times too many.
+- **Why low:** this model joins the plates to the pipe along a line and has no weld. In the solids the highest stress under W and under a push along the plate is at the plate's end or just before it, where the weld turns the corner;
+  under a push across a web's plane it is in the middle of the side, where the shells read level. The branch, trunnion, nozzle and lug screens got a weld of their own
+  (sections 9 to 12) and read level or high under a pull and bending since. The same for a shoe is the repair; it is not built.
+- **So the screen gives no pass** (`withhold`, section 8), by the owner's rule that what reads low gets none. The ranges are shown, and a hot spot that already fails still says so.
+- **Nothing else changed:** no factor, no Kellogg or weld-check number, none of the shoe FE's own numbers.
+
+**Not covered:** plates that cross each other, a shoe on a pad, a plate off the pipe's top, radius over wall outside 10 to 20, a partial weld, the weld's throat and root.
+
+**Checks.** `scripts/wrc-shoe-plates-check.mjs` and its falsifiers: that the stresses read along the toe carry the load, its shear and both moments, what counts as an end, a side or a corner, the rows, the file's numbers, and the figures on
+the page. `e2e/shoe-fe.spec.js` has the rows and the warning.
