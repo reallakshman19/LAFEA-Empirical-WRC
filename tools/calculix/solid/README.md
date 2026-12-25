@@ -5,10 +5,11 @@ node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube'
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
+node tools/calculix/solid/shoe-plates.mjs     # pipe shoes with one plate (25 Dec 2026): 11 solids, about 35 minutes with --jobs 2
 ```
 
 CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing in the app was changed for them. `--write` writes `more.json`,
-`lugs.json` and `lugs-weld.json` here. They show nothing on the page. `../README.md` has the solids that judge the gate (`run.mjs`) and the first set of sizes (`sizes.mjs`).
+`lugs.json`, `lugs-weld.json` and `shoe-plates.json` here. They show nothing on the page. `../README.md` has the solids that judge the gate (`run.mjs`) and the first set of sizes (`sizes.mjs`).
 
 **What is compared.** The largest stress range across the weld's toe as the fatigue screen takes it (`toeRange`: the hot spot carried from 0.4 and 1.0 of the
 wall, the principal stress within 60 degrees of the perpendicular), per unit load, on the outside. FA pulls the attachment, ML bends it along the pipe, MC across, MT twists it.
@@ -113,7 +114,12 @@ Under the other loads it is 2 to 23 % off the largest, mostly low.
 Higher side, app over solid: 1.00 to 1.54 under FA, ML and MC, 1.16 to 1.89 under MT. The lug's own side under MT is 0.66 to 0.84 on 4 of the 6 blocks more than 2 walls thick.
 Two sizes solved again on a finer mesh move by 2.4 % at most.
 
-## 6. Why torsion reads low everywhere
+## 6. Pipe shoes with one plate
+
+`shoe-plates.mjs` (numbers in `shoe-plates.json`; `--app` runs only the app's side again): 5 webs and 4 gussets with a fillet weld all round, built by `lug-weld.mjs` as a thin block, against
+the Pipe shoe tab's own shells, which have no weld. The higher side reads from 33 % low to 4 % high; the pipe's side alone up to 40 % low, the plate's up to 36 % low. In the solids the plate's side has 0.5 to 8.9 times the pipe's stress. Table: docs/FATIGUE.md, section 13.
+
+## 7. Why torsion reads low everywhere
 
 Mostly for two reasons. Between the axis points the range is higher: 1.0 to 2.7 times the axis points' in the welded solids. And at the axis points themselves the shells
 read low too, by less.

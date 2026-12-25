@@ -74,6 +74,18 @@ export function shoeStationRanges(result, kN, { signed = false } = {}) {
   return [...out.values()];
 }
 
+/** The same on the shoe's own plates, a weld's leg up them (shoe-fe.js `plateToes`): the largest range along them and at their ends. */
+export function shoePlateRanges(result, kN, { signed = false } = {}) {
+  const loads = Object.entries(kN).filter(([c]) => ['W', 'WL', 'WC'].includes(c)).map(([c, v]) => [c, Number(v) || 0]); const out = new Map();
+  const words = { side: 'At the weld toe on the plates, along them', end: 'At the weld toe on the plates, at their ends' };
+  result.cases.W.plateToes.forEach((toe, k) => {
+    if (!toe.edge) return;
+    const r = rangeOf(loads.map(([c, v]) => scaled(result.cases[c].plateToes[k], v)), signed); const id = `fatigue-plate-${toe.edge}`;
+    if (!out.has(id) || r.range > out.get(id).range) out.set(id, { id, label: words[toe.edge], ...r, thickness: toe.T, location: `plate ${toe.plate + 1}` });
+  });
+  return [...out.values()];
+}
+
 /**
  * The nozzle or lug FE's hot spots (ring-hot-spots.js, for the loads of one case together) as two rows, the toes along the
  * shell from the attachment (A, B) and round it (C, D). `other`: the hot spots of the second load state, or null for zero.

@@ -431,6 +431,7 @@ export function solveShoeFe(shoe, options = {}) {
   const baseRef = transform.ref[baseIndex];
   const unitCases = { W: [0, 0, -UNIT], WL: [UNIT, 0, 0], WC: [0, UNIT, 0] };
   const pipeElements = new Map(evidence.filter((e) => e.elementId.startsWith('PE:')).map((e) => [e.elementId, e]));
+  const plateElements = evidence.filter((e) => !e.elementId.startsWith('PE:'));
   const positions = new Map(mNodes.map((n) => [n.nodeId, n.position]));
   const out = {};
   for (const [name, F] of Object.entries(unitCases)) {
@@ -474,7 +475,7 @@ export function solveShoeFe(shoe, options = {}) {
       }
       elementStress.set(id, value);
     }
-    out[name] = { F, totals, appliedMoment, energy, work, elementStress };
+    out[name] = { F, totals, appliedMoment, energy, work, elementStress, plateToes: plateToes(fe, plateField(fe, plateElements, (e) => recoverElement(e, assembly, u, { loadCaseId: name }))) };
     // The corner peak: the largest element stress intensity in the pipe beside any plate foot.
     for (const [id, v] of elementStress) {
       if (!nearFoot(fe, id)) continue;
@@ -494,6 +495,7 @@ export function solveShoeFe(shoe, options = {}) {
       // The section forces either side, and what a uniform clamped–clamped beam would have there (closed form).
       sections: Object.fromEntries(Object.entries(beam[name].sides).map(([side, rings]) => [side, rings.map((r) => ({ ...r, uniformBeam: uniformAt(g, uniform[name], unitCases[name], r.x) }))])),
       stations: stations.map((st) => readStation(fe, field[name], beam[name], st)),
+      plateToes: out[name].plateToes,
     };
   }
   return {
@@ -635,6 +637,61 @@ function hotSpotStations(fe) {
       push('padEdge', null, 'end', padBox.x1 + leg, s, [1, 0]);
     }
   }
+  return out;
+}
+
+/** Node values of the plates' own stresses on each face, in the plate's plane: up it (z), along it (a, x or y) and the shear between the two. */
+function plateField(fe, plateElements, recover) {
+  const byId = new Map(fe.elements.map((e) => [e.elementId, e.nodeIds])); const field = new Map();
+  for (const e of plateElements) {
+    const r = recover(e); const along = e.elementId.startsWith('W') ? [1, 0, 0] : [0, 1, 0];
+    const [ua, ub] = inPlane([0, 0, 1], e.localFrame); const [la, lb] = inPlane(along, e.localFrame);
+    // The face towards + (y of a web, x of a gusset) is the element's top where its normal points that way.
+    const plus = dot(cross(e.localFrame.ex, e.localFrame.ey), e.elementId.startsWith('W') ? [0, 1, 0] : [1, 0, 0]) > 0;
+    const value = Object.fromEntries([['+', plus ? 'TOP' : 'BOTTOM'], ['-', plus ? 'BOTTOM' : 'TOP']].map(([face, surface]) => {
+      const s = averageSurface(r, surface);
+      return [face, [project(s, ua, ub), project(s, la, lb), ua * la * s.sigmaX + ub * lb * s.sigmaY + (ua * lb + ub * la) * s.tauXY]];
+    }));
+    for (const id of byId.get(e.elementId)) {
+      if (!field.has(id)) field.set(id, { n: 0, '+': [0, 0, 0], '-': [0, 0, 0] });
+      const at = field.get(id); at.n += 1;
+      for (const face of ['+', '-']) value[face].forEach((v, k) => { at[face][k] += v; });
+    }
+  }
+  for (const at of field.values()) for (const face of ['+', '-']) at[face] = at[face].map((v) => v / at.n);
+  return field;
+}
+
+/**
+ * The stress at the toe of the weld on each plate's own side, as a hot spot is read: from 0.4 and 1.0 of the plate's thickness
+ * above the weld's leg, at every column of the plate and on both faces. The leg stands on the outside of the pipe (or the pad) there.
+ * `edge`: 'end' the plate's end, 'side' clear of its ends and of any plate it meets by the weld's leg and its own thickness, else null: where two
+ * plates meet, their corner is singular in a shell model.
+ */
+function plateToes(fe, field) {
+  const { plates, leg, Rm, t, T, ss, padBox } = fe.geometry; const position = new Map(fe.nodes.map((n) => [n.nodeId, n.position])); const out = [];
+  plates.forEach((p, k) => {
+    const prefix = `${p.kind === 'web' ? 'W' : 'G'}${k}:`; const columns = new Map();
+    // How far this plate's own line is from every plate that meets it: that one's middle plane, where its length reaches this one.
+    const start = p.kind === 'web' ? p.x - p.length / 2 : p.y - p.length / 2;
+    const met = plates.filter((o) => o.kind !== p.kind).flatMap((o) => {
+      const [mine, its, across, own] = p.kind === 'web' ? [o.x, o.y, p.y, p.x] : [o.y, o.x, p.x, p.y]; const reach = o.thickness / 2 + leg + p.thickness;
+      return Math.abs(its - across) <= o.length / 2 + p.thickness / 2 && Math.abs(mine - own) <= p.length / 2 + o.thickness / 2 ? [{ place: mine - start, reach }] : [];
+    });
+    for (const id of position.keys()) if (id.startsWith(prefix)) { const [, c] = id.split(':'); if (!columns.has(c)) columns.set(c, []); columns.get(c).push(id); }
+    for (const [c, ids] of columns) {
+      const list = ids.map((id) => ({ z: position.get(id)[2], v: field.get(id) })).sort((a, b) => a.z - b.z); const [x, y] = position.get(ids[0]);
+      const s = p.kind === 'web' ? Rm * Math.asin(y / Rm) : ss[Number(c)]; const onPad = padBox && x > padBox.x0 && x < padBox.x1 && s > padBox.s0 && s < padBox.s1;
+      const outside = Rm - t / 2 + (onPad ? T : t); const foot = Math.sqrt(outside ** 2 - y ** 2) + leg;
+      const at = (z, face) => { let i = 0; while (i < list.length - 2 && list[i + 1].z < z) i += 1; const f = (z - list[i].z) / (list[i + 1].z - list[i].z); return list[i].v[face].map((v, j) => v + f * (list[i + 1].v[face][j] - v)); };
+      const place = (p.kind === 'web' ? x : y) - start; const toEnd = Math.min(place, p.length - place);
+      const edge = met.some((m) => Math.abs(place - m.place) < m.reach) ? null : toEnd < 1e-6 * p.length ? 'end' : toEnd > leg + p.thickness ? 'side' : null;
+      for (const face of ['+', '-']) {
+        const [near, far] = [0.4, 1].map((f) => at(foot + f * p.thickness, face)); const [across, along, shear] = near.map((v, j) => 1.67 * v - 0.67 * far[j]);
+        out.push({ plate: k, face, place, edge, T: p.thickness, across, along, shear });
+      }
+    }
+  });
   return out;
 }
 

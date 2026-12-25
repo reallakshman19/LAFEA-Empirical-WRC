@@ -7,7 +7,7 @@ import { graded } from '../lib/shell-mesh.mjs';
 import { Bricks, hotSpot, layers, lerp, pipeStress, solveRigidFaces } from './bricks.mjs';
 
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
-const LOADS = { FA: [2, 1000], ML: [4, 1e6], MC: [3, 1e6], MT: [5, 1e6] };
+const LOADS = { FA: [2, 1000], FL: [0, 1000], FC: [1, 1000], ML: [4, 1e6], MC: [3, 1e6], MT: [5, 1e6] };
 
 /**
  * input: { Rm, T, halfRound (on the mean surface, as the app's shells have it), halfAlong, leg, corner (the block's corner radius), height, L }.
@@ -82,8 +82,8 @@ export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, c
   const clamp = mesh.where((q) => near(Math.abs(q[0]), L / 2)).flatMap((id) => [[id, 1], [id, 2], [id, 3]]);
   const faces = [{ nodes: mesh.where((q) => near(q[2], top)), about: [0, 0, top] }]; const pick = (names) => Object.fromEntries(names.map((c) => [c, LOADS[c]]));
   const solved = {
-    ...solveRigidFaces(root, `${name}-even`, mesh, { E, nu, held: [...clamp, ...middle.map((id) => [id, 2])], faces, dofs: [0, 2, 4], loads: pick(['FA', 'ML']), threads }),
-    ...solveRigidFaces(root, `${name}-odd`, mesh, { E, nu, held: [...clamp, ...middle.flatMap((id) => [[id, 1], [id, 3]])], faces, dofs: [1, 3, 5], loads: pick(['MC', 'MT']), threads }),
+    ...solveRigidFaces(root, `${name}-even`, mesh, { E, nu, held: [...clamp, ...middle.map((id) => [id, 2])], faces, dofs: [0, 2, 4], loads: pick(['FA', 'FL', 'ML']), threads }),
+    ...solveRigidFaces(root, `${name}-odd`, mesh, { E, nu, held: [...clamp, ...middle.flatMap((id) => [[id, 1], [id, 3]])], faces, dofs: [1, 3, 5], loads: pick(['FC', 'MC', 'MT']), threads }),
   };
   const extrapolate = ([p, r]) => Object.fromEntries(Object.keys(p).map((k) => [k, hotSpot(p[k], r[k])]));
   const columns = outline.map(([, normal], q) => ({ q, normal, at: beyond(q, leg) }));

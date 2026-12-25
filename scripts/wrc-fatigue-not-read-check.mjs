@@ -4,7 +4,7 @@
  *  N2. Withheld: a converged hot spot that would fit gets no cycles, allowed range, damage or "Fits", typed cycles or not; one that fails still
  *      fails, with its cycles; one not converged stays so. Without it, nothing changes.
  *  N3. The page: the note stands above the inputs and the results; where it withholds, no "Fits", no cycles and no allowed moment under it; a failing one is shown.
- *  N4. Each tab hands its own note to the screen: branch, trunnion (hollow or solid), the WRC 537 tab by the attachment solved, and the shoe, which only warns.
+ *  N4. Each tab hands its own note to the screen: branch, trunnion (hollow or solid), the WRC 537 tab by the attachment solved, and the shoe, which gives no pass since 2026-12-25 (its figures: wrc-shoe-plates-check.mjs).
  *  N5. The Branch tab's sentence on the two joints calls neither hot spot the highest stress.
  *  N6. The trunnion's data.
  *  N7. The branch's torsion: no "Fits", cycles, damage or allowed moment, alone or in a range between two states, however small; the reason beside it;
@@ -128,9 +128,12 @@ ok('N2. withheld: no cycles, allowed range or fit; a hot spot that fails still f
   assert.match(both.slots['fatigue-not-read'].innerHTML, /<strong>This screen reads both sides of the weld/u);
   assert.doesNotMatch(both.slots['fatigue-not-read'].innerHTML, /shoe__verdict--bad/u, 'N3 no warning where both sides are read');
   assert.match(both.slots['fatigue-body'].innerHTML, /data-status="NO_CYCLES"/u, 'N3 nor is anything withheld');
-  const warned = mount(() => NOT_READ.shoe);
-  assert.match(warned.slots['fatigue-not-read'].innerHTML, /not been compared with a solid model/u);
-  assert.match(warned.slots['fatigue-body'].innerHTML, /data-status="NO_CYCLES"/u, 'N3 the shoe only warns');
+  const warned = mount(() => ({ withhold: false, title: 'A warning.', text: 'It only warns.' }));
+  assert.match(warned.slots['fatigue-not-read'].innerHTML, /It only warns/u);
+  assert.match(warned.slots['fatigue-body'].innerHTML, /data-status="NO_CYCLES"/u, 'N3 a warning alone withholds nothing');
+  const shoe = mount(() => NOT_READ.shoe);
+  assert.match(shoe.slots['fatigue-not-read'].innerHTML, /shoe__verdict--bad.*beside a plate.*too low/us);
+  assert.match(shoe.slots['fatigue-body'].innerHTML, /data-status="NOT_ALL_READ"/u, 'N3 the shoe gives no pass');
   assert.equal(mount(() => null).slots['fatigue-not-read'].innerHTML, '');
 }
 ok('N3. the page: the warning above the results, and nothing under it that reads as a pass');
@@ -150,7 +153,7 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
   for (const wall of ['', '5']) assert.equal(trunnionNotRead({ trunnion: { wall } }), NOT_READ.trunnion);
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /rowsOf: \(settings\) => trunnionFatigueData\(joint\.runOf\('rigid'\), state, settings\),/u, 'N4 the trunnion\'s screen reads the rigid joint\'s run');
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /mountTrunnionJoint\([^;]*onRun: \(\) => fatigue\?\.refresh\(\)/u, 'N4 and is drawn again when it has solved');
-  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false], ['nozzleWeld', false], ['lugWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
+  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', true], ['nozzleWeld', false], ['lugWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
 }
 ok('N4. every tab has its own warning');
 
