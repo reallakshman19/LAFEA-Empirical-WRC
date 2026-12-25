@@ -230,6 +230,8 @@ Check: `scripts/wrc-fatigue-not-read-check.mjs` and its falsifiers. The warnings
 
 ## 9. Both sides of the weld, the whole way round (2026-12-24, ADV/FEA-64)
 
+The "Now" figures below are from before section 11 (2026-12-25), which has today's.
+
 The Branch and Trunnion tabs' screens now read the toe on the pipe (or its pad) and on the tube at every column of the mesh, on both faces, and the pad's
 edge the same way (`src/app/trunnion/toe-round.js`). The largest on each side is a row of its own. No factor is applied: each is a stress the FE has there.
 
@@ -281,6 +283,8 @@ The WRC 537 tab's nozzle and pipe trunnion do the same once solved with their we
 
 ## 10. The WRC 537 tab: a nozzle or pipe trunnion solved with its weld (2026-12-24, ADV/FEA-65)
 
+The "Now" figures below are from before section 11 (2026-12-25), which has today's.
+
 The tab's cross-check has a stiff plug, with no wall and no weld, so the attachment's side cannot be read from it. "Solve with the weld", above the fatigue screen, solves
 the attachment as the Branch and Trunnion tabs do (`src/app/wrc/wrc-weld-run.js`): a tube of its own wall, open to the shell for a nozzle and closed for a trunnion,
 a rigid piece over the weld's leg, three meshes in the background. The screen then reads it as section 9 says.
@@ -315,3 +319,83 @@ its weld, and solids to hold it to. **A solid bar** has no wall of its own to re
 
 **Checks.** `scripts/wrc-weld-run-check.mjs` and its falsifiers: the model from the case, the loads by statics and against the cross-check's directions, a case that gives `more.json`'s
 numbers, the run's states, the screen with and without it, and that the weld leg moves no WRC 537 number.
+
+## 11. The rigid weld may twist round the joint (2026-12-25, ADV/FEA-66)
+
+**What was wrong.** Most ranges of sections 9 and 10 got no verdict because they missed the convergence check, and a finer mesh did not help: with more columns round
+the weld the shell's side kept rising and the tube's side fell faster and faster. On the nozzle 20, 0.5, 1 under MC, MPa per kN·m, with n = 12, 24, 48 and 64 lines on each side
+of the square round it (4n columns):
+
+| | 12 | 24 | 48 | 64 |
+|---|---|---|---|---|
+| Before, on the shell / on the nozzle | 219 / 189 | 230 / 184 | 240 / 164 | 245 / 152 |
+| Now | 217 / 192 | 223 / 197 | 224 / 198 | 225 / 197 |
+
+**Why.** The rigid weld moves each cross-section as one piece, and gave every node in it the cross-section's own rotation. When the weld twists round the joint, the surface
+at a node away from the intersection has to turn about the weld's leg by a different amount than the cross-section does. A thin-shell element (Kirchhoff) allows no shear
+through the wall, so it resisted that difference with a stiffness that grows with the square of the number of columns: the finer the mesh, the less the weld could twist.
+Thinning the shells inside the weld to a hundredth, as a trial, made the drift go, which is how the place was found; ring steps, the step across the weld and the shell core's
+rotation rule made no difference to it.
+
+**The repair.** Each node of the weld away from the intersection has one more unknown, its own turn about its leg (`twist` in `trunnion-fe.js`, `groupTransform` in `shoe-fe.js`). The
+cross-section keeps its shape. There is no factor and nothing was fitted. The mesh, the shell core, the weld-line joint, the convergence rule and its limits, and every other model
+are as they were. It changes the numbers of the rigid weld alone: the Branch and Trunnion tabs' "How much the weld matters" and fatigue screens, and "Solve with the weld" on the WRC 537 tab.
+
+**The convergence check.** Three meshes, every place read (both sides, and the pad's edge) has to pass:
+
+| | Before | Now |
+|---|---|---|
+| 10 nozzles, 4 loads | 13 of 40 | 31 of 40 |
+| 20 branches and trunnions, 4 loads | 6 of 80 | 17 of 80 |
+| The largest move from mesh 2 to mesh 3, any place | 14.7 % | 5.7 % |
+
+**Most that still miss it now move by 2 % or less** but not steadily in one direction, and the check gives no pass without a steady trend. That rule is the owner's and was not touched.
+
+**Against the solids** (`tools/calculix/solid/more.json`, the app's side run again; mesh 2; the highest range on either side of the weld, app over solid; under 1 is the unsafe side):
+
+| Joint: Rm/T, d/D | Before: FA | ML | MC | MT | Now: FA | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|
+| branch 5, 0.55, pad 0.33 | 1.52 | 1.32 | 1.24 | 1.17 | 1.59 | 1.39 | 1.50 | 1.11 |
+| branch 10, 0.35, pad 0.33 | 1.45 | 1.35 | 1.25 | 0.96 | 1.58 | 1.41 | 1.45 | 0.95 |
+| branch 10, 0.55, pad 0.33 | 1.38 | 1.36 | 1.28 | 0.92 | 1.43 | 1.35 | 1.38 | 0.93 |
+| branch 10, 0.55, pad 0.5 | 1.42 | 1.35 | 1.33 | 0.89 | 1.47 | 1.35 | 1.41 | 0.89 |
+| branch 10, 0.75, pad 0.33 | 1.30 | 1.32 | 1.27 | 1.10 | 1.33 | 1.31 | 1.33 | 1.00 |
+| branch 20, 0.55, pad 0.33 | 1.25 | 1.22 | 1.22 | 0.98 | 1.28 | 1.22 | 1.26 | 1.04 |
+| trunnion 5, 0.55, pad 0.33 | 1.44 | 1.22 | 1.31 | 1.26 | 1.53 | 1.24 | 1.47 | 1.17 |
+| trunnion 10, 0.35, pad 0.33 | 1.42 | 1.30 | 1.31 | 1.13 | 1.53 | 1.32 | 1.44 | 1.07 |
+| trunnion 10, 0.55, pad 0.33 | 1.37 | 1.30 | 1.33 | 1.20 | 1.42 | 1.28 | 1.40 | 1.13 |
+| trunnion 10, 0.55, pad 0.5 | 1.36 | 1.26 | 1.31 | 1.22 | 1.39 | 1.25 | 1.36 | 1.17 |
+| trunnion 10, 0.75, pad 0.33 | 1.30 | 1.25 | 1.31 | 1.24 | 1.33 | 1.23 | 1.35 | 1.15 |
+| trunnion 20, 0.55, pad 0.33 | 1.29 | 1.22 | 1.29 | 1.12 | 1.31 | 1.20 | 1.31 | 1.06 |
+| branch 10, 0.35, no pad | 1.43 | 1.35 | 1.20 | 0.99 | 1.59 | 1.40 | 1.45 | 0.99 |
+| branch 10, 0.55, no pad | 1.36 | 1.37 | 1.21 | 0.94 | 1.42 | 1.35 | 1.34 | 0.98 |
+| branch 10, 0.75, no pad | 1.27 | 1.33 | 1.18 | 1.19 | 1.29 | 1.31 | 1.26 | 1.20 |
+| branch 20, 0.55, no pad | 1.23 | 1.24 | 1.17 | 1.03 | 1.25 | 1.25 | 1.21 | 1.09 |
+| trunnion 10, 0.35, no pad | 1.42 | 1.34 | 1.30 | 1.09 | 1.58 | 1.37 | 1.51 | 1.01 |
+| trunnion 10, 0.55, no pad | 1.39 | 1.35 | 1.31 | 1.13 | 1.47 | 1.33 | 1.43 | 1.02 |
+| trunnion 10, 0.75, no pad | 1.32 | 1.29 | 1.28 | 1.18 | 1.35 | 1.27 | 1.35 | 1.05 |
+| trunnion 20, 0.55, no pad | 1.31 | 1.27 | 1.27 | 1.03 | 1.34 | 1.27 | 1.31 | 0.94 |
+| nozzle 10, 0.35, wall 0.5 | 1.43 | 1.35 | 1.20 | 0.99 | 1.59 | 1.40 | 1.45 | 0.99 |
+| nozzle 10, 0.35, wall 1 | 1.31 | 1.18 | 1.18 | 1.06 | 1.22 | 1.24 | 1.12 | 1.14 |
+| nozzle 20, 0.35, wall 0.5 | 1.31 | 1.31 | 1.20 | 1.04 | 1.36 | 1.30 | 1.28 | 1.10 |
+| nozzle 20, 0.35, wall 1 | 1.17 | 1.11 | 1.11 | 1.12 | 1.15 | 1.11 | 1.08 | 1.16 |
+| nozzle 20, 0.5, wall 0.5 | 1.26 | 1.25 | 1.18 | 1.04 | 1.28 | 1.26 | 1.22 | 1.10 |
+| nozzle 20, 0.5, wall 1 | 1.12 | 1.10 | 1.08 | 1.12 | 1.11 | 1.11 | 1.06 | 1.13 |
+| nozzle 40, 0.35, wall 0.5 | 1.19 | 1.19 | 1.14 | 1.07 | 1.21 | 1.19 | 1.16 | 1.10 |
+| nozzle 40, 0.35, wall 1 | 1.08 | 1.07 | 1.05 | 1.07 | 1.08 | 1.08 | 1.05 | 1.09 |
+| nozzle 40, 0.5, wall 0.5 | 1.15 | 1.16 | 1.11 | 1.06 | 1.16 | 1.15 | 1.12 | 1.09 |
+| nozzle 40, 0.5, wall 1 | 1.05 | 1.06 | 1.02 | 1.04 | 1.05 | 1.06 | 1.02 | 1.08 |
+
+- **Under a pull and bending all 30 stay on the safe side,** 2 to 59 % high (2 to 52 % before). The higher side, mostly the tube's, reads higher than before, because the finer meshes no
+  longer lower it. On the shell's side alone MC reads closer (0.92 to 1.12 of
+  the solid, 0.95 to 1.22 before), and FA too on average; ML a little higher.
+- **Under torsion** from 11 % low to 20 % high (11 % low to 26 % high before). It is low on 5 of the 10 branches, 1 of the 10 nozzles and **1 of the 10 trunnions: 20, 0.55 without a pad, 6 % low**, on three
+  meshes alike. Before, every trunnion read high (3 to 26 %), but on a stiffness that was not there.
+- **So a trunnion's torsion gets no pass either,** on its own tab and on the WRC 537 tab, by the rule the owner chose for branches (section 9). Bending and a pull are judged.
+- **A very thick pipe** was tried too, with four more solids by the same program (not in `more.json`): trunnions 3, 0.55 with half and all of the pipe's wall, 10, 0.55 with all of it, and the Trunnion
+  tab's own example on its pad with a 10.97 mm leg. The highest range reads 9 to 80 % high under a pull and bending and 10 to 30 % high under torsion. On the example the pipe's side alone reads 21 to 24 % low under MC,
+  but the trunnion's side is the higher one there.
+
+**Checks.** `scripts/wrc-weld-twist-check.mjs` and its falsifiers: which nodes turn and about what, that nothing else in the reduced system moves, and that on three meshes the hot spots of one joint
+move by 2 % or less, where they moved by up to 14 %. `wrc-toe-round-check.mjs` R1 now counts the tube wall's own bending in the moment it adds up, which it had left out: on a nearly flat
+shell the stresses then carry the load within 1 %, with either model. Its limit went from 8 to 5 %. `wrc-weld-link-check.mjs` has the rigid weld's six recorded numbers again (k in torsion +11 %, the others within 4 %).

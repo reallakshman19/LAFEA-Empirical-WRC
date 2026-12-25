@@ -87,6 +87,10 @@ now the principal stress within 60° of the perpendicular to the toe, never belo
 points, every hand number, recorded value, limit and solver default are unchanged. `wrc-fatigue-iiw-check` F11 to F15;
 docs/FATIGUE.md section 7.
 
+**2026-12-25: the rigid weld may twist round the joint (ADV/FEA-66, roadmap 3.2).** Its stresses drifted without end as the mesh round the weld was refined, because each
+cross-section also held the surface's turn about the weld's leg. That turn is now free. Over 30 joints and four loads 48 of 120 readings pass the convergence check, 19 before. A trunnion's torsion gets
+no pass any more: it reads up to 6 % low once settled. Only the rigid weld's numbers move; its six recorded values were recorded again. `wrc-weld-twist-check` and its falsifiers; docs/FATIGUE.md section 11.
+
 **2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
 no weld, and its out-of-plane stress read 12 to 21 % low against welded CalculiX solids on 7 of 8 branches. The rigid-weld run
 reads from 6.5 % low (two branches, d/D 0.75) to 21 % high, and the tab says so. Without that run there is no fatigue result, and

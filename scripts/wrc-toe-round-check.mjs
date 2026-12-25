@@ -1,7 +1,7 @@
 /**
  * The hot spots round a rigid weld, on both sides of it (src/app/trunnion/toe-round.js, docs/FATIGUE.md section 9).
  *  R1. Statics, on the tube: the stresses read beside the weld carry the load. Through the wall and round the tube they add up to the pull, each bending
- *      moment and the torsion applied, within 8 % (the toe is not a flat cut through the tube: it follows the pipe).
+ *      moment and the torsion applied, the wall's own bending counted, within 5 % (the toe is not a flat cut through the tube: it follows the pipe).
  *  R2. On the pipe, the two columns either side of each axis point have that point's own reading (readPoints, which the CalculiX comparison
  *      judges) between them: within 2 % of the largest there.
  *  R3. Symmetry: a pull gives the same all four ways round; the two bending moments change sign across their own lines.
@@ -29,14 +29,14 @@ const of = (load, place) => result.cases[load].round.filter((p) => p.place === p
   const columns = (load) => { const m = new Map(); for (const p of of(load, 'WELD_TUBE')) m.set(p.angle, { ...m.get(p.angle), [p.face]: p }); return [...m.entries()].map(([angle, faces]) => ({ angle: angle * rad, ...faces })).sort((a, b) => a.angle - b.angle); };
   const total = (load, f) => { const c = columns(load); return c.reduce((sum, v, i) => {
     const next = c[(i + 1) % c.length].angle + (i === c.length - 1 ? 2 * Math.PI : 0); const before = c[(i - 1 + c.length) % c.length].angle - (i === 0 ? 2 * Math.PI : 0);
-    return sum + ((next - before) / 2) * g.rt * g.tw * f((v.outside.across + v.inside.across) / 2, (v.outside.shear + v.inside.shear) / 2, v.angle);
+    return sum + ((next - before) / 2) * g.rt * g.tw * f((v.outside.across + v.inside.across) / 2, (v.outside.shear + v.inside.shear) / 2, v.angle, (v.outside.across - v.inside.across) / 2, (v.outside.shear - v.inside.shear) / 2);
   }, 0); };
   const got = {
-    FA: total('FA', (a) => a) / 1000, ML: -total('ML', (a, _, phi) => a * g.rt * Math.sin(phi)) / 1e6,
-    MC: total('MC', (a, _, phi) => a * g.rt * Math.cos(phi)) / 1e6, MT: total('MT', (_, s) => s * g.rt) / 1e6,
+    FA: total('FA', (a) => a) / 1000, ML: -total('ML', (a, _, phi, bend) => (a * g.rt + (bend * g.tw) / 6) * Math.sin(phi)) / 1e6,
+    MC: total('MC', (a, _, phi, bend) => (a * g.rt + (bend * g.tw) / 6) * Math.cos(phi)) / 1e6, MT: total('MT', (_, s, phi, bend, twist) => s * g.rt + (twist * g.tw) / 6) / 1e6,
   };
   console.log(`  carried on the tube's side, of 1 applied: ${Object.entries(got).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
-  for (const [load, v] of Object.entries(got)) assert.ok(Math.abs(v - 1) < 0.08, `R1 ${load}: ${v}`);
+  for (const [load, v] of Object.entries(got)) assert.ok(Math.abs(v - 1) < 0.05, `R1 ${load}: ${v}`);
 }
 ok('R1. the stresses read on the tube carry the load applied');
 

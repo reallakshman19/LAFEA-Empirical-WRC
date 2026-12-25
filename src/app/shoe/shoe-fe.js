@@ -307,8 +307,12 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
   };
 }
 
-/** The reduced system: each rigid group 6 unknowns (3 translations, 3 rotations), each free node 5, fixed none. */
-export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0, 0] })) {
+/**
+ * The reduced system: each rigid group 6 unknowns (3 translations, 3 rotations), each free node 5, fixed none.
+ * `twist` (optional, node index to unit axis) gives a node of a group one more unknown: its own turn about that axis, on
+ * top of the group's (docs/FATIGUE.md section 11).
+ */
+export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0, 0] }), twist = null) {
   const fixed = new Set(fixedIds);
   const groupOf = new Map();
   groups.forEach((g, gi) => g.forEach((i) => groupOf.set(i, gi)));
@@ -316,6 +320,7 @@ export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0,
   const ref = groups.map((g) => nodes[g[0]].position);
   const rows = Array.from({ length: 5 * nodes.length }, () => []);
   const blocks = [];
+  const blockOf = new Map();
   let size = 0;
   const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   for (const [i, n] of nodes.entries()) {
@@ -325,6 +330,7 @@ export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0,
       if (!start.has(gi)) {
         start.set(gi, size);
         blocks.push({ dofs: [0, 1, 2, 3, 4, 5].map((k) => size + k), ...place(groups[gi].map((m) => nodes[m]), gi) });
+        blockOf.set(gi, blocks.at(-1));
         size += 6;
       }
       const s = start.get(gi);
@@ -332,6 +338,15 @@ export function groupTransform(nodes, groups, fixedIds, place = () => ({ at: [0,
       for (let j = 0; j < 3; j += 1) rows[5 * i + j] = [[s + j, 1], ...axes.map((a, k) => [s + 3 + k, cross(a, d)[j]])].filter(([, v]) => v !== 0);
       rows[5 * i + 3] = n.rotationBasis1.map((v, k) => [s + 3 + k, v]).filter(([, v]) => v !== 0);
       rows[5 * i + 4] = n.rotationBasis2.map((v, k) => [s + 3 + k, v]).filter(([, v]) => v !== 0);
+      const axis = twist?.get(i);
+      if (axis) {
+        for (const [j, basis] of [[3, n.rotationBasis1], [4, n.rotationBasis2]]) {
+          const c = basis[0] * axis[0] + basis[1] * axis[1] + basis[2] * axis[2];
+          if (c !== 0) rows[5 * i + j].push([size, c]);
+        }
+        blockOf.get(gi).dofs.push(size);
+        size += 1;
+      }
     } else {
       blocks.push({ dofs: [0, 1, 2, 3, 4].map((k) => size + k), ...place([n], null) });
       for (let j = 0; j < 5; j += 1) rows[5 * i + j] = [[size++, 1]];

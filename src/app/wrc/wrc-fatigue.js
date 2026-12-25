@@ -11,7 +11,7 @@
 import { NOZZLE_SHOWN } from '../convergence/nozzle-series.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
 import { judgedRanges, ringSpotRanges, roundToeRanges } from '../fatigue/fatigue-ranges.js';
-import { NOT_READ, NOZZLE_TORSION_HELD } from '../fatigue/not-read.js';
+import { NOT_READ, NOZZLE_TORSION_HELD, TRUNNION_TORSION_HELD } from '../fatigue/not-read.js';
 import { rigidRunProblem } from '../fatigue/rigid-run.js';
 import { FE_LEVELS, SHOWN_MESHES } from '../convergence/convergence-view.js';
 import { createWeldRun, hasWeldRun, weldParts, weldRunFactors } from './wrc-weld-run.js';
@@ -31,7 +31,7 @@ const meshesOf = (result) => (result.hotSpotMeshes ? { meshes: result.hotSpotMes
 /** Whether the attachment has been solved with its weld: then that run is read, and nothing of the cross-check. */
 export const readsWeld = ({ weld }) => weld?.run?.state === 'done';
 
-/** The data from the run with the weld, at the loads of the case shown. A range with torsion in it gets no pass on a nozzle, as on the Branch tab. */
+/** The data from the run with the weld, at the loads of the case shown. A range with torsion in it gets no pass, as on the Branch and Trunnion tabs. */
 function weldData({ weld, cases }, settings) {
   const problem = rigidRunProblem(weld.run);
   if (problem) return { problem };
@@ -51,7 +51,7 @@ function weldData({ weld, cases }, settings) {
     title = `Between ${weld.name} and ${found.name}`;
   }
   const rows = judgedRanges(results, (r) => roundToeRanges(r, change, { signed: true, parts: weld.parts }), Math.min(results.length, SHOWN_MESHES) - 1);
-  return { groups: [{ title, rows, ...(results[0].geometry.open && change.MT !== 0 ? { held: NOZZLE_TORSION_HELD } : {}) }] };
+  return { groups: [{ title, rows, ...(change.MT === 0 ? {} : { held: results[0].geometry.open ? NOZZLE_TORSION_HELD : TRUNNION_TORSION_HELD }) }] };
 }
 
 /**

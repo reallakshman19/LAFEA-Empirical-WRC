@@ -92,7 +92,7 @@ Left: the app's edge points over the solid's largest on the shell. Right: the so
 
 FA and MC read 12 to 120 % high, because the plate is stiffer than the hole a nozzle leaves. ML reads low once d/D times the root of 2 Rm/T is large: up to 46 % low. Torsion reads 9 to 64 % low. A nozzle of half the shell's wall
 has 1.7 to 2.6 times the shell's range on its own side; one as thick as the shell mostly has less than the shell.
-Solved with its own wall and weld instead (`round` and `tube` in `more.json`), the app reads 2 to 43 % high under FA, ML and MC and 1 % low to 12 % high under MT: docs/FATIGUE.md, section 10.
+Solved with its own wall and weld instead (`round` and `tube` in `more.json`), the app reads 2 to 59 % high under FA, ML and MC and 1 % low to 16 % high under MT: docs/FATIGUE.md, section 10.
 
 ## 5. Rectangular lugs, the WRC 537 tab's lug
 

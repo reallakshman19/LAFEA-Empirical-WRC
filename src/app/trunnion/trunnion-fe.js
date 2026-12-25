@@ -318,11 +318,16 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   // The first free ring and tube level outside the weld (0 and 0 without one).
   const weldRing = weld ? offsets.findIndex((d) => d >= weld.along - 1e-9 * g.OD) : 0;
   const weldLevel = weld ? steps.length - 1 : 0;
-  // A rigid weld: at each column its cross-section moves as one piece, from the intersection to both toes.
+  // A rigid weld: at each column its cross-section moves as one piece, from the intersection to both toes. It may still
+  // twist round the joint: each node away from the intersection turns freely about its own leg (`twist`). A thin-shell
+  // element allows no shear through the wall, so without that turn it resists the twist more and more as the mesh round
+  // the weld gets finer (docs/FATIGUE.md section 11).
+  const twist = new Map();
   if (weld?.link === WELD_LINK.RIGID) {
     for (let q = 0; q < m; q += 1) {
       for (let k = 1; k <= weldRing; k += 1) groups[q].push(index.get(ringIds[k][q]));
       for (let j = 1; j <= weldLevel; j += 1) groups[q].push(index.get(tubeId(q, j)));
+      for (const i of groups[q].slice(2)) twist.set(i, legDirection(nodes[groups[q][0]], nodes[i]));
     }
   }
   // Both pipe ends clamped (default), or (runEnds 'one', the EPRI TR-110996 load cases 1–3) only the end at x = 0.
@@ -332,9 +337,17 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   // that can carry the run-end loads of TR-110996's cases 4–6 must be.
   if (g.runEnds === 'one') groups.push(nodes.flatMap((node, i) => (node.nodeId.startsWith('G:') && Math.abs(node.position[0] - L) < 1e-9 ? [i] : [])));
   return {
-    input, level, nodes, elements, groups, fixed, index,
+    input, level, nodes, elements, groups, twist, fixed, index,
     geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, tubeHeight: (q, j) => height(q, levels[j]), weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
+}
+
+/** The unit direction from the intersection to a node of the weld, laid in that node's own surface. */
+function legDirection(from, node) {
+  const arm = sub(node.position, from.position);
+  const out = dot(arm, node.director);
+  const flat = arm.map((v, k) => v - out * node.director[k]);
+  return flat.map((v) => v / Math.hypot(...flat));
 }
 
 /** Solves the six unit cases and reads the hot spots, the cap rotations and the checks. */
@@ -362,7 +375,8 @@ export function solveTrunnionFe(input, options = {}) {
     const out = lift ? [p[0] + lift * Math.sign(p[0] - g.xc || 1), s + lift * Math.sign(s || 1)] : [p[0], s];
     return { at: out, last: gi === capIndex || members.some((x) => x.nodeId.startsWith('G:0:')) };
   };
-  const transform = groupTransform(mNodes, mGroups, fixed, place);
+  const mTwist = new Map([...fe.twist].map(([i, axis]) => [nodeAt.get(nodes[i].nodeId), axis]));
+  const transform = groupTransform(mNodes, mGroups, fixed, place, mTwist);
   const dofIndex = new Map(mNodes.flatMap((node, i) => DOFS.map((dof, j) => [`${node.nodeId}:${dof}`, 5 * i + j])));
   const contributions = evidence.map((e) => reduceElement(transform, e.globalDofOrdering.map((d) => dofIndex.get(d)), e.globalStiffness)).filter((c) => c.indices.length);
   const K = assembleSparseSymmetric(transform.size, contributions);
