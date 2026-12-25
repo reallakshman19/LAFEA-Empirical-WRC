@@ -79,6 +79,7 @@ const SCRIPT_TIMEOUT = {
   'wrc-several-attachments-falsifiers.mjs': 900000,
   'wrc-whole-shell-check.mjs': 900000,
   'wrc-whole-shell-falsifiers.mjs': 900000,
+  'wrc-weld-run-falsifiers.mjs': 900000,
   'wrc-branch-peak-falsifiers.mjs': 900000,
   // The weld-aware joint: eight coarse solves, about 25 s alone; its falsifiers run the quick part once each.
   'wrc-weld-link-falsifiers.mjs': 900000,

@@ -16,7 +16,7 @@ import { branchFatigueData } from '../src/app/branch/branch-fatigue.js';
 import { JOINT_AGAINST_SOLIDS } from '../src/app/branch/branch-joint-view.js';
 import { fatigueBodyHtml, mountFatigue } from '../src/app/fatigue/fatigue-card.js';
 import { FATIGUE_STATUS_WORDS, screenFatigue } from '../src/app/fatigue/iiw-fatigue.js';
-import { AGAINST_SOLIDS as F, BRANCH_TORSION_HELD, NOT_READ, trunnionNotRead } from '../src/app/fatigue/not-read.js';
+import { AGAINST_SOLIDS as F, BRANCH_TORSION_HELD, NOT_READ, NOZZLE_TORSION_HELD, trunnionNotRead } from '../src/app/fatigue/not-read.js';
 import { trunnionFatigueData } from '../src/app/trunnion/trunnion-fatigue.js';
 import { wrcNotRead } from '../src/app/wrc/wrc-fatigue.js';
 
@@ -44,15 +44,19 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
     { ...F.joint, bare: [...F.joint.bare], padded: [...F.joint.padded] }, 'N1 the joint table');
   const both = (list, loads) => ends(list.flatMap((r) => loads.map((l) => Math.max(r.app.round[l], r.app.tube[l]) / Math.max(r.solid.round[l], r.solid.tube[l]) - 1))).map(pct);
   console.log('  highest on either side, app over solid: before (the tab\'s old reading) and now, FA ML MC MT');
-  for (const r of [...branch, ...family('trunnion')]) {
+  for (const r of [...branch, ...family('trunnion'), ...family('nozzle')]) {
     const ratio = (f) => LOADS.map((l) => { const v = f(l); return (v === null ? 'none' : (v / Math.max(r.solid.round[l], r.solid.tube[l])).toFixed(2)).padStart(5); }).join('');
-    console.log(`  ${r.name.padEnd(26)} ${ratio((l) => r.app[r.family === 'branch' ? 'rigid' : 'main'][l])}   ${ratio((l) => Math.max(r.app.round[l], r.app.tube[l]))}`);
+    console.log(`  ${r.name.padEnd(26)} ${ratio((l) => r.app[{ branch: 'rigid', trunnion: 'main', nozzle: 'edge' }[r.family]][l])}   ${ratio((l) => Math.max(r.app.round[l], r.app.tube[l]))}`);
   }
   assert.ok([...branch, ...family('trunnion')].every((r) => r.tube === 0.5), 'every one has half the pipe\'s wall');
   assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
   const trunnion = family('trunnion');
   assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']) }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
   const nozzle = family('nozzle');
+  const open = [...branch, ...nozzle];
+  assert.deepEqual({ models: nozzle.length, bending: both(nozzle, PULL_AND_BENDING), torsion: both(nozzle, ['MT']), openLow: [open.filter((r) => Math.max(r.app.round.MT, r.app.tube.MT) < Math.max(r.solid.round.MT, r.solid.tube.MT)).length, open.length] },
+    { ...F.nozzleWeld, bending: [...F.nozzleWeld.bending], torsion: [...F.nozzleWeld.torsion], openLow: [...F.nozzleWeld.openLow] }, 'N1 nozzle with its weld');
+  assert.deepEqual([...new Set(nozzle.map((r) => r.tube))], [0.5, 1], 'half and all of the shell\'s wall');
   assert.deepEqual({ models: nozzle.length, loaded: x(span(nozzle, PULL_AND_BENDING, side)[1]), torsion: span(nozzle, ['MT'], side).map(x), torsionLow: span(nozzle, ['MT'], off).map(pct), alongLow: pct(span(nozzle, ['ML'], off)[1]) },
     { ...F.nozzle, torsion: [...F.nozzle.torsion], torsionLow: [...F.nozzle.torsionLow] }, 'N1 nozzle');
   const lugs = solids('lugs');
@@ -63,6 +67,8 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
   said('branch', ['17 to 37 % high under bending', 'from 11 % low to 19 % high', 'as thick as the run was not compared', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
   assert.match(BRANCH_TORSION_HELD, /up to 11 % low \(on 6 of 10 solid models\)/u);
   said('trunnion', ['22 to 44 % high under a pull or bending', '3 to 26 % high under torsion']);
+  said('nozzleWeld', ['10 nozzles, with half and all of the shell\'s wall', '2 to 43 % high under a pull or bending', 'from 1 % low to 12 % high', 'up to 11 % low', 'any torsion in it gets no "Fits"', 'with a pad was compared as a branch only']);
+  assert.match(NOZZLE_TORSION_HELD, /up to 11 % low \(on 7 of 20 solid models of branches and nozzles\)/u);
   said('nozzle', ['shell\'s side only', 'up to 3.8 times', '1.8 to 5.1 times', '9 to 64 % low', 'up to 46 % low']);
   said('lug', ['middles', '59 to 77 % low', 'up to 23 % low', 'not compared']);
 }
@@ -133,6 +139,7 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
   const wired = (file, key) => assert.match(read(file), new RegExp(`notRead: \\(\\) => NOT_READ\\.${key},`, 'u'), `N4 ${file}`);
   wired('src/app/branch/branch-panel.js', 'branch'); wired('src/app/shoe/shoe-fe-panel.js', 'shoe');
   assert.match(read('src/app/wrc/wrc-fatigue.js'), /notRead: \(\) => wrcNotRead\(getRuns\(\)\)/u);
+  assert.match(read('src/app/wrc/wrc-panel.js'), /mountWrcFatigue\(\$\('\[data-slot="feFatigue"\]'\), \{ getRuns: fatigueRuns \}\)/u);
   assert.equal(wrcNotRead({ run: { result: { geometry: { halfWidth: 50, halfLength: 100 } } } }), NOT_READ.lug);
   assert.equal(wrcNotRead({ run: { result: { geometry: { attachmentRadius: 80 } } } }), NOT_READ.nozzle);
   assert.match(read('src/app/lafea/lug-shell.js'), /const geometry = \{[^}]*halfWidth/u, 'a lug\'s result has the half width it is known by');
@@ -142,7 +149,7 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
   for (const wall of ['', '5']) assert.equal(trunnionNotRead({ trunnion: { wall } }), NOT_READ.trunnion);
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /rowsOf: \(settings\) => trunnionFatigueData\(joint\.runOf\('rigid'\), state, settings\),/u, 'N4 the trunnion\'s screen reads the rigid joint\'s run');
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /mountTrunnionJoint\([^;]*onRun: \(\) => fatigue\?\.refresh\(\)/u, 'N4 and is drawn again when it has solved');
-  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
+  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false], ['nozzleWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
 }
 ok('N4. every tab has its own warning');
 

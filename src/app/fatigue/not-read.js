@@ -1,7 +1,8 @@
 /**
  * What each tab's fatigue screen reads and does not read, said above its results (docs/FATIGUE.md sections 8 and 9), with figures from CalculiX solids of 30
  * joints and 4 lugs (tools/calculix/solid/README.md). The Branch and Trunnion tabs read both sides of the weld the whole way round, and say how that
- * compares; the Branch tab's torsion still reads low on some, so it gets no pass (BRANCH_TORSION_HELD). The WRC 537 tab reads the shell's side at four points, and the solids have a higher stress elsewhere: that screen gives no cycles
+ * compares; a branch's torsion still reads low on some, so it gets no pass (BRANCH_TORSION_HELD), nor does a nozzle's. The WRC 537 tab does the same for a nozzle or pipe
+ * trunnion solved with its weld (section 10); from its cross-check alone it reads the shell's side at four points, and the solids have a higher stress elsewhere: that screen gives no cycles
  * or "Fits" (`withhold`); a hot spot that already fails is still said to fail. The figures are worked out again from tools/calculix/solid/more.json and
  * lugs.json by scripts/wrc-fatigue-not-read-check.mjs. They inform; nothing multiplies a stress by them. Pure; no DOM.
  */
@@ -12,9 +13,11 @@ export const AGAINST_SOLIDS = Object.freeze({
   branch: Object.freeze({ models: 10, bending: Object.freeze([17, 37]), torsion: Object.freeze([-11, 19]), torsionLowOn: 6 }),
   trunnion: Object.freeze({ models: 10, bending: Object.freeze([22, 44]), torsion: Object.freeze([3, 26]) }),
   nozzle: Object.freeze({ models: 10, loaded: '3.8', torsion: Object.freeze(['1.8', '5.1']), torsionLow: Object.freeze([9, 64]), alongLow: 46 }),
+  /** The nozzle with its weld, as branch and trunnion above. openLow: torsion low on so many of the solids of open tubes, these and the branches. */
+  nozzleWeld: Object.freeze({ models: 10, bending: Object.freeze([2, 43]), torsion: Object.freeze([-1, 12]), openLow: Object.freeze([7, 20]) }),
   lug: Object.freeze({ models: 4, torsionLow: Object.freeze([59, 77]), otherLow: 23 }),
 });
-const { branch: B, trunnion: T, nozzle: N, lug: L } = AGAINST_SOLIDS;
+const { branch: B, trunnion: T, nozzle: N, nozzleWeld: W, lug: L } = AGAINST_SOLIDS;
 const TITLE = 'No fatigue pass from this screen: the weld has higher stress in places it does not read.';
 const READ = 'This screen reads both sides of the weld, the whole way round it.';
 const SHOWN = 'The stress ranges below are shown, without cycles. A hot spot that already fails still says so.';
@@ -28,6 +31,8 @@ export const NOT_READ = Object.freeze({
     text: `Its bar is a stiff stand-in in this model, so the stress on its own side of the weld cannot be read. On hollow trunnions that side was the higher one. ${SHOWN}` }),
   nozzle: Object.freeze({ withhold: true, title: TITLE,
     text: `It reads the shell's side only, at four points beside a stiff plug. In solid models of ${N.models} nozzles, the nozzle's own side had up to ${N.loaded} times the stress this screen reads under a pull or bending, and ${N.torsion[0]} to ${N.torsion[1]} times under torsion. On the shell itself, torsion read ${N.torsionLow[0]} to ${N.torsionLow[1]} % low, and the moment along the shell up to ${N.alongLow} % low. ${SHOWN}` }),
+  nozzleWeld: Object.freeze({ withhold: false, read: true, title: READ,
+    text: `Against solid models of ${W.models} nozzles, with half and all of the shell's wall, the highest stress it reads was ${W.bending[0]} to ${W.bending[1]} % high under a pull or bending, and under torsion from ${-W.torsion[0]} % low to ${W.torsion[1]} % high. On branches, solved the same way, torsion read up to ${-B.torsion[0]} % low, so a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. A nozzle with a pad was compared as a branch only. The weld's own throat and root are not checked.` }),
   lug: Object.freeze({ withhold: true, title: TITLE,
     text: `It reads the middles of the attachment's four sides only. In solid models of ${L.models} lugs the highest stress under torsion was towards a corner, where this screen read ${L.torsionLow[0]} to ${L.torsionLow[1]} % low; under the other loads it read up to ${L.otherLow} % low. The attachment's own side of the weld was not compared. ${SHOWN}` }),
   shoe: Object.freeze({ withhold: false, title: 'This screen reads the pipe\'s side of the weld only.',
@@ -36,6 +41,9 @@ export const NOT_READ = Object.freeze({
 
 /** Why a range with torsion in it gets no pass on the Branch tab (owner, 2026-12-24): said beside each one (branch-fatigue.js `held`). */
 export const BRANCH_TORSION_HELD = `under torsion this screen reads up to ${-B.torsion[0]} % low (on ${B.torsionLowOn} of ${B.models} solid models), so a range with torsion in it gets no pass.`;
+
+/** The same on a nozzle solved with its weld (wrc-fatigue.js): it is the branch's model. */
+export const NOZZLE_TORSION_HELD = `under torsion this kind of model reads up to ${-B.torsion[0]} % low (on ${W.openLow[0]} of ${W.openLow[1]} solid models of branches and nozzles), so a range with torsion in it gets no pass.`;
 
 /** The Trunnion tab's: a solid bar (wall 0) has no side of its own in the model. */
 export const trunnionNotRead = (state) => (state.trunnion.wall !== '' && Number(state.trunnion.wall) === 0 ? NOT_READ.solidTrunnion : NOT_READ.trunnion);

@@ -230,6 +230,9 @@ test('shell FE cross-check runs in the background and agrees on the governing po
   await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toContainText('choose the second load state');
   await fatigue.locator('[data-fatigue="B.case"]').selectOption({ label: 'No load' });
   await expect(fatigue.locator('[data-fatigue-row]')).toHaveCount(2);
+  // docs/FATIGUE.md section 10: solved with its weld it can be read on both sides; that needs the leg and the wall, which are asked for.
+  await expect(fatigue.locator('[data-role="wrc-weld-needs"]')).toContainText('Fillet weld leg at the shell');
+  await expect(fatigue.locator('[data-act="weldRun"]')).toHaveCount(0);
 
   // Stress-intensity contour: outside and inside surface plots, a legend, and a hover readout
   const contour = calc.locator('.fe-contour');
@@ -312,4 +315,32 @@ test('a calculator that cannot be fetched says so, and Try again loads it', asyn
   await page.unroute(/wrc-panel/u);
   await tab.getByRole('button', { name: 'Try again' }).click();
   await expect(tab.locator('[data-k="shellOutsideDiameter"]')).toHaveValue('1000');
+});
+
+test('the fatigue screen solves a nozzle with its own wall and weld, and reads both sides of it', async ({ page }) => {
+  test.setTimeout(240000);
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const fatigue = calc.locator('[data-role="wrc-fatigue"]');
+  // No cross-check is needed for it: the screen opens on its own.
+  await calc.locator('[data-act="openFatigue"]').click();
+  await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toContainText('solve it with its weld above');
+  await expect(calc.locator('[data-k="attachmentThickness"]')).toBeHidden();
+  await calc.locator('[data-k="weldLeg"]').fill('8');
+  await calc.locator('[data-k="attachmentThickness"]').fill('8');
+  await fatigue.locator('[data-act="weldRun"]').click();
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('Solving');
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('Solved', { timeout: 200000 });
+  await expect(fatigue.locator('[data-role="wrc-fatigue-not-read"]')).toContainText('reads both sides of the weld');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD"]')).toContainText('on the shell');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD_TUBE"]')).toContainText('on the nozzle');
+  // The example has torsion: no pass, with the reason. Without it the hot spots are judged, on the same run.
+  const verdict = fatigue.locator('[data-role="wrc-fatigue-verdict"]');
+  await expect(verdict).toContainText('No fatigue verdict: under torsion');
+  await calc.locator('[data-load="Mt"]').fill('0');
+  await expect(verdict).not.toContainText('under torsion');
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('Solved');
+  // Another size makes the run out of date, and the screen no longer reads it.
+  await calc.locator('[data-k="weldLeg"]').fill('9');
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('sizes have changed');
+  await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toBeVisible();
 });

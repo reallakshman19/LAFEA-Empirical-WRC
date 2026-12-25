@@ -10,6 +10,8 @@ export const CHECK = 'scripts/wrc-fatigue-not-read-check.mjs';
 export const FALSIFIERS = [
   one('the branch\'s side said to be lower than it is', TEXT, "'6.7'", "'2.7'"),
   one('the branch\'s torsion said never to read low', TEXT, 'torsion: Object.freeze([-11, 19])', 'torsion: Object.freeze([0, 19])'),
+  one('the nozzle with its weld said to read higher than it does', TEXT, 'bending: Object.freeze([2, 43])', 'bending: Object.freeze([12, 43])'),
+  one('its torsion said never to read low', TEXT, 'openLow: Object.freeze([7, 20])', 'openLow: Object.freeze([0, 20])'),
   one('the lug\'s corner left out', TEXT, 'torsionLow: Object.freeze([59, 77])', 'torsionLow: Object.freeze([33, 54])'),
   one('a hot spot that would fit gets its cycles', CORE, "if (withhold && status !== 'FAILS')", 'if (false)'),
   one('a hot spot that fails is hidden too', CORE, "if (withhold && status !== 'FAILS')", 'if (withhold)'),
@@ -25,7 +27,7 @@ export const FALSIFIERS = [
   one('the trunnion\'s screen reads the weld-line joint', 'src/app/trunnion/trunnion-panel.js', "joint.runOf('rigid')", "joint.runOf('line')"),
   one('a blank load is taken as none', 'src/app/trunnion/trunnion-fatigue.js', 'if (blank.length)', 'if (false)'),
   one('state B is left out', 'src/app/trunnion/trunnion-fatigue.js', 'factors[k] - other[k]', 'factors[k]'),
-  one('a lug gets the nozzle\'s warning', 'src/app/wrc/wrc-fatigue.js', "'halfWidth' in run.result.geometry ? NOT_READ.lug : NOT_READ.nozzle", 'NOT_READ.nozzle'),
+  one('a lug gets the nozzle\'s warning', 'src/app/wrc/wrc-fatigue.js', "'halfWidth' in runs.run.result.geometry ? NOT_READ.lug : NOT_READ.nozzle", 'NOT_READ.nozzle'),
   one('the joint sentence sends them to the rigid weld again', 'src/app/branch/branch-joint-view.js', "Neither hot spot is the highest stress at the weld: both are on the run's side only.", 'Use the rigid-weld hot spot.'),
   one('a branch\'s torsion alone gets its allowed moment again', 'src/app/branch/branch-fatigue.js', "u.id === 'unit-MT'", "u.id === 'never'"),
   one('two states with torsion between them can fit again', 'src/app/branch/branch-fatigue.js', 'change.MT === 0', 'true'),
