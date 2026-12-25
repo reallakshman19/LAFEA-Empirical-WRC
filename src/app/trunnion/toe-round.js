@@ -10,7 +10,7 @@
 const mean = (a, b) => (a + b) / 2;
 
 /** rows: [{ d, value }], d rising. The value 0.4 and 1.0 walls past the toe, carried to it; null where the rows end short of that. */
-function hotSpot(rows, toe, wall) {
+export function hotSpot(rows, toe, wall) {
   if (rows.length < 2 || toe + wall > rows.at(-1).d) return null;
   const at = (d) => {
     let k = 0;

@@ -212,7 +212,7 @@ Every screen reads the pipe's, run's or shell's side of the weld, at the axis po
 | Branch (rigid weld's run), 10 branches with half the run's wall | 1.5 to 3.4 times without a pad, 1.8 to 6.7 with one | torsion up to 53 % low |
 | Trunnion (main run), 9 trunnions with half the pipe's wall | up to 2.0 times under a pull or bending, 2.7 to 5.4 under torsion | torsion 19 to 49 % low |
 | WRC 537 tab, 10 nozzles | up to 3.8 times under a pull or bending, 1.8 to 5.1 under torsion | torsion 9 to 64 % low, ML up to 46 % low |
-| WRC 537 tab, 4 lugs | not compared | torsion 59 to 77 % low (towards a corner), the rest up to 23 % low |
+| WRC 537 tab, 4 lugs (without a weld; with one: section 12) | not compared | torsion 59 to 77 % low (towards a corner), the rest up to 23 % low |
 
 **What a screen does that has such a warning.** A warning stands above their inputs and results (`src/app/fatigue/not-read.js`). The stress ranges are shown as before, but no cycles, no
 damage, no allowed moment and no "Fits" (`withhold`; status `NOT_ALL_READ`). A hot spot that already fails still says "Does not fit", with its
@@ -279,7 +279,7 @@ unsafe side:
 
 **Checks.** `scripts/wrc-toe-round-check.mjs`: the stresses read on the tube carry the load applied (within 8 %), the pipe's agree with the axis points (within
 1 %), and a made-up linear stress is read exactly; `wrc-fatigue-not-read-check.mjs`: the figures on the screens, from the solids' file, and that a branch's torsion gets no pass (N7).
-The WRC 537 tab's nozzle and pipe trunnion do the same once solved with their weld (section 10); its lug and solid bar still read the shell's side only (section 8).
+The WRC 537 tab's nozzle and pipe trunnion do the same once solved with their weld (section 10), and its lug since 2026-12-25 (section 12); its solid bar still reads the shell's side only (section 8).
 
 ## 10. The WRC 537 tab: a nozzle or pipe trunnion solved with its weld (2026-12-24, ADV/FEA-65)
 
@@ -311,7 +311,7 @@ a rigid piece over the weld's leg, three meshes in the background. The screen th
 | 40, 0.5, 0.5 | 0.62 | 0.26 | 0.63 | 0.20 | 1.15 | 1.16 | 1.11 | 1.06 |
 | 40, 0.5, 1 | 1.12 | 0.54 | 1.22 | 0.35 | 1.05 | 1.06 | 1.02 | 1.04 |
 
-**A lug gets no such run, and still no pass.** Tried on its cross-check: read along the whole of its four sides, up to the corners, the highest range is 7 to 38 % high under a pull and
+**A lug got no such run, and no pass, until section 12.** Tried on its cross-check: read along the whole of its four sides, up to the corners, the highest range is 7 to 38 % high under a pull and
 bending against the 4 solids, but still 22 to 70 % low under torsion, on three meshes alike. And its own side of the weld has never been compared. It needs a model of the plate with
 its weld, and solids to hold it to. **A solid bar** has no wall of its own to read in this model.
 
@@ -399,3 +399,50 @@ are as they were. It changes the numbers of the rigid weld alone: the Branch and
 **Checks.** `scripts/wrc-weld-twist-check.mjs` and its falsifiers: which nodes turn and about what, that nothing else in the reduced system moves, and that on three meshes the hot spots of one joint
 move by 2 % or less, where they moved by up to 14 %. `wrc-toe-round-check.mjs` R1 now counts the tube wall's own bending in the moment it adds up, which it had left out: on a nearly flat
 shell the stresses then carry the load within 1 %, with either model. Its limit went from 8 to 5 %. `wrc-weld-link-check.mjs` has the rigid weld's six recorded numbers again (k in torsion +11 %, the others within 4 %).
+
+## 12. The WRC 537 tab: a lug solved with its weld (2026-12-25, ADV/FEA-67)
+
+"Solve with the weld" (section 10) now serves a rectangular lug on a cylinder too, with a model of its own: `src/app/wrc/lug-weld.js`, on the vessel mesh (`vessel-mesh/vessel-fe.js`, kind `BLOCK`).
+
+- **The model.** The lug is a plate along its longer side, as thick as its smaller width. At every column along it, the shell's node under it, the plate's nodes up to a weld leg above
+  the shell and the two toe nodes on the shell are one rigid piece, which may twist about its leg as section 11 says. The toe is a rectangle with round corners, a leg away from the lug
+  everywhere; the toe round an end moves with that end. The shell under the lug keeps its wall.
+- **What is read.** The shell's side the whole way round the toe, in the toe's own direction, 0.4 and 1.0 of the shell's wall out. The lug's side a leg up, 0.4 and 1.0 of its own thickness, on both faces, at every
+  column and at its two ends (the straight line through the two nearest columns, because bending along the lug is highest there).
+- **What it needs.** The fillet weld leg. WRC 537's footprint has the weld in it, so the lug itself is taken a leg narrower on every side than the width and length typed.
+- **Loads** as in section 10. The lug ends 1.5 times its longer side above the weld, in one rigid piece. A shorter one is held against warping by that end and reads as little as 0.4 times as much under
+  torsion; from this height on its numbers stay within 1 %. A real lug whose end is held close to the shell is so read high.
+- **Refused:** a lug on a pad, a footprint no wider than its two weld legs, a place too near an end, and a mesh with angles under 20 degrees (seen on some very long lugs, over the shell's own radius).
+
+**Against the solids** (`tools/calculix/solid/lugs-weld.mjs` and its `.json`: 13 blocks with a fillet weld all round, CalculiX, 2 of them again on a finer mesh, within 2.5 %; the app from a case as the tab has it, mesh 2;
+app over solid, under 1 is the unsafe side):
+
+| Rm/T, half width round, half length along (÷ Rm), leg ÷ T | Lug's thickness ÷ T | Higher side: FA | ML | MC | MT | Lug's own side: FA | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|---|
+| 5, 0.1, 0.25, 0.5 | 1 | 1.32 | 1.00 | 1.19 | 1.82 | 1.38 | 1.00 | 1.19 | 1.82 |
+| 10, 0.1, 0.25, 0.5 | 2 | 1.40 | 1.19 | 1.13 | 1.49 | 1.51 | 0.99 | 1.13 | 1.49 |
+| 10, 0.1, 0.25, 1 | 2 | 1.42 | 1.23 | 1.13 | 1.51 | 1.51 | 0.98 | 1.13 | 1.51 |
+| 10, 0.2, 0.2, 0.5 | 4 | 1.47 | 1.22 | 1.08 | 1.16 | 0.96 | 0.98 | 1.12 | 0.84 |
+| 10, 0.05, 0.25, 0.5 | 1 | 1.32 | 1.09 | 1.13 | 1.66 | 1.39 | 1.09 | 1.13 | 1.66 |
+| 10, 0.05, 0.5, 0.5 | 1 | 1.34 | 1.24 | 1.16 | 1.51 | 1.45 | 1.24 | 1.16 | 1.51 |
+| 20, 0.1, 0.25, 0.5 | 4 | 1.48 | 1.46 | 1.22 | 1.75 | 1.22 | 0.97 | 1.02 | 1.23 |
+| 20, 0.1, 0.25, 0.3 | 4 | 1.49 | 1.46 | 1.24 | 1.67 | 1.12 | 0.97 | 1.00 | 1.22 |
+| 20, 0.25, 0.1, 0.5 | 4 | 1.27 | 1.35 | 1.18 | 1.52 | 1.19 | 1.00 | 1.04 | 0.84 |
+| 20, 0.2, 0.2, 0.5 | 8 | 1.52 | 1.54 | 1.29 | 1.89 | 0.60 | 0.89 | 1.02 | 0.72 |
+| 20, 0.05, 0.25, 0.5 | 2 | 1.39 | 1.27 | 1.09 | 1.57 | 1.58 | 1.10 | 1.11 | 1.57 |
+| 20, 0.025, 0.25, 0.5 | 1 | 1.31 | 1.19 | 1.07 | 1.39 | 1.43 | 1.24 | 1.07 | 1.39 |
+| 40, 0.2, 0.2, 0.5 | 16 | 1.54 | 1.52 | 1.40 | 1.67 | 0.63 | 0.78 | 1.11 | 0.66 |
+
+- **Under a pull and bending** the higher side reads level with the solid to 54 % high on all 13. The lug's own side alone reads up to 40 % low on thick square blocks, where the solid's stress there is under a fifth of the
+  shell's, so the shell's row decides.
+- **Under torsion** a lug up to 2 shell walls thick reads 39 to 82 % high. On 4 of the 6 thicker ones its own side reads 16 to 34 % low. The higher of the two sides is still above the solid's on all 13, but the wall correction (section 3)
+  counts more on a thick lug than on the shell: with it, the block 10, 0.2, 0.2 on a shell of 25 mm or more would come out 16 % low. **So a range with torsion in it gets no pass on a lug more than 2 shell walls
+  thick,** by the owner's rule that what reads low gets none. That limit is where the solids stop supporting it, not a fitted number. A thinner lug's torsion is judged.
+- **The convergence check:** 79 of 104 readings pass (13 lugs, 4 loads, 2 sides). The largest move from mesh 2 to 3 is 3.9 %; most that miss it move by under 1 %, but not steadily in one direction.
+  The lug's rows are three times as fine for its thickness as the shell's; with the same share they moved by up to 12 %.
+- **Nothing was fitted.** No factor; no WRC 537 number, no cross-check, no other model and no limit changed.
+
+**Not covered:** solids of one height (130 mm on a 120 mm radius), radius over wall 5 to 40, thin lugs 5 to 20 only, a lug on a sphere or a pad, partial welds, the weld's throat and root.
+
+**Checks.** `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
+the file's numbers, and the figures on the page. `e2e/wrc-calculator.spec.js` solves the tab's lug example.

@@ -344,3 +344,23 @@ test('the fatigue screen solves a nozzle with its own wall and weld, and reads b
   await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('sizes have changed');
   await expect(fatigue.locator('[data-role="wrc-fatigue-none"]')).toBeVisible();
 });
+
+test('the fatigue screen solves a lug with its weld, and gives a thick one\'s torsion no pass', async ({ page }) => {
+  test.setTimeout(240000);
+  const calc = page.locator('[data-empirical-subview="WRC"]');
+  const fatigue = calc.locator('[data-role="wrc-fatigue"]');
+  await calc.locator('[data-act="example"]').selectOption('LUG_200X100');
+  await calc.locator('[data-act="openFatigue"]').click();
+  await expect(fatigue.locator('[data-role="wrc-weld-needs"]')).toContainText('Fillet weld leg at the shell');
+  await calc.locator('[data-k="weldLeg"]').fill('8');
+  await calc.locator('[data-load="Mt"]').fill('1000');
+  await fatigue.locator('[data-act="weldRun"]').click();
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('Solved', { timeout: 200000 });
+  await expect(fatigue.locator('[data-role="wrc-fatigue-not-read"]')).toContainText('reads both sides of the weld');
+  await expect(fatigue.locator('[data-fatigue-row="fatigue-WELD_TUBE"]')).toContainText('on the lug');
+  const verdict = fatigue.locator('[data-role="wrc-fatigue-verdict"]');
+  await expect(verdict).toContainText('under torsion the side of the lug itself reads up to');
+  await calc.locator('[data-load="Mt"]').fill('0');
+  await expect(verdict).not.toContainText('under torsion');
+  await expect(fatigue.locator('[data-role="wrc-weld-state"]')).toContainText('Solved');
+});

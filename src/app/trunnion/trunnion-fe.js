@@ -343,7 +343,7 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
 }
 
 /** The unit direction from the intersection to a node of the weld, laid in that node's own surface. */
-function legDirection(from, node) {
+export function legDirection(from, node) {
   const arm = sub(node.position, from.position);
   const out = dot(arm, node.director);
   const flat = arm.map((v, k) => v - out * node.director[k]);

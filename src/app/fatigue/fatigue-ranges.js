@@ -31,8 +31,8 @@ const roundWords = (angle, { pipe }) => {
 };
 
 /**
- * A trunnion or branch FE result with its rigid weld (trunnion-fe.js, cases' `round`) scaled by load factors ({ caseName: multiple of its unit
- * load }): for each place, the largest range over every reading round the weld, outside and inside. A place with a reading that is not a number has no
+ * A trunnion, branch or lug FE result with its rigid weld (trunnion-fe.js or wrc/lug-weld.js, cases' `round`; a lug's points say in words where they
+ * are, `where`) scaled by load factors ({ caseName: multiple of its unit load }): for each place, the largest range over every reading round the weld, outside and inside. A place with a reading that is not a number has no
  * largest range: NaN, `unread`. Returns [{ id, label, range, angle (degrees from the perpendicular to the toe), across, thickness, location }].
  */
 export function roundToeRanges(result, factors, { signed = false, parts = TRUNNION_PARTS } = {}) {
@@ -48,7 +48,7 @@ export function roundToeRanges(result, factors, { signed = false, parts = TRUNNI
     if (best && read && r.range <= best.range) return;
     out.set(p.place, {
       id: `fatigue-${p.place}`, label: PLACE_WORDS[p.place](parts), ...r, thickness: wallAt(result.geometry, p.place),
-      ...(read ? { location: `${p.face}, ${roundWords(p.angle, parts)}` } : { unread: true, location: 'it cannot be read: the mesh ends too near the weld' }),
+      ...(read ? { location: p.where ?? `${p.face}, ${roundWords(p.angle, parts)}` } : { unread: true, location: 'it cannot be read: the mesh ends too near the weld' }),
     });
   });
   return Object.keys(PLACE_WORDS).flatMap((place) => out.get(place) ?? []);

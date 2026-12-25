@@ -1,7 +1,7 @@
 /**
  * The WRC 537 tab's nozzle or pipe trunnion solved with its weld, for the fatigue screen (docs/FATIGUE.md section 10; src/app/wrc/wrc-weld-run.js, wrc-fatigue.js).
  *  V1. The model is the case's: corroded shell, the attachment's own wall and place, pad, open for a nozzle and closed for a trunnion; what is missing or cannot
- *      be meshed is said in the tab's words; a solid bar, a lug and a head have no such run.
+ *      be meshed is said in the tab's words; a solid bar and a head have no such run (a lug: wrc-lug-weld-check.mjs).
  *  V2. The loads: at the shell's surface the model carries the case's six loads, no more (statics, through the model's own equilibrium), and each load
  *      alone pulls and presses the shell where the cross-check has it, turned end for end as docs/VESSEL-MESH.md section 5 says.
  *  V3. Solved from a case like a nozzle of tools/calculix/solid/more.json, it gives that file's numbers on both sides, above the solid's under a pull and bending.
@@ -45,7 +45,7 @@ const LOADS = ['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt'];
   said({ padOutsideDiameter: 215, padThickness: 10 }, /wider than the attachment/u);
   assert.throws(() => buildTrunnionFe(weldRunModel({ ...CASE, attachmentStation: 200 }).input, { level: 0 }), /too near the end of the pipe/u);
   assert.equal(buildTrunnionFe({ ...input, station: undefined, pipeLength: 1000 }, { level: 0 }).geometry.L > 1000, true, 'V1 without a place, the model still makes its pipe long enough');
-  assert.deepEqual([{}, { attachmentType: 'TRUNNION', trunnionConstruction: 'HOLLOW' }, { attachmentType: 'TRUNNION' }, { attachmentType: 'RECTANGULAR' }, { shellType: 'SPHERE' }].map((c) => hasWeldRun({ ...CASE, ...c })), [true, true, false, false, false]);
+  assert.deepEqual([{}, { attachmentType: 'TRUNNION', trunnionConstruction: 'HOLLOW' }, { attachmentType: 'TRUNNION' }, { attachmentType: 'RECTANGULAR' }, { shellType: 'SPHERE' }].map((c) => hasWeldRun({ ...CASE, ...c })), [true, true, false, true, false]);
   ok('V1. the model is the case\'s, and what stops it is said');
 }
 
