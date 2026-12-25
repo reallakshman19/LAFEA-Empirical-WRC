@@ -113,7 +113,10 @@ const KEYS = ['inPlane', 'outOfPlane', 'torsion'];
   const tr = solveTrunnionFe({ pipeOutsideDiameter: OD, pipeWall: T, trunnionOutsideDiameter: d, trunnionWall: 0, arm: 228.6 }, { level: 1 });
   const L = tr.geometry.L;
   const nz = solveNozzleShell({ meanRadius: (OD - T) / 2, thickness: T, attachmentRadius: d / 2, length: L, station: L / 2 },
-    { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) });
+    { FA: wrcLoadsToShell({ P: -1000 }), MC: wrcLoadsToShell({ Mc: 1e6 }), ML: wrcLoadsToShell({ Ml: -1e6 }) },
+    // A solid trunnion is compared, so the nozzle model keeps the stiff 20-wall plug it had as its default until
+    // ADV/FEA-43. With the 10-wall default the rows would be 9.3, 10.1, 6.5, 6.3, -5.3 and -12.3 % apart.
+    { plugFactor: 20 });
   const rows = [
     ['FA', 'Cu', 'circumferential', 'circumferential', 8.8], ['FA', 'Cl', 'circumferential', 'circumferential', 10.0],
     ['MC', 'Du', 'circumferential', 'circumferential', 6.1], ['MC', 'Dl', 'circumferential', 'circumferential', 6.7],
