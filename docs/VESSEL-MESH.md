@@ -52,7 +52,8 @@ rings, rolled up. Copied from the hand-over:
    same loads: each WRC point stress within 2 % of `nozzle-shell.js` at matched density, strain energy within 1 %.
 2. The trunnion tab's example and EPRI TR-110996 model 13: hot spots within 2 % of `trunnion-fe.js`, branch k within 2 % of
    `branch-fe.js`.
-3. Three meshes a case, judged by `judgeConvergence`: the governing value passes where the structured model passes.
+3. Three meshes a case, judged by `judgeConvergence`: the governing value passes where the structured model passes with a trend (since 2026-12-25; where that one
+   only swings, within the 2 % a swing may have: `docs/MESH-SWINGS.md` section 3).
 4. Equilibrium, and energy equal to work, as `solveTrunnionFe` checks them.
 5. Falsifiers: a circle in place of the saddle at d/D 0.9 moves the hot spots past 2 %; an even column count on a free cylinder
    is refused or caught.

@@ -13,10 +13,14 @@
  *  S5. Mesh 3: the pad's edge and branch k within 2 %. On mesh 2 those are up to 2.5 % off, and the nozzle's energy by 2.0 %: these
  *      are recorded, not allowed for: a move of half a point fails. There the tabs' own numbers move towards these ones as
  *      their mesh gets finer, and so does CalculiX (nozzle movement 4.3 and 3.4 % above the tab's).
- *  S6. Three meshes: the largest stress of every load passes judgeConvergence wherever the tab's own model does.
+ *  S6. Three meshes: the largest stress of every load passes judgeConvergence wherever the tab's own model passes with a trend.
+ *      2026-12-25: a tab's number can now also pass because it only goes up and down by up to SWING_LIMIT (verdict.js), and under FC and
+ *      MC it does. Here the same number moves one way (by 0.4 and 0.3 % in all), its steps growing, which still gets no pass. The two rules
+ *      judge two meshings of one joint differently there, so what is held is that it stays within the same limit over the three meshes.
  */
 import assert from 'node:assert/strict';
 import { judgedItem, meshesOf } from '../src/app/convergence/series.js';
+import { SWING_LIMIT } from '../src/core/mesh-convergence/index.js';
 import { cross, dot, sub } from '../src/app/lafea/nozzle-shell.js';
 import { buildVesselFe as build, solveVesselFe as solve, vesselFeProblems } from '../src/app/vessel-mesh/vessel-fe.js';
 import { inParallel } from './lib/parallel.mjs';
@@ -150,11 +154,16 @@ if (!QUICK) {
 
   // S6.
   const top = (r, load) => Math.max(...r.cases[load].hot.flatMap((p) => ['longitudinal', 'circumferential', 'shear'].map((key) => Math.abs(p[key]))));
-  const judge = (runs, load) => judgedItem(meshesOf(runs.map((r) => r.mesh.unknowns)).sizes, { id: load, name: load, values: runs.map((r) => top(r, load)), quantity: 'WELD_STRUCTURAL_STRESS' }).judged.verdict;
+  const judge = (runs, load) => judgedItem(meshesOf(runs.map((r) => r.mesh.unknowns)).sizes, { id: load, name: load, values: runs.map((r) => top(r, load)), quantity: 'WELD_STRUCTURAL_STRESS' }).judged;
   const three = (name) => [0, 1, 2].map((level) => run(name, level));
-  for (const load of LOADS) { const [tab, here] = [judge(three('trunnion tab'), load), judge(three('trunnion here'), load)]; console.log(`  trunnion ${load}: tab ${tab}, here ${here}`); if (tab === 'PASS') assert.equal(here, 'PASS', `S6 ${load}`); }
-  for (const load of ['FA', 'ML', 'MC']) assert.equal(judge(three('nozzle here'), load), 'PASS', `S6 nozzle ${load}`);
-  ok('S6 three meshes pass wherever the tab\'s do');
+  for (const load of LOADS) {
+    const [tab, here] = [judge(three('trunnion tab'), load), judge(three('trunnion here'), load)]; const spread = (Math.max(...here.values) - Math.min(...here.values)) / Math.abs(here.values[2]);
+    console.log(`  trunnion ${load}: tab ${tab.verdict} (${tab.trendWords}), here ${here.verdict} (${here.trendWords}), ${pct(spread)} over the meshes`);
+    if (tab.verdict === 'PASS' && tab.trend !== 'OSCILLATORY') assert.equal(here.verdict, 'PASS', `S6 ${load}`);
+    else if (tab.verdict === 'PASS') assert.ok(here.verdict === 'PASS' || spread <= SWING_LIMIT, `S6 ${load}: ${pct(spread)} over the meshes`);
+  }
+  for (const load of ['FA', 'ML', 'MC']) assert.equal(judge(three('nozzle here'), load).verdict, 'PASS', `S6 nozzle ${load}`);
+  ok('S6 three meshes pass wherever the tab\'s do with a trend, and stay within the swing limit where the tab\'s only swing');
 }
 
 console.log(`wrc-vessel-shell-check: ${checks} pass`);

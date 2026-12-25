@@ -111,6 +111,11 @@ What newly passes, MPa on the three meshes (the second is shown), and what there
 On the shoe's mesh table (HANDOVER 3.3zz5) five of the 24 hot spots newly pass, swinging by 0.3 to 1.5 %: W pad edge inside along, WC shoe inside around, and WC pad edge
 outside along, outside around and inside along. One that swings by 5.4 %, WL shoe outside along, does not.
 
+**Two meshings of one joint can now get different verdicts.** On the whole-shell model of the trunnion tab's example (VESSEL-MESH.md section 3) the highest stress under a push round
+the pipe is 2.582 / 2.580 / 2.571 MPa a kN on the three meshes, and under the moment round it 8.442 / 8.437 / 8.413 a kN·m: one way, by 0.4 and 0.3 % in all, the steps growing, so not converged. The tab's
+own model swings there by 0.2 % and passes. `scripts/wrc-vessel-shell-check.mjs` asked that the whole-shell model pass wherever the tab's does. It still does where the tab's number has a trend;
+where the tab's only swings, the check now asks that the whole-shell number stay within the same 2 % over the meshes.
+
 ## 4. Checks
 
 `scripts/lafea-mesh-convergence-check.mjs` has the rule and its edges (22 falsifiers); `scripts/wrc-mesh-swings-check.mjs` holds section 2 to `settle.json` and solves
