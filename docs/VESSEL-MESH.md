@@ -58,7 +58,7 @@ rings, rolled up. Copied from the hand-over:
    is refused or caught.
 
 **The model** (`vessel-fe.js`): a TUBE (trunnion, or an open branch, with or without a pad) or a PLUG (the WRC 537 tab's, round or
-rectangular), at any station and angle. Six unit loads each, one factorisation. Beside a tube the weld toe is read where the
+rectangular), at any station and angle. Since 2026-12-25 also a BLOCK, a solid lug with its fillet weld, for the fatigue screen alone (docs/FATIGUE.md section 12). Six unit loads each, one factorisation. Beside a tube the weld toe is read where the
 trunnion tab reads it since 2026-12-24 (`toeBeside`), or not at all.
 
 **What came out** (`scripts/wrc-vessel-shell-check.mjs`, about 8 minutes alone; 14 falsifiers). The trunnion is the tab's example with a 114.3 mm tube,

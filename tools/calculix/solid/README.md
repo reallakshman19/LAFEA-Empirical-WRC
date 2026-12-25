@@ -4,10 +4,11 @@
 node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube's side, hollow nozzles: 38 solids, about an hour with --jobs 2
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
+node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
 ```
 
-CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing in the app was changed for them. `--write` writes `more.json` and
-`lugs.json` here. They show nothing on the page. `../README.md` has the solids that judge the gate (`run.mjs`) and the first set of sizes (`sizes.mjs`).
+CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing in the app was changed for them. `--write` writes `more.json`,
+`lugs.json` and `lugs-weld.json` here. They show nothing on the page. `../README.md` has the solids that judge the gate (`run.mjs`) and the first set of sizes (`sizes.mjs`).
 
 **What is compared.** The largest stress range across the weld's toe as the fatigue screen takes it (`toeRange`: the hot spot carried from 0.4 and 1.0 of the
 wall, the principal stress within 60 degrees of the perpendicular), per unit load, on the outside. FA pulls the attachment, ML bends it along the pipe, MC across, MT twists it.
@@ -107,6 +108,10 @@ A block welded over its whole footprint, no weld bead. Left: the app over the so
 
 The app reads the middles only. Under torsion the solid's largest is towards a corner, so the app reads 59 to 77 % low; at the middles themselves it is 33 to 54 % low.
 Under the other loads it is 2 to 23 % off the largest, mostly low.
+
+**With a fillet weld all round** (`lug-weld.mjs`, 13 sizes; the block's corners have a radius of 0.2 of the wall, so the toe is a rectangle with round corners), against the app's plate with its weld: the table is in docs/FATIGUE.md, section 12.
+Higher side, app over solid: 1.00 to 1.54 under FA, ML and MC, 1.16 to 1.89 under MT. The lug's own side under MT is 0.66 to 0.84 on 4 of the 6 blocks more than 2 walls thick.
+Two sizes solved again on a finer mesh move by 2.4 % at most.
 
 ## 6. Why torsion reads low everywhere
 

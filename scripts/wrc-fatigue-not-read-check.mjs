@@ -71,7 +71,7 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
   said('nozzleWeld', ['10 nozzles, with half and all of the shell\'s wall', '2 to 59 % high under a pull or bending', 'from 1 % low to 16 % high', 'up to 11 % low', 'any torsion in it gets no "Fits"', 'with a pad was compared as a branch only']);
   assert.match(NOZZLE_TORSION_HELD, /up to 11 % low \(on 6 of 20 solid models of branches and nozzles\)/u);
   said('nozzle', ['shell\'s side only', 'up to 3.8 times', '1.8 to 5.1 times', '9 to 64 % low', 'up to 46 % low']);
-  said('lug', ['middles', '59 to 77 % low', 'up to 23 % low', 'not compared']);
+  said('lug', ['middles', '59 to 77 % low', 'up to 23 % low', 'not read here']);
 }
 ok('N1. the warnings\' figures are the solids\' results');
 
@@ -150,7 +150,7 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
   for (const wall of ['', '5']) assert.equal(trunnionNotRead({ trunnion: { wall } }), NOT_READ.trunnion);
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /rowsOf: \(settings\) => trunnionFatigueData\(joint\.runOf\('rigid'\), state, settings\),/u, 'N4 the trunnion\'s screen reads the rigid joint\'s run');
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /mountTrunnionJoint\([^;]*onRun: \(\) => fatigue\?\.refresh\(\)/u, 'N4 and is drawn again when it has solved');
-  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false], ['nozzleWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
+  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false], ['nozzleWeld', false], ['lugWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
 }
 ok('N4. every tab has its own warning');
 

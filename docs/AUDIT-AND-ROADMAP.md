@@ -87,6 +87,10 @@ now the principal stress within 60° of the perpendicular to the toe, never belo
 points, every hand number, recorded value, limit and solver default are unchanged. `wrc-fatigue-iiw-check` F11 to F15;
 docs/FATIGUE.md section 7.
 
+**2026-12-25: a lug solved with its weld on the WRC 537 tab (ADV/FEA-67, roadmap 3.2).** A plate with a rigid weld round it, read on both sides, so a lug can now get a fatigue verdict. Against 13 new CalculiX
+solids the higher side is level to 54 % high under a pull and bending. Torsion is judged on lugs up to 2 shell walls thick (39 to 82 % high) and gets no pass on thicker ones, whose own side reads up to 34 % low. No
+WRC 537 number, cross-check or limit changes. `wrc-lug-weld-check` and its falsifiers; docs/FATIGUE.md section 12.
+
 **2026-12-25: the rigid weld may twist round the joint (ADV/FEA-66, roadmap 3.2).** Its stresses drifted without end as the mesh round the weld was refined, because each
 cross-section also held the surface's turn about the weld's leg. That turn is now free. Over 30 joints and four loads 48 of 120 readings pass the convergence check, 19 before. A trunnion's torsion gets
 no pass any more: it reads up to 6 % low once settled. Only the rigid weld's numbers move; its six recorded values were recorded again. `wrc-weld-twist-check` and its falsifiers; docs/FATIGUE.md section 11.
