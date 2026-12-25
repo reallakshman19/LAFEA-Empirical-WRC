@@ -16,7 +16,7 @@ import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
-import { judgedRanges, shoeStationRanges } from '../fatigue/fatigue-ranges.js';
+import { judgedRanges, shoePlateRanges, shoeStationRanges } from '../fatigue/fatigue-ranges.js';
 import { NOT_READ } from '../fatigue/not-read.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -64,6 +64,7 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
   let tick = null;
 
   // Roadmap 3.2: each load case's hot spots from the latest run, the case's loads taken as the range from zero to them.
+  const rangesOf = (...args) => [...shoeStationRanges(...args), ...shoePlateRanges(...args)]; // the pipe's side of the weld, then the plates'
   const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
     name: 'shoe',
     notRead: () => NOT_READ.shoe,
@@ -77,9 +78,9 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
         const [a, b] = ['A', 'B'].map((k) => caseLoads(run.state.cases, settings[`${k}.case`]));
         if (!a || !b) return { problem: 'Input required: choose load state A and load state B.' };
         const change = Object.fromEntries(['W', 'WL', 'WC'].map((k) => [k, a.loads[k] - b.loads[k]]));
-        return { groups: [{ title: `Between ${a.name} and ${b.name}`, rows: judgedRanges(run.results, (r) => shoeStationRanges(r, change, { signed: true }), shown) }] };
+        return { groups: [{ title: `Between ${a.name} and ${b.name}`, rows: judgedRanges(run.results, (r) => rangesOf(r, change, { signed: true }), shown) }] };
       }
-      return { groups: run.state.cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judgedRanges(run.results, (r) => shoeStationRanges(r, lc), shown) })) };
+      return { groups: run.state.cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judgedRanges(run.results, (r) => rangesOf(r, lc), shown) })) };
     },
   });
 

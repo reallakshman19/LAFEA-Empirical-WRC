@@ -80,9 +80,13 @@ const SCRIPT_TIMEOUT = {
   'wrc-whole-shell-check.mjs': 900000,
   'wrc-whole-shell-falsifiers.mjs': 900000,
   'wrc-weld-run-falsifiers.mjs': 900000,
+  'wrc-cross-check-direction-check.mjs': 600000, // four solves near an end, about 40 s alone; its falsifiers run it once each
+  'wrc-cross-check-direction-falsifiers.mjs': 900000,
   // The lug with its weld: two meshes and the cross-check, about 90 s alone; its falsifiers run the quick part (about 8 s) once each.
   'wrc-lug-weld-check.mjs': 900000,
   'wrc-lug-weld-falsifiers.mjs': 900000,
+  // A shoe's own plates: three coarse solves, about 18 s alone, once for each of 15 falsifiers.
+  'wrc-shoe-plates-falsifiers.mjs': 900000,
   'wrc-branch-peak-falsifiers.mjs': 900000,
   // The weld-aware joint: eight coarse solves, about 25 s alone; its falsifiers run the quick part once each.
   'wrc-weld-link-falsifiers.mjs': 900000,

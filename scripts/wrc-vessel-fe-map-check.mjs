@@ -2,8 +2,8 @@
  * Phase 7, step 7.2: the shell-FE field on the unrolled shell, next to the estimate (src/app/wrc/vessel-fe-map.js).
  *  1. Envelope: each element shows the larger surface over the load cases solved; coverage is counted.
  *  2. One colour scale: the estimate's bands; FE above its top is its own band; with no estimate, the FE's peak.
- *  3. Placement: x = station + x, angle = angle + s/Rm, a whole turn added across the cut.
- *  4. Direction: FE +s (positive Vc) is the direction the angle increases, for every axes setting.
+ *  3. Placement: x = station + x, angle = angle − s/Rm, a whole turn added across the cut.
+ *  4. Direction: positive Vc pushes the shell (the reverse of the force typed, which acts on the pipe) along FE +s, against the way the angle grows, for every axes setting.
  *  5. The probe: a value inside an element, "inside" in the footprint, nothing outside every patch.
  *  6. The estimate drawing is unchanged by the new options.
  *  7. A real FE run (N2 of the example vessel): drawn, and the probe at its peak element reads the peak.
@@ -18,11 +18,13 @@ import { EXAMPLE_VESSELS, caseFor, checkVessel, normalizeVessel } from '../src/a
 import { BANDS, stressMap } from '../src/app/wrc/vessel-stressmap.js';
 import { buildUnrolledHtml, positionOf, toScreen, unrolledLayout } from '../src/app/wrc/vessel-unrolled.js';
 import { DIRECTIONS, cleanAxes, frameAt, toWrcLoads, zeroChoices } from '../src/app/wrc/vessel-axes.js';
+import { shellLoads } from '../src/app/wrc/shell-loads.js';
 import { UNIT_SYSTEMS } from '../src/app/wrc/wrc-units.js';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log(`  PASS ${name}`); };
 const DEG = 180 / Math.PI;
+const dot = (a, b) => a.reduce((t, v, k) => t + v * b[k], 0);
 const vessel = normalizeVessel(EXAMPLE_VESSELS.TWO_NOZZLES_LUG);
 const cases = vessel.attachments.map((_, i) => caseFor(vessel, i));
 const layout = unrolledLayout(cases);
@@ -66,22 +68,22 @@ await ok('one colour scale: the estimate\'s bands, FE above its top in its own b
   assert.doesNotMatch(feMapLegendHtml(100, [{ max: 90 }], UNIT_SYSTEMS.SI), /vmap__bover/u);
 });
 
-await ok('placement: x = station + x, angle = angle + s/Rm, and a whole turn across the cut', () => {
+await ok('placement: x = station + x, angle = angle − s/Rm, and a whole turn across the cut', () => {
   const field = feFields([{ index: 1, caseIndex: 0, run: runFor(1), result: fakeResult([tri(30, 20, 99, 0, 0.0001)]) }], counts);
   const p = positionOf(layout, cases[1]); // N2: 2400 mm along, 90° around
-  const want = toScreen(layout, p.x + 20, p.y + (30 / 744) * DEG);
+  const want = toScreen(layout, p.x + 20, p.y - (30 / 744) * DEG);
   const paths = feMapPaths(field, cases, layout, 100);
   const [mx, my] = paths[0].d.slice(1).split('L')[0].split(' ').map(Number);
   assert.ok(Math.abs(mx - want.px) < 0.02 && Math.abs(my - want.py) < 0.02, `${mx},${my} vs ${want.px},${want.py}`);
-  // N1 is at 0°: an element at negative s is drawn a turn down, near 360°.
-  const cut = feFields([{ index: 0, caseIndex: 0, run: runFor(0), result: fakeResult([tri(-80, 0, 99, 0)]) }], counts);
+  // N1 is at 0°: an element at positive s is drawn a turn down, near 360°.
+  const cut = feFields([{ index: 0, caseIndex: 0, run: runFor(0), result: fakeResult([tri(80, 0, 99, 0)]) }], counts);
   const y = Number(feMapPaths(cut, cases, layout, 100)[0].d.slice(1).split('L')[0].split(' ')[1]);
   assert.ok(y > layout.y0 + 350 * layout.sy && y <= layout.y0 + layout.plotH, `${y}`);
   assert.equal(feMapPaths(field, cases, layout, 500).length, 1);
   assert.deepEqual(feMapPaths(field, cases, layout, 1e6), [], 'under the lowest band: not drawn');
 });
 
-await ok('direction: FE +s (positive Vc) is the way the angle increases, for every axes setting', () => {
+await ok('direction: FE +s, the way positive Vc pushes the shell, is against the way the angle grows, for every axes setting', () => {
   let tested = 0;
   for (const axis of DIRECTIONS) {
     for (const zero of zeroChoices(axis)) {
@@ -94,8 +96,10 @@ await ok('direction: FE +s (positive Vc) is the way the angle increases, for eve
         const [Fx, Fy, Fz] = t;
         const w = toWrcLoads({ Fx, Fy, Fz, Mx: 0, My: 0, Mz: 0 }, f0);
         assert.ok(w.Vc > 0.99 && Math.abs(w.Vl) < 1e-6 && Math.abs(w.P) < 1e-3, `${axis} ${zero} ${angle}: ${JSON.stringify(w)}`);
+        // That force acts on the pipe, so the shell is pushed the other way; the FE has it along its +s.
+        const onShell = shellLoads(w); assert.ok(onShell.FC > 0.99 && dot(f0.c, t) < -0.99, 'FE +s is −θ');
         const alongL = toWrcLoads({ Fx: f0.L[0], Fy: f0.L[1], Fz: f0.L[2], Mx: 0, My: 0, Mz: 0 }, f0);
-        assert.ok(alongL.Vl > 0.999, 'FE +x (positive Vl) is +L, the way the station increases');
+        assert.ok(alongL.Vl > 0.999 && shellLoads(alongL).FL < -0.999, 'positive Vl pushes the shell back towards the station end');
         tested += 1;
       }
     }
@@ -106,7 +110,7 @@ await ok('direction: FE +s (positive Vc) is the way the angle increases, for eve
 await ok('the probe: a value in an element, "inside" in the footprint, nothing outside every patch', () => {
   const fields = feFields([{ index: 1, caseIndex: 0, run: runFor(1), result: fakeResult([tri(60, 0, 77, 12, 20)]) }], counts);
   const p = positionOf(layout, cases[1]);
-  const at = (s, x) => feProbeAt(fields, cases, layout, p.x + x, p.y + (s / 744) * DEG);
+  const at = (s, x) => feProbeAt(fields, cases, layout, p.x + x, p.y - (s / 744) * DEG);
   assert.deepEqual(at(64, 4), { index: 1, inside: false, value: 77 });
   assert.deepEqual(at(0, 0), { index: 1, inside: true, value: null });
   assert.equal(at(300, 300), null);
@@ -136,7 +140,7 @@ await ok('a real FE run: drawn on the shell, and the probe at the peak element r
   const s = (peak.v[0] + peak.v[2] + peak.v[4]) / 3;
   const x = (peak.v[1] + peak.v[3] + peak.v[5]) / 3;
   const p = positionOf(layout, cases[1]);
-  const read = feProbeAt(fields, cases, layout, p.x + x, p.y + (s / fields[0].rm) * DEG);
+  const read = feProbeAt(fields, cases, layout, p.x + x, p.y - (s / fields[0].rm) * DEG);
   assert.equal(read.index, 1);
   assert.equal(read.value, fields[0].max);
   console.log(`    N2 FE field: ${fields[0].triangles.length} elements, peak ${fields[0].max.toFixed(2)} MPa (governing at the 8 points ${result.feGoverning.fe.toFixed(2)}); estimate top ${map.max.toFixed(2)} MPa; ${paths.length} bands drawn`);

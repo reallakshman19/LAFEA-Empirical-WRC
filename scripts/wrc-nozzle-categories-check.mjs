@@ -19,7 +19,10 @@ const RECORDED = { // membrane intensity, membrane + bending intensity, MPa
   // Re-recorded 2026-12-23 with the tab's plug for a round attachment, 10 walls in place of 4 (ROUND_FE_OPTIONS,
   // src/app/wrc/vessel-fe.js, owner's approval of ADV/CCX's request). With 4 walls: A [31.84, 84.00], B [32.60, 74.89],
   // C [40.70, 72.68], D [28.43, 65.20]. PL still governs at C and PL + Pb + Q at A, outside.
-  A: [32.33, 85.77], B: [32.61, 75.40], C: [41.20, 73.34], D: [27.57, 64.60],
+  // Re-recorded 2026-12-25 with the nozzle at its true place, 80 mm along the 300 mm shell in place of 220 (docs/VESSEL-MESH.md
+  // section 5, the owner's go-ahead). Before: A [32.33, 85.77], B [32.61, 75.40], C [41.20, 73.34], D [27.57, 64.60]. PL + Pb + Q
+  // now governs at B, outside.
+  A: [30.72, 77.31], B: [31.10, 82.80], C: [44.08, 64.91], D: [30.01, 77.24],
 };
 const input = { ...EXAMPLE_CASES.GAMMA5_ORACLE, allowableS: 120 };
 const reference = wrcFeReference(input);
@@ -45,7 +48,7 @@ console.table(table.map((r) => Object.fromEntries(Object.entries(r).map(([k, v])
 // The junction and its row, by what is attached; the pressure; what judges each number.
 const c = nozzleCategories({ input, reference, result });
 assert.equal(c.junction.id, 'NOZZLE_SHELL');
-assert.deepEqual(c.items.map((i) => [i.id, i.sectionId, i.surface, nozzleVerdictId(i)]), [['PM', null, null, null], ['PL', 'C', null, 'membrane-C'], ['PLPBQ', 'A', 'outside', 'point-Au']]);
+assert.deepEqual(c.items.map((i) => [i.id, i.sectionId, i.surface, nozzleVerdictId(i)]), [['PM', null, null, null], ['PL', 'C', null, 'membrane-C'], ['PLPBQ', 'B', 'outside', 'point-Bu']]);
 assert.equal(nozzleCategories({ input: { ...input, attachmentType: 'TRUNNION' }, reference, result }).junction.id, 'WELDED_ATTACHMENT');
 assert.equal(nozzleCategories({ input, reference: { ...reference, feLocation: { id: 'PAD_EDGE' } }, result }).junction.id, 'PAD_EDGE');
 const p = nozzleCategories({ input: { ...input, designPressure: 6 }, reference, result });

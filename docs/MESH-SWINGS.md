@@ -75,17 +75,20 @@ Counted again for this table, 25 of the 40 nozzle readings of FATIGUE.md section
 
 ## 3. The tabs' own examples
 
-Each tab as it opens, and the WRC 537 tab's examples; "numbers" are those the convergence table judges, with the fatigue screens' ranges.
+Each tab as it opens, and the WRC 537 tab's examples; "numbers" are those the convergence table judges, with the fatigue screens' ranges. Counted with the cross-check at its true place along the
+shell (ADV/FEA-68) and the shoe's plates read (ADV/FEA-70). Before the first of those, the same rule passed 13 of 14 on L1, 12 on N1 and 13 on N2: their stresses moved with their place, and so did
+how they settle. "Without the swing" is the old rule on today's stresses.
 
-| Tab, example | Numbers | Passed before | Pass now |
+| Tab, example | Numbers | Pass without the swing | Pass now |
 |---|---|---|---|
-| Pipe shoe | 33 | 21 | 24 |
+| Pipe shoe | 39, 6 of them the plates' | 21 | 24 |
 | Pipe trunnion, with the rigid weld's ranges for each load alone | 24 | 5 | 10 |
 | Branch, with the rigid weld's ranges for each moment alone | 18 | 8 | 9 |
-| WRC 537, lug 200 by 100, by itself and as L1 of the example vessel | 14 each | 10 each | 13 each |
-| WRC 537, N1 of the example vessel | 13 | 11 | 12 |
-| WRC 537, reference case with Rm/T 5 | 13 | 10 | 11 |
-| WRC 537: N2, the CAESAR II case, the 36-inch nozzle, the 10-inch trunnion | 13 each | 13, 12, 13, 11 | the same |
+| WRC 537, lug 200 by 100, by itself | 14 | 10 | 13 |
+| WRC 537, the same as L1 of the example vessel | 14 | 8 | 10 |
+| WRC 537, N1 and N2 of the example vessel | 13 each | 13, 12 | the same |
+| WRC 537, reference case with Rm/T 5 | 13 | 7 | 11 |
+| WRC 537: the CAESAR II case, the 36-inch nozzle, the 10-inch trunnion | 13 each | 12, 13, 11 | the same |
 | Skirt, bare pipe, external pressure | 11, 6, 1 | 4, 1, 0 | the same |
 
 What newly passes, MPa on the three meshes (the second is shown), and what there is to compare it with. None of these cases has a solid model of its own.
@@ -103,10 +106,10 @@ What newly passes, MPa on the three meshes (the second is shown), and what there
 | Branch, with its pad: range of the rigid weld, 1 kN·m of torsion | 39.060 / 39.054 / 39.084 | 0.08 % | the screen gives torsion on a branch no pass all the same |
 | Lug 200 by 100: highest of the 8 points, at Au | 107.71 / 107.79 / 107.77 | 0.07 % | WRC 537: 153.4 |
 | Lug 200 by 100: at Bu | 95.26 / 95.36 / 95.34 | 0.10 % | WRC 537: 107.8 |
-| L1 of the vessel: highest, at Au | 106.99 / 107.04 / 107.02 | 0.05 % | WRC 537: 153.4 |
-| L1 of the vessel: at Bu | 96.24 / 96.37 / 96.32 | 0.13 % | WRC 537: 107.8 |
-| N1 of the vessel: at Al | 49.10 / 49.14 / 49.06 | 0.15 % | WRC 537: 52.0 |
-| Rm/T 5: at Bu | 75.03 / 75.40 / 75.11 | 0.49 % | WRC 537: 66.3 |
+| L1 of the vessel: highest, at Au | 108.66 / 108.78 / 108.71 | 0.11 % | WRC 537: 153.4 |
+| Rm/T 5: highest of the 8 points, at Bu | 82.21 / 82.80 / 82.75 | 0.72 % | WRC 537: 66.3 |
+| Rm/T 5: at Au | 76.73 / 77.31 / 77.27 | 0.75 % | WRC 537: 72.7 |
+| Rm/T 5: at Al | 67.37 / 67.58 / 67.45 | 0.31 % | WRC 537: 66.2 |
 
 On the shoe's mesh table (HANDOVER 3.3zz5) five of the 24 hot spots newly pass, swinging by 0.3 to 1.5 %: W pad edge inside along, WC shoe inside around, and WC pad edge
 outside along, outside around and inside along. One that swings by 5.4 %, WL shoe outside along, does not.

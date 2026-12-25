@@ -120,11 +120,23 @@ what the other attachments do. The whole shell is judged on three meshes. It cha
 nozzle tips towards its neighbour. The model takes them from the app's own conversion of global loads (`vessel-axes.js`), and the check holds it to
 that at 15 positions: the loads on the shell are exactly the reverse of the forces typed, which act on the pipe.
 
-**Found on the way, not changed:** by that same conversion a positive Ml tips the attachment towards the *far* end, so WRC 537's A is on that side.
-The tab's own cross-check has A towards the end the station is measured from. For an attachment at mid length that is only a name. For one nearer an end it is
-solved as if it stood as far from the other end: on the example's N1 (1000 mm along 4000 mm) 95.3 MPa at D where this model has 99.7, 5 % more, and
-with the station turned about the two agree within 1 %. The cross-check's picture on the unrolled shell is turned about in the same way. Its
-numbers are recorded in several checks, so a change is the owner's decision.
+**Found on the way, and corrected on 2026-12-25 (ADV/FEA-68, the owner's go-ahead).** By that same conversion a positive Ml tips the attachment
+towards the *far* end, so WRC 537's A is on that side. The tab's own cross-check had A towards the end the station is measured from, so it solved an
+attachment as if it stood as far from the other end. It now measures the station from the far end of its model (`wrcShellPlace`, nozzle-shell.js), for
+round attachments and lugs, on the WRC 537 tab and in the modeller. At mid length, or with no length typed, every stress is exactly what it was.
+
+| Highest of the 8 points, example vessel (4000 mm long) | Before | Now | Change |
+|---|---|---|---|
+| N1, 1000 mm along | 95.27 MPa at Du | 98.98 MPa at Du | +3.9 % |
+| N2, 2400 mm along | 81.62 MPa at Du | 81.05 MPa at Du | −0.7 % |
+| L1, a lug 3000 mm along | 107.04 MPa at Au | 108.78 MPa at Au | +1.6 % |
+| The lug's highest element beside the footprint | 372.66 MPa | 370.31 MPa | −0.6 % |
+
+400 mm along a 1500 mm shell, all six loads: every stress at the 8 points is within 1.0 % of the largest in this section's model (a lug within 3.7 %);
+before, up to 13.5 % away. Two pictures were turned about with it and are put right: the contour (A, towards the far end, is now at the top) and the FE field on
+the unrolled shell, which was half a turn round about each attachment: along the shell for the reason above, and round it because the loads typed act on
+the pipe and the shell gets their reverse. No WRC 537 number, limit, band or verdict rule changes. Check: `scripts/wrc-cross-check-direction-check.mjs`
+and its 13 falsifiers.
 
 ## 6. Limits
 
