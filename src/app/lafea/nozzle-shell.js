@@ -428,7 +428,8 @@ function qualificationProfile() {
  * and WRC shear agree in sign at every loaded point (scripts/wrc-nozzle-fe-shear-check.mjs).
  * WRC has no normal stress from Vc or Vl, so the direction of Vc and Vl relative to P, Mc and Ml
  * cannot be checked against WRC. It only affects how FE's extra bearing and bending stresses from
- * shear combine with the others.
+ * shear combine with the others. All six are the app's own conversion of global loads (wrc/shell-loads.js) seen
+ * along an x that runs from the far end: wrcShellPlace() puts the attachment where that has it.
  */
 export function wrcLoadsToShell(loads) {
   return {
@@ -441,15 +442,29 @@ export function wrcLoadsToShell(loads) {
   };
 }
 
+/**
+ * A WRC 537 case's place in this model. With the loads of wrcLoadsToShell the model's x runs against the shell's axis:
+ * WRC 537's + Ml tips the attachment towards the far end and its + Vl pushes it towards the station end (shell-loads.js;
+ * docs/VESSEL-MESH.md section 5), and here both go the other way. So the model starts at the far end: the attachment
+ * stands `length − station` along it, A is on the far end's side as in WRC 537, and shellwards() gives a result's x back
+ * along the shell. At mid length the two ends are alike and every stress is what it was before 2026-12-25.
+ */
+export function wrcShellPlace(g) {
+  const length = Number.isFinite(g.L) && g.L > 0 ? g.L : 8 * g.Rm;
+  const station = Number.isFinite(g.x) && g.L > 0 ? g.x : length / 2;
+  return { length, station, modelStation: length - station };
+}
+/** A contour field's points (s, x) with x along the shell, away from the station end. */
+export const shellwards = (field) => ({ ...field, triangles: field.triangles.map((t) => ({ ...t, v: t.v.map((c, i) => (i % 2 ? 0 - c : c)) })) });
+
 /** Run the shell model for one WRC result (ok === true) and compare point by point. */
 export function crossCheckWrc537(wrcResult, options = {}) {
   if (!wrcResult?.ok) throw new Error('NOZZLE_FE_WRC_RESULT_REQUIRED');
   const g = wrcResult.geometry;
-  const L = Number.isFinite(g.L) && g.L > 0 ? g.L : 8 * g.Rm;
-  const station = Number.isFinite(g.x) && g.L > 0 ? g.x : L / 2;
-  const geometry = { meanRadius: g.Rm, thickness: g.T, attachmentRadius: g.r0, length: L, station };
+  const { length, station, modelStation } = wrcShellPlace(g);
+  const geometry = { meanRadius: g.Rm, thickness: g.T, attachmentRadius: g.r0, length, station };
   const started = Date.now();
-  const fe = solveNozzleShell(geometry, { WRC: wrcLoadsToShell(wrcResult.loadsBase) }, { field: true, ...options });
+  const fe = solveNozzleShell({ ...geometry, station: modelStation }, { WRC: wrcLoadsToShell(wrcResult.loadsBase) }, { field: true, ...options });
   const fePoints = fe.cases[0].points;
   const rows = fePoints.map((p) => ({
     location: p.location,
@@ -466,6 +481,6 @@ export function crossCheckWrc537(wrcResult, options = {}) {
     rows,
     hotSpots: fe.cases[0].hotSpots,
     feGoverning: rows.reduce((a, b) => (b.fe > a.fe ? b : a)),
-    field: fe.cases[0].field,
+    field: fe.cases[0].field && shellwards(fe.cases[0].field),
   };
 }

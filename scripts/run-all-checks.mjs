@@ -80,6 +80,8 @@ const SCRIPT_TIMEOUT = {
   'wrc-whole-shell-check.mjs': 900000,
   'wrc-whole-shell-falsifiers.mjs': 900000,
   'wrc-weld-run-falsifiers.mjs': 900000,
+  'wrc-cross-check-direction-check.mjs': 600000, // four solves near an end, about 40 s alone; its falsifiers run it once each
+  'wrc-cross-check-direction-falsifiers.mjs': 900000,
   // The lug with its weld: two meshes and the cross-check, about 90 s alone; its falsifiers run the quick part (about 8 s) once each.
   'wrc-lug-weld-check.mjs': 900000,
   'wrc-lug-weld-falsifiers.mjs': 900000,

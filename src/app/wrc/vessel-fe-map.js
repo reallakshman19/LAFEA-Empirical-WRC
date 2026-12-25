@@ -8,9 +8,9 @@
  * - Over the load cases solved, and both surfaces, each element shows its largest stress intensity: an envelope,
  *   as the estimate is. The FE has no pressure and no Kn/Kb (as the cross-check), so it is not the same quantity
  *   as the estimate far from the attachment.
- * - Placed on the unrolled shell: x = station + x, angle = angle + s/Rm. FE +s is the direction of positive Vc,
- *   which is the direction the angle increases (vessel-axes.js: dn/dθ = L × n = −c, and Vc = −F·c); FE +x is +L,
- *   the direction the station increases.
+ * - Placed on the unrolled shell: x = station + x, angle = angle − s/Rm. A result's x is along the shell from the station
+ *   end (nozzle-shell.js, shellwards). Its +s is the way positive Vc pushes the shell. The forces typed act on the pipe and
+ *   the shell gets their reverse (shell-loads.js), so that is c = n × L, against the way the angle grows (dn/dθ = L × n = −c).
  * - Colours: the estimate's bands (stressMap's max, BANDS + 1 steps), so a colour means the same stress in both
  *   drawings. FE above the estimate's top is drawn in its own colour and said so in the legend. With no estimate
  *   (no attachment has WRC 537 values), the FE's own maximum sets the scale.
@@ -83,7 +83,7 @@ export function feMapPaths(fields, cases, layout, max) {
     for (const t of f.triangles) {
       const band = feBand(t.value, max);
       if (band === 0) continue; // under the lowest band: the bare shell, as in the estimate
-      const pts = [0, 2, 4].map((k) => ({ x: p.x + t.v[k + 1], a: p.y + (t.v[k] / f.rm) * DEG }));
+      const pts = [0, 2, 4].map((k) => ({ x: p.x + t.v[k + 1], a: p.y - (t.v[k] / f.rm) * DEG }));
       const centre = (pts[0].a + pts[1].a + pts[2].a) / 3;
       const shift = centre < 0 ? 360 : centre >= 360 ? -360 : 0;
       const d = `M${pts.map((q) => `${r2(layout.x0 + q.x * layout.s)} ${r2(layout.y0 + (q.a + shift) * layout.sy)}`).join('L')}Z`;
@@ -105,7 +105,7 @@ export function feProbeAt(fields, cases, layout, x, angle) {
   for (const f of fields) {
     const p = positionOf(layout, cases[f.index]);
     const turn = ((angle - p.y) % 360 + 540) % 360 - 180;
-    const s = (turn / DEG) * f.rm;
+    const s = (-turn / DEG) * f.rm;
     const dx = x - p.x;
     if (insideAttachment(f.field, s, dx)) return { index: f.index, inside: true, value: null };
     const t = triangleAt(f.field, s, dx);
