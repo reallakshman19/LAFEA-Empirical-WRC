@@ -80,6 +80,23 @@ These numeric scripts are **not in `npm run check:all`** (`*-handcalc`, `*-quali
 
 ## Progress
 
+**2026-12-25: the nozzle FE's built-in plug is 10 walls (ADV/FEA-43).** On the owner's pick after ADV/FEA-42 and
+PR 151. `NOZZLE_FE_DEFAULTS.plugFactor` 20 to 10, the plug the WRC tab passes for a round attachment
+(`ROUND_FE_OPTIONS`); lugs keep 4. The 20-wall plug made thin pipes ill-conditioned: on Rm 500, T 10, r0 50, L 4000,
+default mesh, P = 10 kN alone, the energy check (element energies against u·K·u, 1e-6 relative) failed on rounding
+(about 1.4e-6), with either solver. With 10 walls it passes, by IC(0) alone (governing 130.28 MPa); the coarse and
+fine study meshes pass too (the fine one through the PL-08 direct fallback).
+- Every app route already passes its plug, so no tab result moves. Only callers that passed none change:
+  `wrc-pipe-trunnion-fe-check` section 3 compares a solid trunnion with the nozzle model and now passes
+  `plugFactor: 20` explicitly, so its recorded values stay (with 10 walls they would be 9.3, 10.1, 6.5, 6.3, -5.3 and
+  -12.3 % apart instead of 8.8, 10.0, 6.1, 6.7, -3.7 and -5.9 %). `lafea-pl08-shell-direct-fallback-check` keeps its
+  20-wall stall case the same way. `lafea-modeller-fe-whole-pipe-check` now compares with the tab's round plug and
+  still passes.
+
+Checks:
+- new `scripts/wrc-nozzle-plug-default-check.mjs` (3 checks): the default is the tab's round 10 and lugs keep 4; the
+  energy case above is accepted with the defaults; with a 20-wall plug it is still refused.
+
 **2026-12-24: the rest of the fatigue screen (ADV/FEA-48, roadmap 3.2).** The WRC 537 tab's nozzle, trunnion and lug FE have the
 screen too; each hot spot can have its own class; the range can be taken between two load states with the signs kept; it is
 now the principal stress within 60° of the perpendicular to the toe, never below the stress straight across; cycles of mixed size
