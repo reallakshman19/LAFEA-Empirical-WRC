@@ -15,12 +15,12 @@ export const AGAINST_SOLIDS = Object.freeze({
   nozzle: Object.freeze({ models: 10, loaded: '3.8', torsion: Object.freeze(['1.8', '5.1']), torsionLow: Object.freeze([9, 64]), alongLow: 46 }),
   /** The nozzle with its weld, as branch and trunnion above. openLow: torsion low on so many of the solids of open tubes, these and the branches. */
   nozzleWeld: Object.freeze({ models: 10, bending: Object.freeze([2, 59]), torsion: Object.freeze([-1, 16]), openLow: Object.freeze([6, 20]) }),
+  /** A lug on a pad, solved with its weld (section 12, lugs-pad.json): the highest of the pad beside the weld, the lug and the pad's edge, from `low` to `high`; and how low the edge reads. */
+  lugPad: Object.freeze({ models: 8, low: 6, high: 65, edgeLow: 9 }),
   lug: Object.freeze({ models: 4, torsionLow: Object.freeze([59, 77]), otherLow: 23 }),
   /** The lug solved with its weld (section 12, lugs-weld.json), as the nozzle above. Under torsion the lug's own side is the one to look at: `thin` lugs, up to
    * LUG_TORSION_WALLS shell walls thick, and `thick` ones, whose own side reads low on so many (ownLow: at most, %, under any load). */
   lugWeld: Object.freeze({ models: 13, bending: Object.freeze([0, 54]), thin: Object.freeze({ models: 7, torsion: Object.freeze([39, 82]) }), thick: Object.freeze({ models: 6, lowOn: 4, low: 34 }), ownLow: 40 }),
-  /** A lug on a pad, solved with its weld (section 12, lugs-pad.json): the highest of the pad beside the weld, the lug and the pad's edge, from `low` to `high`; and how low the edge reads. */
-  lugPad: Object.freeze({ models: 8, low: 6, high: 65, edgeLow: 9 }),
   /** The pipe shoe's own shells, both sides (section 13, shoe-plates.json): how low each side reads, and the higher of the two from `low` to `high`; at most, %. */
   shoe: Object.freeze({ models: 9, pipeLow: 40, plateLow: 36, low: 33, high: 4 }),
 });
@@ -42,12 +42,12 @@ export const NOT_READ = Object.freeze({
     text: `It reads the shell's side only, at four points beside a stiff plug. In solid models of ${N.models} nozzles, the nozzle's own side had up to ${N.loaded} times the stress this screen reads under a pull or bending, and ${N.torsion[0]} to ${N.torsion[1]} times under torsion. On the shell itself, torsion read ${N.torsionLow[0]} to ${N.torsionLow[1]} % low, and the moment along the shell up to ${N.alongLow} % low. ${SHOWN}` }),
   nozzleWeld: Object.freeze({ withhold: false, read: true, title: READ,
     text: `Against solid models of ${W.models} nozzles, with half and all of the shell's wall, the highest stress it reads was ${W.bending[0]} to ${W.bending[1]} % high under a pull or bending, and under torsion from ${-W.torsion[0]} % low to ${W.torsion[1]} % high. On branches, solved the same way, torsion read up to ${-B.torsion[0]} % low, so a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. A nozzle with a pad was compared as a branch only. The weld's own throat and root are not checked.` }),
+  lugPad: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: on a pad it can read the highest stress too low.',
+    text: `It reads both sides of the lug's weld and the pad's edge. In solid models of ${E.models} lugs on a pad, the pad's edge often had the highest stress, and there this screen read up to ${E.edgeLow} % low. The highest stress anywhere read from ${E.low} % low to ${E.high} % high. ${SHOWN}` }),
   lug: Object.freeze({ withhold: true, title: TITLE,
     text: `It reads the middles of the attachment's four sides only. In solid models of ${L.models} lugs the highest stress under torsion was towards a corner, where this screen read ${L.torsionLow[0]} to ${L.torsionLow[1]} % low; under the other loads it read up to ${L.otherLow} % low. The attachment's own side of the weld is not read here; the run with the weld above reads it. ${SHOWN}` }),
   lugWeld: Object.freeze({ withhold: false, read: true, title: READ,
     text: `Against solid models of ${P.models} lugs, on shells of 5 to 40 walls' radius and with weld legs of 0.3 to 1 wall, the highest stress it reads was ${P.bending[0]} to ${P.bending[1]} % high under a pull or bending. Under torsion it was ${P.thin.torsion[0]} to ${P.thin.torsion[1]} % high on the ${P.thin.models} lugs up to ${LUG_TORSION_WALLS} shell walls thick. On ${P.thick.lowOn} of the ${P.thick.models} thicker ones the lug's own side read low under torsion, by up to ${P.thick.low} %, so there a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. Under a pull, a thick lug's own side alone read up to ${P.ownLow} % low, but the shell's side was far higher there. A lug on a pad was not compared and cannot be solved. The weld's own throat and root are not checked.` }),
-  lugPad: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: on a pad it can read the highest stress too low.',
-    text: `It reads both sides of the lug's weld and the pad's edge. In solid models of ${E.models} lugs on a pad, the pad's edge often had the highest stress, and there this screen read up to ${E.edgeLow} % low. The highest stress anywhere read from ${E.low} % low to ${E.high} % high. ${SHOWN}` }),
   shoe: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: it reads the stress beside a plate\'s weld too low.',
     text: `It reads both the pipe's side of the weld and the plates' own. Against solid models of ${S.models} shoes with one plate, a web or a gusset, the highest stress it reads ran from ${S.low} % low to ${S.high} % high: up to ${S.pipeLow} % low on the pipe and ${S.plateLow} % low on the plate. Plates that cross each other and a shoe on a pad were not compared. ${SHOWN}` }),
 });
