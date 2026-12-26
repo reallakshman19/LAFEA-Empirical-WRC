@@ -10,6 +10,7 @@
 import { BARE_PIPE_TABLE, barePipeHandCheck, tableRow } from './barepipe-hand.js';
 import { beamStress, cylinderSeries } from './barepipe-series.js';
 import { barePipeFeProblems, barePipeFeSpec } from './barepipe-fe.js';
+import { barePipeCheck } from './barepipe-check.js';
 import { npsNumber, npsOfNumber } from '../../data/engineering-db.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
 import { FIELD_STATES, fieldStates, getPath, inputRequiredText, isBlank, missingInputs as blankInputs } from '../ui-kit/fields.js';
@@ -52,7 +53,7 @@ export const BARE_PIPE_FIELDS = Object.freeze({
   design: [
     ['design.temperature', 'Design temperature', '°C', 'For the allowable of the material chosen below. Nothing else uses it.', { required: false }],
     pipeChoiceFields('pipe').grade,
-    ['design.Sh', 'Allowable Sh', 'MPa', 'The workbook limits S to 0.67 × Sh.'],
+    ['design.Sh', 'Allowable Sh', 'MPa', 'The check holds the stress to 0.67 × Sh, the workbook\'s limit.'],
   ],
 });
 
@@ -162,16 +163,17 @@ export function feProblems(c) {
   return missing.length ? [inputRequiredText(missing)] : barePipeFeProblems(feBarePipeInput(c));
 }
 
-/** Runs the hand check and the series; a blank required input stops both with 'Input required' and its name. */
+/** Runs the hand check, the series, and the check the series decides (barepipe-check.js); a blank required input stops all three with 'Input required' and its name. */
 export function runBarePipeCase(raw) {
   const c = normalizeBarePipeCase(raw);
   const missing = missingInputs(c);
   if (missing.length) {
     const reasons = [inputRequiredText(missing)];
-    return { case: c, states: barePipeFieldStates(c), status: 'INPUT_REQUIRED', missing, hand: { ok: false, reasons }, shell: { ok: false, reasons }, table: BARE_PIPE_TABLE };
+    return { case: c, states: barePipeFieldStates(c), status: 'INPUT_REQUIRED', missing, hand: { ok: false, reasons }, shell: { ok: false, reasons }, check: { ok: false, reasons }, table: BARE_PIPE_TABLE };
   }
   const hand = barePipeHandCheck(handInput(c));
-  return { case: c, states: barePipeFieldStates(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell: shellTheory(c), table: BARE_PIPE_TABLE };
+  const shell = shellTheory(c);
+  return { case: c, states: barePipeFieldStates(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell, check: barePipeCheck({ hand, shell }), table: BARE_PIPE_TABLE };
 }
 
 /** The FE's results beside the hand check and the series (MPa). */
