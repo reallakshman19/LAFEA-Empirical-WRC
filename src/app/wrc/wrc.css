@@ -53,11 +53,6 @@
 }
 @media (max-width: 480px) {
   .wrc { padding: 10px 10px 32px; }
-  /* A results table fits a phone with every column in view, the ratio and its pass or fail above all: narrower cells, and
-     the load case's type under its name instead of in a column of its own. */
-  .wrc__results .wrc__table th, .wrc__results .wrc__table td { padding: 5px 4px; }
-  .wrc__envelope [data-col='type'] { display: none; }
-  .wrc__envelope td[data-type]::after { content: attr(data-type); display: block; color: var(--wrc-muted); font-size: 11px; }
   .wrc__row { grid-template-columns: 1fr 110px 34px; }
   .wrc__loads label { grid-template-columns: 1fr 110px 44px; }
 }
@@ -265,6 +260,11 @@
 .wrc__fe .wrc__h small { color: var(--wrc-muted); font-weight: 400; }
 .wrc__fe button[disabled] { opacity: .55; cursor: default; }
 .wrc__fetable { margin-top: 8px; }
+/* The stress categories beside the cross-check: a place here is short ("D, outside", "by formula"), so its column needs none
+   of the width kept for a shoe's, which pushed it out of view. */
+.wrc__fe .sc [data-role='category-table'] td:last-child { min-width: 0; white-space: nowrap; }
+.wrc__fe .sc [data-role='category-table'] th, .wrc__fe .sc [data-role='category-table'] td { padding: 5px 6px; }
+.wrc__fe .sc__bar { width: 60px; }
 
 /* Phase 7.1: shell FE for every attachment */
 .wrc__vfe { margin-top: 12px; }

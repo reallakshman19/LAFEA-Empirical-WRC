@@ -24,9 +24,9 @@ Governing stress intensity, before and after: 1A 183.38, 255.46 and 304.77 MPa; 
 | T1-01 | The paste box was folded above the sketch, and the starting Case 1 stayed after a paste | It sits with the load cases, and an untouched starting case goes. A case changed in any way stays |
 | T1-02 | 18 boxes typed again for +20 % | One number and one press, for this case, the attachment or the vessel; one undo |
 | T1-03 | A new attachment copied the loads of the selected one | It asks for its loads. "Duplicate N1 with its loads" is its own button |
-| T1-06 | At 390 px the Worst ratio column was out of view | Every column is in view |
 | T1-07 | The nozzle's wall was checked as typed, with no word about corrosion | It has its own allowance (below) |
 | T1-10 | The FE table named the case selected now | It names the attachment and case it was solved for |
+| T1-10 | The last column of the FE's stress categories was cut ("by", "D,") at 1440 px too | It is in view, with no sideways scroll |
 
 ### The nozzle wall's corrosion
 
@@ -44,6 +44,9 @@ does it. It is not filled in by itself, because it would change results, and whe
 
 | Review | Why |
 |---|---|
+| T1-06, results columns on a phone | The owner's exception of 2026-12-26: no work on phone widths (AGENT-HANDOVER, section 3) |
+| T1-08, "Convergence" under its badge on the LAFEA tab | Not seen: at 1440, 1200 and 1000 px the word and the badge stand apart |
+| T1-08, opening on the last tab used | Each tab has its own link to bookmark (README, "Links"); which one opens first is the owner's choice |
 | T1-04, shorter help | "Help text" already hides it, and the choice is remembered. Which lines to cut is a job of its own |
 | T1-05, kN and kN·m by default | Changing a unit does not convert the numbers, so another default would change what the starting numbers mean. A paste reads its units from the header, and a new attachment keeps the units chosen |
 | T1-05, load order | WRC 537's order and names stay. A paste takes the columns in any order |

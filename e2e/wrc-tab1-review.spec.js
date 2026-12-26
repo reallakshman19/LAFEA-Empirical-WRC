@@ -128,8 +128,8 @@ test('a new attachment has the size but asks for its loads; a duplicate says it 
   await expect(calc.locator('[data-load="P"]')).toHaveValue('-12');
 });
 
-test('the FE table keeps the name of the case it was solved for', async ({ page }) => {
-  test.setTimeout(240_000);
+test('the FE table keeps the name of the case it was solved for, and its stress categories fit their box', async ({ page }) => {
+  test.setTimeout(480_000);
   const calc = calcOf(page);
   await calc.locator('[data-act="example"]').selectOption('VESSEL:TWO_NOZZLES_LUG');
   await calc.locator('.wrc__atts [data-attachment="1"]').click();
@@ -137,6 +137,18 @@ test('the FE table keeps the name of the case it was solved for', async ({ page 
   await expect(calc.locator('[data-role="fe-solving"]')).toContainText('Solving N2, case "Operating"');
   const caption = calc.locator('.wrc__fetable caption');
   await expect(caption).toContainText('all six loads of case "Operating" of N2', { timeout: 200_000 });
+  await expect(calc.locator('[data-role="fe-stale"]')).toHaveCount(0);
+  // The place of each stress category was cut at the right edge ("by", "D,"), on a laptop too.
+  await calc.locator('[data-k="allowableS"]').fill('138');
+  await calc.locator('[data-casetype]').selectOption('SUSTAINED');
+  const places = calc.locator('[data-role="category-table"]');
+  await expect(places.locator('tbody tr')).toHaveCount(3);
+  await expect(places).toContainText('by formula');
+  await expect(calc.locator('[data-role="convergence"] [data-convergence-plot]')).toHaveCount(13, { timeout: 240_000 });
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await places.evaluate((table) => table.parentElement.scrollWidth - table.parentElement.clientWidth), `cut off at ${width} px`).toBeLessThanOrEqual(0);
+  }
   await expect(calc.locator('[data-role="fe-stale"]')).toHaveCount(0);
   // Another attachment: the table still says whose it is.
   await calc.locator('.wrc__atts [data-attachment="0"]').click();
@@ -149,21 +161,4 @@ test('the FE table keeps the name of the case it was solved for', async ({ page 
   await calc.locator('[data-load="P"]').fill('-9000');
   await expect(caption).toContainText('case "Operating" of N2');
   await expect(calc.locator('[data-role="fe-stale"]')).toContainText('The selected case is N2, case "Case 2"');
-});
-
-test('at 390 px every ratio is in view, no results table is cut, and the summary sits under the app bar', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { calc } = await enter1A(page);
-  await calc.locator('.wrc__cases button[data-case="2"]').click();
-  for (const selector of ['.wrc__envelope', '.wrc__check', '.wrc__points']) {
-    const table = calc.locator(selector).first();
-    const box = await table.boundingBox();
-    expect(box.x, `${selector} left`).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, `${selector} right`).toBeLessThanOrEqual(390);
-    // Not cut inside its own scroll box either.
-    expect(await table.evaluate((el) => { const outer = el.closest('.wrc__results'); return outer.scrollWidth - outer.clientWidth; }), selector).toBeLessThanOrEqual(0);
-  }
-  await expect(calc.locator('.wrc__envelope tbody tr').nth(2).locator('td').last()).toHaveText('1.23 FAIL');
-  await calc.locator('.wrc__loads').last().scrollIntoViewIfNeeded();
-  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('[data-role="wrc-summary"]').getBoundingClientRect().top - document.querySelector('.app-nav').getBoundingClientRect().bottom))).toBe(0);
 });

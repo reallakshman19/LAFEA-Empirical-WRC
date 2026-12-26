@@ -1768,7 +1768,6 @@ Record, with what was not taken and why: docs/WRC-TAB1-REVIEW.md.
 - **A new attachment asks for its loads:** `addAttachment(vessel, i)` gives one case with blank loads; `{ loads: true }` duplicates.
 - **An FE run carries its owner** (`fe.of`: attachment, case). The table's caption names that, not the selection, unless the run is
   on the inputs shown now.
-- `--ui-nav-height` follows the app bar's real height (`main.js`).
 - Proof: `wrc-nozzle-wall-check`, `wrc-loads-paste-check`, `wrc-loads-scale-check` with their falsifiers, `wrc-vessel-check`;
   `e2e/wrc-tab1-review.spec.js`.
 

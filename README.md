@@ -36,7 +36,7 @@ the build in CI if the first-load JS grows past 500 kB. `globalThis.LafeaEmpApp`
 - **Technical details.** The LAFEA workbench and the advanced workflow hide their internal codes, JSON paths,
   custody and qualification records until you tick "Technical details" (in the LAFEA example bar or above the
   workflow). The choice is remembered.
-- **Screen sizes.** On a phone every results column stays in view, the ratio with its pass or fail above all. On a laptop the WRC form and results sit side by side. On a tablet held upright or a phone
+- **Screen sizes.** On a laptop the WRC form and results sit side by side. On a tablet held upright or a phone
   they stack, and a strip under the app bar keeps the governing result in view.
 - **Links.** Each view has a link: `#LAFEA`, `#EMPIRICAL` or `#STATUS`.
 - **Keyboard.** The tabs work with the arrow keys and Enter, and "Skip to content" is the first Tab stop. In

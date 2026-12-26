@@ -896,14 +896,14 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     const hasCheck = batch.cases.some((c) => c.result.codeCheck);
     const typed = batch.cases.some((c) => c.loadType);
     slot.innerHTML = `
-      <table class="wrc__table wrc__envelope"><thead><tr><th>Load case</th>${typed ? '<th data-col="type">Type</th>' : ''}<th>Governing SI</th><th>Point</th><th>PL</th>${hasCheck ? '<th>Worst ratio</th>' : ''}</tr></thead>
+      <table class="wrc__table wrc__envelope"><thead><tr><th>Load case</th>${typed ? '<th>Type</th>' : ''}<th>Governing SI</th><th>Point</th><th>PL</th>${hasCheck ? '<th>Worst ratio</th>' : ''}</tr></thead>
       <tbody>${batch.cases.map((c, i) => {
         const r = c.result;
         const pl = r.ok ? Math.max(...r.locations.flatMap((l) => l.result.rows.map((row) => row.membraneIntensity))) : NaN;
         const gov = r.ok && batch.governing && batch.governing.name === c.name && r.governing.stressIntensity === batch.governing.stressIntensity;
         return `<tr data-case="${i}" class="${i === state.activeCase ? 'is-active' : ''}${gov ? ' is-gov' : ''}">
-          <td${typed ? ` data-type="${escapeHtml(WRC_LOAD_TYPES[c.loadType ?? ''])}"` : ''}><button type="button" class="wrc__linkbtn" data-case="${i}"${i === state.activeCase ? ' aria-current="true"' : ''}>${escapeHtml(c.name)}</button></td>
-          ${typed ? `<td data-col="type">${escapeHtml(WRC_LOAD_TYPES[c.loadType ?? ''])}</td>` : ''}<td>${r.ok ? `<b>${S(r.governing.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
+          <td><button type="button" class="wrc__linkbtn" data-case="${i}"${i === state.activeCase ? ' aria-current="true"' : ''}>${escapeHtml(c.name)}</button></td>
+          ${typed ? `<td>${escapeHtml(WRC_LOAD_TYPES[c.loadType ?? ''])}</td>` : ''}<td>${r.ok ? `<b>${S(r.governing.stressIntensity, 2)}</b>` : '<span class="wrc__bad">not calculated</span>'}</td>
           <td>${r.ok ? `${r.governing.location}${r.padded ? ` <small>${SHORT_LOCATION[r.governing.locationId]}</small>` : ''}` : '—'}</td><td>${S(pl, 2)}</td>
           ${hasCheck ? `<td>${r.codeCheck ? ratioCell(r.codeCheck.worst) : '—'}</td>` : ''}</tr>`;
       }).join('')}</tbody>

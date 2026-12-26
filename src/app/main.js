@@ -237,10 +237,6 @@ export function mountApp(root) {
   modellerLink.href = './modeller.html';
   modellerLink.textContent = 'Local modeller';
   nav.append(brand, tablist, modellerLink, project.createMenu());
-  // What sticks below the bar needs its real height: on a phone the tabs' scroll bar makes it taller than theme.css says.
-  if (globalThis.ResizeObserver) {
-    new ResizeObserver(() => { if (nav.offsetHeight) doc.documentElement.style.setProperty('--ui-nav-height', `${nav.getBoundingClientRect().height}px`); }).observe(nav);
-  }
 
   const views = doc.createElement('div');
   views.className = 'app-views';
