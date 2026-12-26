@@ -6,15 +6,19 @@
  *  C3. Mounted: one scale beside a drawn result, still one after a selection, none on a view that is blocked.
  *  C5. The coloured mesh lies under the drawing: the canvas takes the drawing's own place and size, wherever the page puts it.
  *  C4. A browser without WebGL: the view says so and keeps the drawing; it does not stop the workbench.
+ *  C6. The app's own example, built, meshed, solved and studied as the page does it, reaches the view as a drawn result; its source has two elements.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as three from 'three';
 import { LAFEA_THREE } from '../src/lafea-app/three-namespace.js';
+import { buildLafeaExample, lafeaExampleConvergenceRequest, lafeaExampleMeshProfile } from '../src/app/lafea/lafea-example.js';
 import { createLafeaDiagnosticDisplay, createLafeaDiagnosticSafeVertexColors } from '../src/workspace/lafea-canvas/diagnostic-field-display.js';
 import { layResultCanvasUnderDrawing } from '../src/workspace/lafea-canvas/result-canvas-place.js';
 import { resultColourScale } from '../src/workspace/lafea-canvas/result-colour-scale.js';
 import { mountLafeaLiveWorkbenchViewport } from '../src/workspace/lafea-live-workbench-viewport.js';
+import { LafeaWorkbenchController } from '../src/workspace/lafea-workbench-controller.js';
+import { lafeaWorkbenchDisplayRenderPacket } from '../src/workspace/lafea-workbench-render-evidence.js';
 import { FakeDocument, fakeThree, u4gCurrentBinding, u4gDocument, u4gQualifiedLifecycle, u4gRenderPacket } from './lafea-u4g-fixtures.mjs';
 
 let checks = 0;
@@ -65,5 +69,20 @@ const mount = (THREE) => {
   assert.equal(layResultCanvasUnderDrawing(root, canvas, viewport), true); assert.deepEqual(canvas.style, { inset: 'auto', left: '20px', top: '10px', width: '1140px', height: '660px' }, 'C5');
   assert.equal(layResultCanvasUnderDrawing({ querySelector: () => null }, canvas, viewport), false); assert.equal(layResultCanvasUnderDrawing(root, null, viewport), false);
   ok('C5 the coloured mesh lies under the drawing');
+}
+{
+  // The app's own example, from its source to the drawn result, with the page left out: the viewport is mounted here on what the workbench holds.
+  const built = buildLafeaExample(); const controller = new LafeaWorkbenchController(new FakeDocument().createElement('main'), { THREE: fakeThree(true), initialStage: 'LAFEA.3', initialDocument: built.source, initialSourceHash: built.authority.sourceHash });
+  const stage = () => controller.getState().stages['LAFEA.3']; let revision = null;
+  controller.view.render = () => { const s = stage(); revision = controller.view.nextSceneRevision('LAFEA.3', s.document, s.lifecycle, s.lifecycleBinding); controller.view.activeViewport = { scene: { sourceSemanticHash: 'none' }, getState: () => ({ stageId: 'LAFEA.3', sceneRevision: revision }), destroy() {} }; };
+  if (controller.benchmarkPanel) controller.benchmarkPanel.render = () => {};
+  controller.init(); controller.store.activateDomainFirstProfile(); controller.store.registerAnalysisDomain(built.domain); controller.store.registerAnalysisGeometryEvidence(built.geometryEvidence);
+  controller.bindAnalysisMeshProfile(lafeaExampleMeshProfile()); controller.generateAnalysisMesh(); controller.store.prepareContinuumForRun(); controller.run();
+  assert.equal(controller.runContinuumConvergenceStudy(lafeaExampleConvergenceRequest()).status, 'CURRENT_PASS');
+  const drawn = lafeaWorkbenchDisplayRenderPacket(controller, 'LAFEA.3'); assert.ok(drawn, 'C6 the example\'s result reaches the view'); assert.deepEqual([...new Set(drawn.pickMap.entries.map((e) => e.sourceEntityId))].sort(), ['E1', 'E2']);
+  const s = stage(); const root = new FakeDocument().createElement('div');
+  const view = mountLafeaLiveWorkbenchViewport(root, { stageId: 'LAFEA.3', document: s.document, lifecycle: s.lifecycle, lifecycleBinding: s.lifecycleBinding, sceneRevision: revision, renderPacket: drawn, selection: null, THREE: fakeThree(true), cssWidth: 760, cssHeight: 440, devicePixelRatio: 1, retainedMeshEvidence: s.retainedAnalysisMeshEvidenceV2 });
+  assert.deepEqual([view.getState().status, view.getState().renderer], ['READY', 'THREE_WEBGL']); assert.equal(root.querySelectorAll(SCALE).length, 1);
+  ok('C6 the app\'s own example is drawn in colours once it is solved');
 }
 console.log(`lafea-result-colours-check: ${checks} pass`);

@@ -13,5 +13,6 @@ export const FALSIFIERS = [
   one('no scale is drawn', VIEW, 'renderResultColourScale(root, model.resultRequest.renderPacket.field);', ''),
   one('the canvas keeps its own size', 'src/workspace/lafea-canvas/result-canvas-place.js', 'width: `${m.a * viewport.cssWidth}px`', 'width: `${viewport.cssWidth}px`'),
   one('no WebGL stops the workbench', VIEW, "            if (typeof error?.code === 'string') throw error;\n            return false;", '            throw error;'),
+  one('a source of several elements is not shown', 'src/workspace/lafea-qualified-result-display-producer.js', '  if (elements.length === 1) return', '  if (elements.length > 1) return null;\n  if (elements.length === 1) return'),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

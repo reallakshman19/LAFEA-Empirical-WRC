@@ -114,6 +114,15 @@ const staleScene = evaluateLafeaRenderEvidenceIntake({
 });
 assert.ok(staleScene.blockingReasons.includes('LAFEA_RENDER_PACKET_SCENE_REVISION_MISMATCH'));
 
+// A source of several elements, as the app's own plates are: each mesh element goes to the one its centre lies in, or lies nearest to.
+{
+  const nodes = [['A', 0, 0], ['B', 2, 0], ['C', 2, 2], ['D', 0, 2], ['E', 9, 0], ['F', 9, 2]].map(([nodeId, x, y]) => ({ nodeId, x, y }));
+  const source = (list) => ({ nodes, elements: list.map(([elementId, elementType, ...nodeIds]) => ({ elementId, elementType, nodeIds })) });
+  const owner = (document) => planQualifiedResultDisplay(qualifiedStage({ document })).sourceEntityIds;
+  assert.deepEqual(owner(source([['E1', 'T3', 'B', 'C', 'D'], ['E2', 'T3', 'A', 'B', 'D']])), ['E2'], 'inside');
+  assert.deepEqual(owner(source([['E1', 'Q8', 'B', 'E', 'F', 'C'], ['E2', 'T3', 'B', 'C', 'D']])), ['E2'], 'nearest');
+}
+
 // 3. Anything not qualified, not current, mismatched or ambiguous gives no packet.
 const refusals = {
   convergenceStale: [qualifiedStage({ continuumConvergenceProjection: { state: 'STALE', usableForResultPublication: false } }), 'CONVERGENCE_NOT_CURRENT_AND_QUALIFIED'],
@@ -130,7 +139,8 @@ const refusals = {
   missingDisplacement: [qualifiedStage({ execution: { ...qualifiedStage().execution, result: {
     meshEvidence: { units: { length: 'mm' } },
     loadCaseResults: [{ loadCaseId: 'L1', nodalDisplacements: [{ nodeId: 'N1', ux: 0, uy: 0 }] }] } } }), 'NODAL_DISPLACEMENT_NOT_FINITE'],
-  twoSourceElements: [qualifiedStage({ document: { elements: [{ elementId: 'E1' }, { elementId: 'E2' }] } }), 'SOURCE_ELEMENT_NOT_UNIQUE'],
+  sourceElementsWithNoPlace: [qualifiedStage({ document: { elements: [{ elementId: 'E1' }, { elementId: 'E2' }] } }), 'SOURCE_ELEMENTS_NOT_KNOWN'],
+  noSourceElement: [qualifiedStage({ document: { elements: [] } }), 'SOURCE_ELEMENTS_NOT_KNOWN'],
   notDomainFirst: [qualifiedStage({ domainFirstProfileActive: false }), 'DOMAIN_FIRST_PROFILE_NOT_ACTIVE'],
 };
 for (const [name, [candidate, reason]] of Object.entries(refusals)) {
