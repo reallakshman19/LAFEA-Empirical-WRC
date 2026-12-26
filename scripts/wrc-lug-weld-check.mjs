@@ -1,7 +1,7 @@
 /**
  * The WRC 537 tab's lug solved with its weld, for the fatigue screen (docs/FATIGUE.md section 12; vessel-mesh/vessel-fe.js BLOCK, wrc/lug-weld.js, wrc-weld-run.js).
  *  L1. The model is the case's: corroded shell, the lug a weld leg narrower on every side than the footprint typed, its place, a length that its rigid end does not
- *      show in; what is missing or cannot be done is said (a pad, a footprint no wider than its welds), and what the mesh refuses is said in words.
+ *      show in; what is missing or cannot be done is said (a pad too narrow to be read, a footprint no wider than its welds), and what the mesh refuses is said in words.
  *  L2. The loads: at the shell's surface the model carries the case's six loads, no more; the stresses read on the lug carry the pull and both bending moments; each
  *      load alone pulls and presses the shell where the cross-check has it.
  *  L3. The weld: every column's section is one rigid piece from toe to toe, the toe is a rectangle with round corners, and the shell under the lug keeps its wall.
@@ -42,7 +42,9 @@ const LOADS = ['P', 'Vc', 'Vl', 'Mc', 'Ml', 'Mt'];
   assert.deepEqual([long.shell.length, long.station], [8 * 495, 4 * 495]);
   const said = (change, words) => { const m = weldRunModel({ ...CASE, ...change }); assert.equal(m.input, null); assert.match(m.needs.join(' '), words); };
   said({ weldLeg: '' }, /^Input required: Fillet weld leg at the shell\.$/u); said({ weldLeg: 0 }, /leg must be more than 0/u); said({ attachmentWidth: '', attachmentLength: '' }, /Length along the shell .* Width around the shell/u);
-  said({ attachmentWidth: 12 }, /has the weld in it.*more than two weld legs/u); said({ padLength: 300, padWidth: 200, padThickness: 10 }, /^A lug on a pad cannot be solved with its weld yet\.$/u);
+  said({ attachmentWidth: 12 }, /has the weld in it.*more than two weld legs/u);
+  assert.deepEqual(weldRunModel({ ...CASE, padLength: 300, padWidth: 220, padThickness: 10 }).input, { ...input, arm: 316, pad: { width: 44, thickness: 10 } }, 'L1 a pad reaches past the weld as far as it does where it reaches least');
+  said({ padLength: 300, padWidth: 220 }, /^Input required: Pad thickness\.$/u); said({ padLength: 300, padWidth: 150, padThickness: 10 }, /^The pad must reach past the weld on every side by more than 1\.2 times/u); said({ padLength: 300, padWidth: 220, padThickness: -1 }, /thickness must be more than 0/u);
   assert.deepEqual([{}, { shellType: 'SPHERE' }].map((c) => hasWeldRun({ ...CASE, ...c })), [true, false]);
   assert.equal(weldParts(CASE).tube, 'lug');
   const leg = WRC_FIELDS.find((f) => f.key === 'weldLeg'); assert.equal(fieldApplies(leg, CASE), true, 'L1 the leg is asked for on a lug'); assert.equal(fieldApplies(leg, { ...CASE, shellType: 'SPHERE' }), false);
