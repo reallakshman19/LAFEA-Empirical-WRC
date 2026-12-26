@@ -13,6 +13,7 @@
 import './workbench.css';
 import '../convergence/convergence.css';
 import { LafeaStandaloneController } from '../../lafea-app/standalone-controller.js';
+import { LAFEA_THREE } from '../../lafea-app/three-namespace.js';
 import { createTechSwitch } from './tech-details.js';
 import {
   LAFEA_EXAMPLE,
@@ -127,7 +128,7 @@ export function mountLafeaView(host, options = {}) {
 
   const status = bar.querySelector('[data-lafea-example-status]');
   const solveButton = bar.querySelector('[data-lafea-example="solve"]');
-  let controller = new LafeaStandaloneController(workbenchHost, { ...options }).init();
+  let controller = new LafeaStandaloneController(workbenchHost, { THREE: LAFEA_THREE, ...options }).init();
   // The model currently in the workbench: { kind: 'EXAMPLE' | 'PLATE', meshProfile, convergenceRequest, plate? }
   let loaded = null;
   let busy = false;
@@ -141,6 +142,7 @@ export function mountLafeaView(host, options = {}) {
   function mountModel(built, meshProfile) {
     controller.destroy();
     controller = new LafeaStandaloneController(workbenchHost, {
+      THREE: LAFEA_THREE,
       ...options,
       initialStage: STAGE,
       initialDocument: built.source,
