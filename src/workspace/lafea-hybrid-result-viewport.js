@@ -15,6 +15,8 @@ import {
   requireSchema,
 } from './lafea-canvas/contracts.js';
 import { createHybridViewport } from './lafea-canvas/hybrid-viewport.js';
+import { frameDrawing, layResultCanvasUnderDrawing } from './lafea-canvas/result-canvas-place.js';
+import { renderResultColourScale } from './lafea-canvas/result-colour-scale.js';
 import { createLafeaResultRenderRequest } from './lafea-canvas/result-render-request.js';
 import { createLafeaResultSelectionAuthority } from './lafea-canvas/result-selection-authority.js';
 import { renderLafeaSourceOverlay } from './lafea-canvas/source-overlay-adapter.js';
@@ -159,6 +161,7 @@ export function mountLafeaHybridResultViewport(root, input) {
   let canvasRef = null;
   let contextListenersBound = false;
   let pickListenerBound = false;
+  let sizeWatch = null;
   const baseInspector = createAccessibleInspector();
 
   const adapters = {
@@ -173,6 +176,7 @@ export function mountLafeaHybridResultViewport(root, input) {
           editable: false,
           onSelectSource: selectSource,
         });
+        frameDrawing(target, viewport);
       },
       dispose() {},
     },
@@ -181,7 +185,13 @@ export function mountLafeaHybridResultViewport(root, input) {
         canvasRef = canvas;
         if (status !== 'READY' || runtimeBlock !== null) return false;
         if (!threeAdapter) {
-          threeAdapter = createThreeMeshRendererV2(input.THREE, canvas);
+          try {
+            threeAdapter = createThreeMeshRendererV2(input.THREE, canvas);
+          } catch (error) {
+            // A browser that gives no WebGL: three.js throws its own error. The view then says so and keeps the drawing.
+            if (typeof error?.code === 'string') throw error;
+            return false;
+          }
           bindContextEvents(canvas);
           bindPickEvents();
         }
@@ -218,6 +228,18 @@ export function mountLafeaHybridResultViewport(root, input) {
 
   controller = createHybridViewport(root, adapters);
   renderCurrent(false);
+
+  function placeCanvas() {
+    layResultCanvasUnderDrawing(root, canvasRef);
+    const Observer = root.ownerDocument.defaultView?.ResizeObserver;
+    if (sizeWatch || typeof Observer !== 'function') return;
+    // The first call comes when the view is on the page and has a size: what was drawn before that is drawn again there.
+    sizeWatch = new Observer(() => {
+      if (destroyed || !layResultCanvasUnderDrawing(root, canvasRef)) return;
+      if (status === 'READY' && runtimeBlock === null && threeAdapter?.isAvailable()) renderResult = threeAdapter.render(model.resultRequest);
+    });
+    sizeWatch.observe(root);
+  }
 
   function bindContextEvents(canvas) {
     if (contextListenersBound) return;
@@ -353,7 +375,10 @@ export function mountLafeaHybridResultViewport(root, input) {
     if (status === 'READY') {
       root.dataset.resultFieldId = model.resultRequest.renderPacket.field.fieldId;
       delete root.dataset.resultBlockingReasons;
+      renderResultColourScale(root, model.resultRequest.renderPacket.field);
+      placeCanvas();
     } else {
+      renderResultColourScale(root, null);
       delete root.dataset.resultFieldId;
       root.dataset.resultBlockingReasons = blockingReasons.join(',');
     }
@@ -383,6 +408,7 @@ export function mountLafeaHybridResultViewport(root, input) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      sizeWatch?.disconnect();
       root.removeEventListener?.('click', handleGpuPick);
       controller.destroy();
       root.dataset.resultStatus = 'DESTROYED';

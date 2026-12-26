@@ -3,8 +3,14 @@ import { lafeaRetainedMeshDisplayBoundary } from './retained-mesh-display-topolo
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** The drawing to add to: in a view it is an SVG inside the view's own SVG, scaled to fit, and what is added must be scaled with it. */
+function drawingIn(target) {
+  const svg = target?.querySelector?.('svg');
+  return svg?.querySelector?.('svg') ?? svg;
+}
+
 export function renderLafeaRetainedMeshOverlay(input) {
-  const svg = input?.target?.querySelector?.('svg');
+  const svg = drawingIn(input?.target);
   if (!svg || !input.evidence || !input.viewport) return null;
   const mesh = input.evidence.mesh;
   if (!Array.isArray(mesh?.nodes) || !Array.isArray(mesh?.elements)) throw new TypeError('LAFEA_RETAINED_MESH_OVERLAY_EVIDENCE_INVALID');
@@ -65,7 +71,7 @@ function moveMeshTabStop(group, target) {
 }
 
 export function renderLafeaBcLoadGlyphOverlay(input) {
-  const svg = input?.target?.querySelector?.('svg'), projection = input?.projection, mesh = input?.evidence?.mesh;
+  const svg = drawingIn(input?.target), projection = input?.projection, mesh = input?.evidence?.mesh;
   if (!svg || !projection || !Array.isArray(mesh?.nodes) || !Array.isArray(mesh?.elements)) return null;
   if (projection.executionHash !== input.executionHash) throw new TypeError('LAFEA_BC_LOAD_GLYPH_EXECUTION_MISMATCH');
   const nodeMap = new Map(mesh.nodes.map((node) => [node.nodeId, node]));

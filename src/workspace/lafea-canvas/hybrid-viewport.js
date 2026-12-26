@@ -53,6 +53,9 @@ export function createHybridViewport(root, adapters) {
   svg.style.inset = '0';
   svg.style.zIndex = '2';
   svg.style.pointerEvents = 'auto';
+  // As large as the view. The page's styles give it no height of its own, and the browser then makes it 150 px high and the drawing in it small.
+  svg.style.width = '100%';
+  svg.style.height = '100%';
   inspector.style.position = 'absolute';
   inspector.style.inset = '0';
   inspector.style.zIndex = '3';

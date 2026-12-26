@@ -10,7 +10,8 @@ export const LAFEA_THREE_RENDER_RESULT_SCHEMA = 'LafeaThreeRenderResult.v1';
 
 export function createThreeMeshRendererV2(THREE, canvas) {
   requireThreeAdapter(THREE, canvas);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  // Drawn once, not in a loop: the picture has to last when the workbench takes the view out of the page and puts it back.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
   let currentObjects = [];
   let currentCamera = null;
