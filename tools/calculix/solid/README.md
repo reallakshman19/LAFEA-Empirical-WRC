@@ -8,6 +8,8 @@ node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 mi
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
 node tools/calculix/solid/lugs-pad.mjs     # lugs on a pad, with their weld (26 Dec 2026): 10 solids, about 45 minutes with --jobs 2 (docs/FATIGUE.md, section 12)
 node tools/calculix/solid/settle.mjs --write     # no solids: the app's own three meshes of every joint above, and what the 2 % swing lets pass (docs/MESH-SWINGS.md), about 25 minutes
+node tools/calculix/solid/pad-edge.mjs     # a pad's edge, and a nozzle without a pad, against WRC 537 and its tab's FE (26 Dec 2026): 39 solids, about 75 minutes with --jobs 2 (section 7)
+node tools/calculix/solid/pad-edge-mixes.mjs     # what its record says of thousands of mixes of the loads: no solids, under a minute
 node tools/calculix/solid/shoe-plates.mjs     # pipe shoes with one plate (25 Dec 2026): 11 solids, about 35 minutes with --jobs 2
 node tools/calculix/solid/shoes-crossed.mjs     # shoes whose plates cross or meet (26 Dec 2026): 8 solids of tetrahedra, needs Python with gmsh, about 45 minutes with --jobs 2
 ```
@@ -125,7 +127,86 @@ the Pipe shoe tab's shells. Without a weld (`line` in the file) the higher side 
 
 `shoes-crossed.mjs` (`shoes-crossed.json`) has a web and a gusset that cross, a web with a gusset on each end, and a box, as quarters meshed with Gmsh by `shoe-tets.py`. Beside an inside corner where a plate ends on another one the solid has up to 2.8 times the highest stress the app reads, and the app does not read that corner. Table: docs/FATIGUE.md, section 14.
 
-## 7. Why torsion reads low everywhere
+## 7. A pad's edge: WRC 537, the tab's FE and the solid (26 Dec 2026)
+
+Asked by the review of the WRC 537 tab: on its case 1A (shell 1219 x 16 mm with 3 mm corrosion, nozzle 219.1 x 8.18 on a pad 380 x 10, 1.5 MPa, S 138) WRC 537 passes at the pad's edge at 0.89 and the
+shell FE fails at 1.21. Without pressure the FE reads 1.60 times WRC 537. The solid has the nozzle, its opening, the pad and both fillet welds. Its stress is the membrane and bending of the wall under the toe
+of the pad's weld, so it is the same quantity as WRC 537's and the FE's, not a hot spot. Stresses are Tresca's intensity, the highest of the points A to D.
+
+**Case 1A at the pad's edge, all six loads, MPa.** With 1.5 MPa inside, WRC 537 and the FE add p·Rm/T to the shell, as the tab does; the solid has its own pressure stress.
+
+| | WRC 537 | the tab's FE | solid |
+|---|---|---|---|
+| loads alone | 113.9 | 177.9 | 113.8 |
+| with the pressure as p·Rm/T | 183.4 | 247.1 | 183.2 |
+| with the pressure's real stress there | not in the method | not in the method | 227.3 |
+
+The FE here is on a shell of 4000 mm with the nozzle in the middle; on the case's own 6000 mm it reads 181.7 and 251.0.
+
+**Where the 1.60 comes from.** All six loads, everything over the solid with the real nozzle and pad:
+
+| Size | rigid bar welded on | rigid plug through the wall | the tab's FE | WRC 537 | pad joined at its two edges only |
+|---|---|---|---|---|---|
+| 1A | 1.28 | 1.56 | 1.56 | 1.00 | 0.99 |
+| 273 no pad | 1.14 | 1.47 | 1.42 | 0.92 |  |
+| pad 30 0.42 | 1.45 | 1.78 | 1.78 | 1.37 | 0.98 |
+| pad 100 0.28 | 1.51 | 1.84 | 1.74 | 1.09 | 0.97 |
+
+- **The FE solves its own model rightly.** A solid with the same rigid plug through the whole wall reads what the FE reads: P, MC and ML within 7 %, all six within 5 %.
+- **The plug is the cause.** A real pad and nozzle bend, and so does the shell under them. Both ease the stress at the edge, most for P and MC.
+- **WRC 537's curves are lower than any rigid attachment gives,** and end close to a real nozzle and pad. That is how they fall, not a proof that the curves are right for a pad.
+- **Adding the loads changes little:** the FE over WRC 537 is 1.57 for MC alone and 1.60 for all six on case 1A.
+
+**Every size,** over the solid; the six loads are case 1A's, with moments in proportion to the nozzle. Under 1 is the unsafe side.
+
+| Size | Rm/T | Edge's diameter ÷ shell's | WRC 537: P | MC | ML | all six | FE: P | MC | ML | all six | Pressure's stress at the edge ÷ p·Rm/T | WRC 537 at the nozzle on the pad, all six |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1A | 46 | 0.32 | 1.40 | 0.95 | 0.94 | 1.00 | 2.08 | 1.47 | 0.83 | 1.56 | 1.63 | 0.90 |
+| 273 no pad | 46 | 0.23 | 1.03 | 0.92 | 1.08 | 0.92 | 1.43 | 1.40 | 1.10 | 1.42 | 3.15 |  |
+| pad 15 0.28 | 15 | 0.32 | 1.51 | 1.10 | 1.44 | 1.15 | 2.05 | 1.49 | 1.48 | 1.60 | 1.37 | 1.19 |
+| pad 30 0.15 | 30 | 0.17 | 1.34 | 0.99 | 1.27 | 1.06 | 1.70 | 1.37 | 1.39 | 1.46 | 1.33 | 1.14 |
+| pad 30 0.28 | 30 | 0.32 | 1.49 | 1.02 | 1.27 | 1.07 | 2.05 | 1.45 | 1.05 | 1.55 | 1.52 | 0.96 |
+| pad 30 0.42 | 30 | 0.48 | 2.36 | 1.29 | 1.06 | 1.37 | 2.85 | 1.67 | 0.69 | 1.78 | 1.88 | 0.93 |
+| pad 46 0.15 | 46 | 0.17 | 1.25 | 0.91 | 1.20 | 0.97 | 1.67 | 1.33 | 1.31 | 1.42 | 1.33 | 1.05 |
+| pad 46 0.42 | 46 | 0.48 | 3.08 | 1.39 | 0.75 | 1.48 | 3.39 | 1.79 | 0.53 | 1.91 | 2.04 | 0.88 |
+| pad 75 0.28 | 75 | 0.32 | 1.54 | 1.00 | 0.78 | 1.05 | 2.31 | 1.57 | 0.60 | 1.66 | 1.82 | 0.83 |
+| pad 100 0.15 | 100 | 0.17 | 1.09 | 0.82 | 1.07 | 0.86 | 1.68 | 1.33 | 1.06 | 1.41 | 1.45 | 0.86 |
+| pad 100 0.28 | 100 | 0.32 | 1.71 | 1.04 | 0.70 | 1.09 | 2.56 | 1.65 | 0.49 | 1.74 | 1.94 | 0.79 |
+| pad 46 0.28 narrow | 46 | 0.32 | 1.14 | 0.93 | 1.00 | 0.95 | 1.69 | 1.43 | 0.86 | 1.47 | 1.67 | 0.86 |
+| pad 46 0.28 wide | 46 | 0.32 | 1.68 | 0.97 | 0.92 | 1.06 | 2.50 | 1.50 | 0.80 | 1.65 | 1.64 | 0.95 |
+| pad 46 0.28 thin | 46 | 0.32 | 1.68 | 1.03 | 0.81 | 1.10 | 2.50 | 1.58 | 0.70 | 1.71 | 1.59 | 0.96 |
+| pad 46 0.28 thick | 46 | 0.32 | 1.20 | 0.91 | 1.17 | 0.94 | 1.78 | 1.41 | 1.02 | 1.47 | 1.67 | 0.82 |
+| nozzle 15 0.28 | 15 | 0.32 | 1.29 | 1.12 | 1.37 | 1.12 | 1.76 | 1.52 | 1.41 | 1.56 | 2.20 |  |
+| nozzle 30 0.15 | 30 | 0.17 | 1.30 | 1.05 | 1.23 | 1.06 | 1.66 | 1.45 | 1.35 | 1.47 | 2.14 |  |
+| nozzle 30 0.28 | 30 | 0.32 | 1.13 | 1.04 | 1.36 | 1.03 | 1.55 | 1.48 | 1.12 | 1.49 | 3.37 |  |
+| nozzle 30 0.42 | 30 | 0.48 | 1.19 | 1.14 | 1.29 | 1.13 | 1.44 | 1.47 | 0.84 | 1.47 | 4.60 |  |
+| nozzle 46 0.42 | 46 | 0.48 | 1.22 | 1.10 | 0.99 | 1.09 | 1.35 | 1.41 | 0.69 | 1.41 | 5.85 |  |
+| nozzle 75 0.28 | 75 | 0.32 | 0.91 | 0.89 | 0.92 | 0.88 | 1.36 | 1.40 | 0.71 | 1.40 | 5.64 |  |
+| nozzle 100 0.28 | 100 | 0.32 | 0.87 | 0.86 | 0.83 | 0.85 | 1.31 | 1.36 | 0.58 | 1.36 | 6.52 |  |
+| nozzle 46 0.28 thin | 46 | 0.32 | 1.10 | 1.12 | 0.78 | 1.02 | 1.64 | 1.72 | 0.68 | 1.58 | 5.21 |  |
+| nozzle 46 0.28 thick | 46 | 0.32 | 0.84 | 0.85 | 1.08 | 0.84 | 1.26 | 1.31 | 0.94 | 1.31 | 3.45 |  |
+
+- **The FE is not an upper bound.** It is 31 to 91 % high for the six loads together, but under ML alone it is as much as 51 % low once the attachment is large and the shell thin, with a pad and without.
+- **WRC 537** is 14 % low to 48 % high at a pad's edge for the six loads and 16 % low to 13 % high at a nozzle without a pad. It gets lower as the shell gets thinner. ML at a pad's edge is 30 % low at Rm/T 100.
+- **Neither has the pressure's own stress at the edge.** It is 1.3 to 2.0 times p·Rm/T at a pad's edge and 2.1 to 6.5 times beside an opening without a pad (which the pressure design has to reinforce).
+
+**Which limit.** For a section near a nozzle under an external load or pressure, Table 5.6 of VIII-2 has the membrane part as PL (1.5·S) and the bending as Q (with PL, 3·S). `docs/STRESS-CATEGORIES.md` has the row, its
+use at a pad's edge by analogy, and that its name was not checked against the printed table. The app holds PL and bending of a sustained load together to 1.5·S: its own, stricter rule. Case 1A by the table's rule: the
+FE 247.1 of 414, WRC 537 183.4 of 414, the solid with its real pressure stress 227.3 of 414, and the solid's membrane part 80.7 of 207.
+
+**What a pass by WRC 537 is worth** (`pad-edge-mixes.mjs`; 2000 mixes of the six loads on each size, each with three pressures). The loads are scaled until WRC 537, bending counted, reads exactly 1.5·S. Then, on all 14 pads:
+
+- the solid's whole stress, its real pressure stress in it, was at most 1.87 times 1.5·S: under the table's 2 in every mix;
+- the solid's membrane part was within 1.5·S in more than 95 % of the mixes on every one. The most was 1.12 times it for pads up to a third of the shell's diameter with Rm/T up to 50, and 1.43 beyond (Rm/T 75 and
+  100, or a pad of half the shell's diameter), where ML governs. Without pressure a ratio of 0.70 or less by WRC 537 covers the worst of them;
+- against the app's stricter rule the solid was over in part of the mixes on every size: WRC 537 at 1.00 was up to 1.63 times 1.5·S without any pressure.
+
+**Settled:** four sizes solved again on a finer mesh move by 0.7 % or less under every load and the pressure. The far shell carries p·ri/T within 2 %.
+
+**Not covered.** A pad free of the shell between its edges, without contact, gives the same at the pad's edge (1 to 3 % less) but 1.75 to 1.83 times the bonded stress in the pad's own plate beside the nozzle's weld: a real pad
+is between the two, and WRC 537's figure at the nozzle, for shell and pad as one wall, is up to 21 % under the bonded one. The nozzle's own wall, spheres, rectangular pads and a nozzle near a shell's end are not in it.
+
+## 8. Why torsion reads low everywhere
 
 Mostly for two reasons. Between the axis points the range is higher: 1.0 to 2.7 times the axis points' in the welded solids. And at the axis points themselves the shells
 read low too, by less.
