@@ -4,7 +4,7 @@
  *  C1. What the renderer and the picker ask of three.js is in the namespace the app gives them, all of it from three.js itself; both places that start the app's workbench give it.
  *  C2. The scale: the field in words, its unit, its lowest and highest value, and at every stop the colour the mesh is drawn with there.
  *  C3. Mounted: one scale beside a drawn result, still one after a selection, none on a view that is blocked.
- *  C5. The coloured mesh lies under the drawing: the canvas takes the drawing's own place and size, wherever the page puts it.
+ *  C5. The coloured mesh lies under the drawing: the canvas takes the place and size of an unseen frame in the drawing, wherever the page puts it, and the drawing is not cut.
  *  C4. A browser without WebGL: the view says so and keeps the drawing; it does not stop the workbench.
  *  C6. The app's own example, built, meshed, solved and studied as the page does it, reaches the view as a drawn result; its source has two elements.
  */
@@ -64,10 +64,13 @@ const mount = (THREE) => {
   ok('C4 without WebGL the view says so and keeps the drawing');
 }
 {
-  const canvas = { style: {} }; const viewport = { cssWidth: 760, cssHeight: 440 };
-  const root = { getBoundingClientRect: () => ({ left: 100, top: 50 }), clientLeft: 1, clientTop: 1, querySelector: () => ({ getScreenCTM: () => ({ a: 1.5, b: 0, c: 0, d: 1.5, e: 121, f: 61 }) }) };
-  assert.equal(layResultCanvasUnderDrawing(root, canvas, viewport), true); assert.deepEqual(canvas.style, { inset: 'auto', left: '20px', top: '10px', width: '1140px', height: '660px' }, 'C5');
-  assert.equal(layResultCanvasUnderDrawing({ querySelector: () => null }, canvas, viewport), false); assert.equal(layResultCanvasUnderDrawing(root, null, viewport), false);
+  const canvas = { style: {} }; const rect = (left, top, width, height) => ({ getBoundingClientRect: () => ({ left, top, width, height }) });
+  const root = { ...rect(100, 50, 900, 440), clientLeft: 1, clientTop: 1, querySelector: (what) => (what === '[data-role="lafea-drawing-frame"]' ? rect(121, 61, 1140, 660) : null) };
+  assert.equal(layResultCanvasUnderDrawing(root, canvas), true); assert.deepEqual(canvas.style, { inset: 'auto', left: '20px', top: '10px', width: '1140px', height: '660px' }, 'C5');
+  for (const none of [{ querySelector: () => null }, { ...root, querySelector: () => rect(0, 0, 0, 0) }]) assert.equal(layResultCanvasUnderDrawing(none, canvas), false); assert.equal(layResultCanvasUnderDrawing(root, null), false);
+  const { root: shown, view } = mount(fakeThree(true)); const frames = () => shown.querySelectorAll('[data-role="lafea-drawing-frame"]'); assert.equal(frames().length, 1, 'C5 one frame in the drawing');
+  assert.deepEqual(['x', 'y', 'width', 'height', 'fill'].map((name) => frames()[0].getAttribute(name)), ['0', '0', '760', '440', 'none']); view.selectSource('N2'); assert.equal(frames().length, 1, 'C5 still one'); view.destroy();
+  assert.match(read('src/workspace/lafea-canvas/hybrid-viewport.js'), /svg\.style\.overflow = 'visible';/u, 'C5 the drawing is not cut at the height the browser gives an SVG without one');
   ok('C5 the coloured mesh lies under the drawing');
 }
 {
