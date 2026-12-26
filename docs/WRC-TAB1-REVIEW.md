@@ -40,6 +40,18 @@ does it. It is not filled in by itself, because it would change results, and whe
 | Operating | 83.36 MPa, 0.60 | 128.21 MPa, 0.93 |
 | Occasional | 97.01 MPa, 0.59 | 148.93 MPa, 0.90 |
 
+### The effort, counted as the review counts it
+
+A pick from a list is two clicks. "Now" is counted from the steps of `e2e/wrc-tab1-review.spec.js`, not timed with a person.
+
+| Case | Review | Now |
+|---|---|---|
+| 1A, first entry | 52 clicks, 88 characters, loads typed | 24 clicks, 30 characters and one paste |
+| 1B, the change of mind | 28 clicks, 62 characters | 8 clicks, 7 characters |
+
+A paste was there before too, but away from the load cases, so the review found it only on its second run of 1A (21 clicks, with
+sizes typed on the sketch).
+
 ## Not taken
 
 | Review | Why |
