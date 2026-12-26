@@ -232,7 +232,11 @@ export function mountLafeaHybridResultViewport(root, input) {
     layResultCanvasUnderDrawing(root, canvasRef, model.viewport);
     const Observer = root.ownerDocument.defaultView?.ResizeObserver;
     if (sizeWatch || typeof Observer !== 'function') return;
-    sizeWatch = new Observer(() => { if (!destroyed) layResultCanvasUnderDrawing(root, canvasRef, model.viewport); });
+    // The first call comes when the view is on the page and has a size: what was drawn before that is drawn again there.
+    sizeWatch = new Observer(() => {
+      if (destroyed || !layResultCanvasUnderDrawing(root, canvasRef, model.viewport)) return;
+      if (status === 'READY' && runtimeBlock === null && threeAdapter?.isAvailable()) renderResult = threeAdapter.render(model.resultRequest);
+    });
     sizeWatch.observe(root);
   }
 

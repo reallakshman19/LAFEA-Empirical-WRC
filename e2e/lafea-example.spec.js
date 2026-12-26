@@ -36,7 +36,7 @@ test('LAFEA example: load → mesh → solve → convergence → results publish
   await view.scrollIntoViewIfNeeded();
   const mesh = await view.locator('[data-role="lafea-retained-mesh-overlay"]').boundingBox();
   const frame = { x: mesh.x - 12, y: mesh.y - 12, width: mesh.width + 24, height: mesh.height + 24 };
-  const shot = (await page.screenshot({ clip: frame, scale: 'css' })).toString('base64');
+  const shot = (await page.screenshot({ clip: frame, scale: 'css' })).toString('base64'); const at = JSON.stringify(frame);
   const seen = await page.evaluate(async (data) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
@@ -49,8 +49,13 @@ test('LAFEA example: load → mesh → solve → convergence → results publish
     }
     // Just outside the mesh's four sides, at a quarter of each (the loads and supports stand on the corners and the middles).
     const outside = [[w * 0.3, 3], [w * 0.3, h - 4], [3, h * 0.3], [w - 4, h * 0.3]].map(([x, y]) => lit(Math.round(x), Math.round(y)));
-    return { share: Object.fromEntries(Object.entries(hues).map(([k, v]) => [k, v / inside])), outside };
+    // For a failure's message: the picture in 12 by 5 colours, and where the canvas is and what it holds.
+    const grid = Array.from({ length: 5 }, (_, j) => Array.from({ length: 12 }, (__, i) => [...ctx.getImageData(Math.round(((i + 0.5) * w) / 12), Math.round(((j + 0.5) * h) / 5), 1, 1).data.slice(0, 3)].join(',')).join(' '));
+    const own = document.querySelector('[data-app-view="LAFEA"] [data-result-status] canvas'); const box = own.getBoundingClientRect(); const copy = Object.assign(document.createElement('canvas'), { width: 12, height: 5 });
+    copy.getContext('2d').drawImage(own, 0, 0, 12, 5);
+    const held = [...copy.getContext('2d').getImageData(0, 0, 12, 5).data].filter((_, i) => i % 4 === 3).join(',');
+    return { share: Object.fromEntries(Object.entries(hues).map(([k, v]) => [k, v / inside])), outside, picture: [w, h], grid, canvas: [box.x, box.y, box.width, box.height].map(Math.round), size: [own.width, own.height], hidden: own.hidden, ready: own.dataset.ready, held };
   }, shot);
-  for (const [hue, share] of Object.entries(seen.share)) expect(share, `${hue} in ${JSON.stringify(seen)}`).toBeGreaterThan(0.05);
+  for (const [hue, share] of Object.entries(seen.share)) expect(share, `${hue} in ${at} ${JSON.stringify(seen)}`).toBeGreaterThan(0.05);
   for (const v of seen.outside) expect(v, `nothing is drawn outside the mesh: ${JSON.stringify(seen)}`).toBeLessThan(90);
 });
