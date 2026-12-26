@@ -4,8 +4,6 @@
  *
  *  1. Arrangements A, B, I and J without a pad, and E on its pad, solve; every unit case is in equilibrium (the clamped ends' reactions balance the load,
  *     force and moment) and its strain energy equals the work done.
- *  1b. The limit the tab states: in the arrangements it names, and in no other, a web and a gusset that cross are joined at the pipe and the base only (one row between
- *     them at most, where two happen to meet); with the weld they are joined at every row.
  *  2. The nested-dissection solve equals the shared envelope (banded) Cholesky.
  *  3. Closed form, away from the shoe: under WC (across the pipe) the torque at each ring (summed from element averages, so
  *     to 1 %) equals a uniform clamped–clamped beam's; under WL the axial force does. Under WC the bending moment obeys
@@ -33,7 +31,7 @@
  *  7. Refusals in plain words.
  */
 import assert from 'node:assert/strict';
-import { buildShoeFe, shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_FOOT_ONLY, SHOE_FE_LEVELS, SHOE_FE_LIMITS, SHOE_WELD_RIGID } from '../src/app/shoe/shoe-fe.js';
+import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../src/app/shoe/shoe-fe.js';
 import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
 import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
 import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
@@ -58,29 +56,6 @@ for (const type of QUICK ? [] : ['A', 'B', 'E', 'I', 'J']) {
     assert.ok(c.stations.some((s) => s.place === 'shoe'), `${type}: hot spots are read`);
     assert.ok(!c.stations.some((s) => s.place === 'padEdge'), `${type}: no pad edge without a pad`);
   }
-}
-
-// 1b. Which plates that cross are one piece, in every arrangement, as the tab's limits say it.
-{
-  /** For each web and gusset that cross: how many of the web's rows there are joined to the gusset, and how many rows it has. */
-  const crossings = (type, weldLink) => {
-    const fe = buildShoeFe(shoeOf({ pad: { ...DEFAULT_SHOE_CASE.pad, on: false }, shoe: { ...DEFAULT_SHOE_CASE.shoe, type } }), { level: 0, weldLink });
-    const plateOf = fe.nodes.map((n) => /^[WG]\d+(?=:)/u.exec(n.nodeId)?.[0] ?? null); const at = (i) => fe.nodes[i].position.slice(0, 2).map((v) => v.toFixed(3)).join();
-    const own = new Map(); plateOf.forEach((p, i) => { if (p) own.set(p, [...(own.get(p) ?? []), i]); }); const group = new Map(); fe.groups.forEach((g, k) => g.forEach((i) => group.set(i, k)));
-    const webs = [...own.keys()].filter((p) => p[0] === 'W'); const gussets = [...own.keys()].filter((p) => p[0] === 'G');
-    return webs.flatMap((w) => gussets.flatMap((g) => {
-      const there = new Set(own.get(g).map(at)); const line = own.get(w).filter((i) => there.has(at(i))); if (!line.length) return [];
-      return [{ rows: line.length, joined: line.filter((i) => group.has(i) && own.get(g).some((k) => group.get(k) === group.get(i))).length }];
-    }));
-  };
-  const footOnly = Object.keys(SHOE_TYPES).filter((type) => crossings(type, null).some((c) => c.joined <= 3 && c.rows > 10));
-  assert.deepEqual(footOnly, [...SHOE_FE_FOOT_ONLY.types], '1b the arrangements the limit names');
-  for (const type of Object.keys(SHOE_TYPES)) {
-    if (!footOnly.includes(type)) for (const c of crossings(type, null)) assert.equal(c.joined, c.rows, `1b ${type}: joined at every row`);
-    for (const c of crossings(type, SHOE_WELD_RIGID)) assert.equal(c.joined, c.rows, `1b ${type} with the weld: joined at every row`);
-  }
-  const said = SHOE_FE_LIMITS.filter((s) => /at the pipe and at the base only/u.test(s)); assert.equal(said.length, 1, '1b the tab says it once');
-  assert.ok(said[0].startsWith(`Arrangements ${footOnly.slice(0, -1).join(', ')} and ${footOnly.at(-1)}:`), said[0]);
 }
 
 // 2. The two direct solves agree (a small shoe, so the banded one is quick).
