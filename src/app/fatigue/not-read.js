@@ -1,11 +1,13 @@
 /**
  * What each tab's fatigue screen reads and does not read, said above its results (docs/FATIGUE.md sections 8 and 9), with figures from CalculiX solids of 30
- * joints, 17 lugs and 9 shoes (tools/calculix/solid/README.md). The Branch and Trunnion tabs read both sides of the weld the whole way round, and say how that
+ * joints, 17 lugs and 14 shoes (tools/calculix/solid/README.md). The Branch and Trunnion tabs read both sides of the weld the whole way round, and say how that
  * compares; torsion still reads low on some branches and on one trunnion, so it gets no pass on any of them (BRANCH_TORSION_HELD and the two after it). The WRC 537 tab does the same for a nozzle or pipe
  * trunnion solved with its weld (section 10), and for a lug (section 12), whose torsion is judged only where the lug is no more than 2 shell walls thick; from its cross-check alone it reads the shell's side at four points, and the solids have a higher stress elsewhere: that screen gives no cycles
  * or "Fits" (`withhold`); a hot spot that already fails is still said to fail. The figures are worked out again from tools/calculix/solid/more.json and
  * lugs.json by scripts/wrc-fatigue-not-read-check.mjs. They inform; nothing multiplies a stress by them. Pure; no DOM.
  */
+import { platesMeet } from '../shoe/shoe-meet.js';
+
 export const AGAINST_SOLIDS = Object.freeze({
   /** The branch's side, times what the rigid weld reads at the run's four axis points (the Branch tab's joint table), over the three moments. */
   joint: Object.freeze({ models: 10, bare: Object.freeze(['1.5', '3.4']), padded: Object.freeze(['1.7', '6.4']) }),
@@ -19,8 +21,9 @@ export const AGAINST_SOLIDS = Object.freeze({
   /** The lug solved with its weld (section 12, lugs-weld.json), as the nozzle above. Under torsion the lug's own side is the one to look at: `thin` lugs, up to
    * LUG_TORSION_WALLS shell walls thick, and `thick` ones, whose own side reads low on so many (ownLow: at most, %, under any load). */
   lugWeld: Object.freeze({ models: 13, bending: Object.freeze([0, 54]), thin: Object.freeze({ models: 7, torsion: Object.freeze([39, 82]) }), thick: Object.freeze({ models: 6, lowOn: 4, low: 34 }), ownLow: 40 }),
-  /** The pipe shoe's own shells, both sides (section 13, shoe-plates.json): how low each side reads, and the higher of the two from `low` to `high`; at most, %. */
-  shoe: Object.freeze({ models: 9, pipeLow: 40, plateLow: 36, low: 33, high: 4 }),
+  /** The pipe shoe solved with its weld, both sides (section 14): the higher of the two from `high[0]` to `high[1]`, %, on shoes of one plate and of two that cross
+   * (shoe-plates.json, shoes-crossed.json). `meet`: where a plate ends on another one, how low it reads at most, and how much higher the solid is beside that corner. */
+  shoe: Object.freeze({ single: 9, crossed: 2, high: Object.freeze([1, 42]), meet: Object.freeze({ models: 3, low: 7, corner: 180 }) }),
 });
 /** Up to this many shell walls thick, a lug's torsion is judged (docs/FATIGUE.md section 12). */
 export const LUG_TORSION_WALLS = 2;
@@ -44,8 +47,12 @@ export const NOT_READ = Object.freeze({
     text: `It reads the middles of the attachment's four sides only. In solid models of ${L.models} lugs the highest stress under torsion was towards a corner, where this screen read ${L.torsionLow[0]} to ${L.torsionLow[1]} % low; under the other loads it read up to ${L.otherLow} % low. The attachment's own side of the weld is not read here; the run with the weld above reads it. ${SHOWN}` }),
   lugWeld: Object.freeze({ withhold: false, read: true, title: READ,
     text: `Against solid models of ${P.models} lugs, on shells of 5 to 40 walls' radius and with weld legs of 0.3 to 1 wall, the highest stress it reads was ${P.bending[0]} to ${P.bending[1]} % high under a pull or bending. Under torsion it was ${P.thin.torsion[0]} to ${P.thin.torsion[1]} % high on the ${P.thin.models} lugs up to ${LUG_TORSION_WALLS} shell walls thick. On ${P.thick.lowOn} of the ${P.thick.models} thicker ones the lug's own side read low under torsion, by up to ${P.thick.low} %, so there a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. Under a pull, a thick lug's own side alone read up to ${P.ownLow} % low, but the shell's side was far higher there. A lug on a pad was not compared and cannot be solved. The weld's own throat and root are not checked.` }),
-  shoe: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: it reads the stress beside a plate\'s weld too low.',
-    text: `It reads both the pipe's side of the weld and the plates' own. Against solid models of ${S.models} shoes with one plate, a web or a gusset, the highest stress it reads ran from ${S.low} % low to ${S.high} % high: up to ${S.pipeLow} % low on the pipe and ${S.plateLow} % low on the plate. Plates that cross each other and a shoe on a pad were not compared. ${SHOWN}` }),
+  shoe: Object.freeze({ withhold: false, read: true, title: READ,
+    text: `Against solid models of ${S.single + S.crossed} shoes, ${S.single} of one plate and ${S.crossed} of a web and a gusset that cross, the highest stress it reads was ${S.high[0]} to ${S.high[1]} % high. Several plates side by side were not compared. The weld's own throat and root are not read.` }),
+  shoeMeet: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: a plate of this shoe ends on another one.',
+    text: `Beside the inside corner there, solid models of ${S.meet.models} such shoes have up to ${1 + S.meet.corner / 100} times the highest stress this screen reads, and it does not read that corner. Away from it, it read up to ${S.meet.low} % low. ${SHOWN}` }),
+  shoePad: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: the shoe stands on a pad.',
+    text: `This model makes the pad one shell with the pipe, and no shoe on a pad was compared with a solid model. ${SHOWN}` }),
 });
 
 /** Why a range with torsion in it gets no pass on the Branch tab (owner, 2026-12-24): said beside each one (branch-fatigue.js `held`). */
@@ -62,3 +69,6 @@ export const LUG_TORSION_HELD = `under torsion the side of the lug itself reads 
 
 /** The Trunnion tab's: a solid bar (wall 0) has no side of its own in the model. */
 export const trunnionNotRead = (state) => (state.trunnion.wall !== '' && Number(state.trunnion.wall) === 0 ? NOT_READ.solidTrunnion : NOT_READ.trunnion);
+
+/** The Pipe shoe tab's, for the plates and pad of the shoe it solves (shoe-fe-compare.js feShoeFromCase): a pass only where the solids have such a shoe. */
+export const shoeNotRead = (shoe) => (shoe.pad ? NOT_READ.shoePad : platesMeet(shoe) ? NOT_READ.shoeMeet : NOT_READ.shoe);

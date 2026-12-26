@@ -18,9 +18,9 @@ import { expandOffset, reduceElement } from '../../core/local-shell/offset-coupl
 import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js';
 import { averageSurfaceStress, cross, dot, inPlane, project, qualificationProfile, shearProject, sub, tresca } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
-import { gradedPoints, groupTransform } from '../shoe/shoe-fe.js';
+import { gradedPoints, groupTransform, legDirection } from '../shoe/shoe-fe.js';
 import { hotSpot } from '../trunnion/toe-round.js';
-import { TRUNNION_TUBE_STEP, legDirection, toeBeside } from '../trunnion/trunnion-fe.js';
+import { TRUNNION_TUBE_STEP, toeBeside } from '../trunnion/trunnion-fe.js';
 import { meshSheet, sheetProblems } from './sheet-mesher.js';
 
 export const VESSEL_FE_E = 200000;

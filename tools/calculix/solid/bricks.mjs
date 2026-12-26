@@ -97,7 +97,7 @@ export function solveRigidFaces(root, name, mesh, { E, nu, held, faces, dofs, lo
   })));
   const value = (v) => (Math.abs(v) < 1e-15 ? '0.' : String(Number(v.toPrecision(9)))); // ccx reads 20 characters
   const deck = ['*NODE, NSET=NALL', ...mesh.nodes.map((q, i) => `${i + 1}, ${q.map((v) => (Math.abs(v) < 1e-10 ? 0 : Number(v.toPrecision(12)))).join(', ')}`),
-    '*ELEMENT, TYPE=C3D20R, ELSET=ALL', ...mesh.elements.map((n, i) => `${i + 1}, ${n.slice(0, 15).join(', ')},\n${n.slice(15).join(', ')}`),
+    `*ELEMENT, TYPE=${mesh.type ?? 'C3D20R'}, ELSET=ALL`, ...mesh.elements.map((n, i) => (n.length > 15 ? `${i + 1}, ${n.slice(0, 15).join(', ')},\n${n.slice(15).join(', ')}` : `${i + 1}, ${n.join(', ')}`)),
     '*NSET, NSET=FACES', ...[...moved].map((n) => `${n},`), '*MATERIAL, NAME=STEEL', '*ELASTIC', `${E}, ${nu}`, '*SOLID SECTION, ELSET=ALL, MATERIAL=STEEL',
     '*BOUNDARY', ...fixed.map((l) => `${l}0.`),
     ...steps.flatMap((s) => ['*STEP', '*STATIC', '*BOUNDARY', ...s.map(([n, d, v]) => `${n}, ${d}, ${d}, ${value(v)}`), '*NODE PRINT, NSET=FACES', 'RF', '*EL FILE', 'S', '*END STEP']), ''].join('\n');
