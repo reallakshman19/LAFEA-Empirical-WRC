@@ -256,9 +256,10 @@ export function buildShoeFe(shoe, { level = 1, weldLink = null } = {}) {
     }
   }
   // Plates: their own vertical levels (fine at the foot), their along or around nodes the pipe's.
-  const levels = (z0) => {
-    const pts = [0, ...gradedPoints(0, zTop - z0, fine, Math.max(coarse / 2, fine), lv.growth), zTop - z0];
-    return pts.map((v) => v / (zTop - z0));
+  // Wherever its foot is, a plate has them at the shares of its height that one on the pipe's middle has: a web off the middle would else meet a crossing gusset at its foot only.
+  const levels = () => {
+    const pts = [0, ...gradedPoints(0, zTop - Rm, fine, Math.max(coarse / 2, fine), lv.growth), zTop - Rm];
+    return pts.map((v) => v / (zTop - Rm));
   };
   // With the rigid weld: rows from the pipe's middle up to the weld's toe on the plate, then up the plate. Every column has the same rows, each part drawn to
   // that column's own height, so that two crossing plates still meet node to node.

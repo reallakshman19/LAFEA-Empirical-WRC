@@ -88,8 +88,9 @@ assert.deepEqual(shoeFeCompareProblems(c), []);
 assert.deepEqual(shoeFeCompareProblems({ ...c, pipe: { ...c.pipe, millTolerance: { value: -5, unit: '%' } } }), ['The pipe mill tolerance must be 0 or more.'], 'the tab\'s own problem first (the FE alone would take a thicker wall)');
 assert.match(shoeFeCompareProblems({ ...c, shoe: { ...c.shoe, gussetLength: 400 } }).join(' '), /./u, 'a shoe the FE cannot take is refused in words');
 
-// 3. SHOE-B5-AC2: the 10", 24" and 48" standard shoes.
-const HELD = {"10 SHOE SL":1.300654,"10 SHOE SC":0.562748,"10 PAD_EDGE SL":1.925919,"10 PAD_EDGE SC":0.997153,"24 SHOE SL":0.972158,"24 SHOE SC":1.537509,"24 PAD_EDGE SL":1.777389,"24 PAD_EDGE SC":0.995912,"48 SHOE SL":0.494256,"48 SHOE SC":1.31883,"48 PAD_EDGE SL":1.14646,"48 PAD_EDGE SC":0.925287};
+// 3. SHOE-B5-AC2: the 10", 24" and 48" standard shoes. The 48" one, with webs off the pipe's middle, was 0.494256, 1.31883, 1.14646 and 0.925287 until 2026-12-26, with
+// those webs joined to its gussets at the foot only (shoe-fe-check.mjs 1b).
+const HELD = {"10 SHOE SL":1.300654,"10 SHOE SC":0.562748,"10 PAD_EDGE SL":1.925919,"10 PAD_EDGE SC":0.997153,"24 SHOE SL":0.972158,"24 SHOE SC":1.537509,"24 PAD_EDGE SL":1.777389,"24 PAD_EDGE SC":0.995912,"48 SHOE SL":0.490296,"48 SHOE SC":1.302765,"48 PAD_EDGE SL":1.131134,"48 PAD_EDGE SC":0.917006};
 let benchmarks = '';
 if (!QUICK) {
   const now = {};

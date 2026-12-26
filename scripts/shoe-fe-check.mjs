@@ -4,6 +4,7 @@
  *
  *  1. Arrangements A, B, I and J without a pad, and E on its pad, solve; every unit case is in equilibrium (the clamped ends' reactions balance the load,
  *     force and moment) and its strain energy equals the work done.
+ *  1b. In every arrangement, plates that cross are joined at every row, without the weld and with it.
  *  2. The nested-dissection solve equals the shared envelope (banded) Cholesky.
  *  3. Closed form, away from the shoe: under WC (across the pipe) the torque at each ring (summed from element averages, so
  *     to 1 %) equals a uniform clamped–clamped beam's; under WL the axial force does. Under WC the bending moment obeys
@@ -31,7 +32,7 @@
  *  7. Refusals in plain words.
  */
 import assert from 'node:assert/strict';
-import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../src/app/shoe/shoe-fe.js';
+import { buildShoeFe, shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS, SHOE_WELD_RIGID } from '../src/app/shoe/shoe-fe.js';
 import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
 import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
 import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
@@ -55,6 +56,22 @@ for (const type of QUICK ? [] : ['A', 'B', 'E', 'I', 'J']) {
     assert.ok(rel(c.energy, c.work) < 1e-9, `${type} ${name}: strain energy is the work done`);
     assert.ok(c.stations.some((s) => s.place === 'shoe'), `${type}: hot spots are read`);
     assert.ok(!c.stations.some((s) => s.place === 'padEdge'), `${type}: no pad edge without a pad`);
+  }
+}
+
+// 1b. Where a web and a gusset cross they are one piece at every row from the foot to the base, in every arrangement, also where the web stands off the pipe's middle; and so with the weld.
+for (const type of Object.keys(SHOE_TYPES)) {
+  for (const weldLink of [null, SHOE_WELD_RIGID]) {
+    const fe = buildShoeFe(shoeOf({ pad: { ...DEFAULT_SHOE_CASE.pad, on: false }, shoe: { ...DEFAULT_SHOE_CASE.shoe, type } }), { level: 0, weldLink });
+    const own = new Map(); fe.nodes.forEach((n, i) => { const id = /^[WG]\d+(?=:)/u.exec(n.nodeId)?.[0]; if (id) own.set(id, [...(own.get(id) ?? []), i]); });
+    const at = (i) => fe.nodes[i].position.slice(0, 2).map((v) => v.toFixed(3)).join(); const group = new Map(); fe.groups.forEach((g, k) => g.forEach((i) => group.set(i, k))); let crossings = 0;
+    for (const [web, webNodes] of own) for (const [gusset, gussetNodes] of own) {
+      if (web[0] !== 'W' || gusset[0] !== 'G') continue;
+      const there = new Set(gussetNodes.map(at)); const line = webNodes.filter((i) => there.has(at(i))); if (!line.length) continue;
+      crossings += 1; assert.ok(line.length > 10, `1b ${type}: ${line.length} rows`); const theirs = new Set(gussetNodes.map((k) => group.get(k)).filter((k) => k !== undefined));
+      for (const i of line) assert.ok(group.has(i) && theirs.has(group.get(i)), `1b ${type}${weldLink ? ' with the weld' : ''}: ${web} and ${gusset} are joined at height ${fe.nodes[i].position[2]}`);
+    }
+    assert.equal(crossings > 0, type !== 'A', `1b ${type}: plates that cross`);
   }
 }
 
