@@ -10,7 +10,7 @@
  * The model file is empirical only (owner decision 8, 2026-11-28). LAFEA does not read or write it.
  */
 import { DEFAULT_CASE, EXAMPLE_CASES, calculateWrc537Cases } from './wrc-calc.js';
-import { UNIT_SYSTEMS, convertCaseUnits } from './wrc-units.js';
+import { FORCE_UNITS, MOMENT_UNITS, UNIT_SYSTEMS, convertCaseUnits } from './wrc-units.js';
 import { cleanAxes, cleanGlobal, withGlobalLoads } from './vessel-axes.js';
 import { loadTypeOf } from './wrc-load-types.js';
 
@@ -95,10 +95,36 @@ export function nextName(vessel) {
   for (let k = 1; ; k += 1) if (!used.has(`N${k}`)) return `N${k}`;
 }
 
-/** A copy of attachment `i` added after the others, a quarter turn further round so the two do not overlap. */
-export function addAttachment(vessel, i = vessel.active) {
+/** A new attachment's one load case. Its loads are blank, so they are asked for: nothing is taken from another attachment, and no 0 reads as a pass. */
+export const NEW_CASE_NAME = 'Case 1';
+const blankCase = () => ({ name: NEW_CASE_NAME, loads: Object.fromEntries(Object.keys(DEFAULT_CASE.loads).map((k) => [k, ''])) });
+
+/**
+ * True for the load case an attachment starts with while nobody has changed it: its name, no load type, not in global axes, and
+ * its loads all blank (a new attachment's) or still the starting case's numbers (in any units: the units are the attachment's,
+ * not the case's). A pasted table takes its place; any other case is kept.
+ */
+export function isUntouchedCase(lc, { forceUnit = 'N', momentUnit = 'N·m' } = {}) {
+  if (lc?.name !== NEW_CASE_NAME || lc.global || loadTypeOf(lc)) return false;
+  const keys = Object.keys(DEFAULT_CASE.loads);
+  if (keys.every((k) => lc.loads?.[k] === '')) return true;
+  const start = (k) => DEFAULT_CASE.loads[k];
+  if (keys.every((k) => lc.loads?.[k] === start(k))) return true;
+  // Switching the unit system converts the numbers: compare them in N and N·mm.
+  const unit = (k, force, moment) => (['P', 'Vc', 'Vl'].includes(k) ? FORCE_UNITS[force] : MOMENT_UNITS[moment]);
+  return keys.every((k) => {
+    const was = start(k) * unit(k, DEFAULT_CASE.forceUnit, DEFAULT_CASE.momentUnit);
+    return lc.loads?.[k] !== '' && Math.abs(Number(lc.loads?.[k]) * unit(k, forceUnit, momentUnit) - was) <= 1e-9 * Math.abs(was);
+  });
+}
+
+/**
+ * Attachment `i` again, after the others, a quarter turn further round so the two do not overlap: its type, size, pad and
+ * settings. `loads: true` also copies its load cases (a duplicate); without it the new one has one case with blank loads.
+ */
+export function addAttachment(vessel, i = vessel.active, { loads = false } = {}) {
   if (vessel.attachments.length >= MAX_ATTACHMENTS) return vessel;
-  const copy = { ...clone(vessel.attachments[i]), attachmentName: nextName(vessel), attachmentAngle: cleanAngle(Number(vessel.attachments[i].attachmentAngle ?? 0) + 90) };
+  const copy = { ...clone(vessel.attachments[i]), attachmentName: nextName(vessel), attachmentAngle: cleanAngle(Number(vessel.attachments[i].attachmentAngle ?? 0) + 90), ...(loads ? {} : { loadCases: [blankCase()], activeCase: 0 }) };
   return { ...vessel, attachments: [...vessel.attachments, copy], active: vessel.attachments.length };
 }
 
