@@ -477,14 +477,15 @@ Empirical tab → **Bare pipe on a bearing** (loaded when first opened). A bare 
 indentation), one load; each input shows where its value came from (the CRF bare pipe workbook's example, its table by
 pipe size, or typed).
 
-- **Hand check:** the workbook's S = 1.17·f·√R / t^1.5 ≤ 0.67·Sh, f = F / 2(L + W), its example exactly; Kellogg's
-  1.5 on a radial line load beside it for comparison. 1.17 is the long-cylinder ring-load constant (1.1669 at ν 0.3).
-- **Shell theory:** Bijlaard's double series for the same bearing, in a fraction of a second (within 0.1 % of the
-  published pinched-cylinder value). On the workbook's example it gives 53.3 MPa against the workbook's 8.2: the
-  formula leaves out the bending round the pipe.
+- **The check: shell theory** (owner, 2026-12-26). Bijlaard's double series for the pipe and bearing, in a fraction of a second
+  (within 0.1 % of the published pinched-cylinder value); its highest stress intensity against 0.67·Sh. No code gives a
+  limit for it: the tab lists the three in use, and the lowest decides. No verdict with a pad: the theory takes one wall.
+- **The workbook's figure, for comparison:** S = 1.17·f·√R / t^1.5, f = F / 2(L + W), its example exactly, and Kellogg's
+  1.5 on a radial line load. 1.17 is the long-cylinder ring-load constant (1.1669 at ν 0.3). On the workbook's example
+  shell theory gives 53.3 MPa against the workbook's 8.2: the formula leaves out the bending round the pipe.
 - **Shell FE, on request:** the pipe as shells, the bearing as a pressure on its footprint; the only shell answer with
   a pad. It is within 3 % of shell theory on the benchmarks, all criteria set beforehand met.
-  A cross-check: no hand number changes. See [docs/BARE-PIPE.md](docs/BARE-PIPE.md).
+  A cross-check: the verdict does not change. See [docs/BARE-PIPE.md](docs/BARE-PIPE.md).
 
 ## Branch connection calculator
 

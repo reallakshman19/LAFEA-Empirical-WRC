@@ -17,7 +17,7 @@
  * Theory of Plates and Shells, the long cylinder under a load along a circular section). `ringConstant` gives it.
  * That result is for a ring load; the workbook puts the bearing's load on its outline, as Kellogg does for an
  * attachment. Kellogg's Table A (3810 pp. 4 to 7) then takes 1.5·fA for a radial line load (the shoe check does);
- * the workbook leaves the 1.5 out. Both are shown; the workbook's is the check.
+ * the workbook leaves the 1.5 out. Both are shown, beside the check: since 2026-12-26 the shell theory decides (barepipe-check.js).
  *
  * The 0.67·Sh limit and the bearing-width table are the workbook's; neither states a source.
  * Pure; no DOM. Units: mm, N, MPa.
@@ -47,7 +47,8 @@ export const BARE_PIPE_HAND_LIMITS = Object.freeze([
   'The workbook\'s formula is Kellogg\'s line-load method: the bearing\'s load is spread evenly on the outline of its footprint (2·(L + W)), and each unit length is taken to bend the wall as a load all round the pipe would. It is not a contact analysis.',
   'Its constant 1.17 is the long-cylinder ring-load result at Poisson\'s ratio 0.3 (1.1669), with R the outside radius; the workbook does not say where it comes from.',
   'Kellogg\'s Table A takes 1.5 times a radial line load; the workbook does not. The line with Kellogg\'s factor is shown for comparison only.',
-  'The bearing width W (the contact width round the pipe) is the workbook\'s table by pipe size; its source is not stated. The 0.67·Sh limit is the workbook\'s; its source is not stated either.',
+  'The bearing width W (the contact width round the pipe) is the workbook\'s table by pipe size; its source is not stated. The 0.67·Sh limit is the workbook\'s; it does not state a source either.',
+  'Since 2026-12-26 it does not decide: it leaves out the bending round the pipe, and shell theory gives 3.6 to 6.5 times its stress on the cases recorded in docs/BARE-PIPE.md.',
   'No pressure, no beam bending of the pipe, no friction or axial load: the bearing load only.',
   'The pad (if any) is added to the wall, as the workbook does; its size is not used by the hand check.',
 ]);
