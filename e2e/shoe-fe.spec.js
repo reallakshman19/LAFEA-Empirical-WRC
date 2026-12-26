@@ -35,7 +35,7 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   await expect(fatigue.locator('[data-role="shoe-weld-state"]').last()).toContainText('of 3 meshes done');
   await run.click();
   await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Solving mesh 1 of 1');
-  await expect(section.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(section.locator('[data-act="feStop"]')).toBeVisible(); // the run with the weld has a Stop of its own
   await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
 
   // No pad: SL and SC at the shoe; each with Kellogg, the FE, their ratio and where it was read.
