@@ -592,7 +592,8 @@ fall by 0.8 to 1.3 %.
 | Box, radius over wall 10 | 0.74 → 0.79 | 0.74 → 0.83 | 0.84 → 0.89 |
 | Box, radius over wall 20 | 0.78 → 0.85 | 0.85 → 0.86 | 0.80 → 0.89 |
 
-Point by point on the first box, 48 of the 53 readings above a tenth of the load's highest are nearer the solid; the mean difference falls from 15.8 to 9.7 % of the highest stress (W), 13.8 to 8.2 % (WL) and 9.8 to 6.4 % (WC). It still
+Point by point, of the readings above a tenth of the load's highest, 48 of 53 are nearer the solid on the first box and 87 of 103 on the second. The mean difference, in % of that highest stress, falls from 15.8 to 9.7 (W),
+13.8 to 8.2 (WL) and 9.8 to 6.4 (WC) on the first, and from 7.1 to 2.9, 11.4 to 5.3 and 5.7 to 1.8 on the second. It still
 reads 11 to 21 % low there, as a model without the weld does on every shoe (0.67 to 0.90, but a single web's WC). So the fatigue screen gives no pass from it, and no verdict rests on it.
 
 **Not covered:** several plates side by side against a solid, a shoe on a pad, a partial weld, the weld's throat and root, radius over wall outside 10 to 20.
