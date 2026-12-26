@@ -929,6 +929,9 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   /** Whose result an FE run is: the attachment and load case it was solved for. Its table and messages name these, not the ones selected later. */
   const feOwner = () => ({ attachment: state.attachmentName, caseName: activeCase().name, noun: attachmentNoun(state) });
   const ownerText = (of) => `${of.attachment}, case "${of.caseName}"`;
+  const staleText = (of, now) => (ownerText(of) === ownerText(now)
+    ? `Inputs have changed since this run of ${ownerText(of)}. Run it again to compare the case as it is now.`
+    : `An earlier run, for ${ownerText(of)}, on the inputs it had then. The selected case is ${ownerText(now)}: run it again to compare that one.`);
   function runFe() {
     const reference = feReference();
     if (reference.feMode === WRC_FE_MODE.BLOCKED) { fe = { key: feKey(), of: feOwner(), status: 'error', error: 'The WRC calculation for this case is blocked, so there is nothing to compare.' }; renderFe(); return; }
@@ -1227,7 +1230,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     // The contour is drawn, and read by the pointer, in the case's units.
     const field = feFieldIn(r.field, u);
     slot.innerHTML = `
-      ${stale ? `<p class="wrc__notes" data-role="fe-stale">An earlier run, for ${escapeHtml(ownerText(fe.of))}, on the inputs it had then. The selected case is ${escapeHtml(ownerText(feOwner()))}: run it again to compare that one.</p>` : ''}
+      ${stale ? `<p class="wrc__notes" data-role="fe-stale">${escapeHtml(staleText(fe.of, feOwner()))}</p>` : ''}
       ${table}
       ${peak}
       ${stale || !feView ? '' : feView.nozzleCategoriesHtml({ input: activeInput(), reference: ref, result: r, units: u, judging: isJudging(r) })}

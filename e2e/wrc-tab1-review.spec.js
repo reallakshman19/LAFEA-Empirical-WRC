@@ -161,4 +161,9 @@ test('the FE table keeps the name of the case it was solved for, and its stress 
   await calc.locator('[data-load="P"]').fill('-9000');
   await expect(caption).toContainText('case "Operating" of N2');
   await expect(calc.locator('[data-role="fe-stale"]')).toContainText('The selected case is N2, case "Case 2"');
+  // The same case with another load: its inputs changed, not the selection.
+  await calc.locator('.wrc__cases button[data-case="0"]').click();
+  await expect(calc.locator('[data-role="fe-stale"]')).toHaveCount(0);
+  await calc.locator('[data-load="P"]').fill('-9000');
+  await expect(calc.locator('[data-role="fe-stale"]')).toHaveText('Inputs have changed since this run of N2, case "Operating". Run it again to compare the case as it is now.');
 });
