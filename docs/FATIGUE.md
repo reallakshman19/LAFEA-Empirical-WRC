@@ -411,7 +411,7 @@ shell the stresses then carry the load within 1 %, with either model. Its limit 
 - **What it needs.** The fillet weld leg. WRC 537's footprint has the weld in it, so the lug itself is taken a leg narrower on every side than the width and length typed.
 - **Loads** as in section 10. The lug ends 1.5 times its longer side above the weld, in one rigid piece. A shorter one is held against warping by that end and reads as little as 0.4 times as much under
   torsion; from this height on its numbers stay within 1 %. A real lug whose end is held close to the shell is so read high.
-- **Refused:** a lug on a pad, a footprint no wider than its two weld legs, a place too near an end, and a mesh with angles under 20 degrees (seen on some very long lugs, over the shell's own radius).
+- **Refused:** a pad that reaches less than 1.2 of shell and pad together past the weld (its stress could not be read), a footprint no wider than its two weld legs, a place too near an end, and a mesh with angles under 20 degrees (seen on some very long lugs, over the shell's own radius).
 
 **Against the solids** (`tools/calculix/solid/lugs-weld.mjs` and its `.json`: 13 blocks with a fillet weld all round, CalculiX, 2 of them again on a finer mesh, within 2.5 %; the app from a case as the tab has it, mesh 2;
 app over solid, under 1 is the unsafe side):
@@ -441,9 +441,28 @@ app over solid, under 1 is the unsafe side):
   The lug's rows are three times as fine for its thickness as the shell's; with the same share they moved by up to 12 %.
 - **Nothing was fitted.** No factor; no WRC 537 number, no cross-check, no other model and no limit changed.
 
-**Not covered:** solids of one height (130 mm on a 120 mm radius), radius over wall 5 to 40, thin lugs 5 to 20 only, a lug on a sphere or a pad, partial welds, the weld's throat and root.
+**On a pad (2026-12-26, ADV/FEA-74).** The run takes a pad too: one piece with the shell, their thicknesses added, as far past the weld all round as the pad typed reaches where it reaches least. The weld's toe is then read over both
+thicknesses, and the shell past the pad's edge over its own. Against 8 solids of lugs on a pad (`tools/calculix/solid/lugs-pad.mjs` and its `.json`, the pad one piece with the pipe and its edge square; 2 again on a finer mesh, within 3 %),
+app over solid, FA / ML / MC / MT, leg 0.5 T:
 
-**Checks.** `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
+| Rm/T, half width round, half length along (÷ Rm) | Pad's thickness ÷ T, reach past the weld ÷ both thicknesses | Highest of the three | Beside the weld, on the pad | On the lug | Past the pad's edge |
+|---|---|---|---|---|---|
+| 10, 0.1, 0.25 | 0.5, 1.6 | 1.42 / 0.99 / 1.08 / 1.58 | 1.42 / 1.21 / 1.10 / 1.96 | 1.39 / 0.99 / 1.08 / 1.58 | 1.15 / 0.98 / 0.94 / 1.80 |
+| 10, 0.1, 0.25 | 1, 1.6 | 1.09 / 0.98 / 1.08 / 1.65 | 1.42 / 1.26 / 1.17 / 1.93 | 1.31 / 0.98 / 1.08 / 1.65 | 1.09 / 0.95 / 0.91 / 1.87 |
+| 20, 0.1, 0.25 | 0.5, 1.6 | 1.27 / 1.50 / 0.95 / 1.63 | 1.48 / 1.50 / 1.08 / 1.74 | 1.40 / 0.97 / 1.06 / 1.30 | 1.12 / 1.04 / 0.95 / 1.42 |
+| 20, 0.1, 0.25 | 1, 1.6 | 1.10 / 1.02 / 0.98 / 1.34 | 1.51 / 1.46 / 0.98 / 1.78 | 1.54 / 0.95 / 1.07 / 1.34 | 1.10 / 1.02 / 0.98 / 1.52 |
+| 20, 0.1, 0.25 | 1, 3 | 1.26 / 1.33 / 0.94 / 1.36 | 1.58 / 1.33 / 1.05 / 1.78 | 1.39 / 0.96 / 1.07 / 1.36 | 1.07 / 0.94 / 0.94 / 1.68 |
+| 20, 0.25, 0.1 | 1, 1.6 | 1.07 / 1.01 / 0.99 / 1.15 | 1.27 / 1.12 / 1.09 / 1.57 | 1.09 / 1.01 / 0.93 / 1.15 | 1.07 / 1.00 / 0.99 / 1.13 |
+| 20, 0.2, 0.2 | 1, 1.6 | 1.14 / 1.06 / 1.00 / 1.11 | 1.48 / 1.50 / 1.10 / 1.84 | 0.67 / 0.94 / 1.06 / 0.77 | 1.14 / 1.05 / 1.00 / 1.29 |
+| 20, 0.05, 0.25 | 1, 1.6 | 1.08 / 1.00 / 1.01 / 1.52 | 1.46 / 1.35 / 1.12 / 1.57 | 1.53 / 1.05 / 1.01 / 1.52 | 1.08 / 1.00 / 0.98 / 1.41 |
+
+Beside the weld it reads high, as without a pad. **Past the pad's edge it reads up to 9 % low, and under MC that edge is the highest place on most of them,** so the highest stress comes out up to 6 % low. By the owner's rule what reads low gets no
+pass: the screen shows the ranges at all three places, and no cycles (`NOT_READ.lugPad`). A hot spot that already fails still says so. On the 12 branches and trunnions on pads of section 9 the pad's edge reads at most 0.56 of the
+highest place under a pull and bending and 0.65 under torsion, so there a miss of that size changes no verdict.
+
+**Not covered:** solids of one height (130 mm on a 120 mm radius), radius over wall 5 to 40, thin lugs 5 to 20 only, a lug on a sphere, partial welds, the weld's throat and root.
+
+**Checks.** `scripts/wrc-lug-pad-check.mjs` and its falsifiers: the pad. `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
 the file's numbers, and the figures on the page. `e2e/wrc-calculator.spec.js` solves the tab's lug example.
 
 ## 13. A pipe shoe's own plates (2026-12-25, ADV/FEA-70)

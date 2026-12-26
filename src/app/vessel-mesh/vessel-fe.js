@@ -46,10 +46,10 @@ const ROUND = 'ROUND'; const RECT = 'RECT'; const TOE = 'TOE';
 function geometryOf(a, { Rm, T }) {
   const pad = a.pad && a.pad.width > 0 && a.pad.thickness > 0 ? a.pad : null;
   const Tpad = pad ? T + pad.thickness : T;
-  const at = { id: a.id, kind: a.kind, theta: (a.angle * Math.PI) / 180, x: a.station, pad, Tpad };
+  const at = { id: a.id, kind: a.kind, theta: (a.angle * Math.PI) / 180, x: a.station, T, pad, Tpad };
   if (a.kind === 'BLOCK') {
     const long = a.halfAlong >= a.halfRound ? 1 : 0; const lug = [a.halfRound, a.halfAlong];
-    return { ...at, shape: TOE, lug, long, wall: 2 * lug[1 - long], half: lug.map((v) => v + a.weldLeg), corner: a.weldLeg, leg: a.weldLeg, up: T / 2 + a.weldLeg, toe: 0, open: true, saddle: false, arm: a.arm, zTop: Rm + T / 2 + a.arm };
+    return { ...at, shape: TOE, lug, long, wall: 2 * lug[1 - long], half: lug.map((v) => v + a.weldLeg), corner: a.weldLeg, leg: a.weldLeg, up: Tpad - T / 2 + a.weldLeg, toe: 0, open: true, saddle: false, arm: a.arm, zTop: Rm + T / 2 + a.arm };
   }
   if (a.kind === 'PLUG') {
     const rect = a.halfRound > 0;
@@ -61,7 +61,7 @@ function geometryOf(a, { Rm, T }) {
 }
 
 /** The length of a round corner half way out through a block's band of rings. */
-const bendLength = ({ corner, Tpad }) => (Math.PI / 2) * (corner + 0.75 * Tpad);
+const bendLength = ({ corner, T, pad }) => (Math.PI / 2) * (corner + 0.75 * T + (pad ? pad.width / 2 : 0));
 
 /** The level's settings, with more columns round a long, narrow lug, so that no column is much wider than its neighbour. */
 function settingsFor(input, level) {
@@ -73,8 +73,9 @@ function settingsFor(input, level) {
 }
 
 /** A quarter of a weld's toe round a lug, n columns: the side along the shell from its middle, the round corner, the other side to its middle. */
-function toeQuarter({ half: [a, b], corner, Tpad }, { n, round }) {
-  const [p, r] = [a - corner, b - corner]; const arc = bendLength({ corner, Tpad });
+function toeQuarter(g, { n, round }) {
+  const { half: [a, b], corner } = g;
+  const [p, r] = [a - corner, b - corner]; const arc = bendLength(g);
   const turn = Math.max(round, 2 * Math.round((0.5 * n * arc) / (arc + p + r)));
   const first = Math.min(n - turn - 1, Math.max(1, Math.round(((n - turn) * r) / (p + r)))); const second = n - turn - first;
   // A little closer together towards the corner, where the stress changes most.
@@ -121,7 +122,11 @@ function readSteps(wall, fine, growth) {
 
 /** The rings' offsets from the footprint: fine at each toe, the toes exact, out to 1.5 walls past the last one. */
 function offsetsOf(g, { T }, lv) {
-  if (g.kind === 'BLOCK') { const steps = readSteps(T, lv.fine, lv.growth); const end = 1.5 * T; return { offsets: [...steps, ...gradedPoints(steps.at(-1), end, lv.fine * T, 0.5 * T, lv.growth), end], padEdge: null, end, fine: lv.fine * T }; }
+  if (g.kind === 'BLOCK') {
+    const steps = readSteps(g.Tpad, lv.fine, lv.growth); const fine = lv.fine * T; const padEdge = g.pad ? g.pad.width : null; // a block's pad is measured from the weld's toe
+    const past = g.pad ? [padEdge, ...readSteps(T, lv.fine, lv.growth).slice(1).map((d) => padEdge + d)] : []; const end = (padEdge ?? 0) + 1.5 * T;
+    return { offsets: [...steps, ...(g.pad ? gradedPoints(steps.at(-1), padEdge, fine, 0.5 * T, lv.growth) : []), ...past, ...gradedPoints([...steps, ...past].at(-1), end, fine, 0.5 * T, lv.growth), end], padEdge, end, fine };
+  }
   const fine = lv.fine * Math.min(T, g.kind === 'TUBE' && !g.solid ? g.tw : T);
   const padEdge = g.pad ? g.toe + g.pad.width : null;
   const end = g.pad ? padEdge + 1.5 * T : g.toe + 1.5 * T;
@@ -153,7 +158,8 @@ export function vesselFeProblems(input, { level = 1 } = {}) {
       if (!(a.radius > 0) && !(a.halfRound > 0 && a.halfAlong > 0)) out.push(`${a.id}: enter its radius, or its two half widths.`);
     } else if (a.kind === 'BLOCK') {
       if (!(a.halfRound > 0 && a.halfAlong > 0 && a.weldLeg > 0)) out.push(`${a.id}: enter its two half widths and its weld leg.`);
-      else if (!(a.arm > a.weldLeg + 2.4 * Math.min(a.halfRound, a.halfAlong))) out.push(`${a.id}: its length from the shell to the load must be more than the weld's leg and 1.2 of its own thickness.`);
+      else if (a.pad && !(a.pad.width > 1.2 * (T + a.pad.thickness))) out.push(`${a.id}: its pad must reach at least 1.2 times the shell and pad's own thickness past the weld, or the stress beside the weld cannot be read.`);
+      else if (!(a.arm > (a.pad?.thickness ?? 0) + a.weldLeg + 2.4 * Math.min(a.halfRound, a.halfAlong))) out.push(`${a.id}: its length from the shell to the load must be more than the weld's leg and 1.2 of its own thickness.`);
     } else out.push(`${a.id}: its kind must be TUBE, PLUG or BLOCK.`);
   }
   if (out.length) return out;
@@ -239,7 +245,7 @@ export function buildVesselFe(input, { level = 1 } = {}) {
       const [s0, x0] = [Rm * g.theta, g.x]; const put2 = (v) => (g.long ? [0, v] : [v, 0]);
       const line = stations.map((v, k) => { const [s, x] = put2(v); return wall(`I:${id}:${k}:0`, s0 + s, x0 + x); });
       // The shell under the lug, held flat across it by the rigid sections.
-      for (let k = 0; k < count - 1; k += 1) for (const f of [0, 1]) quad(`PQ:${id}:${k}:${f}`, [edge[k][f], line[k], line[k + 1], edge[k + 1][f]], 'shell', T);
+      for (let k = 0; k < count - 1; k += 1) for (const f of [0, 1]) quad(`PQ:${id}:${k}:${f}`, [edge[k][f], line[k], line[k + 1], edge[k + 1][f]], 'shell', g.Tpad);
       // The lug, a plate as thick as it is wide. Its own rows are three times as fine for its thickness as the shell's: that is what settles it.
       const foot = stations.map((v) => Rm * Math.cos((g.long ? 0 : v) / Rm)); const longest = g.zTop - Math.min(...foot); const small = lv.fine * Math.min(T, g.wall);
       const steps = [0, ...gradedPoints(0, g.up, small, small, lv.growth), g.up]; const rowStep = (lv.fine / 3) * g.wall; const read = readSteps(g.wall, lv.fine / 3, lv.growth).map((d) => g.up + d);
@@ -254,7 +260,7 @@ export function buildVesselFe(input, { level = 1 } = {}) {
         for (const i of [...(k > 0 && k < count - 1 ? edge[k].map((node) => index.get(node)) : []), ...steps.slice(1).map((__, j) => index.get(lugId(k, j + 1)))]) twist.set(i, legDirection(nodes[own[0]], nodes[i]));
       });
       groups.push(stations.map((_, k) => index.get(lugId(k, heights.length - 1))));
-      return { g, axes, offsets, rings, plug, centre, stations, heights, weldLevel, cap: groups.length - 1, loadPoint: place([0, 0, g.zTop]) };
+      return { g, axes, offsets, padEdge, rings, plug, centre, stations, heights, weldLevel, cap: groups.length - 1, loadPoint: place([0, 0, g.zTop]) };
     }
 
     // The tube, joined to the footprint node to node, its end one rigid piece.
@@ -427,19 +433,19 @@ function reader(fe, evidence, dofIndex) {
   };
   /** A block's hot spots the whole way round its weld's toe, one at the middle of every column, turned to the toe's own direction there (toe-round.js). */
   const roundToe = (a, u, loadCaseId) => {
-    const { g, offsets, stations, heights, weldLevel } = a;
+    const { g, offsets, stations, heights, weldLevel, padEdge } = a; const toes = [{ place: 'WELD', from: 0, t: g.Tpad }, ...(g.pad ? [{ place: 'PAD_EDGE', from: padEdge, t: shell.T }] : [])];
     const outline = toeOutline(g, fe.settings);
     const toe = outline.flatMap(({ at, normal }, q) => {
       const next = outline[(q + 1) % m]; const sum = add(normal, next.normal); const [ns, nx] = sum.map((v) => v / Math.hypot(...sum));
-      return [['outside', 'TOP'], ['inside', 'BOTTOM']].map(([face, surface]) => {
+      return toes.flatMap(({ place, from, t }) => [['outside', 'TOP'], ['inside', 'BOTTOM']].map(([face, surface]) => {
         const rows = [];
-        for (let k = 0; k < offsets.length - 1 && (rows.length < 2 || rows.at(-1).d < shell.T); k += 1) {
+        for (let k = offsets.indexOf(from); k < offsets.length - 1 && (rows.length < 2 || rows.at(-1).d < from + t); k += 1) {
           const [p, r] = ['a', 'b'].map((half) => stressIn(`RQ:${g.id}:${k}:${q}:${half}`, u, loadCaseId, surface));
           rows.push({ d: (offsets[k] + offsets[k + 1]) / 2, value: p.map((v, i) => (v + r[i]) / 2) });
         }
-        const [x, h, xh] = hotSpot(rows, 0, shell.T);
-        return { place: 'WELD', at: add(at, next.at).map((v) => v / 2), normal: [ns, nx], face, across: ns * ns * h + nx * nx * x + 2 * ns * nx * xh, along: nx * nx * h + ns * ns * x - 2 * ns * nx * xh, shear: (x - h) * ns * nx + xh * (ns * ns - nx * nx) };
-      });
+        const [x, h, xh] = hotSpot(rows, from, t);
+        return { place, at: add(at, next.at).map((v, i) => v / 2 + from * [ns, nx][i]), normal: [ns, nx], face, across: ns * ns * h + nx * nx * x + 2 * ns * nx * xh, along: nx * nx * h + ns * ns * x - 2 * ns * nx * xh, shear: (x - h) * ns * nx + xh * (ns * ns - nx * nx) };
+      }));
     });
     // On the lug, a leg up, over its own thickness; both faces of the plate, at the middle of every column and at its two ends, where
     // bending along the lug is highest: the straight line through the two nearest columns.

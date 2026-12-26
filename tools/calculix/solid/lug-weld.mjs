@@ -16,11 +16,13 @@ const LOADS = { FA: [2, 1000], FL: [0, 1000], FC: [1, 1000], ML: [4, 1e6], MC: [
  * Returns, per unit load, the outside's hot spot at every column from the middle of the long side (along the pipe) round the corner to the middle of the other, as
  * { at: [round, along] of the toe from the lug's middle, normal, across, along, shear } to the toe: `run` on the pipe from 0.4 and 1.0 of its wall, `lug` up the
  * block from 0.4 and 1.0 of its own smaller width.
+ * pad: { width, thickness }: a plate of that thickness on the pipe, one piece with it, reaching `width` past the weld's toe all round; the lug stands on it, `run` is then read on the
+ * pad over both thicknesses, and `edge` on the pipe past the pad's edge.
  */
-export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, corner, height, L }, { E = 200000, nu, mesh: options = {}, threads } = {}) {
+export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, corner, height, L, pad = null }, { E = 200000, nu, mesh: options = {}, threads } = {}) {
   const { fine = 0.25, wall = 2, side = 0.8, turn = 4, coarse = 1 } = options;
-  const Ro = Rm + T / 2; const top = Ro + height; const a = Ro * Math.sin(halfRound / Rm); const b = halfAlong; const rc = corner;
-  const lugWall = 2 * Math.min(a, b); const width = leg + 3 * T; const h = fine * T;
+  const tp = pad?.thickness ?? 0; const Tp = T + tp; const Ro = Rm + T / 2 + tp; const top = Ro + height; const a = (Ro - tp) * Math.sin(halfRound / Rm); const b = halfAlong; const rc = corner;
+  const lugWall = 2 * Math.min(a, b); const past = pad ? leg + pad.width : 0; const width = pad ? past + 3 * T : leg + 3 * T; const h = fine * T;
   const line = (length) => { const step = side * T; return graded(0, length, { fine: Math.min(length, 0.35 * step), coarse: step, growth: 1.4, at: 'end' }); };
   // The quarter's outline from (a, 0): up the side along the pipe, round the corner, and back to (0, b). [plan point (y, x), its outward normal]
   const up1 = line(b - rc); const back = line(a - rc).reverse(); const half = Math.PI / 2;
@@ -43,13 +45,14 @@ export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, c
   const share = (q) => { const [y, x] = at(q)[0]; const [yb, xb] = at(bend)[0]; return q <= bend ? [1, 0.5 * (x / xb) + (0.5 * q) / bend] : [0.5 * (y / yb) + (0.5 * (m - q)) / (m - bend), 1]; };
   const frame = (p, r) => (q) => { const [k, l] = [Math.floor(q + 1e-9), Math.ceil(q - 1e-9)]; const [s, t] = mix(share(k), share(l), q - k); return [p * s, r * t]; };
 
-  const mesh = new Bricks(); const pipe = layers(Ro - T, Ro, wall); const CUTS = 4;
+  const mesh = new Bricks(); const pipe = layers(Ro - Tp, Ro - tp, wall); const plate = pad ? layers(Ro - tp, Ro, Math.max(1, Math.round((wall * tp) / T))) : []; const CUTS = 4;
+  if (pad && !(pad.width > 1.1 * Tp)) throw new Error('The pad is narrower than the read distance.');
   const both = (map) => { mesh.brick(map); mesh.brick((u, v, w) => { const [x, y, z] = map(u, v, w); return [-x, y, z]; }); };
-  const onWall = (f) => { for (let k = 0; k < wall; k += 1) both((u, v, w) => { const [s, x] = f(u, v); const R = lerp(pipe[k], pipe[k + 1], w); return [x, R * Math.sin(s / Ro), R * Math.cos(s / Ro)]; }); };
+  const onWall = (f, padded = false) => { for (const radii of padded ? [pipe, plate] : [pipe]) for (let k = 0; k < radii.length - 1; k += 1) both((u, v, w) => { const [s, x] = f(u, v); const R = lerp(radii[k], radii[k + 1], w); return [x, R * Math.sin(s / Ro), R * Math.cos(s / Ro)]; }); };
   const z = (v) => v / height; const lugRead = [0.4 * lugWall, lugWall].map((d) => leg + d); const step = Math.min(h, 0.15 * lugWall);
   const up = [...layers(0, leg, CUTS).slice(0, -1), ...graded(leg, lugRead[0], { fine: step, coarse: 0.3 * lugWall, growth: 1.5, at: 'start' }).slice(0, -1), ...graded(lugRead[0], lugRead[1], { fine: 0.2 * lugWall, coarse: 0.3 * lugWall, growth: 1.5, at: 'start' }).slice(0, -1), ...graded(lugRead[1], height, { fine: 0.25 * lugWall, coarse: 0.5 * lugWall, growth: 1.5, at: 'start' })].map(z);
   const standing = (plan) => { for (let j = 0; j < up.length - 1; j += 1) both((u, v, w) => { const [y, x] = plan(u, v); return [x, y, lerp(Math.sqrt(Ro * Ro - y * y), top, lerp(up[j], up[j + 1], w))]; }); };
-  const patch = (plan) => { onWall((u, v) => flat(plan(u, v))); standing(plan); };
+  const patch = (plan) => { onWall((u, v) => flat(plan(u, v)), Boolean(pad)); standing(plan); };
 
   // The block: a rectangular core, then a blend to its outline.
   const inset = 0.45 * Math.min(a, b); const core = frame(a - inset, b - inset);
@@ -68,8 +71,10 @@ export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, c
   }
   // Outward: rings with an edge on each read point, a blend to a rectangle, then a grid.
   const rings = layers(0, leg, CUTS);
-  for (const [p, r, small, large] of [[leg, leg + 0.4 * T, h, h], [leg + 0.4 * T, leg + T, h, 2 * h], [leg + T, width, 2 * h, 0.4 * T * coarse + h]]) rings.push(...graded(p, r, { fine: small, coarse: large, growth: 1.5, at: 'start' }).slice(1));
-  for (let k = 0; k < rings.length - 1; k += 1) for (let q = 0; q < m; q += 1) onWall((u, v) => beyond(q + v, lerp(rings[k], rings[k + 1], u)));
+  const reads = pad ? [[leg, leg + 0.4 * Tp, h, h], [leg + 0.4 * Tp, leg + Tp, h, 2 * h], [leg + Tp, past, h, 0.4 * T * coarse + h, 'end'], [past, past + 0.4 * T, h, h], [past + 0.4 * T, past + T, h, 2 * h], [past + T, width, 2 * h, 0.4 * T * coarse + h]]
+    : [[leg, leg + 0.4 * T, h, h], [leg + 0.4 * T, leg + T, h, 2 * h], [leg + T, width, 2 * h, 0.4 * T * coarse + h]];
+  for (const [p, r, small, large, at = 'start'] of reads) rings.push(...graded(p, r, { fine: small, coarse: large, growth: 1.5, at }).slice(1));
+  for (let k = 0; k < rings.length - 1; k += 1) for (let q = 0; q < m; q += 1) onWall((u, v) => beyond(q + v, lerp(rings[k], rings[k + 1], u)), rings[k + 1] <= past + 1e-9);
   const margin = width + Math.max(30, 2 * T); const [S, X] = [flat([a, 0])[0] + margin, b + margin]; const far = frame(S, X);
   if (S > 0.8 * Math.PI * Ro || X > 0.45 * L) throw new Error('The rings reach too far on the pipe.');
   const blend = graded(0, 1, { fine: 0.2, coarse: 0.34, growth: 1.5, at: 'start' });
@@ -87,10 +92,11 @@ export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, c
   };
   const extrapolate = ([p, r]) => Object.fromEntries(Object.keys(p).map((k) => [k, hotSpot(p[k], r[k])]));
   const columns = outline.map(([, normal], q) => ({ q, normal, at: beyond(q, leg) }));
-  const run = (load) => columns.map(({ q, normal: [ns, nx], at: toe }) => ({ at: toe, normal: [ns, nx], ...extrapolate([0.4 * T, T].map((d) => {
-    const [s, x] = beyond(q, leg + d); const [hoop, along, shear] = ['h', 'x', 's'].map((key) => pipeStress(mesh, solved[load], { x, angle: s / Ro, radius: Ro, key }));
+  const runAt = (from, t, radius) => (load) => columns.map(({ q, normal: [ns, nx] }) => ({ at: beyond(q, from), normal: [ns, nx], ...extrapolate([0.4 * t, t].map((d) => {
+    const [s, x] = beyond(q, from + d); const [hoop, along, shear] = ['h', 'x', 's'].map((key) => pipeStress(mesh, solved[load], { x, angle: s / Ro, radius, key }));
     return { across: ns * ns * hoop + nx * nx * along + 2 * ns * nx * shear, along: nx * nx * hoop + ns * ns * along - 2 * ns * nx * shear, shear: (along - hoop) * ns * nx + shear * (ns * ns - nx * nx) };
   })) }));
+  const run = runAt(leg, Tp, Ro); // on the pipe, or its pad
   const lug = (load) => columns.map(({ q, normal: [c, d], at: toe }) => ({ at: toe, normal: [c, d], ...extrapolate(lugRead.map((v) => {
     const [y, x] = at(q)[0]; const id = mesh.find([x, y, lerp(Math.sqrt(Ro * Ro - y * y), top, z(v))]);
     if (!id) throw new Error('A read point on the lug has no node.');
@@ -98,5 +104,5 @@ export function solidWeldedLug(root, name, { Rm, T, halfRound, halfAlong, leg, c
     return { across: s[2], along: c * c * s[0] + d * d * s[1] - 2 * c * d * s[3], shear: c * s[5] - d * s[4] };
   })) }));
   const all = (f) => Object.fromEntries(Object.keys(LOADS).map((load) => [load, f(load)]));
-  return { elements: mesh.elements.length, columns: m, lugWall, run: all(run), lug: all(lug), turn: Object.fromEntries(['ML', 'MC', 'MT'].map((c) => [c, solved[c].movement[LOADS[c][0]]])) };
+  return { elements: mesh.elements.length, columns: m, lugWall, run: all(run), lug: all(lug), ...(pad ? { edge: all(runAt(past, T, Ro - tp)) } : {}), turn: Object.fromEntries(['ML', 'MC', 'MT'].map((c) => [c, solved[c].movement[LOADS[c][0]]])) };
 }

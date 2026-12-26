@@ -5,6 +5,7 @@ node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube'
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
+node tools/calculix/solid/lugs-pad.mjs     # lugs on a pad, with their weld (26 Dec 2026): 10 solids, about 45 minutes with --jobs 2 (docs/FATIGUE.md, section 12)
 node tools/calculix/solid/settle.mjs --write     # no solids: the app's own three meshes of every joint above, and what the 2 % swing lets pass (docs/MESH-SWINGS.md), about 25 minutes
 node tools/calculix/solid/shoe-plates.mjs     # pipe shoes with one plate (25 Dec 2026): 11 solids, about 35 minutes with --jobs 2
 ```
