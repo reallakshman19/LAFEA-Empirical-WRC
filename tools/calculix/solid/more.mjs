@@ -115,10 +115,13 @@ async function main() {
   if (problems.length) process.exit(1);
 }
 
+/** The same models of other joints, for thick.mjs. */
+export { LOADS, MESH, NU, PIPE, SIDES, each, joint, nameOf };
+
 /** A model's input for the app's rigid weld, for settle.mjs. */
 export const weldInputs = () => LIST.map((s) => ({ name: nameOf(s), input: { ...inputOf(s), weldLink: 'RIGID' } }));
 
-if (!isMain(import.meta.url)) { /* read by settle.mjs */ } else if (process.argv[2] === '--one') {
+if (!isMain(import.meta.url)) { /* read by settle.mjs and thick.mjs */ } else if (process.argv[2] === '--one') {
   const [name, side, root, mesh] = process.argv.slice(3);
   answer(SIDES[side](MODELS[name], root, Number(mesh)));
 } else await main();

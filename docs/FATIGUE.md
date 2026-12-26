@@ -274,7 +274,7 @@ unsafe side:
 - **It reads high because the weld is rigid.** A real weld gives a little. The solids have a weld of the same leg.
 - **It settles better than the old reading.** On the 10, 0.55 branch without a pad, mesh 1 to 2 to 3, the largest moves by 0.1 and -1.4 % (ML), -2.6 and -7.3 % (MC), and -0.1 and 0.2 % (MT). On the
   run's side, which the screen read before, MC rises by 3.6 and 5.7 %. A range that does not pass the verdict still gets no cycles.
-- **Not compared:** a tube as thick as the pipe, other weld legs, the inside face, the pad's edge.
+- **Not compared:** other weld legs (a tube as thick as the pipe: section 11), the inside face, the pad's edge.
 
 **Checks.** `scripts/wrc-toe-round-check.mjs`: the stresses read on the tube carry the load applied (within 8 %), the pipe's agree with the axis points (within
 1 %), and a made-up linear stress is read exactly; `wrc-fatigue-not-read-check.mjs`: the figures on the screens, from the solids' file, and that a branch's torsion gets no pass (N7).
@@ -394,6 +394,23 @@ are as they were. It changes the numbers of the rigid weld alone: the Branch and
 - **A very thick pipe** was tried too, with four more solids by the same program (not in `more.json`): trunnions 3, 0.55 with half and all of the pipe's wall, 10, 0.55 with all of it, and the Trunnion
   tab's own example on its pad with a 10.97 mm leg. The highest range reads 9 to 80 % high under a pull and bending and 10 to 30 % high under torsion. On the example the pipe's side alone reads 21 to 24 % low under MC,
   but the trunnion's side is the higher one there.
+- **Attachments as thick as the pipe (2026-12-26, ADV/FEA-75,** `tools/calculix/solid/thick.mjs` and its `.json`): 5 branches and 5 trunnions with all of the pipe's wall and a weld leg of half of it. The two solved again on
+  a finer mesh move by 1.1 % at most. The app reads **high on all 10, under every load**: 4 to 46 % under a pull and bending, 1 to 20 % under torsion. The notes above both screens now say so in place of "was not
+  compared". No verdict, number or limit changed, and a range with torsion in it still gets no pass: that is the owner's rule for these tabs, whatever the wall. Left, the app over the solid, the higher of the two sides; right,
+  the solid's tube side over its pipe side, which is lower than with half the wall:
+
+| Rm/T, d/D, pad | FA | ML | MC | MT | FA | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|
+| branch 5, 0.55, none | 1.39 | 1.36 | 1.28 | 1.12 | 0.97 | 1.21 | 0.97 | 1.22 |
+| branch 10, 0.35, none | 1.22 | 1.24 | 1.12 | 1.14 | 0.75 | 0.92 | 0.77 | 1.69 |
+| branch 10, 0.55, none | 1.17 | 1.30 | 1.09 | 1.11 | 0.90 | 0.99 | 0.87 | 1.12 |
+| branch 20, 0.55, none | 1.10 | 1.12 | 1.06 | 1.12 | 0.84 | 0.93 | 0.85 | 1.25 |
+| branch 10, 0.55, 0.33 | 1.29 | 1.28 | 1.23 | 1.08 | 1.46 | 1.68 | 1.47 | 1.77 |
+| trunnion 5, 0.55, none | 1.46 | 1.35 | 1.14 | 1.20 | 0.99 | 1.03 | 0.78 | 1.37 |
+| trunnion 10, 0.35, none | 1.22 | 1.13 | 1.11 | 1.16 | 0.69 | 0.75 | 0.61 | 1.81 |
+| trunnion 10, 0.55, none | 1.18 | 1.11 | 1.09 | 1.10 | 0.79 | 0.78 | 0.69 | 1.40 |
+| trunnion 20, 0.55, none | 1.08 | 1.07 | 1.04 | 1.07 | 0.65 | 0.68 | 0.64 | 1.62 |
+| trunnion 10, 0.55, 0.33 | 1.43 | 1.35 | 1.26 | 1.01 | 1.00 | 1.06 | 0.91 | 1.97 |
 
 **Checks.** `scripts/wrc-weld-twist-check.mjs` and its falsifiers: which nodes turn and about what, that nothing else in the reduced system moves, and that on three meshes the hot spots of one joint
 move by 2 % or less, where they moved by up to 14 %. `wrc-toe-round-check.mjs` R1 now counts the tube wall's own bending in the moment it adds up, which it had left out: on a nearly flat
