@@ -71,7 +71,7 @@
        0.9624841767141306,
        0.9684872621451799
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "ML": {
       "meshes": [
@@ -134,7 +134,7 @@
        5.990684754767351,
        6.033297617398581
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "ML": {
       "meshes": [
@@ -142,7 +142,7 @@
        116.31656509461936,
        116.45163982892339
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -184,7 +184,7 @@
        198.95304327744424,
        199.05179071749586
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -392,7 +392,7 @@
        57.097153323478764,
        57.16599272878119
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -447,7 +447,7 @@
        127.30171178501679,
        127.85612578525806
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -489,7 +489,7 @@
        743.3585034567466,
        743.1894611188368
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -586,7 +586,7 @@
        380.40674646523956,
        380.388024105622
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -641,7 +641,7 @@
        580.8355295698416,
        579.6871972422294
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -649,7 +649,7 @@
        841.4957532657919,
        843.0429316738783
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -932,7 +932,7 @@
        504.2675827421167,
        504.1427464544679
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -1043,7 +1043,7 @@
        660.1875425272926,
        661.2089885890189
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -1085,7 +1085,7 @@
        939.757199091244,
        940.6015777158971
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [
@@ -1237,7 +1237,7 @@
        2102.0444466463487,
        2115.8507032608386
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MC": {
       "meshes": [
@@ -1245,7 +1245,7 @@
        3418.0817446557967,
        3429.9762060276935
       ],
-      "verdict": "NOT_CONVERGED"
+      "verdict": "PASS"
      },
      "MT": {
       "meshes": [

@@ -86,7 +86,7 @@ function summaryHtml(items) {
   return `<span data-role="convergence-summary">${summaryWords(items.filter((item) => !item.category))}</span>${categories.length ? `; behind the stress categories: <span data-role="convergence-categories">${summaryWords(categories)}</span>` : ''}`;
 }
 
-export const CONVERGENCE_RULES = 'A pass needs a converging trend, and both the change on the finest mesh and the estimated error left (GCI, factor 1.25) within the core\'s limit for that quantity: 5 % for structural stress, 3 % for a section stress, 2 % for an energy ratio, 1 % for a displacement or temperature. A number that goes up and down never passes. Singular: a stress at a sharp corner that keeps growing, so it has no finite value.';
+export const CONVERGENCE_RULES = 'A pass needs a converging trend, and both the change on the finest mesh and the estimated error left (GCI, factor 1.25) within the core\'s limit for that quantity: 5 % for structural stress, 3 % for a section stress, 2 % for an energy ratio, 1 % for a displacement or temperature. A number that goes up and down between meshes passes only when it swings by no more than 2 % in all (1 % for a displacement or temperature); its error left is then not estimated. Singular: a stress at a sharp corner that keeps growing, so it has no finite value.';
 
 /** The whole section, or a plain sentence while there are fewer than three meshes. */
 export function convergenceHtml(study, { shown = SHOWN_MESHES - 1, judging = false, open = true } = {}) {

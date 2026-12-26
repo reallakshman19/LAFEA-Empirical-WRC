@@ -236,7 +236,7 @@ but the mesh nears it slowly (model 3 in-plane: 3.03, 3.17, 3.26, then 3.35 and 
 finer meshes in a scratch copy) and the place is inside the
 metal either way. Repaired, models 11, 12, 13 and 15 have 11 of 12 weld-line peaks SINGULAR (model 13 in torsion goes up
 and down). At EPRI's points 9 of the 12 pass. The other three move under 1.5 % over the three meshes, but not steadily, and
-the module passes only a steady trend.
+the module passed only a steady trend then (a swing of up to 2 % passes since 2026-12-25, [MESH-SWINGS.md](MESH-SWINGS.md)).
 
 With a pad there is no reading at these points: TR-110996 covers unreinforced branches only. The page then reads C at the
 weld line, says so, and never marks it Pass (`convergence/branch-series.js`). Guarded by `scripts/wrc-branch-peak-check.mjs` and its falsifiers.

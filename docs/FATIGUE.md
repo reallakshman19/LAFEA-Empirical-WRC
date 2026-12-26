@@ -64,9 +64,8 @@ every hot spot has a verdict and fits; one converged hot spot that fails makes i
 | Branch, out-of-plane, 1 kN·m (rigid weld) | Weld toe | 161.130 MPa | diverging, +5.2 % on mesh 3 | no verdict |
 | Branch, torsion, 1 kN·m (rigid weld) | Weld toe | 16.170 MPa | oscillating, under 0.1 % in all | no verdict |
 
-An oscillating number never passes the shared verdict, however small the swing (src/core/mesh-convergence/verdict.js).
-That rule is the app's, for every FE number, and is unchanged here; whether a swing well inside the limit should pass is
-the owner's to decide. Torsion loads the toe in shear: until the principal stress was read (section 7) its row was 0.540 MPa and
+That was the state on 2026-12-24. Since 2026-12-25 a number that goes up and down between meshes passes when it swings by no more than 2 % in all
+(src/core/mesh-convergence/verdict.js, the owner's decision, for every FE number of the app; [MESH-SWINGS.md](MESH-SWINGS.md) lists what newly passes). Torsion loads the toe in shear: until the principal stress was read (section 7) its row was 0.540 MPa and
 nearly all mesh.
 
 **The branch tab** has no loads, so it gives, for 1 kN·m of each moment alone (in-plane, out-of-plane, torsion), the
@@ -345,11 +344,11 @@ are as they were. It changes the numbers of the rigid weld alone: the Branch and
 
 | | Before | Now |
 |---|---|---|
-| 10 nozzles, 4 loads | 13 of 40 | 31 of 40 |
+| 10 nozzles, 4 loads | 13 of 40 | 25 of 40 (31 until it was counted again on 2026-12-25) |
 | 20 branches and trunnions, 4 loads | 6 of 80 | 17 of 80 |
 | The largest move from mesh 2 to mesh 3, any place | 14.7 % | 5.7 % |
 
-**Most that still miss it now move by 2 % or less** but not steadily in one direction, and the check gives no pass without a steady trend. That rule is the owner's and was not touched.
+**Most that still miss it now move by 2 % or less** but not steadily in one direction, and the check gives no pass without a steady trend. That rule is the owner's and was not touched then; on 2026-12-25 the owner let a swing of up to 2 % pass ([MESH-SWINGS.md](MESH-SWINGS.md)).
 
 **Against the solids** (`tools/calculix/solid/more.json`, the app's side run again; mesh 2; the highest range on either side of the weld, app over solid; under 1 is the unsafe side):
 
@@ -438,7 +437,7 @@ app over solid, under 1 is the unsafe side):
 - **Under torsion** a lug up to 2 shell walls thick reads 39 to 82 % high. On 4 of the 6 thicker ones its own side reads 16 to 34 % low. The higher of the two sides is still above the solid's on all 13, but the wall correction (section 3)
   counts more on a thick lug than on the shell: with it, the block 10, 0.2, 0.2 on a shell of 25 mm or more would come out 16 % low. **So a range with torsion in it gets no pass on a lug more than 2 shell walls
   thick,** by the owner's rule that what reads low gets none. That limit is where the solids stop supporting it, not a fitted number. A thinner lug's torsion is judged.
-- **The convergence check:** 79 of 104 readings pass (13 lugs, 4 loads, 2 sides). The largest move from mesh 2 to 3 is 3.9 %; most that miss it move by under 1 %, but not steadily in one direction.
+- **The convergence check:** 79 of 104 readings pass (13 lugs, 4 loads, 2 sides). The largest move from mesh 2 to 3 is 3.9 %; most that miss it move by under 1 %, but not steadily in one direction. With a swing of up to 2 % allowed (2026-12-25), 94 pass.
   The lug's rows are three times as fine for its thickness as the shell's; with the same share they moved by up to 12 %.
 - **Nothing was fitted.** No factor; no WRC 537 number, no cross-check, no other model and no limit changed.
 

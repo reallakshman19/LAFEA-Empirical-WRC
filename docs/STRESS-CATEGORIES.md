@@ -129,15 +129,15 @@ shoe 22.5 and 35.0, 51.0, 28.4 and 68.6; the convergence column was judged again
 
 | Case | Pm | PL | with Pb (or Q) | Limits | Convergence of the FE numbers |
 |---|---|---|---|---|---|
-| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | PL not passed, the sum passed |
+| Shoe, sustained | 20.2 | 23.2 | 35.1 | 120, 180, 180 | passed (PL since 2026-12-25: it swings by 0.3 %) |
 | Shoe, thermal | – | – | 52.0 | 360 | passed |
-| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | neither passed |
+| Shoe, occasional | 20.2 | 30.9 | 71.8 | 159.6, 239.4, 239.4 | passed (both since 2026-12-25: they swing by 0.2 and 0.3 %) |
 
 **The trunnion's example has no categories since 2026-12-24:** beside its trunnion the weld toe cannot be read
 (docs/PIPE-TRUNNION.md, "Where the weld toe is read"), so the highest section is not known, and the tab says so. It had Pm 211.0, PL 213.5
 and 220.5 with Q. It is over by its pressure alone, as Kellogg finds on the tab (252.6 against 206.8). Of the numbers not passed,
 none moves more than 0.3 % between meshes, but their changes do not shrink steadily, which the shared rule (roadmap 1.1)
-never passes. The page then says "unconfirmed".
+passes only for a swing of up to 2 % ([MESH-SWINGS.md](MESH-SWINGS.md)). For any other the page says "unconfirmed".
 
 ## 7. Not covered
 

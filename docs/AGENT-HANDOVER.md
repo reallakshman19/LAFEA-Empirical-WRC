@@ -35,6 +35,7 @@ the authority; this is the index. The app has two kinds of result, hand methods 
 | Branch tab (the trunnion's model with the hole open) | `src/app/branch/` | [BRANCH.md](BRANCH.md) | EPRI TR-110996, solid models, CalculiX |
 | Pipe shoe, bare pipe, skirt, external pressure tabs | `src/app/shoe/`, `barepipe/`, `skirt/`, `extpressure/` | PIPE-SHOE-PLAN, BARE-PIPE, SKIRT, EXTERNAL-PRESSURE | Their own checks, CalculiX for the shoe, a skirt and a buckling case |
 | Three meshes and a verdict for every FE number | `src/core/mesh-convergence/`, `src/app/convergence/` | HANDOVER §3 | `*convergence*` checks |
+| The convergence verdict of every FE number, and the 2 % swing | `src/core/mesh-convergence/`, `src/app/convergence/` | HANDOVER 3.3zz21, [MESH-SWINGS.md](MESH-SWINGS.md) | `lafea-mesh-convergence`, `wrc-mesh-swings` |
 | Stress categories; fatigue screen (IIW hot spots) | `src/app/stress-categories/`, `src/app/fatigue/` | [STRESS-CATEGORIES.md](STRESS-CATEGORIES.md), [FATIGUE.md](FATIGUE.md) | `lafea-toe-categories`, `wrc-fatigue-*` |
 | Several attachments in one model | `src/app/vessel-mesh/` | [VESSEL-MESH.md](VESSEL-MESH.md) | `wrc-vessel-mesh`, `wrc-vessel-shell`, `wrc-several-attachments`, `wrc-whole-shell` |
 | The second code, CalculiX: shells in CI, solids by hand | `tools/calculix/`, page `public/calculix/` | [tools/calculix/README.md](../tools/calculix/README.md), [FE-ACCURACY.md](FE-ACCURACY.md) | `.github/workflows/calculix.yml` |

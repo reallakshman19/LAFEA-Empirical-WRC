@@ -4,7 +4,8 @@
  *  1. Closed form: f = f0 + C·h^p on three meshes gives back p and f0, with equal and with unequal mesh ratios.
  *  2. The core's rules, not copies that can drift: the publication policy of runContinuumConvergenceStudy and the
  *     acceptance limits of mesh-convergence-framework.js are the ones used.
- *  3. An oscillating series is flagged on every kind of number and never passes, however small its swing.
+ *  3. An oscillating series is flagged on every kind of number. It passes when it swings by no more than 2 % in all, or the quantity's own
+ *     limit where that is less (the owner's decision of 2026-12-25), with no estimate of what is left; read at a sharp corner, never.
  *  4. A corner that keeps growing is singular; a smooth number that does the same is "not converged".
  *  5. A number that converges slowly does not pass on a small last change alone (the GCI is held to the same limit).
  *  6. The pipe shoe's mesh table (docs/HANDOVER.md 3.3zz5) as judged: scripts/shoe-fe-check.mjs solves it again.
@@ -12,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  PUBLISHABLE_TRENDS, SEQUENCE_RULES, SEQUENCE_TRENDS, classifySequence, judgeConvergence, meshSizesFromCounts, observedOrderFor, summarizeVerdicts,
+  PUBLISHABLE_TRENDS, SEQUENCE_RULES, SEQUENCE_TRENDS, SWING_LIMIT, classifySequence, judgeConvergence, meshSizesFromCounts, observedOrderFor, summarizeVerdicts,
 } from '../src/core/mesh-convergence/index.js';
 import { LAFEA_CONTINUUM_CONVERGENCE_PUBLICATION_POLICY as POLICY } from '../src/workspace/lafea-continuum-convergence-study.js';
 import { canonicalQuantityHistory, qualifyConvergence } from '../src/core/lafea-meshing/mesh-convergence-framework.js';
@@ -63,16 +64,25 @@ for (const [quantity, limit] of [['STRAIN_ENERGY', 0.02], ['SELECTED_DISPLACEMEN
   assert.equal(at(1).limit, limit);
 }
 
-// 3. Oscillating: flagged and never a pass.
-for (const values of [[10, 12, 11], [100, 100.01, 100.005], [-5, -4.9, -4.95], [102.646, 102.259, 102.423]]) {
-  for (const kind of ['SMOOTH', 'PEAK']) {
+// 3. Oscillating: flagged, and a pass only when the whole swing is small.
+assert.equal(SWING_LIMIT, 0.02, 'the owner\'s 2 %');
+for (const [values, small] of [[[10, 12, 11], false], [[100, 100.01, 100.005], true], [[-5, -4.89, -4.95], false], [[-5, -4.96, -4.98], true], [[102.646, 102.259, 102.423], true]]) {
+  for (const kind of ['SMOOTH', 'PEAK', 'CORNER']) {
     const j = judgeConvergence({ values, meshSizes: uneven, quantity: WELD, kind });
     assert.equal(j.trend, 'OSCILLATORY', `${values}: oscillating`);
-    assert.equal(j.verdict, 'NOT_CONVERGED', `${values} (${kind}): an oscillating series is not converged`);
-    assert.equal(j.richardson, null, 'and has no Richardson value');
-    assert.match(j.reason, /up and down/u);
+    assert.equal(j.verdict, small && kind !== 'CORNER' ? 'PASS' : 'NOT_CONVERGED', `${values} (${kind})`);
+    assert.deepEqual([j.richardson, j.gci], [null, null], 'and has no Richardson value and no estimated error');
+    if (kind !== 'CORNER') { assert.match(j.reason, /up and down/u); assert.match(j.reason, small ? /inside the 2\.0 % allowed.*not estimated/u : /over the 2\.0 % allowed/u); }
   }
 }
+// The whole swing counts, not the last change: 100 → 97.5 → 97.6 moves 0.1 % at the end and 2.6 % in all.
+assert.equal(judgeConvergence({ values: [100, 97.5, 97.6], meshSizes: uneven, quantity: WELD }).verdict, 'NOT_CONVERGED');
+for (const [quantity, allowed] of [['SELECTED_DISPLACEMENT', 0.01], ['STRAIN_ENERGY', 0.02], ['SCL_MEMBRANE_STRESS', 0.02], ['SCL_MEMBRANE_PLUS_BENDING_STRESS', 0.02], [WELD, 0.02]]) {
+  const swings = (by) => judgeConvergence({ values: [100 * (1 - by / 2), 100 * (1 + by / 2), 100], meshSizes: uneven, quantity }).verdict;
+  assert.equal(swings(allowed * 0.99), 'PASS', `${quantity}: just inside`); assert.equal(swings(allowed * 1.01), 'NOT_CONVERGED', `${quantity}: just outside`);
+}
+// One that keeps moving one way without slowing down is not a swing, however little it moves.
+assert.equal(judgeConvergence({ values: [100, 100.1, 100.3], meshSizes: uneven, quantity: WELD }).verdict, 'NOT_CONVERGED');
 near(judgeConvergence({ values: [102.646, 102.259, 102.423], meshSizes: uneven, quantity: WELD }).swing, 0.387 / 102.423, 1e-9, 'the swing is over all three meshes');
 
 // 4. Singular: the lug's corner on its three meshes, and a power law.
@@ -107,8 +117,11 @@ assert.equal(judgeConvergence({ values: [-249.61, -285.47, -366.75], meshSizes: 
   assert.equal(of('WL pad edge outside along').trend, 'DIVERGENT');
   assert.equal(of('WL pad edge outside along').verdict, 'NOT_CONVERGED');
   assert.equal(of('W pad edge inside along').trend, 'OSCILLATORY');
-  assert.equal(of('W pad edge inside along').verdict, 'NOT_CONVERGED');
-  assert.equal(of('WC pad edge inside along').verdict, 'NOT_CONVERGED');
+  assert.equal(of('W pad edge inside along').verdict, 'PASS', 'swings 1.5 % in all');
+  assert.equal(of('WL shoe outside along').trend, 'OSCILLATORY');
+  assert.equal(of('WL shoe outside along').verdict, 'NOT_CONVERGED', 'swings 5.4 % in all');
+  assert.deepEqual(judged.filter((j) => j.trend === 'OSCILLATORY' && j.verdict === 'PASS').map((j) => j.name),
+    ['W pad edge inside along', 'WC shoe inside around', 'WC pad edge outside along', 'WC pad edge outside around', 'WC pad edge inside along'], 'the five that swing by no more than 2 %');
 }
 
 // 7. Refusals, and the summary line.

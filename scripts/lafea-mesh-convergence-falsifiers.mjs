@@ -1,7 +1,7 @@
 /**
  * Falsifiers for scripts/lafea-mesh-convergence-check.mjs (roadmap 1.1): each breaks the convergence judgement in
- * memory (scripts/lib/falsify.mjs); the check must fail. The first two are the roadmap's: an oscillating series that is
- * not flagged.
+ * memory (scripts/lib/falsify.mjs); the check must fail. The first are the roadmap's: an oscillating series that is
+ * not flagged, or that passes though it swings by more than the 2 % the owner allowed on 2026-12-25.
  */
 import { isMain, runFalsifiers } from './lib/falsify.mjs';
 
@@ -12,8 +12,14 @@ const one = (name, file, find, replace) => ({ name, mutations: [{ file, find, re
 export const CHECK = 'scripts/lafea-mesh-convergence-check.mjs';
 export const FALSIFIERS = [
   one('an oscillating series is not seen as one', SEQUENCE, "if (differences.some((value, index) => index > 0 && value * differences[index - 1] < 0)) return emptySequence('OSCILLATORY');", ''),
-  one('an oscillating series may pass', VERDICT, "export const PUBLISHABLE_TRENDS = Object.freeze(['ASYMPTOTIC',", "export const PUBLISHABLE_TRENDS = Object.freeze(['OSCILLATORY', 'ASYMPTOTIC',"),
-  one('an oscillating series is called a pass', VERDICT, "if (sequence.classification === 'OSCILLATORY') return done('NOT_CONVERGED',", "if (sequence.classification === 'OSCILLATORY') return done('PASS',"),
+  one('an oscillating series counts as a trend', VERDICT, "export const PUBLISHABLE_TRENDS = Object.freeze(['ASYMPTOTIC',", "export const PUBLISHABLE_TRENDS = Object.freeze(['OSCILLATORY', 'ASYMPTOTIC',"),
+  one('any swing passes', VERDICT, 'swing !== null && swing <= allowed', 'swing !== null'),
+  one('no swing passes', VERDICT, 'swing !== null && swing <= allowed', 'false'),
+  one('a swing of 3 %', VERDICT, 'export const SWING_LIMIT = 0.02;', 'export const SWING_LIMIT = 0.03;'),
+  one('a displacement may swing by 2 %', VERDICT, 'const allowed = Math.min(SWING_LIMIT, core.limit);', 'const allowed = SWING_LIMIT;'),
+  one('the last change counts, not the whole swing', VERDICT, 'swing !== null && swing <= allowed', 'Math.abs(change) <= allowed'),
+  one('a slow drift one way passes as a swing', VERDICT, "if (sequence.classification === 'OSCILLATORY') {", "if (['OSCILLATORY', 'DIVERGENT'].includes(sequence.classification)) {"),
+  one('a swing at a sharp corner passes', VERDICT, "if (kind === 'CORNER') return done('NOT_CONVERGED',", "if (kind === 'CORNER' && sequence.classification !== 'OSCILLATORY') return done('NOT_CONVERGED',"),
   one('unequal meshes judged as if equal', SEQUENCE, 'if (!(changeRatio > Math.log(coarseRatio) / Math.log(fineRatio))) return NaN;', 'if (!(changeRatio > 1)) return NaN;'),
   one('the order equation with the ratios swapped', SEQUENCE, '(coarseRatio ** p - 1) / (1 - fineRatio ** -p)', '(fineRatio ** p - 1) / (1 - coarseRatio ** -p)'),
   one('Richardson on the wrong side', SEQUENCE, 'const correction = (fine - medium) / denominator;', 'const correction = (medium - fine) / denominator;'),

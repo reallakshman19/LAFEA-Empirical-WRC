@@ -35,7 +35,7 @@ import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../
 import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
 import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
 import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
-import { judgeConvergence, meshSizesFromCounts } from '../src/core/mesh-convergence/index.js';
+import { SWING_LIMIT, judgeConvergence, meshSizesFromCounts } from '../src/core/mesh-convergence/index.js';
 import { SHOE_MESH_TABLE, SHOE_MESH_UNKNOWNS } from './lib/shoe-mesh-table.mjs';
 
 const shoeOf = (over = {}, extra = {}) => ({ ...modellerShoe({ ...DEFAULT_SHOE_CASE, ...over }), wall: 9.27, weldLeg: 6, ...extra });
@@ -168,7 +168,7 @@ for (const name of ['W', 'WL', 'WC']) {
 }
 
 // 5b. The mesh table of docs/HANDOVER.md 3.3zz5, reproduced to its last printed digit, and the app's verdict on each
-// solved row (roadmap 1.1): the corner peak is singular in every load case, and no oscillating or growing hot spot passes.
+// solved row (roadmap 1.1): the corner peak is singular in every load case, no growing hot spot passes, and an oscillating one only when it swings by no more than 2 % in all.
 const verdicts = {};
 if (!QUICK) {
   assert.deepEqual(levels.map((r) => r.mesh.unknowns), [...SHOE_MESH_UNKNOWNS], 'the three meshes are the table\'s');
@@ -179,7 +179,7 @@ if (!QUICK) {
     assert.deepEqual(v.map((x) => x.toFixed(3)), row.values.map((x) => x.toFixed(3)), `${row.name}: the table's values`);
     const j = judgeConvergence({ values: v, meshSizes, quantity: 'WELD_STRUCTURAL_STRESS' });
     assert.equal((Math.abs(j.change) * 100).toFixed(1), row.lastChange.toFixed(1), `${row.name}: the table's last change`);
-    if (j.trend === 'OSCILLATORY' || j.trend === 'DIVERGENT' || row.lastChange > 5) assert.equal(j.verdict, 'NOT_CONVERGED', `${row.name}: not converged`);
+    if ((j.trend === 'OSCILLATORY' && j.swing > SWING_LIMIT) || j.trend === 'DIVERGENT' || row.lastChange > 5) assert.equal(j.verdict, 'NOT_CONVERGED', `${row.name}: not converged`);
     verdicts[row.name] = `${j.verdict} (${j.trendWords})`;
   }
   for (const name of ['W', 'WL', 'WC']) {

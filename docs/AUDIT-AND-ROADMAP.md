@@ -109,7 +109,7 @@ solids the higher side is level to 54 % high under a pull and bending. Torsion i
 WRC 537 number, cross-check or limit changes. `wrc-lug-weld-check` and its falsifiers; docs/FATIGUE.md section 12.
 
 **2026-12-25: the rigid weld may twist round the joint (ADV/FEA-66, roadmap 3.2).** Its stresses drifted without end as the mesh round the weld was refined, because each
-cross-section also held the surface's turn about the weld's leg. That turn is now free. Over 30 joints and four loads 48 of 120 readings pass the convergence check, 19 before. A trunnion's torsion gets
+cross-section also held the surface's turn about the weld's leg. That turn is now free. Over 30 joints and four loads 42 of 120 readings pass the convergence check (48 until the nozzles were counted again), 19 before. A trunnion's torsion gets
 no pass any more: it reads up to 6 % low once settled. Only the rigid weld's numbers move; its six recorded values were recorded again. `wrc-weld-twist-check` and its falsifiers; docs/FATIGUE.md section 11.
 
 **2026-12-24: the Branch tab's fatigue screen reads the run with the rigid weld (ADV/FEA-50, roadmap 3.2).** The main run has
