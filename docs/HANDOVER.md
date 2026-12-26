@@ -1947,7 +1947,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **`ci.yml`:**
   - **checks job:** lint → `check:boundary` → `build` → `build:lafea` → `env -u GITHUB_ACTIONS npm run check:all`;
   - **e2e job:** the app specs on Chromium: wrc-calculator, lafea-example, lafea-plate, app-status, app-ui.
-    Since decision 23 it also runs the modeller specs. Time limit 30 minutes.
+    Since decision 23 it also runs the modeller specs. Time limit 45 minutes, and 35 for one run of the tests (2026-12-26).
 - **`native-mesh.yml`** (decision 23; a gate since roadmap 3.1, docs/NATIVE-MESH-GATE.md): the native mesh route
   (Gmsh in a venv; the native mesh, shell and paired-route returns, and the paired FE on three densities judged by the
   convergence verdict), after the two modeller specs that write their inputs under `reports/`. Runs on a PR that

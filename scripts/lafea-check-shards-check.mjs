@@ -1,7 +1,7 @@
 /**
  * The node checks run in CI as parallel jobs (2026-12-23). This holds that nothing is lost by it: the parts together are
  * the whole list, each check once; the runner takes its list from them; and CI starts every part, on its own time limit,
- * without one part's failure stopping another.
+ * without one part's failure stopping another. It also holds that the browser tests stop before their job's time limit, so that a stuck test is named.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -32,6 +32,11 @@ assert.deepEqual(parts, Array.from({ length: count }, (_, i) => i + 1), 'CI star
 assert.match(job, /fail-fast: false/u, 'a failure in one part does not stop another');
 assert.match(job, /timeout-minutes: \d+/u);
 assert.ok(!/continue-on-error/u.test(job), 'a failed part fails CI');
+
+// The browser tests: Playwright's own limit ends a run at least eight minutes before the job is cancelled (installing and the short runs after it take about three).
+const minutes = Number(/globalTimeout: process\.env\.CI \? (\d+) \* 60_000 : 0/u.exec(fs.readFileSync('playwright.config.js', 'utf8'))?.[1]);
+const e2e = Number(/timeout-minutes: (\d+)/u.exec(ci.slice(ci.indexOf('\n  e2e:')))?.[1]);
+assert.ok(minutes >= 30 && e2e >= minutes + 8, `browser tests: ${minutes} minutes in a job of ${e2e}`);
 
 // 3. The runner itself, listing what it would run: the parts are its own whole list.
 const listed = (...args) => {

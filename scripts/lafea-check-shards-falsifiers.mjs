@@ -12,6 +12,7 @@ export const FALSIFIERS = [
   one('a part past the last runs nothing, quietly', SHARD, '!match || i > n', '!match'),
   one('CI leaves out a part', CI, 'part: [1, 2]', 'part: [1]'),
   one('CI passes the wrong number of parts', CI, 'matrix.part }}/2', 'matrix.part }}/3'),
+  one('the browser tests may run longer than their job', 'playwright.config.js', '35 * 60_000', '45 * 60_000'),
   one('one part\'s failure stops the other', CI, 'fail-fast: false', 'fail-fast: true'),
 ];
 
