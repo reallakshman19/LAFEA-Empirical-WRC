@@ -16,8 +16,10 @@ import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
 import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
-import { judgedRanges, shoePlateRanges, shoeStationRanges } from '../fatigue/fatigue-ranges.js';
-import { NOT_READ } from '../fatigue/not-read.js';
+import { judgedRanges } from '../fatigue/fatigue-ranges.js';
+import { shoeNotRead } from '../fatigue/not-read.js';
+import { createWeldRun } from '../wrc/wrc-weld-run.js';
+import { shoeWeldBoxHtml, shoeWeldModel, shoeWeldProblem, shoeWeldRanges } from './shoe-weld-run.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
@@ -45,7 +47,7 @@ export function whereWords(row, shoe, L) {
  * Mounts the section in `slot`. options: { getState () → the tab's case, worker () → a Worker (for tests) }.
  * Returns { refresh } (the tab calls it after every edit, so a run of a changed shoe says so).
  */
-export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
+export function mountShoeFePanel(slot, { getState, worker: makeWorker, weldWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./shoe-fe-worker.js', import.meta.url), { type: 'module' }));
   slot.innerHTML = `
     <p class="wrc__help">The tab's shoe as a shell model: the pipe clamped at both ends (the shoe or pad length plus twice the outside diameter long), each plate a flat shell, the pad added to the pipe's wall, the loads at the shoe's base. Beside each of Kellogg's stresses (without its pressure term, as the model has no pressure): the structural hot-spot stress at the weld toe (IIW, from 0.4 and 1.0 wall thicknesses out), along the pipe beside SL and around it beside SC, the larger of the outside and inside surfaces, with the pipe's own beam stress taken away. Both with the same walls (less mill tolerance and corrosion) and signs disregarded. A cross-check, not a verdict: no number above changes.</p>
@@ -58,31 +60,37 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     <div data-role="shoe-fe-stale" hidden><p class="wrc__help"><strong>The shoe, its loads, pressure or allowables have changed since this run.</strong> Run it again to compare the shoe as it is now.</p></div>
     <div data-slot="fe-results"></div>
     <details class="wrc__limits"><summary>The shell model's limits</summary><ul>${SHOE_FE_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}<li>The highest stress right beside a plate corner (the corner peak) is shown but not used: it grows as the mesh is refined.</li><li>Plate-end toes and the pad's end edge opposite a gusset settle slowest as the mesh is refined: read the convergence column.</li></ul></details>
-    <section data-slot="fatigue" data-role="shoe-fatigue"></section>`;
+    <section data-role="shoe-fatigue"><div data-slot="weld-box"></div><div data-slot="fatigue-screen"></div></section>`;
   const $ = (sel) => slot.querySelector(sel);
   let run = null; // { key, shoe, results: [], started, status: 'running' | 'done' | 'stopped' | 'error', error, worker }
   let tick = null;
 
-  // Roadmap 3.2: each load case's hot spots from the latest run, the case's loads taken as the range from zero to them.
-  const rangesOf = (...args) => [...shoeStationRanges(...args), ...shoePlateRanges(...args)]; // the pipe's side of the weld, then the plates'
-  const fatigue = mountFatigue($('[data-slot="fatigue"]'), {
+  // Roadmap 3.2: each load case's hot spots beside the weld, from a run of its own with the weld in the model; the case's loads taken as the range from zero to them.
+  const weldRun = createWeldRun({ startWorker: weldWorker ?? (() => new Worker(new URL('./shoe-weld-worker.js', import.meta.url), { type: 'module' })), modelOf: shoeWeldModel, wordsOf: (text) => text, onChange: () => refreshFatigue() });
+  const fatigue = mountFatigue($('[data-slot="fatigue-screen"]'), {
     name: 'shoe',
-    notRead: () => NOT_READ.shoe,
-    intro: 'From the shell FE run above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, from zero to them, or between two of the load cases, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
+    notRead: () => { const { input } = shoeWeldModel(getState()); return input && shoeNotRead(input); },
+    intro: 'From the run with the weld above, for each load case: the hot-spot stress across the weld toe at the case\'s loads, from zero to them, or between two of the load cases, with the pipe\'s beam stress kept in. A thermal case is usually the one that cycles.',
     zeroWords: 'From zero to each load case, each load cycling on its own',
-    statesHtml: (s) => caseChoiceHtml((run?.state ?? getState()).cases, s),
+    statesHtml: (s) => caseChoiceHtml(getState().cases, s),
     rowsOf(settings) {
-      if (!run?.results.length) return null;
-      const shown = Math.min(run.results.length, SHOWN_MESHES) - 1;
+      const run = weldRun.runOf(getState()); const problem = shoeWeldProblem(run);
+      if (problem) return { problem };
+      const { cases } = getState(); const shown = SHOWN_MESHES - 1; const judged = (loads, options) => judgedRanges(run.results, (r) => shoeWeldRanges(r, loads, options), shown);
       if (settings.mode === 'STATES') {
-        const [a, b] = ['A', 'B'].map((k) => caseLoads(run.state.cases, settings[`${k}.case`]));
+        const [a, b] = ['A', 'B'].map((k) => caseLoads(cases, settings[`${k}.case`]));
         if (!a || !b) return { problem: 'Input required: choose load state A and load state B.' };
         const change = Object.fromEntries(['W', 'WL', 'WC'].map((k) => [k, a.loads[k] - b.loads[k]]));
-        return { groups: [{ title: `Between ${a.name} and ${b.name}`, rows: judgedRanges(run.results, (r) => rangesOf(r, change, { signed: true }), shown) }] };
+        return { groups: [{ title: `Between ${a.name} and ${b.name}`, rows: judged(change, { signed: true }) }] };
       }
-      return { groups: run.state.cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judgedRanges(run.results, (r) => rangesOf(r, lc), shown) })) };
+      return { groups: cases.map((lc) => ({ title: `${lc.name}: W ${lc.W}, WL ${lc.WL}, WC ${lc.WC} kN`, rows: judged(lc) })) };
     },
   });
+  let boxDrawn = null;
+  const drawWeldBox = () => { const html = shoeWeldBoxHtml(weldRun.runOf(getState())); if (html !== boxDrawn) { boxDrawn = html; $('[data-slot="weld-box"]').innerHTML = html; } };
+  const refreshFatigue = () => { drawWeldBox(); fatigue.refresh(); };
+  drawWeldBox();
+  setInterval(() => { if (weldRun.running()) drawWeldBox(); }, 1000);
 
   const setStatus = (text) => { $('[data-role="shoe-fe-status"]').innerHTML = text ? `<p class="wrc__help">${text}</p>` : ''; };
 
@@ -102,7 +110,6 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
 
   function renderResults() {
     const out = $('[data-slot="fe-results"]');
-    fatigue.refresh();
     if (!run?.results.length) { out.innerHTML = ''; return; }
     const shown = shownResults(run.results);
     const last = shown.at(-1);
@@ -161,7 +168,9 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker } = {}) {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
+    else if (act === 'weldRun') weldRun.start(getState());
+    else if (act === 'weldStop') weldRun.stop();
   });
   render();
-  return { refresh: () => { if (run) $('[data-role="shoe-fe-stale"]').hidden = !(run.results.length && run.key !== runKey(getState())); } };
+  return { refresh: () => { refreshFatigue(); if (run) $('[data-role="shoe-fe-stale"]').hidden = !(run.results.length && run.key !== runKey(getState())); } };
 }

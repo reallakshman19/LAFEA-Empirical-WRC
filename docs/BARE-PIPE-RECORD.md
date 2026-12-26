@@ -5,6 +5,9 @@ R5.2 hands 3D_Converters' placeholder `PIPE.SHELL_INDENTATION` to this app, whic
 standard: a per-case record to print or save as PDF, the case in the project file, a validation suite of benchmark
 cases as data, a sketch, and "Input required" for a blank required input.
 
+Owner decision (2026-12-26), which replaces the one after it: shell theory is the check and the workbook's formula stands beside it
+([BARE-PIPE.md](BARE-PIPE.md)); the record has them in that order.
+
 Owner decisions (2026-12-21): built here; the CRF workbook's formula stays the check (S = 1.17·f·√R / t^1.5 against
 0.67·Sh); shell theory and the shell FE stay beside it as cross-checks. The nominal size still fills R and W from the
 workbook's table, with the source shown on each input, and a typed value still wins.

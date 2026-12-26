@@ -4,10 +4,9 @@
  *  - Inputs, each with where its value came from: the engineering database (src/data) for the pipe and material chosen,
  *    the CRF workbook's example or its bearing-width table, or typed; an override and a blank are marked. The header,
  *    the input card and the sketch panel are the shared page kit (src/app/ui-kit).
- *  - The hand check: the workbook's S = 1.17·f·√R / t^1.5 ≤ 0.67·Sh (barepipe-hand.js), with Kellogg's 1.5 on a
- *    radial line load shown beside it for comparison only.
- *  - Shell theory: Bijlaard's double series (barepipe-series.js) for the same pipe and bearing, at the bearing's centre
- *    and end, analytic and quick, shown beside the hand check; it never changes the verdict.
+ *  - The check (owner, 2026-12-26; barepipe-check.js): shell theory, Bijlaard's double series (barepipe-series.js) for the pipe and bearing, at the
+ *    bearing's centre and end, against 0.67·Sh, with the other limits in use beside it.
+ *  - The hand check: the workbook's S = 1.17·f·√R / t^1.5 (barepipe-hand.js) and Kellogg's 1.5 on a radial line load, for comparison only.
  *  - The limits of each method, numbered, on the page.
  *  - The shell FE (barepipe-fe.js), run on request in a Web Worker, a coarse mesh then a finer one. A cross-check: no
  *    hand number changes. It is the only answer with a pad.
@@ -33,6 +32,7 @@ export const SHELL_THEORY_LIMITS = Object.freeze([
   'Thin-shell theory (Morley\'s form of Donnell\'s equation), linear elastic, steel E 200,000 MPa and Poisson\'s ratio 0.3: the method behind WRC 107\'s radial-load curves (Bijlaard), here summed directly for the bearing\'s own size.',
   `The same pipe as the FE: the wall less tolerance and corrosion, mean radius, ends held round ${BARE_PIPE_FE_SIDE_DIAMETERS} outside diameters from the bearing; the pipe's beam bending between them taken away.`,
   'An even pressure on the footprint; one wall all round, so not used with a pad.',
+  'The highest stress intensity decides, the bending in it. Which limit goes with it is a choice, not a code\'s rule: the table above has the three in use.',
   'Checked against published values: the pinched cylinder (within 0.1 %), a load all round a long pipe (0.2 %), and WRC 537\'s curves for a square patch (1 to 3 % round the pipe, 4 to 5 % along it, on a pipe 8 radii long). docs/BARE-PIPE.md.',
 ]);
 
@@ -44,6 +44,12 @@ const store = {
   set(value) { try { globalThis.localStorage?.setItem(BARE_PIPE_CASE_KEY, JSON.stringify(value)); } catch { /* storage optional */ } },
 };
 
+/** The check against each limit in use, with its source; the one that decides is first. */
+const limitsHtml = (check) => (check.ok ? `<table class="wrc__table" data-role="limit-table"><thead><tr><th>Limit on the stress</th><th>Allowable</th><th>Ratio</th><th></th><th>Where it comes from</th></tr></thead><tbody>
+  ${check.limits.map((l) => `<tr data-limit="${l.id}"><td>${esc(l.name)}: ${l.factor} × Sh${l.decides ? ' <strong>(decides)</strong>' : ''}</td><td>${f2(l.allowable)}</td><td>${f2(l.ratio)}</td><td>${l.decides ? (l.pass ? 'Passes' : 'Fails') : (l.pass ? 'Within' : 'Over')}</td><td>${esc(l.source)}</td></tr>`).join('')}
+  </tbody></table>
+  <p class="wrc__help">No code gives a limit for the stress a support's load puts in a bare pipe. The lowest of the three in use decides. It allows ${f2(check.load)} times this load; pressure is in none of the numbers.</p>` : '');
+
 const CONTROLS = Object.freeze({ prefix: 'barepipe', attr: 'data-bp' });
 
 /** Mounts the tab in `host`. Returns { getCase, setCase, getResult, destroy }. */
@@ -53,7 +59,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   host.innerHTML = `
     ${headerHtml({
     title: 'Bare pipe on a bearing (shell indentation)',
-    basis: 'Local stress by the CRF workbook\'s check, shell theory beside it, shell FE. Lengths mm, forces N, stresses MPa.',
+    basis: 'Local stress by shell theory, the CRF workbook\'s figure beside it, shell FE. Lengths mm, forces N, stresses MPa.',
     actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
@@ -67,12 +73,12 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
-        <h2 class="wrc__h3">Hand check (CRF workbook)</h2>
-        <div data-slot="hand"></div>
-        <details class="wrc__limits" open><summary>Limits of the hand check</summary><ol data-role="hand-limits">${BARE_PIPE_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-        <h2 class="wrc__h3">Shell theory for the same bearing</h2>
+        <h2 class="wrc__h3">Shell theory: the check</h2>
         <div data-slot="shell"></div>
         <details class="wrc__limits"><summary>Limits of the shell theory</summary><ol data-role="shell-limits">${SHELL_THEORY_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <h2 class="wrc__h3">The CRF workbook's figure, for comparison</h2>
+        <div data-slot="hand"></div>
+        <details class="wrc__limits"><summary>Limits of the hand check</summary><ol data-role="hand-limits">${BARE_PIPE_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <h2 class="wrc__h3">Shell FE cross-check</h2>
         <p class="wrc__help">The pipe as thin shells, the bearing's load an even pressure on its footprint, the ends held round ${BARE_PIPE_FE_SIDE_DIAMETERS} outside diameters away, the pipe's own beam bending taken away. A cross-check, not a verdict: no number above changes. With a pad it is the only shell answer. The highest stress intensity anywhere on the pipe, outside or inside.</p>
         <div class="shoe__actions">
@@ -101,7 +107,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
 
   function render() {
     result = runBarePipeCase(state);
-    const { hand: h, shell, states, missing } = result;
+    const { hand: h, shell, check, states, missing } = result;
     showFieldStates(host, states);
     showInputStatus(host, inputStatus(missing, states));
     $('[data-slot="sketch"]').innerHTML = barePipeSketchSvg(state);
@@ -112,10 +118,10 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict">Not calculated: ${h.reasons.map(esc).join(' ')}</div>`;
       $('[data-slot="hand"]').innerHTML = '';
     } else {
-      const shellWords = shell.ok
-        ? ` Shell theory gives ${f1(shell.governing.intensity)} MPa at the ${shell.governing.id === 'CENTRE' ? 'bearing\'s centre' : 'bearing\'s end'} (${f1(shell.governing.intensity / h.S)} times S), mostly bending round the pipe, which the workbook's formula does not include.`
-        : '';
-      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict ${h.pass ? 'shoe__verdict--ok' : 'shoe__verdict--bad'}" data-role="barepipe-verdict"><strong>${h.pass ? 'Passes' : 'Fails'}</strong> the workbook check: S ${f2(h.S)} MPa against ${WORKBOOK_ALLOWABLE_FACTOR} × Sh = ${f2(h.allowable)} MPa (ratio ${f2(h.ratio)}).${shellWords}</div>`;
+      const own = `The workbook's figure for comparison: S ${f2(h.S)} MPa, ratio ${f2(h.ratio)}`;
+      $('[data-slot="verdict"]').innerHTML = check.ok
+        ? `<div class="shoe__verdict ${check.pass ? 'shoe__verdict--ok' : 'shoe__verdict--bad'}" data-role="barepipe-verdict"><strong>${check.pass ? 'Passes' : 'Fails'}:</strong> shell theory gives ${f1(check.stress)} MPa at ${check.at} (${check.surface}) against ${check.limit.factor} × Sh = ${f2(check.allowable)} MPa (ratio ${f2(check.ratio)}). ${own}: it leaves out the bending round the pipe.</div>`
+        : `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict"><strong>No verdict.</strong> ${check.reasons.map(esc).join(' ')} ${own}.</div>`;
       $('[data-slot="hand"]').innerHTML = `
         <table class="wrc__table" data-role="hand-table"><thead><tr><th>Line</th><th>t</th><th>f</th><th>S</th><th>Allowable</th><th>Ratio</th></tr></thead><tbody>
         <tr><td>The workbook: S = ${WORKBOOK_CONSTANT} f √R / t^1.5</td><td>${f2(h.t)}</td><td>${f3(h.f)}</td><td>${f2(h.S)}</td><td>${f2(h.allowable)}</td><td>${f2(h.ratio)}</td></tr>
@@ -124,10 +130,10 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
         <p class="wrc__help">f = F / 2(L + W), N/mm; t = wall less tolerance and corrosion, plus the pad less its tolerance (mm); R = ${f2(h.R)} mm the outside radius. ${WORKBOOK_CONSTANT} is the long-cylinder ring-load constant 1.5 / [3(1 − ν²)]^¼ = ${f3(h.ringConstant)} at ν 0.3 (Kellogg 3810 p. 1). MPa.</p>`;
     }
     $('[data-slot="shell"]').innerHTML = shell.ok
-      ? `<table class="wrc__table" data-role="shell-table"><thead><tr><th>Where</th><th>Round, outside</th><th>Along, outside</th><th>Round, inside</th><th>Along, inside</th><th>Stress intensity</th><th>Deflection</th></tr></thead><tbody>
+      ? `${limitsHtml(check)}<table class="wrc__table" data-role="shell-table"><thead><tr><th>Where</th><th>Round, outside</th><th>Along, outside</th><th>Round, inside</th><th>Along, inside</th><th>Stress intensity</th><th>Deflection</th></tr></thead><tbody>
         ${shell.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${f1(r.out.h)}</td><td>${f1(r.out.x)}</td><td>${f1(r.in.h)}</td><td>${f1(r.in.x)}</td><td>${f1(r.intensity)}</td><td>${f3(r.deflection)} mm</td></tr>`).join('')}
         </tbody></table>
-        <p class="wrc__help">Bijlaard's double series, ${shell.terms.m} × ${shell.terms.n} terms, on the pipe the FE uses (mean radius ${f1(shell.spec.Rm)} mm, wall ${f2(shell.spec.T)} mm, ${f1(shell.spec.Lp)} mm long). Signs: + tension. Not a code check: the workbook's limit is for its own S.${h.ok ? ` Stress intensity ÷ workbook S: ${f2(shell.governing.intensity / h.S)}.` : ''} MPa.</p>`
+        <p class="wrc__help">Bijlaard's double series, ${shell.terms.m} × ${shell.terms.n} terms, on the pipe the FE uses (mean radius ${f1(shell.spec.Rm)} mm, wall ${f2(shell.spec.T)} mm, ${f1(shell.spec.Lp)} mm long). Signs: + tension.${h.ok ? ` Stress intensity ÷ workbook S: ${f2(shell.governing.intensity / h.S)}.` : ''} MPa.</p>`
       : `<p class="wrc__help" data-role="shell-refused">${(shell.reasons ?? []).map(esc).join(' ')}</p>`;
     $('[data-role="barepipe-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();

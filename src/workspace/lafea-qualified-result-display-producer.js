@@ -150,8 +150,8 @@ export function planQualifiedResultDisplay(stage) {
     execution.result?.meshEvidence?.units?.length,
   );
   if (field.reasons.length) return notEligible(field.reasons);
-  const sourceEntityId = singleSourceElementId(stage.document);
-  if (!sourceEntityId) return notEligible(['SOURCE_ELEMENT_NOT_UNIQUE']);
+  const sourceEntityIds = sourceElementIds(stage.document, geometry);
+  if (!sourceEntityIds) return notEligible(['SOURCE_ELEMENTS_NOT_KNOWN']);
 
   const displayGeometryHash = canonicalLafeaSha256({
     schema: 'lafea-qualified-result-display-geometry-hash-input/v1',
@@ -170,7 +170,7 @@ export function planQualifiedResultDisplay(stage) {
     reasons: Object.freeze([]),
     geometry,
     field,
-    sourceEntityId,
+    sourceEntityIds,
     displayGeometryHash,
     renderProfileHash,
     lineage: Object.freeze({
@@ -200,7 +200,7 @@ export function createLafeaQualifiedResultDisplayPacket(plan, sceneRevision) {
     drawGroup: 'TRIANGLES',
     primitiveStart: geometry.elementTriangleStarts[index],
     primitiveEnd: geometry.elementTriangleStarts[index + 1],
-    sourceEntityId: plan.sourceEntityId,
+    sourceEntityId: plan.sourceEntityIds[index],
     meshEntityId: elementId,
     entityRole: 'ELEMENT',
   }));
@@ -266,6 +266,7 @@ function displayGeometry(mesh) {
   const triangleElementIndices = [];
   const elementTriangleStarts = [0];
   const elementIds = [];
+  const elementCentres = [];
   mesh.elements.forEach((element, elementIndex) => {
     const local = element.nodeIds.map((nodeId) => vertexIndex.get(nodeId));
     if (local.length !== pattern.nodeCount || local.some((index) => index === undefined)) {
@@ -277,6 +278,8 @@ function displayGeometry(mesh) {
       triangleElementIndices.push(elementIndex);
     }
     elementIds.push(element.elementId);
+    const corners = local.slice(0, sourceElementType.startsWith('Q') ? 4 : 3);
+    elementCentres.push([0, 1].map((axis) => corners.reduce((sum, index) => sum + positions[3 * index + axis], 0) / corners.length));
     elementTriangleStarts.push(triangleElementIndices.length);
   });
   if (reasons.length) return { reasons: [...new Set(reasons)] };
@@ -289,6 +292,7 @@ function displayGeometry(mesh) {
     triangleElementIndices,
     elementTriangleStarts,
     elementIds,
+    elementCentres,
   });
 }
 
@@ -332,11 +336,37 @@ function displacementField(loadCaseResults, vertexMeshNodeIds, lengthUnit) {
   });
 }
 
-function singleSourceElementId(document) {
+/**
+ * The source element each mesh element belongs to: the only one there is, or the one its centre lies in, or lies nearest to (beside a curved edge a mesh element
+ * can stand just outside the source's straight sides). Null when the source does not say where its elements are.
+ */
+function sourceElementIds(document, geometry) {
   const elements = Array.isArray(document?.elements) ? document.elements : [];
-  return elements.length === 1 && typeof elements[0]?.elementId === 'string'
-    ? elements[0].elementId
-    : null;
+  if (!elements.length || elements.some((element) => typeof element?.elementId !== 'string')) return null;
+  if (elements.length === 1) return Object.freeze(geometry.elementIds.map(() => elements[0].elementId));
+  const nodes = new Map((Array.isArray(document.nodes) ? document.nodes : []).map((node) => [node.nodeId, [node.x, node.y]]));
+  const outlines = elements.map((element) => {
+    const corners = (element.nodeIds ?? []).slice(0, /^Q/u.test(element.elementType) ? 4 : 3).map((nodeId) => nodes.get(nodeId));
+    return { elementId: element.elementId, corners };
+  });
+  if (outlines.some(({ corners }) => corners.length < 3 || corners.some((point) => !point?.every(Number.isFinite)))) return null;
+  return Object.freeze(geometry.elementCentres.map((centre) => outlines.reduce((best, { elementId, corners }) => {
+    const distance = distanceToPolygon(centre, corners);
+    return distance < best.distance ? { elementId, distance } : best;
+  }, { elementId: null, distance: Infinity }).elementId));
+}
+
+/** 0 inside the polygon, else how far its nearest side is. */
+function distanceToPolygon([x, y], corners) {
+  let inside = false;
+  let nearest = Infinity;
+  corners.forEach(([ax, ay], index) => {
+    const [bx, by] = corners[(index + 1) % corners.length];
+    if ((ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+    const along = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    nearest = Math.min(nearest, Math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay)));
+  });
+  return inside ? 0 : nearest;
 }
 
 function notEligible(reasons) {

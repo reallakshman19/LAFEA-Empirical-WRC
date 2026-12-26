@@ -3,10 +3,13 @@
 ```
 node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube's side, hollow nozzles: 38 solids, about an hour with --jobs 2
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
+node tools/calculix/solid/thick.mjs     # branches and trunnions as thick as the pipe (26 Dec 2026): 12 solids, about 15 minutes with --jobs 2
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
+node tools/calculix/solid/lugs-pad.mjs     # lugs on a pad, with their weld (26 Dec 2026): 10 solids, about 45 minutes with --jobs 2 (docs/FATIGUE.md, section 12)
 node tools/calculix/solid/settle.mjs --write     # no solids: the app's own three meshes of every joint above, and what the 2 % swing lets pass (docs/MESH-SWINGS.md), about 25 minutes
 node tools/calculix/solid/shoe-plates.mjs     # pipe shoes with one plate (25 Dec 2026): 11 solids, about 35 minutes with --jobs 2
+node tools/calculix/solid/shoes-crossed.mjs     # shoes whose plates cross or meet (26 Dec 2026): 8 solids of tetrahedra, needs Python with gmsh, about 45 minutes with --jobs 2
 ```
 
 CalculiX 2.21, 20-node bricks. Neither is part of the gate or of CI, and nothing in the app was changed for them. `--write` writes `more.json`,
@@ -118,7 +121,9 @@ Two sizes solved again on a finer mesh move by 2.4 % at most.
 ## 6. Pipe shoes with one plate
 
 `shoe-plates.mjs` (numbers in `shoe-plates.json`; `--app` runs only the app's side again): 5 webs and 4 gussets with a fillet weld all round, built by `lug-weld.mjs` as a thin block, against
-the Pipe shoe tab's own shells, which have no weld. The higher side reads from 33 % low to 4 % high; the pipe's side alone up to 40 % low, the plate's up to 36 % low. In the solids the plate's side has 0.5 to 8.9 times the pipe's stress. Table: docs/FATIGUE.md, section 13.
+the Pipe shoe tab's shells. Without a weld (`line` in the file) the higher side reads from 33 % low to 4 % high (docs/FATIGUE.md, section 13); solved with its weld (`app`, since 26 Dec 2026) 1 to 42 % high (section 14). In the solids the plate's side has 0.5 to 8.9 times the pipe's stress.
+
+`shoes-crossed.mjs` (`shoes-crossed.json`) has a web and a gusset that cross, a web with a gusset on each end, and a box, as quarters meshed with Gmsh by `shoe-tets.py`. Beside an inside corner where a plate ends on another one the solid has up to 2.8 times the highest stress the app reads, and the app does not read that corner. Table: docs/FATIGUE.md, section 14.
 
 ## 7. Why torsion reads low everywhere
 
@@ -127,4 +132,4 @@ read low too, by less.
 
 ## Limits
 
-One Poisson's ratio (0.3), one pipe length, one leg, straight welds with a sharp toe. A branch or trunnion of the pipe's own wall was not run here. The hot spot on the tube is taken over the tube's own wall, 0.4 and 1.0 of it from the toe.
+One Poisson's ratio (0.3), one pipe length, one leg, straight welds with a sharp toe. A branch or trunnion of the pipe's own wall is in `thick.json` (table: docs/FATIGUE.md, section 11). The hot spot on the tube is taken over the tube's own wall, 0.4 and 1.0 of it from the toe.

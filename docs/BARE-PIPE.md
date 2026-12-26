@@ -10,7 +10,37 @@ This repo already had what the check needs: the LAFEA shell core (CST + DKT tria
 the pipe shoe and the trunnion use, Kellogg's 1.17 line-load constant checked page by page for the shoe
 (docs/PIPE-SHOE-PLAN.md §9), WRC 537's rectangular-attachment curves to compare with, and the trunnion tab's layout.
 
-## The hand check (`barepipe-hand.js`)
+## The check (`barepipe-check.js`), since 2026-12-26
+
+**Shell theory decides** (owner, 2026-12-26). The highest stress intensity of the series below, at the bearing's centre or
+its end, bending included, is held to 0.67·Sh. The workbook's S and its own ratio stand beside it for comparison. With a
+pad there is no verdict: the series takes one wall all round; the shell FE gives the stress there.
+
+**The limit is not settled.** No source was found that gives one for this stress. The piping codes give none for a local
+stress of this kind. Three are in use, and the tab works all three out:
+
+| Limit on the highest stress intensity | Where it comes from | What speaks against it here |
+|---|---|---|
+| **0.67·Sh (decides)** | The CRF workbook. The same 67 % is in a public span check, [Far East Piper Reference, "Pipe support"](https://sites.google.com/site/fareastpiperreference/analysis/pipe-support), which takes it from Kellogg and Peng and calls it a safety factor of 1.5 | That check is on the **stretch** round the pipe, 0.643·F·√R / ((L + W)·t^1.5), not on its bending, which is most of what shell theory gives. So it is stricter than its source |
+| 1.5·Sh | ASME VIII-2, 5.2.2.4, PL + Pb for a load that stays: this app's own rule for a sustained load at a junction ([STRESS-CATEGORIES.md](STRESS-CATEGORIES.md)). [CAESAR II's guide](https://docs.hexagonppm.com/r/en-US/CAESAR-II-Users-Guide/Version-12/332199) has the same for sustained loads (1.5·k·Smh). ASME Class 2 and 3 piping holds sustained stress to 1.5·Sh | It is on the **total**: pressure and the pipe's own bending come out of it first, and this tab has neither |
+| 3·Sh | ASME VIII-2, 5.5.6 and Table 5.6, PL + Pb + Q, by analogy, as WRC 107 and 537 are used at a nozzle | The table names no bare pipe on a support, and it is a limit on a **range** of loads, not on one that stays |
+
+0.67·Sh decides because it is the lowest and the one the check already had, so nothing is loosened. Peng and Peng's book and the
+codes' own pages were not opened; the ASME paragraphs are named as the rest of this app names them.
+
+**What it changes.** No recorded verdict changes on 0.67·Sh, and none would on the other two. The room under it does: the load a case may
+carry is 3.6 to 6.5 times less than the workbook's check allowed.
+
+| Case (bearing 100 mm by the table's W, 1,000 N, Sh 138) | Workbook S, ratio | Shell theory, ratio | Largest load: workbook, now |
+|---|---|---|---|
+| The workbook's example, 4 in, wall 3.05 | 8.16, 0.09 | 53.3, 0.58 | 11,334 N, 1,735 N |
+| 1 in, wall 3.38 | 3.83, 0.04 | 20.8, 0.23 | 24,155 N, 4,443 N |
+| 8 in, wall 3.38 | 9.54, 0.10 | 57.3, 0.62 | 9,693 N, 1,613 N |
+| 12 in, wall 9.53 | 2.41, 0.03 | 10.7, 0.12 | 38,307 N, 8,673 N |
+| 24 in, wall 9.53 | 3.17, 0.03 | 12.8, 0.14 | 29,137 N, 7,211 N |
+| 42 in, wall 9.53 | 3.94, 0.04 | 14.4, 0.16 | 23,457 N, 6,440 N |
+
+## The workbook's figure (`barepipe-hand.js`), for comparison
 
 The owner's CRF workbook "Bare Pipe - Local Loading" (CRF-4-1, Stress tool box, Pipe Shell Indentation), read back from
 its cached results (the .xls holds no readable formulas here):
@@ -33,9 +63,10 @@ length spread all round a circumference: the wall bends along the pipe with M = 
 *Theory of Plates and Shells*, the long cylinder under a load along a circular section). The derivation uses the mean
 radius; the workbook (and Kellogg) the outside radius.
 
-**What is not sourced:** the 0.67·Sh limit and the bearing-width table. Kellogg's Table A (3810 pp. 4 to 7) takes
+**What the workbook does not source:** the 0.67·Sh limit (see above) and the bearing-width table (the public span check above
+takes 1.5 % of the outside diameter, close to the table's widths). Kellogg's Table A (3810 pp. 4 to 7) takes
 1.5·fA for a radial line load on an attachment (the shoe check applies it); the workbook leaves it out. The tab shows
-that line for comparison only; the workbook's S is the check.
+that line for comparison only.
 
 ## Shell theory (`barepipe-series.js`)
 
@@ -43,7 +74,7 @@ Bijlaard's method (the basis of WRC 107's radial-load curves): a cylinder held r
 bearing's load an even pressure on its footprint, solved by a double Fourier series, here with Morley's form of
 Donnell's equation, which is accurate for every number of waves round the pipe (ovalising and beam bending included).
 The pipe's beam bending between the ends is worked out by statics and taken away. It takes about 0.1 to 0.2 s in the
-browser, so the tab shows it beside the hand check. One wall all round: not used with a pad.
+browser. One wall all round: not used with a pad.
 
 ## The shell FE (`barepipe-fe.js`)
 
@@ -111,7 +142,7 @@ it but does not close it.
 
 - A published worked example of a bare pipe on a support with a stress result (Peng and Peng, *Pipe Stress
   Engineering*, and Smith and Van Laan, *Piping and Pipe Support Systems*, are named in practice; neither was opened).
-- The source of the workbook's 0.67·Sh limit and its bearing-width table.
+- Which limit goes with the shell theory's stress: the owner's pick. Pressure in the check, which 1.5·Sh would need.
 - A third solver for B2 and B4 (CalculiX could not be installed in this workspace).
 - Friction and axial load, pressure, several load cases.
 - Done in roadmap R5.2 (docs/BARE-PIPE-RECORD.md): the sketch, the bare pipe in the project file, "Input required" for a

@@ -274,7 +274,7 @@ unsafe side:
 - **It reads high because the weld is rigid.** A real weld gives a little. The solids have a weld of the same leg.
 - **It settles better than the old reading.** On the 10, 0.55 branch without a pad, mesh 1 to 2 to 3, the largest moves by 0.1 and -1.4 % (ML), -2.6 and -7.3 % (MC), and -0.1 and 0.2 % (MT). On the
   run's side, which the screen read before, MC rises by 3.6 and 5.7 %. A range that does not pass the verdict still gets no cycles.
-- **Not compared:** a tube as thick as the pipe, other weld legs, the inside face, the pad's edge.
+- **Not compared:** other weld legs (a tube as thick as the pipe: section 11), the inside face, the pad's edge.
 
 **Checks.** `scripts/wrc-toe-round-check.mjs`: the stresses read on the tube carry the load applied (within 8 %), the pipe's agree with the axis points (within
 1 %), and a made-up linear stress is read exactly; `wrc-fatigue-not-read-check.mjs`: the figures on the screens, from the solids' file, and that a branch's torsion gets no pass (N7).
@@ -394,6 +394,23 @@ are as they were. It changes the numbers of the rigid weld alone: the Branch and
 - **A very thick pipe** was tried too, with four more solids by the same program (not in `more.json`): trunnions 3, 0.55 with half and all of the pipe's wall, 10, 0.55 with all of it, and the Trunnion
   tab's own example on its pad with a 10.97 mm leg. The highest range reads 9 to 80 % high under a pull and bending and 10 to 30 % high under torsion. On the example the pipe's side alone reads 21 to 24 % low under MC,
   but the trunnion's side is the higher one there.
+- **Attachments as thick as the pipe (2026-12-26, ADV/FEA-75,** `tools/calculix/solid/thick.mjs` and its `.json`): 5 branches and 5 trunnions with all of the pipe's wall and a weld leg of half of it. The two solved again on
+  a finer mesh move by 1.1 % at most. The app reads **high on all 10, under every load**: 4 to 46 % under a pull and bending, 1 to 20 % under torsion. The notes above both screens now say so in place of "was not
+  compared". No verdict, number or limit changed, and a range with torsion in it still gets no pass: that is the owner's rule for these tabs, whatever the wall. Left, the app over the solid, the higher of the two sides; right,
+  the solid's tube side over its pipe side, which is lower than with half the wall:
+
+| Rm/T, d/D, pad | FA | ML | MC | MT | FA | ML | MC | MT |
+|---|---|---|---|---|---|---|---|---|
+| branch 5, 0.55, none | 1.39 | 1.36 | 1.28 | 1.12 | 0.97 | 1.21 | 0.97 | 1.22 |
+| branch 10, 0.35, none | 1.22 | 1.24 | 1.12 | 1.14 | 0.75 | 0.92 | 0.77 | 1.69 |
+| branch 10, 0.55, none | 1.17 | 1.30 | 1.09 | 1.11 | 0.90 | 0.99 | 0.87 | 1.12 |
+| branch 20, 0.55, none | 1.10 | 1.12 | 1.06 | 1.12 | 0.84 | 0.93 | 0.85 | 1.25 |
+| branch 10, 0.55, 0.33 | 1.29 | 1.28 | 1.23 | 1.08 | 1.46 | 1.68 | 1.47 | 1.77 |
+| trunnion 5, 0.55, none | 1.46 | 1.35 | 1.14 | 1.20 | 0.99 | 1.03 | 0.78 | 1.37 |
+| trunnion 10, 0.35, none | 1.22 | 1.13 | 1.11 | 1.16 | 0.69 | 0.75 | 0.61 | 1.81 |
+| trunnion 10, 0.55, none | 1.18 | 1.11 | 1.09 | 1.10 | 0.79 | 0.78 | 0.69 | 1.40 |
+| trunnion 20, 0.55, none | 1.08 | 1.07 | 1.04 | 1.07 | 0.65 | 0.68 | 0.64 | 1.62 |
+| trunnion 10, 0.55, 0.33 | 1.43 | 1.35 | 1.26 | 1.01 | 1.00 | 1.06 | 0.91 | 1.97 |
 
 **Checks.** `scripts/wrc-weld-twist-check.mjs` and its falsifiers: which nodes turn and about what, that nothing else in the reduced system moves, and that on three meshes the hot spots of one joint
 move by 2 % or less, where they moved by up to 14 %. `wrc-toe-round-check.mjs` R1 now counts the tube wall's own bending in the moment it adds up, which it had left out: on a nearly flat
@@ -411,7 +428,7 @@ shell the stresses then carry the load within 1 %, with either model. Its limit 
 - **What it needs.** The fillet weld leg. WRC 537's footprint has the weld in it, so the lug itself is taken a leg narrower on every side than the width and length typed.
 - **Loads** as in section 10. The lug ends 1.5 times its longer side above the weld, in one rigid piece. A shorter one is held against warping by that end and reads as little as 0.4 times as much under
   torsion; from this height on its numbers stay within 1 %. A real lug whose end is held close to the shell is so read high.
-- **Refused:** a lug on a pad, a footprint no wider than its two weld legs, a place too near an end, and a mesh with angles under 20 degrees (seen on some very long lugs, over the shell's own radius).
+- **Refused:** a pad that reaches less than 1.2 of shell and pad together past the weld (its stress could not be read), a footprint no wider than its two weld legs, a place too near an end, and a mesh with angles under 20 degrees (seen on some very long lugs, over the shell's own radius).
 
 **Against the solids** (`tools/calculix/solid/lugs-weld.mjs` and its `.json`: 13 blocks with a fillet weld all round, CalculiX, 2 of them again on a finer mesh, within 2.5 %; the app from a case as the tab has it, mesh 2;
 app over solid, under 1 is the unsafe side):
@@ -441,16 +458,36 @@ app over solid, under 1 is the unsafe side):
   The lug's rows are three times as fine for its thickness as the shell's; with the same share they moved by up to 12 %.
 - **Nothing was fitted.** No factor; no WRC 537 number, no cross-check, no other model and no limit changed.
 
-**Not covered:** solids of one height (130 mm on a 120 mm radius), radius over wall 5 to 40, thin lugs 5 to 20 only, a lug on a sphere or a pad, partial welds, the weld's throat and root.
+**On a pad (2026-12-26, ADV/FEA-74).** The run takes a pad too: one piece with the shell, their thicknesses added, as far past the weld all round as the pad typed reaches where it reaches least. The weld's toe is then read over both
+thicknesses, and the shell past the pad's edge over its own. Against 8 solids of lugs on a pad (`tools/calculix/solid/lugs-pad.mjs` and its `.json`, the pad one piece with the pipe and its edge square; 2 again on a finer mesh, within 3 %),
+app over solid, FA / ML / MC / MT, leg 0.5 T:
 
-**Checks.** `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
+| Rm/T, half width round, half length along (÷ Rm) | Pad's thickness ÷ T, reach past the weld ÷ both thicknesses | Highest of the three | Beside the weld, on the pad | On the lug | Past the pad's edge |
+|---|---|---|---|---|---|
+| 10, 0.1, 0.25 | 0.5, 1.6 | 1.42 / 0.99 / 1.08 / 1.58 | 1.42 / 1.21 / 1.10 / 1.96 | 1.39 / 0.99 / 1.08 / 1.58 | 1.15 / 0.98 / 0.94 / 1.80 |
+| 10, 0.1, 0.25 | 1, 1.6 | 1.09 / 0.98 / 1.08 / 1.65 | 1.42 / 1.26 / 1.17 / 1.93 | 1.31 / 0.98 / 1.08 / 1.65 | 1.09 / 0.95 / 0.91 / 1.87 |
+| 20, 0.1, 0.25 | 0.5, 1.6 | 1.27 / 1.50 / 0.95 / 1.63 | 1.48 / 1.50 / 1.08 / 1.74 | 1.40 / 0.97 / 1.06 / 1.30 | 1.12 / 1.04 / 0.95 / 1.42 |
+| 20, 0.1, 0.25 | 1, 1.6 | 1.10 / 1.02 / 0.98 / 1.34 | 1.51 / 1.46 / 0.98 / 1.78 | 1.54 / 0.95 / 1.07 / 1.34 | 1.10 / 1.02 / 0.98 / 1.52 |
+| 20, 0.1, 0.25 | 1, 3 | 1.26 / 1.33 / 0.94 / 1.36 | 1.58 / 1.33 / 1.05 / 1.78 | 1.39 / 0.96 / 1.07 / 1.36 | 1.07 / 0.94 / 0.94 / 1.68 |
+| 20, 0.25, 0.1 | 1, 1.6 | 1.07 / 1.01 / 0.99 / 1.15 | 1.27 / 1.12 / 1.09 / 1.57 | 1.09 / 1.01 / 0.93 / 1.15 | 1.07 / 1.00 / 0.99 / 1.13 |
+| 20, 0.2, 0.2 | 1, 1.6 | 1.14 / 1.06 / 1.00 / 1.11 | 1.48 / 1.50 / 1.10 / 1.84 | 0.67 / 0.94 / 1.06 / 0.77 | 1.14 / 1.05 / 1.00 / 1.29 |
+| 20, 0.05, 0.25 | 1, 1.6 | 1.08 / 1.00 / 1.01 / 1.52 | 1.46 / 1.35 / 1.12 / 1.57 | 1.53 / 1.05 / 1.01 / 1.52 | 1.08 / 1.00 / 0.98 / 1.41 |
+
+Beside the weld it reads high, as without a pad. **Past the pad's edge it reads up to 9 % low, and under MC that edge is the highest place on most of them,** so the highest stress comes out up to 6 % low. By the owner's rule what reads low gets no
+pass: the screen shows the ranges at all three places, and no cycles (`NOT_READ.lugPad`). A hot spot that already fails still says so. On the 12 branches and trunnions on pads of section 9 the pad's edge reads at most 0.56 of the
+highest place under a pull and bending and 0.65 under torsion, so there a miss of that size changes no verdict.
+
+**Not covered:** solids of one height (130 mm on a 120 mm radius), radius over wall 5 to 40, thin lugs 5 to 20 only, a lug on a sphere, partial welds, the weld's throat and root.
+
+**Checks.** `scripts/wrc-lug-pad-check.mjs` and its falsifiers: the pad. `scripts/wrc-lug-weld-check.mjs` and its falsifiers: the model from the case, the toe and the rigid sections, the loads by statics, that the stresses read on the lug carry the pull and both bending moments,
 the file's numbers, and the figures on the page. `e2e/wrc-calculator.spec.js` solves the tab's lug example.
 
 ## 13. A pipe shoe's own plates (2026-12-25, ADV/FEA-70)
 
 **Before:** the shoe's screen read the pipe's side of the weld only and could say "Fits", with a warning that the plates' side was never compared.
 
-**Now** it is compared, the screen reads the plates too, and it gives no cycles and no pass, because it reads low.
+**Now** it is compared, the screen reads the plates too, and it gives no cycles and no pass, because it reads low. **Section 14 replaced this the next day:** the shoe now has a weld, and
+the tables of this section are the record of the model without one.
 
 **What is read on a plate** (`plateToes` in `shoe-fe.js`): the plate's own stress a weld's leg above the pipe, 0.4 and 1.0 of its thickness further up, on both faces, at every column of its mesh. Two rows: along the
 plates, and at their ends. The last leg and thickness before an end is in neither row, and nor is the line that close to a plate that crosses it: two plates meet there in a corner, where a shell's stress grows with the mesh.
@@ -475,7 +512,7 @@ again on a finer mesh, within 1.5 %. The app on the mesh whose numbers it shows.
 - **Before, it read up to 88 % low,** because the higher stress was on the plate: in the solids up to 8.9 times the pipe's. At a third of the stress, the cycles come out 27 times too many.
 - **Why low:** this model joins the plates to the pipe along a line and has no weld. In the solids the highest stress under W and under a push along the plate is at the plate's end or just before it, where the weld turns the corner;
   under a push across a web's plane it is in the middle of the side, where the shells read level. The branch, trunnion, nozzle and lug screens got a weld of their own
-  (sections 9 to 12) and read level or high under a pull and bending since. The same for a shoe is the repair; it is not built.
+  (sections 9 to 12) and read level or high under a pull and bending since. The same for a shoe is the repair: section 14.
 - **So the screen gives no pass** (`withhold`, section 8), by the owner's rule that what reads low gets none. The ranges are shown, and a hot spot that already fails still says so.
 - **Nothing else changed:** no factor, no Kellogg or weld-check number, none of the shoe FE's own numbers.
 
@@ -483,3 +520,58 @@ again on a finer mesh, within 1.5 %. The app on the mesh whose numbers it shows.
 
 **Checks.** `scripts/wrc-shoe-plates-check.mjs` and its falsifiers: that the stresses read along the toe carry the load, its shear and both moments, what counts as an end, a side or a corner, the rows, the file's numbers, and the figures on
 the page. `e2e/shoe-fe.spec.js` has the rows and the warning.
+
+## 14. A pipe shoe solved with its weld (2026-12-26, ADV/FEA-71)
+
+**Before:** the shoe's shells joined the plates to the pipe along a line, read up to 33 % low against solids, and gave no pass (section 13).
+
+**Now** the tab's fatigue screen has a run of its own, "Solve with the weld", as the WRC 537 tab has (sections 10 and 12): the fillet weld is a piece of its own, rigid across each plate at every column and free to twist
+along it (section 11), on three meshes in the background. The highest stress it reads is **1 to 42 % high on the 11 solids it is judged by**, so a hot spot that fits can say so. The cross-check above the screen has no weld, as before.
+
+**The model** (`shoe-fe.js` `weldLink: 'RIGID'`; `shoe-weld-toes.js`). At every column of a plate the pipe between the two toes and the plate up to its own toe move as one; the weld round a plate's end goes with its last column. Where
+two plates cross, the columns share nodes and become one block. The toes are lines of the mesh. The hot spot is 0.4 and 1.0 of the wall from the toe, on the pipe both sides of each plate and past its ends, on the plate at every
+column and at its two ends, where a free edge has no stress along the plate and no shear. Within a weld and a wall of an inside corner of two plates nothing is read.
+
+**One plate, against the solids of section 13.** App over solid, W / WL / WC; under 1 is the unsafe side:
+
+| Plate, Rm/T, length ÷ Rm, thickness ÷ T, leg ÷ T | On the pipe | On the plate | Higher side of both |
+|---|---|---|---|
+| web, 10, 0.8, 0.8, 0.6 | 1.15 / 0.93 / 1.07 | 1.40 / 1.25 / 1.01 | 1.15 / 1.25 / 1.01 |
+| web, 10, 1, 0.5, 0.5 | 1.16 / 1.08 / 1.07 | 1.37 / 1.32 / 1.01 | 1.37 / 1.32 / 1.01 |
+| web, 14, 2.3, 1.1, 0.65 | 1.13 / 1.04 / 1.02 | 1.47 / 1.42 / 1.02 | 1.13 / 1.04 / 1.02 |
+| web, 20, 1, 1, 0.6 | 1.13 / 1.00 / 1.03 | 1.46 / 1.36 / 1.02 | 1.13 / 1.04 / 1.02 |
+| web, 20, 2, 1, 0.6 | 1.13 / 1.02 / 1.02 | 1.47 / 1.45 / 1.03 | 1.13 / 1.02 / 1.03 |
+| gusset, 10, 0.8, 0.8, 0.6 | 0.79 / 1.10 / 0.79 | 1.42 / 1.06 / 1.28 | 1.42 / 1.06 / 1.28 |
+| gusset, 14, 0.9, 1.1, 0.65 | 0.80 / 1.10 / 0.80 | 1.36 / 1.06 / 1.26 | 1.31 / 1.06 / 1.14 |
+| gusset, 20, 1, 1, 0.6 | 0.80 / 1.04 / 0.81 | 1.38 / 1.05 / 1.31 | 1.36 / 1.05 / 1.25 |
+| gusset, 20, 0.6, 1, 0.6 | 0.82 / 1.07 / 0.81 | 1.44 / 1.04 / 1.33 | 1.22 / 1.04 / 1.10 |
+
+The pipe's side reads 18 to 21 % low under W and WC beside a gusset, but the plate's side is the higher one there, and that is the one the verdict goes by. Of the 27 highest stresses (9 shoes, 3 loads) 16 pass the three-mesh rule; the
+others get no verdict until they do.
+
+**Two plates and more** (`tools/calculix/solid/shoes-crossed.mjs` and its `.json`): solids of tetrahedra made with Gmsh, a quarter of each shoe, solved in CalculiX. `cross`: a web and a gusset through its middle. `I`: a web with a gusset on
+each end. `box`: two webs and two gussets that close a rectangle. The one web is there too, as a check on the tetrahedra: they give the bricks' stresses within 6 %. Two are solved again on a finer mesh, within 3 %. The last column is the solid's
+stress beside the inside corners, over its highest anywhere the app reads:
+
+| Shoe, Rm/T | On the pipe | On the plate | Higher side of both | Beside the corners |
+|---|---|---|---|---|
+| one web 10 | 1.18 / 0.97 / 1.10 | 1.32 / 1.20 / 1.00 | 1.18 / 1.20 / 1.00 | 1.00 / 1.00 / 1.00 |
+| cross 10 | 0.86 / 1.00 / 0.83 | 1.31 / 1.25 / 1.24 | 1.31 / 1.25 / 1.24 | 1.00 / 1.00 / 1.00 |
+| cross 20 | 0.88 / 1.06 / 0.86 | 1.36 / 1.37 / 1.30 | 1.36 / 1.06 / 1.23 | 1.00 / 1.00 / 1.00 |
+| I 10 | 0.88 / 1.11 / 0.86 | 1.28 / 1.14 / 1.23 | 1.28 / 1.14 / 1.23 | 1.00 / 1.88 / 1.00 |
+| box 10 | 1.10 / 0.94 / 0.95 | 0.90 / 1.03 / 0.81 | 1.10 / 0.94 / 0.95 | 2.34 / 2.77 / 1.77 |
+| box 20 | 1.05 / 0.93 / 0.96 | 0.88 / 1.00 / 0.80 | 1.05 / 0.93 / 0.96 | 1.22 / 1.37 / 1.19 |
+
+- **Plates that cross** read 6 % high or more, and beside the corners the solid is no higher than elsewhere. They can get a pass.
+- **A plate that ends on another one** (I, box and most of the tab's arrangements) gets no pass: beside the inside corner the solid has up to 2.8 times the highest stress the screen reads, and the box reads up to 7 % low even away from it.
+- **A shoe on a pad** gets no pass: this model makes the pad one shell with the pipe, and no solid of a shoe on a pad was run.
+- Of the tab's eleven arrangements A (one web) and I (the cross), without a pad, can get a pass. The ranges are shown for all, and a hot spot that already fails still says so.
+
+**Nothing else changed.** The cross-check above the screen is the model it was, with every recorded number. It has a fault of its own, found on the way: where a web stands off the pipe's middle and a gusset crosses it, their
+rows of nodes stand at different heights, so the two are joined at the foot only. With the weld every plate has the same rows and they are joined all the way up. The cross-check's repair moves numbers the tab shows, so it is a change
+of its own (branch `fix/shoe-plates-joined`).
+
+**Not covered:** several plates side by side against a solid, a shoe on a pad, a partial weld, the weld's throat and root, radius over wall outside 10 to 20.
+
+**Checks.** `scripts/wrc-shoe-plates-check.mjs` and its falsifiers: that the stresses read along the toe carry the load, its shear and both moments; where it is read; the rows; the file's numbers; the figures here and on the page; that the
+weld is one piece at every column and crossing plates meet at every row; and which shoes get a pass. `e2e/shoe-fe.spec.js` solves one with its weld and reads the rows.

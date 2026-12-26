@@ -60,8 +60,8 @@ export function createLafeaDiagnosticSafeVertexColors(packet, diagnosticDisplay)
   const range = maximum - minimum;
   for (let index = 0; index < packet.fieldValues.length; index += 1) {
     const diagnosticColor = lafeaDiagnosticColor(packet.qualityFlags[index]);
-    const color = diagnosticColor ?? colorMap(
-      range === 0 ? 0.5 : clamp01((packet.fieldValues[index] - minimum) / range),
+    const color = diagnosticColor ?? lafeaFieldColor(
+      range === 0 ? 0.5 : (packet.fieldValues[index] - minimum) / range,
       packet.field.colorMapId,
     );
     colors.set(color, index * 3);
@@ -99,6 +99,9 @@ function requireSupportedFlag(flag, vertexIndex) {
     });
   }
 }
+
+/** The colour of a value on a field's own scale, 0 lowest and 1 highest: [red, green, blue], each 0 to 1. */
+export const lafeaFieldColor = (value, colorMapId) => colorMap(clamp01(value), colorMapId);
 
 function clamp01(value) {
   return Math.min(1, Math.max(0, value));

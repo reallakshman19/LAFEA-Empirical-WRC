@@ -28,9 +28,14 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   const run = section.getByRole('button', { name: 'Run the shell FE' });
   await expect(run).toBeVisible();
   await section.getByLabel('Then two finer meshes, to judge whether each number has converged (about seven times as long)').uncheck();
+  // The fatigue screen reads a run of its own, with the weld in the model: started here too, so that both solve side by side.
+  const fatigue = section.locator('[data-role="shoe-fatigue"]');
+  await expect(fatigue.locator('[data-role="shoe-fatigue-none"]')).toContainText('Press "Solve with the weld"');
+  await fatigue.getByRole('button', { name: 'Solve with the weld' }).click();
+  await expect(fatigue.locator('[data-role="shoe-weld-state"]').last()).toContainText('of 3 meshes done');
   await run.click();
   await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Solving mesh 1 of 1');
-  await expect(section.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(section.locator('[data-act="feStop"]')).toBeVisible(); // the run with the weld has a Stop of its own
   await expect(section.locator('[data-role="shoe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
 
   // No pad: SL and SC at the shoe; each with Kellogg, the FE, their ratio and where it was read.
@@ -49,14 +54,13 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
     await expect(cells.nth(6)).toContainText(/web 1|the pad/u);
   }
   await expect(section.locator('[data-role="shoe-fe-mesh"]')).toContainText('unknowns');
-  // Roadmap 3.2: the fatigue screen, sides and ends apart, on the pipe and on the plates; it gives no pass; between the load case and no load the signs are kept, so no
-  // range is above the one with the signs disregarded.
-  const fatigue = section.locator('[data-role="shoe-fatigue"]');
+  // Roadmap 3.2: the fatigue screen, sides and ends apart, on the pipe and on the plates, from the run with the weld; one web alone can get a pass (docs/FATIGUE.md
+  // section 14). Between the load case and no load the signs are kept, so no range is above the one with the signs disregarded.
   const spots = fatigue.locator('[data-fatigue-row]');
+  await expect(fatigue.locator('[data-role="shoe-weld-state"]').last()).toContainText('reads both sides of the weld', { timeout: 200000 });
   await expect(spots).toHaveCount(4);
-  await expect(fatigue.locator('[data-role="shoe-fatigue-not-read"]')).toContainText('No fatigue pass from this screen');
+  await expect(fatigue.locator('[data-role="shoe-fatigue-not-read"]')).toContainText('Against solid models of 11 shoes');
   await expect(fatigue.getByText('At the weld toe on the plates, at their ends')).toHaveCount(1);
-  await expect(fatigue.getByText('Fits', { exact: true })).toHaveCount(0);
   const ranges = async () => (await spots.locator('td:nth-child(3)').allInnerTexts()).map(Number);
   const disregarded = await ranges();
   await fatigue.locator('[data-fatigue="mode"]').selectOption('STATES');
@@ -84,8 +88,9 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   await sh.fill(was);
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
 
-  // An edit after the run: the run says it is out of date.
+  // An edit after the run: both runs say they are out of date.
   await page.locator('#empirical-panel-SHOE [data-sk="shoe.weldLeg"]').fill('8');
+  await expect(fatigue.locator('[data-role="shoe-fatigue-none"]')).toContainText('the shoe has changed since');
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeVisible();
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toContainText('changed since this run');
 });

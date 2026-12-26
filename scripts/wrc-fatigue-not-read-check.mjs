@@ -48,10 +48,11 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
     const ratio = (f) => LOADS.map((l) => { const v = f(l); return (v === null ? 'none' : (v / Math.max(r.solid.round[l], r.solid.tube[l])).toFixed(2)).padStart(5); }).join('');
     console.log(`  ${r.name.padEnd(26)} ${ratio((l) => r.app[{ branch: 'rigid', trunnion: 'main', nozzle: 'edge' }[r.family]][l])}   ${ratio((l) => Math.max(r.app.round[l], r.app.tube[l]))}`);
   }
+  const thick = (f, loads) => { const list = solids('thick').filter((r) => r.family === f); assert.ok(list.every((r) => r.tube === 1), 'N1 every one has all of the pipe\'s wall'); return { models: list.length, bending: both(list, loads), torsion: both(list, ['MT']) }; };
   assert.ok([...branch, ...family('trunnion')].every((r) => r.tube === 0.5), 'every one has half the pipe\'s wall');
-  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
+  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length, thick: thick('branch', ['ML', 'MC']) }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
   const trunnion = family('trunnion');
-  assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']), torsionLowOn: trunnion.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
+  assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']), torsionLowOn: trunnion.filter((r) => both([r], ['MT'])[0] < 0).length, thick: thick('trunnion', PULL_AND_BENDING) }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
   const nozzle = family('nozzle');
   const open = [...branch, ...nozzle];
   assert.deepEqual({ models: nozzle.length, bending: both(nozzle, PULL_AND_BENDING), torsion: both(nozzle, ['MT']), openLow: [open.filter((r) => Math.max(r.app.round.MT, r.app.tube.MT) < Math.max(r.solid.round.MT, r.solid.tube.MT)).length, open.length] },
@@ -64,9 +65,9 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
   assert.deepEqual({ models: lugs.length, torsionLow: lugLow(['MT']).map(pct), otherLow: pct(lugLow(PULL_AND_BENDING)[1]) }, { ...F.lug, torsionLow: [...F.lug.torsionLow] }, 'N1 lug');
   assert.ok(lugs.every((r) => r.solid.MT.at > 0.4 && r.solid.MT.at < 1), 'under torsion the highest is off the middle');
   const said = (key, words) => { for (const w of words) assert.ok(NOT_READ[key].text.includes(w), `N1 the ${key} warning holds "${w}"`); };
-  said('branch', ['21 to 50 % high under bending', 'from 11 % low to 20 % high', 'as thick as the run was not compared', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
+  said('branch', ['21 to 50 % high under bending', 'from 11 % low to 20 % high', 'On 5 branches as thick as the run it read 6 to 36 % high under bending and 8 to 14 % high under torsion', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
   assert.match(BRANCH_TORSION_HELD, /up to 11 % low \(on 5 of 10 solid models\)/u);
-  said('trunnion', ['20 to 58 % high under a pull or bending', 'from 6 % low to 17 % high', 'any torsion in it gets no "Fits"']);
+  said('trunnion', ['20 to 58 % high under a pull or bending', 'from 6 % low to 17 % high', 'On 5 trunnions as thick as the pipe it read 4 to 46 % high under a pull or bending and 1 to 20 % high under torsion', 'any torsion in it gets no "Fits"']);
   assert.match(TRUNNION_TORSION_HELD, /up to 6 % low \(on 1 of 10 solid models\)/u);
   said('nozzleWeld', ['10 nozzles, with half and all of the shell\'s wall', '2 to 59 % high under a pull or bending', 'from 1 % low to 16 % high', 'up to 11 % low', 'any torsion in it gets no "Fits"', 'with a pad was compared as a branch only']);
   assert.match(NOZZLE_TORSION_HELD, /up to 11 % low \(on 6 of 20 solid models of branches and nozzles\)/u);
@@ -131,9 +132,10 @@ ok('N2. withheld: no cycles, allowed range or fit; a hot spot that fails still f
   const warned = mount(() => ({ withhold: false, title: 'A warning.', text: 'It only warns.' }));
   assert.match(warned.slots['fatigue-not-read'].innerHTML, /It only warns/u);
   assert.match(warned.slots['fatigue-body'].innerHTML, /data-status="NO_CYCLES"/u, 'N3 a warning alone withholds nothing');
-  const shoe = mount(() => NOT_READ.shoe);
-  assert.match(shoe.slots['fatigue-not-read'].innerHTML, /shoe__verdict--bad.*beside a plate.*too low/us);
-  assert.match(shoe.slots['fatigue-body'].innerHTML, /data-status="NOT_ALL_READ"/u, 'N3 the shoe gives no pass');
+  for (const [key, words] of [['shoeMeet', /shoe__verdict--bad.*a plate of this shoe ends on another one/us], ['shoePad', /shoe__verdict--bad.*the shoe stands on a pad/us]]) {
+    const shoe = mount(() => NOT_READ[key]); assert.match(shoe.slots['fatigue-not-read'].innerHTML, words);
+    assert.match(shoe.slots['fatigue-body'].innerHTML, /data-status="NOT_ALL_READ"/u, `N3 ${key} gives no pass`);
+  }
   assert.equal(mount(() => null).slots['fatigue-not-read'].innerHTML, '');
 }
 ok('N3. the page: the warning above the results, and nothing under it that reads as a pass');
@@ -141,7 +143,8 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
 // N4.
 {
   const wired = (file, key) => assert.match(read(file), new RegExp(`notRead: \\(\\) => NOT_READ\\.${key},`, 'u'), `N4 ${file}`);
-  wired('src/app/branch/branch-panel.js', 'branch'); wired('src/app/shoe/shoe-fe-panel.js', 'shoe');
+  wired('src/app/branch/branch-panel.js', 'branch');
+  assert.match(read('src/app/shoe/shoe-fe-panel.js'), /return input && shoeNotRead\(input\); \},/u, 'N4 the shoe\'s own plates choose its note');
   assert.match(read('src/app/wrc/wrc-fatigue.js'), /notRead: \(\) => wrcNotRead\(getRuns\(\)\)/u);
   assert.match(read('src/app/wrc/wrc-panel.js'), /mountWrcFatigue\(\$\('\[data-slot="feFatigue"\]'\), \{ getRuns: fatigueRuns \}\)/u);
   assert.equal(wrcNotRead({ run: { result: { geometry: { halfWidth: 50, halfLength: 100 } } } }), NOT_READ.lug);
@@ -153,7 +156,7 @@ ok('N3. the page: the warning above the results, and nothing under it that reads
   for (const wall of ['', '5']) assert.equal(trunnionNotRead({ trunnion: { wall } }), NOT_READ.trunnion);
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /rowsOf: \(settings\) => trunnionFatigueData\(joint\.runOf\('rigid'\), state, settings\),/u, 'N4 the trunnion\'s screen reads the rigid joint\'s run');
   assert.match(read('src/app/trunnion/trunnion-panel.js'), /mountTrunnionJoint\([^;]*onRun: \(\) => fatigue\?\.refresh\(\)/u, 'N4 and is drawn again when it has solved');
-  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', true], ['nozzleWeld', false], ['lugWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
+  for (const [key, held] of [['branch', false], ['trunnion', false], ['solidTrunnion', true], ['nozzle', true], ['lug', true], ['shoe', false], ['shoeMeet', true], ['shoePad', true], ['nozzleWeld', false], ['lugWeld', false]]) assert.equal(NOT_READ[key].withhold, held, `N4 ${key}`);
 }
 ok('N4. every tab has its own warning');
 

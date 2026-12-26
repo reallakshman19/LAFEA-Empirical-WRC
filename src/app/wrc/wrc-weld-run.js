@@ -12,7 +12,7 @@
 import { FE_LEVELS } from '../convergence/convergence-view.js';
 import { trunnionFeProblems } from '../trunnion/trunnion-fe.js';
 import { inputRequiredText, isBlank } from '../ui-kit/fields.js';
-import { LUG_ARM } from './lug-weld.js';
+import { LUG_ARM, LUG_PAD_REACH } from './lug-weld.js';
 import { shellLoads } from './shell-loads.js';
 import { deriveWrcGeometry, hasPad, isRectangular, isSphereShell, isTrunnion } from './wrc-calc.js';
 
@@ -30,16 +30,20 @@ export const inTabWords = (text, { tube }) => String(text).replace(/\b(pipe|trun
 
 /** The lug's model. The footprint typed has the weld in it, as WRC 537 has it, so the lug itself is a leg narrower on every side. */
 function lugModel(c, g, none) {
-  if (hasPad(c)) return none(['A lug on a pad cannot be solved with its weld yet.']);
   const missing = [['shellOutsideDiameter', 'Shell outside diameter'], ['shellThickness', 'Shell thickness'], ['corrosionAllowance', 'Corrosion allowance'], ['attachmentLength', 'Length along the shell (2·c2)'],
-    ['attachmentWidth', 'Width around the shell (2·c1)'], ['weldLeg', 'Fillet weld leg at the shell']].filter(([key]) => isBlank(c[key])).map(([, label]) => label);
+    ['attachmentWidth', 'Width around the shell (2·c1)'], ['weldLeg', 'Fillet weld leg at the shell'],
+    ...(hasPad(c) ? [['padLength', 'Pad length along the shell'], ['padWidth', 'Pad width around the shell'], ['padThickness', 'Pad thickness']] : [])].filter(([key]) => isBlank(c[key])).map(([, label]) => label);
   if (missing.length) return none([inputRequiredText(missing)]);
   const leg = Number(c.weldLeg); const known = g.L > 0;
   if (!(leg > 0)) return none(['The weld leg must be more than 0.']);
   const [halfRound, halfAlong] = [g.c1 - leg, g.c2 - leg];
   if (!(halfRound > 0 && halfAlong > 0)) return none(['The footprint has the weld in it, so its length and its width must each be more than two weld legs.']);
   if (known && !Number.isFinite(g.x)) return none([inputRequiredText(['Position along the shell'])]);
-  const input = { shell: { outsideDiameter: g.OD, wall: g.T, length: known ? g.L : 8 * g.Rm }, station: known ? g.x : 4 * g.Rm, halfRound, halfAlong, weldLeg: leg, arm: leg + LUG_ARM * 2 * Math.max(halfRound, halfAlong) };
+  // The pad reaches as far past the weld all round as the typed one does where it reaches least.
+  const pad = hasPad(c) ? { width: Math.min((Number(c.padWidth) - Number(c.attachmentWidth)) / 2, (Number(c.padLength) - Number(c.attachmentLength)) / 2), thickness: Number(c.padThickness) } : null;
+  if (pad && !(pad.thickness > 0)) return none(['The pad thickness must be more than 0.']);
+  if (pad && !(pad.width > LUG_PAD_REACH * (g.T + pad.thickness))) return none([`The pad must reach past the weld on every side by more than ${LUG_PAD_REACH} times the shell's wall and the pad's thickness together, or the stress beside the weld cannot be read.`]);
+  const input = { shell: { outsideDiameter: g.OD, wall: g.T, length: known ? g.L : 8 * g.Rm }, station: known ? g.x : 4 * g.Rm, halfRound, halfAlong, weldLeg: leg, arm: leg + (pad?.thickness ?? 0) + LUG_ARM * 2 * Math.max(halfRound, halfAlong), ...(pad ? { pad } : {}) };
   return { input, needs: [], key: JSON.stringify(input) };
 }
 
@@ -78,9 +82,10 @@ export function weldRunFactors(loads, arm) {
 /**
  * The runs of this page, one at a time: startWorker(c) gives the worker for that attachment ({ input, level } in, { ok, result | error } out). Finished runs are kept
  * by their model's key, so another attachment or load case of the vessel does not lose them. onChange is called whenever one moves.
+ * modelOf and wordsOf: another tab's case, its model and its words (the pipe shoe, shoe-weld-run.js).
  * runOf(c): that case's run, as joint-panel.js runOf gives one: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results, solved, seconds }.
  */
-export function createWeldRun({ startWorker, onChange = () => {} }) {
+export function createWeldRun({ startWorker, onChange = () => {}, modelOf = weldRunModel, wordsOf = (text, c) => inTabWords(text, weldParts(c)) }) {
   const kept = new Map();
   let now = null;
   let last = null; // the key of the newest run, whatever became of it
@@ -88,14 +93,14 @@ export function createWeldRun({ startWorker, onChange = () => {} }) {
   const end = (state, error) => { if (now?.state !== 'running') return; now.worker?.terminate(); now = { ...now, state, error, ended: Date.now(), worker: null }; if (state === 'done') kept.set(now.key, now.results); onChange(); };
   return {
     runOf(c) {
-      const { needs, key } = weldRunModel(c);
+      const { needs, key } = modelOf(c);
       if (needs.length) return { state: 'none', needs, results: [] };
       if (kept.has(key)) return { state: 'done', needs, results: kept.get(key) };
       if (now?.key === key) return { state: now.state, needs, error: now.error, results: [], solved: now.results.length, seconds: seconds() };
       return { state: last ? 'stale' : 'none', needs, results: [] };
     },
     start(c) {
-      const { input, key } = weldRunModel(c);
+      const { input, key } = modelOf(c);
       if (!input || kept.has(key)) return;
       end('stopped');
       const mine = { key, state: 'running', results: [], started: Date.now(), worker: null };
@@ -106,7 +111,7 @@ export function createWeldRun({ startWorker, onChange = () => {} }) {
         const next = () => worker.postMessage({ input, level: FE_LEVELS[mine.results.length] });
         worker.onmessage = ({ data }) => {
           if (now !== mine) return;
-          if (!data.ok) { end('error', inTabWords(data.error, weldParts(c))); return; }
+          if (!data.ok) { end('error', wordsOf(data.error, c)); return; }
           mine.results.push(data.result);
           if (mine.results.length === FE_LEVELS.length) end('done'); else { next(); onChange(); }
         };

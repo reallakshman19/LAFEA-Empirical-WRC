@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // The Bare pipe tab (src/app/barepipe/): loaded the first time it is shown; the CRF workbook's example with each
-// input's source; the workbook check (S 8.16 MPa, passes) and the Kellogg line; shell theory beside it (53.3 MPa);
+// input's source; the check by shell theory (53.3 MPa, passes) with the limits in use; the workbook's 8.16 MPa and the Kellogg line beside it;
 // the three limit lists; a new size filled from the database; the shell FE on one coarse mesh, and out of date after a new input.
 test('the bare pipe tab: sources, hand check, shell theory, limits and the shell FE', async ({ page }) => {
   test.setTimeout(240000);
@@ -16,7 +16,8 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await page.locator('#empirical-tab-BAREPIPE').click();
   const tab = page.locator('[data-empirical-subview="BAREPIPE"]');
   await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('Passes');
-  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('8.16');
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('shell theory gives 53.3 MPa at the bearing\'s centre (outside) against 0.67 × Sh = 92.46 MPa (ratio 0.58). The workbook\'s figure for comparison: S 8.16 MPa');
+  await expect(tab.locator('[data-role="limit-table"] tbody tr')).toHaveCount(3);
   await expect(tab.locator('[data-source="pipe.outsideRadius"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 4, half the outside diameter)');
   await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('Source: Example (CRF bare pipe workbook)');
   const hand = tab.locator('[data-role="hand-table"] tbody tr');
@@ -24,8 +25,8 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(hand.nth(0)).toContainText('8.16');
   await expect(hand.nth(1)).toContainText('12.24');
   await expect(tab.locator('[data-role="shell-table"] tbody tr').first()).toContainText('53.3');
-  await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(6);
-  await expect(tab.locator('[data-role="shell-limits"] li')).toHaveCount(4);
+  await expect(tab.locator('[data-role="hand-limits"] li')).toHaveCount(7);
+  await expect(tab.locator('[data-role="shell-limits"] li')).toHaveCount(5);
   await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(6);
 
   // A new size: R from the database, W from the workbook's table, and the wall asked for until a schedule fills it.
@@ -39,6 +40,11 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await tab.locator('[data-bp="pipe.grade"]').selectOption('A106 Gr.B');
   await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.26');
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+
+  // With a pad shell theory does not apply: no verdict.
+  await tab.locator('[data-act="reset"]').click();
+  await tab.locator('[data-bp="pad.on"]').check();
+  await expect(tab.locator('[data-role="barepipe-verdict"]')).toContainText('No verdict.');
 
   // The shell FE, one coarse mesh, on the example.
   await tab.locator('[data-act="reset"]').click();

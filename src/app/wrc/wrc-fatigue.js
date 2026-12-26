@@ -20,7 +20,7 @@ import { createWeldRun, hasWeldRun, weldParts, weldRunFactors } from './wrc-weld
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 export const WRC_FATIGUE_LIMITS = Object.freeze([
   'Solved with its weld, a nozzle or pipe trunnion is a tube of its own wall, 1.2 diameters long, joined to the shell (and pad) by a rigid piece over the weld\'s leg. The shell\'s ends are clamped, and no other attachment is on it.',
-  'Solved with its weld, a lug is a solid plate as thick as its smaller width, on the shell, with a rigid piece over the weld\'s leg all round it. The width and length typed are taken to the weld\'s outer edges, so the lug itself is a leg narrower on every side.',
+  'Solved with its weld, a lug is a solid plate as thick as its smaller width, on the shell, with a rigid piece over the weld\'s leg all round it. The width and length typed are taken to the weld\'s outer edges, so the lug itself is a leg narrower on every side. A pad is one piece with the shell, their thicknesses added, and reaches as far past the weld all round as the one typed does where it reaches least.',
   'From the cross-check, without the weld: the attachment is a stiff plug or plate with no weld of its own: the toe is at its edge (the pad\'s edge where there is a pad). Against solid models of a full bar on 25 pipes, this FE\'s stress intensity at the edge read from 15 % low to 12 % high where the shell\'s radius is 30 walls or more, and up to 85 % high on thicker ones.',
   'From the cross-check: read only on the lines along and round the shell through the attachment\'s middle. The corners of a rectangular footprint are not read: the stress there keeps growing as the mesh is refined.',
   'Where the element ring nearest the edge is centred past 0.4 of a wall, the stress there is carried in from the two nearest rings.',
@@ -93,7 +93,7 @@ export function wrcFatigueData(runs, settings = {}) {
 /** What the screen reads or misses: with its weld, the nozzle's or trunnion's figures; else by the shape of the attachment solved: a lug's shell FE has
  * a half width (lug-shell.js), a nozzle's a radius. */
 export function wrcNotRead(runs) {
-  if (readsWeld(runs)) { const { lug, open } = runs.weld.run.results[0].geometry; return lug ? NOT_READ.lugWeld : open ? NOT_READ.nozzleWeld : NOT_READ.trunnion; }
+  if (readsWeld(runs)) { const { lug, open, T, Tpad } = runs.weld.run.results[0].geometry; return lug ? (Tpad > T ? NOT_READ.lugPad : NOT_READ.lugWeld) : open ? NOT_READ.nozzleWeld : NOT_READ.trunnion; }
   return !runs.run ? null : 'halfWidth' in runs.run.result.geometry ? NOT_READ.lug : NOT_READ.nozzle;
 }
 
