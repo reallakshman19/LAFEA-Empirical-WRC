@@ -198,6 +198,12 @@ to check the empirical answer or to go beyond it. See the roadmap stages A–D i
 9. **WRC 537 is the authority** for what it covers. The app's own rules (spacing 2.5·√(Rm·T), pad two-location
    practice, interpolated γ) are labelled as the app's.
 
+**Exception: no work on phone widths** (owner, 2026-12-26: "skip mobile mode optimization, add this as exception to this repo")
+- Do not improve, restyle or test further for phone widths. A review's phone-width finding is recorded as "not taken, by this
+  exception" and not acted on.
+- The phone support and its browser tests that are already here stay as they are: do not remove or break them.
+- Clipped, overlapping or hidden content at laptop and desktop widths is still a defect to fix.
+
 **Repo safety**
 10. **The repo is public.** Never put the client project's name in a committed file, not even inside a search
     pattern. The name is deliberately not written anywhere in this repo: ask the owner for it. Before each commit,

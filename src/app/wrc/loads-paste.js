@@ -17,6 +17,8 @@
  *     - on a sphere or head: P V2 V1 M1 M2 MT (WRC 537 Table 1; the form's boxes).
  * - a unit in brackets in a header, e.g. "Fx (kN)" or "Mx [ft·lb]", is that column's unit. A column with no
  *   unit takes the force or moment unit chosen with the paste.
+ * - an attachment's starting case that nobody has changed (vessel-model.js isUntouchedCase) makes way for the pasted ones;
+ *   any case a user has changed is kept, and so is one the table itself names.
  * - cells are split by tabs (a spreadsheet copy), else by semicolons, else commas, else spaces.
  * - with no Type column, a CAESAR II tag in the case name, e.g. "L3 (SUS) W+P1", sets the type (EXP counts as
  *   operating / expansion, as step E4 does); otherwise an updated case keeps its type and a new one has none.
@@ -26,7 +28,7 @@
  */
 import { FORCE_UNITS, MOMENT_UNITS, roundSig } from './wrc-units.js';
 import { FORCE_KEYS, GLOBAL_KEYS, frameAt, toWrcLoads } from './vessel-axes.js';
-import { MAX_CASES } from './vessel-model.js';
+import { MAX_CASES, NEW_CASE_NAME, isUntouchedCase } from './vessel-model.js';
 import { WRC_LOAD_TYPES } from './wrc-load-types.js';
 import { isSphereShell } from './wrc-sphere-calc.js';
 
@@ -171,6 +173,7 @@ function typeOf(row, hasTypeColumn) {
  * - problems: sentences; nothing may be applied while there is any;
  * - changes: one per row, [{ line, attachment, caseName, action: 'update' | 'add', axes, type, typeFrom, stored, forceUnit, momentUnit }],
  *   `stored` being the loads as the attachment will hold them (its own units);
+ * - dropped: the attachments whose untouched starting case the pasted cases replace;
  * - vessel: the vessel after the paste (only when there is no problem and at least one row).
  * The input vessel is never changed.
  */
@@ -194,6 +197,16 @@ export function planLoadsPaste(vessel, parsed, { forceUnit = 'N', momentUnit = '
   const hasTypeColumn = (parsed?.columns ?? []).some((c) => c.key === 'type');
   const unitOf = new Map((parsed?.columns ?? []).filter((c) => c.unit).map((c) => [c.key, c.unit]));
   const seen = new Map();
+  // An attachment's untouched starting case makes way when the table brings it cases of its own and does not name that one.
+  const dropped = [];
+  for (const attachment of next.attachments) {
+    const own = rows.filter((row) => sameName(row.attachment, attachment.attachmentName));
+    const [first, ...others] = attachment.loadCases;
+    if (!own.length || others.length || !isUntouchedCase(first, attachment) || own.some((row) => sameName(row.caseName, first.name))) continue;
+    attachment.loadCases = [];
+    attachment.activeCase = 0;
+    dropped.push(attachment.attachmentName);
+  }
   for (const row of rows) {
     const index = next.attachments.findIndex((a) => sameName(a.attachmentName, row.attachment));
     if (index < 0) {
@@ -237,15 +250,15 @@ export function planLoadsPaste(vessel, parsed, { forceUnit = 'N', momentUnit = '
       stored, forceUnit: attachment.forceUnit, momentUnit: attachment.momentUnit,
     });
   }
-  return { problems, changes, ...(problems.length || !changes.length ? {} : { vessel: next }) };
+  return { problems, changes, dropped, ...(problems.length || !changes.length ? {} : { vessel: next }) };
 }
 
 /** One sentence for the preview: how many cases are updated and added, on which attachments. */
-export function pasteSummary(changes) {
+export function pasteSummary(changes, dropped = []) {
   if (!changes.length) return '';
   const updated = changes.filter((c) => c.action === 'update').length;
   const added = changes.length - updated;
   const names = [...new Set(changes.map((c) => c.attachment))];
   const parts = [updated ? `${updated} updated` : '', added ? `${added} added` : ''].filter(Boolean).join(', ');
-  return `${changes.length} load case${changes.length > 1 ? 's' : ''} (${parts}) on ${names.join(', ')}.`;
+  return `${changes.length} load case${changes.length > 1 ? 's' : ''} (${parts}) on ${names.join(', ')}.${dropped.length ? ` The starting ${NEW_CASE_NAME} of ${dropped.join(', ')}, never changed, is replaced.` : ''}`;
 }

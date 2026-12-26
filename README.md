@@ -156,7 +156,8 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   above the form:
   - up to 20 attachments, each with its name, type, size, pad, position along and around the shell, Kn/Kb
     and load cases. The shell, pressure, allowables and method settings are shared by all of them;
-  - pick one to edit it in the form; "+ Add attachment" copies it a quarter turn round; "Delete attachment";
+  - pick one to edit it in the form. "+ Add attachment" starts a new one with the selected one's type and size, a quarter
+    turn round, and blank loads for you to enter; "Duplicate N1 with its loads" copies it whole; "Delete attachment";
   - the sketch shows all of them, the selected one highlighted and dimensioned (its angle in the end section);
   - with two or more, a table gives each one's governing stress intensity, point, load case and code check,
     and names the highest;
@@ -192,13 +193,16 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
     the report gives the selected one's;
   - WRC 537 has no spacing rule (§4.5), so this one is the app's (owner decision 9). It is a warning only:
     each attachment is still checked on its own, and nothing is combined.
-- **Paste a table of loads** (step L1, `src/app/wrc/loads-paste.js`, owner decision 24):
+- **Paste a table of loads** (step L1, `src/app/wrc/loads-paste.js`, owner decision 24), beside the load cases:
   - copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type
     (optional), then Fx Fy Fz Mx My Mz (global axes) or P Vc Vl Mc Ml Mt (WRC 537 axes);
-  - every attachment's load cases fill at once. A known case is replaced and a new name adds one;
+  - every attachment's load cases fill at once. A known case is replaced and a new name adds one. The starting Case 1 goes
+    if you never changed it; a case you changed in any way stays;
   - a unit in a header ("Fx (kN)") is that column's unit, and a CAESAR II tag such as "(SUS)" sets the load type;
   - a preview shows every row first, any bad row is refused with its line number, and one undo takes the whole
     paste back.
+- **Multiply loads** (`src/app/wrc/loads-scale.js`): one number (1.2 for 20 % more) times the loads of this case, every case
+  of the attachment, or every case of every attachment, as one undo step. Pressure is not touched; a blank load stays blank.
 - **Allowable loads and what to change** (step L2, `src/app/wrc/allowable-loads.js`, owner decision 24), for the
   selected attachment and load case, on a button under the code check:
   - how far the case's loads can be multiplied before the code check fails, and which check item fails first;
@@ -253,6 +257,9 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   listed with the checks (and in the vessel report): WRC 537 does not cover it, and nothing is added.
 - **Inputs:**
   - shell OD, thickness and corrosion allowance;
+  - the corrosion allowance of a nozzle's or pipe trunnion's own wall, taken off it wherever that wall is used. Blank takes
+    nothing off, as before it existed; while the shell corrodes, the check of the own wall then says so, gives the ratio with
+    the shell's allowance taken off too, and offers that as one press;
   - attachment type: nozzle or trunnion (OD; a trunnion is a solid bar or a pipe), or rectangular (length along
     and width around the shell);
   - optional reinforcing pad (round: outside diameter; rectangular: length and width; and thickness);
@@ -322,7 +329,7 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
 - **Shell FE cross-check:** "Run shell FE cross-check" solves the same geometry with LAFEA's shell
   solver in the background, taking about 30 s. The model is a rigid round attachment on a clamped cylinder,
   with all six loads (P, Vc, Vl, Mc, Ml, Mt), but not pressure or Kn/Kb. The table shows WRC and FE stress intensity at the 8
-  points. Below it, a **stress-intensity contour** of the shell around the attachment (outside and inside
+  points, and names the attachment and load case it was solved for, also after you select another. Below it, a **stress-intensity contour** of the shell around the attachment (outside and inside
   surface, with a hover readout) shows where the FE peak really is. A downloaded or printed report includes
   the FE table and the contour, as long as the run matches the current inputs.
   On the CAESAR II case, FE/WRC (one load at a time) is:

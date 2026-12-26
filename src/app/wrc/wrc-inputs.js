@@ -58,7 +58,9 @@ export const WRC_FIELDS = Object.freeze([
   { group: 'Attachment', key: 'attachmentOutsideDiameter', label: 'Outside diameter at shell', kind: 'length', only: 'ROUND TRUNNION',
     help: 'Where it meets the shell. On a cylinder WRC 537 needs β = 0.875·r0/Rm from 0.05 to 0.5; on a sphere U = r0/√(Rm·T) within the range of the charts.' },
   { group: 'Attachment', key: 'attachmentThickness', label: 'Wall thickness at shell (t)', kind: 'length', only: 'ROUND TRUNNION', shell: SPHERES, orWhen: 'scfMethod APPENDIX_B|nozzleAllowable *|attachmentSchedule *|weldLeg *', needed: wallNeeded, blank: 'the stress in the attachment itself is not calculated',
-    help: 'Nozzle or pipe-trunnion wall, corroded if it corrodes. The sphere nozzle charts need γ = rm/t and τ = T/t. On a cylinder it is used only for the stress in the attachment itself: with Kn and Kb from the fillet radius, or with an allowable stress for the attachment, and by the fatigue screen with the weld leg. Not used for a solid trunnion.' },
+    help: 'Nozzle or pipe-trunnion wall as built; its own corrosion allowance, below, is taken off it. The sphere nozzle charts need γ = rm/t and τ = T/t. On a cylinder it is used only for the stress in the attachment itself: with Kn and Kb from the fillet radius, or with an allowable stress for the attachment, and by the fatigue screen with the weld leg. Not used for a solid trunnion.' },
+  { group: 'Attachment', key: 'attachmentCorrosion', label: 'Corrosion allowance of that wall', kind: 'length', optional: true, only: 'ROUND TRUNNION', shell: SPHERES, orWhen: 'scfMethod APPENDIX_B|nozzleAllowable *|attachmentSchedule *|weldLeg *', hollow: true, blank: 'nothing is taken off this wall',
+    help: 'Taken off the inside of the nozzle or pipe trunnion, wherever its wall thickness is used; the outside diameter stays. 0 if it does not corrode, or if the wall above is already the corroded one. The shell\'s allowance is not carried over by itself.' },
   { group: 'Attachment', key: 'weldLeg', label: 'Fillet weld leg at the shell', kind: 'length', optional: true, only: 'ROUND TRUNNION RECTANGULAR', shell: 'CYLINDER', hollow: true, blank: 'the fatigue screen reads the shell\'s side of the weld only, and gives no pass',
     help: 'Used by the fatigue screen alone: with it (and the wall thickness of a nozzle or trunnion), the screen reads both sides of the weld. No WRC 537 stress and no other check uses it.' },
   { group: 'Attachment', key: 'attachmentLength', label: 'Length along the shell (2·c2)', kind: 'length', only: 'RECTANGULAR',
@@ -165,6 +167,14 @@ function exampleOf(c) {
   return found ? { name: c.title, case: found } : { name: DEFAULT_CASE.title, case: normalizeCase(DEFAULT_CASE) };
 }
 
+/** The attachment's corrosion allowance: its line also says how it stands to the shell's, which is not carried over by itself. */
+function besideShells(state, c, u) {
+  const shell = c.corrosionAllowance;
+  if (!(Number(shell) > 0)) return state;
+  if (!isBlank(c.attachmentCorrosion) && Number(shell) === Number(c.attachmentCorrosion)) return { ...state, text: 'Source: The same as the shell\'s allowance' };
+  return { ...state, text: `${state.text}; the shell's is ${shownIn('corrosionAllowance', shell, u)} ${u.length}` };
+}
+
 /** Where each input shown came from, by key: { state, text }, in the case's units. The method lists are left out. */
 export function wrcFieldStates(c) {
   const u = unitSystem(c);
@@ -173,12 +183,13 @@ export function wrcFieldStates(c) {
   return Object.fromEntries(WRC_FIELDS.filter((f) => !f.select && !f.text && fieldApplies(f, c)).map((f) => {
     const answer = db.database(f.key);
     const blank = isBlank(c[f.key]);
-    return [f.key, fieldState({ path: f.key, label: f.label, unit: unitOf(f, u), required: isRequired(f, c) }, {
+    const state = fieldState({ path: f.key, label: f.label, unit: unitOf(f, u), required: isRequired(f, c) }, {
       value: shownIn(f.key, c[f.key], u),
       database: answer && { ...answer, value: shownIn(f.key, answer.value, u) },
       example: shownIn(f.key, example.case[f.key], u), exampleName: example.name,
       note: f.choice ? db.note(f.key) : blank && f.blank ? `Blank: ${f.blank}` : '',
-    })];
+    });
+    return [f.key, f.key === 'attachmentCorrosion' ? besideShells(state, c, u) : state];
   }));
 }
 

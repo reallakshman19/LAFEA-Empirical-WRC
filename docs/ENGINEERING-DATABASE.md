@@ -83,7 +83,8 @@ Nothing below is loaded. Until its source and edition are confirmed, a tab asks 
 
 | Value | What is missing |
 |---|---|
-| S of any grade not listed | Its Table A-1 row: B31.3-2022 is on file, so name the grade |
+| S of A516 Gr.70 plate (asked for by the tab 1 review, 2026-12-26) | Its row of B31.3-2022 Table A-1, near A516 Gr.60 on p. 179: a scan of the page with its stresses, from the owner. For a vessel to ASME VIII: its row of II-D Table 1A or 5A, with the edition |
+| S of any other grade not listed | Its Table A-1 row: B31.3-2022 is on file, so name the grade |
 | Sy at temperature | Section II Part D Table Y-1: the shoe workbook has 10 rows but states no edition |
 | Poisson's ratio of nickel, copper and titanium alloys | II-D 2023 (metric) Table PRD, the page after 1154 |
 | Expansion of S32760, and of 90Cu–10Ni over a range of temperatures | II-D 2023 has none: another source, with its edition |
