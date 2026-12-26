@@ -48,10 +48,11 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
     const ratio = (f) => LOADS.map((l) => { const v = f(l); return (v === null ? 'none' : (v / Math.max(r.solid.round[l], r.solid.tube[l])).toFixed(2)).padStart(5); }).join('');
     console.log(`  ${r.name.padEnd(26)} ${ratio((l) => r.app[{ branch: 'rigid', trunnion: 'main', nozzle: 'edge' }[r.family]][l])}   ${ratio((l) => Math.max(r.app.round[l], r.app.tube[l]))}`);
   }
+  const thick = (f, loads) => { const list = solids('thick').filter((r) => r.family === f); assert.ok(list.every((r) => r.tube === 1), 'N1 every one has all of the pipe\'s wall'); return { models: list.length, bending: both(list, loads), torsion: both(list, ['MT']) }; };
   assert.ok([...branch, ...family('trunnion')].every((r) => r.tube === 0.5), 'every one has half the pipe\'s wall');
-  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
+  assert.deepEqual({ models: branch.length, bending: both(branch, ['ML', 'MC']), torsion: both(branch, ['MT']), torsionLowOn: branch.filter((r) => both([r], ['MT'])[0] < 0).length, thick: thick('branch', ['ML', 'MC']) }, { ...F.branch, bending: [...F.branch.bending], torsion: [...F.branch.torsion] }, 'N1 branch');
   const trunnion = family('trunnion');
-  assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']), torsionLowOn: trunnion.filter((r) => both([r], ['MT'])[0] < 0).length }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
+  assert.deepEqual({ models: trunnion.length, bending: both(trunnion, PULL_AND_BENDING), torsion: both(trunnion, ['MT']), torsionLowOn: trunnion.filter((r) => both([r], ['MT'])[0] < 0).length, thick: thick('trunnion', PULL_AND_BENDING) }, { ...F.trunnion, bending: [...F.trunnion.bending], torsion: [...F.trunnion.torsion] }, 'N1 trunnion');
   const nozzle = family('nozzle');
   const open = [...branch, ...nozzle];
   assert.deepEqual({ models: nozzle.length, bending: both(nozzle, PULL_AND_BENDING), torsion: both(nozzle, ['MT']), openLow: [open.filter((r) => Math.max(r.app.round.MT, r.app.tube.MT) < Math.max(r.solid.round.MT, r.solid.tube.MT)).length, open.length] },
@@ -64,9 +65,9 @@ const ok = (name) => { checks += 1; console.log(`PASS ${name}`); };
   assert.deepEqual({ models: lugs.length, torsionLow: lugLow(['MT']).map(pct), otherLow: pct(lugLow(PULL_AND_BENDING)[1]) }, { ...F.lug, torsionLow: [...F.lug.torsionLow] }, 'N1 lug');
   assert.ok(lugs.every((r) => r.solid.MT.at > 0.4 && r.solid.MT.at < 1), 'under torsion the highest is off the middle');
   const said = (key, words) => { for (const w of words) assert.ok(NOT_READ[key].text.includes(w), `N1 the ${key} warning holds "${w}"`); };
-  said('branch', ['21 to 50 % high under bending', 'from 11 % low to 20 % high', 'as thick as the run was not compared', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
+  said('branch', ['21 to 50 % high under bending', 'from 11 % low to 20 % high', 'On 5 branches as thick as the run it read 6 to 36 % high under bending and 8 to 14 % high under torsion', 'any torsion in it gets no "Fits", no cycles and no allowed moment']);
   assert.match(BRANCH_TORSION_HELD, /up to 11 % low \(on 5 of 10 solid models\)/u);
-  said('trunnion', ['20 to 58 % high under a pull or bending', 'from 6 % low to 17 % high', 'any torsion in it gets no "Fits"']);
+  said('trunnion', ['20 to 58 % high under a pull or bending', 'from 6 % low to 17 % high', 'On 5 trunnions as thick as the pipe it read 4 to 46 % high under a pull or bending and 1 to 20 % high under torsion', 'any torsion in it gets no "Fits"']);
   assert.match(TRUNNION_TORSION_HELD, /up to 6 % low \(on 1 of 10 solid models\)/u);
   said('nozzleWeld', ['10 nozzles, with half and all of the shell\'s wall', '2 to 59 % high under a pull or bending', 'from 1 % low to 16 % high', 'up to 11 % low', 'any torsion in it gets no "Fits"', 'with a pad was compared as a branch only']);
   assert.match(NOZZLE_TORSION_HELD, /up to 11 % low \(on 6 of 20 solid models of branches and nozzles\)/u);

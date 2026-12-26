@@ -3,6 +3,7 @@
 ```
 node tools/calculix/solid/more.mjs     # pads, torsion, the whole toe, the tube's side, hollow nozzles: 38 solids, about an hour with --jobs 2
 node tools/calculix/solid/more.mjs --app --write     # after a change to the app: its side again, the solids as they are, about 15 minutes
+node tools/calculix/solid/thick.mjs     # branches and trunnions as thick as the pipe (26 Dec 2026): 12 solids, about 15 minutes with --jobs 2
 node tools/calculix/solid/lugs.mjs     # rectangular lugs: 6 solids, about 10 minutes
 node tools/calculix/solid/lugs-weld.mjs     # the same with a fillet weld all round (25 Dec 2026): 15 solids, about 25 minutes with --jobs 3
 node tools/calculix/solid/settle.mjs --write     # no solids: the app's own three meshes of every joint above, and what the 2 % swing lets pass (docs/MESH-SWINGS.md), about 25 minutes
@@ -127,4 +128,4 @@ read low too, by less.
 
 ## Limits
 
-One Poisson's ratio (0.3), one pipe length, one leg, straight welds with a sharp toe. A branch or trunnion of the pipe's own wall was not run here. The hot spot on the tube is taken over the tube's own wall, 0.4 and 1.0 of it from the toe.
+One Poisson's ratio (0.3), one pipe length, one leg, straight welds with a sharp toe. A branch or trunnion of the pipe's own wall is in `thick.json` (table: docs/FATIGUE.md, section 11). The hot spot on the tube is taken over the tube's own wall, 0.4 and 1.0 of it from the toe.

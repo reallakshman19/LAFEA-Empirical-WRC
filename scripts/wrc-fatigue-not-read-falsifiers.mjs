@@ -13,6 +13,8 @@ export const FALSIFIERS = [
   one('the nozzle with its weld said to read higher than it does', TEXT, 'bending: Object.freeze([2, 59])', 'bending: Object.freeze([12, 59])'),
   one('its torsion said never to read low', TEXT, 'openLow: Object.freeze([6, 20])', 'openLow: Object.freeze([0, 20])'),
   one('the trunnion\'s torsion said never to read low', TEXT, 'torsion: Object.freeze([-6, 17])', 'torsion: Object.freeze([0, 17])'),
+  one('a branch as thick as the run said to read closer than it does', TEXT, 'bending: Object.freeze([6, 36])', 'bending: Object.freeze([6, 16])'),
+  one('a thick trunnion\'s torsion said to read higher than it does', TEXT, 'torsion: Object.freeze([1, 20])', 'torsion: Object.freeze([10, 20])'),
   one('the lug\'s corner left out', TEXT, 'torsionLow: Object.freeze([59, 77])', 'torsionLow: Object.freeze([33, 54])'),
   one('a hot spot that would fit gets its cycles', CORE, "if (withhold && status !== 'FAILS')", 'if (false)'),
   one('a hot spot that fails is hidden too', CORE, "if (withhold && status !== 'FAILS')", 'if (withhold)'),

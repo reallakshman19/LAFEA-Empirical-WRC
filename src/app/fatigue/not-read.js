@@ -9,9 +9,9 @@
 export const AGAINST_SOLIDS = Object.freeze({
   /** The branch's side, times what the rigid weld reads at the run's four axis points (the Branch tab's joint table), over the three moments. */
   joint: Object.freeze({ models: 10, bare: Object.freeze(['1.5', '3.4']), padded: Object.freeze(['1.7', '6.4']) }),
-  /** The screen's highest range against the solid's highest on either side of the weld, %: bending (and a pull), and torsion; and on how many torsion is low. */
-  branch: Object.freeze({ models: 10, bending: Object.freeze([21, 50]), torsion: Object.freeze([-11, 20]), torsionLowOn: 5 }),
-  trunnion: Object.freeze({ models: 10, bending: Object.freeze([20, 58]), torsion: Object.freeze([-6, 17]), torsionLowOn: 1 }),
+  /** The screen's highest range against the solid's highest on either side of the weld, %: bending (and a pull), and torsion; and on how many torsion is low. `thick`: the same on ones as thick as the pipe (thick.json). */
+  branch: Object.freeze({ models: 10, bending: Object.freeze([21, 50]), torsion: Object.freeze([-11, 20]), torsionLowOn: 5, thick: Object.freeze({ models: 5, bending: Object.freeze([6, 36]), torsion: Object.freeze([8, 14]) }) }),
+  trunnion: Object.freeze({ models: 10, bending: Object.freeze([20, 58]), torsion: Object.freeze([-6, 17]), torsionLowOn: 1, thick: Object.freeze({ models: 5, bending: Object.freeze([4, 46]), torsion: Object.freeze([1, 20]) }) }),
   nozzle: Object.freeze({ models: 10, loaded: '3.8', torsion: Object.freeze(['1.8', '5.1']), torsionLow: Object.freeze([9, 64]), alongLow: 46 }),
   /** The nozzle with its weld, as branch and trunnion above. openLow: torsion low on so many of the solids of open tubes, these and the branches. */
   nozzleWeld: Object.freeze({ models: 10, bending: Object.freeze([2, 59]), torsion: Object.freeze([-1, 16]), openLow: Object.freeze([6, 20]) }),
@@ -31,9 +31,9 @@ const SHOWN = 'The stress ranges below are shown, without cycles. A hot spot tha
 
 export const NOT_READ = Object.freeze({
   branch: Object.freeze({ withhold: false, read: true, title: READ,
-    text: `Against solid models of ${B.models} branches, each with half the run's wall, the highest stress it reads was ${B.bending[0]} to ${B.bending[1]} % high under bending, and under torsion from ${-B.torsion[0]} % low to ${B.torsion[1]} % high. So a range with any torsion in it gets no "Fits", no cycles and no allowed moment; one that already fails still says so. A branch as thick as the run was not compared. The weld's own throat and root are not checked.` }),
+    text: `Against solid models of ${B.models} branches, each with half the run's wall, the highest stress it reads was ${B.bending[0]} to ${B.bending[1]} % high under bending, and under torsion from ${-B.torsion[0]} % low to ${B.torsion[1]} % high. So a range with any torsion in it gets no "Fits", no cycles and no allowed moment; one that already fails still says so. On ${B.thick.models} branches as thick as the run it read ${B.thick.bending[0]} to ${B.thick.bending[1]} % high under bending and ${B.thick.torsion[0]} to ${B.thick.torsion[1]} % high under torsion. The weld's own throat and root are not checked.` }),
   trunnion: Object.freeze({ withhold: false, read: true, title: READ,
-    text: `Against solid models of ${T.models} trunnions, each with half the pipe's wall, the highest stress it reads was ${T.bending[0]} to ${T.bending[1]} % high under a pull or bending, and under torsion from ${-T.torsion[0]} % low to ${T.torsion[1]} % high. So a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. A trunnion as thick as the pipe was not compared. The weld's own throat and root are not checked.` }),
+    text: `Against solid models of ${T.models} trunnions, each with half the pipe's wall, the highest stress it reads was ${T.bending[0]} to ${T.bending[1]} % high under a pull or bending, and under torsion from ${-T.torsion[0]} % low to ${T.torsion[1]} % high. So a range with any torsion in it gets no "Fits" and no cycles; one that already fails still says so. On ${T.thick.models} trunnions as thick as the pipe it read ${T.thick.bending[0]} to ${T.thick.bending[1]} % high under a pull or bending and ${T.thick.torsion[0]} to ${T.thick.torsion[1]} % high under torsion. The weld's own throat and root are not checked.` }),
   solidTrunnion: Object.freeze({ withhold: true, title: 'No fatigue pass from this screen: a solid trunnion is read on the pipe\'s side only.',
     text: `Its bar is a stiff stand-in in this model, so the stress on its own side of the weld cannot be read. On hollow trunnions that side was the higher one. ${SHOWN}` }),
   nozzle: Object.freeze({ withhold: true, title: TITLE,
