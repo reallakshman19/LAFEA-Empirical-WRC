@@ -9,6 +9,8 @@ const SOLVE = 'src/app/shoe/shoe-fe-solve.js';
 
 export const CHECK = 'scripts/shoe-fe-check.mjs';
 export const FALSIFIERS = [
+  { name: 'a web off the middle meets a gusset at its foot only', covers: ['SHOE-B5-AC2'],
+    mutations: [{ file: FE, find: 'const lev = levels(Rm); // the same shares', replace: 'const lev = levels(z0); // the same shares' }] },
   { name: 'the IIW extrapolation\'s factors changed', covers: ['SHOE-B5-AC2'],
     mutations: [{ file: FE, find: 'const hs = (a, b) => 1.67 * a - 0.67 * b;', replace: 'const hs = (a, b) => 1.5 * a - 0.5 * b;' }] },
   { name: 'the toe without the weld leg', covers: ['SHOE-B5-AC2'],

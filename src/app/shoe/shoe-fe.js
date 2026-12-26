@@ -243,7 +243,7 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
     if (p.kind === 'web') {
       const th = angle(p.y);
       const z0 = Rm * Math.cos(th);
-      const lev = levels(z0);
+      const lev = levels(Rm); // the same shares of the height as a gusset has: a web off the pipe's middle would else meet a crossing gusset at its foot only
       const cols = xs.map((x, i) => [x, i]).filter(([x]) => x >= p.x - p.length / 2 - 1e-9 && x <= p.x + p.length / 2 + 1e-9);
       for (const [x, i] of cols) for (const [m, sk] of lev.entries()) put(id(i, m), [x, p.y, z0 + (zTop - z0) * sk], [0, 1, 0], [1, 0, 0], `plate ${k + 1}`);
       for (let c = 0; c < cols.length - 1; c += 1) {

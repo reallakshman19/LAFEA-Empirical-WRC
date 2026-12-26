@@ -31,7 +31,7 @@
  *  7. Refusals in plain words.
  */
 import assert from 'node:assert/strict';
-import { shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../src/app/shoe/shoe-fe.js';
+import { buildShoeFe, shoeFeHotSpots, shoeFeProblems, solveShoeFe, SHOE_FE_LEVELS } from '../src/app/shoe/shoe-fe.js';
 import { modellerShoe } from '../src/app/modeller/pipe-shoe-source.js';
 import { DEFAULT_SHOE_CASE } from '../src/app/shoe/shoe-case.js';
 import { SHOE_TYPES } from '../src/app/shoe/shoe-model.js';
@@ -55,6 +55,18 @@ for (const type of QUICK ? [] : ['A', 'B', 'E', 'I', 'J']) {
     assert.ok(rel(c.energy, c.work) < 1e-9, `${type} ${name}: strain energy is the work done`);
     assert.ok(c.stations.some((s) => s.place === 'shoe'), `${type}: hot spots are read`);
     assert.ok(!c.stations.some((s) => s.place === 'padEdge'), `${type}: no pad edge without a pad`);
+  }
+}
+
+// 1b. Where a web and a gusset cross they are one piece at every row from the foot to the base, also where the web stands off the pipe's middle.
+{
+  const plates = [{ kind: 'web', x: 0, y: -40, length: 260, thickness: 10 }, { kind: 'web', x: 0, y: 40, length: 260, thickness: 10 }, { kind: 'gusset', x: 60, y: 0, length: 160, thickness: 10 }];
+  const fe = buildShoeFe(shoeOf({ pad: { ...DEFAULT_SHOE_CASE.pad, on: false } }, { plates }), { level: 0 });
+  const gusset = fe.nodes.flatMap((n, i) => (n.nodeId.startsWith('G2:') ? [i] : []));
+  for (const web of ['W0:', 'W1:']) {
+    const line = fe.nodes.flatMap((n, i) => (n.nodeId.startsWith(web) && Math.abs(n.position[0] - fe.geometry.plates[2].x) < 1e-6 ? [i] : []));
+    assert.ok(line.length > 5, `${web} has a column where the gusset crosses it`);
+    for (const i of line) assert.ok(fe.groups.some((g) => g.includes(i) && g.some((k) => gusset.includes(k))), `${web} and the gusset are joined at height ${fe.nodes[i].position[2]}`);
   }
 }
 
