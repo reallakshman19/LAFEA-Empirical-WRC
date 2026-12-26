@@ -13,6 +13,8 @@ export const FALSIFIERS = [
   one('no scale is drawn', VIEW, 'renderResultColourScale(root, model.resultRequest.renderPacket.field);', ''),
   one('the canvas keeps its own size', 'src/workspace/lafea-canvas/result-canvas-place.js', 'width: `${at.width}px`', 'width: `${canvas.width}px`'),
   one('the drawing has no frame', VIEW, '        frameDrawing(target, viewport);\n', ''),
+  one('the mesh lines are beside the drawing', 'src/workspace/lafea-canvas/retained-mesh-overlay.js', "svg?.querySelector?.('svg') ?? svg", 'svg'),
+  one('the SVG around the drawing has no height', 'src/workspace/lafea-canvas/hybrid-viewport.js', "  svg.style.height = '100%';\n", ''),
   one('no WebGL stops the workbench', VIEW, "            if (typeof error?.code === 'string') throw error;\n            return false;", '            throw error;'),
   one('a source of several elements is not shown', 'src/workspace/lafea-qualified-result-display-producer.js', '  if (elements.length === 1) return', '  if (elements.length > 1) return null;\n  if (elements.length === 1) return'),
 ];

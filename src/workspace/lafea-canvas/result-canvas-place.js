@@ -1,7 +1,6 @@
 /**
  * Lays the coloured mesh exactly under the drawing. The drawing is an SVG inside another one, which the page scales and centres to the space it has. A frame that
- * is not seen, as large as the drawing, shows where it ended up on the screen; the canvas is given that place and size. (The drawing's own getScreenCTM does not
- * say it: the browser works that out from the outer SVG's height, not from the one the page's styles give.)
+ * is not seen, as large as the drawing, shows where it ended up on the screen; the canvas is given that place and size.
  */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FRAME = 'lafea-drawing-frame';

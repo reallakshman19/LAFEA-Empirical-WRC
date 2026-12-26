@@ -4,7 +4,7 @@
  *  C1. What the renderer and the picker ask of three.js is in the namespace the app gives them, all of it from three.js itself; both places that start the app's workbench give it.
  *  C2. The scale: the field in words, its unit, its lowest and highest value, and at every stop the colour the mesh is drawn with there.
  *  C3. Mounted: one scale beside a drawn result, still one after a selection, none on a view that is blocked.
- *  C5. The coloured mesh lies under the drawing: the canvas takes the place and size of an unseen frame in the drawing, wherever the page puts it, and the drawing is not cut.
+ *  C5. The coloured mesh lies under the drawing: the canvas takes the place and size of an unseen frame in the drawing, wherever the page puts it; the drawing fills the view, and the mesh lines are in it.
  *  C4. A browser without WebGL: the view says so and keeps the drawing; it does not stop the workbench.
  *  C6. The app's own example, built, meshed, solved and studied as the page does it, reaches the view as a drawn result; its source has two elements.
  */
@@ -15,6 +15,7 @@ import { LAFEA_THREE } from '../src/lafea-app/three-namespace.js';
 import { buildLafeaExample, lafeaExampleConvergenceRequest, lafeaExampleMeshProfile } from '../src/app/lafea/lafea-example.js';
 import { createLafeaDiagnosticDisplay, createLafeaDiagnosticSafeVertexColors } from '../src/workspace/lafea-canvas/diagnostic-field-display.js';
 import { layResultCanvasUnderDrawing } from '../src/workspace/lafea-canvas/result-canvas-place.js';
+import { renderLafeaRetainedMeshOverlay } from '../src/workspace/lafea-canvas/retained-mesh-overlay.js';
 import { resultColourScale } from '../src/workspace/lafea-canvas/result-colour-scale.js';
 import { mountLafeaLiveWorkbenchViewport } from '../src/workspace/lafea-live-workbench-viewport.js';
 import { LafeaWorkbenchController } from '../src/workspace/lafea-workbench-controller.js';
@@ -69,8 +70,13 @@ const mount = (THREE) => {
   assert.equal(layResultCanvasUnderDrawing(root, canvas), true); assert.deepEqual(canvas.style, { inset: 'auto', left: '20px', top: '10px', width: '1140px', height: '660px' }, 'C5');
   for (const none of [{ querySelector: () => null }, { ...root, querySelector: () => rect(0, 0, 0, 0) }]) assert.equal(layResultCanvasUnderDrawing(none, canvas), false); assert.equal(layResultCanvasUnderDrawing(root, null), false);
   const { root: shown, view } = mount(fakeThree(true)); const frames = () => shown.querySelectorAll('[data-role="lafea-drawing-frame"]'); assert.equal(frames().length, 1, 'C5 one frame in the drawing');
-  assert.deepEqual(['x', 'y', 'width', 'height', 'fill'].map((name) => frames()[0].getAttribute(name)), ['0', '0', '760', '440', 'none']); view.selectSource('N2'); assert.equal(frames().length, 1, 'C5 still one'); view.destroy();
-  assert.match(read('src/workspace/lafea-canvas/hybrid-viewport.js'), /svg\.style\.overflow = 'visible';/u, 'C5 the drawing is not cut at the height the browser gives an SVG without one');
+  assert.deepEqual(['x', 'y', 'width', 'height', 'fill'].map((name) => frames()[0].getAttribute(name)), ['0', '0', '760', '440', 'none']); view.selectSource('N2'); assert.equal(frames().length, 1, 'C5 still one');
+  const layer = shown.querySelector('[data-layer="engineering-overlay"]'); assert.deepEqual([layer.style.width, layer.style.height], ['100%', '100%'], 'C5 the SVG around the drawing is as large as the view'); view.destroy();
+  // The mesh and the glyphs go into the drawing itself, so that they are scaled with it: beside it, in the SVG around it, they are not.
+  const documentRef = new FakeDocument(); const [around, drawing] = ['svg', 'svg'].map((tag) => documentRef.createElement(tag)); const find = (inner) => (what) => (what === 'svg' ? inner : null);
+  around.querySelector = find(drawing); drawing.querySelector = find(null); const nodes = [[0, 0], [1, 0], [1, 1]].map(([x, y], i) => ({ nodeId: `n${i}`, x, y }));
+  const add = (target) => renderLafeaRetainedMeshOverlay({ target, evidence: { mesh: { nodes, elements: [{ elementId: 'e', elementType: 'T3', nodeIds: ['n0', 'n1', 'n2'] }] } }, viewport: { cssWidth: 760, cssHeight: 440, worldBounds: { minimum: { x: 0, y: 0 }, maximum: { x: 1, y: 1 } } } });
+  for (const target of [{ querySelector: find(around) }, around]) { drawing.replaceChildren(); add(target); assert.deepEqual([around.children.length, drawing.children.length], [0, 1], 'C5 the mesh is in the drawing'); }
   ok('C5 the coloured mesh lies under the drawing');
 }
 {
