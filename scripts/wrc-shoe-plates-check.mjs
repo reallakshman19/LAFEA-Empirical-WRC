@@ -30,53 +30,9 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const FILE = JSON.parse(read('tools/calculix/solid/shoe-plates.json')); const CROSSED = JSON.parse(read('tools/calculix/solid/shoes-crossed.json')); const LOADS = ['W', 'WL', 'WC'];
 const row = (name) => FILE.rows.find((r) => r.name === name) ?? assert.fail(`${name} is not in the file`);
 const one = { web: row('web 10 0.8 0.8 leg 0.6'), gusset: row('gusset 10 0.8 0.8 leg 0.6') }; const WELD = { level: 0, weldLink: SHOE_WELD_RIGID };
-const solved = Object.fromEntries(Object.entries(one).map(([kind, r]) => [kind, solveShoeFe(shoeOf(r), WELD)]));
 const T = 12; const cross = { outsideDiameter: 252, wall: T, weldLeg: 7.2, height: 90, pad: null, plates: [{ kind: 'web', x: 0, y: 0, length: 130, thickness: 10 }, { kind: 'gusset', x: 0, y: 0, length: 120, thickness: 14 }] };
 
-// P1. Across a toe that slopes, as a gusset's does over the pipe, the shear and the stress along the plate carry their part too; its ends are
-// lower, so nearer the base, and its bending is a little less than the whole lever's.
-for (const [kind, r] of Object.entries(solved)) {
-  const shoe = shoeOf(one[kind]); const [{ thickness: t, length }] = shoe.plates; const R = shoe.outsideDiameter / 2;
-  const lever = shoe.height - shoe.weldLeg; // from the toe at the pipe's top to the base
-  const sum = (load, f) => {
-    const [a, b] = ['+', '-'].map((face) => r.cases[load].plateToes.filter((x) => x.face === face).sort((p, q) => p.place - q.place));
-    const v = a.map((x, i) => {
-      const at = x.place - length / 2; const drop = kind === 'web' ? 0 : R - Math.sqrt(R * R - at * at); const slope = kind === 'web' ? 0 : at / (R - drop);
-      const mid = (k) => (x[k] + b[i][k]) / 2; const up = mid('across') + mid('shear') * slope; const along = mid('shear') + mid('along') * slope;
-      return [x.place, f({ up, along, bend: (x.across - b[i].across) / 2, at, height: lever - drop })];
-    });
-    return v.slice(1).reduce((s, [at, y], i) => s + ((y + v[i][1]) / 2) * (at - v[i][0]), 0);
-  };
-  const [inPlane, outOfPlane] = kind === 'web' ? ['WL', 'WC'] : ['WC', 'WL'];
-  close(sum('W', (v) => v.up * t), -1000, 0.06, `P1 ${kind}: W presses the plate`);
-  close(sum(inPlane, (v) => v.along * t), 1000, 0.06, `P1 ${kind}: the shear is ${inPlane}`);
-  close(sum(inPlane, (v) => t * (v.up * v.at + v.along * (lever - v.height))), -1000 * lever, 0.1, `P1 ${kind}: ${inPlane} bends it in its plane`);
-  close(sum(outOfPlane, (v) => (v.bend * t * t) / 6), -1000 * lever, kind === 'web' ? 0.02 : 0.07, `P1 ${kind}: ${outOfPlane} bends it across its plane`);
-}
-ok('P1 the stresses read along the toe carry the load, its shear and both moments');
-
-// P2.
-const crossed = solveShoeFe(cross, WELD);
-{
-  for (const [kind, r] of Object.entries(solved)) {
-    const shoe = shoeOf(one[kind]); const [{ length, thickness }] = shoe.plates; const toes = r.cases.WL.plateToes;
-    assert.deepEqual([...new Set(toes.filter((x) => x.edge === 'end').map((x) => Math.round(x.place)))].sort((a, b) => a - b), [0, Math.round(length)], `P2 ${kind}: read at both ends`);
-    assert.ok(toes.every((x) => x.edge && x.T === thickness)); for (const x of toes) if (x.edge === 'end') assert.deepEqual([x.along, x.shear], [0, 0], 'P2 a free edge');
-    const pipe = r.cases.W.stations; const half = kind === 'web' ? shoe.weldLeg + thickness / 2 : null; const L = r.geometry.L;
-    assert.equal(new Set(pipe.map((s) => `${s.edge}${s.toe.map((v, i) => (s.across === (i ? 'h' : 'x') ? v.toFixed(3) : '')).join()}`)).size, 4, `P2 ${kind}: two sides and two ends, each along one line`);
-    if (kind === 'web') {
-      const sides = pipe.filter((s) => s.edge === 'side'); assert.ok(sides.every((s) => Math.abs(Math.abs(s.toe[1]) - half) < 1e-6), 'P2 from the weld\'s toe');
-      const along = sides.map((s) => s.toe[0]); close(Math.min(...along), L / 2 - length / 2, 1e-9, 'P2 from the plate\'s end'); close(Math.max(...along), L / 2 + length / 2, 1e-9, 'P2 to its other end');
-      assert.ok(pipe.filter((s) => s.edge === 'end').every((s) => Math.abs(Math.abs(s.toe[0] - L / 2) - length / 2 - shoe.weldLeg) < 1e-6 && Math.abs(s.toe[1]) < half));
-    }
-  }
-  for (const x of crossed.cases.W.plateToes) {
-    const other = cross.plates[1 - x.plate].thickness; const off = Math.abs(x.place - cross.plates[x.plate].length / 2); assert.equal(x.edge === null, off < other / 2 + 7.2 + cross.plates[x.plate].thickness - 1e-9, `P2 plate ${x.plate} at ${x.place}`);
-  }
-  for (const s of crossed.cases.W.stations) { const o = cross.plates[1 - s.plate]; const [a, b] = s.plate === 0 ? [s.toe[0] - crossed.geometry.L / 2, o.thickness] : [s.toe[1], o.thickness]; if (s.edge === 'side') assert.ok(Math.abs(a) >= b / 2 + 7.2 + T - 1e-6, 'P2 nothing beside the inside corner on the pipe'); }
-}
-ok('P2 read along each plate and at its ends, on both sides of the weld, and nothing beside a corner');
-
+// What needs no solve first, so that a break there is seen at once.
 // P3.
 {
   const toe = (across, more = {}) => ({ plate: 0, face: '+', place: 0, edge: 'side', T: 10, across, along: 0, shear: 0, ...more });
@@ -85,13 +41,8 @@ ok('P2 read along each plate and at its ends, on both sides of the weld, and not
   const rows = shoePlateRanges(made, { W: 2, WL: -1, WC: '3' }); assert.deepEqual(rows.map((r) => [r.id, r.range, r.thickness, r.location]), [['fatigue-plate-side', 26, 10, 'plate 1'], ['fatigue-plate-end', 10, 8, 'plate 2']], 'P3 signs disregarded');
   assert.deepEqual(shoePlateRanges(made, { W: 2, WL: 1, WC: 3 }, { signed: true }).map((r) => r.range), [20, 6], 'P3 signs kept');
   assert.match(rows[0].label, /on the plates, along them/u); assert.match(rows[1].label, /on the plates, at their ends/u);
-  assert.deepEqual(shoeWeldRanges(solved.web, { W: 1 }).map((r) => r.id), ['fatigue-shoe-side', 'fatigue-shoe-end', 'fatigue-plate-end', 'fatigue-plate-side'], 'P3 both sides of the weld');
 }
 ok('P3 the plates have rows of their own');
-
-// P4.
-for (const [kind, r] of Object.entries(solved)) for (const load of LOADS) for (const [side, rows] of [['pipe', shoeStationRanges], ['plate', shoePlateRanges]]) close(Math.max(...rows(r, { [load]: 1 }).map((x) => x.range)), one[kind].app[side][load][0], 1e-6, `P4 ${kind}, ${side}, ${load}`);
-ok('P4 a web and a gusset give the file\'s numbers');
 
 // P5.
 {
@@ -136,7 +87,6 @@ ok('P5 the page\'s figures are the files\'');
     const fe = buildShoeFe(offset, WELD); const id = (i) => fe.nodes[i].nodeId; const count = (k) => fe.nodes.filter((n) => n.nodeId.startsWith(k)).length / new Set(fe.nodes.filter((n) => n.nodeId.startsWith(k)).map((n) => n.nodeId.split(':')[1])).size;
     for (const w of ['W0', 'W1']) { const joined = fe.nodes.filter((n) => n.nodeId.startsWith(`${w}:`) && Math.abs(n.position[0] - fe.geometry.plates[2].x) < 1e-9); assert.equal(joined.length, count(`${w}:`)); for (const n of joined) { const i = fe.index.get(n.nodeId); assert.ok(fe.groups.some((m) => m.includes(i) && m.some((k) => id(k).startsWith('G2:') && Math.hypot(...fe.nodes[k].position.map((v, c) => v - n.position[c])) < 1e-6)), `P6 ${w} and the gusset meet at ${n.position[2]}`); } }
   }
-  const plain = solveShoeFe(shoeOf(one.web), { level: 0 }); assert.equal(plain.weldLink, undefined); assert.equal(plain.cases.W.plateToes, undefined); assert.equal(solved.web.weldLink, SHOE_WELD_RIGID);
   assert.throws(() => buildShoeFe(shoeOf(one.web), { level: 0, weldLink: 'LINE' }), /not one this model has/u); assert.throws(() => buildShoeFe({ ...shoeOf(one.web), height: 12 }, WELD), /too low for its weld/u);
 }
 ok('P6 the weld is one piece at every column, and crossing plates meet at every row');
@@ -154,5 +104,56 @@ ok('P6 the weld is one piece at every column, and crossing plates meet at every 
   const panel = read('src/app/shoe/shoe-fe-panel.js'); assert.match(panel, /judgedRanges\(run\.results, \(r\) => shoeWeldRanges\(r, loads, options\), shown\)/u); assert.match(panel, /return input && shoeNotRead\(input\);/u); assert.match(read('src/app/shoe/shoe-weld-worker.js'), /solveShoeFe\(input, \{ level, weldLink: SHOE_WELD_RIGID \}\)/u);
 }
 ok('P7 a pass for the shoes the solids have, and the run\'s own words');
+
+const solved = Object.fromEntries(Object.entries(one).map(([kind, r]) => [kind, solveShoeFe(shoeOf(r), WELD)]));
+// P1. Across a toe that slopes, as a gusset's does over the pipe, the shear and the stress along the plate carry their part too; its ends are
+// lower, so nearer the base, and its bending is a little less than the whole lever's.
+for (const [kind, r] of Object.entries(solved)) {
+  const shoe = shoeOf(one[kind]); const [{ thickness: t, length }] = shoe.plates; const R = shoe.outsideDiameter / 2;
+  const lever = shoe.height - shoe.weldLeg; // from the toe at the pipe's top to the base
+  const sum = (load, f) => {
+    const [a, b] = ['+', '-'].map((face) => r.cases[load].plateToes.filter((x) => x.face === face).sort((p, q) => p.place - q.place));
+    const v = a.map((x, i) => {
+      const at = x.place - length / 2; const drop = kind === 'web' ? 0 : R - Math.sqrt(R * R - at * at); const slope = kind === 'web' ? 0 : at / (R - drop);
+      const mid = (k) => (x[k] + b[i][k]) / 2; const up = mid('across') + mid('shear') * slope; const along = mid('shear') + mid('along') * slope;
+      return [x.place, f({ up, along, bend: (x.across - b[i].across) / 2, at, height: lever - drop })];
+    });
+    return v.slice(1).reduce((s, [at, y], i) => s + ((y + v[i][1]) / 2) * (at - v[i][0]), 0);
+  };
+  const [inPlane, outOfPlane] = kind === 'web' ? ['WL', 'WC'] : ['WC', 'WL'];
+  close(sum('W', (v) => v.up * t), -1000, 0.06, `P1 ${kind}: W presses the plate`);
+  close(sum(inPlane, (v) => v.along * t), 1000, 0.06, `P1 ${kind}: the shear is ${inPlane}`);
+  close(sum(inPlane, (v) => t * (v.up * v.at + v.along * (lever - v.height))), -1000 * lever, 0.1, `P1 ${kind}: ${inPlane} bends it in its plane`);
+  close(sum(outOfPlane, (v) => (v.bend * t * t) / 6), -1000 * lever, kind === 'web' ? 0.02 : 0.07, `P1 ${kind}: ${outOfPlane} bends it across its plane`);
+}
+ok('P1 the stresses read along the toe carry the load, its shear and both moments');
+
+// P2.
+const crossed = solveShoeFe(cross, WELD);
+{
+  for (const [kind, r] of Object.entries(solved)) {
+    const shoe = shoeOf(one[kind]); const [{ length, thickness }] = shoe.plates; const toes = r.cases.WL.plateToes;
+    assert.deepEqual([...new Set(toes.filter((x) => x.edge === 'end').map((x) => Math.round(x.place)))].sort((a, b) => a - b), [0, Math.round(length)], `P2 ${kind}: read at both ends`);
+    assert.ok(toes.every((x) => x.edge && x.T === thickness)); for (const x of toes) if (x.edge === 'end') assert.deepEqual([x.along, x.shear], [0, 0], 'P2 a free edge');
+    const pipe = r.cases.W.stations; const half = kind === 'web' ? shoe.weldLeg + thickness / 2 : null; const L = r.geometry.L;
+    assert.equal(new Set(pipe.map((s) => `${s.edge}${s.toe.map((v, i) => (s.across === (i ? 'h' : 'x') ? v.toFixed(3) : '')).join()}`)).size, 4, `P2 ${kind}: two sides and two ends, each along one line`);
+    if (kind === 'web') {
+      const sides = pipe.filter((s) => s.edge === 'side'); assert.ok(sides.every((s) => Math.abs(Math.abs(s.toe[1]) - half) < 1e-6), 'P2 from the weld\'s toe');
+      const along = sides.map((s) => s.toe[0]); close(Math.min(...along), L / 2 - length / 2, 1e-9, 'P2 from the plate\'s end'); close(Math.max(...along), L / 2 + length / 2, 1e-9, 'P2 to its other end');
+      assert.ok(pipe.filter((s) => s.edge === 'end').every((s) => Math.abs(Math.abs(s.toe[0] - L / 2) - length / 2 - shoe.weldLeg) < 1e-6 && Math.abs(s.toe[1]) < half));
+    }
+  }
+  for (const x of crossed.cases.W.plateToes) {
+    const other = cross.plates[1 - x.plate].thickness; const off = Math.abs(x.place - cross.plates[x.plate].length / 2); assert.equal(x.edge === null, off < other / 2 + 7.2 + cross.plates[x.plate].thickness - 1e-9, `P2 plate ${x.plate} at ${x.place}`);
+  }
+  for (const s of crossed.cases.W.stations) { const o = cross.plates[1 - s.plate]; const [a, b] = s.plate === 0 ? [s.toe[0] - crossed.geometry.L / 2, o.thickness] : [s.toe[1], o.thickness]; if (s.edge === 'side') assert.ok(Math.abs(a) >= b / 2 + 7.2 + T - 1e-6, 'P2 nothing beside the inside corner on the pipe'); }
+}
+ok('P2 read along each plate and at its ends, on both sides of the weld, and nothing beside a corner');
+
+// P4.
+for (const [kind, r] of Object.entries(solved)) for (const load of LOADS) for (const [side, rows] of [['pipe', shoeStationRanges], ['plate', shoePlateRanges]]) close(Math.max(...rows(r, { [load]: 1 }).map((x) => x.range)), one[kind].app[side][load][0], 1e-6, `P4 ${kind}, ${side}, ${load}`);
+assert.deepEqual(shoeWeldRanges(solved.web, { W: 1 }).map((r) => r.id), ['fatigue-shoe-side', 'fatigue-shoe-end', 'fatigue-plate-end', 'fatigue-plate-side'], 'P4 the screen has both sides of the weld');
+{ const plain = solveShoeFe(shoeOf(one.web), { level: 0 }); assert.equal(plain.weldLink, undefined); assert.equal(plain.cases.W.plateToes, undefined); assert.equal(solved.web.weldLink, SHOE_WELD_RIGID); }
+ok('P4 a web and a gusset give the file\'s numbers');
 
 console.log(`wrc-shoe-plates-check: ${checks} pass`);

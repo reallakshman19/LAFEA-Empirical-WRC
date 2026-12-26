@@ -1,5 +1,6 @@
 /** Falsifiers for scripts/wrc-shoe-plates-check.mjs (docs/FATIGUE.md sections 13 and 14): each break must fail the check. */
-import { isMain, runFalsifiers } from './lib/falsify.mjs';
+import { isMain } from './lib/falsify.mjs';
+import { runFalsifiersInParallel } from './lib/falsify-parallel.mjs';
 
 const FE = 'src/app/shoe/shoe-fe.js'; const TOES = 'src/app/shoe/shoe-weld-toes.js'; const RUN = 'src/app/shoe/shoe-weld-run.js'; const MEET = 'src/app/shoe/shoe-meet.js';
 const RANGES = 'src/app/fatigue/fatigue-ranges.js'; const PANEL = 'src/app/shoe/shoe-fe-panel.js'; const TEXT = 'src/app/fatigue/not-read.js';
@@ -32,4 +33,4 @@ export const FALSIFIERS = [
   one('a load asks for a new run', RUN, 'key: JSON.stringify(input) }', 'key: JSON.stringify([input, state.cases]) }'),
   one('the run solves the shoe without its weld', 'src/app/shoe/shoe-weld-worker.js', '{ level, weldLink: SHOE_WELD_RIGID }', '{ level }'),
 ];
-if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
+if (isMain(import.meta.url)) await runFalsifiersInParallel(CHECK, FALSIFIERS);
