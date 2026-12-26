@@ -8,14 +8,15 @@
  * Not part of the gate and not run in CI. It judges nothing about the app; it fails when a finer mesh moves a solid's stress by more than MESH.
  *
  * For each load of 1 kN: the largest hot-spot range as the fatigue screen takes it (toeRange), MPa. The solid's the whole way round the toe; the
- * app's on its three meshes as the screen's rows have it: `pipe` (shoeStationRanges), `plate` a weld's leg up the plate (shoePlateRanges).
+ * app's on its three meshes as the screen's rows have it, with the weld in the model: `pipe` (shoeStationRanges), `plate` a weld's leg up the plate (shoePlateRanges).
+ * `line`: what the model without a weld read on its shown mesh until ADV/FEA-71 (docs/FATIGUE.md section 13), kept as the record; nothing solves it again.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shoePlateRanges, shoeStationRanges } from '../../../src/app/fatigue/fatigue-ranges.js';
 import { toeRange } from '../../../src/app/fatigue/hot-spot-range.js';
-import { solveShoeFe } from '../../../src/app/shoe/shoe-fe.js';
+import { SHOE_WELD_RIGID, solveShoeFe } from '../../../src/app/shoe/shoe-fe.js';
 import { ccxVersion } from '../lib/ccx.mjs';
 import { answer, option, runJobs } from './jobs.mjs';
 import { solidWeldedLug } from './lug-weld.mjs';
@@ -49,7 +50,7 @@ const SIDES = {
     return { elements: r.elements, pipe: each((l) => top(r.run[LOADS[l][0]])), plate: each((l) => top(r.lug[LOADS[l][0]])) };
   },
   app(p) {
-    const results = [0, 1, 2].map((level) => solveShoeFe(shoeOf(p), { level }));
+    const results = [0, 1, 2].map((level) => solveShoeFe(shoeOf(p), { level, weldLink: SHOE_WELD_RIGID }));
     const read = (rows, l) => results.map((r) => Math.max(...rows(r, { [l]: 1 }).map((x) => x.range)));
     return { unknowns: results.map((r) => r.mesh.unknowns), pipe: each((l) => read(shoeStationRanges, l)), plate: each((l) => read(shoePlateRanges, l)) };
   },
@@ -68,7 +69,7 @@ async function main() {
     const old = kept?.rows.find((r) => r.name === name); const solid = old?.solid ?? find(name, 'solid'); const finer = find(name, 'solid', 1);
     const moved = old?.finer ?? (finer && Object.fromEntries(['pipe', 'plate'].map((k) => [k, each((l) => finer[k][l] / solid[k][l] - 1)])));
     for (const [k, by] of Object.entries(moved ?? {})) for (const [l, v] of Object.entries(by)) if (!(Math.abs(v) <= MESH)) problems.push(`${name}, ${k}, ${l}: a finer mesh moves it by ${(100 * v).toFixed(1)} %.`);
-    return { name, ...MODELS[name], solid, app: find(name, 'app'), ...(moved ? { finer: moved } : {}) };
+    return { name, ...MODELS[name], solid, app: find(name, 'app'), ...(old?.line ? { line: old.line } : {}), ...(moved ? { finer: moved } : {}) };
   });
   for (const r of rows) console.log(`${r.name.padEnd(28)} ${['pipe', 'plate'].map((k) => `${k} ${Object.keys(LOADS).map((l) => `${l} ${(r.app[k][l][1] / r.solid[k][l]).toFixed(2)}`).join(' ')}`).join('  ')}  plate/pipe in the solid ${Object.keys(LOADS).map((l) => (r.solid.plate[l] / r.solid.pipe[l]).toFixed(1)).join(' ')}`);
   console.log('(the app\'s shown mesh over the solid)');

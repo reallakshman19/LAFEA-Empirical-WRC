@@ -36,14 +36,23 @@ import { expandOffset, reduceElement } from '../../core/local-shell/offset-coupl
 import { assembleSparseSymmetric, factorEnvelopeCholesky, solveEnvelopeCholesky } from '../../core/lafea-linear-solve/index.js';
 import { qualificationProfile } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from './shoe-fe-solve.js';
+import { pipeToes, plateWeldToes, readPipeToe } from './shoe-weld-toes.js';
 
 export const SHOE_FE_E = 200000;
 export const SHOE_FE_NU = 0.3;
+/** `weldLink`: the fillet weld as a piece of its own, rigid across each plate at every column, as the trunnion's, branch's and lug's are. */
+export const SHOE_WELD_RIGID = 'RIGID';
 /** Mesh levels for the mesh study: the element size at a toe, as a share of the thinnest shell, and the largest. */
 export const SHOE_FE_LEVELS = Object.freeze([
   Object.freeze({ fine: 0.5, coarse: 1 / 5, growth: 1.3 }),
   Object.freeze({ fine: 0.25, coarse: 1 / 6, growth: 1.3 }),
   Object.freeze({ fine: 0.125, coarse: 1 / 7, growth: 1.3 }),
+]);
+/** The same with the weld on the mesh: there the first of the three above is too coarse for the plate's own bending to be told from the mesh. */
+export const SHOE_WELD_LEVELS = Object.freeze([
+  Object.freeze({ fine: 0.35, coarse: 1 / 5, growth: 1.3 }),
+  Object.freeze({ fine: 0.25, coarse: 1 / 6, growth: 1.3 }),
+  Object.freeze({ fine: 0.17, coarse: 1 / 7, growth: 1.3 }),
 ]);
 export const SHOE_FE_LIMITS = Object.freeze([
   'Linear elastic thin shells (CST + DKT triangles); no weld bead: the toe is placed at the plate face plus the weld leg.',
@@ -137,11 +146,13 @@ export function lineCentroid(plates) {
 }
 
 /** The mesh and everything the solve and the hot-spot reading need. */
-export function buildShoeFe(shoe, { level = 1 } = {}) {
+export function buildShoeFe(shoe, { level = 1, weldLink = null } = {}) {
   const problems = shoeFeProblems(shoe);
   if (problems.length) throw new Error(problems.join(' '));
-  const lv = SHOE_FE_LEVELS[level];
+  const lv = (weldLink ? SHOE_WELD_LEVELS : SHOE_FE_LEVELS)[level];
   if (!lv) throw new Error(`Mesh level ${level} is not one of 0 to ${SHOE_FE_LEVELS.length - 1}.`);
+  if (![null, SHOE_WELD_RIGID].includes(weldLink)) throw new Error(`Weld link ${weldLink} is not one this model has.`);
+  const rigid = weldLink === SHOE_WELD_RIGID;
   const od = num(shoe.outsideDiameter);
   const t = num(shoe.wall);
   const Rm = (od - t) / 2;
@@ -158,9 +169,19 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
   const plates = raw.map((p) => ({ ...p, x: p.x - xc0 + L / 2, y: p.y - yc0 }));
   const T = pad ? t + pad.thickness : t;
   const zTop = od / 2 + num(shoe.height);
-  const fine = lv.fine * t;
+  const fine = lv.fine * (rigid ? Math.min(t, ...plates.map((p) => p.thickness)) : t);
   const coarse = lv.coarse * Rm;
   const angle = (y) => Math.asin(y / Rm);
+  // A toe's line: with the rigid weld the mesh has to have it, for that is where the weld lets go of the shell. Plates that share one keep one line.
+  const toeLines = (keys, ...at) => { for (const v of at) keys.push({ at: v, weld: true }); };
+  const faces = (keys, mid, thickness) => { if (rigid) toeLines(keys, mid - thickness / 2, mid + thickness / 2); }; // the plate's own faces, so that its end has columns of its own
+  const settled = (keys) => {
+    if (!rigid) return keys;
+    const kept = [];
+    for (const key of keys) if (!key.weld) kept.push(key);
+    for (const key of keys) if (key.weld && !kept.some((k) => k.essential && Math.abs(k.at - key.at) < 1e-6 * Rm)) kept.push({ at: key.at, essential: true });
+    return kept;
+  };
 
   // Grid lines along the pipe (x) and around it (s = Rm·θ, θ from the top).
   // The ends, and the shoe's middle lines (so no cell straddles them: a symmetric shoe then has a symmetric mesh).
@@ -169,14 +190,17 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
   for (const p of plates) {
     if (p.kind === 'web') {
       xKeys.push({ at: p.x - p.length / 2, essential: true }, { at: p.x + p.length / 2, essential: true });
-      xKeys.push({ at: p.x - p.length / 2 - leg }, { at: p.x + p.length / 2 + leg });
+      toeLines(xKeys, p.x - p.length / 2 - leg, p.x + p.length / 2 + leg);
       const s = Rm * angle(p.y);
-      sKeys.push({ at: s, essential: true }, { at: s - p.thickness / 2 - leg }, { at: s + p.thickness / 2 + leg });
+      sKeys.push({ at: s, essential: true });
+      toeLines(sKeys, s - p.thickness / 2 - leg, s + p.thickness / 2 + leg); faces(sKeys, s, p.thickness);
     } else {
-      xKeys.push({ at: p.x, essential: true }, { at: p.x - p.thickness / 2 - leg }, { at: p.x + p.thickness / 2 + leg });
+      xKeys.push({ at: p.x, essential: true });
+      toeLines(xKeys, p.x - p.thickness / 2 - leg, p.x + p.thickness / 2 + leg); faces(xKeys, p.x, p.thickness);
       const s0 = Rm * angle(p.y - p.length / 2);
       const s1 = Rm * angle(p.y + p.length / 2);
-      sKeys.push({ at: s0, essential: true }, { at: s1, essential: true }, { at: s0 - leg }, { at: s1 + leg });
+      sKeys.push({ at: s0, essential: true }, { at: s1, essential: true });
+      toeLines(sKeys, s0 - leg, s1 + leg);
     }
   }
   let padBox = null;
@@ -186,10 +210,10 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
     xKeys.push({ at: padBox.x0, essential: true }, { at: padBox.x1, essential: true }, { at: padBox.x0 - leg }, { at: padBox.x1 + leg });
     sKeys.push({ at: padBox.s0, essential: true }, { at: padBox.s1, essential: true }, { at: padBox.s0 - leg }, { at: padBox.s1 + leg });
   }
-  const xs = grid(xKeys, fine, coarse, lv.growth, fine / 2);
+  const xs = grid(settled(xKeys), fine, coarse, lv.growth, fine / 2);
   // Around: from the bottom seam (s = −πRm) round to it again; the seam is one line.
   const seam = Math.PI * Rm;
-  const sGrid = grid([...sKeys, { at: -seam, essential: true }, { at: seam, essential: true }], fine, coarse, lv.growth, fine / 2);
+  const sGrid = grid([...settled(sKeys), { at: -seam, essential: true }, { at: seam, essential: true }], fine, coarse, lv.growth, fine / 2);
   const ss = sGrid.slice(0, -1); // the last is the seam again
   const nx = xs.length;
   const ns = ss.length;
@@ -236,6 +260,25 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
     const pts = [0, ...gradedPoints(0, zTop - z0, fine, Math.max(coarse / 2, fine), lv.growth), zTop - z0];
     return pts.map((v) => v / (zTop - z0));
   };
+  // With the rigid weld: rows from the pipe's middle up to the weld's toe on the plate, then up the plate. Every column has the same rows, each part drawn to
+  // that column's own height, so that two crossing plates still meet node to node.
+  const thickAt = (x, s) => (padBox && x > padBox.x0 && x < padBox.x1 && s > padBox.s0 && s < padBox.s1 ? T : t);
+  const weldTop = (x, y) => Math.sqrt((Rm - t / 2 + thickAt(x, Rm * angle(y))) ** 2 - y ** 2) + leg - Math.sqrt(Rm ** 2 - y ** 2);
+  const weldRows = [];
+  if (rigid) {
+    const up = t / 2 + leg; const H = zTop - Rm; const thin = Math.min(...plates.map((p) => p.thickness)); const wide = Math.max(...plates.map((p) => p.thickness));
+    const row = (lv.fine / 2) * Math.min(t, thin); const read = up + 1.25 * wide;
+    if (!(read < H)) throw new Error('The shoe is too low for its weld to be modelled: the plates have to stand 1.25 of their own thickness above it.');
+    weldRows.push(0, ...gradedPoints(0, up, row, row, lv.growth), up); const weldLevel = weldRows.length - 1;
+    weldRows.push(...gradedPoints(up, read, row, row, lv.growth), read, ...gradedPoints(read, H, row, Math.max(coarse / 2, row), lv.growth), H);
+    weldRows.up = up; weldRows.level = weldLevel;
+  }
+  const rowsOf = (z0) => (rigid ? weldRows : levels(z0));
+  const heightAt = (x, y, z0, m, sk) => {
+    if (!rigid) return z0 + (zTop - z0) * sk;
+    const up = weldTop(x, y);
+    return m <= weldRows.level ? z0 + (up * sk) / weldRows.up : z0 + up + ((zTop - z0 - up) * (sk - weldRows.up)) / (weldRows.at(-1) - weldRows.up);
+  };
   const top = [];
   const footOf = [];
   plates.forEach((p, k) => {
@@ -243,9 +286,9 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
     if (p.kind === 'web') {
       const th = angle(p.y);
       const z0 = Rm * Math.cos(th);
-      const lev = levels(z0);
+      const lev = rowsOf(z0); // with the weld the same rows as every other plate, so that two crossing plates meet node to node all the way up
       const cols = xs.map((x, i) => [x, i]).filter(([x]) => x >= p.x - p.length / 2 - 1e-9 && x <= p.x + p.length / 2 + 1e-9);
-      for (const [x, i] of cols) for (const [m, sk] of lev.entries()) put(id(i, m), [x, p.y, z0 + (zTop - z0) * sk], [0, 1, 0], [1, 0, 0], `plate ${k + 1}`);
+      for (const [x, i] of cols) for (const [m, sk] of lev.entries()) put(id(i, m), [x, p.y, heightAt(x, p.y, z0, m, sk)], [0, 1, 0], [1, 0, 0], `plate ${k + 1}`);
       for (let c = 0; c < cols.length - 1; c += 1) {
         for (let m = 0; m < lev.length - 1; m += 1) {
           const q = [id(cols[c][1], m), id(cols[c + 1][1], m), id(cols[c + 1][1], m + 1), id(cols[c][1], m + 1)];
@@ -255,17 +298,17 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
         }
       }
       for (const [, i] of cols) top.push(id(i, lev.length - 1));
-      footOf.push({ k, nodes: cols.map(([, i]) => id(i, 0)) });
+      footOf.push({ k, nodes: cols.map(([, i]) => id(i, 0)), cols: cols.map(([, i]) => i), id });
     } else {
       const s0 = Rm * angle(p.y - p.length / 2) - 1e-9;
       const s1 = Rm * angle(p.y + p.length / 2) + 1e-9;
       const cols = ss.map((s, j) => [s, j]).filter(([s]) => s >= s0 && s <= s1);
-      const lev = levels(Rm); // a gusset's levels from its highest foot; each column scaled to its own foot
+      const lev = rowsOf(Rm); // from the pipe's top; each column scaled to its own foot
       for (const [s, j] of cols) {
         const th = s / Rm;
         const y = Rm * Math.sin(th);
         const z0 = Rm * Math.cos(th);
-        for (const [m, sk] of lev.entries()) put(id(j, m), [p.x, y, z0 + (zTop - z0) * sk], [1, 0, 0], [0, 1, 0], `plate ${k + 1}`);
+        for (const [m, sk] of lev.entries()) put(id(j, m), [p.x, y, heightAt(p.x, y, z0, m, sk)], [1, 0, 0], [0, 1, 0], `plate ${k + 1}`);
       }
       for (let c = 0; c < cols.length - 1; c += 1) {
         for (let m = 0; m < lev.length - 1; m += 1) {
@@ -276,7 +319,7 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
         }
       }
       for (const [, j] of cols) top.push(id(j, lev.length - 1));
-      footOf.push({ k, nodes: cols.map(([, j]) => id(j, 0)) });
+      footOf.push({ k, nodes: cols.map(([, j]) => id(j, 0)), cols: cols.map(([, j]) => j), id });
     }
   });
 
@@ -290,6 +333,7 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
     const key = n.position.map((v) => Math.round(v / tol)).join(',');
     if (hash.has(key)) union(hash.get(key), i); else hash.set(key, i);
   }
+  const twist = rigid ? rigidWeld({ plates, footOf, xs, ss, Rm, leg, rows: weldRows.level, nodes, index, union }) : null;
   for (const id of top.slice(1)) union(index.get(top[0]), index.get(id));
   const members = new Map();
   for (const i of nodes.keys()) { const r = find(i); if (!members.has(r)) members.set(r, []); members.get(r).push(i); }
@@ -302,9 +346,45 @@ export function buildShoeFe(shoe, { level = 1 } = {}) {
   for (const i of [0, nx - 1]) for (let j = 0; j < ns; j += 1) fixed.push(`P:${i}:${j}`);
   const [cx, cy] = lineCentroid(plates);
   return {
-    shoe, level, nodes, elements, groups, fixed, index,
-    geometry: { od, t, T, Rm, L, leg, zTop, plates, pad, padBox, xs, ss, nx, ns, seam, pipeThickness, pipeFlip, load: [cx, cy, zTop], baseGroup: find(index.get(top[0])) },
+    shoe, level, nodes, elements, groups, fixed, index, twist,
+    geometry: { od, t, T, Rm, L, leg, zTop, plates, pad, padBox, xs, ss, nx, ns, seam, pipeThickness, pipeFlip, load: [cx, cy, zTop], baseGroup: find(index.get(top[0])), ...(rigid ? { weld: { link: weldLink, level: weldRows.level, plates: footOf.map(({ cols }) => cols) } } : {}) },
   };
+}
+
+/**
+ * The weld as a piece of its own: at every column of a plate, the pipe between the two toes and the plate up to its own toe move as one, and the weld round
+ * a plate's end goes with its last column. Where two plates cross, the columns share nodes and become one block. As the lug of the vessel model and
+ * the trunnion have it (docs/FATIGUE.md section 11), a node away from the plate's line turns freely about its own leg; not round an end, nor in a block.
+ * Joins the nodes with `union`; returns { node index: that axis }.
+ */
+function rigidWeld({ plates, footOf, xs, ss, Rm, leg, rows, nodes, index, union }) {
+  const near = 1e-6 * Rm; const claims = new Map(); const columns = [];
+  footOf.forEach(({ k, cols, id }) => {
+    const p = plates[k]; const web = p.kind === 'web'; const box = footBox(p, Rm);
+    const [along, across] = web ? [xs, ss] : [ss, xs]; const [a0, a1, b0, b1] = web ? [box.x0, box.x1, box.s0, box.s1] : [box.s0, box.s1, box.x0, box.x1];
+    const wide = across.map((v, i) => [v, i]).filter(([v]) => v >= b0 - leg - near && v <= b1 + leg + near).map(([, i]) => i);
+    const pipe = (a, b) => index.get(web ? `P:${a}:${b}` : `P:${b}:${a}`);
+    const line = wide.reduce((best, i) => (Math.abs(across[i] - (b0 + b1) / 2) < Math.abs(across[best] - (b0 + b1) / 2) ? i : best), wide[0]);
+    cols.forEach((c, n) => {
+      const mid = pipe(c, line); const own = wide.filter((b) => b !== line).map((b) => pipe(c, b)); const round = [];
+      if (n === 0 || n === cols.length - 1) along.forEach((v, a) => { if (n === 0 ? v < a0 - near && v >= a0 - leg - near : v > a1 + near && v <= a1 + leg + near) round.push(...wide.map((b) => pipe(a, b))); });
+      const plate = Array.from({ length: rows }, (_, m) => index.get(id(c, m + 1)));
+      for (const i of [index.get(id(c, 0)), ...own, ...round, ...plate]) union(mid, i);
+      for (const i of [mid, ...own, ...round]) { if (!claims.has(i)) claims.set(i, new Set()); claims.get(i).add(k); }
+      columns.push({ mid, own: n > 0 && n < cols.length - 1 ? own : [], plate });
+    });
+  });
+  const twist = new Map(); const block = (i) => claims.get(i).size > 1;
+  for (const { mid, own, plate } of columns) if (!block(mid)) for (const i of [...own.filter((v) => !block(v)), ...plate]) twist.set(i, legDirection(nodes[mid], nodes[i]));
+  return twist;
+}
+
+/** The direction, in the shell's own plane at `node`, of the leg of the weld from `from` to it. */
+export function legDirection(from, node) {
+  const arm = sub(node.position, from.position);
+  const out = dot(arm, node.director);
+  const flat = arm.map((v, k) => v - out * node.director[k]);
+  return flat.map((v) => v / Math.hypot(...flat));
 }
 
 /**
@@ -416,7 +496,8 @@ export function solveShoeFe(shoe, options = {}) {
     const p = members[0].position;
     return { at: [p[0], g.Rm * Math.atan2(p[1], p[2])], last: gi === baseIndex || members.some((m) => m.nodeId.startsWith('P:') && m.nodeId.endsWith(':0')) };
   };
-  const transform = groupTransform(mNodes, mGroups, fixed, place);
+  const mTwist = fe.twist && new Map([...fe.twist].map(([i, axis]) => [nodeAt.get(nodes[i].nodeId), axis]));
+  const transform = groupTransform(mNodes, mGroups, fixed, place, mTwist);
   const dofIndex = new Map(mNodes.flatMap((n, i) => DOFS.map((d, j) => [`${n.nodeId}:${d}`, 5 * i + j])));
   const contributions = evidence.map((e) => reduceElement(transform, e.globalDofOrdering.map((d) => dofIndex.get(d)), e.globalStiffness)).filter((c) => c.indices.length);
   const K = assembleSparseSymmetric(transform.size, contributions);
@@ -475,7 +556,8 @@ export function solveShoeFe(shoe, options = {}) {
       }
       elementStress.set(id, value);
     }
-    out[name] = { F, totals, appliedMoment, energy, work, elementStress, plateToes: plateToes(fe, plateField(fe, plateElements, (e) => recoverElement(e, assembly, u, { loadCaseId: name }))) };
+    out[name] = { F, totals, appliedMoment, energy, work, elementStress };
+    if (g.weld) { const values = plateValues(plateElements, (e) => recoverElement(e, assembly, u, { loadCaseId: name })); out[name].plateToes = plateWeldToes(fe, (p) => crossings(g, p), (id) => values.get(id)); }
     // The corner peak: the largest element stress intensity in the pipe beside any plate foot.
     for (const [id, v] of elementStress) {
       if (!nearFoot(fe, id)) continue;
@@ -486,7 +568,7 @@ export function solveShoeFe(shoe, options = {}) {
   const uniform = Object.fromEntries(Object.entries(unitCases).map(([name, F]) => [name, beamResponse(g.L, g.load, F)]));
   const beam = Object.fromEntries(Object.keys(unitCases).map((name) => [name, beamFromSections(fe, out[name].elementStress)]));
   const field = nodalField(fe, out);
-  const stations = hotSpotStations(fe);
+  const stations = g.weld ? [...pipeToes(fe, g.plates.map((p) => footBox(p, g.Rm))), ...hotSpotStations(fe).filter((st) => st.place === 'padEdge')] : hotSpotStations(fe);
   const results = {};
   for (const name of Object.keys(unitCases)) {
     results[name] = {
@@ -494,13 +576,13 @@ export function solveShoeFe(shoe, options = {}) {
       energy: out[name].energy, work: out[name].work, cornerPeak: out[name].cornerPeak,
       // The section forces either side, and what a uniform clamped–clamped beam would have there (closed form).
       sections: Object.fromEntries(Object.entries(beam[name].sides).map(([side, rings]) => [side, rings.map((r) => ({ ...r, uniformBeam: uniformAt(g, uniform[name], unitCases[name], r.x) }))])),
-      stations: stations.map((st) => readStation(fe, field[name], beam[name], st)),
-      plateToes: out[name].plateToes,
+      stations: stations.map((st) => (st.rows ? readWeldStation(fe, (id) => out[name].elementStress.get(id), beam[name], st) : readStation(fe, field[name], beam[name], st))),
+      ...(g.weld ? { plateToes: out[name].plateToes } : {}),
     };
   }
   return {
     level: fe.level, solver: solve.evidence, mesh: { nodes: nodes.length, elements: elements.length, unknowns: transform.size, groups: groups.length, alongPipe: g.nx, aroundPipe: g.ns, pipeLength: g.L },
-    geometry: { Rm: g.Rm, t: g.t, T: g.T, L: g.L, load: g.load }, units: 'MPa per kN', cases: results, limits: [...SHOE_FE_LIMITS],
+    geometry: { Rm: g.Rm, t: g.t, T: g.T, L: g.L, load: g.load }, units: 'MPa per kN', cases: results, limits: [...SHOE_FE_LIMITS], ...(g.weld ? { weldLink: g.weld.link } : {}),
   };
 }
 
@@ -640,59 +722,27 @@ function hotSpotStations(fe) {
   return out;
 }
 
-/** Node values of the plates' own stresses on each face, in the plate's plane: up it (z), along it (a, x or y) and the shear between the two. */
-function plateField(fe, plateElements, recover) {
-  const byId = new Map(fe.elements.map((e) => [e.elementId, e.nodeIds])); const field = new Map();
-  for (const e of plateElements) {
+/** Each plate element's own stresses on each face, in the plate's plane: up it (z), along it (a, x or y) and the shear between the two. */
+function plateValues(plateElements, recover) {
+  return new Map(plateElements.map((e) => {
     const r = recover(e); const along = e.elementId.startsWith('W') ? [1, 0, 0] : [0, 1, 0];
     const [ua, ub] = inPlane([0, 0, 1], e.localFrame); const [la, lb] = inPlane(along, e.localFrame);
     // The face towards + (y of a web, x of a gusset) is the element's top where its normal points that way.
     const plus = dot(cross(e.localFrame.ex, e.localFrame.ey), e.elementId.startsWith('W') ? [0, 1, 0] : [1, 0, 0]) > 0;
-    const value = Object.fromEntries([['+', plus ? 'TOP' : 'BOTTOM'], ['-', plus ? 'BOTTOM' : 'TOP']].map(([face, surface]) => {
+    return [e.elementId, Object.fromEntries([['+', plus ? 'TOP' : 'BOTTOM'], ['-', plus ? 'BOTTOM' : 'TOP']].map(([face, surface]) => {
       const s = averageSurface(r, surface);
       return [face, [project(s, ua, ub), project(s, la, lb), ua * la * s.sigmaX + ub * lb * s.sigmaY + (ua * lb + ub * la) * s.tauXY]];
-    }));
-    for (const id of byId.get(e.elementId)) {
-      if (!field.has(id)) field.set(id, { n: 0, '+': [0, 0, 0], '-': [0, 0, 0] });
-      const at = field.get(id); at.n += 1;
-      for (const face of ['+', '-']) value[face].forEach((v, k) => { at[face][k] += v; });
-    }
-  }
-  for (const at of field.values()) for (const face of ['+', '-']) at[face] = at[face].map((v) => v / at.n);
-  return field;
+    }))];
+  }));
 }
 
-/**
- * The stress at the toe of the weld on each plate's own side, as a hot spot is read: from 0.4 and 1.0 of the plate's thickness
- * above the weld's leg, at every column of the plate and on both faces. The leg stands on the outside of the pipe (or the pad) there.
- * `edge`: 'end' the plate's end, 'side' clear of its ends and of any plate it meets by the weld's leg and its own thickness, else null: where two
- * plates meet, their corner is singular in a shell model.
- */
-function plateToes(fe, field) {
-  const { plates, leg, Rm, t, T, ss, padBox } = fe.geometry; const position = new Map(fe.nodes.map((n) => [n.nodeId, n.position])); const out = [];
-  plates.forEach((p, k) => {
-    const prefix = `${p.kind === 'web' ? 'W' : 'G'}${k}:`; const columns = new Map();
-    // How far this plate's own line is from every plate that meets it: that one's middle plane, where its length reaches this one.
-    const start = p.kind === 'web' ? p.x - p.length / 2 : p.y - p.length / 2;
-    const met = plates.filter((o) => o.kind !== p.kind).flatMap((o) => {
-      const [mine, its, across, own] = p.kind === 'web' ? [o.x, o.y, p.y, p.x] : [o.y, o.x, p.x, p.y]; const reach = o.thickness / 2 + leg + p.thickness;
-      return Math.abs(its - across) <= o.length / 2 + p.thickness / 2 && Math.abs(mine - own) <= p.length / 2 + o.thickness / 2 ? [{ place: mine - start, reach }] : [];
-    });
-    for (const id of position.keys()) if (id.startsWith(prefix)) { const [, c] = id.split(':'); if (!columns.has(c)) columns.set(c, []); columns.get(c).push(id); }
-    for (const [c, ids] of columns) {
-      const list = ids.map((id) => ({ z: position.get(id)[2], v: field.get(id) })).sort((a, b) => a.z - b.z); const [x, y] = position.get(ids[0]);
-      const s = p.kind === 'web' ? Rm * Math.asin(y / Rm) : ss[Number(c)]; const onPad = padBox && x > padBox.x0 && x < padBox.x1 && s > padBox.s0 && s < padBox.s1;
-      const outside = Rm - t / 2 + (onPad ? T : t); const foot = Math.sqrt(outside ** 2 - y ** 2) + leg;
-      const at = (z, face) => { let i = 0; while (i < list.length - 2 && list[i + 1].z < z) i += 1; const f = (z - list[i].z) / (list[i + 1].z - list[i].z); return list[i].v[face].map((v, j) => v + f * (list[i + 1].v[face][j] - v)); };
-      const place = (p.kind === 'web' ? x : y) - start; const toEnd = Math.min(place, p.length - place);
-      const edge = met.some((m) => Math.abs(place - m.place) < m.reach) ? null : toEnd < 1e-6 * p.length ? 'end' : toEnd > leg + p.thickness ? 'side' : null;
-      for (const face of ['+', '-']) {
-        const [near, far] = [0.4, 1].map((f) => at(foot + f * p.thickness, face)); const [across, along, shear] = near.map((v, j) => 1.67 * v - 0.67 * far[j]);
-        out.push({ plate: k, face, place, edge, T: p.thickness, across, along, shear });
-      }
-    }
+/** Where other plates meet plate `p`: { place } along it from its start and the { reach } to keep clear of, where that one's middle plane reaches this one. */
+function crossings({ plates, leg }, p) {
+  const start = p.kind === 'web' ? p.x - p.length / 2 : p.y - p.length / 2;
+  return plates.filter((o) => o.kind !== p.kind).flatMap((o) => {
+    const [mine, its, across, own] = p.kind === 'web' ? [o.x, o.y, p.y, p.x] : [o.y, o.x, p.x, p.y]; const reach = o.thickness / 2 + leg + p.thickness;
+    return Math.abs(its - across) <= o.length / 2 + p.thickness / 2 && Math.abs(mine - own) <= p.length / 2 + o.thickness / 2 ? [{ place: mine - start, reach }] : [];
   });
-  return out;
 }
 
 /** The value of the node field at (x, s) on the pipe, of the given thickness: bilinear in its grid cell. */
@@ -738,6 +788,18 @@ function readStation(fe, field, beam, st) {
     const total = { x: hs(values[0][sf].x, values[1][sf].x), h: hs(values[0][sf].h, values[1][sf].h), xh: hs(values[0][sf].xh, values[1][sf].xh) };
     const beamX = hs(bx[0], bx[1]);
     res[sf] = { total, beamX, local: { x: total.x - beamX, h: total.h, xh: total.xh }, section: { x: toe[sf].x - beam.stress(...point(st.toe[0], st.toe[1], r)), h: toe[sf].h, xh: toe[sf].xh } };
+  }
+  return res;
+}
+
+/** One toe beside the rigid weld (shoe-weld-toes.js), in readStation's own shape. The stress categories are not read from this model. */
+function readWeldStation(fe, value, beam, st) {
+  const { Rm } = fe.geometry; const read = readPipeToe(st, value);
+  const res = { place: st.place, plate: st.plate, edge: st.edge, toe: st.toe, T: st.T, across: st.dir[0] !== 0 ? 'x' : 'h' };
+  for (const [sf, r] of [['out', Rm + st.T / 2], ['in', Rm - st.T / 2]]) {
+    const [near, far] = [0.4, 1].map((f) => { const [x, s] = st.toe.map((v, i) => v + f * st.T * st.dir[i]); return beam.stress(x, r * Math.sin(s / Rm), r * Math.cos(s / Rm)); });
+    const beamX = 1.67 * near - 0.67 * far; const total = read[sf]; const none = { x: NaN, h: NaN, xh: NaN };
+    res[sf] = { total, beamX, local: { ...total, x: total.x - beamX }, section: none };
   }
   return res;
 }

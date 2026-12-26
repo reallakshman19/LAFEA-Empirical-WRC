@@ -53,7 +53,7 @@ import { expandOffset, reduceElement } from '../../core/local-shell/offset-coupl
 import { assembleSparseSymmetric } from '../../core/lafea-linear-solve/index.js';
 import { qualificationProfile } from '../lafea/nozzle-shell.js';
 import { factorNestedDissection } from '../shoe/shoe-fe-solve.js';
-import { gradedPoints, groupTransform, tresca } from '../shoe/shoe-fe.js';
+import { gradedPoints, groupTransform, legDirection, tresca } from '../shoe/shoe-fe.js';
 import { toeRound } from './toe-round.js';
 
 export const TRUNNION_FE_E = 200000;
@@ -340,14 +340,6 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
     input, level, nodes, elements, groups, twist, fixed, index,
     geometry: { ...g, L, xc, a, n, m, ns, xLines, sLines, phis, edge, unit, offsets, toeWeld, toePad, zoneEnd, zTop, foot, tubeLevels: levels, tubeHeight: (q, j) => height(q, levels[j]), weldRing, weldLevel, load: [xc, 0, zTop], capGroup, ringCount: ringIds.length },
   };
-}
-
-/** The unit direction from the intersection to a node of the weld, laid in that node's own surface. */
-export function legDirection(from, node) {
-  const arm = sub(node.position, from.position);
-  const out = dot(arm, node.director);
-  const flat = arm.map((v, k) => v - out * node.director[k]);
-  return flat.map((v) => v / Math.hypot(...flat));
 }
 
 /** Solves the six unit cases and reads the hot spots, the cap rotations and the checks. */

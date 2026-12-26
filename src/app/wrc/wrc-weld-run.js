@@ -78,9 +78,10 @@ export function weldRunFactors(loads, arm) {
 /**
  * The runs of this page, one at a time: startWorker(c) gives the worker for that attachment ({ input, level } in, { ok, result | error } out). Finished runs are kept
  * by their model's key, so another attachment or load case of the vessel does not lose them. onChange is called whenever one moves.
+ * modelOf and wordsOf: another tab's case, its model and its words (the pipe shoe, shoe-weld-run.js).
  * runOf(c): that case's run, as joint-panel.js runOf gives one: { state: 'none' | 'stale' | 'running' | 'stopped' | 'error' | 'done', needs, error, results, solved, seconds }.
  */
-export function createWeldRun({ startWorker, onChange = () => {} }) {
+export function createWeldRun({ startWorker, onChange = () => {}, modelOf = weldRunModel, wordsOf = (text, c) => inTabWords(text, weldParts(c)) }) {
   const kept = new Map();
   let now = null;
   let last = null; // the key of the newest run, whatever became of it
@@ -88,14 +89,14 @@ export function createWeldRun({ startWorker, onChange = () => {} }) {
   const end = (state, error) => { if (now?.state !== 'running') return; now.worker?.terminate(); now = { ...now, state, error, ended: Date.now(), worker: null }; if (state === 'done') kept.set(now.key, now.results); onChange(); };
   return {
     runOf(c) {
-      const { needs, key } = weldRunModel(c);
+      const { needs, key } = modelOf(c);
       if (needs.length) return { state: 'none', needs, results: [] };
       if (kept.has(key)) return { state: 'done', needs, results: kept.get(key) };
       if (now?.key === key) return { state: now.state, needs, error: now.error, results: [], solved: now.results.length, seconds: seconds() };
       return { state: last ? 'stale' : 'none', needs, results: [] };
     },
     start(c) {
-      const { input, key } = weldRunModel(c);
+      const { input, key } = modelOf(c);
       if (!input || kept.has(key)) return;
       end('stopped');
       const mine = { key, state: 'running', results: [], started: Date.now(), worker: null };
@@ -106,7 +107,7 @@ export function createWeldRun({ startWorker, onChange = () => {} }) {
         const next = () => worker.postMessage({ input, level: FE_LEVELS[mine.results.length] });
         worker.onmessage = ({ data }) => {
           if (now !== mine) return;
-          if (!data.ok) { end('error', inTabWords(data.error, weldParts(c))); return; }
+          if (!data.ok) { end('error', wordsOf(data.error, c)); return; }
           mine.results.push(data.result);
           if (mine.results.length === FE_LEVELS.length) end('done'); else { next(); onChange(); }
         };
