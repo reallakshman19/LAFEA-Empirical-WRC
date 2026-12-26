@@ -9,6 +9,10 @@ const SOLVE = 'src/app/shoe/shoe-fe-solve.js';
 
 export const CHECK = 'scripts/shoe-fe-check.mjs';
 export const FALSIFIERS = [
+  { name: 'the limit leaves out an arrangement', covers: ['SHOE-B5-AC2'],
+    mutations: [{ file: FE, find: "types: Object.freeze(['B', 'D', 'F', 'G', 'H', 'J'])", replace: "types: Object.freeze(['B', 'D', 'F', 'G', 'H'])" }] },
+  { name: 'the tab does not say which plates are joined at the foot only', covers: ['SHOE-B5-AC2'],
+    mutations: [{ file: FE, find: '  ...SHOE_FE_FOOT_ONLY.limits,\n', replace: '' }] },
   { name: 'the IIW extrapolation\'s factors changed', covers: ['SHOE-B5-AC2'],
     mutations: [{ file: FE, find: 'const hs = (a, b) => 1.67 * a - 0.67 * b;', replace: 'const hs = (a, b) => 1.5 * a - 0.5 * b;' }] },
   { name: 'the toe without the weld leg', covers: ['SHOE-B5-AC2'],

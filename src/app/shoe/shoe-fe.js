@@ -54,6 +54,16 @@ export const SHOE_WELD_LEVELS = Object.freeze([
   Object.freeze({ fine: 0.25, coarse: 1 / 6, growth: 1.3 }),
   Object.freeze({ fine: 0.17, coarse: 1 / 7, growth: 1.3 }),
 ]);
+/**
+ * Where a web stands off the pipe's middle and a gusset crosses it, this model without the weld joins the two at the pipe and at the base only: their rows of
+ * nodes stand at different heights in between. The arrangements it holds for, and what it does (docs/FATIGUE.md section 14; scripts/shoe-fe-check.mjs 1b).
+ */
+export const SHOE_FE_FOOT_ONLY = Object.freeze({
+  types: Object.freeze(['B', 'D', 'F', 'G', 'H', 'J']),
+  limits: Object.freeze([
+    'Arrangements B, D, F, G, H and J: a web that stands off the pipe\'s middle is joined to a gusset that crosses it at the pipe and at the base only, not over the height between them. Against the same model joined all the way up, a 10" shoe\'s stresses under one load at a time read up to 30 % low because of it, and on a pad up to 58 % high. "Solve with the weld", below, joins them all the way up.',
+  ]),
+});
 export const SHOE_FE_LIMITS = Object.freeze([
   'Linear elastic thin shells (CST + DKT triangles); no weld bead: the toe is placed at the plate face plus the weld leg.',
   'The pad is one shell with the pipe (their thicknesses added), as Kellogg takes it: no gap and no pad-edge weld of its own.',
@@ -61,6 +71,7 @@ export const SHOE_FE_LIMITS = Object.freeze([
   'The shoe base is rigid; the loads go in at the weld group\'s centroid at base height.',
   'The pipe is clamped at both ends; its beam bending there is taken away by beam theory (and shown).',
   'No pressure: compare with Kellogg\'s stresses without their pressure term.',
+  ...SHOE_FE_FOOT_ONLY.limits,
 ]);
 
 const UNIT = 1000; // 1 kN, in N

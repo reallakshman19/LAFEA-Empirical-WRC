@@ -569,7 +569,23 @@ stress beside the inside corners, over its highest anywhere the app reads:
 
 **Nothing else changed.** The cross-check above the screen is the model it was, with every recorded number. It has a fault of its own, found on the way: where a web stands off the pipe's middle and a gusset crosses it, their
 rows of nodes stand at different heights, so the two are joined at the foot only. With the weld every plate has the same rows and they are joined all the way up. The cross-check's repair moves numbers the tab shows, so it is a change
-of its own (branch `fix/shoe-plates-joined`).
+of its own (branch `fix/shoe-plates-joined`, PR 190; not merged, on the owner's word of 2026-12-26).
+
+What the fault does, found 2026-12-26 with both models on the same 10" shoe (the tab's example, wall 9.27 mm, weld leg 6 mm), mesh level 1, one load at a time: the change of the highest hot
+spot on the pipe beside the shoe, along the pipe (SL) and round it (SC), once the plates are joined all the way up. The other five arrangements have no such crossing and do not change.
+
+| Arrangement, no pad | W: SL, SC | WL: SL, SC | WC: SL, SC |
+|---|---|---|---|
+| B | +2.9 %, +10.6 % | −2.6 %, −1.9 % | −1.1 %, −2.8 % |
+| D | +37.1 %, +11.7 % | +40.0 %, +10.7 % | −2.5 %, −2.9 % |
+| F | −1.1 %, −0.7 % | +0.2 %, +0.2 % | −3.5 %, +5.5 % |
+| G | +40.2 %, +14.6 % | +41.7 %, +3.2 % | −0.7 %, +14.5 % |
+| H | +36.3 %, +12.3 % | +41.6 %, +3.2 % | +3.0 %, +8.4 % |
+| J | −1.0 %, −0.7 % | −0.2 %, +0.3 % | −3.5 %, +4.0 % |
+
+So the cross-check reads up to 30 % low there (1 / 1.42). Level 2 says the same for D and G, the largest change +43 %. On its pad the changes beside the shoe go from −37 % (G, WC, SL: the cross-check reads 58 % high) to
++26 % (H, W, SL), and at the pad's edge from −18 to +10 %. The largest changes are in the smaller of the two stresses; the higher one moves by −8 to +15 %. The tab's limits say so (`SHOE_FE_FOOT_ONLY`). It is a cross-check: no verdict rests on it, and the fatigue screen
+gives no pass from it.
 
 **Not covered:** several plates side by side against a solid, a shoe on a pad, a partial weld, the weld's throat and root, radius over wall outside 10 to 20.
 
