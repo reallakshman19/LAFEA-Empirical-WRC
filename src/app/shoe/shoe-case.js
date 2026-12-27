@@ -21,10 +21,11 @@
  * runShoeCase() checks every load case with the Kellogg, weld and WRC 537 engines. Pure: no DOM.
  */
 import { kelloggShoeCheck } from './shoe-kellogg.js';
-import { SHOE_TYPES, plateProblems, shoeOutline, shoePreset } from './shoe-model.js';
+import { SHOE_TYPES, padProblem, plateProblems, shoeOutline, shoePreset } from './shoe-model.js';
 import { shoeWeldCheck } from './shoe-weld.js';
 import { shoeWrcCheck } from './shoe-wrc.js';
 import { inputRequiredProblems, missingShoeInputs } from './shoe-required.js';
+import { wallProblems } from '../ui-kit/possible-size.js';
 
 export const SHOE_CASE_SCHEMA = 'lafea-emp-app/pipe-shoe/v1';
 
@@ -299,6 +300,7 @@ export function shoeCaseProblems(c) {
   const nonneg = (v, what) => { if (!(num(v) >= 0)) out.push(`${what} must be 0 or more.`); };
   pos(c.pipe.outsideDiameter, 'The pipe outside diameter');
   pos(c.pipe.wall, 'The pipe wall');
+  out.push(...wallProblems(['The pipe', c.pipe.outsideDiameter, c.pipe.wall]));
   nonneg(c.pipe.corrosionAllowance, 'The corrosion allowance');
   nonneg(c.pipe.millTolerance.value, 'The pipe mill tolerance');
   if (c.pad.on) {
@@ -321,6 +323,7 @@ export function shoeCaseProblems(c) {
     if (lc.pressure !== '' && !(num(lc.pressure) >= 0)) out.push(`Load case ${i + 1} (${lc.name}): its pressure must be 0 or more, or blank for the design pressure.`);
   });
   if (!out.length) out.push(...plateProblems(shoePlates(c.shoe)));
+  if (!out.length && c.pad.on) out.push(...padProblem(c.pad, shoePlates(c.shoe)));
   return out;
 }
 

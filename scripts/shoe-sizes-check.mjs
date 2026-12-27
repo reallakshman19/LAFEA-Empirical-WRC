@@ -20,7 +20,7 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const base = normalizeShoeCase(clone(DEFAULT_SHOE_CASE));
 
 // 2. Reading.
-const TABLE = 'Size\tOD (in)\tWall (in)\tPad thickness\tL1\tHeight\n4"\t4.5\t0.237\t6.02\t200\t\n10"\t10.75\t0.365\t\t\t150\n24"\t24\t0.375\t9.53\t500\t250';
+const TABLE = 'Size\tOD (in)\tWall (in)\tPad thickness\tL1\tHeight\tPad length\n4"\t4.5\t0.237\t6.02\t200\t\t\n10"\t10.75\t0.365\t\t\t150\t\n24"\t24\t0.375\t9.53\t500\t250\t540';
 const read = parseShoeSizes(TABLE);
 assert.deepEqual(read.problems, []);
 assert.equal(read.sizes.length, 3);
@@ -50,7 +50,7 @@ const r = runSizes(job);
 const byHand = [
   { pipe: { outsideDiameter: 114.3, wall: 6.0198 }, pad: { thickness: 6.02 }, shoe: { webLength: 200 } },
   { pipe: { outsideDiameter: 273.05, wall: 9.271 }, pad: {}, shoe: { height: 150 } },
-  { pipe: { outsideDiameter: 609.6, wall: 9.525 }, pad: { thickness: 9.53 }, shoe: { webLength: 500, height: 250 } },
+  { pipe: { outsideDiameter: 609.6, wall: 9.525 }, pad: { thickness: 9.53, length: 540 }, shoe: { webLength: 500, height: 250 } },
 ];
 r.sizes.forEach((x, i) => {
   const h = byHand[i];
@@ -68,6 +68,9 @@ r.sizes.forEach((x, i) => {
 });
 assert.deepEqual([r.passing, r.failing, r.blocked, r.count], [r.sizes.filter((s) => s.pass).length, r.sizes.filter((s) => !s.pass).length, 0, 3]);
 assert.ok(r.sizes.some((s) => s.pass) && r.sizes.some((s) => !s.pass), 'the table has a pass and a fail');
+// A size whose web is longer than the pad kept from the shoe is refused by itself, with the reason (docs/TABS-2-TO-7-REVIEW.md).
+const short = runSizes(normalizeShoeCase({ ...clone(base), sizes: read.sizes.map((s) => ({ ...s, padLength: '' })) }));
+assert.deepEqual(short.sizes.map((s) => s.ok), [true, true, false]); assert.match(short.sizes[2].problems.join(' '), /400 mm along the pipe .* is smaller than the shoe on it/u);
 const weak = normalizeShoeCase({ ...clone(job), materials: { ...job.materials, shoeS: 2 }, shoe: { ...job.shoe, weldLeg: 0.5 } });
 const rw = runSizes(weak);
 rw.sizes.forEach((x, i) => {

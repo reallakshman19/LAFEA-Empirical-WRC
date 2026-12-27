@@ -22,6 +22,7 @@ import '../shoe/shoe.css';
 import '../convergence/convergence.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
+import { feOverLimitHtml } from '../convergence/fe-over-limit.js';
 import { extPressureConvergence } from '../convergence/extpressure-series.js';
 import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, cardFields, extPressureScheduleOptions, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from './extpressure-case.js';
@@ -33,7 +34,7 @@ import { CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.
 import { extPressureSketchSvg } from './extpressure-sketch.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -97,6 +98,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="summary"></div>
+        <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Classical theory (not FE)</h2>
         <div data-slot="theory"></div>
         <details class="wrc__limits" open><summary>Limits of the theory</summary><ol data-role="theory-limits">${THEORY_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
@@ -166,7 +168,6 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         </tbody></table>
         <p class="wrc__help">Wall used t = ${f3(spec.t)} mm (nominal less mill tolerance and corrosion); mean radius Rm = ${f2(spec.Rm)} mm; L/Rm ${f2(spec.L / spec.Rm)}, Rm/t ${f2(spec.Rm / spec.t)}. D = E·t³/12(1 − ν²).${spec.endLoad ? ' With the end thrust (hydrostatic).' : ' Pressure on the wall only (lateral).'}</p>`;
     }
-    $('[data-role="extpressure-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
   }
 
@@ -262,16 +263,18 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
 
   function renderFe() {
     const running = run?.status === 'running';
+    $('[data-role="extpressure-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
+    if (!run) { showOver(''); setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { showOver(''); out.innerHTML = ''; return; }
     const theory = runExtPressureCase(run.state);
     const shown = shownResults(run.results);
     const last = shown.at(-1);
@@ -279,6 +282,13 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     const study = extPressureConvergence(run.results);
     const onEach = (read) => `<td class="cv-cell">${run.results.map(read).join(', ')}<small>on each mesh</small></td>`;
     const ch = last.checks;
+    if (run.key === runKey()) {
+      const u = runUg28Case(state);
+      showOver(feOverLimitHtml({
+        role: 'extpressure', check: 'the UG-28 check', passes: u.ok && u.shell.Pa >= u.P, judging,
+        findings: last.pressure < u.P ? [{ what: 'Elastic buckling pressure, below the design pressure', value: last.pressure, limit: u.P, ratio: last.pressure / u.P, under: true, unit: 'MPa', digits: 3, judged: judgedOf(study, 'pressure') }] : [],
+      }));
+    } else showOver('');
     out.innerHTML = `<table class="wrc__table" data-role="extpressure-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ Donnell</th><th>÷ Bresse</th><th>Convergence</th></tr></thead><tbody>
       <tr><td>Elastic buckling pressure</td><td>${f3(last.pressure)} MPa</td><td>${theory.ok ? f3(last.pressure / theory.donnell.p) : '—'}</td><td>${theory.ok ? f3(last.pressure / theory.bresse) : '—'}</td>${verdictCell(judgedOf(study, 'pressure'), { judging })}</tr>
       <tr><td>Lobes round the pipe n</td><td>${last.lobes}</td><td>${theory.ok ? theory.donnell.n : '—'}</td><td>2</td>${onEach((x) => x.lobes)}</tr>

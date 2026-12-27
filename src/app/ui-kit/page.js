@@ -54,3 +54,11 @@ export async function openRecord(doc, { print, fileName, build }) {
   doc.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const shownIn = new WeakMap();
+/** Sets a live slot's HTML only when it changes, so a run that redraws every second does not have it read out again. */
+export function showHtml(slot, html) {
+  if (shownIn.get(slot) === html) return;
+  shownIn.set(slot, html);
+  slot.innerHTML = html;
+}

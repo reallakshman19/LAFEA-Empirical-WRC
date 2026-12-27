@@ -56,6 +56,9 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden();
   await tab.locator('[data-bp="bearing.length"]').fill('120');
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden(); // a new run is this case's own
 });
 
 // Roadmap R5.2 (docs/BARE-PIPE-RECORD.md): Input required names a blank input; the sketch; the record to download,

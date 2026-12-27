@@ -18,6 +18,7 @@ import '../shoe/shoe.css';
 import '../convergence/convergence.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
+import { feOverLimitHtml } from '../convergence/fe-over-limit.js';
 import { barePipeConvergence } from '../convergence/barepipe-series.js';
 import { BARE_PIPE_CASE_KEY } from './barepipe-lazy.js';
 import { BARE_PIPE_FIELDS, DEFAULT_BARE_PIPE_CASE, barePipeFeComparison, barePipeScheduleOptions, feBarePipeInput, feProblems, normalizeBarePipeCase, runBarePipeCase, withBarePipeInput } from './barepipe-case.js';
@@ -26,7 +27,7 @@ import { BARE_PIPE_HAND_LIMITS, KELLOGG_RADIAL_FACTOR, WORKBOOK_ALLOWABLE_FACTOR
 import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS } from './barepipe-fe.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const SHELL_THEORY_LIMITS = Object.freeze([
   'Thin-shell theory (Morley\'s form of Donnell\'s equation), linear elastic, steel E 200,000 MPa and Poisson\'s ratio 0.3: the method behind WRC 107\'s radial-load curves (Bijlaard), here summed directly for the bearing\'s own size.',
@@ -73,6 +74,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Shell theory: the check</h2>
         <div data-slot="shell"></div>
         <details class="wrc__limits"><summary>Limits of the shell theory</summary><ol data-role="shell-limits">${SHELL_THEORY_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
@@ -135,7 +137,6 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
         </tbody></table>
         <p class="wrc__help">Bijlaard's double series, ${shell.terms.m} × ${shell.terms.n} terms, on the pipe the FE uses (mean radius ${f1(shell.spec.Rm)} mm, wall ${f2(shell.spec.T)} mm, ${f1(shell.spec.Lp)} mm long). Signs: + tension.${h.ok ? ` Stress intensity ÷ workbook S: ${f2(shell.governing.intensity / h.S)}.` : ''} MPa.</p>`
       : `<p class="wrc__help" data-role="shell-refused">${(shell.reasons ?? []).map(esc).join(' ')}</p>`;
-    $('[data-role="barepipe-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
   }
 
@@ -144,16 +145,18 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
 
   function renderFe() {
     const running = run?.status === 'running';
+    $('[data-role="barepipe-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
+    if (!run) { showOver(''); setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { showOver(''); out.innerHTML = ''; return; }
     const r = runBarePipeCase(run.state);
     const shown = shownResults(run.results);
     const cmp = barePipeFeComparison(shown, r.hand, r.shell);
@@ -164,6 +167,13 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     const p = cmp.peak;
     const where = `${f1(p.along)} mm along and ${f1(p.around)} mm round the pipe from the bearing's centre, ${p.surface}${p.onPad ? ', on the pad' : ''}`;
     const pb = cmp.peakBeyondPad;
+    if (run.key === runKey() && result.check.ok) {
+      const { allowable, limit, pass } = result.check;
+      showOver(feOverLimitHtml({
+        role: 'barepipe', check: 'the shell theory', passes: pass, judging,
+        findings: p.intensity > allowable ? [{ what: `Highest stress intensity, held to the same ${limit.factor} × Sh`, value: p.intensity, limit: allowable, ratio: p.intensity / allowable, judged: judgedOf(study, 'peak') }] : [],
+      }));
+    } else showOver('');
     out.innerHTML = `<p class="wrc__help" data-role="barepipe-fe-mesh">Mesh: ${run.results.map((x) => `${x.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.Lp)} mm long, mean radius ${f1(last.geometry.Rm)} mm, wall ${f2(last.geometry.T)} mm. MPa.</p>
       <table class="wrc__table" data-role="barepipe-fe-table"><thead><tr><th>Result</th><th>Shell FE</th><th>÷ workbook S</th><th>÷ shell theory</th><th>Convergence</th></tr></thead><tbody>
       <tr><td>Highest stress intensity (${esc(where)})</td><td>${f1(p.intensity)}</td><td>${f2(cmp.overWorkbook)}</td><td>${f2(cmp.overSeries)}</td>${verdict('peak')}</tr>

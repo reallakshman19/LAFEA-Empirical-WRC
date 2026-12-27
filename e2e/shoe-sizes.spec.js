@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 const shoeOf = (page) => page.locator('[data-empirical-subview="SHOE"]');
 const shoeCase = (page) => page.evaluate(() => window.LafeaEmpApp.getController('EMPIRICAL').shoe.getCase());
-const SIZES = 'Size\tOD (in)\tWall (in)\tPad thickness\tL1\n4"\t4.5\t0.237\t6.02\t200\n10"\t10.75\t0.365\t\t\n24"\t24\t0.375\t9.53\t500';
+const SIZES = 'Size\tOD (in)\tWall (in)\tPad thickness\tL1\tPad length\n4"\t4.5\t0.237\t6.02\t200\t\n10"\t10.75\t0.365\t\t\t\n24"\t24\t0.375\t9.53\t500\t540';
 
 async function pasteSizes(page) {
   const box = shoeOf(page).locator('[data-role="shoe-sizes"]');

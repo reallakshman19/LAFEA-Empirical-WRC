@@ -99,4 +99,13 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden();
   await tab.locator('[data-sk="skirt.height"]').fill('3000');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the FE' }).click();
+  await expect(tab.locator('[data-role="skirt-fe-status"]')).toContainText('Done in', { timeout: 60000 });
+  await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden(); // a new run is this case's own
+
+  // A skirt inside the vessel is refused, and the temperature and growth stay (docs/TABS-2-TO-7-REVIEW.md).
+  await tab.locator('[data-sk="vessel.skirtInsideRadius"]').fill('900');
+  await expect(tab.locator('[data-role="skirt-shell-refused"]')).toContainText('The skirt cannot be there');
+  await expect(tab.locator('[data-role="skirt-hand-table"]')).toBeVisible();
+  await expect(tab.locator('[data-role="skirt-shell-table"]')).toHaveCount(0);
 });

@@ -64,6 +64,9 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
 
   await tab.locator('[data-ep="rings.spacing"]').fill('2500');
   await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="extpressure-fe-status"]')).toContainText('Done in', { timeout: 150000 });
+  await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeHidden(); // a new run is this case's own
 });
 
 // The UG-28 code check on the same tab, apart from the FE: factor A from Table G at once; B asked for until typed or

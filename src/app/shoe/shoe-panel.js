@@ -47,7 +47,7 @@ import { missingShoeInputs } from './shoe-required.js';
 import { shoeSketchSvg } from './shoe-sketch.js';
 import { esc, setPath } from '../ui-kit/fields.js';
 import { fieldHtml, fillControls, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, showHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { CASE_KEY, CRITERIA_KEY, FROM_MODELLER_KEY, OPEN_IN_MODELLER_URL, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
 
 export { KELLOGG_LABEL } from './shoe-labels.js';
@@ -97,6 +97,7 @@ export function planSvg(plates, pad, { view = planView(plates, pad), selectedId 
 export function mountShoeCalculator(host) {
   let state = storedShoeCase();
   let fePanel = null;
+  let feOver = () => ''; // the warning beside the verdict, from the shell FE section (shoe-fe-panel.js)
   let result = null;
   let selected = 0;
   let selectedPlate = null; // the plate picked on the plan
@@ -196,6 +197,7 @@ export function mountShoeCalculator(host) {
       <section class="wrc__results" aria-labelledby="shoe-results-heading">
         <h2 class="wrc__h" id="shoe-results-heading" tabindex="-1">Results</h2>
         <div data-slot="summary" aria-live="polite"></div>
+        <div data-slot="fe-over"></div>
         <details class="wrc__limits" data-role="shoe-limits">
           <summary>Allowable loads: how much more each case can take</summary>
           <p class="wrc__help">Kellogg, the weld and the shoe section (WRC 537 is left out, as it is from the verdict). Factor: how many times the case's loads, all together, can be multiplied before the worst ratio reaches 1. Max W, WL, WC: the largest size of that load with the other two as they are. Exact: every one of these stresses grows with the loads.</p>
@@ -339,7 +341,7 @@ export function mountShoeCalculator(host) {
     const states = shoeFieldStates(state);
     showFieldStates(host, states);
     showInputStatus(host, inputStatus(missingShoeInputs(state), states));
-    $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state);
+    $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state, selected);
     $('[data-act="undo"]').disabled = !history.canUndo;
     $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
@@ -496,7 +498,12 @@ export function mountShoeCalculator(host) {
     refocus(key);
   }
 
+  function renderFeOver() {
+    showHtml($('[data-slot="fe-over"]'), result?.ok ? feOver(result.cases.map((c) => c.pass)) : '');
+  }
+
   function renderResults() {
+    renderFeOver();
     const summary = $('[data-slot="summary"]');
     const detail = $('[data-slot="detail"]');
     if (!result.ok) {
@@ -609,7 +616,7 @@ export function mountShoeCalculator(host) {
     if (!event.target.open || feLoaded) return;
     feLoaded = true;
     // The shell FE, its worker and the comparison load only when asked for (batch 5c2).
-    import('./shoe-fe-panel.js').then(({ mountShoeFePanel }) => { fePanel = mountShoeFePanel($('[data-slot="fe"]'), { getState: () => state }); });
+    import('./shoe-fe-panel.js').then(({ mountShoeFePanel }) => { fePanel = mountShoeFePanel($('[data-slot="fe"]'), { getState: () => state, onOver: (say) => { feOver = say; renderFeOver(); } }); });
   });
   $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
   $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);
@@ -695,7 +702,7 @@ export function mountShoeCalculator(host) {
     if (act === 'removePlate') { ensureCustom(); state.shoe.plates = removePlate(state.shoe.plates, el.dataset.id); selectedPlate = null; renderPlates(); update(); return; }
     if (act === 'addCase') { state.cases.push({ name: `Case ${state.cases.length + 1}`, kind: 'SUSTAINED', W: 0, WL: 0, WC: 0, pressure: '' }); renderCases(); update(); }
     if (act === 'removeCase') { state.cases.splice(Number(el.dataset.index), 1); selected = Math.min(selected, state.cases.length - 1); renderCases(); update(); }
-    if (act === 'pickCase') { selected = Number(el.dataset.index); renderResults(); }
+    if (act === 'pickCase') { selected = Number(el.dataset.index); $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state, selected); renderResults(); }
     if (act === 'rememberCriteria') { state.criteria = { ...state.criteria, example: false, label: 'My criteria' }; store.set(CRITERIA_KEY, state.criteria); update(); }
     if (act === 'useCriteria') { const mine = store.get(CRITERIA_KEY); if (mine) { state.criteria = mine; fillForm(); update(); } }
     if (act === 'exampleCriteria') { state.criteria = JSON.parse(JSON.stringify(EXAMPLE_CRITERIA)); fillForm(); update(); }

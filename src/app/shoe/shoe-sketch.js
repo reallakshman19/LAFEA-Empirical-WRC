@@ -1,7 +1,7 @@
 /**
  * Pipe shoe, the sketch (roadmap R5.3, docs/SHOE-RECORD.md criterion S9): a plan of the plates on the pipe (along the
  * pipe across, around it up the page) with the pad, and an end view of the pipe on its shoe with the height and the
- * first load case's loads, each labelled with the case's own values. The plan is to scale; the end view is not. Used
+ * selected load case's loads, each labelled with the case's own values. The plan is to scale; the end view is not. Used
  * in the record (shoe-record.js). Returns an SVG string. Pure: no DOM.
  */
 import { CASE_KINDS, shoePlates } from './shoe-case.js';
@@ -44,9 +44,9 @@ function plan(c) {
     + `${text(PLAN.x0 + PLAN.w / 2, PLAN.y0 + PLAN.h + 36, 'along the pipe →', 'middle')}</g>`;
 }
 
-function endView(c) {
+function endView(c, selected) {
   const { cx, cy, r } = END;
-  const lc = c.cases[0];
+  const lc = c.cases[selected] ?? c.cases[0];
   const top = cy + r; const base = top + 70;
   const loads = lc ? `${lc.name} (${CASE_KINDS[lc.kind]}): W ${show(lc.W, 'kN')}, WL ${show(lc.WL, 'kN')}, WC ${show(lc.WC, 'kN')}` : 'No load case';
   return `<g data-role="sketch-end"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor"/><circle cx="${cx}" cy="${cy}" r="${r - 6}" fill="none" stroke="currentColor" stroke-dasharray="3 3"/>`
@@ -58,10 +58,10 @@ function endView(c) {
     + `${text(W - 6, base + 46, loads, 'end', 'sketch-loads')}</g>`;
 }
 
-/** The sketch of a pipe-shoe case (normalised, see shoe-case.js). */
-export function shoeSketchSvg(c) {
+/** The sketch of a pipe-shoe case (normalised, see shoe-case.js), with the loads of the load case selected (the first in the record). */
+export function shoeSketchSvg(c, selected = 0) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="kit__svg" role="img" aria-label="Sketch of the pipe shoe" data-role="shoe-sketch">`
     + '<defs><marker id="shoe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>'
-    + plan(c) + endView(c)
+    + plan(c) + endView(c, selected)
     + text(W - 6, H - 6, 'Plan to scale; end view not to scale', 'end') + '</svg>';
 }

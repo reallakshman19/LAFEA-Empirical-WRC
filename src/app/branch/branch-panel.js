@@ -146,7 +146,6 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
       <tr><td>EPRI TR-110996, run ends</td><td>${f2(epri.i.run.inPlane)}</td><td>${f2(epri.i.run.outOfPlane)}</td><td>${f2(epri.i.run.torsion)}</td><td colspan="3">small below d/D 0.5</td></tr>
       </tbody></table>
       <p class="wrc__help">k is the number of branch outside diameters of extra branch length that gives the junction's own rotation, at the run's outside surface. R/T ${f1(epri.ratios.RT)}, r/t ${f1(epri.ratios.rt)}, r/R ${f2(epri.ratios.rR)}, t/T ${f2(epri.ratios.tT)} (mean radii, walls less corrosion).${epri.inRange ? '' : ` <strong>Outside the EPRI equations' FE range:</strong> ${epri.outside.map(esc).join('; ')}.`}</p>` : '<p class="wrc__help">Enter both pipes\' diameters and walls.</p>';
-    $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
     joint.refresh();
     fatigue.refresh();
@@ -157,6 +156,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
 
   function renderFe() {
     const running = run?.status === 'running';
+    $('[data-role="branch-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');

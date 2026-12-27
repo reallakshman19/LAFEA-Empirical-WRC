@@ -22,6 +22,7 @@
  * The 0.67·Sh limit and the bearing-width table are the workbook's; neither states a source.
  * Pure; no DOM. Units: mm, N, MPa.
  */
+import { wallProblems } from '../ui-kit/possible-size.js';
 
 /** The workbook's lookup: nominal size (in) → bearing width W (mm) and pipe radius R = OD/2 (mm). */
 export const BARE_PIPE_TABLE = Object.freeze([
@@ -57,7 +58,8 @@ const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v))
 
 /**
  * The workbook's check. Input (mm, N, MPa): R (outside radius), Tnom, tolerance, corrosion, padThickness,
- * padTolerance, length (L, along the pipe), width (W, around), load (Fa, the bearing's load on the pipe), Sh.
+ * padTolerance, length (L, along the pipe), width (W, around), load (Fa, the bearing's load on the pipe), Sh; and
+ * padSize { length, width } when there is a pad: one that does not reach round the bearing is refused, as the FE does.
  * Returns { ok, reasons } or { ok, T, padMin, t, f, S, allowable, ratio, pass, kellogg: { S, ratio, pass } }.
  */
 export function barePipeHandCheck(input) {
@@ -77,9 +79,13 @@ export function barePipeHandCheck(input) {
   if (!(L > 0) || !(W >= 0) || !(L + W > 0)) reasons.push('The bearing needs a length along the pipe more than 0 and a width round it of 0 or more.');
   if (!Number.isFinite(F)) reasons.push('Enter the bearing load.');
   if (!(Sh > 0)) reasons.push('Enter the allowable stress Sh.');
+  reasons.push(...wallProblems(['The pipe', 2 * R, Tnom]));
   const T = Tnom - tol - c;
   if (Tnom > 0 && !(T > 0)) reasons.push('The wall less its tolerance and corrosion is 0 or less.');
   if (pad > 0 && !(pad - padTol > 0)) reasons.push('The pad less its tolerance is 0 or less.');
+  const size = input.padSize;
+  if (size && !(pad > 0)) reasons.push('The pad needs a thickness more than 0, or take the pad out.');
+  if (size && !(num(size.length) >= L && num(size.width) >= W && num(size.width) > 0)) reasons.push('The pad must be at least as long and as wide as the bearing: its thickness is added to the wall under all of it.');
   if (reasons.length) return { ok: false, reasons };
   const padMin = pad > 0 ? pad - padTol : 0;
   const t = T + padMin;
