@@ -34,8 +34,9 @@ import { CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.
 import { AS_TYPED, metresWarnings } from './metres-check.js';
 import { extPressureSketchSvg } from './extpressure-sketch.js';
 import { esc } from '../ui-kit/fields.js';
-import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { fillControls, groupHtml, inputStatus, readControl, runNeedsHtml, setOptions, showFieldStates, showRunNeeds } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
+import { UNDO_ACTIONS, mountUndo, typedIn } from '../ui-kit/undo.js';
 
 export const THEORY_LIMITS = Object.freeze([
   'Both are for a perfect round pipe, elastic: the pressure at which it buckles, not the pressure it can carry. Real pipes are out of round and collapse lower; a code\'s rules (UG-28 and its charts) allow for that, and are not applied here.',
@@ -88,7 +89,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Pipe under external pressure (buckling)',
     basis: 'Classical theory, ASME VIII-1 UG-28, linear buckling by shell FE. Lengths mm, pressures MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [...UNDO_ACTIONS, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
       ${inputCardHtml({ label: 'External pressure inputs', body: [
@@ -133,6 +134,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
           <button type="button" data-act="feStop" hidden>Stop</button>
           <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
+        ${runNeedsHtml('extpressure-fe-needs')}
         <div data-role="extpressure-fe-status" aria-live="polite"></div>
         <div data-role="extpressure-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
@@ -143,6 +145,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeExtPressureCase(store.get() ?? DEFAULT_EXT_PRESSURE_CASE);
   let result = null;
+  let undo = null;
   let run = null;
   let tick = null;
 
@@ -271,7 +274,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
   function renderFe() {
     const running = run?.status === 'running';
     $('[data-role="extpressure-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
-    $('[data-act="feRun"]').disabled = running;
+    showRunNeeds($('[data-act="feRun"]'), $('[data-role="extpressure-fe-needs"]'), { running, problems: result.ok ? [] : result.problems });
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
     const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
@@ -338,20 +341,22 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
+  /** Puts a case on the page and saves it. */
+  function show(next) { state = next; store.set(state); fill(); render(); }
+  /** The same, as a step that Undo takes back; the typing in one box (its name is the key) is one step. */
+  function commit(next, key = null) { show(next); undo.record(state, key); }
+
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-ep]');
     if (!el) return;
-    state = withExtPressureInput(state, el.dataset.ep, readControl(el));
-    store.set(state);
-    fill();
-    render();
+    commit(withExtPressureInput(state, el.dataset.ep, readControl(el)), typedIn(el) ? el.dataset.ep : null);
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
-    else if (act === 'reset') { state = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE); store.set(state); fill(); render(); }
+    else if (act === 'reset') commit(normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE));
   });
   function record(print) {
     const build = () => import('./extpressure-record.js').then((m) => m.buildExtPressureRecordHtml(state, { theoryLimits: THEORY_LIMITS, appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
@@ -361,9 +366,10 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
 
   fill();
   render();
+  undo = mountUndo(host, { attr: CONTROLS.attr, start: state, show });
   return {
     getCase: () => structuredClone(state),
-    setCase(c) { state = normalizeExtPressureCase(c); store.set(state); fill(); render(); },
+    setCase(c) { commit(normalizeExtPressureCase(c)); },
     getResult: () => result,
     destroy() { stop(); host.replaceChildren(); },
   };

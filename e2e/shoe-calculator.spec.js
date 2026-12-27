@@ -135,3 +135,25 @@ test('keyboard: the sub-tab and the form are reachable, and a phone width keeps 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+// The reviews' T2-03 (docs/TABS-2-TO-7-REVIEW.md): the plates' and the load cases' tables were wider than the input card.
+test('the plate and load case tables fit the input card, with room to type in', async ({ page }) => {
+  const shoe = shoeOf(page);
+  for (const width of [1440, 1024, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [slot, columns] of [['plates', 7], ['cases', 7]]) {
+      const box = shoe.locator(`[data-slot="${slot}"]`);
+      await expect(box.locator('thead th')).toHaveCount(columns);
+      const m = await box.evaluate((el) => {
+        const { right } = el.getBoundingClientRect();
+        const line = (sel) => [...el.querySelectorAll(`${sel} > *`)].map((x) => Math.round(x.getBoundingClientRect().left));
+        return { over: el.scrollWidth - el.clientWidth, past: Math.max(...[...el.querySelectorAll('input, select, button')].map((x) => x.getBoundingClientRect().right)) - right, least: Math.min(...[...el.querySelectorAll('input')].map((i) => i.getBoundingClientRect().width)), head: line('thead tr'), row: line('tbody tr:first-child'), clipped: [...el.querySelectorAll('input[type="number"]')].filter((i) => i.scrollWidth > i.clientWidth).length };
+      });
+      expect(m.over, `${slot} at ${width} px`).toBeLessThanOrEqual(0);
+      expect(m.past).toBeLessThanOrEqual(0.5);
+      expect(m.least).toBeGreaterThan(50);
+      expect(m.clipped, `${slot}: every number whole at ${width} px`).toBe(0);
+      expect(m.row, 'each box under its heading').toEqual(m.head);
+    }
+  }
+});

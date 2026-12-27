@@ -28,6 +28,7 @@ import { BARE_PIPE_FE_LIMITS, BARE_PIPE_FE_SIDE_DIAMETERS } from './barepipe-fe.
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
+import { UNDO_ACTIONS, mountUndo, typedIn } from '../ui-kit/undo.js';
 
 export const SHELL_THEORY_LIMITS = Object.freeze([
   'Thin-shell theory (Morley\'s form of Donnell\'s equation), linear elastic, steel E 200,000 MPa and Poisson\'s ratio 0.3: the method behind WRC 107\'s radial-load curves (Bijlaard), here summed directly for the bearing\'s own size.',
@@ -61,7 +62,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Bare pipe on a bearing (shell indentation)',
     basis: 'Local stress by shell theory, the CRF workbook\'s figure beside it, shell FE. Lengths mm, forces N, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [...UNDO_ACTIONS, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Bare pipe inputs', body: [
@@ -99,6 +100,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeBarePipeCase(store.get() ?? DEFAULT_BARE_PIPE_CASE);
   let result = null;
+  let undo = null;
   let run = null;
   let tick = null;
 
@@ -221,20 +223,22 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
+  /** Puts a case on the page and saves it. */
+  function show(next) { state = next; store.set(state); fill(); render(); }
+  /** The same, as a step that Undo takes back; the typing in one box (its name is the key) is one step. */
+  function commit(next, key = null) { show(next); undo.record(state, key); }
+
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bp]');
     if (!el) return;
-    state = withBarePipeInput(state, el.dataset.bp, readControl(el));
-    store.set(state);
-    fill();
-    render();
+    commit(withBarePipeInput(state, el.dataset.bp, readControl(el)), typedIn(el) ? el.dataset.bp : null);
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
-    else if (act === 'reset') { state = normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE); store.set(state); fill(); render(); }
+    else if (act === 'reset') commit(normalizeBarePipeCase(DEFAULT_BARE_PIPE_CASE));
   });
   function record(print) {
     const build = () => import('./barepipe-record.js').then((m) => m.buildBarePipeRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
@@ -244,9 +248,10 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
 
   fill();
   render();
+  undo = mountUndo(host, { attr: CONTROLS.attr, start: state, show });
   return {
     getCase: () => structuredClone(state),
-    setCase(c) { state = normalizeBarePipeCase(c); store.set(state); fill(); render(); },
+    setCase(c) { commit(normalizeBarePipeCase(c)); },
     getResult: () => result,
     destroy() { stop(); host.replaceChildren(); },
   };

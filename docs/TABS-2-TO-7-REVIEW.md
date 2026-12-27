@@ -107,23 +107,46 @@ Five findings that the first two rounds missed or only half covered.
 
 Check: `scripts/wrc-tabs-last-faults-check.mjs` and its falsifiers.
 
-## 4. The owner's to decide
+## 4. The last four
+
+Left out at first as new features, small items and layouts; built on the owner's word of 27 Dec 2026 ("Build all four"). No limit, solver, mesh setting or starting value
+changed, and a saved case opens with the values and results it had.
+
+| Finding | What was seen | Now |
+| --- | --- | --- |
+| T3-05, T4-10, T5-10, T6-10, T7-10 (the undo part) | a wrong edit, or "Start again from the example", could not be taken back on tabs 3 to 7 | Undo and Redo, by button and by Ctrl+Z and Ctrl+Y, as on tabs 1 and 2 |
+| T2-10, shoe | "From the database" put the table's five load cases over the ones that were typed | "Keep the load cases I typed", ticked at the start |
+| T3-10, T6-09, T7-08 | the FE run buttons stayed on with blank or impossible inputs, and refused only after the click | the button is off, and the line under it says what is missing or wrong |
+| T2-03, shoe | the plate and load case tables scrolled sideways in the input card | two lines to a plate or a load case, nothing cut off |
+| T4-05, bare pipe | the last column of the FE's convergence table, the reason for each verdict, was cut off | the columns stand closer; it fits at 1,440 and at 1,366 px. The same table is on every FE tab |
+| Seen after the branch moments, 27 Dec 2026 | "Start again from the example" stood on a second line on the branch tab | the title's line wraps before a button does |
+
+- **Undo:** a step is the whole case, so a list goes back with what it filled in and what followed it. The typing in one box is one step. A project that was opened
+  and a case sent back from the modeller can be taken back too. The steps are for the visit; they are not saved. The fatigue screen's own boxes and an FE run
+  are no part of the case, so Undo leaves them alone.
+- **Load cases:** they are the user's own once one differs from the starting example and from what a database fill, or a standard size opened from the
+  sizes table, put there. Otherwise a fill replaces them, as before. With kept loads "every standard size" checks each size with them, and the source line and the report claim
+  nothing of the table's loads. Unticked, the box gives the fill as it was.
+- **Run buttons:** on the trunnion tab "Compare the two joints" waits as well. A blank load on that tab stops nothing: its FE solves unit loads, and the numbers follow the loads.
+  Two sizes that cannot be were run before as something else, and now wait: a pad 0 mm wide or thick (run as no pad), and a trunnion wall below 0 (run as a solid one).
+
+Check: `scripts/wrc-tabs-last-four-check.mjs` and its falsifiers; the layouts and the keys in the browser tests.
+
+## 5. The owner's to decide
 
 - **Mill tolerance on external pressure starts at 0 %** (T7-06). On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
   Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. **Decided 2026-12-27:** it starts at 12.5 %, and a saved case keeps its own (EXTERNAL-PRESSURE.md).
 - **Moments on the branch tab, with a B31.3 stress check.** Today they are typed in the fatigue screen only. It is a new check, not a repair.
   **Decided 2026-12-27:** built, as a check of its own with every moment blank at the start (T5-02; [BRANCH.md](BRANCH.md), section 7).
 
-## 5. Not taken
+## 6. Not taken
 
 - **Phone layout** (T2-06, T3-04, T4-04, T5-06, T6-06): out of scope for this app, by the owner.
 - **FE results that do not settle** (T3-07, T4-09, T6-07): a mesh or model change. The tabs already say so beside each number.
-- **Undo on every tab, US units on every tab, load cases on the trunnion tab** (T2-05, T3-05, T4-10, T5-10, T6-10, T7-10): new features.
+- **US units on every tab, load cases on the trunnion tab** (T2-05, T3-05, T4-10, T5-10, T6-10, T7-10): new features. Undo was taken after all (section 4).
 - **Tabs that open on an example** (T2-08, T3-06, T4-07, T5-03, T6-08): the starting values are defaults.
 - **Material by grade on the skirt and external pressure tabs** (T6-04, T7-02): needs a source for each grade's composition and chart.
 - **Metres typed as millimetres on the external pressure tab** (T7-07): taken after all on 2026-12-27, with the bare pipe tab's warning (section 3, T4-01; EXTERNAL-PRESSURE.md).
-- **Two shoe tables that scroll sideways at 1,440 px, and the FE table's last column on the bare pipe tab** (T2-03, T4-05): a new layout, to be
-  judged on the screen.
-- **Smaller ones left as they are:** a pressure unit for the shoe (T2-05), keeping one's own load cases when a standard shoe is filled in (T2-10), a pad size
-  for a new branch (T5-08), the vessel's diameter in place of its radius (T4-06, T6-05), run buttons that wait for the inputs (T3-10, T6-09, T7-08), a full
+- **Smaller ones left as they are:** a pressure unit for the shoe (T2-05), a pad size
+  for a new branch (T5-08), the vessel's diameter in place of its radius (T4-06, T6-05), a full
   vacuum button (T7-09), and moving the UG-47 and Appendix 1-8 checks out of the external pressure tab (T7-05).

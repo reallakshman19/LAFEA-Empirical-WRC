@@ -1,6 +1,8 @@
 /* Shared page kit (docs/UI-KIT.md). It sits on the app theme and the .wrc__* layout, and takes effect inside .kit. */
 .kit__header { align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid var(--ui-line); }
-.kit__heading { min-width: 0; }
+/* The title takes the room that the buttons leave, so a long line under it wraps before a button does. */
+.kit__heading { flex: 1 1 320px; min-width: 0; }
+.kit__header .wrc__spacer { display: none; }
 .kit__title { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 650; }
 .kit__basis { margin: 2px 0 0; color: var(--ui-muted); font-size: 13px; }
 .kit__h2, .kit .wrc__h3 { margin: 0; font-size: 15px; font-weight: 600; }

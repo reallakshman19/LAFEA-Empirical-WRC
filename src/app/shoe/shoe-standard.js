@@ -8,11 +8,12 @@
  */
 import { SHOE_DB } from './shoe-db.js';
 import { allowableStress, npsOfNumber, pipeWall } from '../../data/engineering-db.js';
-import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
+import { DEFAULT_SHOE_CASE, MAX_SIZES, filledValues, normalizeLoadCase, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
   DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, allowableGrades, classPipeGrade, coldAllowable, hasPlateChoice, isStainless, stainlessNote, standardShoe,
   supportMaterial, tableClasses, tableSizes,
 } from './shoe-lookup.js';
+import { caseForSize } from './shoe-sizes.js';
 import { weldSectionPreset } from './shoe-weld.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -50,20 +51,41 @@ export function standardLabel(choice) {
   return `${SHOE_TABLES[choice.table]}: NPS ${choice.nps} ${choice.cls}, ${choice.pad ? 'with' : 'without'} pad, ${choice.pressure} bar g, ${choice.tempC} °C${own}${choice.stainless ? `, ${choice.stainless} values` : ''}${choice.plate ? `, ${choice.plate === 'CARBON' ? 'carbon steel' : 'stainless'} plate` : ''}`;
 }
 
+const sameCases = (a, b) => JSON.stringify(a.map(normalizeLoadCase)) === JSON.stringify(b.map(normalizeLoadCase));
+
+/**
+ * Whether the load cases are the user's own: not the starting example's, and not those a database fill put there
+ * (`source.values` has them as they were filled), also with the loads of a standard size opened from the sizes table. One
+ * changed, added or removed load case makes them all the user's.
+ */
+export function ownLoadCases(state) {
+  if (sameCases(state.cases, DEFAULT_SHOE_CASE.cases)) return false;
+  const was = state.source?.values ?? {};
+  if (!Number.isInteger(was.cases)) return true;
+  const filled = Array.from({ length: was.cases }, (_, i) => Object.fromEntries(['name', 'kind', 'W', 'WL', 'WC', 'pressure'].map((k) => [k, was[`cases.${i}.${k}`]])));
+  const standards = state.sizes.filter((s) => s.source).map((s) => caseForSize({ ...state, cases: filled }, s).cases);
+  return ![filled, ...standards].some((cases) => sameCases(state.cases, cases));
+}
+/** What the database says of its own loads, which is nothing to look at when they are not used. */
+const ofTableLoads = (note) => / no .*force; taken as 0/u.test(note);
+
 /**
  * The case with a standard shoe filled in (`std` from standardShoe()). The title, supports and sizes stay; the pipe,
  * pad, pressure, allowables, shoe, criteria and load cases are the database's, and the case remembers where each
- * came from (`source`), so later edits show as changes.
+ * came from (`source`), so later edits show as changes. With `keepLoads`, load cases of the user's own stay too, and the
+ * source then says nothing of the load cases.
  */
-export function applyStandardShoe(state, std) {
+export function applyStandardShoe(state, std, { keepLoads = false } = {}) {
   const f = std.fields;
+  const kept = keepLoads && ownLoadCases(state);
   const next = clone(state);
-  Object.assign(next, clone({ pipe: f.pipe, pad: f.pad, pressure: f.pressure, materials: f.materials, criteria: f.criteria, cases: f.cases }));
+  Object.assign(next, clone({ pipe: f.pipe, pad: f.pad, pressure: f.pressure, materials: f.materials, criteria: f.criteria, cases: kept ? state.cases : f.cases }));
   next.shoe = { ...clone(f.shoe), plates: std.weldSection ? weldTablePlates(std.weldSection) : null };
   const filled = normalizeShoeCase({ ...next, source: null, chosen: choicesOfStandard(std) }); // this shoe's choices, not those made before
+  const from = (entries) => Object.fromEntries(Object.entries(entries).filter(([path]) => !kept || !/^cases(\.|$)/u.test(path)));
   return normalizeShoeCase({
     ...filled,
-    source: { label: standardLabel(std.choice), choice: std.choice, values: filledValues(filled), sources: std.sources, notes: std.notes },
+    source: { label: standardLabel(std.choice), choice: std.choice, values: from(filledValues(filled)), sources: { ...from(std.sources), ...(kept ? { cases: 'Your own, kept when the shoe was filled in' } : {}) }, notes: kept ? std.notes.filter((n) => !ofTableLoads(n)) : std.notes },
   });
 }
 
@@ -73,9 +95,10 @@ export function applyStandardShoe(state, std) {
  * size row checks exactly as filling that NPS by hand. What does not change with the NPS (the class's allowables, the
  * pressure, the criteria, the load cases' names and kinds, the pad on or off) is the shoe's own.
  * `choice`: { table, cls, pad, pressure, tempC, shoeTempC, stainless, plate, nps } (nps: the size the shoe itself is filled with).
+ * With `ownLoads` a row brings no loads: each size is checked with the shoe's own load cases, as filling it by hand would.
  * Returns { sizes, notes }: a size the database cannot set up is left out, with a note.
  */
-export function standardSizes(choice) {
+export function standardSizes(choice, { ownLoads = false } = {}) {
   const sizes = []; const notes = []; const noLoads = [];
   const own = standardShoe(choice);
   for (const nps of tableSizes(choice.table, choice.cls)) {
@@ -92,12 +115,12 @@ export function standardSizes(choice) {
       webLength: shoe.webLength, gussetLength: shoe.gussetLength, plateThickness: shoe.plateThickness,
       height: shoe.height, weldLeg: shoe.weldLeg,
       type: shoe.type, millTolerance: { ...pipe.millTolerance },
-      W: cases[0].W, WL: cases[0].WL, WC: cases[0].WC,
+      ...(ownLoads ? {} : { W: cases[0].W, WL: cases[0].WL, WC: cases[0].WC }),
       source: `${SHOE_TABLES[choice.table]}, NPS ${nps} ${choice.cls}`,
     };
     if (std.weldSection) size.plates = weldTablePlates(std.weldSection);
     if (materials.shoeS !== '') size.shoeS = materials.shoeS;
-    if (std.notes.some((n) => / no .*force; taken as 0/u.test(n))) noLoads.push(nps);
+    if (!ownLoads && std.notes.some(ofTableLoads)) noLoads.push(nps);
     sizes.push(normalizeSize(size));
   }
   // Not blindly the workbook: a size the table gives no loads for is checked with 0, so its pass is for pressure alone.
@@ -158,6 +181,7 @@ export function mountStandardPicker(slot, api) {
     shoeTempC: prev.shoeTempC ?? '',
     stainless: prev.stainless in STAINLESS ? prev.stainless : DEFAULT_STAINLESS,
     plate: prev.plate in SHOE_PLATES ? prev.plate : DEFAULT_PLATE,
+    keepLoads: true,
   };
   const allGrades = allowableGrades();
 
@@ -173,7 +197,7 @@ export function mountStandardPicker(slot, api) {
     const stainless = isStainless(ui.grade ?? pipeGrade) || isStainless(ui.shoeGrade ?? shoeGrade);
     slot.innerHTML = `
       <p class="wrc__fieldhelp">The retired shoe workbook's tables and rules (where they are technically right): the pipe, pad,
-        shoe, allowables, the workbook's criteria and its five load cases with the table's loads. One undo takes it back.</p>
+        shoe, allowables, the workbook's criteria and its five load cases with the table's loads. Load cases you have changed are kept, while the box above the buttons is ticked. One undo takes it back.</p>
       <p class="wrc__fieldhelp" data-role="shoe-table-help">The weld table is the standard shoe, for the pipe and the weld. It has CS and SS,
         NPS ${tableSizes(STANDARD_TABLE, 'CS')[0]} and up; other classes and smaller sizes are only in the older table. The tables' loads are not your
         line's: put your own in the load cases.</p>
@@ -191,6 +215,7 @@ export function mountStandardPicker(slot, api) {
         ${hasPlateChoice(ui.cls) ? `<label>Shoe plate <select data-std="plate">${Object.entries(SHOE_PLATES).map(([k, l]) => `<option value="${k}"${k === ui.plate ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
       </div>
       <p class="wrc__fieldhelp">Shoe temperature: blank checks the shoe and its weld at the design temperature (the fillet sits on the pipe). Set a lower one only where you can justify it.</p>
+      <label class="wrc__helptoggle"><input type="checkbox" data-std="keepLoads"${ui.keepLoads ? ' checked' : ''}> Keep the load cases I typed</label>
       <div class="shoe__actions"><button type="button" data-std-act="fill">Fill the whole shoe</button>
         <button type="button" data-std-act="sizes">Fill the whole shoe and every standard size</button></div>
       <div class="wrc__units shoe__std">
@@ -233,18 +258,23 @@ export function mountStandardPicker(slot, api) {
       const std = standardShoe({ table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless, plate: ui.plate });
       if (!std.fields) { draw(problemsHtml(std.problems)); return; }
       if (std.problems.length) { draw(problemsHtml(std.problems)); return; }
-      api.apply(applyStandardShoe(api.getState(), std));
-      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}.${std.notes.length ? ' Look at:' : ''}</p>${notesHtml(std.notes)}`);
+      const kept = ui.keepLoads && ownLoadCases(api.getState());
+      const next = applyStandardShoe(api.getState(), std, { keepLoads: ui.keepLoads });
+      api.apply(next);
+      const { notes } = next.source;
+      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}.${keptWords(kept, next)}${notes.length ? ' Look at:' : ''}</p>${notesHtml(notes)}`);
     }
     if (act === 'sizes') {
       const choice = { table: ui.table, cls: ui.cls, nps: Number(ui.nps), pad: ui.pad === true, pressure: ui.pressure, tempC: ui.tempC, shoeTempC: ui.shoeTempC, stainless: ui.stainless, plate: ui.plate };
       const std = standardShoe(choice);
       if (!std.fields || std.problems.length) { draw(problemsHtml(std.problems)); return; }
-      const all = standardSizes(choice);
-      const next = applyStandardShoe(api.getState(), std);
+      const kept = ui.keepLoads && ownLoadCases(api.getState());
+      const all = standardSizes(choice, { ownLoads: kept });
+      const next = applyStandardShoe(api.getState(), std, { keepLoads: ui.keepLoads });
+      const { notes } = next.source;
       next.sizes = all.sizes.slice(0, MAX_SIZES);
       api.apply(next);
-      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}, and ${next.sizes.length} standard sizes in "Every pipe size" below.${std.notes.length || all.notes.length ? ' Look at:' : ''}</p>${notesHtml([...std.notes, ...all.notes])}`);
+      draw(`<p class="wrc__ok" data-role="shoe-standard-done">Filled from the database: ${esc(standardLabel(std.choice))}, and ${next.sizes.length} standard sizes in "Every pipe size" below${kept ? ', each checked with your load cases' : ''}.${keptWords(kept, next)}${notes.length || all.notes.length ? ' Look at:' : ''}</p>${notesHtml([...notes, ...all.notes])}`);
     }
     if (act === 'allowables') {
       const found = allowablesFrom({ grade: ui.grade, tempC: ui.tempC, shoeGrade: ui.shoeGrade, shoeTempC: ui.shoeTempC, stainless: ui.stainless });
@@ -256,5 +286,6 @@ export function mountStandardPicker(slot, api) {
   draw();
 }
 
+const keptWords = (kept, { cases }) => (kept ? ` Your ${cases.length === 1 ? 'load case is' : `${cases.length} load cases are`} kept.` : '');
 const problemsHtml = (list) => `<ul class="shoe__problems" data-role="shoe-standard-problems">${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
 const notesHtml = (list) => (list.length ? `<ul class="shoe__notes" data-role="shoe-standard-notes">${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '');

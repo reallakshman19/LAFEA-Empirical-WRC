@@ -32,6 +32,7 @@ import { FIELD_STATES, esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { UNDO_ACTIONS, mountUndo, typedIn } from '../ui-kit/undo.js';
 
 import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
 import { NOT_READ } from '../fatigue/not-read.js';
@@ -54,7 +55,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Branch connection (welded-on branch)',
     basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; moments to B31.3; shell FE. Lengths mm, stresses MPa.',
-    actions: [{ act: 'openModeller', label: 'Open in modeller' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [...UNDO_ACTIONS, { act: 'openModeller', label: 'Open in modeller' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div data-slot="modellerNote" hidden></div>
     <div class="wrc__body">
@@ -96,6 +97,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeBranchCase(store.get() ?? DEFAULT_BRANCH_CASE);
   let result = null;
+  let undo = null;
   let run = null;
   let tick = null;
   let fatigue = null;
@@ -224,18 +226,20 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
+  /** Puts a case on the page and saves it. */
+  function show(next) { state = next; store.set(state); fill(); render(); }
+  /** The same, as a step that Undo takes back; the typing in one box (its name is the key) is one step. */
+  function commit(next, key = null) { show(next); undo.record(state, key); }
+
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-bk]');
     if (!el) return;
-    state = withBranchInput(state, el.dataset.bk, readControl(el));
-    store.set(state);
-    fill();
-    render();
+    commit(withBranchInput(state, el.dataset.bk, readControl(el)), typedIn(el) ? el.dataset.bk : null);
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#branch`); }
-    else if (act === 'modellerBack') { state = normalizeBranchCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
+    else if (act === 'modellerBack') { $('[data-slot="modellerNote"]').hidden = true; commit(normalizeBranchCase(arrival.before)); }
     else if (act === 'momentsToFatigue') {
       // The range typed once: from zero to it. The screen's moments go by their own names (ML in-plane, MC out-of-plane, MT torsion).
       const { Mi, Mo, Mt } = state.moments.branch.displacement;
@@ -244,7 +248,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     } else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
-    else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }
+    else if (act === 'reset') commit(normalizeBranchCase(DEFAULT_BRANCH_CASE));
   });
   function record(print) {
     const build = () => import('./branch-record.js').then((m) => m.buildBranchRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', joint: joint.finished() }));
@@ -261,9 +265,10 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   }
   fill();
   render();
+  undo = mountUndo(host, { attr: CONTROLS.attr, start: state, before: arrival && normalizeBranchCase(arrival.before), show });
   return {
     getCase: () => structuredClone(state),
-    setCase(c) { state = normalizeBranchCase(c); store.set(state); fill(); render(); },
+    setCase(c) { commit(normalizeBranchCase(c)); },
     getResult: () => result,
     destroy() { stop(); joint.destroy(); fatigue.destroy(); host.replaceChildren(); },
   };

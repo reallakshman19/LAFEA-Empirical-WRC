@@ -26,10 +26,11 @@ import { DEFAULT_TRUNNION_CASE, TRUNNION_FIELDS, normalizeTrunnionCase, runTrunn
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
 import { esc } from '../ui-kit/fields.js';
-import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
+import { fillControls, groupHtml, inputStatus, readControl, runNeedsHtml, setOptions, showFieldStates, showRunNeeds } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
+import { UNDO_ACTIONS, mountUndo, typedIn } from '../ui-kit/undo.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
-import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison } from './trunnion-compare.js';
+import { feTrunnionInput, feWaitsFor, noGoverningWords, trunnionFeComparison } from './trunnion-compare.js';
 import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
@@ -74,7 +75,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Pipe trunnion (dummy leg)',
     basis: 'Local stress in the pipe by Kellogg 3810, WRC 537 where it applies, weld ring, shell FE. Lengths mm, forces N, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'openModeller', label: 'Open in modeller', title: 'Build this trunnion in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [...UNDO_ACTIONS, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'openModeller', label: 'Open in modeller', title: 'Build this trunnion in 3D on its pipe in the Local modeller. It replaces the model there; Undo there brings that model back.' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Trunnion inputs', body: [
@@ -106,6 +107,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
           <button type="button" data-act="feStop" hidden>Stop</button>
           <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
+        ${runNeedsHtml('trunnion-fe-needs')}
         <div data-role="trunnion-fe-status" aria-live="polite"></div>
         <div data-role="trunnion-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
@@ -118,6 +120,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeTrunnionCase(store.get() ?? DEFAULT_TRUNNION_CASE);
   let result = null;
+  let undo = null;
   let run = null;
   let tick = null;
   let fatigue = null;
@@ -178,7 +181,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   function renderFe() {
     const running = run?.status === 'running';
     $('[data-role="trunnion-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
-    $('[data-act="feRun"]').disabled = running;
+    showRunNeeds($('[data-act="feRun"]'), $('[data-role="trunnion-fe-needs"]'), { running, problems: feWaitsFor(state) });
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
     const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
@@ -227,7 +230,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   }
 
   function start() {
-    const problems = feCompareProblems(state);
+    const problems = feWaitsFor(state);
     if (problems.length) { stop(); run = null; renderFe(); setStatus(`The shell FE needs: ${problems.map(esc).join(' ')}`); return; }
     if (run?.worker) run.worker.terminate();
     let w;
@@ -251,22 +254,24 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
+  /** Puts a case on the page and saves it. */
+  function show(next) { state = next; store.set(state); fill(); render(); }
+  /** The same, as a step that Undo takes back; the typing in one box (its name is the key) is one step. */
+  function commit(next, key = null) { show(next); undo.record(state, key); }
+
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-tk]');
     if (!el) return;
-    state = withTrunnionInput(state, el.dataset.tk, readControl(el));
-    store.set(state);
-    fill();
-    render();
+    commit(withTrunnionInput(state, el.dataset.tk, readControl(el)), typedIn(el) ? el.dataset.tk : null);
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#pipe-trunnion`); }
-    else if (act === 'modellerBack') { state = normalizeTrunnionCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
+    else if (act === 'modellerBack') { $('[data-slot="modellerNote"]').hidden = true; commit(normalizeTrunnionCase(arrival.before)); }
     else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
-    else if (act === 'reset') { state = normalizeTrunnionCase(DEFAULT_TRUNNION_CASE); store.set(state); fill(); render(); }
+    else if (act === 'reset') commit(normalizeTrunnionCase(DEFAULT_TRUNNION_CASE));
   });
   function record(print) {
     const build = () => import('./trunnion-record.js').then((m) => m.buildTrunnionRecordHtml(state, { appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '', joint: joint.finished() }));
@@ -283,9 +288,10 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
   }
   fill();
   render();
+  undo = mountUndo(host, { attr: CONTROLS.attr, start: state, before: arrival && normalizeTrunnionCase(arrival.before), show });
   return {
     getCase: () => structuredClone(state),
-    setCase(c) { state = normalizeTrunnionCase(c); store.set(state); fill(); render(); },
+    setCase(c) { commit(normalizeTrunnionCase(c)); },
     getResult: () => result,
     destroy() { stop(); joint.destroy(); fatigue.destroy(); host.replaceChildren(); },
   };

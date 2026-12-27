@@ -50,6 +50,16 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await expect(tab.locator('[data-source="material.E"]')).toHaveText('Source: ASME BPVC II-D (metric), 2023, Table TM-1, p. 1148 (Material Group G, 200 °C)');
   await tab.locator('[data-act="reset"]').click();
 
+  // The FE's button waits for a blank and for a wall that cannot be.
+  await expect(tab.locator('[data-role="extpressure-fe-needs"]')).toBeHidden();
+  for (const [value, words] of [['', 'Input required: '], ['350', 'the wall less than half the diameter']]) {
+    await tab.locator('[data-ep="pipe.wall"]').fill(value);
+    await expect(tab.getByRole('button', { name: 'Run the shell FE' })).toBeDisabled();
+    await expect(tab.locator('[data-role="extpressure-fe-needs"]')).toContainText(words);
+  }
+  await tab.locator('[data-act="undo"]').click(); // both were typed in the one box: one step
+  await expect(tab.getByRole('button', { name: 'Run the shell FE' })).toBeEnabled();
+
   // The shell FE, one coarse mesh.
   await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();

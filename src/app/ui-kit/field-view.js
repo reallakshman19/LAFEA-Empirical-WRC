@@ -87,3 +87,14 @@ export function inputStatus(missing, states) {
   if (missing.length) return { state: FIELD_STATES.REQUIRED, text: `${INPUT_REQUIRED}: ${missing.join(', ')}. Nothing is filled in for you.` };
   return { state: 'complete', text: `Every required input is given${overrides ? `; ${overrides} database value${overrides > 1 ? 's' : ''} overridden` : ''}.` };
 }
+
+/** The line under a run button that says what the run waits for; `id` is its own (showRunNeeds fills it). */
+export const runNeedsHtml = (id) => `<p class="wrc__help" id="${esc(id)}" data-role="${esc(id)}" hidden></p>`;
+/** A run button is off while a run is on, or while inputs are blank or impossible (`problems`, sentences): the line under it says which. */
+export function showRunNeeds(button, line, { running, problems }) {
+  button.disabled = running || problems.length > 0;
+  line.hidden = problems.length === 0;
+  if (problems.length) button.setAttribute('aria-describedby', line.id); else button.removeAttribute('aria-describedby');
+  const text = problems.length ? `The run waits for its inputs. ${problems.join(' ')}` : '';
+  if (line.textContent !== text) line.textContent = text;
+}

@@ -128,3 +128,67 @@ test('every control in the calculator and on the status page has a name', async 
   expect(await unnamedControls(page, '[data-app-view="STATUS"]')).toEqual([]);
   expect(await unnamedControls(page, '.app-nav')).toEqual([]);
 });
+
+// The last four usability fixes from the reviews of tabs 2 to 7 (docs/TABS-2-TO-7-REVIEW.md, section 4).
+const FORMS = [
+  { view: 'TRUNNION', attr: 'data-tk', box: 'pipe.wall', tick: 'pad.on', list: 'pipe.nps', filled: 'pipe.outsideDiameter' },
+  { view: 'BAREPIPE', attr: 'data-bp', box: 'bearing.length', tick: 'pad.on', list: 'pipe.nps', filled: 'pipe.outsideRadius' },
+  { view: 'BRANCH', attr: 'data-bk', box: 'design.pressure', tick: 'pad.on', list: 'run.nps', filled: 'run.outsideDiameter' },
+  { view: 'SKIRT', attr: 'data-sk', box: 'design.topC', tick: null, list: 'skirt.insulation', option: 'BARE', filled: 'skirt.K' },
+  { view: 'EXTPRESSURE', attr: 'data-ep', box: 'rings.spacing', tick: 'rings.endLoad', list: 'pipe.nps', filled: 'pipe.outsideDiameter' },
+];
+test('Undo and Redo on tabs 3 to 7: typing, a tick, a list with what it fills, starting again, and the keys', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const { view, attr, box, tick, list, option = '8', filled } of FORMS) {
+    await page.locator(`#empirical-tab-${view}`).click();
+    const tab = page.locator(`[data-empirical-subview="${view}"]`);
+    const at = (path) => tab.locator(`[${attr}="${path}"]`);
+    const undo = tab.locator('[data-act="undo"]');
+    const redo = tab.locator('[data-act="redo"]');
+    await expect(undo, view).toBeDisabled();
+    await expect(redo, view).toBeDisabled();
+    // The header stays on one line at 1440 px, the longest title line and every button in it.
+    const tops = await tab.locator('.kit__header button').evaluateAll((all) => [...new Set(all.map((b) => Math.round(b.getBoundingClientRect().top)))]);
+    expect(tops, `${view}: the header's buttons on one line`).toHaveLength(1);
+    const over = await tab.locator('.kit__header').evaluate((h) => Math.round(h.querySelector('button').getBoundingClientRect().top - h.querySelector('.kit__title').getBoundingClientRect().bottom));
+    expect(over, `${view}: and beside the title, not under it`).toBeLessThan(0);
+
+    const first = await at(box).inputValue();
+    await at(box).fill('');
+    await at(box).pressSequentially('77');
+    await at(box).press('Tab');
+    await undo.click();
+    await expect(at(box), view).toHaveValue(first);
+    await expect(undo).toBeDisabled();
+    await redo.click();
+    await expect(at(box)).toHaveValue('77');
+    await expect(redo).toBeDisabled();
+    if (tick) {
+      const was = await at(tick).isChecked();
+      await at(tick).setChecked(!was);
+      await undo.click();
+      await expect(at(tick), view).toBeChecked({ checked: was });
+    }
+    // A list goes back with what it filled in; the keys work in a list and in a box of the case.
+    const [chosen, value] = [await at(list).inputValue(), await at(filled).inputValue()];
+    await at(list).selectOption(chosen === option ? '10' : option);
+    await expect(at(filled), view).not.toHaveValue(value);
+    await page.keyboard.press('Control+z');
+    await expect(at(list)).toHaveValue(chosen);
+    await expect(at(filled), view).toHaveValue(value);
+    await at(box).fill('88');
+    await page.keyboard.press('Control+z');
+    await expect(at(box), `${view}: Ctrl+Z in the box`).toHaveValue('77');
+    await page.keyboard.press('Control+y');
+    await expect(at(box)).toHaveValue('88');
+    await tab.locator('[data-act="reset"]').click();
+    await expect(at(box)).toHaveValue(first);
+    await undo.click();
+    await expect(at(box), `${view}: starting again can be taken back`).toHaveValue('88');
+    // What Undo shows is what is kept.
+    await page.reload();
+    await expect(at(box), view).toHaveValue('88');
+    await expect(undo).toBeDisabled();
+  }
+});

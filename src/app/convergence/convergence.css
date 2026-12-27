@@ -27,4 +27,7 @@
 .cv__key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; padding: 0; list-style: none; color: var(--ui-muted); font-size: 12px; }
 .cv__key svg { vertical-align: middle; margin-right: 5px; }
 .cv__tablewrap { max-width: 100%; overflow-x: auto; }
-.cv__tablewrap td:last-child { white-space: normal; min-width: 220px; }
+/* Eleven columns beside the input card: close together, so the last one, the reason, is not cut off at 1440 px. */
+.cv__tablewrap .wrc__table { max-width: none; font-size: 13px; }
+.cv__tablewrap .wrc__table :is(th, td) { padding: 4px 6px; }
+.cv__tablewrap td:last-child { white-space: normal; min-width: 200px; }

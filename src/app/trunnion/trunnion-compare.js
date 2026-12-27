@@ -14,7 +14,8 @@ import { lessMillTolerance } from '../shoe/shoe-kellogg.js';
 import { tresca } from '../shoe/shoe-fe.js';
 import { TRUNNION_FIELDS, kelloggInput, normalizeTrunnionCase } from './trunnion-case.js';
 import { inputRequiredText, missingInputs } from '../ui-kit/fields.js';
-import { trunnionFeProblems, weldToeRead } from './trunnion-fe.js';
+import { padReachProblem, trunnionFeProblems, weldToeRead } from './trunnion-fe.js';
+import { trunnionProblems } from './trunnion-kellogg.js';
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 
@@ -36,6 +37,19 @@ export function feCompareProblems(raw) {
   const c = normalizeTrunnionCase(raw);
   const missing = missingInputs([...TRUNNION_FIELDS.pipe, ...TRUNNION_FIELDS.trunnion, ...(c.pad.on ? TRUNNION_FIELDS.pad : [])], c);
   return missing.length ? [inputRequiredText(missing)] : trunnionFeProblems(feTrunnionInput(c));
+}
+
+/**
+ * What the tab's run buttons wait for, as sentences: what stops the FE, and the sizes that the hand check refuses and the FE
+ * would take for something else (a pad 0 mm wide for no pad, a wall below 0 for a solid trunnion). A blank load stops
+ * nothing: the FE solves unit loads, and its numbers follow the loads as they are typed.
+ */
+export function feWaitsFor(raw) {
+  const problems = feCompareProblems(raw);
+  if (problems.length) return problems;
+  const c = normalizeTrunnionCase(raw);
+  const tooFar = padReachProblem(feTrunnionInput(c));
+  return [...trunnionProblems(kelloggInput(c)), ...(tooFar ? [tooFar] : [])];
 }
 
 /** The case's loads as multiples of the unit cases (forces per 1 kN, moments per 1 kN·m). */

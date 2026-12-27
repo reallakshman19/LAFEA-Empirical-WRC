@@ -137,6 +137,25 @@ export function saddlePoint(Rm, r, phi) {
   return [Rm * Math.asin((r * Math.cos(phi)) / Rm), r * Math.sin(phi)];
 }
 
+/** The patch of mesh round the trunnion (mm, the geometry above): the weld line, the last toe's place, and the patch's half size. */
+function patchOf({ Rm, T, rt, ro, pad, Tpad, weld }) {
+  // The toe offsets from the mid-surface weld line (along the shell): the trunnion's outside surface, the pad's edge.
+  // With a weld leg the toe is at the end of the leg.
+  const toeWeld = weld ? weld.along : ro - rt;
+  const toePad = pad ? ro - rt + pad.width : null;
+  // The zone of offset rings: past the last toe by 1.5 times its wall, so the IIW points (0.4·t, 1.0·t) lie inside it.
+  const zoneEnd = pad ? toePad + 1.5 * T : toeWeld + 1.5 * Tpad;
+  const sEdge = Rm * Math.asin(Math.min(1, rt / Rm));
+  const reach = Math.max(sEdge, rt) + zoneEnd;
+  return { toeWeld, toePad, zoneEnd, sEdge, reach, a: Math.min(0.85 * Math.PI * Rm, Math.max(2.5 * rt, 1.5 * reach)) };
+}
+
+/** The sentence that refuses a pad with no room round the pipe, or ''. For inputs that trunnionFeProblems lets through. */
+export function padReachProblem(input) {
+  const { a, reach } = patchOf(trunnionFeGeometry(input));
+  return a > 1.15 * reach ? '' : 'The pad reaches too far round the pipe for this model: make it narrower.';
+}
+
 /** The mesh and everything the solve and the reading need. */
 export function buildTrunnionFe(input, { level = 1 } = {}) {
   const problems = trunnionFeProblems(input);
@@ -144,22 +163,15 @@ export function buildTrunnionFe(input, { level = 1 } = {}) {
   const lv = TRUNNION_FE_LEVELS[level];
   if (!lv) throw new Error(`Mesh level ${level} is not one of 0 to ${TRUNNION_FE_LEVELS.length - 1}.`);
   const g = trunnionFeGeometry(input);
-  const { Rm, T, rt, ro, tw, solid, H, pad, Tpad } = g;
+  const { Rm, T, rt, tw, solid, H, pad, Tpad } = g;
   const tMin = Math.min(T, solid ? T : tw);
   const fine = lv.fine * tMin;
   const n = lv.n;
   const m = 4 * n;
-  // The toe offsets from the mid-surface weld line (along the shell): the trunnion's outside surface, the pad's edge.
-  // With a weld leg the toe is at the end of the leg.
   const { weld } = g;
-  const toeWeld = weld ? weld.along : ro - rt;
-  const toePad = pad ? ro - rt + pad.width : null;
-  // The zone of offset rings: past the last toe by 1.5 times its wall, so the IIW points (0.4·t, 1.0·t) lie inside it.
-  const zoneEnd = pad ? toePad + 1.5 * T : toeWeld + 1.5 * Tpad;
-  const sEdge = Rm * Math.asin(Math.min(1, rt / Rm));
-  const reach = Math.max(sEdge, rt) + zoneEnd;
-  const a = Math.min(0.85 * Math.PI * Rm, Math.max(2.5 * rt, 1.5 * reach));
-  if (!(a > 1.15 * reach)) throw new Error('The pad reaches too far round the pipe for this model: make it narrower.');
+  const { toeWeld, toePad, zoneEnd, a } = patchOf(g);
+  const tooFar = padReachProblem(input);
+  if (tooFar) throw new Error(tooFar);
   const Lmin = 2 * a + g.OD;
   const placed = Number.isFinite(input.station);
   const L = Number.isFinite(input.pipeLength) && (placed || input.pipeLength >= Lmin) ? input.pipeLength : Math.ceil((2 * a + 4 * g.OD) / 10) * 10;
