@@ -177,3 +177,48 @@ test('the pipe external pressure tab: a case saved at 0 % mill tolerance, and wa
   await expect(tab.locator('[data-role="ug28-head-verdict"]')).toContainText('not acceptable by UG-28');
   await expect(warning).toHaveCount(0);
 });
+
+// Lengths typed in metres (docs/EXTERNAL-PRESSURE.md): each part of the tab warns beside its own results, which stay as they are.
+test('the pipe external pressure tab: lengths typed in metres', async ({ page }) => {
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await page.locator('#empirical-tab-EXTPRESSURE').click();
+  const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
+  const fill = (path, value) => tab.locator(`[data-ep="${path}"]`).fill(value);
+  const warning = (part) => tab.locator(`[data-role="extpressure-${part}-metres"]`);
+  await tab.locator('[data-ep="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
+  await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('0.2545 MPa');
+  for (const part of ['pipe', 'head', 'stays', 'cone']) await expect(warning(part)).toHaveCount(0);
+
+  await fill('rings.spacing', '3');
+  await expect(warning('pipe')).toBeVisible();
+  await expect(warning('pipe')).toContainText('Check the length between the rings: 3 mm is less than a twentieth of the outside diameter, 610 mm. Was it typed in metres?');
+  await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('1.4695 MPa'); // as typed
+  await fill('pipe.corrosionAllowance', '0.0015');
+  await expect(warning('pipe')).toContainText('Check the corrosion allowance: 0.0015 mm');
+  await fill('rings.spacing', '3000');
+  await fill('pipe.corrosionAllowance', '1.5');
+  await expect(warning('pipe')).toHaveCount(0);
+
+  await fill('ug28.headT', '5');
+  await fill('ug28.headRo', '0.44845');
+  await expect(warning('head')).toContainText('Check the head\'s outside radius: 0.4485 mm is less than three of its walls');
+  await fill('ug28.headRo', '448.45');
+  await expect(warning('head')).toHaveCount(0);
+
+  await tab.locator('[data-role="stayed-plate"] > summary').click();
+  await fill('stays.p', '0.1524');
+  await expect(warning('stays')).toBeVisible();
+  await expect(warning('stays')).toContainText('Check the maximum pitch: 0.1524 mm');
+  await expect(tab.locator('[data-role="stays-plate-verdict"]')).toContainText('acceptable by UG-47');
+  await tab.locator('[data-role="cone-junction"] > summary').click();
+  await fill('cone.Ds', '1.28905');
+  await expect(warning('cone')).toBeVisible();
+  await expect(warning('cone')).toContainText('Check the small end\'s outside diameter: 1.289 mm');
+
+  const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
+  const record = readFileSync(await download.path(), 'utf8');
+  for (const part of ['stays', 'cone']) expect(record).toContain(`data-role="record-${part}-metres"`);
+  expect(record).not.toContain('data-role="record-pipe-metres"');
+});

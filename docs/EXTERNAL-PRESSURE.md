@@ -109,8 +109,38 @@ three-thousandth of the outside radius (`THIN_HEAD_RATIO`). That number is judge
 with table CS-2, a seventieth of full vacuum, so no head designed for external pressure is near it. Every head thinner than a third of its radius is past it when its
 wall is typed in metres.
 
-**Not covered: other sizes typed in metres.** A wall in metres in the stayed plate or the cone junction is not warned about, but fails or stops its check. A length in metres can
-pass instead: the length between the rings (3 for 3,000 mm takes the starting pipe's Pa with CS-2 from 0.254 to 1.470 MPa), the head's radius, the stayed plate's pitch
-and spacings, the cone's small diameter.
-
 Check: `scripts/wrc-ext-pressure-start-check.mjs` (24 falsifiers), and a test in `e2e/ext-pressure.spec.js`.
+
+## Lengths in metres (2026-12-27)
+
+On the owner's word ("Build it"). A wall in metres makes a check fail; a length in metres can make it pass. The starting pipe with carbon steel and rings at 3 mm in place of
+3,000 mm has a UG-28 Pa of 1.470 MPa in place of 0.254, and only the note "L/Do below 0.05: 0.05 used." So each such length gets a warning beside the results of its part and in
+the record. **No result changes and nothing is refused.** Code: `src/app/extpressure/metres-check.js`.
+
+**Which lengths.** Every length on the tab was tried in metres on 1,500 altered cases. These let something through: the ring spacing, the corrosion allowance, the head's radius,
+the stayed plate's pitch and two spacings, and on the cone junction the small diameter, both design lengths and the four required walls. The cone's slant and its three used walls
+did so in fewer than 1 case in 1,000, and both diameters in metres together do; they are covered too. The pipe's diameter, the stayed plate's wall and the stay's diameter never
+did: in metres they stop or fail their check, so they get no warning.
+
+**Where each warning starts.** A length is held against another of the same part, so the limit has no unit.
+
+| Length | Warned about under | What it rests on | Nearest real case |
+|---|---|---|---|
+| Ring spacing; the cylinders' design lengths at the cone | a twentieth of the outside diameter | Figure G runs from 0.05 to 50 diameters, a thousandfold: any length on it, typed in metres, falls below it | frames at 0.060 diameters (a submarine design range, 405 mm on 6,800) and 0.064 (hull "Seahorse", 360 mm on 5,622) |
+| The same, for slender pipes | five walls, if also under a quarter of the diameter | a length past the chart, such as 12 m of NPS 2, is still 12 mm in metres, 3.1 walls | frames at 14.8 walls (a test cylinder, 40 mm on a 2.7 mm wall) |
+| Corrosion allowance | a thousandth of the wall | in mm it is less than the wall, so in metres it is always under this | 0.5 mm on a 60 mm wall, a 120th |
+| Head's or sphere's radius | three of its walls | the other side of the head's wall warning, which starts at 3,000 | a head as thick as a third of its radius |
+| Stayed plate: pitch and spacings | the stay's own diameter; or a tenth of the plate's wall | stays that close would overlap; the second is for a stay typed in metres as well | tubes at 25 mm that stay a 200 mm tubesheet, an eighth of it |
+| Cone's end diameters | two of the end's walls | a cylinder that thick has no hole | none |
+| Cone's slant length | five of its walls | as the rings | as the rings |
+| Cone's and cylinders' used walls | a three-thousandth of the diameter | as the head's wall | Figure G ends at a thousandth |
+| Cone's required walls | a hundredth of the wall used | a hundredth of a wall buckles at under a hundred-thousandth of the pressure | none |
+
+- **Closely spaced rings can be real,** so the first limit was tried on 20 framed cylinders before it was fixed: 12 hulls and test cylinders of a TU Delft thesis
+  (repository.tudelft.nl, Table A-1), seven design ranges of Oh and Koo (2018, strathprints.strath.ac.uk/74223, each at its closest frames) and a test cylinder of an ANSYS
+  example. None is warned about, and all are in metres. The numbers were read by a page reader, not checked against print.
+- **A frame closer than a twentieth of the diameter** would be warned about though real. UG-28 has no line there: the tab uses 0.05.
+- **Not caught:** a pipe longer than 250 diameters or 5,000 walls, whichever is less, and past 50 diameters (NPS 1/2 Sch 40 longer than about 5 m).
+- **All of one part's lengths in metres together** keep their proportions, and with them the result.
+
+Check: `scripts/wrc-ext-pressure-lengths-check.mjs` (34 falsifiers), and a test in `e2e/ext-pressure.spec.js`.
