@@ -28,8 +28,8 @@ corrosion, Sb below Sh, a pad thicker than the zone).
   i_i = 0.75·i_o + 0.25, k = 1, with the pad form of h.
 - **EPRI TR-110996** (Wais and Rodabaugh, 1998, public): the i equations (2-7 to 2-12, branch and run) and the branch
   k equations (4-11, 4-18, 4-25), fitted to its 36 shell FE models and Markl-type tests, with its FE range. This is the
-  published work behind B31J's unreinforced fabricated tee; B31J itself is paid and was not read, so the page does not
-  call these numbers B31J.
+  published work behind B31J's unreinforced fabricated tee, and not B31J's own numbers. Those were read later, for the moment
+  check (section 7), and stand in its table only.
 
 ## 3. The shell FE
 
@@ -252,7 +252,7 @@ EPRI's points is on the low side of EPRI's own for most models (21 % at most), w
 
 On the page, numbered: the hand check's five, the factors' three, the FE's seven. Not done: pressure in the FE, run-end
 loads (TR-110996 cases 4 to 6), equal tees, branches off 90 degrees or off the run's axis, B31.3 Appendix H examples
-(the edition was not available here).
+(the edition was not available here). The moment check's limits are in section 7.
 
 ## 6. Which run the fatigue screen reads (2026-12-24, ADV/FEA-49 and ADV/FEA-50)
 
@@ -333,3 +333,88 @@ weld (section 3, "The weld leg, as the stiff case"), and no other. Both on mesh 
 Check: `scripts/wrc-branch-fatigue-weld-check.mjs` and its falsifiers: the note's figures are worked out again from
 sizes.json, every way of having no rigid run gives no number, and a solved branch gives the rigid run's stress. It fails if
 the screen goes back to the run without a weld.
+
+## 7. The moments, checked to B31.3 (2026-12-27, ADV/FEA-87, review finding T5-02)
+
+The pressure check says nothing of the moments a pipe stress analysis gives at a branch. The tab now takes them, for the branch
+and for the run, in the three kinds of load B31.3 keeps apart, and gives them a verdict of their own. Every moment is blank at the
+start: then the tab, the record and every number are as they were (300 changed cases compared with the version before). The
+pressure check, its verdict, the factor table and the FE do not change.
+
+Code: `branch-moments.js` (stresses, limits, verdict), `branch-b31j.js` (the B31J factors), `branch-moment-inputs.js`,
+`branch-moment-view.js`. Check: `scripts/wrc-branch-moment-check.mjs` and its falsifiers (53 deliberate breaks).
+
+### What is worked out
+
+| Load | Stress | Limit | Section |
+|---|---|---|---|
+| Sustained | SL = √((abs(Sa) + Sb)² + (2St)²), indices max(0.75·i, 1), the pressure's own force in Sa | Sh | nominal less corrosion |
+| Occasional | SL, plus the same sum for the occasional loads alone | 1.33 Sh | nominal less corrosion |
+| Displacement range | SE, the same sum with the factors i themselves | SA = f(1.25 Sc + 0.25 Sh), f = 20·N^(-1/3), 1 at most | nominal |
+
+Sb = √((ii·Mi)² + (io·Mo)²)/Z, St = it·Mt/2Z, Sa = ia·F/A, with each leg's own section. The displacement range has its own row and its own limit and
+is never added to the others. One button copies the branch's range into the fatigue screen as zero to that range, so it is typed once.
+
+Choices, each on the safe side where the sources leave room:
+
+- One Sh and one Sc for the connection: the lower of the two pipes'. A W below 1 lowers Sh; E does not enter.
+- Sustained indices: 0.75·i. B31J also allows √i for this joint where it is lower; it is not used. With Do/T over 50 the index is
+  divided as B31J's general note (d) says. That note is unclear in the 2017 edition, so the 2023 wording is used for both.
+- ia for the displacement range is the out-of-plane i. It could not be read what B31.3 says when none is given.
+- The pressure's force acts on the bore's area. An axial force typed against it never lowers Sa below either one alone.
+- f is never above 1 and B31.3's more liberal range, which adds what the sustained stress leaves unused, is not used.
+- 1.33 Sh for occasional loads is the limit the owner's LFEA application already uses.
+
+### Which factors, and what sets the verdict
+
+B31J-2017 and B31J-2023 were both read in the owner's own copies (Table 1-1, Sketches 2.1 to 2.3, notes (7) and (d)). They give different
+factors for the same branch, in three places: the run's in-plane factor without a pad, the run's with one, and the least wall ratio in the
+branch's out-of-plane factor. Which edition holds is the project's to say, so neither is picked:
+
+- **passes** when it passes with both, **does not pass** when it fails with both;
+- **not settled** when they disagree, with both numbers in the verdict.
+
+Table D300 (before B31J) and EPRI TR-110996 stand beside them in the same table and never set the verdict. When one of them would end the
+other way, the verdict line says so with its number. Table D300 goes with the older code's effective modulus for a reducing branch,
+π·r2²·Ts.
+
+Outside B31J's range (R/T or r/t over 50; a branch more than 5 degrees off square unless D/T is below 50 and d/D is 0.6 or less; under 45
+degrees) there is no verdict and the reason is given. The tab's own starting example, at 45 degrees with d/D 0.675, is such a case.
+
+### Where each part comes from
+
+| Part | Source | Read in the code itself |
+|---|---|---|
+| Factors i, their bounds and range | ASME B31J-2017 pp. 3, 4, 9 to 11; B31J-2023 pp. 3 to 5, 10 to 12 | yes |
+| B31.3 takes its factors from B31J | ASME B31.3-2020, summary of changes | yes |
+| SL and its limit, nominal wall less corrosion | B31.3 320.2 and 302.3.5(c) as described at stressandintegrity.com, pipingtoolset.com (2024 edition) and littlepeng.com | **no** |
+| 1.33 Sh | B31.3 302.3.6(a) as described at pipingtoolset.com | **no** |
+| SE and SA | B31.3 319.4.4 and 302.3.5(d), equations (17) and (1a), as described at stressandintegrity.com and pipingtoolset.com | **no** |
+| f = 20·N^(-1/3) from the 2022 edition, before that 6·N^(-0.2) | blog.vibrationdata.com | **no** |
+
+**To confirm in a paid copy of the edition a project works to:** 302.3.5(c) and (d), 302.3.6(a), 319.4.4 (the axial factor when none is
+given), 320.2, and which edition of B31J that B31.3 names. The two forms of f agree (both 1) up to 7,776 cycles.
+
+### Compared with
+
+- ASME B31.3-2006, Appendix S, Example 3 (published numbers held in the owner's LFEA repository): four displacement stresses within
+  0.1 %, and its SA. It has no branch in it, so it tests the stress sum and not the factors.
+- A second path for the factors, written apart from the first: 144 geometries at three angles, both editions, to 1e-12.
+- The review's two cases worked by hand. NPS 12 × 9.53 run, NPS 6 × 7.11 branch, A106 Gr.B, 2 MPa, 150 °C; 5, 3 and 2 kN·m in-plane,
+  out-of-plane and torsion on the branch. MPa; Sh 137.9, SA 206.8. The review did not say which kind of load they are, so both are shown:
+
+| Case | Taken as | B31J-2017 | B31J-2023 | Table D300 | EPRI | Limit | Verdict |
+|---|---|---|---|---|---|---|---|
+| 5A, no pad | displacement range | 172.4 | 159.0 | 149.7 | 189.7 | 206.8 | passes |
+| 5A, no pad | sustained | 139.9 | 129.9 | 123.0 | 152.9 | 137.9 | not settled |
+| 5B, 300 × 9.53 pad | displacement range | 125.7 | 125.7 | 79.7 | none | 206.8 | passes |
+| 5B, 300 × 9.53 pad | sustained | 105.0 | 105.0 | 70.6 | none | 137.9 | passes |
+
+No published worked example of a B31J branch with its stresses was found open to read.
+
+### Not covered
+
+- The moments are typed. They are not worked out, and the branch's are not carried into the run.
+- The other limits on occasional loads at high temperature, and the one on yield strength; creep; any f above 1.
+- The pad's own stress and welds, a branch weld ground to a radius, integrally reinforced fittings, equal tees made as fittings.
+- Local stress under a large axial force: B31.3's sustained index for it is 1. The WRC 537 tab is for that.

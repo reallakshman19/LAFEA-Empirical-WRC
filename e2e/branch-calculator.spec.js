@@ -160,3 +160,81 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('The run pipe cannot exist: its wall, 100 mm, is not less than half its outside diameter, 168.3 mm.');
   await expect(tab.locator('[data-role="branch-steps"]')).toHaveCount(0);
 });
+
+// Moments (docs/BRANCH.md section 7): nothing of them until one is typed; the review's case 5A by hand; the two editions of ASME B31J that
+// disagree; the range copied into the fatigue screen; the record; a saved case. The pressure verdict stays as it is throughout.
+test('the branch connection tab: moments checked to B31.3, with a verdict of their own', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.reload();
+  await page.locator('#empirical-tab-BRANCH').click();
+  const tab = page.locator('[data-empirical-subview="BRANCH"]');
+  const type = (path, value) => tab.locator(`[data-bk="${path}"]`).fill(value);
+  const pick = (path, value) => tab.locator(`[data-bk="${path}"]`).selectOption(value);
+  const row = async (leg, kind, values) => { for (const [i, a] of ['Mi', 'Mo', 'Mt'].entries()) await type(`moments.${leg}.${kind}.${a}`, values[i]); };
+  await type('design.pressure', '2');
+  await type('design.angle', '90');
+  await type('design.temperature', '150');
+  await pick('run.nps', '12');
+  await pick('run.schedule', 'B36.10M:9.53');
+  await pick('branch.nps', '6');
+  await pick('branch.schedule', 'B36.10M:7.11');
+  await pick('run.grade', 'A106 Gr.B');
+  await tab.locator('[data-bk="pad.on"]').uncheck();
+  const pressure = tab.locator('[data-role="branch-verdict"]');
+  const verdict = tab.locator('[data-role="moment-verdict"]');
+  const status = tab.locator('[data-role="input-status"]');
+  await expect(status).toContainText('Every required input is given');
+  const before = await pressure.innerText();
+  // The two small tables fit the input card, with room to type in.
+  for (const leg of ['branch', 'run']) {
+    const box = await tab.locator(`[data-role="moment-inputs-${leg}"]`).evaluate((t) => ({ over: t.scrollWidth - t.clientWidth, past: t.getBoundingClientRect().right - t.closest('.kit__card').getBoundingClientRect().right, least: Math.min(...[...t.querySelectorAll('input')].map((i) => i.getBoundingClientRect().width)) }));
+    expect(box.over).toBeLessThanOrEqual(1);
+    expect(box.past).toBeLessThan(0);
+    expect(box.least).toBeGreaterThan(40);
+  }
+  await expect(verdict).toHaveCount(0);
+  await expect(tab.locator('[data-role="moment-sources"]')).toHaveCount(0);
+
+  // One number of a row asks for the others; then the cold allowable comes from the material.
+  await type('moments.branch.displacement.Mi', '5');
+  await expect(verdict).toHaveAttribute('data-status', 'NONE');
+  await expect(status).toContainText('Branch, displacement range: out-of-plane moment');
+  await expect(tab.locator('[data-bk="moments.branch.displacement.Mo"]')).toHaveAttribute('aria-invalid', 'true');
+  await row('branch', 'displacement', ['5', '3', '2']);
+  await expect(tab.locator('[data-bk="moments.branch.displacement.Mt"]')).toBeFocused();
+  await expect(tab.locator('[data-bk="moments.Sc"]')).toHaveValue('137.9');
+  await expect(verdict).toHaveAttribute('data-status', 'PASS');
+  await expect(verdict).toContainText('172.4 MPa against 206.8 (ratio 0.833)');
+  await expect(verdict).toContainText('The run is not checked');
+  const range = tab.locator('[data-moment-row="branch-displacement"] td');
+  for (const [i, value] of [[1, '206.8'], [2, '172.4'], [3, '159.0'], [4, '149.7'], [5, '189.7']]) await expect(range.nth(i)).toContainText(value);
+
+  // The same moments as sustained loads: one edition of B31J fails them and the other passes them.
+  await row('branch', 'sustained', ['5', '3', '2']);
+  await expect(verdict).toHaveAttribute('data-status', 'EDITION');
+  await expect(verdict).toContainText('139.9 MPa by ASME B31J-2017, which fails; 129.9 MPa by ASME B31J-2023, which passes');
+  expect(await pressure.innerText(), 'the pressure verdict does not change').toBe(before);
+
+  // The range typed once: the button puts it in the fatigue screen, from zero.
+  await tab.locator('[data-act="momentsToFatigue"]').click();
+  const fatigue = tab.locator('[data-role="branch-fatigue"]');
+  await expect(fatigue.locator('[data-fatigue="mode"]')).toHaveValue('STATES');
+  for (const [field, value] of [['A.ML', '5'], ['A.MC', '3'], ['A.MT', '2'], ['B.ML', '0'], ['B.MC', '0'], ['B.MT', '0']]) await expect(fatigue.locator(`[data-fatigue="${field}"]`)).toHaveValue(value);
+
+  const popupPromise = page.waitForEvent('popup');
+  await tab.locator('[data-act="printRecord"]').click();
+  const popup = await popupPromise;
+  await expect(popup.locator('[data-role="record-moment-verdict"]')).toContainText('Not settled for the moments');
+  await expect(popup.locator('[data-role="record-moment-sources"] tr')).toHaveCount(3);
+  await expect(popup.locator('[data-role="record-steps"]')).toContainText('ASME B31J-2017 and B31J-2023, Table 1-1');
+  await popup.close();
+
+  // Kept with the case; then blank again, and nothing of it is left.
+  await page.reload();
+  await expect(verdict).toHaveAttribute('data-status', 'EDITION');
+  await tab.locator('[data-act="reset"]').click();
+  await expect(verdict).toHaveCount(0);
+  await expect(tab.locator('[data-bk="moments.branch.sustained.Mi"]')).toHaveValue('');
+});

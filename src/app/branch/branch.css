@@ -1,0 +1,13 @@
+/* The moment check's rows in the input card (branch-moment-view.js): a leg to a table, a kind of load to a row. */
+.branch__moments { width: 100%; margin: 6px 0 10px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.branch__moments caption { padding: 2px 0; text-align: left; font-weight: 600; }
+.branch__moments th { padding: 2px 4px 2px 0; color: var(--ui-muted); font-weight: 500; text-align: left; overflow-wrap: break-word; }
+.branch__moments thead th { vertical-align: bottom; }
+.branch__moments thead th small { display: block; }
+.branch__moments :is(th, td):first-child { width: 27%; }
+.branch__moments td { padding: 2px 4px 2px 0; }
+.branch__moments input { box-sizing: border-box; width: 100%; min-width: 0; padding: 4px; }
+.branch__moments input[aria-invalid='true'] { border-color: var(--ui-bad); }
+.branch__wide { overflow-x: auto; max-width: 100%; }
+.branch__wide .wrc__table { max-width: none; margin: 8px 0; }
+.branch__wide .wrc__table td[data-pass='false'] { color: var(--ui-bad-text); }

@@ -1,6 +1,6 @@
 /**
  * Branch connection, the calculation record: the case through the shared record (src/app/ui-kit/record.js). It shows
- * the hand check's own numbers (branch-reinforcement.js) and works nothing out again. Pure: no DOM.
+ * the hand check's own numbers (branch-reinforcement.js) and the moment check's (branch-moments.js) and works nothing out again. Pure: no DOM.
  */
 import { buildRecordHtml } from '../ui-kit/record.js';
 import { fixed } from '../ui-kit/fields.js';
@@ -10,6 +10,9 @@ import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { branchSketchSvg } from './branch-sketch.js';
 import { JOINT_LIMITS } from './branch-joint.js';
 import { jointRecordHtml } from './branch-joint-view.js';
+import { momentRecordHtml, momentSteps } from './branch-moment-view.js';
+import { MOMENT_FIELDS, rowFields } from './branch-moment-inputs.js';
+import { MOMENT_LIMITS } from './branch-moments.js';
 
 const EDITION = 'ASME B31.3-2008, as the CRF workbook cites it';
 export const BRANCH_SOURCES = Object.freeze({
@@ -81,13 +84,17 @@ export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersio
   const schedules = branchScheduleOptions(c);
   const withOptions = (f) => (schedules[f[0]] ? [...f.slice(0, 4), { ...f[4], options: schedules[f[0]] }] : f);
   const outsideEpri = run.epri && !run.epri.inRange ? [`This case is outside the EPRI equations' FE range: ${run.epri.outside.join('; ')}.`] : [];
+  const m = run.moments; // null while no moment is typed: then the record has nothing of them
   return buildRecordHtml({
-    title: 'Branch connection: calculation record', caseTitle: c.title, values: c, states: run.states,
-    groups: Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields: fields.map(withOptions) })),
-    sketch: branchSketchSvg(c), steps: r.ok ? [...steps(run), ...jointSteps(joint)] : [], refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
+    title: 'Branch connection: calculation record', caseTitle: c.title, values: c, states: { ...run.states, ...run.momentStates },
+    groups: [
+      ...Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields: fields.map(withOptions) })),
+      ...(m ? [{ title: 'Moments on the connection', fields: [...rowFields(c.moments), ...MOMENT_FIELDS] }] : []),
+    ],
+    sketch: branchSketchSvg(c), steps: r.ok || m?.ok ? [...steps(run), ...momentSteps(m), ...jointSteps(r.ok ? joint : null)] : [], refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
     bars: r.ok ? [{ label: 'Reinforcement area', value: r.required, allowable: r.available, unit: 'mm²', basis: `area available, A2 + A3 + A4 (${BRANCH_SOURCES.AREAS})` }] : [],
-    extra: r.ok && joint ? jointRecordHtml(joint) : '',
-    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, ...(joint ? JOINT_LIMITS : []), joint ? 'The shell FE cross-check itself is not in this record, only the comparison of the two joints.' : 'The shell FE cross-check is not in this record.'],
+    extra: [momentRecordHtml(m), r.ok && joint ? jointRecordHtml(joint) : ''].filter(Boolean).join('\n'),
+    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, ...(m ? MOMENT_LIMITS : []), ...(joint ? JOINT_LIMITS : []), joint ? 'The shell FE cross-check itself is not in this record, only the comparison of the two joints.' : 'The shell FE cross-check is not in this record.'],
     generatedAt, appVersion,
   });
 }

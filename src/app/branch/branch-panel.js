@@ -7,6 +7,8 @@
  *    with B31.3 304.3.1's limits; the verdict rests on it alone.
  *  - Stress intensification and flexibility factors by published equations (branch-sif.js): B31.3 Table D300 and
  *    EPRI TR-110996.
+ *  - Moments on the connection, once any is typed (branch-moments.js): B31.3's sustained, occasional and displacement stresses, with a
+ *    verdict of their own. The pressure verdict does not change, and with every moment blank nothing of it shows but its inputs.
  *  - The shell FE (branch-fe.js), on request in a Web Worker, a coarse mesh then a finer one: the branch's local
  *    flexibility k and stress index C, beside the equations. A cross-check: no hand number changes.
  *  - How much the weld matters (branch-joint-panel.js), on request: the FE with two joints, side by side.
@@ -14,6 +16,7 @@
  */
 import '../shoe/shoe.css';
 import '../convergence/convergence.css';
+import './branch.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
 import { branchConvergence } from '../convergence/branch-series.js';
@@ -24,10 +27,11 @@ import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { BRANCH_FE_LIMITS, BRANCH_FE_MAX_RATIO, branchFeSpec, branchFeProblems } from './branch-fe-spec.js';
 import { branchSketchSvg } from './branch-sketch.js';
 import { mountBranchJoint } from './branch-joint-panel.js';
-import { esc } from '../ui-kit/fields.js';
+import { momentInputsHtml, momentSectionHtml, momentVerdictHtml, momentsMissing } from './branch-moment-view.js';
+import { FIELD_STATES, esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
 import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
-import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 
 import { loadStateHtml, mountFatigue } from '../fatigue/fatigue-card.js';
 import { NOT_READ } from '../fatigue/not-read.js';
@@ -49,7 +53,7 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
   host.innerHTML = `
     ${headerHtml({
     title: 'Branch connection (welded-on branch)',
-    basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; shell FE. Lengths mm, stresses MPa.',
+    basis: 'Reinforcement for internal pressure, ASME B31.3 304.3.3; stress intensification; moments to B31.3; shell FE. Lengths mm, stresses MPa.',
     actions: [{ act: 'openModeller', label: 'Open in modeller' }, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div data-slot="modellerNote" hidden></div>
@@ -59,17 +63,20 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     groupHtml('Run pipe (header)', BRANCH_FIELDS.run, CONTROLS),
     groupHtml('Branch pipe', BRANCH_FIELDS.branch, CONTROLS),
     groupHtml('Reinforcing pad', BRANCH_FIELDS.pad, CONTROLS, { role: 'pad-fields', before: '<label class="wrc__helptoggle"><input type="checkbox" data-bk="pad.on"> The branch has a reinforcing pad</label>' }),
+    momentInputsHtml(CONTROLS),
   ].join('') })}
       <div class="kit__main">
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <div data-slot="moment-verdict"></div>
         <h2 class="wrc__h3">Reinforcement for internal pressure (B31.3 304.3.3)</h2>
         <div data-slot="hand"></div>
         <details class="wrc__limits" open><summary>Limits of the reinforcement check</summary><ol data-role="hand-limits">${BRANCH_HAND_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
         <h2 class="wrc__h3">Stress intensification (i) and flexibility (k) factors</h2>
         <div data-slot="sif"></div>
         <details class="wrc__limits"><summary>Limits of the factors</summary><ol data-role="sif-limits">${BRANCH_SIF_LIMITS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        <section data-slot="moments"></section>
         <h2 class="wrc__h3">Shell FE cross-check</h2>
         <p class="wrc__help">The run and the branch as thin shells joined on their true (saddle-shaped) intersection, the run's hole open, the run clamped at both ends, moments on a rigid ring at the branch's end. It gives the branch's local flexibility k and the stress index C (largest stress intensity at the junction ÷ M/Z of the branch), and i ≈ C/2, beside the equations above. A cross-check: no number above changes. It runs for a square branch whose mean radius is at most ${BRANCH_FE_MAX_RATIO} of the run's.</p>
         <div class="shoe__actions">
@@ -112,9 +119,13 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
 
   function render() {
     result = runBranchCase(state);
-    const { reinforcement: r, d300, epri, states, missing } = result;
-    showFieldStates(host, states);
-    showInputStatus(host, inputStatus(missing, states));
+    const { reinforcement: r, d300, epri, states, missing, moments, momentStates } = result;
+    const all = { ...states, ...momentStates };
+    showFieldStates(host, all);
+    for (const el of host.querySelectorAll('.branch__moments input')) el.setAttribute('aria-invalid', String(all[el.dataset.bk]?.state === FIELD_STATES.REQUIRED));
+    showInputStatus(host, inputStatus([...missing, ...momentsMissing(moments)], all));
+    showHtml($('[data-slot="moment-verdict"]'), momentVerdictHtml(moments));
+    showHtml($('[data-slot="moments"]'), momentSectionHtml(moments));
     $('[data-slot="sketch"]').innerHTML = branchSketchSvg(state);
     if (!r.ok) {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="branch-verdict">Not calculated: ${r.reasons.map(esc).join(' ')}</div>`;
@@ -225,7 +236,12 @@ export function mountBranchCalculator(host, { worker: makeWorker } = {}) {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'openModeller') { store.set(state); host.ownerDocument.defaultView.location.assign(`${MODELLER_URL}#branch`); }
     else if (act === 'modellerBack') { state = normalizeBranchCase(arrival.before); store.set(state); $('[data-slot="modellerNote"]').hidden = true; fill(); render(); }
-    else if (act === 'feRun') start();
+    else if (act === 'momentsToFatigue') {
+      // The range typed once: from zero to it. The screen's moments go by their own names (ML in-plane, MC out-of-plane, MT torsion).
+      const { Mi, Mo, Mt } = state.moments.branch.displacement;
+      fatigue.use({ mode: 'STATES', 'A.ML': String(Mi), 'A.MC': String(Mo), 'A.MT': String(Mt), 'B.ML': '0', 'B.MC': '0', 'B.MT': '0' });
+      $('[data-slot="fatigue"]').scrollIntoView({ block: 'start' });
+    } else if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
     else if (act === 'reset') { state = normalizeBranchCase(DEFAULT_BRANCH_CASE); store.set(state); fill(); render(); }

@@ -6,8 +6,8 @@
  *    h = T̄ / r2 (unreinforced) or (T̄ + ½·T̄r)^2.5 / (T̄^1.5 · r2) with a pad or saddle (4.05·T̄ / r2 when T̄r > 1.5·T̄);
  *    i_o = 0.9 / h^(2/3), i_i = 0.75·i_o + 0.25, k = 1. T̄ the run's nominal wall, r2 its mean radius.
  * 2. EPRI TR-110996 (Wais and Rodabaugh, 1998), unreinforced branch connections, fitted to its 36 shell FE models and
- *    checked against Markl-type tests (the published work behind B31J's unreinforced fabricated tee; B31J itself is a
- *    paid standard and was not read). R, r mean radii; T, t walls; D, d mean diameters.
+ *    checked against Markl-type tests (the published work behind B31J's unreinforced fabricated tee; B31J's own
+ *    factors are in branch-b31j.js, for the moment check). R, r mean radii; T, t walls; D, d mean diameters.
  *    i (eqs. 2-7 to 2-12, each at least 1):
  *      in-plane branch   0.515 (R/T)^1.05 (r/t)^-0.387 (r/R)^0.49
  *      out-of-plane br.  1.28 (1.28 r/R − (r/R)^4) (R/T)^1.4 (r/t)^-0.558 (r/R)^0.4057

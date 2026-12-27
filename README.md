@@ -502,6 +502,8 @@ shows where its value came from (the CRF branch reinforcement workbook's example
 - **Hand check (the verdict):** ASME B31.3 304.3.3 area replacement for internal pressure, as the CRF workbook
   computes it, every step shown, with the 304.3.1 limits. The workbook's example matches its cached values exactly.
 - **Factors:** B31.3 Table D300 (fabricated tee) and EPRI TR-110996's i and k equations for unreinforced branches.
+- **Moments (once typed):** B31.3's sustained, occasional and displacement range stresses on the branch and the run, with ASME B31J factors
+  (2017 and 2023 editions) and a verdict of their own. The pressure verdict does not change.
 - **Shell FE, on request:** the trunnion model with the hole open; the branch's local flexibility k and stress index C
   (i ≈ C/2) beside the equations. Against EPRI TR-110996's own FE (26 models), k in-plane and
   out-of-plane is within the 15 % set beforehand in 50 of 52 comparisons each; torsion k is low for small branches. C,

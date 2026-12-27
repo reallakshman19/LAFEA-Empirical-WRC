@@ -109,7 +109,7 @@ export function fatigueSectionHtml(name, { intro, limits = [] }) {
     <details class="wrc__limits"><summary>Limits of the fatigue screen</summary><ol>${[...FATIGUE_LIMITS, ...limits].map((l) => `<li>${esc(l)}</li>`).join('')}</ol></details>`;
 }
 
-/** Keeps the section's inputs and draws it. Returns { refresh, settings, destroy }. */
+/** Keeps the section's inputs and draws it. Returns { refresh, use, settings, destroy }. */
 export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, notRead = () => null, zeroWords = 'From zero to the loads typed, each load cycling on its own', limits = [], storage = globalThis.localStorage }) {
   const key = `lafea.fatigue.${name}`;
   let settings = { ...DEFAULT_FATIGUE_SETTINGS };
@@ -135,15 +135,24 @@ export function mountFatigue(host, { name, intro, rowsOf, statesHtml = null, not
     put('fatigue-not-read', notReadHtml(name, missed));
     put('fatigue-body', fatigueBodyHtml(name, settings, rowsOf(settings), { withhold: Boolean(missed?.withhold) }));
   };
+  const save = () => { try { storage?.setItem(key, JSON.stringify(settings)); } catch { /* storage full or blocked: keep it for this page */ } };
   const onInput = (event) => {
     const el = event.target.closest('[data-fatigue]');
     if (!el) return;
     settings = { ...settings, [el.dataset.fatigue]: el.value };
-    try { storage?.setItem(key, JSON.stringify(settings)); } catch { /* storage full or blocked: keep it for this page */ }
+    save();
     draw();
+  };
+  // Settings from elsewhere on the tab (the branch's displacement range): kept, put in their fields and screened.
+  const use = (changes) => {
+    settings = { ...settings, ...changes };
+    save();
+    fields = null;
+    draw();
+    for (const el of host.querySelectorAll('[data-fatigue]')) if (Object.hasOwn(changes, el.dataset.fatigue)) el.value = changes[el.dataset.fatigue];
   };
   host.addEventListener('input', onInput);
   host.addEventListener('change', onInput);
   draw();
-  return { refresh: draw, settings: () => ({ ...settings }), destroy() { host.removeEventListener('input', onInput); host.removeEventListener('change', onInput); host.replaceChildren(); } };
+  return { refresh: draw, use, settings: () => ({ ...settings }), destroy() { host.removeEventListener('input', onInput); host.removeEventListener('change', onInput); host.replaceChildren(); } };
 }

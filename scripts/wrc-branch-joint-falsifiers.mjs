@@ -24,8 +24,8 @@ export const FALSIFIERS = [
   one('the change the wrong way round', JOINTS, 'rigid / line - 1', 'line / rigid - 1'),
   one('the summary\'s range one-sided', VIEW, 'changeText(moves.at(-1))', 'changeText(moves[0])'),
   one('the pad left off the sketch', VIEW, 'label: padThickness ?', 'label: false ?'),
-  one('the comparison left out of the record\'s steps', RECORD, '[...steps(run), ...jointSteps(joint)]', '[...steps(run)]'),
-  one('a refused case still shows a comparison', RECORD, "extra: r.ok && joint ?", 'extra: joint ?'),
+  one('the comparison left out of the record\'s steps', RECORD, ', ...jointSteps(r.ok ? joint : null)]', ']'),
+  one('a refused case still shows a comparison', RECORD, "r.ok && joint ? jointRecordHtml", 'joint ? jointRecordHtml'),
 ];
 
 if (isMain(import.meta.url)) {
