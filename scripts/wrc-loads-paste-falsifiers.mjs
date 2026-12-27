@@ -7,6 +7,7 @@
 import { isMain, runFalsifiers } from './lib/falsify.mjs';
 
 const PASTE = 'src/app/wrc/loads-paste.js';
+const VESSEL = 'src/app/wrc/vessel-model.js';
 
 export const CHECK = 'scripts/wrc-loads-paste-check.mjs';
 export const FALSIFIERS = [
@@ -61,6 +62,50 @@ export const FALSIFIERS = [
   {
     name: 'a 21st load case allowed', covers: ['L1-AC5'],
     mutations: [{ file: PASTE, find: 'attachment.loadCases.length >= MAX_CASES', replace: 'attachment.loadCases.length > MAX_CASES' }],
+  },
+  {
+    name: 'the starting case stays', covers: ['L1-AC3'],
+    mutations: [{ file: PASTE, find: 'attachment.loadCases = [];', replace: '' }],
+  },
+  {
+    name: 'any single case is dropped', covers: ['L1-AC3'],
+    mutations: [{ file: PASTE, find: '!isUntouchedCase(first, attachment)', replace: 'false' }],
+  },
+  {
+    name: 'a starting case the table names is dropped', covers: ['L1-AC3'],
+    mutations: [{ file: PASTE, find: '|| own.some((row) => sameName(row.caseName, first.name))', replace: '' }],
+  },
+  {
+    name: 'dropped on attachments the table does not name', covers: ['L1-AC3'],
+    mutations: [{ file: PASTE, find: '!own.length || others.length', replace: 'others.length' }],
+  },
+  {
+    name: 'the first of several cases dropped', covers: ['L1-AC3'],
+    mutations: [{ file: PASTE, find: '!own.length || others.length', replace: '!own.length' }],
+  },
+  {
+    name: 'the loads are not looked at', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: 'if (keys.every((k) => lc.loads?.[k] === start(k))) return true;', replace: 'return true;' }],
+  },
+  {
+    name: 'a renamed case is dropped', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: 'lc?.name !== NEW_CASE_NAME || ', replace: '' }],
+  },
+  {
+    name: 'a typed case is dropped', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: ' || loadTypeOf(lc)) return false;', replace: ') return false;' }],
+  },
+  {
+    name: 'a case in global axes is dropped', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: '|| lc.global || loadTypeOf', replace: '|| loadTypeOf' }],
+  },
+  {
+    name: 'another unit system counts as a change', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: '<= 1e-9 * Math.abs(was)', replace: '< 0' }],
+  },
+  {
+    name: 'the new attachment\'s blank case stays', covers: ['L1-AC3'],
+    mutations: [{ file: VESSEL, find: "if (keys.every((k) => lc.loads?.[k] === '')) return true;", replace: '' }],
   },
 ];
 

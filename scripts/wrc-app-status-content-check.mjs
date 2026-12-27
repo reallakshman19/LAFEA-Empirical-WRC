@@ -247,6 +247,20 @@ assert.ok(existsSync('docs/PIPE-SHOE-PLAN.md'), 'the plan decision 25 names exis
   assert.equal(typeof thicknessToPass, 'function', 'the thickness search the status page names exists');
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /allowable loads: .* \(step L2\)/u);
 }
+// The tab 1 review (2026-12-26): multiplying loads, a new attachment's loads, the own wall's corrosion.
+{
+  const { scaleLoads } = await import('../src/app/wrc/loads-scale.js');
+  const { addAttachment, vesselFromCase } = await import('../src/app/wrc/vessel-model.js');
+  const { nozzleWall } = await import('../src/app/wrc/wrc-nozzle-wall.js');
+  const { text } = STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator');
+  assert.match(text, /multiplied by one number, for one case or all, and a new attachment asks for its own loads \(2026-12-26\)/u);
+  const v = vesselFromCase({});
+  assert.equal(typeof scaleLoads(v, 2, 'VESSEL').vessel, 'object');
+  assert.ok(Object.values(addAttachment(v).attachments[1].loadCases[0].loads).every((x) => x === ''), 'its loads are blank');
+  assert.match(text, /own corrosion allowance: blank takes nothing off, and the check of that wall then says so/u);
+  const wall = nozzleWall({ attachmentType: 'ROUND', attachmentOutsideDiameter: 219.1, attachmentThickness: 8.18, corrosionAllowance: 3, allowableS: 138, nozzleAllowable: 137.88 }, { P: 0, Vc: 0, Vl: 0, Mc: 1e6, Ml: 0, Mt: 0 });
+  assert.ok(wall.t === 8.18 && wall.uncorroded.item.ratio > wall.item.ratio);
+}
 // Pipe trunnion (2026-12-19): the tab's facts match their sources.
 {
   const row = STATUS_TODAY.find((t) => t.area === 'Pipe trunnion');

@@ -9,13 +9,18 @@
  *  4. A hand sheet, with the sign of P, the direction option, the load type and k.
  *  5. It changes nothing when off, nor the shell's numbers when on; a FAIL of either fails the attachment; a check that
  *     is asked for and cannot be made stops the result, so it never reads as a pass.
+ *  7. The attachment's own corrosion allowance: a corroded wall typed as such, and the as-built one with its allowance, give the
+ *     same everywhere the wall is used; blank changes nothing and says so while the shell corrodes; what cannot be is refused.
  *  6. The limits search, the list of attachments, the CSV, files, units and both reports.
  */
 import assert from 'node:assert/strict';
 import { DEFAULT_CASE, EXAMPLE_CASES, calculateWrc537Cases, calculateWrcAttachment, wrcFeReference } from '../src/app/wrc/wrc-calc.js';
-import { attachmentExceptions, nozzleWall, nozzleWallProblem, wallIntensity, wallPressure, wallSection } from '../src/app/wrc/wrc-nozzle-wall.js';
+import { attachmentExceptions, nozzleWall, nozzleWallProblem, uncorrodedText, wallIntensity, wallPressure, wallSection } from '../src/app/wrc/wrc-nozzle-wall.js';
 import { scaleLimit, thicknessToPass } from '../src/app/wrc/allowable-loads.js';
 import { caseFor, normalizeCase, vesselFromCase } from '../src/app/wrc/vessel-model.js';
+import { attachmentSide } from '../src/app/wrc/wrc-attachment-side.js';
+import { wrcFieldStates } from '../src/app/wrc/wrc-inputs.js';
+import { weldRunModel } from '../src/app/wrc/wrc-weld-run.js';
 import { convertCaseUnits } from '../src/app/wrc/wrc-units.js';
 import { vesselSummaryCsv } from '../src/app/project/csv-export.js';
 import { buildWrcReportHtml } from '../src/app/wrc/wrc-report.js';
@@ -241,5 +246,74 @@ assert.match(text(buildVesselReportHtml(vessel)), /Own wall of the nozzle: FAIL/
 assert.match(text(buildWrcReportHtml(calculateWrc537Cases({ ...cases, allowableS: '' }))), /Not checked: enter the shell's allowable stress S too/u);
 const plain = text(buildWrcReportHtml(calculateWrc537Cases({ ...cases, nozzleAllowable: '' })));
 assert.doesNotMatch(plain, /wall of the nozzle|nozzle's own wall/u, 'an older report is unchanged');
+
+// 7. The corrosion allowance of the attachment's own wall.
+// The tab 1 review's case 1A (docs/WRC-TAB1-REVIEW.md): NPS 8 Sch 40 on a 1219 × 16 shell, 3 mm corrosion, 380 × 10 pad, 15 bar.
+const mm = (v) => `${v.toFixed(2)} mm`;
+const reviewed = {
+  ...DEFAULT_CASE, shellOutsideDiameter: 1219, shellThickness: 16, corrosionAllowance: 3, attachmentThickness: 8.18, padOutsideDiameter: 380, padThickness: 10,
+  designPressure: 1.5, allowableS: 138, nozzleAllowable: 137.88, forceUnit: 'kN', momentUnit: 'kN·m',
+};
+const heaviest = { P: -20, Vc: 10, Vl: 12, Mc: 13, Ml: 16, Mt: 7 };
+const before = ok({ ...reviewed, loads: heaviest });
+const w0 = before.nozzleWall;
+near(w0.t, 8.18, 1e-12, 'blank: the wall as typed');
+assert.equal(w0.uncorroded?.shell, 3, 'and it is said');
+const after = ok({ ...reviewed, attachmentCorrosion: 3, loads: heaviest });
+near(after.nozzleWall.t, 5.18, 1e-12, '8.18 less 3');
+assert.equal(after.nozzleWall.uncorroded, undefined);
+near(after.nozzleWall.item.value, w0.uncorroded.item.value, 1e-12, 'what was announced is what comes');
+// By hand: Z = π(ro⁴ − ri⁴)/(4·ro) with ro = 109.55 and ri = 104.37.
+near(after.nozzleWall.bending, Math.hypot(13, 16) * 1e6 / (Math.PI * (109.55 ** 4 - 104.37 ** 4) / (4 * 109.55)), 1e-9, 'M/Z on the corroded wall');
+// Its three load cases, before and after: the review's own-wall figures (56.28, 83.36, 97.01 MPa), then with 3 mm taken off.
+const table = (attachmentCorrosion) => calculateWrc537Cases({ ...reviewed, attachmentCorrosion, loadCases: [
+  { name: 'Sustained', loadType: 'SUSTAINED', loads: { P: -12, Vl: 6, Vc: 4, Ml: 8, Mc: 6, Mt: 4 } },
+  { name: 'Operating', loadType: 'OPERATING', loads: { P: -18, Vl: 9, Vc: 7, Ml: 14, Mc: 10, Mt: 6 } },
+  { name: 'Occasional', loadType: 'OCCASIONAL', loads: heaviest }] }).cases.map((c) => c.result.nozzleWall.item);
+assert.deepEqual(table('').map((x) => [x.value.toFixed(2), x.ratio.toFixed(2)]), [['56.28', '0.41'], ['83.36', '0.60'], ['97.01', '0.59']]);
+assert.deepEqual(table(3).map((x) => [x.value.toFixed(2), x.ratio.toFixed(2)]), [['87.18', '0.63'], ['128.21', '0.93'], ['148.93', '0.90']]);
+assert.deepEqual(after.locations.map((l) => l.result.rows), before.locations.map((l) => l.result.rows), 'the shell of a cylinder is not touched');
+assert.match(uncorrodedText(w0, mm), /^The nozzle's wall is checked at its full 8\.18 mm: no corrosion allowance is entered for it, while the shell's is 3\.00 mm\. With that taken off it too, its ratio would be \d\.\d\d \((passes|FAILS)\), not \d\.\d\d\.$/u);
+assert.equal(uncorrodedText(after.nozzleWall, mm), '');
+// The corroded wall typed as such gives the same, wherever the wall is used.
+const both = (more, read) => {
+  const loads = { P: -20000, Vc: 8000, Vl: 12000, Mc: 13e6, Ml: 9e6, Mt: 5e6 };
+  const asBuilt = { ...reviewed, attachmentThickness: 18.18, ...more, attachmentCorrosion: 3 };
+  const corroded = { ...asBuilt, attachmentThickness: 15.18, attachmentCorrosion: 0 };
+  const thick = { ...asBuilt, attachmentCorrosion: 0 };
+  assert.ok(read(asBuilt, loads) !== undefined);
+  assert.deepEqual(read(asBuilt, loads), read(corroded, loads));
+  assert.notDeepEqual(read(asBuilt, loads), read(thick, loads));
+};
+both({}, (c, loads) => nozzleWall(c, loads).item);
+both({ scfMethod: 'APPENDIX_B', filletRadius: 8 }, (c, loads) => attachmentSide(c, loads).peak);
+both({ weldLeg: 8 }, (c) => weldRunModel(c).input?.trunnionWall);
+const ballOf = (more) => { const l = ok({ ...DEFAULT_CASE, ...EXAMPLE_CASES.SPHERE_NOZZLE, ...more }).locations[0].result; return [l.geometry.t, l.geometry.nozzleGamma, l.geometry.nozzleTau, l.rows]; };
+assert.deepEqual(ballOf({ attachmentThickness: 13, attachmentCorrosion: 3 }), ballOf({ attachmentThickness: 10 }), 'the sphere charts read the corroded wall');
+// Blank, or a file from before it, changes nothing; 0 is an answer and is not asked about.
+const older = { ...reviewed, loads: heaviest };
+delete older.attachmentCorrosion;
+assert.deepEqual(ok(older).codeCheck, before.codeCheck);
+const zero = ok({ ...reviewed, attachmentCorrosion: 0, loads: heaviest });
+assert.deepEqual(zero.codeCheck, before.codeCheck);
+assert.equal(zero.nozzleWall.uncorroded, undefined, '0: it does not corrode');
+assert.equal(ok({ ...reviewed, corrosionAllowance: 0, loads: heaviest }).nozzleWall.uncorroded, undefined, 'nothing corrodes');
+assert.equal(nozzleWall({ ...bar, corrosionAllowance: 3 }, heavy).uncorroded, undefined, 'a solid trunnion has no wall');
+assert.equal(nozzleWall({ ...pipe, attachmentThickness: 3, corrosionAllowance: 3 }, heavy).uncorroded.item, null, 'no wall would be left');
+for (const [more, words] of [[{ attachmentCorrosion: -1 }, /zero or positive/u], [{ attachmentCorrosion: 'x' }, /zero or positive/u], [{ attachmentCorrosion: 8.18 }, /less than its wall/u], [{ attachmentCorrosion: 9 }, /less than its wall/u]]) {
+  const r = calculateWrcAttachment({ ...reviewed, loads: heaviest, ...more });
+  assert.ok(!r.ok && words.test(r.reasons[0].text), JSON.stringify(more));
+  const s = calculateWrcAttachment({ ...DEFAULT_CASE, ...EXAMPLE_CASES.SPHERE_NOZZLE, attachmentThickness: 8.18, ...more });
+  assert.ok(!s.ok && s.reasons.some((x) => words.test(x.text)), `on a sphere: ${JSON.stringify(more)}`);
+}
+// Its line on the form, and both ways in the report.
+const line = (more) => wrcFieldStates(normalizeCase({ ...reviewed, ...more })).attachmentCorrosion.text;
+assert.equal(line({}), 'Blank: nothing is taken off this wall; the shell\'s is 3 mm');
+assert.equal(line({ attachmentCorrosion: 3 }), 'Source: The same as the shell\'s allowance');
+assert.equal(line({ attachmentCorrosion: 1.5 }), 'Source: Typed; the shell\'s is 3 mm');
+const reportOf = (more) => text(buildWrcReportHtml(calculateWrc537Cases({ ...reviewed, ...more, loadCases: [{ name: 'Occasional', loads: heaviest, loadType: 'OCCASIONAL' }] })));
+assert.match(reportOf({}), /checked at its full 8\.18 mm: no corrosion allowance is entered for it/u);
+assert.match(reportOf({ attachmentCorrosion: 3 }), /8\.18 − 3\.00/u);
+assert.doesNotMatch(reportOf({ attachmentCorrosion: 3 }), /checked at its full/u);
 
 console.log('wrc-nozzle-wall: section, pressure and stress intensity against independent sums, a hand sheet, 6 examples, limits, files and reports: PASS');

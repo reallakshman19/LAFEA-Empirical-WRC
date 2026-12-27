@@ -16,10 +16,13 @@
  *
  * The limit is S of the attachment for every case, k·S for an occasional one: bending is held to S like a membrane
  * stress, not to 1.5·S, and thermal loads get no secondary range (judgement, the strict side; no code is quoted).
+ * The wall is the typed one less its own corrosion allowance (wrc-attachment-wall.js). While that allowance is blank and the
+ * shell has one, `uncorroded` says what the check would give with the shell's taken off too: shown, never used.
  * Not included: the extra local bending at the joint itself, stress concentration, buckling and the weld.
  * Lengths in mm, loads in N and N·mm, stresses in MPa. Pure functions, no DOM.
  */
 import { attachmentSideException } from './wrc-attachment-side.js';
+import { attachmentCorrosionProblem, attachmentWall } from './wrc-attachment-wall.js';
 import { loadTypeOf, occasionalFactor } from './wrc-load-types.js';
 
 export const NOZZLE_WALL_HELP = 'Optional. The allowable stress of the nozzle or trunnion itself. With it, the attachment\'s own wall is checked as a beam: axial force, both moments, shear, torsion and, in a nozzle, pressure. '
@@ -61,18 +64,20 @@ export function nozzleWallProblem(input) {
   if (!nozzleWallOn(input)) return '';
   const noun = nounOf(input);
   if (!(Number(input.nozzleAllowable) > 0)) return `The allowable stress of the ${noun} must be a number above 0.`;
-  const t = Number(input.attachmentThickness);
-  if (!isSolid(input) && !(t > 0 && t < Number(input.attachmentOutsideDiameter) / 2)) {
+  if (isSolid(input)) return '';
+  const { nominal } = attachmentWall(input);
+  if (!(nominal > 0 && nominal < Number(input.attachmentOutsideDiameter) / 2)) {
     return `The check of the ${noun}'s own wall needs its wall thickness, less than its outside radius.`;
   }
-  return '';
+  return attachmentCorrosionProblem(input, noun);
 }
 
 /**
  * For one load case; `loads` in N and N·mm ({ P, Vc, Vl, Mc, Ml, Mt }), the input free of nozzleWallProblem. Null when the
  * check is not asked for. { status: 'NO_S', noun } when the shell has no allowable: the code check is then off, this with
- * it. Else status OK with d, t, S, k, section, pressure, axial (+ tension), bending, shear, torsion, and `item`, a
- * code-check item.
+ * it. Else status OK with d, t (corroded), nominal, corrosion, S, k, section, pressure, axial (+ tension), bending, shear, torsion, and `item`, a
+ * code-check item. `uncorroded` ({ shell: its allowance, item: the check with that taken off, or null when no wall is left }) is
+ * there only while the attachment's own allowance is blank and the shell's is not 0.
  */
 export function nozzleWall(input, loads) {
   if (!nozzleWallOn(input)) return null;
@@ -83,7 +88,8 @@ export function nozzleWall(input, loads) {
   const k = occasional ? occasionalFactor(input) : 1;
   const d = Number(input.attachmentOutsideDiameter);
   const solid = isSolid(input);
-  const t = solid ? null : Number(input.attachmentThickness);
+  const wall = solid ? null : attachmentWall(input);
+  const t = solid ? null : wall.t;
   const section = wallSection(d, t);
   const pressure = wallPressure(section, noun === 'nozzle' ? Number(input.designPressure) || 0 : 0);
   const axial = -loads.P / section.A;
@@ -98,8 +104,11 @@ export function nozzleWall(input, loads) {
     }
   }
   const limit = k * S;
+  const shellCorrosion = Number(input.corrosionAllowance);
+  const uncorroded = !solid && !wall.given && shellCorrosion > 0
+    ? { shell: shellCorrosion, item: shellCorrosion < wall.nominal ? nozzleWall({ ...input, attachmentCorrosion: shellCorrosion }, loads).item : null } : null;
   return {
-    status: 'OK', noun, solid, d, t, S, k, section, pressure, axial, bending, shear, torsion,
+    status: 'OK', noun, solid, d, t, ...(solid ? {} : { nominal: wall.nominal, corrosion: wall.corrosion }), ...(uncorroded ? { uncorroded } : {}), S, k, section, pressure, axial, bending, shear, torsion,
     item: {
       id: 'WALL', label: `Stress in the ${noun}'s own wall`, value, location: '—', limit,
       limitText: `${occasional ? `${short(k)} × ` : ''}S of the ${noun}`, ratio: value / limit, pass: value <= limit,
@@ -115,6 +124,19 @@ export function withWall(codeCheck, wall) {
 }
 
 export const NOZZLE_WALL_TITLE = 'Own wall';
+
+/** The wall as checked: "5.18 mm (8.18 mm less 3.00 mm corrosion)". `length` writes a length in mm with its unit. */
+export const wallText = (w, length) => `${length(w.t)}${w.corrosion > 0 ? ` (${length(w.nominal)} less ${length(w.corrosion)} corrosion)` : ''}`;
+
+/** The caution while nothing is taken off the attachment's wall though the shell corrodes, with what the shell's allowance would do; else ''. */
+export function uncorrodedText(w, length) {
+  const x = w?.uncorroded;
+  if (!x) return '';
+  const word = (item) => (item.pass ? 'passes' : 'FAILS');
+  const then = !x.item ? 'With that taken off it too, no wall would be left.'
+    : `With that taken off it too, its ratio would be ${x.item.ratio.toFixed(2)} (${word(x.item)}), not ${w.item.ratio.toFixed(2)}.`;
+  return `The ${w.noun}'s wall is checked at its full ${length(w.nominal)}: no corrosion allowance is entered for it, while the shell's is ${length(x.shell)}. ${then}`;
+}
 
 /** What to know about the check, or why there is none: plain-language lines. */
 export function wallNotes(wall) {

@@ -9,13 +9,18 @@
  *  4. Load types: a Type column sets or clears them; without one, a CAESAR II tag in the name sets them, and an
  *     updated case otherwise keeps its own.
  *  5. Tabs, semicolons, commas and spaces all split the cells.
+ *  7. The starting Case 1 nobody changed makes way for the pasted cases, in any units; a case changed in any way is kept, and so is
+ *     one the table names or one on an attachment the table does not mention.
  *  6. Every refusal, with nothing planned to apply: unknown attachment, repeated row, mixed or missing load
  *     columns, a bad number, an unknown header, unit or type, global loads or cylinder names on a sphere, sphere
  *     names on a cylinder, more than 20 cases.
  */
 import assert from 'node:assert/strict';
 import { pasteSummary, parseLoadsTable, planLoadsPaste } from '../src/app/wrc/loads-paste.js';
-import { EXAMPLE_VESSELS, checkVessel, normalizeVessel } from '../src/app/wrc/vessel-model.js';
+import { frameAt, toGlobalLoads } from '../src/app/wrc/vessel-axes.js';
+import { convertCaseUnits } from '../src/app/wrc/wrc-units.js';
+import { DEFAULT_CASE } from '../src/app/wrc/wrc-calc.js';
+import { EXAMPLE_VESSELS, addAttachment, checkVessel, normalizeCase, normalizeVessel, vesselFromCase } from '../src/app/wrc/vessel-model.js';
 
 const plan = (vessel, text, units) => planLoadsPaste(vessel, parseLoadsTable(text), units);
 const rows = (...lines) => lines.join('\n');
@@ -148,6 +153,38 @@ for (const [name, vessel, text, expected] of [
   const p = plan(sphere, rows('Attachment\tCase\tP\tV2\tV1\tM1\tM2\tMT', 'N1\tOperating\t1\t2\t3\t4\t5\t6'));
   assert.deepEqual(p.problems, []);
   assert.deepEqual(p.vessel.attachments[0].loadCases[0].loads, { P: 1, Vc: 2, Vl: 3, Mc: 4, Ml: 5, Mt: 6 });
+}
+
+// 7. The starting case.
+{
+  const start = vesselFromCase(DEFAULT_CASE);
+  const three = rows(W, 'N1\tSustained\t-12\t4\t6\t6\t8\t4', 'N1\tOperating\t-18\t7\t9\t10\t14\t6', 'N1\tOccasional\t-20\t10\t12\t13\t16\t7');
+  const names = (v, text = three) => { const p = plan(v, text); assert.deepEqual(p.problems, []); return [p.vessel.attachments.map((a) => a.loadCases.map((c) => c.name).join()).join(' | '), p.dropped.join()]; };
+  const three3 = 'Sustained,Operating,Occasional';
+  assert.deepEqual(names(start), [three3, 'N1'], 'the starting case goes');
+  assert.equal(plan(start, three).vessel.attachments[0].activeCase, 0);
+  assert.equal(pasteSummary(plan(start, three).changes, ['N1']), '3 load cases (3 added) on N1. The starting Case 1 of N1, never changed, is replaced.');
+  const kN = normalizeVessel({ ...start, attachments: [{ ...start.attachments[0], forceUnit: 'kN', momentUnit: 'kN·m' }] });
+  assert.deepEqual(names(kN), [three3, 'N1'], 'choosing kN does not change the case');
+  assert.deepEqual(names(vesselFromCase(convertCaseUnits(normalizeCase(DEFAULT_CASE), 'US'))), [three3, 'N1'], 'nor does showing it in US units');
+  const back = convertCaseUnits(convertCaseUnits(normalizeCase(DEFAULT_CASE), 'US'), 'SI');
+  assert.deepEqual(names(vesselFromCase(back)), [three3, 'N1'], 'nor there and back');
+  // Changed in any way: kept.
+  const [own] = start.attachments[0].loadCases;
+  const edited = (change) => normalizeVessel({ ...start, attachments: [{ ...start.attachments[0], loadCases: [{ ...own, ...change }] }] });
+  for (const [what, change] of [
+    ['one load', { loads: { ...own.loads, Mt: 1001 } }], ['one load set to 0', { loads: { ...own.loads, P: 0 } }], ['every load 0', { loads: { P: 0, Vc: 0, Vl: 0, Mc: 0, Ml: 0, Mt: 0 } }],
+    ['one load blanked', { loads: { ...own.loads, P: '' } }], ['a name', { name: 'Wind' }], ['a type', { loadType: 'SUSTAINED' }], ['global axes', { global: toGlobalLoads(own.loads, frameAt(start.shell.axes, 0)) }],
+  ]) assert.deepEqual(names(edited(change)), [`${change.name ?? 'Case 1'},${three3}`, ''], `${what} changed: kept`);
+  const more = normalizeVessel({ ...start, attachments: [{ ...start.attachments[0], loadCases: [own, { name: 'Wind', loads: own.loads }] }] });
+  assert.deepEqual(names(more), [`Case 1,Wind,${three3}`, ''], 'one of several cases: kept');
+  assert.deepEqual(names(start, rows(W, 'N1\tcase 1\t1\t2\t3\t4\t5\t6', 'N1\tWind\t1\t2\t3\t4\t5\t6')), ['Case 1,Wind', ''], 'named by the table: it is the user\'s');
+  // A new attachment's blank case goes the same way, on the attachments the table names only.
+  const N2 = addAttachment(addAttachment(edited({ name: 'Wind' })), 0);
+  assert.deepEqual(names(N2, rows(W, 'N2\tSustained\t1\t2\t3\t4\t5\t6')), ['Wind | Sustained | Case 1', 'N2']);
+  // Twenty pasted cases fit where the starting case was.
+  assert.equal(plan(start, rows(W, ...Array.from({ length: 20 }, (_, i) => `N1\tC${i + 1}\t1\t2\t3\t4\t5\t6`))).vessel.attachments[0].loadCases.length, 20);
+  assert.equal(start.attachments[0].loadCases.length, 1, 'the vessel passed in is not changed');
 }
 
 console.log('wrc-loads-paste-check: CAESAR II global loads pasted give its own WRC loads and the frozen result; units, replace and add, load types, separators and 18 refusals. PASS');

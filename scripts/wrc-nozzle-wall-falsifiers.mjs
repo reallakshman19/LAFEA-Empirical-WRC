@@ -7,6 +7,10 @@ import { isMain, runFalsifiers } from './lib/falsify.mjs';
 const MODULE = 'src/app/wrc/wrc-nozzle-wall.js';
 const CALC = 'src/app/wrc/wrc-calc.js';
 const REPORT = 'src/app/wrc/wrc-report.js';
+const WALL = 'src/app/wrc/wrc-attachment-wall.js';
+const SIDE = 'src/app/wrc/wrc-attachment-side.js';
+const SPHERE = 'src/app/wrc/wrc-sphere-calc.js';
+const RUN = 'src/app/wrc/wrc-weld-run.js';
 const LIMITS = 'src/app/wrc/allowable-loads.js';
 const one = (name, file, find, replace) => ({ name, mutations: [{ file, find, replace }] });
 
@@ -37,8 +41,8 @@ export const FALSIFIERS = [
   one('a passing wall saves a failing shell', MODULE, 'pass: codeCheck.pass && item.pass', 'pass: item.pass'),
   one('the worst ratio without the wall', MODULE, 'item.ratio > codeCheck.worst.ratio ? item : codeCheck.worst', 'codeCheck.worst'),
   one('a lug checked', MODULE, "input?.attachmentType !== 'RECTANGULAR' && ", ''),
-  one('a missing wall not told', MODULE, '  if (!isSolid(input) && !(t > 0', '  if (!isSolid(input) && t > 0 && !(t > 0'),
-  one('a solid trunnion asked for a wall', MODULE, '  if (!isSolid(input) && !(t > 0', '  if (!(t > 0'),
+  one('a missing wall not told', MODULE, 'if (!(nominal > 0 && nominal', 'if (nominal > 0 && !(nominal > 0 && nominal'),
+  one('a solid trunnion asked for a wall', MODULE, "  if (isSolid(input)) return '';\n", ''),
   one('a bad allowable accepted', MODULE, 'if (!(Number(input.nozzleAllowable) > 0)) return', 'if (Number(input.nozzleAllowable) === -1) return'),
   one('no word when the shell has no allowable', MODULE, "return { status: 'NO_S', noun };", 'return null;'),
   one('the loads in the case\'s own units', CALC, 'nozzleWall(input, loadsToBase(input))', 'nozzleWall(input, input.loads)'),
@@ -50,6 +54,18 @@ export const FALSIFIERS = [
   one('the report without it', REPORT, '${nozzleWallSection(r.nozzleWall)}', ''),
   one('the report\'s check table without it', REPORT, '${checkTable(r.locations, padded, cc.wall)}', '${checkTable(r.locations, padded)}'),
   one('the joint\'s own bending not named as missing', MODULE, 'the extra local bending right at the joint (use FE), ', ''),
+  one('the corrosion allowance not taken off', WALL, 'nominal - corrosion : NaN', 'nominal : NaN'),
+  one('the corrosion allowance added', WALL, 'nominal - corrosion : NaN', 'nominal + corrosion : NaN'),
+  one('the shell\'s allowance taken off by itself', WALL, 'const corrosion = given ? Number(input.attachmentCorrosion) : 0;', 'const corrosion = Number(given ? input.attachmentCorrosion : input.corrosionAllowance) || 0;'),
+  one('an allowance of 0 read as blank', WALL, 'const given = !blank(input?.attachmentCorrosion);', 'const given = Number(input?.attachmentCorrosion) > 0;'),
+  one('a negative allowance thickens the wall', WALL, 'if (!(corrosion >= 0)) return', 'if (Number.isNaN(corrosion)) return'),
+  one('an allowance of the whole wall accepted', WALL, '!(corrosion < nominal)', 'corrosion > nominal'),
+  one('nothing said while the wall is not corroded', MODULE, '!solid && !wall.given && shellCorrosion > 0', 'false'),
+  one('the wrong ratio announced', MODULE, 'attachmentCorrosion: shellCorrosion }, loads)', 'attachmentCorrosion: 0 }, loads)'),
+  one('the fillet\'s stress on the full wall', SIDE, 'const { t } = attachmentWall(input);', 'const t = Number(input.attachmentThickness);'),
+  one('the sphere charts on the full wall', SPHERE, 'attachmentWall(input).t : NaN', 'num(input.attachmentThickness) : NaN'),
+  one('the fatigue screen on the full wall', RUN, 'trunnionWall: attachmentWall(c).t', 'trunnionWall: Number(c.attachmentThickness)'),
+  one('the report silent about the full wall', REPORT, '${w.uncorroded ? `', '${w.none ? `'),
 ];
 
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);

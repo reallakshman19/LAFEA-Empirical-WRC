@@ -23,6 +23,7 @@ import {
   emp1Wrc537SphOutOfRange, evaluateEmp1Wrc537Spherical, raiseEmp1Wrc537SphOrdinates, readEmp1Wrc537SphOrdinates, selectEmp1Wrc537SphCharts,
 } from '../../core/emp1/emp1-wrc537-spherical.js';
 import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from './wrc-units.js';
+import { attachmentCorrosionProblem, attachmentWall } from './wrc-attachment-wall.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
@@ -163,7 +164,7 @@ export function deriveSphereGeometry(input) {
     return { ...base, c1, c2, r0: NaN, U: 0.875 * c1 / root, diameterRatio: (2 * c1) / (2 * Rm), t: NaN, rm: NaN, nozzleGamma: NaN, nozzleTau: NaN };
   }
   const r0 = num(input.attachmentOutsideDiameter) / 2;
-  const t = kind === 'HOLLOW' ? num(input.attachmentThickness) : NaN;
+  const t = kind === 'HOLLOW' ? attachmentWall(input).t : NaN;
   const rm = r0 - t / 2;
   return {
     ...base, r0, c1: NaN, c2: NaN, U: r0 / root, t, rm,
@@ -203,9 +204,11 @@ export function calculateWrc537Sphere(input) {
     for (const [key, label] of [['c2', 'Attachment length'], ['c1', 'Attachment width']]) if (!(g[key] > 0)) reasons.push(reason('INPUT', `${label} must be a positive number.`));
   } else if (!(g.r0 > 0)) reasons.push(reason('INPUT', 'Attachment outside diameter must be a positive number.'));
   if (g.kind === 'HOLLOW' && !g.rectangular) {
-    if (!(g.t > 0)) {
+    const corroded = attachmentCorrosionProblem(input);
+    if (corroded) reasons.push(reason('INPUT', corroded));
+    else if (!(g.t > 0)) {
       reasons.push(reason('INPUT', 'Wall thickness of the attachment at the shell must be a positive number: the sphere charts for a nozzle need γ = rm/t and τ = T/t.',
-        'Enter the attachment wall thickness, corroded if the attachment corrodes.'));
+        'Enter the attachment wall thickness.'));
     } else if (g.r0 > 0 && !(g.t < g.r0)) reasons.push(reason('INPUT', 'The attachment wall thickness must be less than its outside radius.'));
   }
   for (const k of LOAD_KEYS) if (!Number.isFinite(loads[k])) reasons.push(reason('INPUT', `Load ${WRC_SPHERE_LOAD_NAMES[k]} must be a number (use 0 if none).`));

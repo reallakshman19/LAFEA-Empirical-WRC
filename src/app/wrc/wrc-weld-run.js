@@ -12,6 +12,7 @@
 import { FE_LEVELS } from '../convergence/convergence-view.js';
 import { trunnionFeProblems } from '../trunnion/trunnion-fe.js';
 import { inputRequiredText, isBlank } from '../ui-kit/fields.js';
+import { attachmentCorrosionProblem, attachmentWall } from './wrc-attachment-wall.js';
 import { LUG_ARM, LUG_PAD_REACH } from './lug-weld.js';
 import { shellLoads } from './shell-loads.js';
 import { deriveWrcGeometry, hasPad, isRectangular, isSphereShell, isTrunnion } from './wrc-calc.js';
@@ -60,11 +61,12 @@ export function weldRunModel(c) {
   const d = Number(c.attachmentOutsideDiameter);
   const known = g.L > 0;
   const input = {
-    pipeOutsideDiameter: g.OD, pipeWall: g.T, trunnionOutsideDiameter: d, trunnionWall: Number(c.attachmentThickness), arm: WELD_RUN_ARM * d, open: !isTrunnion(c),
+    pipeOutsideDiameter: g.OD, pipeWall: g.T, trunnionOutsideDiameter: d, trunnionWall: attachmentWall(c).t, arm: WELD_RUN_ARM * d, open: !isTrunnion(c),
     pipeLength: known ? g.L : 8 * g.Rm, station: known ? g.x : 4 * g.Rm, tubeStep: TUBE_STEP * d, weldLeg: Number(c.weldLeg), weldLink: 'RIGID',
     pad: hasPad(c) ? { width: (Number(c.padOutsideDiameter) - d) / 2, thickness: Number(c.padThickness) } : null,
   };
   const problems = [...(Number(c.weldLeg) > 0 ? [] : ['The weld leg must be more than 0.']), ...(Number(c.attachmentThickness) > 0 ? [] : ['The wall thickness must be more than 0.']),
+    ...[attachmentCorrosionProblem(c)].filter(Boolean),
     ...(input.pad && !(input.pad.width > 0) ? ['The pad must be wider than the attachment.'] : []), ...(known && !Number.isFinite(g.x) ? [inputRequiredText(['Position along the shell'])] : [])];
   const all = problems.length ? problems : trunnionFeProblems(input).map((text) => inTabWords(text, parts));
   return all.length ? none(all) : { input, needs: [], key: JSON.stringify(input) };
