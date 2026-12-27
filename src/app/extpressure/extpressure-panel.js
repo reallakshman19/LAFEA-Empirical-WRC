@@ -206,7 +206,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     const u = runUg28Case(state);
     if (!u.ok) { slot.innerHTML = `<p class="wrc__help" data-role="ug28-problems">Not checked: ${u.problems.map(esc).join(' ')}</p>`; return; }
     slot.innerHTML = `<h3 class="wrc__h3">The pipe between the rings (UG-28(c)(1))</h3>${ug28Block(u.shell, 'shell', u.P)}
-      ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${ug28Block(u.head, 'head', u.P)}` : ''}`;
+      ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${u.headWarning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-head-size-warning"><strong>${esc(u.headWarning)}</strong></div>` : ''}${ug28Block(u.head, 'head', u.P)}` : ''}`;
   }
 
   function verdict(role, ok, text) {

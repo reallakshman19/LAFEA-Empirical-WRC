@@ -133,7 +133,7 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
 
 // The start's mill tolerance is 12.5 % (the owner, 2026-12-27); a case this browser saved before keeps its 0 % and its results. A wall
 // typed in metres is warned about beside the results, which are not changed, and in the record.
-test('the pipe external pressure tab: a case saved at 0 % mill tolerance, and a wall typed in metres', async ({ page }) => {
+test('the pipe external pressure tab: a case saved at 0 % mill tolerance, and walls typed in metres', async ({ page }) => {
   await page.goto('/index.html#EMPIRICAL');
   await page.evaluate(() => {
     localStorage.clear();
@@ -162,5 +162,18 @@ test('the pipe external pressure tab: a case saved at 0 % mill tolerance, and a 
   const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
   expect(readFileSync(await download.path(), 'utf8')).toContain('data-role="record-size-warning"');
   await tab.locator('[data-ep="pipe.wall"]').fill('6.35');
+  await expect(warning).toHaveCount(0);
+
+  // The optional head's own wall: the same, beside the head's result.
+  const headWarning = tab.locator('[data-role="extpressure-head-size-warning"]');
+  await tab.locator('[data-ep="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
+  await tab.locator('[data-ep="ug28.headRo"]').fill('448.45');
+  await tab.locator('[data-ep="ug28.headT"]').fill('5');
+  await expect(tab.locator('[data-role="ug28-head-verdict"]')).toContainText('acceptable by UG-28');
+  await expect(headWarning).toHaveCount(0);
+  await tab.locator('[data-ep="ug28.headT"]').fill('0.005');
+  await expect(headWarning).toBeVisible();
+  await expect(headWarning).toContainText('Was it typed in metres?');
+  await expect(tab.locator('[data-role="ug28-head-verdict"]')).toContainText('not acceptable by UG-28');
   await expect(warning).toHaveCount(0);
 });

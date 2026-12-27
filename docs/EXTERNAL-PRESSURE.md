@@ -102,7 +102,15 @@ moves, and only because its wall goes from 6.35 to 5.556 mm: a 5.55625 mm wall w
 - **The benchmarks** B1 to B6 and U1 to U9 name their own walls and do not move. The checks that ran the start as a pipe of a known wall now ask for 0 % themselves.
 
 **A wall typed in metres** (T7-07) gets the bare pipe tab's warning under the summary and in the record: a nominal wall of less than a thousandth of the outside
-diameter. The results are not changed. When corrosion leaves no wall at all, the warning stands beside the refusal. The head's own wall, in the UG-28 inputs, is not
-looked at: there a wall in metres fails its check instead of passing it.
+diameter. The results are not changed. When corrosion leaves no wall at all, the warning stands beside the refusal.
 
-Check: `scripts/wrc-ext-pressure-start-check.mjs` (17 falsifiers), and a test in `e2e/ext-pressure.spec.js`.
+**The optional head's or sphere's wall** gets its own warning beside its UG-28 result and in the record, on the owner's word ("fix and merge"): a wall of less than a
+three-thousandth of the outside radius (`THIN_HEAD_RATIO`). That number is judgement, set between two sides. A carbon steel head there holds 0.0014 MPa by UG-28(d)
+with table CS-2, a seventieth of full vacuum, so no head designed for external pressure is near it. Every head thinner than a third of its radius is past it when its
+wall is typed in metres.
+
+**Not covered: other sizes typed in metres.** A wall in metres in the stayed plate or the cone junction is not warned about, but fails or stops its check. A length in metres can
+pass instead: the length between the rings (3 for 3,000 mm takes the starting pipe's Pa with CS-2 from 0.254 to 1.470 MPa), the head's radius, the stayed plate's pitch
+and spacings, the cone's small diameter.
+
+Check: `scripts/wrc-ext-pressure-start-check.mjs` (24 falsifiers), and a test in `e2e/ext-pressure.spec.js`.

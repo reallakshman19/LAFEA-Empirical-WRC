@@ -70,9 +70,9 @@ ${steps('record-theory', [
   ])}`;
 }
 
-function ug28Part(part, what, P, n) {
+function ug28Part(part, what, P, n, warning = '') {
   const shell = what === 'shell';
-  const title = `<h3>${shell ? 'The pipe between the rings' : 'The head or sphere'}</h3>`;
+  const title = `<h3>${shell ? 'The pipe between the rings' : 'The head or sphere'}</h3>${warning ? `<p class="fail" data-role="record-head-size-warning"><strong>${esc(warning)}</strong></p>` : ''}`;
   if (part.error) return title + stopped(`record-ug28-${what}-stopped`, [part.error]);
   const source = shell ? S.UG28 : S.HEAD;
   const ratio = shell ? fmt(part.doT, 2) : fmt(part.roT, 2);
@@ -97,7 +97,7 @@ function ug28Html(c) {
   const u = runUg28Case(c);
   const head = '<h2>3. ASME VIII-1 UG-28, the chart method</h2>';
   if (!u.ok) return head + stopped('record-ug28-stopped', u.problems);
-  return head + ug28Part(u.shell, 'shell', u.P, '3.1') + (u.head ? ug28Part(u.head, 'head', u.P, '3.2') : '');
+  return head + ug28Part(u.shell, 'shell', u.P, '3.1') + (u.head ? ug28Part(u.head, 'head', u.P, '3.2', u.headWarning) : '');
 }
 
 /** A check with its own inputs belongs in the record once one of them is no longer the starting example's. */
