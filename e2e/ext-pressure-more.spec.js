@@ -9,7 +9,7 @@ test('the pipe external pressure tab: CS-2 and the stayed plate', async ({ page 
   await page.locator('#empirical-tab-EXTPRESSURE').click();
   const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
 
-  // CS-2 at 20 °C: its "up to 150 °C" curve. The example pipe's A, 2.574e-4, is on that curve (it starts at 1.76e-5).
+  // CS-2 at 20 °C: its "up to 150 °C" curve. The example pipe's A, 2.119e-4, is on that curve (it starts at 1.76e-5).
   await tab.locator('[data-ep="ug28.chart"]').selectOption('CS-2');
   await tab.locator('[data-ep="ug28.temperature"]').fill('20');
   await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('Factor B');

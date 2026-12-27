@@ -183,7 +183,10 @@ lines.push('U5 three heads');
     const src = readFileSync(new URL(`../src/app/extpressure/${f}`, import.meta.url), 'utf8');
     assert.ok(!/from '\.\/extpressure-(fe|case|theory|worker)/u.test(src), `${f} imports nothing from the FE or the theory`);
   }
-  const c = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE);
+  const start = normalizeExtPressureCase(DEFAULT_EXT_PRESSURE_CASE);
+  assert.ok(Math.abs(runUg28Case(start).shell.doT - 610 / (6.35 * 0.875)) < 1e-12, 'the start: its wall less 12.5 %');
+  // The walls below are the walls used: no mill tolerance, as when these cases were recorded.
+  const c = { ...start, pipe: { ...start.pipe, millTolerance: 0 } };
   const u = runUg28Case(c);
   assert.equal(u.ok, true);
   assert.equal(u.shell.needsB, true, 'the example: B typed in, none typed, so B is asked for');

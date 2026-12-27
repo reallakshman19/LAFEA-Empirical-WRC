@@ -20,10 +20,12 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
   await expect(tab.locator('[data-source="pipe.outsideDiameter"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 24)');
   await expect(tab.locator('[data-source="rings.spacing"]')).toHaveText('Source: Example (not from a workbook)');
   await expect(tab.locator('[data-role="extpressure-sketch"]')).toContainText('L 3000 mm between the rings');
+  await expect(tab.locator('[data-ep="pipe.millTolerance"]')).toHaveValue('12.5');
+  await expect(tab.locator('[data-source="pipe.millTolerance"]')).toHaveText('Source: Example (not from a workbook)');
   const theory = tab.locator('[data-role="theory-table"] tbody tr');
   await expect(theory).toHaveCount(2);
-  await expect(theory.nth(0)).toContainText('1.325 MPa'); // Donnell, closed ends, 2 lobes
-  await expect(theory.nth(1)).toContainText('0.512 MPa'); // Bresse
+  await expect(theory.nth(0)).toContainText('1.014 MPa'); // Donnell, closed ends, 2 lobes, on 6.35 mm less 12.5 %
+  await expect(theory.nth(1)).toContainText('0.341 MPa'); // Bresse
   await expect(tab.locator('[data-role="theory-limits"] li')).toHaveCount(4);
   await expect(tab.locator('[data-role="fe-limits"] li')).toHaveCount(5);
 
@@ -84,7 +86,7 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await page.locator('#empirical-tab-EXTPRESSURE').click();
   const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
   const shell = tab.locator('[data-role="ug28-shell-table"]');
-  await expect(shell).toContainText('2.574e-4'); // A, Table G, Do/t 96.06, L/Do 4.918
+  await expect(shell).toContainText('2.119e-4'); // A, Table G, Do/t 109.79, L/Do 4.918
   await expect(shell).toContainText('Table G');
   await expect(tab.locator('[data-role="ug28-shell-needs-b"]')).toContainText('Factor B is needed');
   // The tab opens without an error: B is asked for beside factor A, and as a required input once a material is chosen.
@@ -104,7 +106,7 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
 
   await tab.locator('[data-ep="ug28.B"]').fill('50');
   await expect(tab.locator('[data-source="ug28.B"]')).toHaveText('Source: Typed');
-  await expect(shell).toContainText('0.6940 MPa'); // 4·50 / 3(610/6.35)
+  await expect(shell).toContainText('0.6072 MPa'); // 4·50 / 3(610/5.556)
   await expect(tab.locator('[data-role="ug28-shell-verdict"]')).toContainText('acceptable by UG-28');
 
   await tab.locator('[data-ep="ug28.chart"]').selectOption('HA-5');
@@ -122,9 +124,56 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   const record = readFileSync(await download.path(), 'utf8');
   for (const text of ['1.4332 MPa', 'Table HA-5', 'pipe dimension table (NPS 24, Sch 10)', 'record-cone-unused']) expect(record).toContain(text);
 
-  // Do/t 203, L/Do 4.9: in the Do/t 200 row's gap, so the anchored recomputed Figure G, with its warning
+  // Do/t 232, L/Do 4.9: in the Do/t 200 row's gap, so the anchored recomputed Figure G, with its warning
   // (the owner's choice, 2026-12-20; docs/EXTERNAL-PRESSURE-MORE.md).
   await tab.locator('[data-ep="pipe.wall"]').fill('3');
   await expect(tab.locator('[data-role="ug28-shell-warning"]')).toContainText('not read from Table G');
   await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('Figure G recomputed');
+});
+
+// The start's mill tolerance is 12.5 % (the owner, 2026-12-27); a case this browser saved before keeps its 0 % and its results. A wall
+// typed in metres is warned about beside the results, which are not changed, and in the record.
+test('the pipe external pressure tab: a case saved at 0 % mill tolerance, and walls typed in metres', async ({ page }) => {
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC');
+    localStorage.setItem('lafea-emp-app/ext-pressure/case', JSON.stringify({ version: 2, title: 'Saved before', pipe: { nps: '24', schedule: 'B36.10M:6.35', outsideDiameter: 610, wall: 6.35, corrosionAllowance: 0, millTolerance: 0 }, rings: { spacing: 3000, endLoad: true }, material: { composition: '', E: 200000, nu: 0.3 } }));
+  });
+  await page.reload();
+  await page.locator('#empirical-tab-EXTPRESSURE').click();
+  const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
+  const theory = tab.locator('[data-role="theory-table"] tbody tr');
+  await expect(tab.locator('[data-ep="pipe.millTolerance"]')).toHaveValue('0');
+  await expect(tab.locator('[data-source="pipe.millTolerance"]')).toHaveText('Source: Typed, or the start before 27 December 2026 (0 %)');
+  await expect(theory.nth(0)).toContainText('1.325 MPa');
+  await expect(theory.nth(1)).toContainText('0.512 MPa');
+  await expect(tab.locator('[data-role="ug28-shell-table"]')).toContainText('2.574e-4');
+  await tab.locator('[data-act="reset"]').click();
+  await expect(tab.locator('[data-ep="pipe.millTolerance"]')).toHaveValue('12.5');
+  await expect(theory.nth(0)).toContainText('1.014 MPa');
+
+  const warning = tab.locator('[data-role="extpressure-size-warning"]');
+  await expect(warning).toHaveCount(0);
+  await tab.locator('[data-ep="pipe.wall"]').fill('0.00635');
+  await expect(warning).toContainText('Was it typed in metres? The results below are for the wall as typed.');
+  await expect(warning).toBeVisible();
+  await expect(theory.nth(0)).toContainText('0.000 MPa');
+  const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
+  expect(readFileSync(await download.path(), 'utf8')).toContain('data-role="record-size-warning"');
+  await tab.locator('[data-ep="pipe.wall"]').fill('6.35');
+  await expect(warning).toHaveCount(0);
+
+  // The optional head's own wall: the same, beside the head's result.
+  const headWarning = tab.locator('[data-role="extpressure-head-size-warning"]');
+  await tab.locator('[data-ep="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
+  await tab.locator('[data-ep="ug28.headRo"]').fill('448.45');
+  await tab.locator('[data-ep="ug28.headT"]').fill('5');
+  await expect(tab.locator('[data-role="ug28-head-verdict"]')).toContainText('acceptable by UG-28');
+  await expect(headWarning).toHaveCount(0);
+  await tab.locator('[data-ep="ug28.headT"]').fill('0.005');
+  await expect(headWarning).toBeVisible();
+  await expect(headWarning).toContainText('Was it typed in metres?');
+  await expect(tab.locator('[data-role="ug28-head-verdict"]')).toContainText('not acceptable by UG-28');
+  await expect(warning).toHaveCount(0);
 });

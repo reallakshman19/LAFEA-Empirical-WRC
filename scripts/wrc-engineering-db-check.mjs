@@ -311,7 +311,7 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   // A case saved before the database: its numbers, its results, no size read into it.
   const old = { version: 1, pipe: { outsideDiameter: 610, wall: 6.35, corrosionAllowance: 0, millTolerance: 0 } };
   const a = runExtPressureCase(old);
-  const b = runExtPressureCase(start);
+  const b = runExtPressureCase(set(start, ['pipe.millTolerance', 0]));
   assert.deepEqual([a.donnell, a.bresse, runUg28Case(a.case)], [b.donnell, b.bresse, runUg28Case(b.case)]);
   assert.equal(a.case.pipe.nps, '');
   // The record: sources, and a check with its own inputs only once it has been used.
