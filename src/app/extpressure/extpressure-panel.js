@@ -31,6 +31,7 @@ import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
 import { UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case, usesTypedB } from './ug28-case.js';
 import { STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
 import { CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.js';
+import { AS_TYPED, metresWarnings } from './metres-check.js';
 import { extPressureSketchSvg } from './extpressure-sketch.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
@@ -53,6 +54,9 @@ const store = {
 };
 
 const CONTROLS = Object.freeze({ prefix: 'extpressure', attr: 'data-ep' });
+
+/** The lengths of one part ('pipe', 'head', 'stays', 'cone') that look typed in metres; `results` when the part shows any. */
+const metresHtml = (part, warnings, results) => (warnings.length ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-${part}-metres"><strong>${warnings.map(esc).join('<br>')}</strong>${results ? ` ${AS_TYPED}` : ''}</div>` : '');
 
 /** The buckled ring, drawn from the FE's one lobe repeated round the pipe (movement exaggerated). SVG. */
 export function modeSvg(result) {
@@ -154,7 +158,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     for (const path of ['ug28.B', 'ug28.headB']) $(`[data-field="${path}"]`).hidden = !usesTypedB(state);
     showInputStatus(host, inputStatus(missing, Object.fromEntries(cardFields(state).map(([path]) => [path, states[path]]))));
     $('[data-slot="sketch"]').innerHTML = extPressureSketchSvg(state);
-    showHtml($('[data-slot="size-warning"]'), result.warning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-size-warning"><strong>${esc(result.warning)}</strong></div>` : '');
+    showHtml($('[data-slot="size-warning"]'), (result.warning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-size-warning"><strong>${esc(result.warning)}</strong></div>` : '') + metresHtml('pipe', metresWarnings(state).pipe, result.ok));
     renderUg28();
     renderStayedPlate();
     renderCone();
@@ -206,7 +210,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     const u = runUg28Case(state);
     if (!u.ok) { slot.innerHTML = `<p class="wrc__help" data-role="ug28-problems">Not checked: ${u.problems.map(esc).join(' ')}</p>`; return; }
     slot.innerHTML = `<h3 class="wrc__h3">The pipe between the rings (UG-28(c)(1))</h3>${ug28Block(u.shell, 'shell', u.P)}
-      ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${u.headWarning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-head-size-warning"><strong>${esc(u.headWarning)}</strong></div>` : ''}${ug28Block(u.head, 'head', u.P)}` : ''}`;
+      ${u.head ? `<h3 class="wrc__h3">The head or sphere (UG-28(d), UG-33)</h3>${u.headWarning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-head-size-warning"><strong>${esc(u.headWarning)}</strong></div>` : ''}${metresHtml('head', metresWarnings(state).head, !u.head.error)}${ug28Block(u.head, 'head', u.P)}` : ''}`;
   }
 
   function verdict(role, ok, text) {
@@ -215,7 +219,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
 
   function renderStayedPlate() {
     const s = runStayedPlate(state);
-    $('[data-slot="stays"]').innerHTML = !s.ok
+    $('[data-slot="stays"]').innerHTML = metresHtml('stays', metresWarnings(state).stays, s.ok) + (!s.ok
       ? `<p class="wrc__help" data-role="stays-problems">Not checked: ${s.problems.map(esc).join(' ')}</p>`
       : `<table class="wrc__table" data-role="stays-table"><tbody>
         ${ug28Row('Plate wall needed, p·√(P / SC)', `${f3(s.tRequired)} mm`)}
@@ -224,7 +228,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
         ${ug28Row('Stress in the stay', `${f2(s.stress)} MPa`)}
         </tbody></table>
         ${verdict('stays-plate-verdict', s.plateOk, `Plate: pitch ${f2(s.p)} mm ${s.plateOk ? 'is within' : 'is above'} the ${f2(s.pMax)} mm this plate allows: ${s.plateOk ? 'acceptable' : 'not acceptable'} by UG-47.`)}
-        ${verdict('stays-stay-verdict', s.stayOk, `Stay: ${f2(s.stress)} MPa ${s.stayOk ? 'is within' : 'is above'} its allowable ${f2(s.Sstay)} MPa.`)}`;
+        ${verdict('stays-stay-verdict', s.stayOk, `Stay: ${f2(s.stress)} MPa ${s.stayOk ? 'is within' : 'is above'} its allowable ${f2(s.Sstay)} MPa.`)}`);
   }
 
   function coneEnd(e, name) {
@@ -255,9 +259,9 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
 
   function renderCone() {
     const r = runConeJunction(state);
-    $('[data-slot="cone"]').innerHTML = !r.ok
+    $('[data-slot="cone"]').innerHTML = metresHtml('cone', metresWarnings(state).cone, r.ok) + (!r.ok
       ? `<p class="wrc__help" data-role="cone-problems">Not checked: ${r.problems.map(esc).join(' ')}</p>`
-      : coneEnd(r.large, 'Large end') + coneEnd(r.small, 'Small end');
+      : coneEnd(r.large, 'Large end') + coneEnd(r.small, 'Small end'));
   }
 
   const feInput = () => ({ input: feExtPressureInput(state), E: Number(state.material.E), nu: Number(state.material.nu) });

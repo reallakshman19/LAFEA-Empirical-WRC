@@ -22,13 +22,13 @@ export const FALSIFIERS = [
   one('a wall in metres is refused', CASE, 'if (problems.length) return { ...base, ok: false, problems };', 'if (problems.length || base.warning) return { ...base, ok: false, problems };'),
   one('a real thin pipe is warned about', 'ui-kit/possible-size.js', 'THIN_WALL_RATIO = 1000', 'THIN_WALL_RATIO = 150'),
   one('a small pipe\'s wall in metres is missed', 'ui-kit/possible-size.js', 'THIN_WALL_RATIO = 1000', 'THIN_WALL_RATIO = 9000'),
-  one('the record leaves the warning out', 'extpressure/extpressure-record.js', 'inputsHtml(c, run.states, run.warning)', "inputsHtml(c, run.states, '')"),
+  one('the record leaves the warning out', 'extpressure/extpressure-record.js', 'inputsHtml(c, run)', "inputsHtml(c, { ...run, warning: '' })"),
   one('no warning for the head', 'extpressure/ug28-case.js', 'headWarning: thinHeadWarning(u.headRo, u.headT)', "headWarning: ''"),
   one('the head is judged by the pipe\'s wall', 'extpressure/ug28-case.js', 'thinHeadWarning(u.headRo, u.headT)', 'thinHeadWarning(u.headRo, t)'),
   one('a head that holds a vacuum is warned about', 'ui-kit/possible-size.js', 'THIN_HEAD_RATIO = 3000', 'THIN_HEAD_RATIO = 300'),
   one('a thick head\'s wall in metres is missed', 'ui-kit/possible-size.js', 'THIN_HEAD_RATIO = 3000', 'THIN_HEAD_RATIO = 12500'),
   one('the head\'s radius is taken for a diameter', 'ui-kit/possible-size.js', 'R / t <= THIN_HEAD_RATIO', 'R / 2 / t <= THIN_HEAD_RATIO'),
   one('a head in metres changes its result', 'extpressure/ug28-case.js', 'const th = num(u.headT);', 'const th = num(u.headT) * (out.headWarning ? 1000 : 1);'),
-  one('the record leaves the head\'s warning out', 'extpressure/extpressure-record.js', "'3.2', u.headWarning)", "'3.2')"),
+  one('the record leaves the head\'s warning out', 'extpressure/extpressure-record.js', "'3.2', u.headWarning, ", "'3.2', '', "),
 ];
 if (isMain(import.meta.url)) runFalsifiers(CHECK, FALSIFIERS);
