@@ -107,7 +107,7 @@ for (const file of ['shoe/shoe-fe-panel', 'trunnion/trunnion-panel', 'barepipe/b
   assert.equal(kt([3.0, 3.03, 3.045]).verdict, 'PASS');
 }
 
-// 5. The buckling pressure: the lobes of the number shown, on every mesh (the tab's example, whose first mesh finds 3).
+// 5. The buckling pressure: the lobes of the number shown, on every mesh (the tab's example without a mill tolerance, as it was until 2026-12-27; its first mesh finds 3).
 {
   const r = (unknowns, lobes, tried) => ({ lobes, pressure: tried[lobes], mesh: { unknowns }, tried: Object.entries(tried).map(([n, pressure]) => ({ lobes: Number(n), pressure })) });
   const runs = [r(3662, 3, { 2: 1.4817764, 3: 1.4750031, 4: 2.6006534 }), r(7888, 2, { 2: 1.412571, 3: 1.4634867 }), r(17592, 2, { 2: 1.3821219, 3: 1.4584847 })];

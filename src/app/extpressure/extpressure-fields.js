@@ -11,7 +11,7 @@ export const EXT_PRESSURE_FIELDS = Object.freeze({
     ...pipeChoiceFields('pipe').size,
     ['pipe.outsideDiameter', 'Pipe outside diameter', 'mm', ''],
     ['pipe.wall', 'Pipe nominal wall', 'mm', 'Mill tolerance and corrosion are taken off it.'],
-    ['pipe.millTolerance', 'Mill tolerance', '%', 'Per cent of the nominal wall (12.5 % for most seamless pipe).'],
+    ['pipe.millTolerance', 'Mill tolerance', '%', 'Per cent of the nominal wall (12.5 % for most seamless pipe, which is the start here). Type 0 for a wall that is already the least it can be.'],
     ['pipe.corrosionAllowance', 'Corrosion allowance', 'mm', ''],
   ],
   rings: [

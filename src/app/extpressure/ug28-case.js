@@ -8,6 +8,7 @@ import { MORE_TABLE_SOURCES } from './ug28-tables-more.js';
 import { MATERIAL_CHARTS, factorAShell, ug28Head, ug28Shell } from './ug28.js';
 import { EXT_PRESSURE_FIELDS } from './extpressure-fields.js';
 import { inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
+import { thinHeadWarning } from '../ui-kit/possible-size.js';
 
 /** The check's own inputs; a saved case without them gets these. */
 export const UG28_DEFAULTS = Object.freeze({ chart: 'typed', temperature: 20, B: '', designPressure: 0.101, headRo: '', headT: '', headB: '' });
@@ -79,7 +80,7 @@ const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v))
 // takes nothing from the FE's modules.
 const wallUsed = (c) => num(c.pipe.wall) * (1 - num(c.pipe.millTolerance) / 100) - num(c.pipe.corrosionAllowance);
 
-/** The UG-28 results for a case: { ok, problems, shell, head, notes }. */
+/** The UG-28 results for a case: { ok, problems, shell, head, headWarning }; headWarning when the head's wall looks typed in metres. */
 export function runUg28Case(c) {
   const u = { ...UG28_DEFAULTS, ...(c.ug28 ?? {}) };
   const Do = num(c.pipe.outsideDiameter);
@@ -98,7 +99,7 @@ export function runUg28Case(c) {
   const B = num(u.B);
   const headB = num(u.headB);
   const common = { chart: typedB ? undefined : u.chart, T: num(u.temperature), elasticModulus: E > 0 ? E : undefined };
-  const out = { ok: true, problems: [], typedB, P };
+  const out = { ok: true, problems: [], typedB, P, headWarning: thinHeadWarning(u.headRo, u.headT) };
   // The pipe between the rings.
   try {
     if (typedB && !(B > 0)) {

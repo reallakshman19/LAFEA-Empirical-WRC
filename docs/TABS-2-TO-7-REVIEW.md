@@ -109,8 +109,8 @@ Check: `scripts/wrc-tabs-last-faults-check.mjs` and its falsifiers.
 
 ## 4. The owner's to decide
 
-- **Mill tolerance on external pressure starts at 0 %.** On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
-  Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. Changing a default waits for the owner.
+- **Mill tolerance on external pressure starts at 0 %** (T7-06). On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
+  Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. **Decided 2026-12-27:** it starts at 12.5 %, and a saved case keeps its own (EXTERNAL-PRESSURE.md).
 - **Moments on the branch tab, with a B31.3 stress check.** Today they are typed in the fatigue screen only. It is a new check, not a repair.
   **Decided 2026-12-27:** built, as a check of its own with every moment blank at the start (T5-02; [BRANCH.md](BRANCH.md), section 7).
 
@@ -121,7 +121,7 @@ Check: `scripts/wrc-tabs-last-faults-check.mjs` and its falsifiers.
 - **Undo on every tab, US units on every tab, load cases on the trunnion tab** (T2-05, T3-05, T4-10, T5-10, T6-10, T7-10): new features.
 - **Tabs that open on an example** (T2-08, T3-06, T4-07, T5-03, T6-08): the starting values are defaults.
 - **Material by grade on the skirt and external pressure tabs** (T6-04, T7-02): needs a source for each grade's composition and chart.
-- **Metres typed as millimetres on the external pressure tab** (T7-07): the classical theory shows 0.000 MPa there. UG-28 stops by itself.
+- **Metres typed as millimetres on the external pressure tab** (T7-07): taken after all on 2026-12-27, with the bare pipe tab's warning (section 3, T4-01; EXTERNAL-PRESSURE.md).
 - **Two shoe tables that scroll sideways at 1,440 px, and the FE table's last column on the bare pipe tab** (T2-03, T4-05): a new layout, to be
   judged on the screen.
 - **Smaller ones left as they are:** a pressure unit for the shoe (T2-05), keeping one's own load cases when a standard shoe is filled in (T2-10), a pad size
