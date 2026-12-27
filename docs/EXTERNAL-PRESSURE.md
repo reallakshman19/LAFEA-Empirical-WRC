@@ -77,3 +77,32 @@ pipe), with 33 or 49 lines across it, and searches n: it starts at Donnell's n a
 the pressure falls, then solves one more each side. Donnell's n is only where the search starts; the answer is the
 FE's own minimum. A half-lobe with planes of symmetry was tried first and failed: the shell core's triangles then
 have a free mode (the same one an even number of lines round the whole ring has).
+
+## The start's mill tolerance, and a wall in metres (2026-12-27)
+
+**The tab starts with a mill tolerance of 12.5 %, not 0 %, on the owner's word ("Yes to all three", 2026-12-27; review finding T7-06).** It is
+an example value like the rest of the start, and is shown as one. The theory, the FE and UG-28 all take it off the nominal wall, so each number of the starting pipe
+moves, and only because its wall goes from 6.35 to 5.556 mm: a 5.55625 mm wall with no tolerance gives the same to the last digit.
+
+| The starting pipe (NPS 24, 6.35 mm, 3,000 mm between rings, closed ends) | At 0 % | At 12.5 % |
+|---|---|---|
+| Wall used, mm | 6.350 | 5.556 |
+| Donnell, MPa (lobes) | 1.325 (2) | 1.014 (2) |
+| Bresse, MPa | 0.512 | 0.341 |
+| Do/t; factor A, Table G | 96.06; 2.574e-4 | 109.79; 2.119e-4 |
+| UG-28 Pa with CS-2 at 20 °C, MPa | 0.3536 | 0.2545 |
+| UG-28 Pa with HA-5 at 20 °C, MPa | 0.3533 | 0.2548 |
+| Shell FE on its three meshes, MPa (lobes) | 1.471 (3), 1.408 (2), 1.377 (2) | 0.998 (3), 0.989 (3), 0.985 (3) |
+| Its convergence | not converged: 2.2 % on the last mesh | pass: 0.4 % |
+
+- **The lobes of the FE** go from two to three: at the thinner wall three lobes buckle first (0.989 against 1.123 MPa on the shown mesh). Donnell's lowest is still at two,
+  where it reads a third high.
+- **Saved cases** keep their results. One saved with a tolerance keeps it. One saved without a tolerance was calculated at 0 %, and opens at 0 %
+  (`EARLIER_MILL_TOLERANCE`). A 0 is shown as "Typed, or the start before 27 December 2026", since a saved case does not say which.
+- **The benchmarks** B1 to B6 and U1 to U9 name their own walls and do not move. The checks that ran the start as a pipe of a known wall now ask for 0 % themselves.
+
+**A wall typed in metres** (T7-07) gets the bare pipe tab's warning under the summary and in the record: a nominal wall of less than a thousandth of the outside
+diameter. The results are not changed. When corrosion leaves no wall at all, the warning stands beside the refusal. The head's own wall, in the UG-28 inputs, is not
+looked at: there a wall in metres fails its check instead of passing it.
+
+Check: `scripts/wrc-ext-pressure-start-check.mjs` (17 falsifiers), and a test in `e2e/ext-pressure.spec.js`.

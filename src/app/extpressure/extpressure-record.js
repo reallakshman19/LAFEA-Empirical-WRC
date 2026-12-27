@@ -50,10 +50,10 @@ function inputTable(c, states, groups) {
   return `<tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>\n${rows.join('\n')}`;
 }
 
-function inputsHtml(c, states) {
+function inputsHtml(c, states, warning) {
   return `<h2>1. Inputs</h2>
 <table data-role="record-inputs">${inputTable(c, states, [['Pipe', EXT_PRESSURE_FIELDS.pipe], ['Rings and ends', EXT_PRESSURE_FIELDS.rings], ['Material', EXT_PRESSURE_FIELDS.material], ['UG-28 code check', ug28Fields(c)]])}
-</table>
+</table>${warning ? `\n<p class="fail" data-role="record-size-warning"><strong>${esc(warning)}</strong></p>` : ''}
 <p class="muted">${c.rings.endLoad ? 'Closed ends: the end thrust is carried along the pipe (hydrostatic).' : 'Pressure on the wall only (lateral).'}</p>
 <div data-role="record-sketch">${extPressureSketchSvg(c)}</div>`;
 }
@@ -161,7 +161,7 @@ export function buildExtPressureRecordHtml(raw, { generatedAt = new Date(), appV
   const limits = [...theoryLimits, ...UG28_LIMIT_NOTES, ...(used(c.stays, STAYS_DEFAULTS) ? STAYS_LIMITS : []), ...(used(c.cone, CONE_DEFAULTS) ? CONE_LIMITS : [])];
   const body = [
     `<h1>Pipe under external pressure: calculation record</h1><div class="muted">${esc(c.title)}</div>${generatedLine(generatedAt, appVersion)}`,
-    inputsHtml(c, run.states), theoryHtml(run), ug28Html(c), staysHtml(c, run.states), coneHtml(c, run.states),
+    inputsHtml(c, run.states, run.warning), theoryHtml(run), ug28Html(c), staysHtml(c, run.states), coneHtml(c, run.states),
     '<p class="muted" data-role="record-no-fe">The shell FE is not part of this record.</p>',
     limitationsHtml(limits.map(esc)),
     '<div class="sign"><div>Prepared by / date</div><div>Checked by / date</div></div>',

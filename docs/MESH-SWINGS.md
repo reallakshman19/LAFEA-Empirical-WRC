@@ -91,6 +91,8 @@ how they settle. "Without the swing" is the old rule on today's stresses.
 | WRC 537: the CAESAR II case, the 36-inch nozzle, the 10-inch trunnion | 13 each | 12, 13, 11 | the same |
 | Skirt, bare pipe, external pressure | 11, 6, 1 | 4, 1, 0 | the same |
 
+External pressure was counted at its start of then, without a mill tolerance. From 2026-12-27 it opens with 12.5 %, and its one number passes (EXTERNAL-PRESSURE.md).
+
 What newly passes, MPa on the three meshes (the second is shown), and what there is to compare it with. None of these cases has a solid model of its own.
 
 | Number | Meshes | Swing | Beside it |

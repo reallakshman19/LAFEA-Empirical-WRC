@@ -98,6 +98,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="summary"></div>
+        <div data-slot="size-warning"></div>
         <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Classical theory (not FE)</h2>
         <div data-slot="theory"></div>
@@ -153,6 +154,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     for (const path of ['ug28.B', 'ug28.headB']) $(`[data-field="${path}"]`).hidden = !usesTypedB(state);
     showInputStatus(host, inputStatus(missing, Object.fromEntries(cardFields(state).map(([path]) => [path, states[path]]))));
     $('[data-slot="sketch"]').innerHTML = extPressureSketchSvg(state);
+    showHtml($('[data-slot="size-warning"]'), result.warning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="extpressure-size-warning"><strong>${esc(result.warning)}</strong></div>` : '');
     renderUg28();
     renderStayedPlate();
     renderCone();
