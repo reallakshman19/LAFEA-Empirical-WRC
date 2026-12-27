@@ -91,10 +91,12 @@ test('the pipe external pressure tab: the UG-28 code check by the chart method',
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
   await tab.locator('[data-ep="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
   await expect(tab.locator('[data-ep="ug28.chart"]')).toHaveValue('CS-2');
+  for (const path of ['ug28.B', 'ug28.headB']) await expect(tab.locator(`[data-ep="${path}"]`)).toBeHidden(); // not used with a table
   await expect(tab.locator('[data-source="ug28.chart"]')).toContainText('yield of 207 MPa (30 ksi) or more');
   await expect(tab.locator('[data-role="ug28-shell-verdict"]')).toBeVisible();
   await tab.locator('[data-ep="material.composition"]').selectOption('18Cr–8Ni');
   await expect(tab.locator('[data-ep="ug28.chart"]')).toHaveValue('typed');
+  await expect(tab.locator('[data-ep="ug28.B"]')).toBeVisible();
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe: factor B, typed');
   await tab.locator('[data-act="reset"]').click();
   await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(6);

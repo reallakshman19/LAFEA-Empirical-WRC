@@ -62,6 +62,9 @@ export function ug28Fields(c) {
   return UG28_FIELDS.map(([path, label, unit, help, flags]) => [path, label, unit, help, { ...flags, required: required[path] ?? true }]);
 }
 
+/** True while factor B is typed: with a material table chosen its two boxes are not used, and the tab puts them away. */
+export const usesTypedB = (c) => !MATERIAL_CHARTS[c.ug28?.chart];
+
 export const UG28_LIMIT_NOTES = Object.freeze([
   'The chart method of ASME VIII-1 UG-28(c)(1) for Do/t of 10 or more, and UG-28(d) / UG-33 for spheres and heads. Do/t below 10 (UG-28(c)(2)), cones, stiffening rings (UG-29) and the knuckle checks of UG-33 are not done.',
   `Factor A: ${UG28_TABLE_SOURCE.tableG}. Do/t 150 to 1000: ${MORE_TABLE_SOURCES.S6}, and ${MORE_TABLE_SOURCES.S7} where the 2015 excerpt is cut off.`,

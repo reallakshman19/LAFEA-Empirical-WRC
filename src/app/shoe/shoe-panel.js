@@ -39,7 +39,7 @@ import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummar
 import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
-import { plateRectangles } from './shoe-weld.js';
+import { planSvg, planView } from './shoe-plan.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 import { showValue, sourceLabel } from './shoe-fields.js';
 import { formFields, isChoice, shoeFieldStates, shoeSchedules, withShoeInput } from './shoe-inputs.js';
@@ -61,37 +61,6 @@ const unitSelect = (path, label) => `<select data-sk="${path.replace('.value', '
 function rowHtml(field) {
   const html = fieldHtml(field, CONTROLS);
   return field[0].endsWith('millTolerance.value') ? html.replace('"wrc__row"', '"wrc__row shoe__row--unit"').replace(/<em>[^<]*<\/em>/u, unitSelect(field[0], field[1])) : html;
-}
-
-/** How the plan is scaled: the centre (cx, cy) and mm → view units (k) that fit the plates and the pad. */
-export function planView(plates, pad) {
-  const rects = plateRectangles(plates);
-  const xs = rects.flatMap((r) => [r.x0, r.x1]);
-  const ys = rects.flatMap((r) => [r.y0, r.y1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const spanX = Math.max(Math.max(...xs) - Math.min(...xs), pad ? Number(pad.length) : 0, 1);
-  const spanY = Math.max(Math.max(...ys) - Math.min(...ys), pad ? Number(pad.width) : 0, 1);
-  return { cx, cy, k: Math.min(300 / spanX, 140 / spanY) };
-}
-
-/** The shoe's plates seen from above: x along the pipe, y around it, in a 320 × 170 view. Each plate can be focused. */
-export function planSvg(plates, pad, { view = planView(plates, pad), selectedId = null } = {}) {
-  const rects = plateRectangles(plates);
-  const { cx, cy, k } = view;
-  const X = (x) => 160 + (x - cx) * k;
-  const Y = (y) => 80 - (y - cy) * k;
-  const padRect = pad ? `<rect class="shoe__pad" x="${X(cx - pad.length / 2)}" y="${Y(cy + pad.width / 2)}" width="${pad.length * k}" height="${pad.width * k}"/>` : '';
-  const name = (p, i) => `${p.kind === 'web' ? 'Web' : 'Gusset'} ${i + 1}`;
-  const plateRects = rects.map((r, i) => {
-    const p = plates[i];
-    const label = `${name(p, i)}: ${fmt(Number(p.length), 0)} × ${fmt(Number(p.thickness), 1)} mm at ${fmt(Number(p.x), 0)}, ${fmt(Number(p.y), 0)}. Drag or use the arrow keys to move it; Delete takes it away; Enter types its size.`;
-    return `<rect class="shoe__plate shoe__plate--${p.kind}${p.id === selectedId ? ' is-selected' : ''}" data-plate-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(label)}"
-      x="${X(r.x0)}" y="${Y(r.y1)}" width="${Math.max((r.x1 - r.x0) * k, 2)}" height="${Math.max((r.y1 - r.y0) * k, 2)}"><title>${esc(label)}</title></rect>`;
-  }).join('');
-  return `<svg class="shoe__plan" viewBox="0 0 320 170" role="group" aria-label="Plan of the shoe: ${rects.length} plates${pad ? ' on a pad' : ''}. Along the pipe is left to right.">
-    ${padRect}${plateRects}
-    <text x="4" y="166" class="shoe__axis">along the pipe →</text></svg>`;
 }
 
 export function mountShoeCalculator(host) {

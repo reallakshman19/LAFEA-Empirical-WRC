@@ -85,20 +85,42 @@ What stands behind each rule:
 
 Check: `scripts/wrc-fewer-clicks-check.mjs` and its falsifiers.
 
-## 3. The owner's to decide
+## 3. Small faults left over
+
+Five findings that the first two rounds missed or only half covered.
+
+| Finding | What was seen | Now |
+| --- | --- | --- |
+| T2-09, shoe | a blank web length, gusset length or plate thickness put NaN in the plan's drawing | a sentence stands in place of the plan; the check waits for the size, as it did |
+| T3-09, trunnion | the pad's thickness, cleared to type another, put NaN in the section through the weld | the section is not drawn until it is typed |
+| T5-07, branch | the example's allowable showed as 136.55172413793105 | it shows as 136.55; the case and the check keep it whole |
+| T7-04, external pressure | the two boxes for a typed factor B stayed with a material table chosen | they are put away; what they hold is kept |
+| T4-01, bare pipe | a wall of 0.00953 on a 161.9 mm radius gave its stress without a word | a warning under the verdict and in the record; the result is not changed |
+
+- **T2-09, the other half:** the Plates table does not keep the old length beside a blank one: it goes blank too. For a shoe with plates of its own, as "From the
+  database" fills it, the web length box is put away and the plates' own lengths count.
+- **T3-09:** ticking the pad does not do it by itself, since its thickness starts at a number. Clearing the thickness does, once a weld leg is typed.
+- **T5-07:** the rule is for every tab on the page kit: a number of more than 12 figures is what a conversion left, and shows two decimals or five figures. A shorter one, so any that
+  is typed by hand, is shown as it is.
+- **T4-01:** the warning starts at a wall of a thousandth of the diameter. That is no limit of the method. It is where the app's UG-28 check stops too (Figure G's last line), and the thinnest
+  wall of ASME B36.10M and B36.19M is a 171st. Every wall in those tables, typed in metres, is past it.
+
+Check: `scripts/wrc-tabs-last-faults-check.mjs` and its falsifiers.
+
+## 4. The owner's to decide
 
 - **Mill tolerance on external pressure starts at 0 %.** On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
   Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. Changing a default waits for the owner.
 - **Moments on the branch tab, with a B31.3 stress check.** Today they are typed in the fatigue screen only. It is a new check, not a repair.
 
-## 4. Not taken
+## 5. Not taken
 
 - **Phone layout** (T2-06, T3-04, T4-04, T5-06, T6-06): out of scope for this app, by the owner.
 - **FE results that do not settle** (T3-07, T4-09, T6-07): a mesh or model change. The tabs already say so beside each number.
 - **Undo on every tab, US units on every tab, load cases on the trunnion tab** (T2-05, T3-05, T4-10, T5-10, T6-10, T7-10): new features.
 - **Tabs that open on an example** (T2-08, T3-06, T4-07, T5-03, T6-08): the starting values are defaults.
 - **Material by grade on the skirt and external pressure tabs** (T6-04, T7-02): needs a source for each grade's composition and chart.
-- **Metres typed as millimetres** (T4-01, T7-07): a wall too thick for the pipe is refused now; a guess at the unit is not made.
+- **Metres typed as millimetres on the external pressure tab** (T7-07): the classical theory shows 0.000 MPa there. UG-28 stops by itself.
 - **Two shoe tables that scroll sideways at 1,440 px, and the FE table's last column on the bare pipe tab** (T2-03, T4-05): a new layout, to be
   judged on the screen.
 - **Smaller ones left as they are:** a pressure unit for the shoe (T2-05), keeping one's own load cases when a standard shoe is filled in (T2-10), a pad size
