@@ -15,6 +15,7 @@ import '../shoe/shoe.css';
 import '../convergence/convergence.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
+import { feOverLimitHtml } from '../convergence/fe-over-limit.js';
 import { skirtConvergence } from '../convergence/skirt-series.js';
 import '../stress-categories/stress-categories.css';
 import { categoriesHtml } from '../stress-categories/category-view.js';
@@ -26,7 +27,7 @@ import { SKIRT_FE_LIMITS, skirtFeSpec } from './skirt-fe.js';
 import { skirtSketchSvg } from './skirt-sketch.js';
 import { esc, inputRequiredText } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
 
 export const SHELL_ESTIMATE_LIMITS = Object.freeze([
   'Thin-shell theory for a long cylinder (Timoshenko), the skirt\'s temperature from the fin profile, uniform through its wall.',
@@ -119,6 +120,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Hand check (CRF workbook) and fin theory</h2>
         <div data-slot="hand"></div>
         <div data-slot="profile"></div>
@@ -177,7 +179,6 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
           <p class="wrc__help">Mean radius ${f1(shell.radius)} mm; β = ${f4(shell.beta)} /mm, so the bending dies out within about ${f1(Math.PI / shell.beta)} mm.${shell.semiInfinite ? '' : ' The skirt is short (β·h below 3): the long-cylinder formula is rough.'}</p>`
         : `<p class="wrc__help" data-role="skirt-shell-refused">${result.shellReasons.map(esc).join(' ')}</p>`;
     }
-    $('[data-role="skirt-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
   }
 
@@ -186,22 +187,32 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
 
   function renderFe() {
     const running = run?.status === 'running';
+    $('[data-role="skirt-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; return; }
+    const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
+    if (!run) { showOver(''); setStatus(''); out.innerHTML = ''; return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; return; }
+    if (!run.results.length) { showOver(''); out.innerHTML = ''; return; }
     const hand = runSkirtCase(run.state);
     if (!hand.ok) { out.innerHTML = ''; return; }
     const c = skirtFeComparison(shownResults(run.results), hand);
     const judging = running && run.levels.length > 2;
     const study = skirtConvergence(run.results);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
+    if (run.key === runKey()) {
+      // The limit is the case's own as it stands now: the FE does not depend on it.
+      const now = skirtFeComparison(shownResults(run.results), result?.ok ? result : hand);
+      showOver(feOverLimitHtml({
+        role: 'skirt', check: 'the shell estimate', passes: Boolean(result?.shell?.screen?.pass), judging,
+        findings: now.screen && !now.screen.pass ? [{ what: 'Thermal range, linearised membrane + bending', ...now.screen, judged: judgedOf(study, 'screen') }] : [],
+      }));
+    } else showOver('');
     out.innerHTML = `<p class="wrc__help" data-role="skirt-fe-mesh">Mesh: ${run.results.map((x) => `${x.elements.toLocaleString('en')} elements (${x.geometry.nT} through each wall)`).join(', then ')}. Heat balance ${c.last.heat.balance.toExponential(1)}. MPa, °C, mm.</p>
       <table class="wrc__table" data-role="skirt-fe-table"><thead><tr><th>Result</th><th>FE</th><th>Workbook</th><th>Fin theory</th><th>Convergence</th></tr></thead><tbody>
       <tr><td>Skirt's top, mid-wall</td><td>${f1(c.skirtTopC)} °C</td><td>${f1(hand.case.design.topC)} °C (assumed)</td><td>${f1(hand.case.design.topC)} °C (assumed)</td>${verdict('top-c')}</tr>

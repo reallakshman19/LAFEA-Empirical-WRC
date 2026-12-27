@@ -173,6 +173,16 @@ export function growthWithOwnAlpha(result, c) {
   return { ...result, growthMm: result.growthMm * ratio, growthFromMean: result.growthFromMean * ratio };
 }
 
+/**
+ * The sentence that refuses a skirt standing wholly inside the vessel, or ''. The shell estimate holds the skirt's top to
+ * the vessel at the skirt's own radius, and there is no vessel wall there. A skirt flush with the outside of a thinner
+ * shell has its inside a little within Ri: that is a real detail, so only the skirt's outside is held to Ri.
+ */
+export function skirtInsideVessel({ Ri, Rsi, thicknessMm }) {
+  if (!(Ri > 0) || !(Rsi + thicknessMm <= Ri)) return '';
+  return `The skirt cannot be there: its outside radius, ${Rsi + thicknessMm} mm, is within the vessel's inside radius, ${Ri} mm. Enter the skirt's own inside radius: the vessel's inside radius plus the shell wall when the skirt lines up with the shell's outside.`;
+}
+
 /** Runs the hand checks. { ok, reasons, missing, workbook, fin, shell, states }. */
 export function runSkirtCase(raw) {
   const c = normalizeSkirtCase(raw);
@@ -201,6 +211,7 @@ export function runSkirtCase(raw) {
   else if (!(v.E > 0)) shellReasons.push('E must be above zero.');
   else if (!(v.nu > 0 && v.nu < 0.5)) shellReasons.push('Enter ν between 0 and 0.5.');
   else if (!(v.Rsi > 0)) shellReasons.push('The skirt inside radius must be above zero.');
+  else if (skirtInsideVessel(v)) shellReasons.push(skirtInsideVessel(v));
   if (!shellReasons.length) {
     const radius = v.Rsi + v.thicknessMm / 2;
     const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alphaTop, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });

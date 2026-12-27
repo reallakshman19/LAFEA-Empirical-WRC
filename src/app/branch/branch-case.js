@@ -12,6 +12,7 @@
 import { branchReinforcement, WORKBOOK_EXAMPLE } from './branch-reinforcement.js';
 import { b31_3TableD300, epriBranchFactors } from './branch-sif.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
+import { wallProblem } from '../ui-kit/possible-size.js';
 import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 export const BRANCH_CASE_VERSION = 2;
@@ -113,7 +114,8 @@ export function runBranchCase(raw) {
   const reasons = missing.length ? [inputRequiredText(missing)] : zeros;
   const reinforcement = reasons.length ? { ok: false, reasons } : branchReinforcement(reinforcementInput(c));
   const dims = factorDimensions(c);
-  const okDims = dims.runOutsideDiameter > 0 && dims.runWall > 0 && dims.branchOutsideDiameter > 0 && dims.branchWall > 0 && !(c.pad.on && isBlank(c.pad.thickness));
+  const possible = !wallProblem('', c.run.outsideDiameter, c.run.wall) && !wallProblem('', c.branch.outsideDiameter, c.branch.wall);
+  const okDims = possible && dims.runOutsideDiameter > 0 && dims.runWall > 0 && dims.branchOutsideDiameter > 0 && dims.branchWall > 0 && !(c.pad.on && isBlank(c.pad.thickness));
   const d300 = okDims ? b31_3TableD300({ ...dims, pad: c.pad.on ? { T: num(c.pad.thickness) } : null }) : null;
   const epri = okDims ? epriBranchFactors(dims) : null;
   const status = missing.length ? INPUT_REQUIRED : reinforcement.ok ? 'CALCULATED' : 'NOT_CALCULATED';

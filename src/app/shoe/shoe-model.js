@@ -95,5 +95,19 @@ export function plateProblems(plates) {
   return problems;
 }
 
+/**
+ * A pad that does not reach the ends of the shoe's weld lines, as a list of one sentence; [] when it does. Kellogg's
+ * stress at the shoe adds the pad to the pipe's wall under every weld line, so a line past the pad's edge would be given a
+ * wall it does not have. The pad is centred under the shoe, as the plan draws it. Every pad of the standard shoes reaches.
+ */
+export function padProblem(pad, plates) {
+  const s = plateSegments(plates);
+  const span = (a, b) => { const v = s.flatMap((x) => [x[a], x[b]]); return Math.max(...v) - Math.min(...v); };
+  const along = span('x1', 'x2');
+  const around = span('y1', 'y2');
+  if (Number(pad.length) >= along - 1e-9 && Number(pad.width) >= around - 1e-9) return [];
+  return [`The pad, ${Number(pad.length)} mm along the pipe and ${Number(pad.width)} mm around it, is smaller than the shoe on it: the shoe's welds take ${Number(along.toFixed(1))} by ${Number(around.toFixed(1))} mm. Make the pad at least that size, or take it out.`];
+}
+
 /** The weld outline's line properties for a list of plates (see weld-outline.js). */
 export const shoeOutline = (plates) => outlineProperties(plateSegments(plates));

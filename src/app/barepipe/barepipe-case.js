@@ -102,7 +102,7 @@ export function barePipeFieldStates(c) {
 export function handInput(c) {
   return {
     R: c.pipe.outsideRadius, Tnom: c.pipe.wall, tolerance: c.pipe.tolerance, corrosion: c.pipe.corrosion,
-    padThickness: c.pad.on ? c.pad.thickness : 0, padTolerance: c.pad.on ? c.pad.tolerance : 0,
+    padSize: c.pad.on ? { length: c.pad.length, width: c.pad.width } : null, padThickness: c.pad.on ? c.pad.thickness : 0, padTolerance: c.pad.on ? c.pad.tolerance : 0,
     length: c.bearing.length, width: c.bearing.width, load: c.load.F, Sh: c.design.Sh,
   };
 }

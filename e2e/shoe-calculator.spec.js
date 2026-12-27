@@ -54,6 +54,16 @@ test('a big axial load fails, the criteria change the allowable, and a bad input
   await expect(shoe.locator('[data-role="shoe-kellogg"] [data-place="SHOE"] [data-sc]')).toHaveAttribute('data-sc', sc);
   await expect(shoe.locator('[data-role="shoe-kellogg"] caption')).toContainText('Allowable 319.2 MPa');
 
+  // The sketch shows the loads of the case picked, not always the first's (docs/TABS-2-TO-7-REVIEW.md).
+  await expect(shoe.locator('[data-role="sketch-loads"]')).toContainText('WL 200 kN');
+  await shoe.locator('[data-act="pickCase"][data-index="0"]').click();
+  await expect(shoe.locator('[data-role="sketch-loads"]')).not.toContainText('WL 200 kN');
+  // A wall that cannot be.
+  await shoe.locator('[data-sk="pipe.wall"]').fill('200');
+  await expect(shoe.locator('[data-role="shoe-problems"]')).toContainText('The pipe cannot exist');
+  await expect(summary).toHaveAttribute('data-pass', 'blocked');
+  await shoe.locator('[data-sk="pipe.wall"]').fill('9.27');
+
   await shoe.locator('[data-sk="shoe.weldLeg"]').fill('0');
   await expect(shoe.locator('[data-role="shoe-problems"]')).toContainText('The weld leg must be more than 0.');
   await expect(summary).toHaveAttribute('data-pass', 'blocked');

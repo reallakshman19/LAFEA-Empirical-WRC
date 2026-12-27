@@ -27,13 +27,14 @@ import { MODELLER_URL, takeArrival } from '../modeller/tab-arrival.js';
 import { KELLOGG_ALLOWABLE_CAP, TRUNNION_HAND_LIMITS } from './trunnion-kellogg.js';
 import { esc } from '../ui-kit/fields.js';
 import { fillControls, groupHtml, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
 import { TRUNNION_FE_LIMITS, TRUNNION_FE_MAX_RATIO } from './trunnion-fe.js';
 import { feCompareProblems, feTrunnionInput, noGoverningWords, trunnionFeComparison } from './trunnion-compare.js';
 import { mountTrunnionJoint } from './trunnion-joint-panel.js';
 import { trunnionSketchSvg } from './trunnion-sketch.js';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell } from '../convergence/verdict-chip.js';
+import { categoriesOver, feOverLimitHtml } from '../convergence/fe-over-limit.js';
 import { trunnionConvergence } from '../convergence/trunnion-series.js';
 import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
@@ -89,6 +90,7 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       <div class="wrc__results" aria-live="polite">
         <div data-slot="modellerNote" hidden></div>
         <div data-slot="verdict"></div>
+        <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Hand checks</h2>
         <div data-slot="hand"></div>
         <h2 class="wrc__h3">Weld at the pipe</h2>
@@ -165,7 +167,6 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
       ? `<table class="wrc__table" data-role="wrc-table"><thead><tr><th>Point</th><th>Around</th><th>Along</th><th>Shear</th><th>Stress intensity</th></tr></thead><tbody>${wrc.rows.map((r) => `<tr><td>${esc(r.location)}</td><td>${f1(r.circumferential)}</td><td>${f1(r.longitudinal)}</td><td>${f1(r.shear)}</td><td>${f1(r.stressIntensity)}</td></tr>`).join('')}</tbody></table>
          <p class="wrc__help">The WRC 537 calculator on the same pipe and trunnion (wall less mill tolerance and corrosion), every direction of the loads tried, the worst shown; with pressure (thin shell), Kn = Kb = 1. At the trunnion ${state.pad.on ? '(the pad edge is checked in the WRC 537 tab)' : ''}. MPa.</p>`
       : `<p class="wrc__help" data-role="wrc-refused"><strong>WRC 537 does not cover this trunnion:</strong> ${(wrc.reasons ?? []).map((r) => esc(r.text)).join(' ')} Kellogg and the shell FE still apply.</p>`;
-    $('[data-role="trunnion-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     renderFe();
     joint.refresh();
   }
@@ -175,16 +176,18 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
 
   function renderFe() {
     const running = run?.status === 'running';
+    $('[data-role="trunnion-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
-    if (!run) { setStatus(''); out.innerHTML = ''; fatigue.refresh(); return; }
+    const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
+    if (!run) { showOver(''); setStatus(''); out.innerHTML = ''; fatigue.refresh(); return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (running) setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
-    if (!run.results.length) { out.innerHTML = ''; fatigue.refresh(); return; }
+    if (!run.results.length) { showOver(''); out.innerHTML = ''; fatigue.refresh(); return; }
     // The unit cases do not depend on the loads: while the geometry is the run's, the FE follows the loads as typed.
     const now = run.key === runKey() ? state : run.state;
     const kellogg = runTrunnionCase(now).kellogg;
@@ -194,9 +197,16 @@ export function mountTrunnionCalculator(host, { worker: makeWorker } = {}) {
     const study = trunnionConvergence(now, kellogg, run.results, { toes: true });
     const categories = trunnionCategories(now, last);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging: running && run.levels.length > 2 });
+    // Only for the pipe and trunnion on the screen: a run of another one says nothing about this verdict.
+    if (run.key === runKey()) {
+      showOver(feOverLimitHtml({
+        role: 'trunnion', check: 'the hand check', passes: kellogg.ok && kellogg.pass, judging: running && run.levels.length > 2,
+        findings: categoriesOver(categories, (item) => judgedOf(study, toeVerdictId(item))),
+      }));
+    } else showOver('');
     out.innerHTML = `<p class="wrc__help" data-role="trunnion-fe-mesh">Mesh: ${run.results.map((r) => `${r.mesh.unknowns.toLocaleString('en')} unknowns`).join(', then ')}. Pipe ${f1(last.geometry.L)} mm long; d/D ${f2(last.geometry.dOverD)}, β ${f2(last.geometry.beta)}. MPa.</p>
       <table class="wrc__table" data-role="trunnion-fe-table"><thead><tr><th>Where</th><th>Kellogg, no pressure</th><th>Shell FE hot spot</th><th>FE ÷ Kellogg</th><th>Beam stress taken away</th><th>Convergence</th><th>Read at</th></tr></thead><tbody>
-      ${cmp.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${verdict(`row-${i}`)}<td>${esc(r.location ?? '—')}</td></tr>`).join('')}
+      ${cmp.rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${f1(r.kellogg)}</td><td>${f1(r.fe)}</td><td>${f2(r.ratio)}</td><td>${f1(r.beam)}</td>${verdict(`row-${i}`)}<td>${esc(r.location ?? '—')}${r.alike.length ? ` <small>(${esc(r.alike.join(', '))} alike, signs dropped)</small>` : ''}</td></tr>`).join('')}
       </tbody></table>
       ${cmp.notes.map((n) => `<p class="wrc__help" data-role="trunnion-fe-note-${n.id}"><strong>${esc(n.text)}</strong></p>`).join('')}
       <p class="wrc__help" data-role="trunnion-fe-governing">With signs, at the weld (beside WRC 537's 8 points; no pressure): ${cmp.governing ? `the governing stress intensity is ${f1(cmp.governing.signed.stressIntensity)} MPa at ${esc(cmp.governing.location)}` : `no governing stress intensity, ${noGoverningWords(cmp.notes)}`}.</p>

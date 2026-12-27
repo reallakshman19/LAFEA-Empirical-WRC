@@ -101,6 +101,44 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Input required: Corrosion allowance');
 });
 
+// The review's case 3A (docs/TABS-2-TO-7-REVIEW.md): Kellogg passes at 0.89 of the thermal range limit, and the FE at the weld
+// is over it. The warning stands beside the verdict, the verdict itself stays, and it goes with another trunnion.
+test('the pipe trunnion tab: a warning beside a pass when the FE is over its limit', async ({ page }) => {
+  test.setTimeout(240000);
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'TRUNNION'); });
+  await page.reload();
+  const tab = page.locator('[data-empirical-subview="TRUNNION"]');
+  const type = async (values) => { for (const [path, value] of Object.entries(values)) await tab.locator(`[data-tk="${path}"]`).fill(value); };
+  await type({ 'pipe.outsideDiameter': '273', 'pipe.wall': '9.27', 'trunnion.outsideDiameter': '168.3', 'trunnion.wall': '7.11', 'design.pressure': '2', 'design.Sh': '137.88', 'loads.FA': '-15000', 'loads.FL': '0', 'loads.FC': '5000' });
+  await tab.locator('[data-tk="pad.on"]').uncheck();
+  await tab.locator('[data-tk="design.thermal"]').check();
+  const verdict = tab.locator('[data-role="trunnion-verdict"]');
+  const over = tab.locator('[data-role="trunnion-fe-over"]');
+  const stale = tab.locator('[data-role="trunnion-fe-stale"]');
+  const run = async () => {
+    await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+    await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Done in', { timeout: 100000 });
+  };
+  await expect(verdict).toContainText('Passes');
+  await expect(over).toHaveCount(0);
+  await tab.getByLabel('Then two finer meshes, to judge whether each number has converged').uncheck();
+  await run();
+  await expect(over).toContainText('The hand check passes, but the FE is over its limit.');
+  await expect(over).toContainText('against 413.6 MPa');
+  await expect(over).toContainText('was not judged');
+  await expect(verdict).toContainText('Passes');
+  // Around the pipe both sides of the trunnion are alike once the signs are dropped: the one highest with them is named.
+  await expect(tab.locator('[data-role="trunnion-fe-table"] tbody tr').nth(1).locator('td').last()).toHaveText('Du (Cu alike, signs dropped)');
+
+  await tab.locator('[data-tk="trunnion.arm"]').fill('310');
+  await expect(stale).toBeVisible();
+  await expect(over).toHaveCount(0);
+  await run();
+  await expect(stale).toBeHidden(); // a new run is this case's own
+  await expect(over).toBeVisible();
+});
+
 // Roadmap R5.1 (docs/TRUNNION-RECORD.md): Input required names a blank input; the sketch; the weld at the pipe
 // (TRN-001 VR-01's ring); the record to download, with its benchmark cases; the case in the project file.
 test('the pipe trunnion tab: input required, sketch, weld check, two weld joints and the validation record', async ({ page }) => {

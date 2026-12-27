@@ -9,6 +9,7 @@ import '../convergence/convergence.css';
 import '../stress-categories/stress-categories.css';
 import { FE_LEVELS, SHOWN_MESHES, convergenceHtml, judgedOf, shownResults } from '../convergence/convergence-view.js';
 import { verdictCell, verdictChip } from '../convergence/verdict-chip.js';
+import { categoriesOver, feOverLimitHtml } from '../convergence/fe-over-limit.js';
 import { shoeConvergence } from '../convergence/shoe-series.js';
 import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
@@ -44,10 +45,11 @@ export function whereWords(row, shoe, L) {
 }
 
 /**
- * Mounts the section in `slot`. options: { getState () → the tab's case, worker () → a Worker (for tests) }.
+ * Mounts the section in `slot`. options: { getState () → the tab's case, onOver (passes → HTML) → told how to word the
+ * warning beside the tab's verdict (fe-over-limit.js; '' while there is none), worker () → a Worker (for tests) }.
  * Returns { refresh } (the tab calls it after every edit, so a run of a changed shoe says so).
  */
-export function mountShoeFePanel(slot, { getState, worker: makeWorker, weldWorker } = {}) {
+export function mountShoeFePanel(slot, { getState, onOver = () => {}, worker: makeWorker, weldWorker } = {}) {
   const startWorker = makeWorker ?? (() => new Worker(new URL('./shoe-fe-worker.js', import.meta.url), { type: 'module' }));
   slot.innerHTML = `
     <p class="wrc__help">The tab's shoe as a shell model: the pipe clamped at both ends (the shoe or pad length plus twice the outside diameter long), each plate a flat shell, the pad added to the pipe's wall, the loads at the shoe's base. Beside each of Kellogg's stresses (without its pressure term, as the model has no pressure): the structural hot-spot stress at the weld toe (IIW, from 0.4 and 1.0 wall thicknesses out), along the pipe beside SL and around it beside SC, the larger of the outside and inside surfaces, with the pipe's own beam stress taken away. Both with the same walls (less mill tolerance and corrosion) and signs disregarded. A cross-check, not a verdict: no number above changes.</p>
@@ -99,13 +101,26 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker, weldWorke
     $('[data-act="feRun"]').disabled = running;
     $('[data-act="feStop"]').hidden = !running;
     $('[data-role="shoe-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey(getState()));
-    if (!run) { setStatus(''); $('[data-slot="fe-results"]').innerHTML = ''; return; }
+    if (!run) { setStatus(''); $('[data-slot="fe-results"]').innerHTML = ''; tellOver(); return; }
     const secs = Math.round((Date.now() - run.started) / 1000);
     if (run.status === 'running') setStatus(`Solving mesh ${run.results.length + 1} of ${run.levels.length}… ${secs} s (about a minute a mesh; the page stays usable).`);
     else if (run.status === 'error') setStatus(run.results.length ? `Mesh ${run.results.length + 1} could not be solved (${esc(run.error)}): the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : `The shell FE could not run: ${esc(run.error)}`);
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     renderResults();
+    tellOver();
+  }
+
+  /** For the tab's verdict: the load cases that pass by hand and are over in the FE, while the run is of the shoe as it is now. */
+  function tellOver() {
+    if (!run?.results.length || run.key !== runKey(getState())) { onOver(() => ''); return; }
+    const study = shoeConvergence(run.state, run.results);
+    const categories = shoeCategories(run.state, shownResults(run.results).at(-1));
+    const judging = run.status === 'running' && run.levels.length > 2;
+    onOver((passes) => feOverLimitHtml({
+      role: 'shoe', check: 'the hand check', passes: true, judging,
+      findings: categories.flatMap((c, k) => (passes[k] ? categoriesOver(c, (item) => judgedOf(study, toeVerdictId(item, `${k}-`)), `Case "${run.state.cases[k].name}", `) : [])),
+    }));
   }
 
   function renderResults() {
@@ -172,5 +187,5 @@ export function mountShoeFePanel(slot, { getState, worker: makeWorker, weldWorke
     else if (act === 'weldStop') weldRun.stop();
   });
   render();
-  return { refresh: () => { refreshFatigue(); if (run) $('[data-role="shoe-fe-stale"]').hidden = !(run.results.length && run.key !== runKey(getState())); } };
+  return { refresh: () => { refreshFatigue(); if (run) $('[data-role="shoe-fe-stale"]').hidden = !(run.results.length && run.key !== runKey(getState())); tellOver(); } };
 }

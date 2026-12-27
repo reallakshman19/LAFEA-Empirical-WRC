@@ -149,4 +149,10 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('where that report reads its own');
+  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden(); // a new run is this case's own
+
+  // A wall of half the diameter or more is no pipe: no areas and no factors (docs/TABS-2-TO-7-REVIEW.md).
+  await tab.locator('[data-bk="run.wall"]').fill('100');
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('The run pipe cannot exist: its wall, 100 mm, is not less than half its outside diameter, 168.3 mm.');
+  await expect(tab.locator('[data-role="branch-steps"]')).toHaveCount(0);
 });
