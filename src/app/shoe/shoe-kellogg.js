@@ -22,6 +22,7 @@
  * The allowable comes in already chosen for the load case (the owner's criteria set, batch 3). Units: N, mm, MPa.
  * Pure: no DOM.
  */
+import { wallProblems } from '../ui-kit/possible-size.js';
 import { lineLoads, outlineProperties } from './weld-outline.js';
 
 /** A thickness less its mill tolerance: `{ value, unit: '%' | 'mm' }`, % of the nominal thickness. */
@@ -70,6 +71,7 @@ export function kelloggShoeCheck({ pipe, pad = null, outline, height, loads, pre
   const R = Number(pipe.outsideDiameter) / 2;
   const tc = lessMillTolerance(Number(pipe.wall), pipe.millTolerance) - (Number(pipe.corrosionAllowance) || 0);
   if (!(R > 0)) reasons.push('Enter the pipe outside diameter.');
+  reasons.push(...wallProblems(['The pipe', pipe.outsideDiameter, pipe.wall]));
   if (!(tc > 0)) reasons.push('The pipe wall less its mill tolerance and corrosion allowance must be more than 0.');
   if (!(allowable > 0)) reasons.push('Enter the allowable stress for this load case.');
   const ML = (Number(loads.WL) || 0) * (Number(height) || 0);

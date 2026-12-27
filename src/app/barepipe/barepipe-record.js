@@ -63,7 +63,7 @@ function verdictHtml(run) {
   if (run.status === 'INPUT_REQUIRED') return `<h2>3. Result</h2><p data-role="record-verdict" class="fail">Input required: ${run.missing.map(esc).join(', ')}.</p>`;
   if (!h.ok) return '<h2>3. Result</h2><p data-role="record-verdict" class="fail">Not calculated.</p>';
   const k = run.check;
-  const own = `The workbook's figure for comparison: S ${fmt(h.S, 2)} MPa, ratio ${fmt(h.ratio, 3)}.`;
+  const own = `The workbook's figure for comparison: S ${fmt(h.S, 2)} MPa, ratio ${fmt(h.ratio, 3)}.${run.warning ? ` <strong data-role="record-size-warning">${esc(run.warning)}</strong>` : ''}`;
   if (!k.ok) return `<h2>3. Result</h2><p data-role="record-verdict" class="fail"><strong>No verdict.</strong> ${k.reasons.map(esc).join(' ')} ${own}</p>`;
   return `<h2>3. Result</h2><p data-role="record-verdict" class="${k.pass ? 'pass' : 'fail'}"><strong>${k.pass ? 'Passes' : 'Fails'}:</strong> shell theory ${fmt(k.stress, 1)} MPa at ${k.at} (${k.surface}) against ${k.limit.factor} × Sh = ${fmt(k.allowable, 2)} MPa (ratio ${fmt(k.ratio, 3)}). ${own}</p>
 <table data-role="record-limits"><tr><th>Limit on the stress</th><th>Allowable, MPa</th><th>Ratio</th><th>Source</th></tr>

@@ -56,6 +56,21 @@ export function trunnionFeNotes(raw, result) {
 /** Why no governing stress is named: a toe that cannot be read, or a load still blank. */
 export const noGoverningWords = (notes) => (notes.some((n) => n.id === 'unread') ? 'as C and D cannot be read' : 'until every load is typed');
 
+/** Two points whose stresses with signs dropped differ by less than this share are one value: the mesh is not exactly symmetric. */
+const ALIKE = 1e-3;
+/**
+ * The highest stress of a place with signs dropped, and where. Opposite sides of the trunnion are alike once signs are
+ * dropped, so the point named is, of those alike, the one with the higher stress for the loads as entered; the others are
+ * kept in `alike`. Before this the first in the list was named: a trunnion governed at Du read "Cu".
+ */
+function highestAt(rows, key, signedKey) {
+  const value = Math.max(0, ...rows.map((r) => r.kellogg[key]));
+  if (!(value > 0)) return { value };
+  const same = rows.filter((r) => r.kellogg[key] >= value * (1 - ALIKE));
+  const named = same.reduce((a, b) => (Math.abs(b.signed[signedKey]) > Math.abs(a.signed[signedKey]) ? b : a));
+  return { value, location: named.location, alike: same.filter((r) => r !== named).map((r) => r.location) };
+}
+
 /** The FE result (one mesh) combined for the case. A place with a point that cannot be read has no largest stress, and the
  * weld then no governing one (null): the points that are left may not hold it. */
 export function combineFe(result, raw) {
@@ -74,10 +89,11 @@ export function combineFe(result, raw) {
   const places = {};
   const unread = new Set(rows.filter((r) => !Number.isFinite(r.signed.stressIntensity)).map((r) => r.place));
   for (const place of unread) places[place] = { along: { value: NaN }, around: { value: NaN } };
-  for (const r of rows.filter((x) => !unread.has(x.place))) {
-    const p = (places[r.place] ??= { along: { value: 0 }, around: { value: 0 } });
-    if (r.kellogg.along > p.along.value) p.along = { value: r.kellogg.along, location: r.location, beam: r.kellogg.beam };
-    if (r.kellogg.around > p.around.value) p.around = { value: r.kellogg.around, location: r.location };
+  for (const place of new Set(rows.map((r) => r.place).filter((p) => !unread.has(p)))) {
+    const at = rows.filter((r) => r.place === place);
+    const along = highestAt(at, 'along', 'longitudinal');
+    const around = highestAt(at, 'around', 'circumferential');
+    places[place] = { along: { ...along, ...(along.value > 0 ? { beam: at.find((r) => r.location === along.location).kellogg.beam } : {}) }, around };
   }
   const weld = rows.filter((r) => r.place === 'WELD');
   const governing = unread.has('WELD') ? null : weld.reduce((a, b) => (b.signed.stressIntensity > a.signed.stressIntensity ? b : a));
@@ -104,7 +120,7 @@ export function trunnionFeComparison(raw, kellogg, results) {
         const hand = place[stress] - pressure;
         rows.push({
           place: place.id, label: `${place.label}, ${stress === 'SL' ? 'along the pipe (SL)' : 'around the pipe (SC)'}`,
-          kellogg: hand, fe: fe?.value, ratio: fe ? fe.value / hand : NaN, location: fe?.location, beam: fe?.beam,
+          kellogg: hand, fe: fe?.value, ratio: fe ? fe.value / hand : NaN, location: fe?.location, alike: fe?.alike ?? [], beam: fe?.beam,
           change: before && fe ? fe.value / before.value - 1 : NaN,
         });
       }

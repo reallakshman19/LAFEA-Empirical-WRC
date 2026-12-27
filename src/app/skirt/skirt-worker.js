@@ -9,6 +9,6 @@ self.onmessage = (event) => {
     const { input, level } = event.data;
     self.postMessage({ ok: true, result: solveSkirtFe(skirtFeSpec(input), { level }) });
   } catch (error) {
-    self.postMessage({ ok: false, error: String(error?.message ?? error) });
+    self.postMessage({ ok: false, error: error instanceof RangeError ? 'the mesh is too large to solve here, because one wall is many times as thick as another' : String(error?.message ?? error) });
   }
 };

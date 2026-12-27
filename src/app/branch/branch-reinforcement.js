@@ -16,6 +16,8 @@
  * Dr/2 + tr·√2 passes d2 (to 0 when the pad already reaches d2). Both as the workbook, which is an approximation of
  * "the part of the weld inside the zone".
  */
+import { wallProblems } from '../ui-kit/possible-size.js';
+
 const rad = (deg) => (deg * Math.PI) / 180;
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
 
@@ -40,7 +42,9 @@ export function pressureThickness(P, D, S, E = 1, W = 1, Y = 0.4) {
 /**
  * The calculation. Input (mm, MPa, degrees):
  *  { P, header: { D, T, S, E, W, Y, c, millPercent, millMm }, branch: { same }, angle, pad: { D, T } | null }
- * Returns every intermediate, the areas, the verdict and the 304.3.1 applicability, or { ok: false, reasons }.
+ * Returns every intermediate, the areas, the verdict and the 304.3.1 applicability, or { ok: false, reasons }. A size that
+ * cannot exist is refused: a wall of half the diameter or more, no wall left after tolerance and corrosion (two negative
+ * numbers would multiply to spare area), or a pad that does not reach past the branch (its area would be negative).
  */
 export function branchReinforcement(input) {
   const h = input.header ?? {};
@@ -55,6 +59,7 @@ export function branchReinforcement(input) {
   }
   if (!(P > 0)) reasons.push('Enter the design pressure (internal, more than 0).');
   if (!(beta > 0 && beta <= 90)) reasons.push('The branch angle must be more than 0 and at most 90 degrees.');
+  reasons.push(...wallProblems(['The run pipe', h.D, h.T], ['The branch pipe', b.D, b.T]));
   if (reasons.length) return { ok: false, reasons };
   const sinB = Math.sin(rad(beta));
   const ch = num(h.c) || 0;
@@ -63,7 +68,12 @@ export function branchReinforcement(input) {
   const tb = pressureThickness(P, b.D, b.S, num(b.E) || 1, num(b.W) || 1, b.Y ?? 0.4);
   const Th = minimumWall(h.T, h.millPercent, h.millMm);
   const Tb = minimumWall(b.T, b.millPercent, b.millMm);
-  const pad = input.pad && num(input.pad.D) > 0 && num(input.pad.T) > 0 ? { D: num(input.pad.D), T: num(input.pad.T) } : null;
+  if (!(Th - ch > 0)) reasons.push('The run pipe has no wall left after its mill tolerance and corrosion allowance.');
+  if (!(Tb - cb > 0)) reasons.push('The branch pipe has no wall left after its mill tolerance and corrosion allowance.');
+  const pad = input.pad ? { D: num(input.pad.D), T: num(input.pad.T) } : null;
+  if (pad && !(pad.D > 0 && pad.T > 0)) reasons.push('The pad needs an outside diameter and a thickness more than 0, or take the pad out.');
+  else if (pad && pad.D <= b.D / sinB) reasons.push(`The pad cannot exist: its outside diameter, ${pad.D} mm, does not reach past the branch, which is ${Number((b.D / sinB).toFixed(1))} mm long on the run.`);
+  if (reasons.length) return { ok: false, reasons };
   const Tr = pad ? minimumWall(pad.T, h.millPercent, h.millMm) : 0;
   const L4 = Math.min(2.5 * (Th - ch), 2.5 * (Tb - cb) + Tr);
   const d1 = (b.D - 2 * (Tb - cb)) / sinB;
@@ -91,7 +101,6 @@ export function branchReinforcement(input) {
   if (DhTh < 100) { if (!(b.D / h.D <= 1)) applicability.push(`The branch is larger than the run (Db/Dh ${(b.D / h.D).toFixed(2)}): B31.3 304.3.1 needs Db/Dh at most 1.`); }
   else if (!(b.D < h.D / 2)) applicability.push(`The run is thin (Dh/Th ${DhTh.toFixed(0)}, 100 or more): B31.3 304.3.1 then needs the branch smaller than half the run.`);
   if (beta < 45) applicability.push(`The branch angle ${beta} degrees is below the 45 degrees B31.3 304.3.1 allows.`);
-  if (pad && pad.D <= b.D / sinB) applicability.push('The pad is no wider than the branch hole: it adds no area.');
   const notes = [];
   if (A2 < 0) notes.push('The run has less wall than pressure needs (A2 below 0): the run itself does not hold the pressure.');
   if (A3full < 0) notes.push('The branch has less wall than pressure needs (A3 below 0).');

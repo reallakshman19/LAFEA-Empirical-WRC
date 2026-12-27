@@ -56,6 +56,9 @@ export function skirtFeSpec(input) {
   for (const [key, label] of [['insideRadius', 'Vessel inside radius'], ['shellWall', 'Shell wall'], ['headWall', 'Head wall'], ['skirtWall', 'Skirt wall'], ['skirtHeight', 'Skirt height'], ['junctionDepth', 'Attachment depth'], ['E', 'E'], ['alpha', 'Expansion coefficient']]) {
     if (!(Number.isFinite(s[key]) && s[key] > 0)) throw new Error(`${label} must be a number above zero.`);
   }
+  for (const [key, label] of [['shellWall', 'shell wall'], ['headWall', 'head wall']]) {
+    if (s[key] >= s.insideRadius) throw new Error(`The ${label}, ${s[key]} mm, is not less than the vessel's inside radius, ${s.insideRadius} mm: check both numbers and their unit.`);
+  }
   if (!(s.topC > s.ambientC)) throw new Error('The vessel must be hotter than ambient.');
   if (!(s.nu > 0 && s.nu < 0.45)) throw new Error('Poisson\'s ratio must be between 0 and 0.45.');
   if (s.filmOverK == null && !(s.K > 0)) throw new Error('K must be above zero (or give the film coefficient over conductivity).');

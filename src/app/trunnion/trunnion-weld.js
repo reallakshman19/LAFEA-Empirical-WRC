@@ -43,20 +43,24 @@ export function weldScreeningLoad(ring, arm, limits) {
   return { bending, shear, combined, least, governs };
 }
 
+const blank = (v) => v === '' || v == null;
+/** The check is asked for by a leg and at least one limit: the leg alone also serves the two-joint FE and the fatigue screen. */
+export const weldAsked = (weld) => !!weld && !blank(weld.leg) && ['normal', 'shear', 'equivalent'].some((k) => !blank(weld[k]));
+
 /** The weld's typed inputs that are blank, as labels (an empty list when the weld is not asked for). */
 export function weldMissing(weld) {
-  if (!weld || weld.leg === '' || weld.leg == null) return [];
+  if (!weldAsked(weld)) return [];
   const labels = { normal: 'Weld normal stress limit', shear: 'Weld shear stress limit', equivalent: 'Weld combined stress limit' };
   return Object.entries(labels).filter(([k]) => weld[k] === '' || weld[k] == null).map(([, label]) => label);
 }
 
 /**
  * The weld check for one case. `weld`: { leg, normal, shear, equivalent } (mm, MPa); `moments`: the junction moments
- * (ML, MC, MT in N·mm, FA in N); `loads`: { FL, FC } in N. Returns { asked: false } with no leg, { asked, missing }
- * with a blank limit (Input required), or the ring, its stresses and the ratios.
+ * (ML, MC, MT in N·mm, FA in N); `loads`: { FL, FC } in N. Returns { asked: false } with no leg, or with a leg and no
+ * limit at all (then legOnly is true), { asked, missing } with some limits blank (Input required), or the ring, its stresses and the ratios.
  */
 export function weldCheck({ weld, trunnionDiameter, moments, loads }) {
-  if (!weld || weld.leg === '' || weld.leg == null) return { asked: false };
+  if (!weldAsked(weld)) return weld && !blank(weld.leg) ? { asked: false, legOnly: true } : { asked: false };
   const missing = weldMissing(weld);
   if (missing.length) return { asked: true, ok: false, missing };
   if (!(num(weld.leg) > 0) || !(num(trunnionDiameter) > 0)) return { asked: true, ok: false, missing: [], reasons: ['The weld leg and the trunnion diameter must be more than 0.'] };

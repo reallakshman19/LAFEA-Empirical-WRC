@@ -36,6 +36,12 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe nominal wall');
   await tab.locator('[data-bp="pipe.schedule"]').selectOption('B36.10M:9.53');
   await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 12, STD)');
+  // The wall typed in metres is warned about, not refused.
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toHaveCount(0);
+  await tab.locator('[data-bp="pipe.wall"]').fill('0.00953');
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toContainText('Was it typed in metres?');
+  await tab.locator('[data-bp="pipe.wall"]').fill('9.53');
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toHaveCount(0);
   await tab.locator('[data-bp="design.temperature"]').fill('200');
   await tab.locator('[data-bp="pipe.grade"]').selectOption('A106 Gr.B');
   await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.26');
@@ -56,6 +62,9 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden();
   await tab.locator('[data-bp="bearing.length"]').fill('120');
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 200000 });
+  await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden(); // a new run is this case's own
 });
 
 // Roadmap R5.2 (docs/BARE-PIPE-RECORD.md): Input required names a blank input; the sketch; the record to download,

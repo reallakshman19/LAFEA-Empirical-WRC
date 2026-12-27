@@ -198,7 +198,8 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   const s10 = go(sized, 'schedule', 'B36.19M:4.19');
   assert.deepEqual([s10.outsideDiameter, s10.wall], [273.1, 4.19], 'the schedule\'s own standard gives the diameter');
   assert.deepEqual(go({ ...s10, outsideDiameter: 270 }, 'schedule', 'B36.10M:9.27').outsideDiameter, 270, 'an overridden diameter stays');
-  assert.deepEqual([go(s10, 'nps', '12').wall, go(s10, 'nps', '12').schedule], ['', ''], 'a new size clears the old wall');
+  assert.deepEqual([go(s10, 'nps', '12').wall, go(s10, 'nps', '12').schedule], [4.57, 'B36.19M:4.57'], 'a new size keeps the schedule by its name, Sch 10S, with its own wall');
+  assert.deepEqual([go({ ...s10, wall: 5 }, 'nps', '12').wall, go({ ...s10, wall: 5 }, 'nps', '12').schedule], ['', ''], 'a new size clears a wall that was typed');
   assert.deepEqual([go(s10, 'nps', '').outsideDiameter, go(s10, 'nps', '').wall], [273.1, 4.19], 'clearing the size keeps the numbers');
   const g = go(s10, 'grade', 'A106 Gr.B');
   assert.equal(g.S, 137.9);
@@ -241,7 +242,8 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.ok(!('S' in c.pipe) && !('S' in c.trunnion) && !('grade' in c.trunnion), 'one allowable, in one place');
   assert.deepEqual([c.pipe.corrosionAllowance, c.loads, c.pad], [start.pipe.corrosionAllowance, start.loads, start.pad]);
   assert.deepEqual(['pipe.wall', 'trunnion.wall', 'design.Sh', 'pipe.grade', 'trunnion.arm', 'weld.shear'].map((p) => trunnionFieldStates(c)[p].state), ['database', 'database', 'database', 'choice', 'example', 'empty']);
-  assert.equal(trunnionFieldStates(set(c, ['weld.leg', 6]))['weld.shear'].state, 'required', 'a leg asks for its limits');
+  assert.equal(trunnionFieldStates(set(c, ['weld.leg', 6]))['weld.shear'].state, 'empty', 'a leg alone asks for no limit');
+  assert.equal(trunnionFieldStates(set(c, ['weld.leg', 6], ['weld.normal', 40]))['weld.shear'].state, 'required', 'a leg and one limit ask for the others');
   assert.equal(runTrunnionCase(set(start, ['pad.millTolerance.value', ''])).status, 'INPUT_REQUIRED');
   assert.ok(runTrunnionCase(set(start, ['pad.millTolerance.value', 12.5])).kellogg.worst.ratio > runTrunnionCase(start).kellogg.worst.ratio);
   for (const path of ['pipe.corrosionAllowance', 'trunnion.wall', 'pad.thickness']) assert.match(feCompareProblems(set(start, [path, '']))[0] ?? '', /^Input required: /u, path);
@@ -288,9 +290,10 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   assert.match(states['pipe.wall'].text, /^Source: ASME B36\.10M, 2004, pipe dimension table \(NPS 12, STD\)$/u);
   assert.match(states['ug28.chart'].text, /factor B\. Source: ASME BPVC II-D \(metric\) 2019, Table CS-2/u);
   assert.equal(extPressureFieldStates(set(c, ['pipe.wall', 9]))['pipe.wall'].state, 'override');
-  // The starting case: its pipe is in the tables, and factor B is asked for until it is typed or a table is chosen.
+  // The starting case: its pipe is in the tables, and factor B is asked for once a material without a table is chosen, until it is typed.
   assert.equal(extPressureFieldStates(start)['pipe.outsideDiameter'].state, 'database');
-  assert.deepEqual(runExtPressureCase(start).missing, ['Pipe: factor B, typed']);
+  assert.deepEqual(runExtPressureCase(start).missing, []);
+  assert.deepEqual(runExtPressureCase(set(start, ['material.composition', '18Cr–8Ni'])).missing, ['Pipe: factor B, typed']);
   assert.deepEqual(runExtPressureCase(c).missing, []);
   assert.deepEqual(runExtPressureCase(set(c, ['ug28.temperature', ''])).missing, ['Design temperature']);
   // A blank is refused by name, never taken as 0.
@@ -336,23 +339,23 @@ ok('D2. one diameter a size, walls rising, no schedule twice');
   const own = set(c, ['materials.shoeS', 90], ['chosen.tempC', 300]);
   assert.deepEqual([own.materials.shoeS, own.materials.Sh, own.materials.Sc], [90, S('A106 Gr.B', 300), S('A106 Gr.B', 20)]);
   assert.equal(shoeFieldStates(own)['materials.shoeS'].state, 'override');
-  // What the database cannot give is asked for: no temperature, a new size, a row with no value.
+  // What the database cannot give is asked for: no temperature, a new size after a typed wall, a row with no value.
   const cold = set(start, ['chosen.shoeGrade', 'A516 Gr.60'], ['chosen.grade', 'A106 Gr.B']);
   assert.deepEqual([cold.materials.shoeS, cold.materials.Sh, cold.materials.Sc], ['', '', S('A106 Gr.B', 20)]);
   assert.deepEqual(runShoeCase(cold).missing, ['Sh (the pipe\'s hot allowable)', 'The shoe material\'s hot allowable']);
-  assert.deepEqual(runShoeCase(set(c, ['chosen.nps', '12'])).missing, ['The pipe wall']);
+  assert.deepEqual(runShoeCase(set(c, ['pipe.wall', 9], ['chosen.nps', '12'])).missing, ['The pipe wall']);
   // The choices never enter a check; a saved case without them has none, and keeps its results.
   const { chosen, ...rest } = c;
   const bare = runShoeCase(rest);
   assert.deepEqual([bare.cases, bare.worst], [runShoeCase(c).cases, runShoeCase(c).worst]);
   assert.deepEqual(Object.values(bare.input.chosen), ['', '', '', '', '']);
   assert.deepEqual(normalizeShoeCase(JSON.parse(JSON.stringify(c))).chosen, chosen);
-  // A size row's pipe and a filled standard shoe replace the choices, so neither reads as an override of them.
+  // A size row's pipe clears the choices; a filled standard shoe brings its own, so neither reads as an override of the old ones.
   assert.deepEqual(caseForSize(c, { label: 'x', outsideDiameter: 168.3, wall: 7.11 }).chosen, { ...chosen, nps: '', schedule: '' });
   const filled = applyStandardShoe(c, standardShoe({ table: STANDARD_TABLE, cls: 'CS', nps: 10, pad: true, pressure: 19.6, tempC: 200 }));
-  assert.deepEqual(Object.values(filled.chosen), ['', '', '', '', '']);
+  assert.deepEqual(filled.chosen, { nps: '10', schedule: 'B36.10M:9.27', grade: 'A106 Gr.B', tempC: 200, shoeGrade: 'A283 Gr.C' });
   assert.equal(shoeFieldStates(filled)['pipe.wall'].state, 'database');
-  assert.match(shoeFieldStates(set(filled, ['pipe.wall', 8]))['pipe.wall'].text, /^Override: .+ gave 9\.27 mm$/u);
+  assert.match(shoeFieldStates(set(filled, ['pipe.wall', 8]))['pipe.wall'].text, /^Override: .+ gives 9\.27 mm$/u);
   const html = buildShoeRecordHtml(c, { generatedAt: new Date(0) });
   for (const text of ['NPS 10 (DN 250)', 'Sch 40 / STD, 9.27 mm', 'ASME B36.10M, 2004', 'Table A-1, p. 179, line 101 (A516 Gr.60']) assert.ok(html.includes(text), text);
   assert.ok(!/undefined|NaN/u.test(html));
@@ -599,7 +602,9 @@ const CS = 'Carbon steel, C ≤ 0.30%';
   const ss = set(start, ['run.grade', 'A312 TP316/316L']);
   assert.deepEqual(run(ss), ['', '', '', 0.4], 'the material asks how the pipe is made');
   assert.equal(runBranchCase(ss).status, 'INPUT_REQUIRED');
-  assert.deepEqual(ss.branch, start.branch);
+  assert.deepEqual([ss.branch.grade, ss.branch.seam, ss.branch.outsideDiameter, ss.branch.wall], ['A312 TP316/316L', '', start.branch.outsideDiameter, start.branch.wall], 'the branch pipe, alike until now, takes the material and nothing else');
+  const other = set(start, ['branch.S', 120]);
+  assert.deepEqual(set(other, ['run.grade', 'A312 TP316/316L']).branch, other.branch, 'one with an allowable of its own is left alone');
   const welded = set(ss, ['run.seam', 'EFW-SINGLE']);
   assert.deepEqual(run(welded), ['EFW-SINGLE', 0.8, 1, 0.4]);
   const seamless = set(ss, ['run.seam', 'SEAMLESS']);

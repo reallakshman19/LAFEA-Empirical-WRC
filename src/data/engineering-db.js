@@ -33,6 +33,33 @@ export function pipeWallOptions(nps) {
   ].filter((g) => g.options.length);
 }
 
+/** The STD, XS and XXS names: a wall that has one keeps it from size to size, as line classes are written. */
+const WEIGHTS = Object.freeze(['STD', 'XS', 'XXS']);
+const WEIGHT_TWIN = Object.freeze({ STD: '40', XS: '80' }); // the schedule number of the same wall in the small sizes
+
+/**
+ * The schedule of the same name in another size ('B36.10M:9.53' in NPS 16 is Sch 30 / STD; in NPS 12, STD), or '' when that
+ * size has none, or the wall has no name. Where a wall's two names part in the new size, STD, XS or XXS is the one kept.
+ */
+export function scheduleInSize(id, fromNps, toNps) {
+  const standard = scheduleStandard(id);
+  const names = (standard && sizeRow(standard, fromNps)?.[3].find(([, w]) => `${standard}:${w}` === id)?.[0])?.split('/') ?? [];
+  for (const name of [...names.filter((n) => WEIGHTS.includes(n)), ...names.filter((n) => n && !WEIGHTS.includes(n))]) {
+    const wall = sizeRow(standard, toNps)?.[3].find(([all]) => all.split('/').includes(name));
+    if (wall) return `${standard}:${wall[1]}`;
+  }
+  return '';
+}
+
+/** For STD or XS in a size where Sch 40 or Sch 80 is another wall: a sentence that says so, or ''. */
+export function scheduleTwinNote(nps, id) {
+  const walls = sizeRow('B36.10M', nps)?.[3] ?? [];
+  const names = walls.find(([, w]) => `B36.10M:${w}` === id)?.[0].split('/') ?? [];
+  const twin = names.map((n) => WEIGHT_TWIN[n]).find((n) => n && !names.includes(n));
+  const other = twin && walls.find(([all]) => all.split('/').includes(twin));
+  return other ? `In this size Sch ${twin} is another wall, ${other[1]} mm.` : '';
+}
+
 /** A size's outside diameter (mm). NPS 10 and 12 differ by 0.1 mm between the two standards, so the standard counts. */
 export function pipeOutsideDiameter(nps, standard = 'B36.10M') {
   const row = sizeRow(standard, nps);

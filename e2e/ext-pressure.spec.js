@@ -64,6 +64,9 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
 
   await tab.locator('[data-ep="rings.spacing"]').fill('2500');
   await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeVisible();
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="extpressure-fe-status"]')).toContainText('Done in', { timeout: 150000 });
+  await expect(tab.locator('[data-role="extpressure-fe-stale"]')).toBeHidden(); // a new run is this case's own
 });
 
 // The UG-28 code check on the same tab, apart from the FE: factor A from Table G at once; B asked for until typed or
@@ -72,14 +75,30 @@ test('the pipe external pressure tab: sources, theory, and linear buckling by sh
 test('the pipe external pressure tab: the UG-28 code check by the chart method', async ({ page }) => {
   await page.goto('/index.html#EMPIRICAL');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'WRC'); });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
+  // At 1440 px every one of the eight tabs is in view, with nothing to scroll sideways.
+  const strip = page.getByRole('tablist', { name: 'Empirical views' });
+  await expect(strip.getByRole('tab')).toHaveCount(8);
+  expect(await strip.evaluate((s) => [...s.children].every((t) => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5) && s.scrollWidth <= s.clientWidth)).toBe(true);
   await page.locator('#empirical-tab-EXTPRESSURE').click();
   const tab = page.locator('[data-empirical-subview="EXTPRESSURE"]');
   const shell = tab.locator('[data-role="ug28-shell-table"]');
   await expect(shell).toContainText('2.574e-4'); // A, Table G, Do/t 96.06, L/Do 4.918
   await expect(shell).toContainText('Table G');
   await expect(tab.locator('[data-role="ug28-shell-needs-b"]')).toContainText('Factor B is needed');
+  // The tab opens without an error: B is asked for beside factor A, and as a required input once a material is chosen.
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await tab.locator('[data-ep="material.composition"]').selectOption('Carbon steel, C ≤ 0.30%');
+  await expect(tab.locator('[data-ep="ug28.chart"]')).toHaveValue('CS-2');
+  for (const path of ['ug28.B', 'ug28.headB']) await expect(tab.locator(`[data-ep="${path}"]`)).toBeHidden(); // not used with a table
+  await expect(tab.locator('[data-source="ug28.chart"]')).toContainText('yield of 207 MPa (30 ksi) or more');
+  await expect(tab.locator('[data-role="ug28-shell-verdict"]')).toBeVisible();
+  await tab.locator('[data-ep="material.composition"]').selectOption('18Cr–8Ni');
+  await expect(tab.locator('[data-ep="ug28.chart"]')).toHaveValue('typed');
+  await expect(tab.locator('[data-ep="ug28.B"]')).toBeVisible();
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe: factor B, typed');
+  await tab.locator('[data-act="reset"]').click();
   await expect(tab.locator('[data-role="ug28-limits"] li')).toHaveCount(6);
   await expect(tab.locator('[data-role="ug28-limits"]')).toContainText('the owner judged the numeric data public domain');
 

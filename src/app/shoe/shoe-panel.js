@@ -39,7 +39,7 @@ import { AXES, PASTE_FORCE_UNITS, parseShoeLoads, planShoePaste, shoePasteSummar
 import { shoeLimits } from './shoe-limits.js';
 import { runSupports, supportsFromPaste } from './shoe-supports.js';
 import { caseForSize, ignoredForSize, parseShoeSizes, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
-import { plateRectangles } from './shoe-weld.js';
+import { planSvg, planView } from './shoe-plan.js';
 import { KELLOGG_LABEL, WELD_LABEL } from './shoe-labels.js';
 import { showValue, sourceLabel } from './shoe-fields.js';
 import { formFields, isChoice, shoeFieldStates, shoeSchedules, withShoeInput } from './shoe-inputs.js';
@@ -47,7 +47,7 @@ import { missingShoeInputs } from './shoe-required.js';
 import { shoeSketchSvg } from './shoe-sketch.js';
 import { esc, setPath } from '../ui-kit/fields.js';
 import { fieldHtml, fillControls, inputStatus, readControl, setOptions, showFieldStates } from '../ui-kit/field-view.js';
-import { headerHtml, inputCardHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
+import { headerHtml, inputCardHtml, showHtml, showInputStatus, sketchPanelHtml } from '../ui-kit/page.js';
 import { CASE_KEY, CRITERIA_KEY, FROM_MODELLER_KEY, OPEN_IN_MODELLER_URL, shoeStore as store, storedShoeCase } from './shoe-lazy.js';
 
 export { KELLOGG_LABEL } from './shoe-labels.js';
@@ -63,40 +63,10 @@ function rowHtml(field) {
   return field[0].endsWith('millTolerance.value') ? html.replace('"wrc__row"', '"wrc__row shoe__row--unit"').replace(/<em>[^<]*<\/em>/u, unitSelect(field[0], field[1])) : html;
 }
 
-/** How the plan is scaled: the centre (cx, cy) and mm → view units (k) that fit the plates and the pad. */
-export function planView(plates, pad) {
-  const rects = plateRectangles(plates);
-  const xs = rects.flatMap((r) => [r.x0, r.x1]);
-  const ys = rects.flatMap((r) => [r.y0, r.y1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const spanX = Math.max(Math.max(...xs) - Math.min(...xs), pad ? Number(pad.length) : 0, 1);
-  const spanY = Math.max(Math.max(...ys) - Math.min(...ys), pad ? Number(pad.width) : 0, 1);
-  return { cx, cy, k: Math.min(300 / spanX, 140 / spanY) };
-}
-
-/** The shoe's plates seen from above: x along the pipe, y around it, in a 320 × 170 view. Each plate can be focused. */
-export function planSvg(plates, pad, { view = planView(plates, pad), selectedId = null } = {}) {
-  const rects = plateRectangles(plates);
-  const { cx, cy, k } = view;
-  const X = (x) => 160 + (x - cx) * k;
-  const Y = (y) => 80 - (y - cy) * k;
-  const padRect = pad ? `<rect class="shoe__pad" x="${X(cx - pad.length / 2)}" y="${Y(cy + pad.width / 2)}" width="${pad.length * k}" height="${pad.width * k}"/>` : '';
-  const name = (p, i) => `${p.kind === 'web' ? 'Web' : 'Gusset'} ${i + 1}`;
-  const plateRects = rects.map((r, i) => {
-    const p = plates[i];
-    const label = `${name(p, i)}: ${fmt(Number(p.length), 0)} × ${fmt(Number(p.thickness), 1)} mm at ${fmt(Number(p.x), 0)}, ${fmt(Number(p.y), 0)}. Drag or use the arrow keys to move it; Delete takes it away; Enter types its size.`;
-    return `<rect class="shoe__plate shoe__plate--${p.kind}${p.id === selectedId ? ' is-selected' : ''}" data-plate-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(label)}"
-      x="${X(r.x0)}" y="${Y(r.y1)}" width="${Math.max((r.x1 - r.x0) * k, 2)}" height="${Math.max((r.y1 - r.y0) * k, 2)}"><title>${esc(label)}</title></rect>`;
-  }).join('');
-  return `<svg class="shoe__plan" viewBox="0 0 320 170" role="group" aria-label="Plan of the shoe: ${rects.length} plates${pad ? ' on a pad' : ''}. Along the pipe is left to right.">
-    ${padRect}${plateRects}
-    <text x="4" y="166" class="shoe__axis">along the pipe →</text></svg>`;
-}
-
 export function mountShoeCalculator(host) {
   let state = storedShoeCase();
   let fePanel = null;
+  let feOver = () => ''; // the warning beside the verdict, from the shell FE section (shoe-fe-panel.js)
   let result = null;
   let selected = 0;
   let selectedPlate = null; // the plate picked on the plan
@@ -196,6 +166,7 @@ export function mountShoeCalculator(host) {
       <section class="wrc__results" aria-labelledby="shoe-results-heading">
         <h2 class="wrc__h" id="shoe-results-heading" tabindex="-1">Results</h2>
         <div data-slot="summary" aria-live="polite"></div>
+        <div data-slot="fe-over"></div>
         <details class="wrc__limits" data-role="shoe-limits">
           <summary>Allowable loads: how much more each case can take</summary>
           <p class="wrc__help">Kellogg, the weld and the shoe section (WRC 537 is left out, as it is from the verdict). Factor: how many times the case's loads, all together, can be multiplied before the worst ratio reaches 1. Max W, WL, WC: the largest size of that load with the other two as they are. Exact: every one of these stresses grows with the loads.</p>
@@ -339,7 +310,7 @@ export function mountShoeCalculator(host) {
     const states = shoeFieldStates(state);
     showFieldStates(host, states);
     showInputStatus(host, inputStatus(missingShoeInputs(state), states));
-    $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state);
+    $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state, selected);
     $('[data-act="undo"]').disabled = !history.canUndo;
     $('[data-act="redo"]').disabled = !history.canRedo;
     result = runShoeCase(state);
@@ -496,7 +467,12 @@ export function mountShoeCalculator(host) {
     refocus(key);
   }
 
+  function renderFeOver() {
+    showHtml($('[data-slot="fe-over"]'), result?.ok ? feOver(result.cases.map((c) => c.pass)) : '');
+  }
+
   function renderResults() {
+    renderFeOver();
     const summary = $('[data-slot="summary"]');
     const detail = $('[data-slot="detail"]');
     if (!result.ok) {
@@ -609,7 +585,7 @@ export function mountShoeCalculator(host) {
     if (!event.target.open || feLoaded) return;
     feLoaded = true;
     // The shell FE, its worker and the comparison load only when asked for (batch 5c2).
-    import('./shoe-fe-panel.js').then(({ mountShoeFePanel }) => { fePanel = mountShoeFePanel($('[data-slot="fe"]'), { getState: () => state }); });
+    import('./shoe-fe-panel.js').then(({ mountShoeFePanel }) => { fePanel = mountShoeFePanel($('[data-slot="fe"]'), { getState: () => state, onOver: (say) => { feOver = say; renderFeOver(); } }); });
   });
   $('[data-role="shoe-supports"]').addEventListener('toggle', renderSupports);
   $('[data-spaste="worstFirst"]').addEventListener('change', renderSupports);
@@ -695,7 +671,7 @@ export function mountShoeCalculator(host) {
     if (act === 'removePlate') { ensureCustom(); state.shoe.plates = removePlate(state.shoe.plates, el.dataset.id); selectedPlate = null; renderPlates(); update(); return; }
     if (act === 'addCase') { state.cases.push({ name: `Case ${state.cases.length + 1}`, kind: 'SUSTAINED', W: 0, WL: 0, WC: 0, pressure: '' }); renderCases(); update(); }
     if (act === 'removeCase') { state.cases.splice(Number(el.dataset.index), 1); selected = Math.min(selected, state.cases.length - 1); renderCases(); update(); }
-    if (act === 'pickCase') { selected = Number(el.dataset.index); renderResults(); }
+    if (act === 'pickCase') { selected = Number(el.dataset.index); $('[data-slot="sketch"]').innerHTML = shoeSketchSvg(state, selected); renderResults(); }
     if (act === 'rememberCriteria') { state.criteria = { ...state.criteria, example: false, label: 'My criteria' }; store.set(CRITERIA_KEY, state.criteria); update(); }
     if (act === 'useCriteria') { const mine = store.get(CRITERIA_KEY); if (mine) { state.criteria = mine; fillForm(); update(); } }
     if (act === 'exampleCriteria') { state.criteria = JSON.parse(JSON.stringify(EXAMPLE_CRITERIA)); fillForm(); update(); }

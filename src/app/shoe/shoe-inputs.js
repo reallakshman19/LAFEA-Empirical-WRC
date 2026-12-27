@@ -54,12 +54,18 @@ export const isChoice = (path) => path.startsWith('chosen.');
  * asked for. A new temperature refills Sh and the shoe's allowable unless they were overridden.
  */
 export function withShoeInput(before, path, value) {
-  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE);
+  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_SHOE_CASE);
   const was = materialAnswers(before);
+  // A standard shoe's own Sh (kept unrounded) follows a new temperature too, as one the dropdown filled does.
+  const filled = before.source?.values?.['materials.Sh'];
+  if (path === TEMPERATURE && !isBlank(before.chosen.grade) && !isBlank(filled) && Number(before.materials.Sh) === Number(filled)) {
+    const now = allowableStress(before.chosen.grade, value);
+    c.materials.Sh = now.ok ? now.value : '';
+  }
   for (const [at, answer] of Object.entries(materialAnswers(c))) {
     if (!answer) continue;
     const old = was[at];
-    const untouched = isBlank(getPath(before, at)) || (old?.ok && Number(getPath(before, at)) === old.value);
+    const untouched = isBlank(getPath(before, at)) || (old?.ok && Number(getPath(before, at)) === old.value) || (!isBlank(before.source?.values?.[at]) && Number(getPath(before, at)) === Number(before.source.values[at]));
     const picked = path === (at === 'materials.Sc' ? 'chosen.grade' : SHOE_GRADE);
     if (picked || (path === TEMPERATURE && at === 'materials.shoeS' && untouched)) c.materials[at.split('.')[1]] = answer.ok ? answer.value : '';
   }
@@ -67,8 +73,8 @@ export function withShoeInput(before, path, value) {
 }
 
 /**
- * Where each input came from, by path: { state, text }. A choice's value first, then the standard shoe or allowables
- * the case was filled with (its `source`), then the starting example, then typed.
+ * Where each input came from, by path: { state, text }. The standard shoe or allowables the case was filled with (its
+ * `source`) while the value is still theirs, then a choice's value, then the starting example, then typed.
  */
 export function shoeFieldStates(c) {
   const pipe = pipeSources(c, PIPES, TEMPERATURE);
@@ -83,7 +89,8 @@ export function shoeFieldStates(c) {
     const from = c.source?.sources?.[f.path];
     const filled = c.source?.values?.[f.path];
     const now = getPath(c, f.path);
-    if (!from || isBlank(filled) || isBlank(now) || database(f.path)) continue;
+    if (!from || isBlank(filled) || isBlank(now)) continue;
+    if (database(f.path) && Number(now) !== Number(filled)) continue; // chosen again since: the choice's value is the one to hold it to
     states[f.path] = Number(now) === Number(filled)
       ? { state: FIELD_STATES.DATABASE, text: `Source: ${from}` }
       : { state: FIELD_STATES.OVERRIDE, text: `Override: ${from} gave ${filled}${f.unit ? ` ${f.unit}` : ''}` };

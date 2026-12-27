@@ -20,6 +20,8 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('690.6'); // the workbook's A2 + A3 + A4
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('42.9'); // the workbook's A1
   await expect(tab.locator('[data-source="run.S"]')).toHaveText('Source: Example (CRF branch reinforcement workbook)');
+  await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('136.55'); // 19.8 ksi, whole in the case
+  await expect(tab.locator('[data-bk="branch.S"]')).toHaveValue('136.55');
   await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 6, Sch 10)');
   await expect(tab.locator('[data-role="branch-steps"] tbody tr')).toHaveCount(11);
   await expect(tab.locator('[data-role="branch-sif"] tbody tr')).toHaveCount(3);
@@ -54,6 +56,8 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-bk="run.wall"]')).toHaveValue('8.18');
   await pick('run.grade', 'A106 Gr.B');
   await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('137.9');
+  await expect(tab.locator('[data-bk="branch.grade"]')).toHaveValue('A106 Gr.B'); // the branch's too, while the two are alike
+  await expect(tab.locator('[data-bk="branch.S"]')).toHaveValue('137.9');
   await tab.locator('[data-bk="design.temperature"]').fill('371');
   await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B, 16.7');
   await tab.locator('[data-bk="run.wall"]').fill('7');
@@ -62,7 +66,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   // How the pipe is made fills E and W: A106 is only seamless, A312 is asked for.
   await expect(tab.locator('[data-bk="run.seam"]')).toHaveValue('SEAMLESS');
   await pick('run.grade', 'A312 TP316L');
-  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W, Branch pipe: quality factor E');
   await pick('run.seam', 'EFW-DOUBLE');
   await expect(tab.locator('[data-bk="run.E"]')).toHaveValue('0.85');
   await expect(tab.locator('[data-source="run.E"]')).toHaveText('Source: ASME B31.3, 2022, Table A-1B, p. 363 (A312, electric fusion welded, double butt seam)');
@@ -149,4 +153,10 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await tab.getByRole('button', { name: 'Run the shell FE' }).click();
   await expect(tab.locator('[data-role="branch-fe-status"]')).toContainText('Done in', { timeout: 200000 });
   await expect(tab.locator('[data-role="branch-fe-note"]')).toContainText('where that report reads its own');
+  await expect(tab.locator('[data-role="branch-fe-stale"]')).toBeHidden(); // a new run is this case's own
+
+  // A wall of half the diameter or more is no pipe: no areas and no factors (docs/TABS-2-TO-7-REVIEW.md).
+  await tab.locator('[data-bk="run.wall"]').fill('100');
+  await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('The run pipe cannot exist: its wall, 100 mm, is not less than half its outside diameter, 168.3 mm.');
+  await expect(tab.locator('[data-role="branch-steps"]')).toHaveCount(0);
 });

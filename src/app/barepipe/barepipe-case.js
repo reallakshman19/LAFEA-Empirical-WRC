@@ -14,6 +14,7 @@ import { barePipeCheck } from './barepipe-check.js';
 import { npsNumber, npsOfNumber } from '../../data/engineering-db.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
 import { FIELD_STATES, fieldStates, getPath, inputRequiredText, isBlank, missingInputs as blankInputs } from '../ui-kit/fields.js';
+import { thinWallWarning } from '../ui-kit/possible-size.js';
 
 export const BARE_PIPE_CASE_VERSION = 2;
 export const BARE_PIPE_E = 200000;
@@ -83,7 +84,7 @@ const bearingRow = (c) => (isBlank(c.pipe.nps) ? null : tableRow(npsNumber(c.pip
 
 /** The case after one input changed: the database fills the pipe; a new size takes the workbook's bearing width, if any. */
 export function withBarePipeInput(before, path, value) {
-  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE);
+  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_BARE_PIPE_CASE);
   if (path === 'pipe.nps' && !isBlank(value)) c.bearing.width = bearingRow(c)?.width ?? '';
   return c;
 }
@@ -102,7 +103,7 @@ export function barePipeFieldStates(c) {
 export function handInput(c) {
   return {
     R: c.pipe.outsideRadius, Tnom: c.pipe.wall, tolerance: c.pipe.tolerance, corrosion: c.pipe.corrosion,
-    padThickness: c.pad.on ? c.pad.thickness : 0, padTolerance: c.pad.on ? c.pad.tolerance : 0,
+    padSize: c.pad.on ? { length: c.pad.length, width: c.pad.width } : null, padThickness: c.pad.on ? c.pad.thickness : 0, padTolerance: c.pad.on ? c.pad.tolerance : 0,
     length: c.bearing.length, width: c.bearing.width, load: c.load.F, Sh: c.design.Sh,
   };
 }
@@ -173,7 +174,8 @@ export function runBarePipeCase(raw) {
   }
   const hand = barePipeHandCheck(handInput(c));
   const shell = shellTheory(c);
-  return { case: c, states: barePipeFieldStates(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, hand, shell, check: barePipeCheck({ hand, shell }), table: BARE_PIPE_TABLE };
+  const warning = hand.ok ? thinWallWarning(2 * num(c.pipe.outsideRadius), c.pipe.wall) : '';
+  return { case: c, states: barePipeFieldStates(c), status: hand.ok ? 'CALCULATED' : 'NOT_CALCULATED', missing, warning, hand, shell, check: barePipeCheck({ hand, shell }), table: BARE_PIPE_TABLE };
 }
 
 /** The FE's results beside the hand check and the series (MPa). */

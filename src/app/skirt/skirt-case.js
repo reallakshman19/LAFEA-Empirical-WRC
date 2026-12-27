@@ -53,9 +53,9 @@ export const SKIRT_FIELDS = Object.freeze({
   vessel: [
     ['vessel.insideRadius', 'Vessel inside radius Ri', 'mm', 'Not in the workbook: an example value. FE only.'],
     ['vessel.shellWall', 'Shell wall', 'mm', 'Not in the workbook: an example value. FE only.'],
-    ['vessel.headWall', '2:1 head wall', 'mm', 'Not in the workbook: an example value. FE only. At most the gap from Ri to the skirt\'s inside.'],
-    ['vessel.skirtInsideRadius', 'Skirt inside radius', 'mm', 'Not in the workbook: the example takes the skirt\'s inside on the shell\'s outside (skirt ID = shell OD). FE and shell estimate.'],
-    ['vessel.junctionDepth', 'Attachment depth w', 'mm', 'Depth of the solid ring where head, skirt and weld join, below the tangent line. Not in the workbook: the example takes the skirt wall. FE only.'],
+    ['vessel.headWall', '2:1 head wall', 'mm', 'Not in the workbook: an example value. FE only. At most the gap from Ri to the skirt\'s inside. Follows the shell wall until you type your own.'],
+    ['vessel.skirtInsideRadius', 'Skirt inside radius', 'mm', 'Not in the workbook: the example takes the skirt\'s inside on the shell\'s outside (skirt ID = shell OD). FE and shell estimate. Follows Ri and the shell wall until you type your own.'],
+    ['vessel.junctionDepth', 'Attachment depth w', 'mm', 'Depth of the solid ring where head, skirt and weld join, below the tangent line. Not in the workbook: the example takes the skirt wall. FE only. Follows the skirt wall until you type your own.'],
   ],
 });
 
@@ -79,6 +79,26 @@ const DEFAULT_SOURCE = Object.freeze({
 });
 
 const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+
+/**
+ * The three sizes that follow others while they still agree with them, as the example's do: { path: { from, value, words } }.
+ * Typing one of them breaks the link; typing the followed value again joins it. Nothing is kept in the case for this,
+ * so a saved case opens with the sizes it was saved with.
+ */
+export const SKIRT_FOLLOWS = Object.freeze({
+  'vessel.skirtInsideRadius': { from: ['vessel.insideRadius', 'vessel.shellWall'], words: 'the vessel\'s inside radius plus its shell wall (skirt ID = shell OD)' },
+  'vessel.headWall': { from: ['vessel.shellWall'], words: 'the shell wall' },
+  'vessel.junctionDepth': { from: ['skirt.wall'], words: 'the skirt wall' },
+});
+const followed = (c, path) => {
+  const parts = SKIRT_FOLLOWS[path].from.map((p) => getPath(c, p));
+  return parts.some(isBlank) ? '' : Number(parts.reduce((sum, v) => sum + Number(v), 0).toFixed(6));
+};
+/** True while the size at `path` agrees with the ones it follows (or both are blank). */
+export function follows(c, path) {
+  const [now, theirs] = [getPath(c, path), followed(c, path)];
+  return isBlank(now) || isBlank(theirs) ? isBlank(now) && isBlank(theirs) : Number(now) === theirs;
+}
 
 /** A saved or typed case, with anything missing taken from the starting case. */
 export function normalizeSkirtCase(raw = {}) {
@@ -123,7 +143,8 @@ function materialAnswers(c) {
 
 /**
  * The case after one input changed: an insulation choice sets the workbook's K, a typed K is the user's own, and a
- * material fills α, E and ν from II-D, again when the temperatures (or what sets T′) change.
+ * material fills α, E and ν from II-D, again when the temperatures (or what sets T′) change. The skirt's inside radius, the
+ * head wall and the attachment depth follow the walls they start from until they are typed over (SKIRT_FOLLOWS).
  */
 export function withSkirtInput(before, path, value) {
   return withMaterialFilled(before, typedInput(before, path, value), path, 'material.composition', materialAnswers);
@@ -133,6 +154,7 @@ function typedInput(before, path, value) {
   const c = structuredClone(before);
   setPath(c, path, value);
   if (path === 'skirt.K') c.skirt.insulation = 'TYPED';
+  for (const [at, f] of Object.entries(SKIRT_FOLLOWS)) if (f.from.includes(path) && follows(before, at)) setPath(c, at, followed(c, at));
   return c;
 }
 
@@ -149,13 +171,22 @@ export function skirtFieldStates(c) {
     note: (path) => notes[path] ?? '',
   });
   for (const [path, s] of Object.entries(states)) if (s.state === FIELD_STATES.EXAMPLE) s.text = `Source: ${SOURCE_WORDS[DEFAULT_SOURCE[path]]}`;
+  for (const [path, f] of Object.entries(SKIRT_FOLLOWS)) {
+    if (states[path].state === FIELD_STATES.TYPED && follows(c, path)) Object.assign(states[path], { state: FIELD_STATES.EXAMPLE, text: `Source: Follows ${f.words}` });
+  }
   const K = states['skirt.K'];
   if (K.state === FIELD_STATES.TYPED && INSULATION_K[c.skirt.insulation] === Number(c.skirt.K)) Object.assign(K, { state: FIELD_STATES.EXAMPLE, text: `Source: ${SOURCE_WORDS.insulation}` });
   return states;
 }
 
+/** The blank inputs by name; one that is blank only because the size it follows is blank is not named beside it. */
+function blankInputs(fields, c) {
+  const named = new Set(fields.map(([path]) => path).filter((path) => isBlank(getPath(c, path))));
+  return missingInputs(fields.filter(([path]) => !(named.has(path) && SKIRT_FOLLOWS[path]?.from.some((p) => named.has(p)))), c);
+}
+
 /** What stops the FE: a blank input it uses, by name. Its own geometry checks are skirt-fe.js's. */
-export const feMissingInputs = (c) => missingInputs(ALL_FIELDS, c);
+export const feMissingInputs = (c) => blankInputs(ALL_FIELDS, c);
 
 /** The FE input (skirt-fe.js skirtFeSpec). Its one α is the stress's, from Ta to the top; growthWithOwnAlpha() after it. */
 export function feSkirtInput(c) {
@@ -173,11 +204,21 @@ export function growthWithOwnAlpha(result, c) {
   return { ...result, growthMm: result.growthMm * ratio, growthFromMean: result.growthFromMean * ratio };
 }
 
+/**
+ * The sentence that refuses a skirt standing wholly inside the vessel, or ''. The shell estimate holds the skirt's top to
+ * the vessel at the skirt's own radius, and there is no vessel wall there. A skirt flush with the outside of a thinner
+ * shell has its inside a little within Ri: that is a real detail, so only the skirt's outside is held to Ri.
+ */
+export function skirtInsideVessel({ Ri, Rsi, thicknessMm }) {
+  if (!(Ri > 0) || !(Rsi + thicknessMm <= Ri)) return '';
+  return `The skirt cannot be there: its outside radius, ${Rsi + thicknessMm} mm, is within the vessel's inside radius, ${Ri} mm. Enter the skirt's own inside radius: the vessel's inside radius plus the shell wall when the skirt lines up with the shell's outside.`;
+}
+
 /** Runs the hand checks. { ok, reasons, missing, workbook, fin, shell, states }. */
 export function runSkirtCase(raw) {
   const c = normalizeSkirtCase(raw);
-  const base = { case: c, states: skirtFieldStates(c), missing: missingInputs(ALL_FIELDS, c) };
-  const blank = missingInputs(HAND_FIELDS, c);
+  const base = { case: c, states: skirtFieldStates(c), missing: blankInputs(ALL_FIELDS, c) };
+  const blank = blankInputs(HAND_FIELDS, c);
   if (blank.length) return { ...base, ok: false, reasons: [inputRequiredText(blank)] };
   const v = {
     ambientC: num(c.design.ambientC), topC: num(c.design.topC), K: num(c.skirt.K), heightMm: num(c.skirt.height),
@@ -194,13 +235,14 @@ export function runSkirtCase(raw) {
   const workbook = workbookSkirt({ ...v, expansion: { alpha: v.alpha } });
   const fin = finSkirt(v);
   let shell = null;
-  const shellBlank = missingInputs(SHELL_FIELDS, c);
+  const shellBlank = blankInputs(SHELL_FIELDS, c);
   const shellReasons = [];
   if (shellBlank.length) shellReasons.push(inputRequiredText(shellBlank));
   else if (!(v.alphaTop > 0)) shellReasons.push('The expansion coefficient from Ta to T must be above zero.');
   else if (!(v.E > 0)) shellReasons.push('E must be above zero.');
   else if (!(v.nu > 0 && v.nu < 0.5)) shellReasons.push('Enter ν between 0 and 0.5.');
   else if (!(v.Rsi > 0)) shellReasons.push('The skirt inside radius must be above zero.');
+  else if (skirtInsideVessel(v)) shellReasons.push(skirtInsideVessel(v));
   if (!shellReasons.length) {
     const radius = v.Rsi + v.thicknessMm / 2;
     const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alphaTop, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });

@@ -12,6 +12,7 @@
 import { branchReinforcement, WORKBOOK_EXAMPLE } from './branch-reinforcement.js';
 import { b31_3TableD300, epriBranchFactors } from './branch-sif.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
+import { wallProblem } from '../ui-kit/possible-size.js';
 import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 export const BRANCH_CASE_VERSION = 2;
@@ -27,13 +28,14 @@ export const DEFAULT_BRANCH_CASE = Object.freeze({
   pad: Object.freeze({ on: true, outsideDiameter: W.pad.D, thickness: W.pad.T }),
 });
 
+const withHelp = ([path, label, unit, , flags], help) => [path, label, unit, help, flags];
 const pipeFields = (key, name) => [
   ...pipeChoiceFields(key, `${name} pipe`).size,
   [`${key}.outsideDiameter`, `${name} outside diameter`, 'mm', ''],
   [`${key}.wall`, `${name} nominal wall`, 'mm', 'Mill tolerance and corrosion are taken off it for the reinforcement; the i and k factors use the nominal wall.'],
   [`${key}.millPercent`, 'Mill tolerance', '%', '12.5 % for most seamless pipe.', { group: `${name} pipe` }],
   [`${key}.corrosionAllowance`, 'Corrosion allowance', 'mm', '', { group: `${name} pipe` }],
-  pipeChoiceFields(key, `${name} pipe`).grade,
+  key === 'run' ? withHelp(pipeChoiceFields(key, `${name} pipe`).grade, 'Also fills the branch pipe\'s, while the two are alike.') : pipeChoiceFields(key, `${name} pipe`).grade,
   pipeChoiceFields(key, `${name} pipe`).seam,
   [`${key}.S`, 'Allowable S', 'MPa', 'The workbook\'s example has 19.8 ksi for A312 TP316 at 115 °C.', { group: `${name} pipe` }],
   [`${key}.E`, 'Quality factor E', '', 'On the allowable, for the longitudinal weld (B31.3 Table A-1B).', { group: `${name} pipe` }],
@@ -82,8 +84,18 @@ export const EXAMPLE_NAME = 'CRF branch reinforcement workbook';
 export const branchFieldStates = (c) => fieldStates(Object.values(BRANCH_FIELDS).flat(), c, {
   ...pipeSources(c, PIPES, TEMPERATURE), example: (path) => getPath(DEFAULT_BRANCH_CASE, path), exampleName: EXAMPLE_NAME,
 });
-/** The case after one input changed, with what the database fills for it. */
-export const withBranchInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE);
+const MATERIAL_KEYS = Object.freeze(['grade', 'seam', 'S', 'E', 'W', 'Y']);
+/** True while the branch pipe's material, how it is made and its factors are the run's. */
+export const branchFollowsRun = (c) => MATERIAL_KEYS.every((k) => (isBlank(c.run[k]) && isBlank(c.branch[k])) || c.run[k] === c.branch[k] || (!isBlank(c.run[k]) && !isBlank(c.branch[k]) && Number(c.run[k]) === Number(c.branch[k])));
+/**
+ * The case after one input changed, with what the database fills for it. A material (or how it is made) chosen for the run
+ * is the branch's too while the two are alike; a branch given its own keeps it.
+ */
+export function withBranchInput(before, path, value) {
+  const after = withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_BRANCH_CASE);
+  if (['run.grade', 'run.seam'].includes(path) && branchFollowsRun(before)) for (const k of MATERIAL_KEYS) after.branch[k] = after.run[k];
+  return after;
+}
 export const branchScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 const toPart = (p) => ({ D: num(p.outsideDiameter), T: num(p.wall), S: num(p.S), E: num(p.E), W: num(p.W), Y: num(p.Y), c: num(p.corrosionAllowance), millPercent: num(p.millPercent), millMm: 0 });
@@ -113,7 +125,8 @@ export function runBranchCase(raw) {
   const reasons = missing.length ? [inputRequiredText(missing)] : zeros;
   const reinforcement = reasons.length ? { ok: false, reasons } : branchReinforcement(reinforcementInput(c));
   const dims = factorDimensions(c);
-  const okDims = dims.runOutsideDiameter > 0 && dims.runWall > 0 && dims.branchOutsideDiameter > 0 && dims.branchWall > 0 && !(c.pad.on && isBlank(c.pad.thickness));
+  const possible = !wallProblem('', c.run.outsideDiameter, c.run.wall) && !wallProblem('', c.branch.outsideDiameter, c.branch.wall);
+  const okDims = possible && dims.runOutsideDiameter > 0 && dims.runWall > 0 && dims.branchOutsideDiameter > 0 && dims.branchWall > 0 && !(c.pad.on && isBlank(c.pad.thickness));
   const d300 = okDims ? b31_3TableD300({ ...dims, pad: c.pad.on ? { T: num(c.pad.thickness) } : null }) : null;
   const epri = okDims ? epriBranchFactors(dims) : null;
   const status = missing.length ? INPUT_REQUIRED : reinforcement.ok ? 'CALCULATED' : 'NOT_CALCULATED';

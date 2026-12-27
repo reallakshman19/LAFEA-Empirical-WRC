@@ -7,6 +7,7 @@
  * applyStandardShoe(), standardSizes() and allowablesFrom() are pure; mountStandardPicker() draws the section.
  */
 import { SHOE_DB } from './shoe-db.js';
+import { allowableStress, npsOfNumber, pipeWall } from '../../data/engineering-db.js';
 import { MAX_SIZES, filledValues, normalizeShoeCase, normalizeSize } from './shoe-case.js';
 import {
   DEFAULT_PLATE, DEFAULT_STAINLESS, SHOE_PLATES, SHOE_TABLES, STAINLESS, STANDARD_TABLE, allowableAt, allowableGrades, classPipeGrade, coldAllowable, hasPlateChoice, isStainless, stainlessNote, standardShoe,
@@ -21,6 +22,27 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export function weldTablePlates({ type, d, b1, b2 }) {
   return weldSectionPreset(type, { d, b1, b2 }).map((p) => ({ ...p, faces: type === 'A' ? 'both' : 'line' }));
 }
+
+/**
+ * The dropdowns that say the same as a standard shoe's own values: its size, its schedule and temperature, and each material
+ * where the engineering database gives the allowable that was filled. One that would give another value stays unchosen, so
+ * nothing the shoe was filled with changes. (The shoe tables keep NPS 12 as 323.85 mm; B36.10M rounds it to 323.8.)
+ */
+export function choicesOfStandard(std) {
+  const { fields, choice, grade, support } = std;
+  const nps = npsOfNumber(Number(choice.nps)) ?? '';
+  const schedule = `B36.10M:${fields.pipe.wall}`;
+  const like = (value, answer) => value !== '' && value !== undefined && answer.ok && Math.abs(Number(value) - answer.value) <= 0.006; // the database rounds to 0.01 MPa
+  const gives = (g, tempC, value) => like(value, allowableStress(g, tempC));
+  const lower = (g) => (g ? [g, g.replace(/TP316\/316L$/u, 'TP316L'), g.replace(/A240 TP316\/316L$/u, 'A240 316L')] : []);
+  const pipeGrade = lower(grade).find((g) => gives(g, choice.tempC, fields.materials.Sh) && gives(g, 20, fields.materials.Sc)) ?? '';
+  const sameTemp = isBlankText(choice.shoeTempC) || Number(choice.shoeTempC) === Number(choice.tempC); // the dropdown reads at one temperature
+  return {
+    nps, schedule: nps && pipeWall(nps, schedule).ok ? schedule : '', tempC: choice.tempC, grade: pipeGrade,
+    shoeGrade: sameTemp ? lower(support?.grade).find((g) => gives(g, choice.tempC, fields.materials.shoeS)) ?? '' : '',
+  };
+}
+const isBlankText = (v) => String(v ?? '').trim() === '';
 
 /** A label for what was chosen. */
 export function standardLabel(choice) {
@@ -38,7 +60,7 @@ export function applyStandardShoe(state, std) {
   const next = clone(state);
   Object.assign(next, clone({ pipe: f.pipe, pad: f.pad, pressure: f.pressure, materials: f.materials, criteria: f.criteria, cases: f.cases }));
   next.shoe = { ...clone(f.shoe), plates: std.weldSection ? weldTablePlates(std.weldSection) : null };
-  const filled = normalizeShoeCase({ ...next, source: null, chosen: null }); // this shoe's values, not those chosen before
+  const filled = normalizeShoeCase({ ...next, source: null, chosen: choicesOfStandard(std) }); // this shoe's choices, not those made before
   return normalizeShoeCase({
     ...filled,
     source: { label: standardLabel(std.choice), choice: std.choice, values: filledValues(filled), sources: std.sources, notes: std.notes },
