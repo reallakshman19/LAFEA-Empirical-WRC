@@ -13,7 +13,7 @@
 import { FE_LEVELS, shownResults } from '../convergence/convergence-view.js';
 import { esc } from '../ui-kit/fields.js';
 import { JOINTS } from './joints.js';
-import { jointConvergenceHtml } from './joint-view.js';
+import { jointConvergenceHtml, jointDrawable } from './joint-view.js';
 
 /** getState gives the tab's case; startWorker one of its workers; onRun is told when a run starts, moves or ends.
  * Returns { refresh, finished, runOf, destroy }. */
@@ -123,7 +123,7 @@ export function mountJointPanel(host, { getState, startWorker, tab, onRun = () =
     const state = getState();
     const { dims, key } = tab.inputs(state);
     const needs = tab.needs?.(state) ?? '';
-    const whole = !needs && dims.leg > 0 && dims.runWall > 0 && dims.branchWall > 0;
+    const whole = !needs && jointDrawable(dims);
     $('[data-slot="joint-sketch"]').innerHTML = whole ? tab.sketch(dims) : needs ? `<p class="wrc__help" data-role="${role('needs')}">${esc(needs)}</p>` : '';
     $(`[data-role="${role('stale')}"]`).hidden = !(run && Math.min(...counts()) > 0 && run.key !== key);
     if (tab.follows) results();

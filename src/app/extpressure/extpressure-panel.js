@@ -28,7 +28,7 @@ import { EXT_PRESSURE_CASE_KEY } from './extpressure-lazy.js';
 import { DEFAULT_EXT_PRESSURE_CASE, cardFields, extPressureScheduleOptions, feExtPressureInput, normalizeExtPressureCase, runExtPressureCase, withExtPressureInput } from './extpressure-case.js';
 import { EXT_PRESSURE_FIELDS } from './extpressure-fields.js';
 import { EXT_PRESSURE_FE_LIMITS } from './extpressure-fe.js';
-import { UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case } from './ug28-case.js';
+import { UG28_FIELDS, UG28_LIMIT_NOTES, runUg28Case, usesTypedB } from './ug28-case.js';
 import { STAYS_FIELDS, STAYS_LIMITS, runStayedPlate } from './stayed-plate-case.js';
 import { CONE_FIELDS, CONE_LIMITS, runConeJunction } from './cone-junction-case.js';
 import { extPressureSketchSvg } from './extpressure-sketch.js';
@@ -150,6 +150,7 @@ export function mountExtPressureCalculator(host, { worker: makeWorker } = {}) {
     result = runExtPressureCase(state);
     const { states, missing } = result;
     showFieldStates(host, states);
+    for (const path of ['ug28.B', 'ug28.headB']) $(`[data-field="${path}"]`).hidden = !usesTypedB(state);
     showInputStatus(host, inputStatus(missing, Object.fromEntries(cardFields(state).map(([path]) => [path, states[path]]))));
     $('[data-slot="sketch"]').innerHTML = extPressureSketchSvg(state);
     renderUg28();

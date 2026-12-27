@@ -8,6 +8,9 @@ import { convergenceHtml, convergenceTableHtml, judgedOf } from '../convergence/
 import { verdictCell, verdictWords } from '../convergence/verdict-chip.js';
 import { JOINTS } from './joints.js';
 
+/** True when the section can be drawn: walls and a leg more than 0, and a pad's thickness, where there is a pad, not blank. */
+export const jointDrawable = ({ runWall, branchWall, padThickness = 0, leg }) => runWall > 0 && branchWall > 0 && leg > 0 && padThickness >= 0;
+
 const W = 640;
 const H = 236;
 

@@ -20,6 +20,8 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('690.6'); // the workbook's A2 + A3 + A4
   await expect(tab.locator('[data-role="branch-verdict"]')).toContainText('42.9'); // the workbook's A1
   await expect(tab.locator('[data-source="run.S"]')).toHaveText('Source: Example (CRF branch reinforcement workbook)');
+  await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('136.55'); // 19.8 ksi, whole in the case
+  await expect(tab.locator('[data-bk="branch.S"]')).toHaveValue('136.55');
   await expect(tab.locator('[data-source="run.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 6, Sch 10)');
   await expect(tab.locator('[data-role="branch-steps"] tbody tr')).toHaveCount(11);
   await expect(tab.locator('[data-role="branch-sif"] tbody tr')).toHaveCount(3);

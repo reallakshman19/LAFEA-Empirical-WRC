@@ -69,6 +69,22 @@ test('a big axial load fails, the criteria change the allowable, and a bad input
   await expect(summary).toHaveAttribute('data-pass', 'blocked');
 });
 
+test('a blank plate size draws no broken plan, and comes back when it is typed', async ({ page }) => {
+  const shoe = shoeOf(page);
+  const drawing = [];
+  page.on('console', (m) => { if (/NaN/u.test(m.text())) drawing.push(m.text()); });
+  await expect(shoe.locator('.shoe__plate')).toHaveCount(3);
+  await shoe.locator('[data-sk="shoe.webLength"]').fill('');
+  await expect(shoe.locator('[data-role="shoe-plan-blank"]')).toContainText('a dimension is blank');
+  await expect(shoe.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: The web length');
+  await expect(shoe.locator('[data-role="shoe-summary"]')).toHaveAttribute('data-pass', 'blocked');
+  // The Plates table keeps no old length beside the blank one.
+  await expect(shoe.locator('[data-slot="plates"] [data-plate$=".length"]').first()).toHaveValue('');
+  await shoe.locator('[data-sk="shoe.webLength"]').fill('300');
+  await expect(shoe.locator('.shoe__plate')).toHaveCount(3);
+  expect(drawing).toEqual([]);
+});
+
 test('arrangements, load cases, the pad switch, and the case kept after a reload and in the project file', async ({ page }) => {
   const shoe = shoeOf(page);
   await shoe.locator('[data-act="preset"]').selectOption('H');

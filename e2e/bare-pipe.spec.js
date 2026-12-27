@@ -36,6 +36,12 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Pipe nominal wall');
   await tab.locator('[data-bp="pipe.schedule"]').selectOption('B36.10M:9.53');
   await expect(tab.locator('[data-source="pipe.wall"]')).toHaveText('Source: ASME B36.10M, 2004, pipe dimension table (NPS 12, STD)');
+  // The wall typed in metres is warned about, not refused.
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toHaveCount(0);
+  await tab.locator('[data-bp="pipe.wall"]').fill('0.00953');
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toContainText('Was it typed in metres?');
+  await tab.locator('[data-bp="pipe.wall"]').fill('9.53');
+  await expect(tab.locator('[data-role="barepipe-size-warning"]')).toHaveCount(0);
   await tab.locator('[data-bp="design.temperature"]').fill('200');
   await tab.locator('[data-bp="pipe.grade"]').selectOption('A106 Gr.B');
   await expect(tab.locator('[data-bp="design.Sh"]')).toHaveValue('137.26');

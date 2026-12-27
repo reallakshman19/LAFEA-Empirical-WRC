@@ -31,6 +31,17 @@ export function groupHtml(title, fields, options, { before = '', after = '', rol
   return `<fieldset class="wrc__group"><legend>${esc(title)}</legend>${before}${role ? `<div data-role="${esc(role)}">${inputs}</div>` : inputs}${after}</fieldset>`;
 }
 
+/**
+ * A number as it is shown: one with more than 12 figures is what a conversion left (19.8 ksi is 136.55172413793105 MPa), and
+ * shows 5 of them (its whole part always, and two decimals). Anything shorter is shown as it is, so a number that somebody typed is never rounded.
+ */
+export function tidyNumber(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
+  const figures = String(Math.abs(v)).replace(/e.*$/u, '').replace('.', '').replace(/^0+/u, '');
+  if (figures.length <= 12) return v;
+  return Number(v.toPrecision(Math.max(5, String(Math.trunc(Math.abs(v))).length + 2)));
+}
+
 /** What a control holds: a number, a dropdown's or text box's string, a checkbox's on/off, or '' when blank. */
 export function readControl(el) {
   if (el.type === 'checkbox') return el.checked;
@@ -48,13 +59,14 @@ export function setOptions(host, attr, path, options) {
 
 /**
  * Puts the case's values in the controls. One that already reads as its value keeps its text, so typing "8." or "8.0" is
- * not disturbed; any other is set, even with the cursor in it: the page never shows a number the case does not hold.
+ * not disturbed; any other is set, even with the cursor in it: the page never shows a number the case does not hold, but
+ * for the tail of a converted one (tidyNumber): the case and every check keep it whole.
  */
 export function fillControls(host, attr, values) {
   for (const el of host.querySelectorAll(`[${attr}]`)) {
     const v = getPath(values, el.getAttribute(attr));
     if (el.type === 'checkbox') el.checked = !!v;
-    else if (readControl(el) !== (v ?? '')) el.value = v ?? '';
+    else if (readControl(el) !== (v ?? '')) el.value = tidyNumber(v ?? '');
   }
 }
 

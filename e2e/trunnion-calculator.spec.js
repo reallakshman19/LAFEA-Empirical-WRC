@@ -167,6 +167,14 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   // How much the weld matters (roadmap 1.3): both joints on one coarse mesh, side by side; new loads need no new solve.
   const joint = tab.locator('[data-slot="joint"]');
   await expect(joint.locator('[data-role="trunnion-joint-sketch"]')).toContainText('weld leg 6 mm');
+  // The pad's thickness cleared to type another: no section drawn with NaN in it, and it comes back.
+  const drawing = [];
+  page.on('console', (m) => { if (/NaN/u.test(m.text())) drawing.push(m.text()); });
+  await tab.locator('[data-tk="pad.thickness"]').fill('');
+  await expect(joint.locator('[data-role="trunnion-joint-sketch"]')).toHaveCount(0);
+  await tab.locator('[data-tk="pad.thickness"]').fill('13');
+  await expect(joint.locator('[data-role="trunnion-joint-sketch"]')).toContainText('pad 13 mm');
+  expect(drawing).toEqual([]);
   await tab.locator('[data-tk="weld.leg"]').fill('');
   await expect(joint.locator('[data-role="trunnion-joint-needs"]')).toContainText('Input required: Fillet weld leg');
   await joint.getByRole('button', { name: 'Compare the two joints' }).click();

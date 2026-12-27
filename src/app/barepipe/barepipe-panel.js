@@ -74,6 +74,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
       ${sketchPanelHtml({ caption: 'With the case\'s own dimensions; not to scale' })}
       <div class="wrc__results" aria-live="polite">
         <div data-slot="verdict"></div>
+        <div data-slot="size-warning"></div>
         <div data-slot="fe-over"></div>
         <h2 class="wrc__h3">Shell theory: the check</h2>
         <div data-slot="shell"></div>
@@ -113,6 +114,7 @@ export function mountBarePipeCalculator(host, { worker: makeWorker } = {}) {
     showFieldStates(host, states);
     showInputStatus(host, inputStatus(missing, states));
     $('[data-slot="sketch"]').innerHTML = barePipeSketchSvg(state);
+    showHtml($('[data-slot="size-warning"]'), result.warning ? `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-size-warning"><strong>${esc(result.warning)}</strong></div>` : '');
     if (result.status === 'INPUT_REQUIRED') {
       $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--bad" data-role="barepipe-verdict"><strong>Input required:</strong> ${result.missing.map(esc).join(', ')}. Nothing is filled in for you.</div>`;
       $('[data-slot="hand"]').innerHTML = '';
