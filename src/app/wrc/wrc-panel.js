@@ -22,8 +22,9 @@ import { buildUnrolledHtml, positionOf, positionText, toModel, unrolledLayout } 
 import { nextGridLine, snapMove, wrapAngle } from '../sketch/canvas-snap.js';
 import { createHistory } from '../sketch/history.js';
 import { parseLoadsTable, pasteSummary, planLoadsPaste } from './loads-paste.js';
+import { SCALE_SCOPES, scaleLoads } from './loads-scale.js';
 import { ATTACHMENT_SIDE_TITLE, attachmentSideNotes } from './wrc-attachment-side.js';
-import { NOZZLE_WALL_HELP, NOZZLE_WALL_TITLE, attachmentExceptions, wallNotes } from './wrc-nozzle-wall.js';
+import { NOZZLE_WALL_HELP, NOZZLE_WALL_TITLE, attachmentExceptions, uncorrodedText, wallNotes, wallText } from './wrc-nozzle-wall.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, loadDirectionsMode } from './wrc-directions.js';
 import { loadDirections, loadLimits, scaleLimit, thicknessToPass } from './allowable-loads.js';
 import { gapLabel, spacingSentence, vesselChecks, vesselMessages } from './vessel-checks.js';
@@ -70,7 +71,7 @@ const SPHERE_LOADS = Object.freeze({
   Mt: { label: 'MT', hint: 'torsion', help: 'Twists the attachment about its own axis. WRC 537 has no torsion method for a square attachment.' },
 });
 /** Step L1 (decision 24): what the paste box takes. */
-const PASTE_HELP = 'Copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type (optional), then Fx Fy Fz Mx My Mz in global axes, or P Vc Vl Mc Ml Mt in WRC 537 axes (P V2 V1 M1 M2 MT on a sphere or head). Attachments are matched by name. A case with a known name is replaced; a new name adds a case. A unit in a header, such as Fx (kN), is that column unit; the other columns use the units below. With no Type column, a CAESAR II tag in the case name, such as (SUS), sets the type. Nothing changes until you press Apply, and Undo takes the whole paste back.';
+const PASTE_HELP = 'Copy rows from a spreadsheet or a piping program report, header row first: Attachment, Case, Type (optional), then Fx Fy Fz Mx My Mz in global axes, or P Vc Vl Mc Ml Mt in WRC 537 axes (P V2 V1 M1 M2 MT on a sphere or head). Attachments are matched by name. A case with a known name is replaced; a new name adds a case, and the starting Case 1 goes if you never changed it. A unit in a header, such as Fx (kN), is that column unit; the other columns use the units below. With no Type column, a CAESAR II tag in the case name, such as (SUS), sets the type. Nothing changes until you press Apply, and Undo takes the whole paste back.';
 /** Step L2 (decision 24): what the allowable-loads section does. */
 const LIMITS_HELP = 'For the selected attachment and load case, with its pressure, allowables and load type: how far its loads can be multiplied, the largest of each load on its own (the others zero), and the shell or pad thickness at which every load case passes. Each number is found by running the same WRC 537 calculation and code check again, so nothing here is a new method. It runs the calculation a few hundred times, so it waits for the button.';
 /** The load boxes' names on a sphere or head (WRC 537 Table 1), for the paste preview. */
@@ -162,19 +163,6 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       <h2 class="wrc__canvas-h" id="wrc-canvas-heading">Vessel</h2>
       <div class="wrc__atts" role="group" aria-label="Attachments on this shell" aria-describedby="wrc-help-attachments" data-slot="attachments"></div>
       <p class="wrc__fieldhelp" id="wrc-help-attachments">Pick an attachment to edit it in the form below. The shell, pressure, allowables and method settings are shared by all of them; type, size, pad, position, Kn/Kb and load cases belong to each one.</p>
-      <details class="wrc__paste" data-role="loads-paste"><summary>Paste loads (every attachment and load case at once)</summary>
-        <p class="wrc__fieldhelp" id="wrc-help-paste">${PASTE_HELP}</p>
-        <div class="wrc__units">
-          <label>Force <select data-paste="forceUnit" aria-describedby="wrc-help-paste">${Object.keys(FORCE_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
-          <label>Moment <select data-paste="momentUnit" aria-describedby="wrc-help-paste">${Object.keys(MOMENT_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
-        </div>
-        <textarea class="wrc__paste-text" data-paste="text" rows="6" spellcheck="false" aria-label="Loads table to paste" aria-describedby="wrc-help-paste" placeholder="Attachment&#9;Case&#9;Type&#9;Fx&#9;Fy&#9;Fz&#9;Mx&#9;My&#9;Mz"></textarea>
-        <div data-slot="pastePreview" aria-live="polite"></div>
-        <div class="wrc__paste-actions">
-          <button type="button" data-act="pasteApply" disabled>Apply</button>
-          <button type="button" data-act="pasteClear">Clear</button>
-        </div>
-      </details>
       <div data-slot="vesselChecks"></div>
       <p class="wrc__fieldhelp" data-role="sphere-canvas-note" hidden>${SPHERE_CANVAS_NOTE}</p>
       <details class="wrc__sketch" open><summary>Sketch</summary><div data-slot="sketch"></div></details>
@@ -215,6 +203,26 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         <fieldset class="wrc__group">
           <legend>Load cases at the attachment</legend>
           <div class="wrc__cases" data-slot="caseTabs"></div>
+          <details class="wrc__paste" data-role="loads-paste"><summary>Paste loads (every attachment and load case at once)</summary>
+            <p class="wrc__fieldhelp" id="wrc-help-paste">${PASTE_HELP}</p>
+            <div class="wrc__units">
+              <label>Force <select data-paste="forceUnit" aria-describedby="wrc-help-paste">${Object.keys(FORCE_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
+              <label>Moment <select data-paste="momentUnit" aria-describedby="wrc-help-paste">${Object.keys(MOMENT_UNITS).map((u) => `<option>${u}</option>`).join('')}</select></label>
+            </div>
+            <textarea class="wrc__paste-text" data-paste="text" rows="6" spellcheck="false" aria-label="Loads table to paste" aria-describedby="wrc-help-paste" placeholder="Attachment&#9;Case&#9;Type&#9;Fx&#9;Fy&#9;Fz&#9;Mx&#9;My&#9;Mz"></textarea>
+            <div data-slot="pastePreview" aria-live="polite"></div>
+            <div class="wrc__paste-actions">
+              <button type="button" data-act="pasteApply" disabled>Apply</button>
+              <button type="button" data-act="pasteClear">Clear</button>
+            </div>
+          </details>
+          <div class="wrc__scale" role="group" aria-label="Multiply loads" data-role="loads-scale">
+            <label>Multiply loads by <input data-scale="factor" type="number" step="any" inputmode="decimal" placeholder="1.2" aria-describedby="wrc-help-scale"></label>
+            <select data-scale="scope" aria-label="Which load cases to multiply" aria-describedby="wrc-help-scale">${Object.entries(SCALE_SCOPES).map(([k, v]) => `<option value="${k}"${k === 'ATTACHMENT' ? ' selected' : ''}>${v}</option>`).join('')}</select>
+            <button type="button" data-act="scaleApply">Multiply</button>
+          </div>
+          <p class="wrc__scale-note" data-role="scale-note" hidden></p>
+          <p class="wrc__fieldhelp" id="wrc-help-scale">1.2 makes the loads 20 % larger. It multiplies the numbers entered, not the pressure, and Undo takes it back in one step.</p>
           <label class="wrc__row wrc__row--name"><span>Case name</span><input data-casename type="text" maxlength="60" aria-describedby="wrc-help-casename"></label>
           <p class="wrc__fieldhelp" id="wrc-help-casename">Shown in the envelope table and the report.</p>
           <label class="wrc__row"><span>Load type</span><select data-casetype aria-describedby="wrc-help-casetype">${Object.entries(WRC_LOAD_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -247,6 +255,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
             <p class="wrc__fieldhelp" id="wrc-help-load-${l.key}">${l.help}</p>`).join('')}
           </div>
           <p class="wrc__fieldhelp kit__source" data-role="loads-source"></p>
+          <button type="button" data-act="zeroBlanks" hidden>Set the blank loads to 0</button>
           <p class="wrc__help" id="wrc-help-signs">${SIGNS_TEXT.CYLINDER}</p>
         </fieldset>
         <fieldset class="wrc__group">
@@ -489,6 +498,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     const line = $('[data-role="loads-source"]');
     line.textContent = loads.text;
     line.dataset.state = loads.state;
+    $('[data-act="zeroBlanks"]').hidden = !Object.values(activeCase().global ?? activeCase().loads).some(isBlank);
     for (const el of host.querySelectorAll('[data-load], [data-gload]')) el.setAttribute('aria-invalid', String(!el.readOnly && isBlank(el.value)));
   }
 
@@ -704,7 +714,8 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     const flagWord = { bad: 'not calculated', fe: 'FE only', close: 'too close' };
     $('[data-slot="attachments"]').innerHTML = `${vessel.attachments.map((a, i) => `
       <button type="button" data-attachment="${i}" class="${i === vessel.active ? 'is-active' : ''}" aria-pressed="${i === vessel.active}"${checks.flags[i] ? ` data-flag="${checks.flags[i]}"` : ''}>${escapeHtml(a.attachmentName)} <small>${escapeHtml(attachmentSize(caseFor(vessel, i)))}</small>${checks.flags[i] ? ` <em class="wrc__attflag">${flagWord[checks.flags[i]]}</em>` : ''}</button>`).join('')}
-      <button type="button" data-act="addAttachment" title="Copy the selected attachment as a new one, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
+      <button type="button" data-act="addAttachment" title="A new attachment with the selected one's type and size, a quarter turn further round. Its loads are blank, for you to enter."${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>+ Add attachment</button>
+      <button type="button" data-act="duplicateAttachment" title="Copy the selected attachment with its load cases and loads, a quarter turn further round"${n >= MAX_ATTACHMENTS ? ' disabled' : ''}>Duplicate ${escapeHtml(state.attachmentName)} with its loads</button>
       ${n > 1 ? '<button type="button" data-act="deleteAttachment" title="Delete the selected attachment">Delete attachment</button>' : ''}
       ${!sphere && isRectangular(state) ? '<button type="button" data-act="openModeller" title="Build the selected lug in 3D on its shell in the Local modeller, and run its shell FE there. It replaces the model there; Undo there brings that model back.">Open in modeller</button>' : ''}`;
     const otherIndexes = vessel.attachments.map((_, i) => i).filter((i) => i !== vessel.active);
@@ -811,7 +822,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     const typeText = (c) => `${WRC_LOAD_TYPES[c.type] ?? ''}${c.typeFrom === 'name' ? ' (from the name)' : c.typeFrom === 'kept' ? ' (kept)' : ''}`;
     const loadText = (c) => Object.entries(c.stored)
       .map(([k, v]) => `${names?.[k] ?? k} ${roundSig(v, 6)} ${FORCE_LOAD_KEYS.has(k) ? c.forceUnit : c.momentUnit}`).join(', ');
-    slot.innerHTML = `<p class="wrc__paste-head" data-role="paste-summary">Ready: ${escapeHtml(pasteSummary(pastePlan.changes))}</p>
+    slot.innerHTML = `<p class="wrc__paste-head" data-role="paste-summary">Ready: ${escapeHtml(pasteSummary(pastePlan.changes, pastePlan.dropped))}</p>
       <div class="wrc__paste-wrap"><table class="wrc__table wrc__paste-table" data-role="paste-preview">
         <thead><tr><th>Line</th><th>Attachment</th><th>Load case</th><th>Change</th><th>Type</th><th>Loads, as the attachment will hold them</th></tr></thead>
         <tbody>${pastePlan.changes.map((c) => `<tr><td>${c.line}</td><td>${escapeHtml(c.attachment)}</td><td>${escapeHtml(c.caseName)}</td>
@@ -822,13 +833,27 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   function applyPaste() {
     renderPastePreview(); // the plan for the inputs as they are at this moment
     if (!pastePlan?.vessel) return;
-    const done = pasteSummary(pastePlan.changes);
+    const done = pasteSummary(pastePlan.changes, pastePlan.dropped);
     setVessel(pastePlan.vessel);
     $('[data-paste="text"]').value = '';
     pastePlan = null;
     $('[data-act="pasteApply"]').disabled = true;
     $('[data-slot="pastePreview"]').innerHTML = `<p class="wrc__paste-head" data-role="paste-done">Pasted ${escapeHtml(done)} Undo takes the whole paste back.</p>`;
     announce(`Pasted ${done}`);
+  }
+  /** Multiply loads (loads-scale.js): the planned vessel applied as one step, the same path as a paste. */
+  function applyScale() {
+    const plan = scaleLoads(sync(), $('[data-scale="factor"]').value, $('[data-scale="scope"]').value);
+    if (plan.vessel) {
+      history?.seal();
+      setVessel(plan.vessel);
+      $('[data-scale="factor"]').value = ''; // so a second press does not multiply again
+    }
+    const note = $('[data-role="scale-note"]');
+    note.hidden = false;
+    note.classList.toggle('wrc__bad', Boolean(plan.problem));
+    note.textContent = plan.problem ?? `${plan.text} Undo takes it back.`;
+    announce(note.textContent);
   }
 
   /**
@@ -901,16 +926,22 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       state.attachmentLength, state.attachmentWidth, state.padOutsideDiameter, state.padLength, state.padWidth, state.padThickness,
       state.cylinderLength, state.attachmentStation, state.coordinate, ...LOADS.map(toBase)]);
   }
+  /** Whose result an FE run is: the attachment and load case it was solved for. Its table and messages name these, not the ones selected later. */
+  const feOwner = () => ({ attachment: state.attachmentName, caseName: activeCase().name, noun: attachmentNoun(state) });
+  const ownerText = (of) => `${of.attachment}, case "${of.caseName}"`;
+  const staleText = (of, now) => (ownerText(of) === ownerText(now)
+    ? `Inputs have changed since this run of ${ownerText(of)}. Run it again to compare the case as it is now.`
+    : `An earlier run, for ${ownerText(of)}, on the inputs it had then. The selected case is ${ownerText(now)}: run it again to compare that one.`);
   function runFe() {
     const reference = feReference();
-    if (reference.feMode === WRC_FE_MODE.BLOCKED) { fe = { key: feKey(), status: 'error', error: 'The WRC calculation for this case is blocked, so there is nothing to compare.' }; renderFe(); return; }
+    if (reference.feMode === WRC_FE_MODE.BLOCKED) { fe = { key: feKey(), of: feOwner(), status: 'error', error: 'The WRC calculation for this case is blocked, so there is nothing to compare.' }; renderFe(); return; }
     if (!LOADS.some((l) => reference.loadsBase[l.key])) {
-      fe = { key: feKey(), status: 'error', error: 'This case has no loads, so there is nothing to compare.' }; renderFe(); return;
+      fe = { key: feKey(), of: feOwner(), status: 'error', error: 'This case has no loads, so there is nothing to compare.' }; renderFe(); return;
     }
     const what = reference.feMode === WRC_FE_MODE.FE_ONLY ? 'Shell FE run' : 'Shell FE cross-check';
     const runKey = feRunKey(reference);
     if (feCache.has(runKey)) {
-      fe = { key: feKey(), status: 'done', reference, result: feCache.get(runKey) };
+      fe = { key: feKey(), of: feOwner(), status: 'done', reference, result: feCache.get(runKey) };
       renderFe();
       announce(`${what}: already solved on these inputs. Highest FE stress intensity ${S(fe.result.feGoverning.fe, 2)} ${U().stress} at point ${fe.result.feGoverning.location}.`);
       return;
@@ -919,11 +950,12 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     try {
       worker = new Worker(new URL('../lafea/nozzle-worker.js', import.meta.url), { type: 'module' });
     } catch (error) {
-      fe = { key: feKey(), status: 'error', error: `Could not start the background solver: ${error.message}` }; renderFe(); return;
+      fe = { key: feKey(), of: feOwner(), status: 'error', error: `Could not start the background solver: ${error.message}` }; renderFe(); return;
     }
     const key = feKey();
+    const of = feOwner();
     const started = Date.now();
-    fe = { key, status: 'running', reference, started };
+    fe = { key, of, status: 'running', reference, started };
     renderFe();
     announce(`${what} started. It takes about 1 to 2 minutes.`);
     // The seconds counter is not announced; the start and the end are.
@@ -934,7 +966,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       worker.terminate();
       feJudging = false;
       feCache.set(runKey, result);
-      if (fe?.key === key) fe = { key, status: 'done', reference, result };
+      if (fe?.key === key) fe = { key, of, status: 'done', reference, result };
       renderFe();
       renderVesselFe();
       announce(result.convergence ? `${what}: highest FE stress intensity, convergence: ${result.convergence.items[0].judged.word}.` : `${what}: convergence is not judged.`);
@@ -944,8 +976,8 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       if (shown) { judged(event.data.ok ? event.data.result : { ...shown, convergence: null, convergenceError: event.data.error }); return; }
       if (event.data.partial) { shown = event.data.result; feJudging = true; } else worker.terminate();
       fe = event.data.ok
-        ? { key, status: 'done', reference, result: event.data.result }
-        : { key, status: 'error', error: feErrorText(event.data.error) };
+        ? { key, of, status: 'done', reference, result: event.data.result }
+        : { key, of, status: 'error', error: feErrorText(event.data.error) };
       if (event.data.ok) feCache.set(runKey, event.data.result);
       renderFe();
       renderVesselFe();
@@ -957,7 +989,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       clearInterval(tick);
       if (shown) { judged({ ...shown, convergence: null, convergenceError: event.message || 'the background solver failed' }); return; }
       worker.terminate();
-      fe = { key, status: 'error', error: event.message || 'The background solver failed.' };
+      fe = { key, of, status: 'error', error: event.message || 'The background solver failed.' };
       renderFe();
       announce(`${what} failed. ${fe.error}`);
     };
@@ -1147,7 +1179,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     const now = feReference();
     // A result the vessel queue (or an earlier run) solved on exactly these inputs is shown without solving again.
     if ((!fe || (fe.status !== 'running' && fe.key !== feKey())) && now.feMode !== WRC_FE_MODE.BLOCKED && feCache.has(feRunKey(now))) {
-      fe = { key: feKey(), status: 'done', reference: now, result: feCache.get(feRunKey(now)) };
+      fe = { key: feKey(), of: feOwner(), status: 'done', reference: now, result: feCache.get(feRunKey(now)) };
     }
     const scope = [];
     if (isRectangular(state)) {
@@ -1164,13 +1196,15 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (!fe) { slot.innerHTML = ''; return; }
     const stale = fe.key !== feKey();
     if (fe.status === 'running') {
-      slot.innerHTML = `<p class="wrc__help">Solving… ${Math.round((Date.now() - fe.started) / 1000)} s</p>`;
+      slot.innerHTML = `<p class="wrc__help" data-role="fe-solving">Solving ${escapeHtml(ownerText(fe.of))}… ${Math.round((Date.now() - fe.started) / 1000)} s</p>`;
       return;
     }
-    if (fe.status === 'error') { slot.innerHTML = `<p class="wrc__bad">${escapeHtml(fe.error)}</p>`; return; }
+    if (fe.status === 'error') { slot.innerHTML = `<p class="wrc__bad">${stale ? `${escapeHtml(ownerText(fe.of))}: ` : ''}${escapeHtml(fe.error)}</p>`; return; }
     const r = fe.result;
     const ref = fe.reference;
-    const caseName = escapeHtml(state.loadCases[state.activeCase].name);
+    // On the current inputs the result is the selected case's (whatever it is called now); otherwise it stays the solved one's.
+    const of = stale ? fe.of : feOwner();
+    const solvedFor = `case "${escapeHtml(of.caseName)}" of ${escapeHtml(of.attachment)}`;
     const u = U();
     const meshText = `Mesh ${r.mesh.nodeCount} nodes, ${r.mesh.dofs} DOF, solved in ${fmt(r.milliseconds / 1000, 0)} s.${r.lengthAssumed ? ` No cylinder length was given, so L = ${L(r.geometry.length, 0)} ${u.length} (8·Rm) was assumed.` : ''}`;
     const padText = ref.feLocation?.id === 'PAD_EDGE' ? ' Compared at the pad edge (shell only).' : '';
@@ -1180,7 +1214,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (ref.feMode === WRC_FE_MODE.FE_ONLY) {
       table = `<table class="wrc__table wrc__fetable wrc__fetable--only"><thead><tr><th>Point</th><th>σφ circ.</th><th>σx long.</th><th>τ shear</th><th>Shell FE SI</th><th>Convergence</th></tr></thead>
       <tbody>${r.rows.map((row) => `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(row.feCircumferential, 2)}</td><td>${S(row.feLongitudinal, 2)}</td><td>${S(row.feShear, 2)}</td><td><b>${S(row.fe, 2)}</b></td>${verdictAt(`point-${row.location}`)}</tr>`).join('')}</tbody>
-      <caption>${u.stress}, all six loads of case "${caseName}", without pressure or Kn/Kb. FE only: WRC 537 has no result for this ${attachmentNoun(state)}.${padText} Highest of the 8 points: FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location}. ${meshText}</caption></table>`;
+      <caption>${u.stress}, all six loads of ${solvedFor}, without pressure or Kn/Kb. FE only: WRC 537 has no result for this ${of.noun}.${padText} Highest of the 8 points: FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location}. ${meshText}</caption></table>`;
     } else {
       const wrcGov = ref.governing;
       const ratio = r.feGoverning.fe / wrcGov.stressIntensity;
@@ -1189,14 +1223,14 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
         const w = ref.rows[i].stressIntensity;
         return `<tr${row.location === r.feGoverning.location ? ' class="is-gov"' : ''}><td>${row.location}</td><td>${S(w, 2)}</td><td><b>${S(row.fe, 2)}</b></td>${verdictAt(`point-${row.location}`)}<td>${w > 0.05 * wrcGov.stressIntensity ? fmt(row.fe / w, 2) : '—'}</td></tr>`;
       }).join('')}</tbody>
-      <caption>${u.stress}, all six loads of case "${caseName}", without pressure or Kn/Kb.${padText} Governing: WRC ${S(wrcGov.stressIntensity, 2)} at ${wrcGov.location}, FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location} (FE / WRC = ${fmt(ratio, 2)}).
+      <caption>${u.stress}, all six loads of ${solvedFor}, without pressure or Kn/Kb.${padText} Governing: WRC ${S(wrcGov.stressIntensity, 2)} at ${wrcGov.location}, FE ${S(r.feGoverning.fe, 2)} at ${r.feGoverning.location} (FE / WRC = ${fmt(ratio, 2)}).
       ${meshText}</caption></table>`;
     }
     const peak = r.edgePeak ? `<p class="wrc__fepeak">${escapeHtml(feEdgePeakText(r, ref.feMode === WRC_FE_MODE.COMPARE ? ref.governing.stressIntensity : null, u))}</p>` : '';
     // The contour is drawn, and read by the pointer, in the case's units.
     const field = feFieldIn(r.field, u);
     slot.innerHTML = `
-      ${stale ? '<p class="wrc__notes">Inputs have changed since this run. Run it again to compare the current case.</p>' : ''}
+      ${stale ? `<p class="wrc__notes" data-role="fe-stale">${escapeHtml(staleText(fe.of, feOwner()))}</p>` : ''}
       ${table}
       ${peak}
       ${stale || !feView ? '' : feView.nozzleCategoriesHtml({ input: activeInput(), reference: ref, result: r, units: u, judging: isJudging(r) })}
@@ -1270,14 +1304,18 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (!w) { slot.innerHTML = ''; return; }
     const row = (label, value) => `<tr><td>${label}</td><td>${S(value, 2)}</td></tr>`;
     const notes = wallNotes(w).map((t) => `<p class="wrc__help">${escapeHtml(t)}</p>`).join('');
+    const length = (mm) => `${L(mm, 2)} ${U().length}`;
+    const uncorroded = uncorrodedText(w, length);
+    const caution = uncorroded ? `<div class="wrc__uncorroded" data-role="nozzle-wall-uncorroded"><p>${escapeHtml(uncorroded)}</p>
+      ${w.uncorroded.item ? `<button type="button" data-act="useShellCorrosion">Take ${length(w.uncorroded.shell)} off this wall too</button>` : ''}<small>If it does not corrode, enter 0 as its allowance.</small></div>` : '';
     const p = w.pressure;
     const body = w.status !== 'OK' ? '' : `<table class="wrc__table"><tbody>
       ${row('Axial force, P/A (+ tension)', w.axial)}${row('Bending, M/Z (both moments)', w.bending)}${row('Shear, highest (both forces)', w.shear)}${row('Torsion', w.torsion)}
       ${p?.around ? `${row('Pressure, around the wall', p.around)}${row('Pressure, its own end pull', p.pull)}` : ''}
       <tr><td><b>Stress intensity</b></td><td><b data-role="nozzle-wall-value">${S(w.item.value, 2)}</b></td></tr></tbody>
-      <caption>${U().stress}. ${w.solid ? 'Solid' : `Wall ${L(w.t, 2)} ${U().length}`}, outside diameter ${L(w.d, 1)} ${U().length}. Limit ${S(w.item.limit, 1)} (${escapeHtml(w.item.limitText)}).</caption></table>`;
+      <caption>${U().stress}. ${w.solid ? 'Solid' : `Wall ${escapeHtml(wallText(w, length))}`}, outside diameter ${L(w.d, 1)} ${U().length}. Limit ${S(w.item.limit, 1)} (${escapeHtml(w.item.limitText)}).</caption></table>`;
     const verdict = w.status === 'OK' ? `: <span class="${w.item.pass ? 'wrc__ok' : 'wrc__bad'}" data-role="nozzle-wall-verdict">${w.item.pass ? 'PASS' : 'FAIL'}</span>` : '';
-    slot.innerHTML = `<section data-role="nozzle-wall" data-status="${w.status}"><h3 class="wrc__h">${NOZZLE_WALL_TITLE} of the ${w.noun}${verdict}</h3>${body}${notes}</section>`;
+    slot.innerHTML = `<section data-role="nozzle-wall" data-status="${w.status}"><h3 class="wrc__h">${NOZZLE_WALL_TITLE} of the ${w.noun}${verdict}</h3>${caution}${body}${notes}</section>`;
   }
 
   function renderCheck() {
@@ -1450,6 +1488,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     render();
   });
   form.addEventListener('submit', (event) => event.preventDefault());
+  $('[data-scale="factor"]').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); applyScale(); } });
 
   host.addEventListener('click', (event) => {
     const caseEl = event.target.closest('[data-case]');
@@ -1467,11 +1506,14 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       announce(`Inside radius at the attachment set to L = ${L(hr.L, 1)} ${U().length}.`);
       return;
     }
-    if (act === 'addAttachment') {
-      vessel = addAttachment(sync());
+    if (act === 'addAttachment' || act === 'duplicateAttachment') {
+      const from = state.attachmentName;
+      const loads = act === 'duplicateAttachment';
+      vessel = addAttachment(sync(), vessel.active, { loads });
       state = caseFor(vessel);
       writeForm();
       render();
+      announce(loads ? `${state.attachmentName} is a copy of ${from}, with its loads.` : `${state.attachmentName} added with the size of ${from}. Its loads are blank: enter them.`);
       $('[data-k="attachmentName"]').focus();
       $('[data-k="attachmentName"]').select();
       return;
@@ -1487,6 +1529,23 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
     if (act === 'undo') { undoStep(); return; }
     if (act === 'redo') { redoStep(); return; }
     if (act === 'pasteApply') { applyPaste(); return; }
+    if (act === 'scaleApply') { applyScale(); return; }
+    if (act === 'zeroBlanks') {
+      state = readForm();
+      const own = activeCase().global ?? activeCase().loads;
+      for (const [k, v] of Object.entries(own)) if (isBlank(v)) own[k] = 0;
+      writeCase();
+      render();
+      $(activeCase().global ? '[data-gload="Fx"]' : '[data-load="P"]').focus();
+      return;
+    }
+    if (act === 'useShellCorrosion') {
+      state = { ...readForm(), attachmentCorrosion: state.corrosionAllowance };
+      writeForm();
+      render();
+      announce(`The shell's corrosion allowance is now taken off the wall of the ${attachmentNoun(state)} too.`);
+      return;
+    }
     if (act === 'limitsRun') { runLimits(); return; }
     if (act === 'pasteClear') { $('[data-paste="text"]').value = ''; renderPastePreview(); $('[data-paste="text"]').focus(); return; }
     if (act === 'runFe') { runFe(); return; }
@@ -1534,7 +1593,9 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
   pasteBox.addEventListener('change', (event) => { if (event.target.matches('select[data-paste]')) renderPastePreview(); });
   // Opened with an empty box: the units start as the selected attachment's.
   pasteBox.addEventListener('toggle', () => {
-    if (!pasteBox.open || $('[data-paste="text"]').value.trim()) return;
+    if (!pasteBox.open) return;
+    $('[data-paste="text"]').focus(); // ready for Ctrl+V
+    if ($('[data-paste="text"]').value.trim()) return;
     $('[data-paste="forceUnit"]').value = state.forceUnit;
     $('[data-paste="momentUnit"]').value = state.momentUnit;
   });

@@ -18,6 +18,7 @@
  * Torsion, shear and pressure are not part of §B.4 and not included. There is no limit to compare with: a peak stress is
  * for a fatigue check. Pure functions, no DOM.
  */
+import { attachmentWall } from './wrc-attachment-wall.js';
 import { APPENDIX_B_RANGE, appendixBBending, appendixBTension, scfMethod } from './wrc-scf.js';
 
 /** rm/t above this is taken as a thin, flexible wall, where §B.4 does not apply. */
@@ -47,7 +48,7 @@ export function attachmentSide(input, loads) {
   let inside = 0;
   let wall = {};
   if (hollow) {
-    const t = Number(input.attachmentThickness);
+    const { t } = attachmentWall(input);
     if (!(t > 0) || !(t < d / 2)) return { ...base, status: 'NO_WALL' };
     wall = { t, gamma: (d - t) / (2 * t) };
     if (wall.gamma > ATTACHMENT_SIDE_THIN * (1 + 1e-9)) return { ...base, ...wall, status: 'THIN' };

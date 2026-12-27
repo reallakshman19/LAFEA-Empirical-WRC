@@ -10,7 +10,7 @@ import {
 } from './wrc-calc.js';
 import { WRC_HEAD_TEXT, WRC_SPHERE_METHOD_TEXT, headRadiusFromInput } from './wrc-sphere-calc.js';
 import { ATTACHMENT_SIDE_TITLE, attachmentSideNotes } from './wrc-attachment-side.js';
-import { NOZZLE_WALL_TITLE, attachmentExceptions, wallNotes } from './wrc-nozzle-wall.js';
+import { NOZZLE_WALL_TITLE, attachmentExceptions, uncorrodedText, wallNotes } from './wrc-nozzle-wall.js';
 import { shearCheckOn, shearFactor } from './wrc-shear-check.js';
 import { WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
 import { WRC_LOAD_DIRECTIONS_FE_TEXT, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode, turnedLoads } from './wrc-directions.js';
@@ -208,7 +208,8 @@ function nozzleWallSection(w) {
   const row = (label, symbol, value) => `<tr><td>${label}</td><td>${symbol}</td><td class="n">${S(value, 3)}</td><td>${esc(u.stress)}</td></tr>`;
   const x = w.item;
   const table = w.status !== 'OK' ? '' : `<table><tr><th>Item</th><th>Symbol</th><th class="n">Value</th><th>Unit</th></tr>
-<tr><td>${w.solid ? 'Outside diameter, solid' : 'Outside diameter / wall thickness'}</td><td>${w.solid ? 'd' : 'd / t'}</td><td class="n">${L(w.d, 2)}${w.solid ? '' : ` / ${L(w.t, 2)}`}</td><td>${u.length}</td></tr>
+<tr><td>${w.solid ? 'Outside diameter, solid' : 'Outside diameter / wall thickness'}</td><td>${w.solid ? 'd' : 'd / t'}</td><td class="n">${L(w.d, 2)}${w.solid ? '' : ` / ${L(w.t, 2)}`}</td><td>${u.length}</td></tr>${w.corrosion > 0 ? `
+<tr data-role="report-nozzle-wall-corrosion"><td>Wall as built less its corrosion allowance</td><td>t<sub>n</sub> − c</td><td class="n">${L(w.nominal, 2)} − ${L(w.corrosion, 2)}</td><td>${u.length}</td></tr>` : ''}
 ${row('Axial force (+ tension)', '−P/A', w.axial)}
 ${row('Bending, resultant of both moments', 'M/Z', w.bending)}
 ${row('Highest shear of the section, resultant of both forces', 'τ<sub>V</sub>', w.shear)}
@@ -221,7 +222,7 @@ ${row(`Limit, ${esc(x.limitText)}`, '—', x.limit)}
 <p>Own wall of the ${w.noun}: <b class="${x.pass ? 'pass' : 'fail'}">${x.pass ? 'PASS' : 'FAIL'}</b>, ratio ${fmt(x.ratio, 3)}. It counts in the code check of this case.</p>`;
   return `
 <div data-role="report-nozzle-wall"><h4>${NOZZLE_WALL_TITLE} of the ${w.noun}</h4>
-${table}<p class="muted">${wallNotes(w).map(esc).join(' ')}</p></div>`;
+${table}${w.uncorroded ? `<p data-role="report-nozzle-wall-uncorroded"><b>${esc(uncorrodedText(w, (mm) => `${L(mm, 2)} ${u.length}`))}</b></p>` : ''}<p class="muted">${wallNotes(w).map(esc).join(' ')}</p></div>`;
 }
 
 /** The shear check's limit, when it is on (wrc-shear-check.js). */

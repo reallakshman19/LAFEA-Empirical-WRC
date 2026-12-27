@@ -56,7 +56,19 @@ assert.equal(added.attachments.length, 4);
 assert.equal(added.active, 3);
 assert.equal(added.attachments[3].attachmentName, 'N3', 'the first free N name');
 assert.equal(added.attachments[3].attachmentAngle, 90, 'a quarter turn round from N1');
-assert.equal(added.attachments[3].attachmentOutsideDiameter, 219.1, 'a copy of N1');
+assert.equal(added.attachments[3].attachmentOutsideDiameter, 219.1, 'the size of N1');
+// Its loads are asked for: none of N1's come along, no other attachment changes, and nothing is calculated until they are in.
+const NO_LOADS = { P: '', Vc: '', Vl: '', Mc: '', Ml: '', Mt: '' };
+assert.deepEqual(added.attachments[3].loadCases, [{ name: 'Case 1', loads: NO_LOADS }], 'one case, its loads blank');
+assert.deepEqual(added.attachments.slice(0, 3), v.attachments);
+assert.equal(added.attachments[3].forceUnit, v.attachments[0].forceUnit, 'the units stay');
+assert.equal(checkVessel(normalizeVessel(added)).rows[3].governing, null, 'a blank load is not a 0');
+assert.deepEqual(normalizeVessel(vesselFromFile(vesselFile(added))).attachments[3].loadCases[0].loads, NO_LOADS, 'still blank after a file');
+// A duplicate, asked for by name, has them all.
+const twin = addAttachment(v, 0, { loads: true });
+assert.deepEqual(twin.attachments[3].loadCases, v.attachments[0].loadCases);
+assert.notEqual(twin.attachments[3].loadCases[0], v.attachments[0].loadCases[0], 'its own copy');
+assert.equal(twin.attachments[3].attachmentName, 'N3');
 added = addAttachment(added, 2);
 assert.equal(added.attachments[4].attachmentAngle, 270, 'L1 at 180° + 90°');
 let removed = removeAttachment(added, 1);

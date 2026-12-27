@@ -144,6 +144,8 @@ export const DEFAULT_CASE = Object.freeze({
   trunnionConstruction: 'SOLID',
   attachmentOutsideDiameter: 219.1,
   attachmentThickness: '',
+  // The attachment's own corrosion allowance, off that wall (wrc-attachment-wall.js). Blank takes nothing off.
+  attachmentCorrosion: '',
   weldLeg: '',
   attachmentLength: '',
   attachmentWidth: '',

@@ -1754,6 +1754,23 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Proof: `scripts/wrc-shear-check.mjs` (WRC 537's distribution walked round at 64 locations on 7 shapes) and 24
   falsifiers; `e2e/wrc-load-types.spec.js` gains the choice.
 
+### 3.3zz23 The tab 1 usability review (2026-12-26)
+
+Record, with what was not taken and why: docs/WRC-TAB1-REVIEW.md.
+
+- **The attachment's own corrosion** (`attachmentCorrosion`, `src/app/wrc/wrc-attachment-wall.js`): `attachmentWall(input)` is the one
+  place that takes it off, for the own-wall check, the fillet's stress (§B.4), the sphere's nozzle charts and the fatigue
+  screen's run with its weld. **Blank takes nothing off,** so no saved case moves. It is never filled in from the shell's: the
+  own-wall check says so (`uncorroded` on its result: the shell's allowance and the check with it), and "Take … off this wall
+  too" copies it on the user's press. It comes off the inside; the outside diameter stays.
+- **Loads:** the paste box moved into the load case section. An untouched starting case (`isUntouchedCase`: its name, no type, not
+  global, its loads all blank or still the starting numbers) makes way for pasted ones. `loads-scale.js` multiplies loads.
+- **A new attachment asks for its loads:** `addAttachment(vessel, i)` gives one case with blank loads; `{ loads: true }` duplicates.
+- **An FE run carries its owner** (`fe.of`: attachment, case). The table's caption names that, not the selection, unless the run is
+  on the inputs shown now.
+- Proof: `wrc-nozzle-wall-check`, `wrc-loads-paste-check`, `wrc-loads-scale-check` with their falsifiers, `wrc-vessel-check`;
+  `e2e/wrc-tab1-review.spec.js`.
+
 ### 3.3zz22 Stress categories at the junction (roadmap 1.2, 2026-12-22)
 
 - `src/core/stress-categories/`: `section.js` (N and M on a section to membrane and bending, or a solid wall
@@ -1890,7 +1907,8 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - Not for lugs (the footprint holds the weld legs). Not included, and said: the local bending at the joint itself (FE), stress
   concentration, buckling, the weld.
 - Proof: `scripts/wrc-nozzle-wall-check.mjs` (sections summed, Tresca by turning a cut plane, the stress walked round the wall, a
-  hand sheet) and 38 falsifiers; `e2e/wrc-nozzle-wall.spec.js`.
+  hand sheet) and falsifiers; `e2e/wrc-nozzle-wall.spec.js`.
+- **Its corrosion (2026-12-26):** `attachmentCorrosion`, 3.3zz23.
 
 ### 3.3zz16 Pipe shoes: the plate of a stainless pipe's shoe is a choice (D7)
 

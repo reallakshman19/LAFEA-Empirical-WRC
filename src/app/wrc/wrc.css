@@ -260,6 +260,11 @@
 .wrc__fe .wrc__h small { color: var(--wrc-muted); font-weight: 400; }
 .wrc__fe button[disabled] { opacity: .55; cursor: default; }
 .wrc__fetable { margin-top: 8px; }
+/* The stress categories beside the cross-check: a place here is short ("D, outside", "by formula"), so its column needs none
+   of the width kept for a shoe's, which pushed it out of view. */
+.wrc__fe .sc [data-role='category-table'] td:last-child { min-width: 0; white-space: nowrap; }
+.wrc__fe .sc [data-role='category-table'] th, .wrc__fe .sc [data-role='category-table'] td { padding: 5px 6px; }
+.wrc__fe .sc__bar { width: 60px; }
 
 /* Phase 7.1: shell FE for every attachment */
 .wrc__vfe { margin-top: 12px; }
@@ -267,6 +272,21 @@
 .wrc__vfe-actions { display: flex; gap: 8px; margin: 6px 0; }
 .wrc__vfe button[disabled] { opacity: .55; cursor: default; }
 .wrc__vfetable td small { color: var(--wrc-muted); }
+
+/* Loads: the paste box and the multiplier sit with the load cases, above the boxes they fill. */
+.wrc__group .wrc__paste { margin: 2px 0 6px; }
+.wrc__group .wrc__paste > summary { display: inline-block; padding: 3px 9px; border: 1px solid var(--ui-control-line); border-radius: var(--ui-radius); background: var(--ui-control); color: var(--wrc-text); font-size: 13px; text-transform: none; letter-spacing: 0; }
+.wrc__group .wrc__paste > summary:hover { background: var(--ui-control-hover); }
+.wrc__scale { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 4px 0; font-size: 13px; }
+.wrc__scale label { display: flex; gap: 6px; align-items: center; color: var(--wrc-muted); }
+.wrc .wrc__scale input { width: 72px; }
+.wrc__scale select { flex: 1 1 150px; }
+.wrc__scale-note { margin: 2px 0 6px; font-size: 13px; }
+.wrc__group [data-act='zeroBlanks'] { margin: 2px 0 4px; padding: 3px 9px; font-size: 13px; }
+/* The own wall checked without corrosion: said before its numbers. */
+.wrc__uncorroded { margin: 4px 0 8px; padding: 8px 12px; border-left: 4px solid var(--wrc-warn); border-radius: 8px; background: var(--wrc-panel); font-size: 13px; }
+.wrc__uncorroded p { margin: 0 0 6px; }
+.wrc__uncorroded small { margin-left: 8px; color: var(--wrc-muted); }
 
 /* Step L1 (decision 24): paste a loads table */
 .wrc__paste { margin-bottom: 10px; }
