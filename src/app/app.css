@@ -155,7 +155,7 @@ body {
   padding: 8px 16px 0;
   border-bottom: 1px solid var(--ui-line);
   font: 13px/1.2 var(--ui-font);
-  overflow-x: auto;
+  flex-wrap: wrap; /* every tab in view: at 1440 px the last two used to lie past the edge */
 }
 
 .app-subnav__tab {

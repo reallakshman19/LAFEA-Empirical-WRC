@@ -54,6 +54,8 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   await expect(tab.locator('[data-bk="run.wall"]')).toHaveValue('8.18');
   await pick('run.grade', 'A106 Gr.B');
   await expect(tab.locator('[data-bk="run.S"]')).toHaveValue('137.9');
+  await expect(tab.locator('[data-bk="branch.grade"]')).toHaveValue('A106 Gr.B'); // the branch's too, while the two are alike
+  await expect(tab.locator('[data-bk="branch.S"]')).toHaveValue('137.9');
   await tab.locator('[data-bk="design.temperature"]').fill('371');
   await expect(tab.locator('[data-source="run.S"]')).toContainText('Source: ASME B31.3, 2022, Table A-1, p. 175, line 31 (A106 Gr.B, 16.7');
   await tab.locator('[data-bk="run.wall"]').fill('7');
@@ -62,7 +64,7 @@ test('the branch connection tab: sources, reinforcement, factors, limits and the
   // How the pipe is made fills E and W: A106 is only seamless, A312 is asked for.
   await expect(tab.locator('[data-bk="run.seam"]')).toHaveValue('SEAMLESS');
   await pick('run.grade', 'A312 TP316L');
-  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W');
+  await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Run pipe: quality factor E, Run pipe: weld strength reduction W, Branch pipe: quality factor E');
   await pick('run.seam', 'EFW-DOUBLE');
   await expect(tab.locator('[data-bk="run.E"]')).toHaveValue('0.85');
   await expect(tab.locator('[data-source="run.E"]')).toHaveText('Source: ASME B31.3, 2022, Table A-1B, p. 363 (A312, electric fusion welded, double butt seam)');

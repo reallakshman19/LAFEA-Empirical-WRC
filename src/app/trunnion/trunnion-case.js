@@ -9,9 +9,9 @@
  */
 import { KELLOGG_ALLOWABLE_CAP, kelloggTrunnionCheck, trunnionBeta } from './trunnion-kellogg.js';
 import { DEFAULT_CASE, calculateWrc537 } from '../wrc/wrc-calc.js';
-import { weldCheck } from './trunnion-weld.js';
+import { weldAsked, weldCheck } from './trunnion-weld.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
-import { fieldStates, getPath, inputRequiredText, isBlank, missingInputs as blankInputs } from '../ui-kit/fields.js';
+import { fieldStates, getPath, inputRequiredText, missingInputs as blankInputs } from '../ui-kit/fields.js';
 
 export const TRUNNION_CASE_VERSION = 2;
 export const DEFAULT_TRUNNION_CASE = Object.freeze({
@@ -22,7 +22,7 @@ export const DEFAULT_TRUNNION_CASE = Object.freeze({
   pad: Object.freeze({ on: true, width: 88, thickness: 13, millTolerance: Object.freeze({ value: 0, unit: '%' }) }),
   design: Object.freeze({ pressure: 58.4, temperature: '', Sh: 137.93, factor: 1.5, cap: true, thermal: false }),
   loads: Object.freeze({ FA: 10000, FL: 8000, FC: 10000, ML: 0, MC: 0, MT: 0 }),
-  // The weld at the pipe: checked only when a leg is typed; its limits have no default (the app holds none).
+  // The weld at the pipe: checked only when a leg and its limits are typed; the limits have no default (the app holds none).
   weld: Object.freeze({ leg: '', normal: '', shear: '', equivalent: '' }),
 });
 
@@ -67,16 +67,16 @@ export const TRUNNION_FIELDS = Object.freeze({
     ['loads.MT', 'MT about the trunnion', 'N·m', 'Torsion: used by WRC 537 and the FE, not by Kellogg.'],
   ],
   weld: [
-    ['weld.leg', 'Fillet weld leg', 'mm', 'A ring of equal-leg fillet weld round the trunnion at the pipe. Leave blank to skip the weld check.', { required: false }],
+    ['weld.leg', 'Fillet weld leg', 'mm', 'A ring of equal-leg fillet weld round the trunnion at the pipe. The two-joint comparison and the fatigue screen need only this. The weld check needs the three limits too.', { required: false }],
     ['weld.normal', 'Weld normal stress limit', 'MPa', 'Your weld code\'s or project\'s value: the app holds no weld allowable.', { required: false }],
     ['weld.shear', 'Weld shear stress limit', 'MPa', '', { required: false }],
     ['weld.equivalent', 'Weld combined stress limit', 'MPa', 'For √(σ² + 3τ²).', { required: false }],
   ],
 });
 
-/** The inputs this case uses: the pad's only with a pad; the weld's limits are required once a leg is typed. */
+/** The inputs this case uses: the pad's only with a pad; the weld's limits are required once a leg and one of them are typed. */
 export const activeTrunnionFields = (c) => Object.fromEntries(Object.entries(TRUNNION_FIELDS).filter(([g]) => g !== 'pad' || c.pad?.on)
-  .map(([g, fields]) => [g, g === 'weld' && !isBlank(c.weld.leg) ? fields.map((f) => [...f.slice(0, 4), { ...f[4], required: true }]) : fields]));
+  .map(([g, fields]) => [g, g === 'weld' && weldAsked(c.weld) ? fields.map((f) => [...f.slice(0, 4), { ...f[4], required: true }]) : fields]));
 
 /** Inputs the pipe check cannot run without ('Input required' when blank). */
 export const missingInputs = (c) => blankInputs(Object.entries(activeTrunnionFields(c)).filter(([g]) => g !== 'weld').flatMap(([, f]) => f), c);
@@ -107,7 +107,7 @@ export const trunnionFieldStates = (c) => fieldStates(Object.values({ ...TRUNNIO
   ...pipeSources(c, PIPES, TEMPERATURE), example: (path) => getPath(DEFAULT_TRUNNION_CASE, path), exampleName: EXAMPLE_NAME,
 });
 /** The case after one input changed, with what the database fills for it. */
-export const withTrunnionInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE);
+export const withTrunnionInput = (before, path, value) => withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_TRUNNION_CASE);
 export const trunnionScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 /** The pipe allowable for local stress: factor × Sh, at most Kellogg's 30,000 psi when the cap is on. */

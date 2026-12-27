@@ -7,7 +7,7 @@
  */
 import { bressePressure, donnellPressure } from './extpressure-theory.js';
 import { EXT_PRESSURE_FIELDS } from './extpressure-fields.js';
-import { UG28_DEFAULTS, ug28Fields } from './ug28-case.js';
+import { CHART_FOR_MATERIAL, UG28_DEFAULTS, ug28Fields, withMaterialChart } from './ug28-case.js';
 import { UG28_TABLE_SOURCE } from './ug28-tables.js';
 import { MORE_TABLE_SOURCES } from './ug28-tables-more.js';
 import { MATERIAL_CHARTS } from './ug28.js';
@@ -60,9 +60,9 @@ const materialAnswers = (c) => (isBlank(c.material.composition) ? {} : {
 
 /**
  * The case after one input changed: a pipe size or schedule fills the diameter and wall from the database, a material
- * fills E and ν, and a new design temperature fills E again.
+ * fills E and ν and UG-28's material table where one is in hand, and a new design temperature fills E again.
  */
-export const withExtPressureInput = (before, path, value) => withMaterialFilled(before, withPipeInput(before, path, value, PIPES, TEMPERATURE), path, 'material.composition', materialAnswers);
+export const withExtPressureInput = (before, path, value) => withMaterialChart(before, withMaterialFilled(before, withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_EXT_PRESSURE_CASE), path, 'material.composition', materialAnswers), path);
 export const extPressureScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
 /** The input card's fields, as this case needs them: UG-28's own inputs depend on its material table and the head. */
@@ -72,7 +72,8 @@ function chartNote(path, factor, c) {
   const key = getPath(c, path);
   if (key === 'typed') return 'Type factor B below, read off your material\'s chart.';
   const source = MATERIAL_CHARTS[key]?.source;
-  return source ? `Gives factor ${factor}. Source: ${UG28_TABLE_SOURCE[source] ?? MORE_TABLE_SOURCES[source]}` : '';
+  const own = path === 'ug28.chart' ? CHART_FOR_MATERIAL[c.material.composition] : null;
+  return source ? `Gives factor ${factor}. ${own?.chart === key ? `${own.why} ` : ''}Source: ${UG28_TABLE_SOURCE[source] ?? MORE_TABLE_SOURCES[source]}` : '';
 }
 
 /** Where every input came from, by path: { state, text } (the page kit's states). */
@@ -80,6 +81,7 @@ export function extPressureFieldStates(c) {
   const pipes = pipeSources(c, PIPES, TEMPERATURE);
   const answers = materialAnswers(c);
   const notes = { 'material.composition': materialNote(answers, 'E and ν'), 'ug28.chart': chartNote('ug28.chart', 'B', c), 'cone.chart': chartNote('cone.chart', 'A', c) };
+  if (c.ug28.chart === 'typed' && isBlank(c.ug28.B) && isBlank(c.material.composition)) notes['ug28.B'] = 'Needed for the UG-28 check only: choose the material above to fill a table, or type B.';
   return fieldStates([...cardFields(c), ...STAYS_FIELDS, ...Object.values(CONE_FIELDS).flat()], c, {
     database: (path) => (answers[path]?.ok ? answers[path] : pipes.database(path)), note: (path) => notes[path] ?? pipes.note(path),
     example: (path) => getPath(DEFAULT_EXT_PRESSURE_CASE, path), exampleName: 'not from a workbook',

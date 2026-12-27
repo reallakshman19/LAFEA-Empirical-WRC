@@ -83,7 +83,7 @@ const bearingRow = (c) => (isBlank(c.pipe.nps) ? null : tableRow(npsNumber(c.pip
 
 /** The case after one input changed: the database fills the pipe; a new size takes the workbook's bearing width, if any. */
 export function withBarePipeInput(before, path, value) {
-  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE);
+  const c = withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_BARE_PIPE_CASE);
   if (path === 'pipe.nps' && !isBlank(value)) c.bearing.width = bearingRow(c)?.width ?? '';
   return c;
 }

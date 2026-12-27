@@ -12,6 +12,27 @@ import { inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 /** The check's own inputs; a saved case without them gets these. */
 export const UG28_DEFAULTS = Object.freeze({ chart: 'typed', temperature: 20, B: '', designPressure: 0.101, headRo: '', headT: '', headB: '' });
 
+/**
+ * The material table in hand that a material chosen for E and ν goes with, and why: none for the rest. CS-2 is II-D's chart for
+ * carbon and low-alloy steel with a yield of 207 MPa (30 ksi) and over, by the table's own title; the composition does
+ * not give the yield, so the words under the choice ask for it. HA-5 is filled for nothing: it is in hand for one grade only.
+ */
+const CS2_WHY = 'Filled for carbon and low-alloy steel with a yield of 207 MPa (30 ksi) or more, the table\'s own title. Check your grade\'s yield: for a lower one choose "B typed in".';
+export const CHART_FOR_MATERIAL = Object.freeze(Object.fromEntries(['Carbon steel, C ≤ 0.30%', 'Carbon steel, C > 0.30%', '1Cr–1/2Mo', '1 1/4Cr–1/2Mo–Si'].map((m) => [m, Object.freeze({ chart: 'CS-2', why: CS2_WHY })])));
+
+/**
+ * The case after a new material: its table is filled in when none was chosen and no B typed, or when the one there was
+ * the old material's. A table or a B of the user's own stays.
+ */
+export function withMaterialChart(before, after, changed) {
+  if (changed !== 'material.composition') return after;
+  const u = before.ug28;
+  const was = CHART_FOR_MATERIAL[before.material.composition]?.chart;
+  const now = CHART_FOR_MATERIAL[after.material.composition]?.chart;
+  const free = (u.chart === 'typed' && isBlank(u.B) && isBlank(u.headB)) || isBlank(u.chart) || (was && u.chart === was);
+  return free ? { ...after, ug28: { ...after.ug28, chart: now ?? 'typed' } } : after;
+}
+
 export const UG28_CHARTS = Object.freeze([
   ['typed', 'B typed in (your material\'s chart)'],
   ...Object.entries(MATERIAL_CHARTS).map(([key, chart]) => [key, chart.label]),
@@ -29,14 +50,15 @@ export const UG28_FIELDS = Object.freeze([
 ]);
 
 /**
- * The inputs as a case needs them: a material table needs the temperature, a typed B needs B, and a head needs both its
- * radius and its wall once either is given.
+ * The inputs as a case needs them: a material table needs the temperature, a typed B needs B once a material is chosen
+ * (before that the starting example only says where B comes from), and a head needs both its radius and its wall once
+ * either is given.
  */
 export function ug28Fields(c) {
   const u = { ...UG28_DEFAULTS, ...(c.ug28 ?? {}) };
   const typed = u.chart === 'typed';
   const head = !isBlank(u.headRo) || !isBlank(u.headT);
-  const required = { 'ug28.temperature': (!typed && !isBlank(u.chart)) || !isBlank(c.material?.composition), 'ug28.B': typed, 'ug28.headRo': head, 'ug28.headT': head, 'ug28.headB': head && typed };
+  const required = { 'ug28.temperature': (!typed && !isBlank(u.chart)) || !isBlank(c.material?.composition), 'ug28.B': typed && !isBlank(c.material?.composition), 'ug28.headRo': head, 'ug28.headT': head, 'ug28.headB': head && typed };
   return UG28_FIELDS.map(([path, label, unit, help, flags]) => [path, label, unit, help, { ...flags, required: required[path] ?? true }]);
 }
 

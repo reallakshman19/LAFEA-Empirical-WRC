@@ -58,6 +58,21 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await tab.locator('[data-sk="material.composition"]').selectOption('25Cr–7.5Ni–3.5Mo–N–Cu–W');
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: Mean expansion α for the growth, Mean expansion α for the stress');
 
+  // The skirt's inside radius, the head wall and the attachment depth follow the walls until one is typed over.
+  await tab.locator('[data-act="reset"]').click();
+  const size = (path) => tab.locator(`[data-sk="${path}"]`);
+  await size('vessel.insideRadius').fill('1200');
+  await size('vessel.shellWall').fill('20');
+  await size('skirt.wall').fill('12');
+  await expect(size('vessel.skirtInsideRadius')).toHaveValue('1220');
+  await expect(size('vessel.headWall')).toHaveValue('20');
+  await expect(size('vessel.junctionDepth')).toHaveValue('12');
+  await expect(tab.locator('[data-source="vessel.headWall"]')).toHaveText('Source: Follows the shell wall');
+  await size('vessel.headWall').fill('16');
+  await size('vessel.shellWall').fill('22');
+  await expect(size('vessel.headWall')).toHaveValue('16');
+  await expect(size('vessel.skirtInsideRadius')).toHaveValue('1222');
+
   // A blank is asked for by name, and the FE refuses it; the record has the case's numbers and sources.
   await tab.locator('[data-act="reset"]').click();
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
