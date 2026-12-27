@@ -13,7 +13,7 @@ const PLATE = 'src/app/lafea/plate-material.js';
 const one = (name, covers, file, find, replace) => ({ name, covers: [covers], mutations: [{ file, find, replace }] });
 export const FALSIFIERS = [
   one('one wall is mistyped', 'D1', 'src/data/pipe-dimensions.js', "['30', 2.97], ['40/STD', 3.56]", "['30', 2.97], ['40/STD', 3.65]"),
-  one('an unknown wall takes the first one', 'D4', DB, 'find(([, w]) => `${standard}:${w}` === id)', 'find(() => true)'),
+  one('an unknown wall takes the first one', 'D4', DB, 'const wall = standard && sizeRow(standard, nps)?.[3].find(([, w]) => `${standard}:${w}` === id)', 'const wall = standard && sizeRow(standard, nps)?.[3].find(() => true)'),
   one('NPS 10 takes B36.10M\'s diameter for a stainless schedule', 'D6', CHOICE, "scheduleStandard(pipe.schedule) ?? 'B36.10M'", "'B36.10M'"),
   one('S is held past the end of the table', 'D5', DB, 'if (T > last + 1e-9) return', 'if (T > last + 40) return'),
   one('a blank temperature is read as 0 °C', 'D5', DB, 'if (isBlank(tempC) || ', 'if ('),
@@ -35,7 +35,7 @@ export const FALSIFIERS = [
   one('a new temperature overwrites the shoe\'s own allowable', 'D11', 'src/app/shoe/shoe-inputs.js', "at === 'materials.shoeS' && untouched", "at === 'materials.shoeS'"),
   one('Sc is taken at the design temperature', 'D11', 'src/app/shoe/shoe-inputs.js', 'allowableStress(chosen.grade, COLD_C)', 'allowableStress(chosen.grade, chosen.tempC)'),
   one('a size row keeps the size chosen before', 'D11', 'src/app/shoe/shoe-sizes.js', "if (group === 'pipe') Object.assign", 'if (false) Object.assign'),
-  one('a filled shoe keeps the choices made before', 'D11', 'src/app/shoe/shoe-standard.js', 'source: null, chosen: null }', 'source: null }'),
+  one('a filled shoe keeps the choices made before', 'D11', 'src/app/shoe/shoe-standard.js', 'source: null, chosen: choicesOfStandard(std) }', 'source: null }'),
   one('the calculator takes a blank pressure as 0', 'D12', 'src/app/wrc/vessel-model.js', "const REFUSED_BLANK = ['designPressure', 'Kn', 'Kb'];", "const REFUSED_BLANK = ['Kn', 'Kb'];"),
   one('a blank load becomes 0 with the units', 'D12', 'src/app/wrc/wrc-units.js', "[k, v === '' ? '' :", '[k,'),
   one('a blank global force is taken as 0', 'D12', 'src/app/wrc/vessel-axes.js', "(noF ? '' : z(v)), (v) => (noM ? '' : z(v))];\n  return { P:", "z(v), (v) => (noM ? '' : z(v))];\n  return { P:"),

@@ -54,6 +54,7 @@ const CONTROLS = Object.freeze({ prefix: 'trunnion', attr: 'data-tk' });
 
 /** The weld check's result on the tab. */
 function weldHtml(w) {
+  if (w.legOnly) return '<p class="wrc__help" data-role="trunnion-weld">Not checked: the leg is typed, and none of the three limits. Type them to check the ring of weld at the pipe. The two-joint comparison and the fatigue screen need only the leg.</p>';
   if (!w.asked) return '<p class="wrc__help" data-role="trunnion-weld">Not checked: type a fillet weld leg (and its three limits) to check the ring of weld at the pipe.</p>';
   if (!w.ok) return `<p class="wrc__help" data-role="trunnion-weld"><strong>${w.missing.length ? 'Input required:' : 'Not checked:'}</strong> ${esc(w.missing.length ? w.missing.join(', ') : (w.reasons ?? []).join(' '))}.</p>`;
   const r = w.ring;

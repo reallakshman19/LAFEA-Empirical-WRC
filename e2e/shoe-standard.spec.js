@@ -49,6 +49,11 @@ test('a standard shoe fills in from the database, shows where it came from and w
   const source = shoe.locator('[data-role="shoe-source"]');
   await expect(source).toContainText('From the database: Local-stress table (older): NPS 10 CS');
   await expect(source).toContainText('Nothing changed since.');
+  // The form's own lists say the same shoe, and nothing it was filled with reads as an override.
+  await expect(shoe.locator('[data-sk="chosen.nps"]')).toHaveValue('10');
+  await expect(shoe.locator('[data-sk="chosen.schedule"]')).toHaveValue('B36.10M:9.27');
+  await expect(shoe.locator('[data-sk="chosen.grade"]')).toHaveValue('A106 Gr.B');
+  await expect(shoe.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
 
   // An edit shows as a change with its old and new value.
   await shoe.locator('[data-sk="shoe.height"]').fill('250');

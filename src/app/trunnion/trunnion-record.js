@@ -82,7 +82,7 @@ function verdictHtml(run) {
 }
 
 function weldHtml(w) {
-  if (!w.asked) return '<h2>4. Weld at the pipe</h2><p class="muted" data-role="record-weld">Not checked: no weld leg was entered.</p>';
+  if (!w.asked) return `<h2>4. Weld at the pipe</h2><p class="muted" data-role="record-weld">Not checked: ${w.legOnly ? 'no weld stress limits were' : 'no weld leg was'} entered.</p>`;
   if (!w.ok) return `<h2>4. Weld at the pipe</h2><p class="fail" data-role="record-weld">${w.missing.length ? `Input required: ${w.missing.map(esc).join(', ')}.` : (w.reasons ?? []).map(esc).join(' ')}</p>`;
   const r = w.ring;
   return `<h2>4. Weld at the pipe</h2>

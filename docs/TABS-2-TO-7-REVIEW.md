@@ -55,13 +55,43 @@ The branch tab's FE gives flexibility and stress factors, and no stress to hold 
 
 Checks: `scripts/wrc-possible-sizes-check.mjs`, `scripts/wrc-fe-over-limit-check.mjs`, and their falsifiers.
 
-## 2. The owner's to decide
+## 2. Fewer clicks and less typing
+
+A saved case opens with the values and results it was saved with: nothing below fills or follows on opening. On 150 altered
+cases a tab, the values were the same as on the version before both changes, and so were the results, except the sizes that section 1 refuses.
+
+| Tab | Before | Now |
+| --- | --- | --- |
+| Skirt | inside radius 1,018, head wall 18 and attachment depth 18 mm stayed when Ri, shell and skirt became 1,200, 20 and 12 | they become 1,220, 20 and 12, until one is typed over |
+| Bare pipe, branch, trunnion, shoe, external pressure | a new pipe size cleared the schedule and the wall | the schedule is kept by its name, with the new size's wall |
+| Branch | the same material picked twice, and how it is made | the branch takes the run's, while the two are alike |
+| Shoe | "From the database" left size, schedule and both materials on "Choose…"; picking NPS 12 then marked 323.85 mm as an override | the lists name the shoe that was filled in |
+| Trunnion | a weld leg alone raised a red "input required" for three weld limits | the leg alone asks for nothing; a leg and one limit ask for the other two |
+| External pressure | opened on a red "input required: factor B", and the material did not fill its table | opens without one; carbon and low-alloy steel fill table CS-2 |
+| All | the last two sub-tabs lay past the edge at 1,440 px | the strip wraps |
+
+What stands behind each rule:
+
+- **Following:** a size follows only while it still agrees with what it follows. The skirt's three do in the starting case, and the branch's
+  material does. Nothing about it is kept in the case.
+- **Schedule:** STD stays STD. Where a wall has two names that part in the new size (Sch 40 / STD in NPS 6 is 7.11 mm; in NPS 12 Sch 40
+  is 10.31 and STD 9.53), STD, XS or XXS is kept, and the line under the list gives the other wall. Asked for as before: the starting
+  example's own schedule, a wall that was typed, and a size without that schedule. The WRC 537 tab is not changed.
+- **Shoe:** the shoe tables keep their own diameters (323.85 mm; B36.10M rounds to 323.8), so no result moves. A material is named only when
+  the database gives the allowable that was filled. A new temperature then gives new allowables.
+- **Table CS-2:** a chart depends on the yield as well as the composition, and the tab knows only the composition. The rule is the table's own
+  title in the source in hand (II-D metric 2019, Table CS-2): carbon and low-alloy steel, yield 207 MPa (30 ksi) and over. That condition stands under the choice,
+  which can be changed. No other material fills a table: CS-1 and the stainless tables are not in hand, and HA-5 is in hand for one grade.
+
+Check: `scripts/wrc-fewer-clicks-check.mjs` and its falsifiers.
+
+## 3. The owner's to decide
 
 - **Mill tolerance on external pressure starts at 0 %.** On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
   Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. Changing a default waits for the owner.
 - **Moments on the branch tab, with a B31.3 stress check.** Today they are typed in the fatigue screen only. It is a new check, not a repair.
 
-## 3. Not taken
+## 4. Not taken
 
 - **Phone layout** (T2-06, T3-04, T4-04, T5-06, T6-06): out of scope for this app, by the owner.
 - **FE results that do not settle** (T3-07, T4-09, T6-07): a mesh or model change. The tabs already say so beside each number.
@@ -69,3 +99,8 @@ Checks: `scripts/wrc-possible-sizes-check.mjs`, `scripts/wrc-fe-over-limit-check
 - **Tabs that open on an example** (T2-08, T3-06, T4-07, T5-03, T6-08): the starting values are defaults.
 - **Material by grade on the skirt and external pressure tabs** (T6-04, T7-02): needs a source for each grade's composition and chart.
 - **Metres typed as millimetres** (T4-01, T7-07): a wall too thick for the pipe is refused now; a guess at the unit is not made.
+- **Two shoe tables that scroll sideways at 1,440 px, and the FE table's last column on the bare pipe tab** (T2-03, T4-05): a new layout, to be
+  judged on the screen.
+- **Smaller ones left as they are:** a pressure unit for the shoe (T2-05), keeping one's own load cases when a standard shoe is filled in (T2-10), a pad size
+  for a new branch (T5-08), the vessel's diameter in place of its radius (T4-06, T6-05), run buttons that wait for the inputs (T3-10, T6-09, T7-08), a full
+  vacuum button (T7-09), and moving the UG-47 and Appendix 1-8 checks out of the external pressure tab (T7-05).

@@ -156,7 +156,11 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   await tab.locator('[data-tk="pipe.wall"]').fill('35.2');
 
   await tab.locator('[data-tk="weld.leg"]').fill('6');
-  await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Input required');
+  // The leg alone serves the comparison and the fatigue screen, so no limit is asked for; one limit asks for the rest.
+  await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Not checked: the leg is typed');
+  await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
+  await tab.locator('[data-tk="weld.normal"]').fill('40');
+  await expect(tab.locator('[data-role="trunnion-weld"]')).toContainText('Input required: Weld shear stress limit, Weld combined stress limit');
   for (const [k, v] of [['normal', '40'], ['shear', '30'], ['equivalent', '45']]) await tab.locator(`[data-tk="weld.${k}"]`).fill(v);
   await expect(tab.locator('table[data-role="trunnion-weld"] tbody tr')).toHaveCount(3);
 
@@ -242,6 +246,12 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   await pick('trunnion.nps', '6');
   await pick('trunnion.schedule', 'B36.10M:7.11');
   await expect(tab.locator('[data-tk="trunnion.wall"]')).toHaveValue('7.11');
+  // Another size keeps the schedule by its name, with that size's wall.
+  await pick('pipe.nps', '12');
+  await expect(tab.locator('[data-tk="pipe.schedule"]')).toHaveValue('B36.10M:17.48');
+  await expect(tab.locator('[data-tk="pipe.wall"]')).toHaveValue('17.48');
+  await pick('pipe.nps', '10');
+  await expect(tab.locator('[data-tk="pipe.wall"]')).toHaveValue('15.09');
   await pick('pipe.grade', 'A106 Gr.B');
   await expect(tab.locator('[data-source="pipe.grade"]')).toHaveText('Give the design temperature to fill S.');
   await expect(tab.locator('[data-source="design.Sh"]')).toHaveText('INPUT_REQUIRED');
