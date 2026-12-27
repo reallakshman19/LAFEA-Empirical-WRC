@@ -112,6 +112,7 @@ Check: `scripts/wrc-tabs-last-faults-check.mjs` and its falsifiers.
 - **Mill tolerance on external pressure starts at 0 %** (T7-06). On the review's case (NPS 24, 9.53 mm wall, 6,000 mm between rings)
   Pa is 0.590 MPa at 0 % and 0.400 MPa at 12.5 %. **Decided 2026-12-27:** it starts at 12.5 %, and a saved case keeps its own (EXTERNAL-PRESSURE.md).
 - **Moments on the branch tab, with a B31.3 stress check.** Today they are typed in the fatigue screen only. It is a new check, not a repair.
+  **Decided 2026-12-27:** built, as a check of its own with every moment blank at the start (T5-02; [BRANCH.md](BRANCH.md), section 7).
 
 ## 5. Not taken
 

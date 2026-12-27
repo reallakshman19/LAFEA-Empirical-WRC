@@ -1,6 +1,7 @@
 /**
  * Branch connection: the case (inputs), where each input came from, and the run of the hand numbers: B31.3 304.3.3
- * reinforcement (branch-reinforcement.js) and the published i and k factors (branch-sif.js). Pure: no DOM.
+ * reinforcement (branch-reinforcement.js), the published i and k factors (branch-sif.js) and, once a moment is typed, the
+ * B31.3 stresses of the moments (branch-moments.js). Pure: no DOM.
  * Lengths mm, pressure and stresses MPa, angle degrees.
  *
  * The starting case is the example in the owner's CRF workbook PEC-EN-VSS-L-3478 (its Appendix 1, first row):
@@ -13,6 +14,8 @@ import { branchReinforcement, WORKBOOK_EXAMPLE } from './branch-reinforcement.js
 import { b31_3TableD300, epriBranchFactors } from './branch-sif.js';
 import { pipeChoiceFields, pipePaths, pipeSchedules, pipeSources, savedPipe, withPipeInput } from '../../data/pipe-choice.js';
 import { wallProblem } from '../ui-kit/possible-size.js';
+import { branchMoments } from './branch-moments.js';
+import { momentStates, normalizeMoments, withColdAllowable } from './branch-moment-inputs.js';
 import { INPUT_REQUIRED, fieldStates, getPath, inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 
 export const BRANCH_CASE_VERSION = 2;
@@ -26,6 +29,7 @@ export const DEFAULT_BRANCH_CASE = Object.freeze({
   run: part(W.header, '6'),
   branch: part(W.branch, '4'),
   pad: Object.freeze({ on: true, outsideDiameter: W.pad.D, thickness: W.pad.T }),
+  moments: Object.freeze(normalizeMoments(null)),
 });
 
 const withHelp = ([path, label, unit, , flags], help) => [path, label, unit, help, flags];
@@ -70,6 +74,7 @@ export function normalizeBranchCase(raw = {}) {
     run: { ...d.run, ...savedPipe(r.run) },
     branch: { ...d.branch, ...savedPipe(r.branch) },
     pad: { ...d.pad, ...(r.pad ?? {}) },
+    moments: normalizeMoments(r.moments),
   };
 }
 
@@ -94,7 +99,7 @@ export const branchFollowsRun = (c) => MATERIAL_KEYS.every((k) => (isBlank(c.run
 export function withBranchInput(before, path, value) {
   const after = withPipeInput(before, path, value, PIPES, TEMPERATURE, DEFAULT_BRANCH_CASE);
   if (['run.grade', 'run.seam'].includes(path) && branchFollowsRun(before)) for (const k of MATERIAL_KEYS) after.branch[k] = after.run[k];
-  return after;
+  return withColdAllowable(before, after, path);
 }
 export const branchScheduleOptions = (c) => pipeSchedules(c, PIPES);
 
@@ -116,6 +121,14 @@ export function factorDimensions(c) {
   return { runOutsideDiameter: num(c.run.outsideDiameter), runWall, branchOutsideDiameter: num(c.branch.outsideDiameter), branchWall };
 }
 
+/** The moment check's input from a case: nominal walls and corrosion apart, since the code uses each in its own place. */
+export function momentInput(c) {
+  return {
+    P: num(c.design.pressure), angle: num(c.design.angle), run: toPart(c.run), branch: toPart(c.branch),
+    pad: c.pad.on ? { T: num(c.pad.thickness) } : null, moments: c.moments,
+  };
+}
+
 /** Everything the screen shows from the hand numbers. */
 export function runBranchCase(raw) {
   const c = normalizeBranchCase(raw);
@@ -130,5 +143,5 @@ export function runBranchCase(raw) {
   const d300 = okDims ? b31_3TableD300({ ...dims, pad: c.pad.on ? { T: num(c.pad.thickness) } : null }) : null;
   const epri = okDims ? epriBranchFactors(dims) : null;
   const status = missing.length ? INPUT_REQUIRED : reinforcement.ok ? 'CALCULATED' : 'NOT_CALCULATED';
-  return { case: c, status, missing, states: branchFieldStates(c), reinforcement, d300, epri, dims, square: Math.abs(num(c.design.angle) - 90) < 1e-9 };
+  return { case: c, status, missing, states: branchFieldStates(c), reinforcement, d300, epri, dims, moments: branchMoments(momentInput(c)), momentStates: momentStates(c), square: Math.abs(num(c.design.angle) - 90) < 1e-9 };
 }
