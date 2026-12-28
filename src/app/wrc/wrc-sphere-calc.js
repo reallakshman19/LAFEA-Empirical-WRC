@@ -26,7 +26,7 @@ import { FORCE_UNITS, MOMENT_UNITS, lengthText, stressText, unitSystem } from '.
 import { attachmentCorrosionProblem, attachmentWall } from './wrc-attachment-wall.js';
 import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js';
 import { resolveScf, scfWarnings } from './wrc-scf.js';
-import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
+import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem, padEdgeByTable } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, readSphOrdinatesHeld } from './wrc-curve-end.js';
 import { shearFactorProblem, shearNote, withShearItem } from './wrc-shear-check.js';
 import { highestIntensity, maximumCurvesMode, maximumCurvesNote, maximumDeltas } from './wrc-maximum-curves.js';
@@ -398,12 +398,13 @@ function buildSphereCodeCheck(rows, governing, { pressure, g, input, shear }) {
   // Step E4: the load type of this case picks the limits; with none they are the ones used before.
   const loadType = loadTypeOf(input);
   const k = occasionalFactor(input);
+  const byTable = Boolean(input.atPadEdge) && padEdgeByTable(input) && (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL');
   const items = withShearItem(codeCheckItems({
-    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k,
+    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k, byTable,
     pm: Math.abs(pressure) * g.Rm / (2 * g.T), pmLabel: 'Pm, general primary membrane (pressure only, sphere p·Rm/2T)',
   }), { input, shear, rectangular: g.rectangular, S, loadType, k });
   const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}) };
+  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}), ...(byTable ? { byTable } : {}) };
 }
 
 function nozzleGridReason(g, selection) {

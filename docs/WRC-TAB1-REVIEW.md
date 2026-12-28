@@ -69,3 +69,8 @@ sizes typed on the sketch).
 | Folding the inputs into tabs | It changes the whole page, so it is a decision for the owner after the other tabs' reviews |
 
 "+ Add case" still copies the selected case, loads included, as its tooltip says: the boxes it fills are in view.
+
+## Case 1A at the pad's edge (2026-12-28)
+
+WRC 537 passed the sustained case at 0.89 and the shell FE failed it at 1.21, which the review had missed. Solid models agree with WRC 537 there. The owner then chose the ASME
+limits at a pad's edge: [STRESS-CATEGORIES.md](STRESS-CATEGORIES.md), sections 3 and 6. The stresses above stand; the ratios at the pad's edge changed.

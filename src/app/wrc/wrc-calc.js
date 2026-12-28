@@ -34,7 +34,7 @@ import { pressureAt, pressureMethod, wrcPressureStress } from './wrc-pressure.js
 import { resolveScf, scfWarnings } from './wrc-scf.js';
 import { attachmentSide } from './wrc-attachment-side.js';
 import { attachmentExceptions, nozzleWall, nozzleWallProblem, withWall } from './wrc-nozzle-wall.js';
-import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem } from './wrc-load-types.js';
+import { codeCheckItems, loadTypeOf, occasionalFactor, occasionalFactorProblem, padEdgeByTable } from './wrc-load-types.js';
 import { WRC_CURVE_END_TEXT, curveEndMode, heldWarnings, holdWithin } from './wrc-curve-end.js';
 import { shearFactorProblem, shearNote, withShearItem } from './wrc-shear-check.js';
 
@@ -45,7 +45,7 @@ export {
 export { WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_LOAD_DIRECTIONS_TEXT, loadDirectionsMode } from './wrc-directions.js';
 export { WRC_PRESSURE_METHODS } from './wrc-pressure.js';
 export { WRC_SCF_METHODS } from './wrc-scf.js';
-export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, loadTypeOf } from './wrc-load-types.js';
+export { DEFAULT_OCCASIONAL_FACTOR, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PAD_EDGE_CAUTION, WRC_PAD_EDGE_TEXT, loadTypeOf } from './wrc-load-types.js';
 export { WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_CURVE_END_TEXT, curveEndMode } from './wrc-curve-end.js';
 export { DEFAULT_SHEAR_FACTOR, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, shearCheckOn, shearFactor } from './wrc-shear-check.js';
 export { WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_MAXIMUM_CURVES_TEXT, maximumCurvesMode } from './wrc-maximum-curves.js';
@@ -802,12 +802,13 @@ function buildCodeCheck(rows, governing, { pressure, g, input, shear }) {
   // Step E4: the load type of this case picks the limits; with none they are the ones above.
   const loadType = loadTypeOf(input);
   const k = occasionalFactor(input);
+  const byTable = Boolean(input.atPadEdge) && padEdgeByTable(input) && (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL');
   const items = withShearItem(codeCheckItems({
-    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k,
+    S, Sps, SpsIn, bendingClass, membrane, governing, type: loadType, k, byTable,
     pm: Math.abs(pressure) * g.Rm / g.T, pmLabel: 'Pm, general primary membrane (pressure only)',
   }), { input, shear, rectangular: g.rectangular, S, loadType, k });
   const worst = items.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}) };
+  return { S, Sps, bendingClass, items, pass: items.every((i) => i.pass), worst, ...(loadType ? { loadType, k } : {}), ...(byTable ? { byTable } : {}) };
 }
 
 /** Pad fields for the attachment type: a round pad for a round attachment, a rectangular pad for a rectangular one. */
@@ -844,6 +845,7 @@ export function wrcLocationInputs(input) {
         ...(isRectangular(input)
           ? { ...input, attachmentLength: num(input.padLength), attachmentWidth: num(input.padWidth) }
           : { ...input, attachmentOutsideDiameter: num(input.padOutsideDiameter) }),
+        atPadEdge: true, // the code check follows the ASME table here (wrc-load-types.js)
         // On a sphere the pad edge is read on the rigid-attachment charts: the pad is the attachment there.
         ...(isSphereShell(input) ? { padEdge: true } : {}),
       },

@@ -201,6 +201,30 @@ FE 247.1 of 414, WRC 537 183.4 of 414, the solid with its real pressure stress 2
   100, or a pad of half the shell's diameter), where ML governs. Without pressure a ratio of 0.70 or less by WRC 537 covers the worst of them;
 - against the app's stricter rule the solid was over in part of the mixes on every size: WRC 537 at 1.00 was up to 1.63 times 1.5·S without any pressure.
 
+**And with the ASME limits, which the tab has at a pad's edge since 28 Dec 2026** (`docs/STRESS-CATEGORIES.md`, section 3). The same mixes, scaled until the method only just passes them: membrane to 1.5·S and the whole to 3·S. The solid,
+its real pressure stress included, is then over one of the two in this share of the mixes, and by at most this factor (the three pressures together):
+
+| Pad | WRC 537: share over | most | the FE: share over | most |
+|---|---|---|---|---|
+| 1A | 20 to 27 % | 1.87 | 7 to 11 % | 1.36 |
+| pad 15 0.28 | 2 to 4 % | 1.28 | 1 % | 1.06 |
+| pad 30 0.15 | 3 to 9 % | 1.21 | 0 % | 1.02 |
+| pad 30 0.28 | 6 to 14 % | 1.45 | 6 to 9 % | 1.23 |
+| pad 30 0.42 | 7 to 8 % | 1.58 | 5 to 7 % | 1.51 |
+| pad 46 0.15 | 12 to 22 % | 1.37 | 1 to 3 % | 1.08 |
+| pad 46 0.42 | 8 to 11 % | 2.29 | 5 to 7 % | 1.78 |
+| pad 75 0.28 | 22 to 30 % | 2.02 | 8 to 11 % | 1.60 |
+| pad 100 0.15 | 34 to 48 % | 1.53 | 7 to 12 % | 1.21 |
+| pad 100 0.28 | 20 to 27 % | 2.07 | 7 to 9 % | 1.72 |
+| pad 46 0.28 narrow | 34 to 38 % | 1.73 | 8 to 12 % | 1.27 |
+| pad 46 0.28 wide | 15 to 18 % | 1.73 | 7 to 10 % | 1.43 |
+| pad 46 0.28 thin | 14 to 17 % | 1.77 | 5 to 8 % | 1.59 |
+| pad 46 0.28 thick | 28 to 32 % | 1.66 | 11 to 15 % | 1.19 |
+
+- So a pass by WRC 537 close to these limits is not proof: the solid was over one of them in up to 48 % of the mixes and by up to 2.3 times. For pads up to a third of the shell's diameter with Rm/T up to 50 the most is 1.87 times, and 95 % of the
+  mixes stay within 1.27 times. It is the membrane part, mostly under ML, that WRC 537 reads low. The FE is over less often, up to 15 % of the mixes, but by up to 1.8 times, for the same reason.
+- Case 1A itself is well inside: sustained 0.55 and occasional 0.85 of the limits by the solid.
+
 **Settled:** four sizes solved again on a finer mesh move by 0.7 % or less under every load and the pressure. The far shell carries p·ri/T within 2 %.
 
 **Not covered.** A pad free of the shell between its edges, without contact, gives the same at the pad's edge (1 to 3 % less) but 1.75 to 1.83 times the bonded stress in the pad's own plate beside the nozzle's weld: a real pad

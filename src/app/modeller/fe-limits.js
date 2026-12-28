@@ -23,7 +23,7 @@ export function readFeLimits(p) {
   return limits;
 }
 
-/** The case fields the stress categories read. A blank k is NaN, so that it is asked for: the WRC 537 tab's 1.2 is not assumed here. */
+/** The case fields the stress categories read. A blank k is NaN, so that it is asked for: the WRC 537 tab's 1.2 is not assumed here, nor its ASME limits at a pad's edge. */
 export function limitsAsCase(limits = {}) {
-  return { loadType: limits.loadType ?? '', allowableS: limits.allowableS ?? '', allowableSps: limits.allowableSps ?? '', occasionalFactor: limits.occasionalFactor ?? NaN };
+  return { loadType: limits.loadType ?? '', allowableS: limits.allowableS ?? '', allowableSps: limits.allowableSps ?? '', occasionalFactor: limits.occasionalFactor ?? NaN, padEdgeLimits: 'APP' };
 }

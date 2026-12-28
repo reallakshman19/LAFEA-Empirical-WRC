@@ -381,7 +381,10 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   `scripts/wrc-appendix-b-scf-check.mjs` checks it against a hand sheet and the printed chart.
 - **Load types (step E4):** each load case can be given a type that sets its code-check limits: Sustained
   (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (the same × k, k = 1.2 by default) or Operating / expansion
-  (PL+Pb+Q ≤ SPS). No type keeps the old rule. `scripts/wrc-load-types-check.mjs` checks the limits by hand.
+  (PL+Pb+Q ≤ SPS). No type keeps the old rule. `scripts/wrc-load-types-check.mjs` checks the limits by hand. At a **pad's edge** a
+  sustained or occasional total is held to SPS (ASME VIII-2 Table 5.6 by analogy, not yet compared with the printed table; the owner's
+  choice of 2026-12-28), for WRC 537 and the shell FE; a pass close to it rests on less than before:
+  `docs/STRESS-CATEGORIES.md`, sections 3 and 6, and `scripts/wrc-pad-edge-limits-check.mjs`.
 - **Sphere benchmark request:** `docs/SPHERE-BENCHMARK-REQUEST.md` asks for 3 cases (S1–S3) to be run in a licensed
   program; our results are frozen with them in `validation/emp1/sphere-benchmark-request/` before any outside run.
 - **Past the end of a curve (step E5):** refused by default. An optional setting holds the curve at its last
