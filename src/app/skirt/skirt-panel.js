@@ -21,13 +21,15 @@ import '../stress-categories/stress-categories.css';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { skirtCategories, skirtVerdictId } from '../stress-categories/skirt-categories.js';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
-import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feMissingInputs, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
+import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
 import { SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
-import { SKIRT_FE_LIMITS, skirtFeSpec } from './skirt-fe.js';
+import { SKIRT_FE_LIMITS } from './skirt-fe.js';
+import { skirtFeWaitsFor } from './skirt-needs.js';
 import { skirtSketchSvg } from './skirt-sketch.js';
-import { esc, inputRequiredText } from '../ui-kit/fields.js';
-import { fillControls, groupHtml, inputStatus, readControl, showFieldStates } from '../ui-kit/field-view.js';
+import { esc } from '../ui-kit/fields.js';
+import { fillControls, groupHtml, inputStatus, readControl, runNeedsHtml, showFieldStates, showRunNeeds } from '../ui-kit/field-view.js';
 import { headerHtml, inputCardHtml, openRecord, recordFileName, showInputStatus, showHtml, sketchPanelHtml } from '../ui-kit/page.js';
+import { UNDO_ACTIONS, mountUndo, typedIn } from '../ui-kit/undo.js';
 
 export const SHELL_ESTIMATE_LIMITS = Object.freeze([
   'Thin-shell theory for a long cylinder (Timoshenko), the skirt\'s temperature from the fin profile, uniform through its wall.',
@@ -107,7 +109,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     ${headerHtml({
     title: 'Vessel skirt temperature and junction stress',
     basis: 'The CRF workbook\'s check, fin and shell theory, axisymmetric FE. Lengths mm, temperatures °C, stresses MPa.',
-    actions: [{ act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
+    actions: [...UNDO_ACTIONS, { act: 'printRecord', label: 'Print record' }, { act: 'downloadRecord', label: 'Download record' }, { act: 'reset', label: 'Start again from the example' }],
   })}
     <div class="wrc__body">
       ${inputCardHtml({ label: 'Vessel skirt inputs', body: [
@@ -135,6 +137,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
           <button type="button" data-act="feStop" hidden>Stop</button>
           <label><input type="checkbox" data-fe="finer" checked> Then two finer meshes, to judge whether each number has converged</label>
         </div>
+        ${runNeedsHtml('skirt-fe-needs')}
         <div data-role="skirt-fe-status" aria-live="polite"></div>
         <div data-role="skirt-fe-stale" hidden><p class="wrc__help"><strong>The inputs have changed since this run.</strong> Run it again.</p></div>
         <div data-slot="fe-results"></div>
@@ -146,6 +149,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
   const $ = (sel) => host.querySelector(sel);
   let state = normalizeSkirtCase(store.get() ?? DEFAULT_SKIRT_CASE);
   let result = null;
+  let undo = null;
   let run = null;
   let tick = null;
 
@@ -188,7 +192,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
   function renderFe() {
     const running = run?.status === 'running';
     $('[data-role="skirt-fe-stale"]').hidden = !(run?.results.length && run.key !== runKey());
-    $('[data-act="feRun"]').disabled = running;
+    showRunNeeds($('[data-act="feRun"]'), $('[data-role="skirt-fe-needs"]'), { running, problems: skirtFeWaitsFor(state, result) });
     $('[data-act="feStop"]').hidden = !running;
     const out = $('[data-slot="fe-results"]');
     const showOver = (html) => showHtml($('[data-slot="fe-over"]'), html);
@@ -242,8 +246,8 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
 
   function start() {
     const input = feSkirtInput(state);
-    const missing = feMissingInputs(state);
-    try { if (missing.length) throw new Error(inputRequiredText(missing)); skirtFeSpec(input); } catch (error) { stop(); run = null; renderFe(); setStatus(`The FE needs: ${esc(error.message)}`); return; }
+    const problems = skirtFeWaitsFor(state, result);
+    if (problems.length) { stop(); run = null; renderFe(); setStatus(`The FE needs: ${problems.map(esc).join(' ')}`); return; }
     if (run?.worker) run.worker.terminate();
     let w;
     try { w = startWorker(); } catch (error) { run = null; renderFe(); setStatus(`Could not start the background solver: ${esc(error.message)}`); return; }
@@ -266,20 +270,22 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     renderFe();
   }
 
+  /** Puts a case on the page and saves it. */
+  function show(next) { state = next; store.set(state); fill(); render(); }
+  /** The same, as a step that Undo takes back; the typing in one box (its name is the key) is one step. */
+  function commit(next, key = null) { show(next); undo.record(state, key); }
+
   host.addEventListener('input', (event) => {
     const el = event.target.closest('[data-sk]');
     if (!el) return;
-    state = withSkirtInput(state, el.dataset.sk, readControl(el));
-    store.set(state);
-    fill();
-    render();
+    commit(withSkirtInput(state, el.dataset.sk, readControl(el)), typedIn(el) ? el.dataset.sk : null);
   });
   host.addEventListener('click', (event) => {
     const act = event.target.closest('[data-act]')?.dataset.act;
     if (act === 'feRun') start();
     else if (act === 'feStop') stop();
     else if (act === 'printRecord' || act === 'downloadRecord') record(act === 'printRecord');
-    else if (act === 'reset') { state = normalizeSkirtCase(DEFAULT_SKIRT_CASE); store.set(state); fill(); render(); }
+    else if (act === 'reset') commit(normalizeSkirtCase(DEFAULT_SKIRT_CASE));
   });
   function record(print) {
     const build = () => import('./skirt-record.js').then((m) => m.buildSkirtRecordHtml(state, { shellLimits: SHELL_ESTIMATE_LIMITS, basis: SKIRT_BASIS, appVersion: typeof __BUILD_TIME__ === 'string' ? `build ${__BUILD_TIME__}` : '' }));
@@ -289,9 +295,10 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
 
   fill();
   render();
+  undo = mountUndo(host, { attr: CONTROLS.attr, start: state, show });
   return {
     getCase: () => structuredClone(state),
-    setCase(c) { state = normalizeSkirtCase(c); store.set(state); fill(); render(); },
+    setCase(c) { commit(normalizeSkirtCase(c)); },
     getResult: () => result,
     destroy() { stop(); host.replaceChildren(); },
   };

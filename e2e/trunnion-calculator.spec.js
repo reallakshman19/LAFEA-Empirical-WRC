@@ -95,10 +95,23 @@ test('the pipe trunnion tab: sources, hand checks, WRC 537 refusal, limits and t
   await tab.locator('[data-tk="trunnion.arm"]').fill('400');
   await expect(tab.locator('[data-role="trunnion-fe-stale"]')).toBeVisible();
 
-  // A blank dimension stops the FE by name; it is not taken as 0.
+  // The run waits for a blank dimension, by name (it is not taken as 0), and for a size that cannot be; not for a blank load.
+  const button = tab.getByRole('button', { name: 'Run the shell FE' });
+  const needs = tab.locator('[data-role="trunnion-fe-needs"]');
+  await expect(needs).toBeHidden();
   await tab.locator('[data-tk="pipe.corrosionAllowance"]').fill('');
-  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
-  await expect(tab.locator('[data-role="trunnion-fe-status"]')).toContainText('Input required: Corrosion allowance');
+  await expect(button).toBeDisabled();
+  await expect(needs).toHaveText('The run waits for its inputs. Input required: Corrosion allowance.');
+  await expect(button).toHaveAccessibleDescription(/Input required: Corrosion allowance/u);
+  await tab.locator('[data-tk="pipe.corrosionAllowance"]').fill('0');
+  await expect(button).toBeEnabled();
+  await expect(needs).toBeHidden();
+  await tab.locator('[data-tk="pipe.wall"]').fill('150');
+  await expect(button).toBeDisabled();
+  await expect(needs).toContainText('the wall less than half the diameter');
+  await tab.locator('[data-act="undo"]').click();
+  await tab.locator('[data-tk="loads.FA"]').fill('');
+  await expect(button).toBeEnabled();
 });
 
 // The review's case 3A (docs/TABS-2-TO-7-REVIEW.md): Kellogg passes at 0.89 of the thermal range limit, and the FE at the weld
@@ -177,9 +190,16 @@ test('the pipe trunnion tab: input required, sketch, weld check, two weld joints
   expect(drawing).toEqual([]);
   await tab.locator('[data-tk="weld.leg"]').fill('');
   await expect(joint.locator('[data-role="trunnion-joint-needs"]')).toContainText('Input required: Fillet weld leg');
-  await joint.getByRole('button', { name: 'Compare the two joints' }).click();
-  await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Input required: Fillet weld leg');
+  // The comparison waits too: for the leg, which the note above it asks for, and for whatever else is wrong.
+  const compare = joint.getByRole('button', { name: 'Compare the two joints' });
+  await expect(compare).toBeDisabled();
+  await expect(joint.locator('[data-role="trunnion-joint-waits"]')).toBeHidden();
   await tab.locator('[data-tk="weld.leg"]').fill('6');
+  await tab.locator('[data-tk="pad.width"]').fill('0');
+  await expect(compare).toBeDisabled();
+  await expect(joint.locator('[data-role="trunnion-joint-waits"]')).toContainText('The pad width and thickness must be more than 0');
+  await tab.locator('[data-act="undo"]').click();
+  await expect(compare).toBeEnabled();
   await joint.getByLabel('Then two finer meshes of each joint').uncheck();
   await joint.getByRole('button', { name: 'Compare the two joints' }).click();
   await expect(joint.locator('[data-role="trunnion-joint-status"]')).toContainText('Done in', { timeout: 100000 });

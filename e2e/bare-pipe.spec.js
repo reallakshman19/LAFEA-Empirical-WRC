@@ -67,6 +67,32 @@ test('the bare pipe tab: sources, hand check, shell theory, limits and the shell
   await expect(tab.locator('[data-role="barepipe-fe-stale"]')).toBeHidden(); // a new run is this case's own
 });
 
+// The reviews' T4-05 (docs/TABS-2-TO-7-REVIEW.md): the FE's convergence table lost its last column, the reason, on the review's case 4B.
+test('the bare pipe tab: the FE tables fit beside the inputs, the reason for each verdict too', async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/index.html#EMPIRICAL');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('lafea-emp-app/empirical-subview', 'BAREPIPE'); });
+  await page.reload();
+  const tab = page.locator('[data-empirical-subview="BAREPIPE"]');
+  await tab.locator('[data-bp="pipe.nps"]').selectOption('12');
+  await tab.locator('[data-bp="pipe.schedule"]').selectOption('B36.10M:9.53');
+  await tab.locator('[data-bp="load.F"]').fill('20000');
+  await tab.getByRole('button', { name: 'Run the shell FE' }).click();
+  await expect(tab.locator('[data-role="barepipe-fe-status"]')).toContainText('Done in', { timeout: 250000 });
+  await tab.getByText('The same numbers as a table').click();
+  const table = tab.locator('[data-role="convergence-table"]');
+  await expect(table.locator('tbody tr')).toHaveCount(6);
+  for (const width of [1440, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const role of ['convergence-table', 'barepipe-fe-table', 'barepipe-fe-centre']) {
+      const past = await tab.locator(`[data-role="${role}"]`).evaluate((t) => t.getBoundingClientRect().right - t.closest('.wrc__results').getBoundingClientRect().right);
+      expect(past, `${role} at ${width} px`).toBeLessThanOrEqual(0.5);
+    }
+    expect(await tab.locator('.cv__tablewrap').evaluate((w) => w.scrollWidth - w.clientWidth), `nothing to scroll at ${width} px`).toBeLessThanOrEqual(0);
+  }
+});
+
 // Roadmap R5.2 (docs/BARE-PIPE-RECORD.md): Input required names a blank input; the sketch; the record to download,
 // with its benchmark cases.
 test('the bare pipe tab: input required, sketch and the validation record', async ({ page }) => {

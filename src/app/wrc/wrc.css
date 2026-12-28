@@ -21,6 +21,7 @@
   background: var(--ui-control); border: 1px solid var(--ui-control-line); border-radius: var(--ui-radius); padding: 5px 10px; cursor: pointer;
 }
 .wrc button:hover, .wrc select:hover { background: var(--ui-control-hover); }
+.wrc button:disabled, .wrc button:disabled:hover { background: var(--ui-control); opacity: .5; cursor: default; }
 .wrc input[type='number'], .wrc input[type='text'] {
   background: var(--ui-input); border: 1px solid var(--ui-input-line); border-radius: var(--ui-radius); padding: 5px 8px; width: 100%;
   font-variant-numeric: tabular-nums;

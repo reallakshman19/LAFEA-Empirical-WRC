@@ -7,9 +7,6 @@
 .shoe__axis { fill: var(--wrc-muted); font-size: 10px; }
 .shoe__actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .shoe__criteria input { width: 70px; }
-.shoe__casetable input { width: 64px; }
-.shoe__casetable input[type="text"] { width: 110px; }
-.shoe__casetable select { max-width: 130px; }
 .shoe__cases { overflow-x: auto; }
 .shoe__problems { margin: 6px 0; padding-left: 20px; color: var(--ui-bad-text); }
 .shoe__h { font-size: 13px; margin: 14px 0 4px; }
@@ -18,11 +15,6 @@
 .shoe .wrc__row.shoe__row--unit { grid-template-columns: 1fr 130px 58px; }
 .shoe .wrc__inputs, .shoe .wrc__results { min-width: 0; }
 .shoe__cases { max-width: 100%; }
-@media (max-width: 760px) {
-  .shoe__casetable input { width: 52px; }
-  .shoe__casetable input[type="text"] { width: 84px; }
-  .shoe__casetable select { max-width: 96px; }
-}
 .shoe .wrc__bar label, .shoe .wrc__bar select { max-width: 100%; }
 .shoe .wrc__bar select { min-width: 0; }
 /* Batch 3b: editing on the plan. */
@@ -30,13 +22,15 @@
 .shoe__plate:focus { outline: none; stroke: var(--ui-text, #fff); stroke-width: 1.5; }
 .shoe__plate.is-selected { stroke: #f2c94c; stroke-width: 2; }
 .shoe__plates { overflow-x: auto; max-width: 100%; }
-.shoe__platetable input { width: 58px; }
-.shoe__platetable select { max-width: 104px; }
-/* Typed tables: keep each box wide enough to read its number; the box scrolls sideways instead. */
-.shoe .shoe__platetable, .shoe .shoe__casetable { width: auto; max-width: none; }
-.shoe .shoe__platetable td, .shoe .shoe__casetable td { padding: 3px 4px; }
-.shoe .shoe__platetable input, .shoe .shoe__casetable input { width: 70px; min-width: 70px; padding: 4px 6px; box-sizing: border-box; }
-.shoe .shoe__casetable input[type="text"] { width: 110px; min-width: 110px; }
+/* The typed tables, a plate or a load case to a row: two lines each, what it is above its four numbers, so that nothing is
+   cut off beside the results. The heading has the same two lines, and the button that takes the row away stands beside both. */
+.shoe :is(.shoe__platetable, .shoe__casetable), .shoe :is(.shoe__platetable, .shoe__casetable) :is(thead, tbody) { display: block; width: 100%; max-width: none; }
+.shoe :is(.shoe__platetable, .shoe__casetable) tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 30px; gap: 4px 6px; padding: 6px 0; border-bottom: 1px solid var(--wrc-line); }
+.shoe :is(.shoe__platetable, .shoe__casetable) :is(th, td) { min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.shoe :is(.shoe__platetable, .shoe__casetable) :is(th, td):nth-child(-n + 2) { grid-column: span 2; }
+.shoe :is(.shoe__platetable, .shoe__casetable) :is(th, td):last-child { grid-area: 1 / 5 / span 2; align-self: center; }
+.shoe :is(.shoe__platetable, .shoe__casetable) tr.is-gov { background: #2a2410; }
+.shoe :is(.shoe__platetable, .shoe__casetable) :is(input, select, button) { width: 100%; min-width: 0; max-width: none; padding: 4px 6px; }
 
 /* Batch 6a: the supports' verdict line, shown at every width. */
 .shoe__verdict { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--wrc-line); border-left: 4px solid var(--wrc-line); border-radius: var(--ui-radius-lg); font-variant-numeric: tabular-nums; }

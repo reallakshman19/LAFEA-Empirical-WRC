@@ -12,7 +12,7 @@ import { judgedItem, meshesOf } from '../convergence/series.js';
 import { REAL_WELD_LIMIT, changeOf, hotSpotReadable } from '../joint/joints.js';
 import { inputRequiredText, isBlank, missingInputs } from '../ui-kit/fields.js';
 import { TRUNNION_FIELDS, normalizeTrunnionCase } from './trunnion-case.js';
-import { combineFe, feCompareProblems, feTrunnionInput } from './trunnion-compare.js';
+import { combineFe, feTrunnionInput, feWaitsFor } from './trunnion-compare.js';
 import { WELD_LINK, trunnionFeProblems, trunnionFlexibility, weldToeRead } from './trunnion-fe.js';
 
 export const TRUNNION_JOINT_LIMITS = Object.freeze([
@@ -46,7 +46,7 @@ export const jointLoadsMissing = (c) => missingInputs(TRUNNION_FIELDS.loads, c);
 export function trunnionJointProblems(raw) {
   const c = normalizeTrunnionCase(raw);
   const leg = trunnionJointLeg(c);
-  const out = feCompareProblems(c);
+  const out = feWaitsFor(c);
   if (isBlank(c.weld.leg)) return [...out, inputRequiredText([LEG[1]])];
   if (!(leg > 0)) return [...out, 'The weld leg must be more than 0.'];
   return out.length ? out : trunnionFeProblems({ ...feTrunnionInput(c), weldLeg: leg, weldLink: WELD_LINK.RIGID });

@@ -234,11 +234,11 @@ export function mountShoeCalculator(host) {
   function renderPlates() {
     let plates;
     try { plates = shoePlates(state.shoe); } catch { plates = []; }
-    $('[data-slot="plates"]').innerHTML = `<table class="wrc__table shoe__platetable"><thead><tr><th>Plate</th><th>x</th><th>y</th><th>Length</th><th>Thick.</th><th>Weld</th><th></th></tr></thead><tbody>
+    $('[data-slot="plates"]').innerHTML = `<table class="wrc__table shoe__platetable"><thead><tr><th>Plate</th><th>Weld</th><th>x</th><th>y</th><th>Length</th><th>Thickness</th><th></th></tr></thead><tbody>
       ${plates.map((pl, i) => `<tr data-plate-row="${esc(pl.id)}" class="${pl.id === selectedPlate ? 'is-gov' : ''}">
         <td><select data-plate="${esc(pl.id)}.kind" aria-label="Plate ${i + 1}: web or gusset"><option value="web">Web ${i + 1}</option><option value="gusset">Gusset ${i + 1}</option></select></td>
-        ${['x', 'y', 'length', 'thickness'].map((k) => `<td><input data-plate="${esc(pl.id)}.${k}" type="number" step="any" inputmode="decimal" aria-label="Plate ${i + 1}: ${k}, mm"></td>`).join('')}
         <td><select data-plate="${esc(pl.id)}.faces" aria-label="Plate ${i + 1}: weld lines">${Object.entries(PLATE_FACES).map(([k, l]) => `<option value="${k}" title="${esc(l)}">${k === 'line' ? 'One line' : 'Both faces'}</option>`).join('')}${pl.faces === 'both-coincident' ? '<option value="both-coincident">Both, on one line</option>' : ''}</select></td>
+        ${['x', 'y', 'length', 'thickness'].map((k) => `<td><input data-plate="${esc(pl.id)}.${k}" type="number" step="any" inputmode="decimal" aria-label="Plate ${i + 1}: ${k}, mm"></td>`).join('')}
         <td><button type="button" data-act="removePlate" data-id="${esc(pl.id)}" aria-label="Remove plate ${i + 1}"${plates.length === 1 ? ' disabled' : ''}>×</button></td></tr>`).join('')}
       </tbody></table>`;
     for (const el of $$('[data-plate]')) {

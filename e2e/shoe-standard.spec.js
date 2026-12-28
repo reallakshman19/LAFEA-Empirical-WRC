@@ -67,6 +67,27 @@ test('a standard shoe fills in from the database, shows where it came from and w
   expect((await caseOf(page)).cases.length).toBe(before.cases.length);
 });
 
+// The reviews' T2-10 (docs/TABS-2-TO-7-REVIEW.md): load cases somebody typed are not replaced by the table's.
+test('a standard shoe keeps the load cases that were typed, unless the box is unticked', async ({ page }) => {
+  const shoe = shoeOf(page);
+  await shoe.locator('[data-case="0.W"]').fill('33');
+  const typed = (await caseOf(page)).cases;
+  const db = await fill(shoe);
+  const keep = db.locator('[data-std="keepLoads"]');
+  await expect(keep).toBeChecked();
+  await expect(db.locator('[data-role="shoe-standard-done"]')).toContainText('Your 3 load cases are kept.');
+  expect((await caseOf(page)).cases).toEqual(typed);
+  await expect(shoe.locator('[data-sk="pipe.outsideDiameter"]')).toHaveValue('273.05');
+  await expect(shoe.locator('[data-role="shoe-source"]')).toContainText('Nothing changed since.');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(3);
+  await keep.uncheck();
+  await db.getByRole('button', { name: 'Fill the whole shoe', exact: true }).click();
+  await expect(db.locator('[data-role="shoe-standard-done"]')).not.toContainText('kept');
+  await expect(shoe.locator('[data-case-result]')).toHaveCount(5);
+  await shoe.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect((await caseOf(page)).cases).toEqual(typed);
+});
+
 test('the source is kept in this browser, and stainless 316L past the table asks for Sh', async ({ page }) => {
   const shoe = shoeOf(page);
   const db = await fill(shoe, { cls: 'SS', tempC: '500' });

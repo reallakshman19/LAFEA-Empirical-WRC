@@ -73,14 +73,14 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(size('vessel.headWall')).toHaveValue('16');
   await expect(size('vessel.skirtInsideRadius')).toHaveValue('1222');
 
-  // A blank is asked for by name, and the FE refuses it; the record has the case's numbers and sources.
+  // A blank is asked for by name, and the FE's button waits for it; the record has the case's numbers and sources.
   await tab.locator('[data-act="reset"]').click();
   await expect(tab.locator('[data-role="input-status"]')).toHaveText('Every required input is given.');
   await expect(tab.locator('[data-role="skirt-sketch"]')).toContainText('h 3250 mm');
   await tab.locator('[data-sk="vessel.headWall"]').fill('');
   await expect(tab.locator('[data-role="input-status"]')).toContainText('INPUT_REQUIRED: 2:1 head wall');
-  await tab.getByRole('button', { name: 'Run the FE' }).click();
-  await expect(tab.locator('[data-role="skirt-fe-status"]')).toContainText('Input required: 2:1 head wall.');
+  await expect(tab.getByRole('button', { name: 'Run the FE' })).toBeDisabled();
+  await expect(tab.locator('[data-role="skirt-fe-needs"]')).toHaveText('The run waits for its inputs. Input required: 2:1 head wall.');
   const [download] = await Promise.all([page.waitForEvent('download'), tab.locator('[data-act="downloadRecord"]').click()]);
   expect(readFileSync(await download.path(), 'utf8')).toContain('34.90 °C');
 

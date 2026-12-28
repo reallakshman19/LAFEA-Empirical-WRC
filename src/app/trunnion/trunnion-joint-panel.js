@@ -17,6 +17,7 @@ function needs(state) {
 const TAB = Object.freeze({
   name: 'trunnion',
   follows: true, // new loads, no new solve
+  waits: true,
   intro: 'The shell FE above joins the pipe and the trunnion at one line, with no weld. This solves the same trunnion twice with its fillet weld\'s toes on the mesh, joined at that line and as one rigid piece over the weld\'s leg, and puts the local flexibility k and the hot spots side by side. No number above changes.',
   limits: TRUNNION_JOINT_LIMITS,
   inputs(state) {

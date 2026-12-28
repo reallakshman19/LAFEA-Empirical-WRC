@@ -8,10 +8,12 @@
  *  - message(spec, level): what the tab's worker takes;
  *  - numbers(result, state): the numbers of one mesh; study(joint, [{ mesh, joint: numbers }]): them judged;
  *  - sketch(dims), summary(line, rigid), table(line, rigid, studies, { judging }), note(leg, line, state): HTML or words;
+ *  - waits: the run button is off while problems(state) has any, and says which (the trunnion tab);
  *  - follows: the numbers also depend on inputs outside the key (the loads), so they are worked out again as those change.
  */
 import { FE_LEVELS, shownResults } from '../convergence/convergence-view.js';
 import { esc } from '../ui-kit/fields.js';
+import { runNeedsHtml, showRunNeeds } from '../ui-kit/field-view.js';
 import { JOINTS } from './joints.js';
 import { jointConvergenceHtml, jointDrawable } from './joint-view.js';
 
@@ -28,6 +30,7 @@ export function mountJointPanel(host, { getState, startWorker, tab, onRun = () =
       <button type="button" data-act="jointStop" hidden>Stop the comparison</button>
       <label><input type="checkbox" data-joint="finer" checked> Then two finer meshes of each joint, to judge their convergence</label>
     </div>
+    ${runNeedsHtml(role('waits'))}
     <div data-role="${role('status')}" aria-live="polite"></div>
     <div data-role="${role('stale')}" hidden><p class="wrc__help"><strong>The inputs have changed since this comparison.</strong> Run it again.</p></div>
     <div data-slot="joint-results"></div>
@@ -53,9 +56,17 @@ export function mountJointPanel(host, { getState, startWorker, tab, onRun = () =
     else setStatus(`${run.status === 'error' ? `The comparison could not finish: ${esc(run.error)}` : 'Stopped.'}${line && rigid ? ' The numbers below are from the meshes solved, and their convergence is not judged.' : ''}`);
   }
 
+  /** The run button; what the note above it already asks for (the weld leg) is not said twice. */
+  function showButton() {
+    const state = getState();
+    const problems = tab.waits ? tab.problems(state) : [];
+    const said = tab.needs?.(state) ?? '';
+    showRunNeeds($('[data-act="jointRun"]'), $(`[data-role="${role('waits')}"]`), { running: run?.status === 'running' || problems.length > 0, problems: problems.filter((p) => !said.startsWith(p)) });
+  }
+
   function results() {
     const running = run?.status === 'running';
-    $('[data-act="jointRun"]').disabled = running;
+    showButton();
     $('[data-act="jointStop"]').hidden = !running;
     const out = $('[data-slot="joint-results"]');
     // Both joints on the same meshes, or nothing: a coarse number is never put beside a finer one.
@@ -126,7 +137,7 @@ export function mountJointPanel(host, { getState, startWorker, tab, onRun = () =
     const whole = !needs && jointDrawable(dims);
     $('[data-slot="joint-sketch"]').innerHTML = whole ? tab.sketch(dims) : needs ? `<p class="wrc__help" data-role="${role('needs')}">${esc(needs)}</p>` : '';
     $(`[data-role="${role('stale')}"]`).hidden = !(run && Math.min(...counts()) > 0 && run.key !== key);
-    if (tab.follows) results();
+    if (tab.follows) results(); else showButton();
   }
 
   host.addEventListener('click', (event) => {
