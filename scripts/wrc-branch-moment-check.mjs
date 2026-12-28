@@ -235,7 +235,7 @@ const only = (m, leg, kind) => { assert.ok(m?.ok, `a result for ${leg} ${kind}: 
   assert.equal(section.split('data-moment-row=').length - 1, 3); assert.match(section, /momentsToFatigue/u); assert.ok(!/momentsToFatigue/u.test(momentSectionHtml(moments(A, row('branch', 'sustained')))), 'no range, no button');
   for (const s of MOMENT_LIMITS) assert.ok(section.includes(s.replaceAll('\'', '&#39;')), s);
   assert.match(momentVerdictHtml(m), /data-status="EDITION"/u); assert.match(momentVerdictHtml(m), /shoe__verdict--bad/u);
-  assert.equal(momentInputsHtml({ prefix: 'branch', attr: 'data-bk' }).split('data-bk="moments.').length - 1, 26, 'two legs of three rows of four, Sc and N');
+  assert.equal(momentInputsHtml({ prefix: 'branch', attr: 'data-bk' }).split('data-bk="moments.').length - 1, 26 + 7, 'two legs of three rows of four, Sc and N; then the seven of the code (wrc-code-values-check)');
   const html = buildBranchRecordHtml(c, { generatedAt: new Date(Date.UTC(2026, 11, 27)) });
   assert.match(html, /data-role="record-moment-verdict" class="fail">Not settled for the moments/u); assert.match(html, /Branch, sustained: in-plane<\/td><td class="n">5<\/td><td>kN·m<\/td><td>Typed/u);
   assert.equal(stepsIn(html), 14 + 6, 'two legs\' factors, SA and three checks'); assert.match(html, /Sa 10\.4, Sb 128\.8, St 7\.2: 139\.9 MPa/u); assert.match(html, /data-role="record-moment-bars"/u);

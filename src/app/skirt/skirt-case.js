@@ -21,7 +21,7 @@ export const WORKBOOK_CS_ALPHA = 0.23 / 1200 / ((100 - 70) / 1.8);
 export const DEFAULT_SKIRT_CASE = Object.freeze({
   version: SKIRT_CASE_VERSION,
   title: 'Vessel skirt',
-  design: Object.freeze({ topC: 80, ambientC: 25, S: '' }),
+  design: Object.freeze({ topC: 80, ambientC: 25, S: '', Sps: '' }),
   skirt: Object.freeze({ height: 3250, wall: 18, insulation: 'INSULATED', K: 1 }),
   material: Object.freeze({ composition: '', alpha: WORKBOOK_CS_ALPHA, alphaTop: WORKBOOK_CS_ALPHA, E: 200000, nu: 0.3 }),
   vessel: Object.freeze({ insideRadius: 1000, shellWall: 18, headWall: 18, skirtInsideRadius: 1018, junctionDepth: 18 }),
@@ -36,6 +36,7 @@ export const SKIRT_FIELDS = Object.freeze({
     ['design.topC', 'Temperature at the top of the skirt T', '°C', 'The workbook takes the vessel\'s design temperature. The FE holds the vessel\'s inside at this temperature.'],
     ['design.ambientC', 'Ambient (installation) temperature Ta', '°C', 'Stress-free temperature, and the air round the skirt.'],
     ['design.S', 'Allowable stress S at temperature (optional)', 'MPa', 'For a screen of the thermal stress range against 3·S, the usual primary-plus-secondary limit (see the sources on the tab). The workbook has no allowable; leave blank for no screen.', { required: false }],
+    ['design.Sps', 'Secondary limit S_PS (optional)', 'MPa', 'The limit on the range from your own copy of the code, in place of 3·S.', { required: false }],
   ],
   skirt: [
     ['skirt.insulation', 'Insulation', '', '', { kind: 'select', options: INSULATION_OPTIONS }],
@@ -223,7 +224,7 @@ export function runSkirtCase(raw) {
   const v = {
     ambientC: num(c.design.ambientC), topC: num(c.design.topC), K: num(c.skirt.K), heightMm: num(c.skirt.height),
     thicknessMm: num(c.skirt.wall), alpha: num(c.material.alpha), alphaTop: num(c.material.alphaTop), E: num(c.material.E), nu: num(c.material.nu),
-    Ri: num(c.vessel.insideRadius), Rsi: num(c.vessel.skirtInsideRadius), S: num(c.design.S),
+    Ri: num(c.vessel.insideRadius), Rsi: num(c.vessel.skirtInsideRadius), S: num(c.design.S), Sps: num(c.design.Sps),
   };
   const reasons = [];
   if (!(v.topC > v.ambientC)) reasons.push('The top of the skirt must be hotter than ambient.');
@@ -231,6 +232,7 @@ export function runSkirtCase(raw) {
   if (!(v.thicknessMm > 0)) reasons.push('The skirt wall must be above zero.');
   if (!(v.K > 0)) reasons.push('K must be above zero.');
   if (!(v.alpha > 0)) reasons.push('The expansion coefficient must be above zero.');
+  if (!isBlank(c.design.Sps) && !(v.Sps > 0)) reasons.push('S_PS must be above zero, or blank.');
   if (reasons.length) return { ...base, ok: false, reasons };
   const workbook = workbookSkirt({ ...v, expansion: { alpha: v.alpha } });
   const fin = finSkirt(v);
@@ -248,14 +250,14 @@ export function runSkirtCase(raw) {
     const s = shellSkirt({ radius, thickness: v.thicknessMm, E: v.E, nu: v.nu, alpha: v.alphaTop, theta0: v.topC - v.ambientC, m: finM(v.K, v.thicknessMm), height: v.heightMm });
     shell = { radius, beta: s.beta, topBending: s.topBending, topHoop: s.topHoop, semiInfinite: s.semiInfinite };
   }
-  const rangeLimit = v.S > 0 ? RANGE_FACTOR * v.S : NaN;
+  const rangeLimit = v.Sps > 0 ? v.Sps : v.S > 0 ? RANGE_FACTOR * v.S : NaN;
   if (shell && Number.isFinite(rangeLimit)) shell.screen = screen(Math.abs(shell.topBending), rangeLimit);
-  return { ...base, ok: true, reasons: [], workbook, fin, shell, shellReasons, rangeLimit };
+  return { ...base, ok: true, reasons: [], workbook, fin, shell, shellReasons, rangeLimit, rangeWords: v.Sps > 0 ? 'S_PS, typed' : '3·S' };
 }
 
-/** The primary-plus-secondary range limit used for the screen: 3·S. */
+/** The primary-plus-secondary range limit used for the screen: 3·S, unless S_PS is typed. */
 export const RANGE_FACTOR = 3;
-/** Thermal range against 3·S: { value, limit, ratio, pass }. */
+/** Thermal range against its limit: { value, limit, ratio, pass }. */
 export function screen(value, limit) {
   return { value, limit, ratio: value / limit, pass: value <= limit };
 }

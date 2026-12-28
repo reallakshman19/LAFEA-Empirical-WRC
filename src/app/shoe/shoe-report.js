@@ -11,6 +11,7 @@
  */
 import { CASE_KINDS, PLATE_FACES, REPORT_FIELDS, allowableFor, isCapped, isCustomShoe, normalizeShoeCase, runShoeCase, shoePlates, sourceChanges } from './shoe-case.js';
 import { showValue, sourceLabel } from './shoe-fields.js';
+import { shoeFieldStates } from './shoe-inputs.js';
 import { shoeLimits } from './shoe-limits.js';
 import { SHOE_TYPES } from './shoe-model.js';
 import { caseForSize, ignoredForSize, runSizes, sizeFactor, sizeLoads, sizeSettings } from './shoe-sizes.js';
@@ -26,6 +27,13 @@ export const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const verdict = (ratio) => `<span class="${ratio <= 1 ? 'pass' : 'fail'}">${fmt(ratio, 2)} ${ratio <= 1 ? 'pass' : 'FAIL'}</span>`;
 const row = (cells) => `<tr>${cells.map((c) => `<td${typeof c === 'number' ? ' class="n"' : ''}>${typeof c === 'number' ? fmt(c, 2) : c}</td>`).join('')}</tr>`;
 const inputRow = (label, value, unit) => `<tr><td>${esc(label)}</td><td class="n">${esc(value)}</td><td>${esc(unit)}</td></tr>`;
+const blank = (v) => v === '' || v === null || v === undefined;
+/** Where the allowables came from: the database, the example, or typed by the user. */
+function allowablesHtml(c) {
+  const states = shoeFieldStates(c);
+  const said = [['Sc', 'Sc'], ['Sh', 'Sh'], ['shoeS', 'shoe material'], ['Sps', 'S_PS']].filter(([key]) => !blank(c.materials[key])).map(([key, words]) => `${words}: ${states[`materials.${key}`].text.replace(/^Source: /u, '')}`);
+  return said.length ? `<p class="muted" data-role="report-allowables">Where the allowables came from: ${esc(said.join('; '))}.</p>` : '';
+}
 const millText = (m) => `${m.value} ${m.unit}`;
 
 /** The title block: only the fields given. */
@@ -76,11 +84,12 @@ ${inputRow('Pad mill tolerance', millText(c.pad.millTolerance), '')}` : inputRow
 ${inputRow('Design pressure', c.pressure, 'bar g')}
 ${inputRow('Sc, pipe cold allowable', c.materials.Sc, 'MPa')}
 ${inputRow('Sh, pipe hot allowable', c.materials.Sh, 'MPa')}
-${inputRow('Shoe material hot allowable', c.materials.shoeS, 'MPa')}
+${inputRow('Shoe material hot allowable', c.materials.shoeS, 'MPa')}${blank(c.materials.Sps) ? '' : `\n${inputRow('Secondary limit S_PS of the pipe', c.materials.Sps, 'MPa')}`}
 ${shoe}
 ${inputRow('Height to the load line', c.shoe.height, 'mm')}
 ${inputRow('Fillet weld leg', c.shoe.weldLeg, 'mm')}
 </table>
+${allowablesHtml(c)}
 <h3>Plates</h3>
 <table data-role="report-plates"><tr><th>Plate</th><th>Kind</th><th class="n">x, mm</th><th class="n">y, mm</th><th class="n">Length, mm</th><th class="n">Thickness, mm</th><th>Weld lines</th></tr>
 ${plates.map((p) => row([esc(p.id), p.kind === 'gusset' ? 'Gusset (around the pipe)' : 'Web (along the pipe)', p.x, p.y, p.length, p.thickness, esc(PLATE_FACES[p.faces] ?? PLATE_FACES.line)])).join('\n')}

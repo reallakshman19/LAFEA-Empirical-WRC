@@ -44,7 +44,8 @@ Not classified: the nozzle neck (the shell FE has a near-rigid plug and no neck 
 
 - For a sustained or occasional load the shell bending counts as primary. That is **the app's conservative rule, not the
   table's**, and the page says so. It is the rule the WRC 537 tab already had.
-- S_PS is the value entered, or 3·S. The code takes the larger of 3·S and 2·Sy, with conditions.
+- S_PS is the value entered, or 3·S. The code takes the larger of 3·S and 2·Sy, with conditions. Since 2026-12-28 it can be entered on the trunnion, shoe and
+  skirt tabs as well (ADV/FEA-92); there it limits PL + Pb + Q or Q and nothing else, and the prints show it as typed.
 - Without S (or without k for an occasional load) the page shows INPUT_REQUIRED: stresses, no limits, no verdict.
 - A category whose FE number has not passed its three-mesh convergence check reads "Within, unconfirmed" or "Over,
   unconfirmed", with a warning.

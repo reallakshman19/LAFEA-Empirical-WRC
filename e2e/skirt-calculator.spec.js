@@ -89,6 +89,11 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   // The optional 3·S screen: S 138 MPa gives 3·S 414; the shell estimate is 0.09 of it.
   await tab.locator('[data-sk="design.S"]').fill('138');
   await expect(tab.locator('[data-role="skirt-shell-screen"]')).toContainText('0.09 × 3·S: within');
+  // An S_PS typed from the engineer's own code takes its place, and says so; cleared, 3·S is back.
+  await tab.locator('[data-sk="design.Sps"]').fill('190');
+  await expect(tab.locator('[data-role="skirt-shell-screen"]')).toContainText('0.20 × S_PS, typed: within');
+  await tab.locator('[data-sk="design.Sps"]').fill('');
+  await expect(tab.locator('[data-role="skirt-shell-screen"]')).toContainText('0.09 × 3·S: within');
   await tab.getByRole('button', { name: 'Run the FE' }).click();
   await expect(tab.locator('[data-role="skirt-fe-status"]')).toContainText('Done in', { timeout: 60000 });
   await expect(tab.locator('[data-role="skirt-fe-table"] tbody tr')).toHaveCount(4);

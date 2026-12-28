@@ -23,7 +23,7 @@ export const FALSIFIERS = [
   one('a sustained load\'s bending is secondary', CATEGORIES, "} else if (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL') {\n    items = [...pm(), pl(), primary()];", "} else if (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL') {\n    items = [...pm(), pl(), range()];"),
   one('k on every load type', CATEGORIES, 'const f = occasional ? k : 1;', 'const f = k;'),
   one('the S_PS entered is ignored', CATEGORIES, 'const sps = typed ? SPS : 3 * S;', 'const sps = 3 * S;'),
-  one('a blank S is no reason to stop', CATEGORIES, "if (!positive(S)) missing.push('allowable stress S');", ''),
+  one('a blank S is no reason to stop', CATEGORIES, "if (!positive(S) && !(thermal && positive(SPS))) missing.push('allowable stress S');", ''),
   one('an occasional factor below 1 is taken', CATEGORIES, '!(positive(k) && k >= 1)', '!positive(k)'),
   one('the first section always governs', CATEGORIES, '(s.section[key] > best.section[key] ? s : best)', '(s.section[key] > best.section[key] ? best : best)'),
   one('the skirt\'s top section only', SKIRT, 'result.sections.slice(0, 2)', 'result.sections.slice(0, 1)'),

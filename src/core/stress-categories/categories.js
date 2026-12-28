@@ -33,7 +33,7 @@ export function stressCategories({ junction, sections, general = null, loadType 
   const thermal = j.row.membrane === 'Q';
   const occasional = loadType === 'OCCASIONAL' && !thermal;
   const missing = [...needs];
-  if (!positive(S)) missing.push('allowable stress S');
+  if (!positive(S) && !(thermal && positive(SPS))) missing.push('allowable stress S'); // a thermal junction has the range limit alone
   if (occasional && !(positive(k) && k >= 1)) missing.push('occasional factor k (1 or more)');
   const ready = missing.length === 0;
   const f = occasional ? k : 1;

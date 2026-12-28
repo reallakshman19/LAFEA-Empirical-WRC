@@ -3,13 +3,13 @@
  * every weld toe the FE reads (beside the plates and at the pad's edge), WL and WC tried both ways, with the pressure's
  * thin-shell membrane stress added on the pipe's own wall. Only the sections that govern are kept. The owner's choices
  * (2026-12-23): sustained, hydrotest, blast and other cases take the sustained rule; an occasional case the same with
- * k = its allowable ÷ Sh; a thermal case the range limit only; S is the tab's Sh. Pure; no DOM. MPa.
+ * k = its allowable ÷ Sh; a thermal case the range limit only; S is the tab's Sh, S_PS the value typed or 3·Sh. Pure; no DOM. MPa.
  */
 import { sectionFromSurfaces, stressCategories, withMembrane } from '../../core/stress-categories/index.js';
 import { CASE_KINDS, allowableFor, normalizeShoeCase } from '../shoe/shoe-case.js';
 import { feShoeFromCase } from '../shoe/shoe-fe-compare.js';
 import { wrcPressureStress } from '../wrc/wrc-pressure.js';
-import { ALLOWABLE_NOTE, BEAM_NOTE, pressureNote } from './notes.js';
+import { ALLOWABLE_NOTE, BEAM_NOTE, badSps, pressureNote } from './notes.js';
 
 const value = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 const LOAD_TYPE = Object.freeze({ THERMAL: 'OPERATING', OCCASIONAL: 'OCCASIONAL' });
@@ -27,6 +27,7 @@ export function shoeCategories(raw, result) {
   const c = normalizeShoeCase(raw);
   const { Rm, t, L } = result.geometry;
   const Sh = value(c.materials.Sh);
+  const SPS = value(c.materials.Sps);
   const kinds = feShoeFromCase(c).plates.map((plate) => plate.kind);
   const stations = result.cases.W.stations;
   return c.cases.map((lc) => {
@@ -51,9 +52,9 @@ export function shoeCategories(raw, result) {
     const kind = CASE_KINDS[lc.kind] ?? CASE_KINDS.OTHER;
     return {
       ...stressCategories({
-        junction: 'WELDED_ATTACHMENT', sections, general: p.circumferential, loadType, S: Sh,
+        junction: 'WELDED_ATTACHMENT', sections, general: p.circumferential, loadType, S: Sh, SPS,
         k: loadType === 'OCCASIONAL' ? allowableFor(lc.kind, c.criteria, c.materials) / Sh : 1,
-        needs: pressure === null ? ['pressure'] : [],
+        needs: [...(loadType === 'OPERATING' ? badSps(SPS) : []), ...(pressure === null ? ['pressure'] : [])],
       }),
       basis: thermal ? 'thermal case' : loadType === 'SUSTAINED' && lc.kind !== 'SUSTAINED' ? `${kind.toLowerCase()} case, held as sustained` : kind.toLowerCase(),
       axes: ['around', 'along'],

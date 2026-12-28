@@ -32,7 +32,7 @@ export function formFields(c) {
   const choices = choiceFields(c);
   return Object.fromEntries(Object.entries(FIELDS).map(([group, fields]) => [group, [
     ...(choices[group] ?? []),
-    ...fields.map(([path, label, unit]) => [path, label, unit.startsWith('unit:') ? getPath(c, unit.slice(5)) : unit, '']),
+    ...fields.map(([path, label, unit, help = '', flags]) => [path, label, unit.startsWith('unit:') ? getPath(c, unit.slice(5)) : unit, help, flags]),
   ]]));
 }
 

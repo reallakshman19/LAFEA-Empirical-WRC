@@ -10,9 +10,8 @@ import { BRANCH_SIF_LIMITS } from './branch-sif.js';
 import { branchSketchSvg } from './branch-sketch.js';
 import { JOINT_LIMITS } from './branch-joint.js';
 import { jointRecordHtml } from './branch-joint-view.js';
-import { momentRecordHtml, momentSteps } from './branch-moment-view.js';
-import { MOMENT_FIELDS, rowFields } from './branch-moment-inputs.js';
-import { MOMENT_LIMITS } from './branch-moments.js';
+import { momentLimits, momentRecordHtml, momentSteps } from './branch-moment-view.js';
+import { MOMENT_FIELDS, rowFields, typedCodeFields } from './branch-moment-inputs.js';
 
 const EDITION = 'ASME B31.3-2008, as the CRF workbook cites it';
 export const BRANCH_SOURCES = Object.freeze({
@@ -89,12 +88,12 @@ export function buildBranchRecordHtml(raw, { generatedAt = new Date(), appVersio
     title: 'Branch connection: calculation record', caseTitle: c.title, values: c, states: { ...run.states, ...run.momentStates },
     groups: [
       ...Object.entries(BRANCH_FIELDS).filter(([g]) => g !== 'pad' || c.pad.on).map(([g, fields]) => ({ title: TITLES[g], fields: fields.map(withOptions) })),
-      ...(m ? [{ title: 'Moments on the connection', fields: [...rowFields(c.moments), ...MOMENT_FIELDS] }] : []),
+      ...(m ? [{ title: 'Moments on the connection', fields: [...rowFields(c.moments), ...MOMENT_FIELDS, ...typedCodeFields(c.moments)] }] : []),
     ],
     sketch: branchSketchSvg(c), steps: r.ok || m?.ok ? [...steps(run), ...momentSteps(m), ...jointSteps(r.ok ? joint : null)] : [], refused: r.ok ? '' : r.reasons.join(' '), verdict: verdict(run),
     bars: r.ok ? [{ label: 'Reinforcement area', value: r.required, allowable: r.available, unit: 'mm²', basis: `area available, A2 + A3 + A4 (${BRANCH_SOURCES.AREAS})` }] : [],
     extra: [momentRecordHtml(m), r.ok && joint ? jointRecordHtml(joint) : ''].filter(Boolean).join('\n'),
-    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, ...(m ? MOMENT_LIMITS : []), ...(joint ? JOINT_LIMITS : []), joint ? 'The shell FE cross-check itself is not in this record, only the comparison of the two joints.' : 'The shell FE cross-check is not in this record.'],
+    limits: [...BRANCH_HAND_LIMITS, ...BRANCH_SIF_LIMITS, ...outsideEpri, ...(m ? momentLimits(m) : []), ...(joint ? JOINT_LIMITS : []), joint ? 'The shell FE cross-check itself is not in this record, only the comparison of the two joints.' : 'The shell FE cross-check is not in this record.'],
     generatedAt, appVersion,
   });
 }
