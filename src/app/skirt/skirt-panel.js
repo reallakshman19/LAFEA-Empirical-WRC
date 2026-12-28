@@ -206,14 +206,13 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { showOver(''); out.innerHTML = ''; return; }
     // The FE does not depend on the limits: while the skirt is the run's, S and S_PS are the ones typed now.
-    const own = run.key === runKey();
-    const hand = own && result?.ok ? result : runSkirtCase(run.state);
+    const hand = run.key === runKey() && result?.ok ? result : runSkirtCase(run.state);
     if (!hand.ok) { out.innerHTML = ''; return; }
     const c = skirtFeComparison(shownResults(run.results), hand);
     const judging = running && run.levels.length > 2;
     const study = skirtConvergence(run.results);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
-    if (own) {
+    if (run.key === runKey()) {
       showOver(feOverLimitHtml({
         role: 'skirt', check: 'the shell estimate', passes: Boolean(result?.shell?.screen?.pass), judging,
         findings: c.screen && !c.screen.pass ? [{ what: 'Thermal range, linearised membrane + bending', ...c.screen, judged: judgedOf(study, 'screen') }] : [],
