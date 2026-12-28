@@ -50,7 +50,8 @@ Not classified: the nozzle neck (the shell FE has a near-rigid plug and no neck 
   ASME limits"), asked because on case 1A of [WRC-TAB1-REVIEW.md](WRC-TAB1-REVIEW.md) WRC 537 passed and the FE failed. The row is used by analogy and **was not yet compared with the
   printed table**; the tab and the report say so. Set "Load bending stress" to Pb to keep 1.5·S there. A nozzle, trunnion or lug where it meets the shell
   (with a pad: shell and pad together), the pipe shoe tab, the Trunnion tab and the modeller keep the app's own rule. Section 6 has what it changes.
-- S_PS is the value entered, or 3·S. The code takes the larger of 3·S and 2·Sy, with conditions.
+- S_PS is the value entered, or 3·S. The code takes the larger of 3·S and 2·Sy, with conditions. Since 2026-12-28 it can be entered on the trunnion, shoe and
+  skirt tabs as well (ADV/FEA-92); there it limits PL + Pb + Q or Q and nothing else, and the prints show it as typed.
 - Without S (or without k for an occasional load) the page shows INPUT_REQUIRED: stresses, no limits, no verdict.
 - A category whose FE number has not passed its three-mesh convergence check reads "Within, unconfirmed" or "Over,
   unconfirmed", with a warning.

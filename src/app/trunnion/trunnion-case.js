@@ -20,7 +20,7 @@ export const DEFAULT_TRUNNION_CASE = Object.freeze({
   pipe: Object.freeze({ nps: '', schedule: '', grade: '', outsideDiameter: 228.7, wall: 35.2, corrosionAllowance: 3, millTolerance: Object.freeze({ value: 12.5, unit: '%' }) }),
   trunnion: Object.freeze({ nps: '', schedule: '', outsideDiameter: 168.275, wall: 10.97, arm: 300 }),
   pad: Object.freeze({ on: true, width: 88, thickness: 13, millTolerance: Object.freeze({ value: 0, unit: '%' }) }),
-  design: Object.freeze({ pressure: 58.4, temperature: '', Sh: 137.93, factor: 1.5, cap: true, thermal: false }),
+  design: Object.freeze({ pressure: 58.4, temperature: '', Sh: 137.93, factor: 1.5, Sps: '', cap: true, thermal: false }),
   loads: Object.freeze({ FA: 10000, FL: 8000, FC: 10000, ML: 0, MC: 0, MT: 0 }),
   // The weld at the pipe: checked only when a leg and its limits are typed; the limits have no default (the app holds none).
   weld: Object.freeze({ leg: '', normal: '', shear: '', equivalent: '' }),
@@ -57,6 +57,7 @@ export const TRUNNION_FIELDS = Object.freeze({
     materialField(),
     ['design.Sh', 'Allowable Sh', 'MPa', 'Pipe (and trunnion) basic allowable at temperature, B31.3 Table A-1 or your project\'s value.'],
     ['design.factor', 'Allowable factor on Sh', '×', 'The pipe local stress limit is factor × Sh. 1.5 is the CRF workbook\'s value (its note 2: higher values need the engineer\'s justification).'],
+    ['design.Sps', 'Secondary limit S_PS', 'MPa', 'For the stress categories of the shell FE only (PL + Pb + Q), from your own copy of the code. Blank takes 3·Sh.', { required: false }],
   ],
   loads: [
     ['loads.FA', 'FA along the trunnion', 'N', '+ away from the pipe.'],

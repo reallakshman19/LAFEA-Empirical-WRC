@@ -395,6 +395,28 @@ degrees) there is no verdict and the reason is given. The tab's own starting exa
 **To confirm in a paid copy of the edition a project works to:** 302.3.5(c) and (d), 302.3.6(a), 319.4.4 (the axial factor when none is
 given), 320.2, and which edition of B31J that B31.3 names. The two forms of f agree (both 1) up to 7,776 cycles.
 
+### Typed from your own copy (2026-12-28, ADV/FEA-92)
+
+The owner has these paragraphs compared by hand. Where an edition differs, the engineer types its value under "Moments: from your own copy of the code"; blank,
+the app's own stands and nothing changes (`CODE_VALUES` in `branch-moments.js`, kept in the case as `moments.code`).
+
+| Typed | Blank takes | Paragraph |
+|---|---|---|
+| Sustained limit, × Sh | 1 | 302.3.5(c) |
+| Occasional limit, × Sh | 1.33 | 302.3.6(a) |
+| Allowable displacement range SA, MPa (then Sc and N are not used) | f(1.25 Sc + 0.25 Sh) | 302.3.5(d) |
+| Sustained index on moments, × i | 0.75, never below an index of 1 | 320.2 |
+| Sustained index on the axial force | 1 | 320.2 |
+| Displacement range, factor on the axial force | the higher bending factor | 319.4.4 |
+| Edition of ASME B31J | both: a check has to pass with each | the project's |
+
+- With an edition chosen, that edition alone sets the verdict. The other stands beside it, and is named when it would end the other way.
+- What was typed is named in the verdict, at the bars and in the record: its input row, its step and its source. The limits say it was not checked here.
+- A value of 0 or less is refused by name.
+- A record of a case with none of them typed is the same, letter for letter, as the version before: 150 altered cases compared.
+
+Check: `scripts/wrc-code-values-check.mjs` and its falsifiers, which also hold S_PS on three other tabs (STRESS-CATEGORIES.md).
+
 ### Compared with
 
 - ASME B31.3-2006, Appendix S, Example 3 (published numbers held in the owner's LFEA repository): four displacement stresses within

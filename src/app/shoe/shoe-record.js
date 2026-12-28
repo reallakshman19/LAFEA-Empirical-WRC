@@ -39,7 +39,7 @@ function fieldRows(c) {
   const states = shoeFieldStates(c);
   const groups = Object.entries(FIELDS).filter(([g]) => g !== 'pad' || c.pad.on);
   return groups.flatMap(([g, fields]) => [`<tr><th colspan="4">${esc(GROUP_TITLES[g])}</th></tr>`,
-    ...fields.filter(([path]) => !(isCustomShoe(c.shoe) && ['shoe.webLength', 'shoe.gussetLength', 'shoe.plateThickness'].includes(path)))
+    ...fields.filter(([path]) => !(path === 'materials.Sps' && blank(c.materials.Sps)) && !(isCustomShoe(c.shoe) && ['shoe.webLength', 'shoe.gussetLength', 'shoe.plateThickness'].includes(path)))
       .map(([path, label, unit]) => {
         const v = get(c, path);
         const u = unit.startsWith('unit:') ? get(c, unit.slice(5)) : unit;

@@ -111,6 +111,8 @@ thermal stress range against 3·S: the FE's larger linearised membrane + bending
 wall below, and the rigid-vessel shell estimate. Thermal stress alone; for a real check add the primary stresses at the
 same place. On the sample with S 138 MPa: FE 0.043 × 3·S, shell estimate 0.092 × 3·S. Basis in section 7.
 
+Since 2026-12-28 an S_PS from the engineer's own copy of the code can be typed; it then takes the place of 3·S, on the page and in the record, and is named there as typed.
+
 ## 7. Basis found on the web (2026-12-20, on the owner's request)
 
 | Point | What was found | Source |
@@ -127,4 +129,4 @@ same place. On the sample with S 138 MPa: FE 0.043 × 3·S, shell estimate 0.092
 
 - Published skirt temperature profiles: the 1963 ASME paper (section 7) is the lead; a copy would allow a comparison.
 - Where the workbook's K values (1, 1.7, 2.7) come from: not found on the web; the 1963 paper is the likely origin.
-- The 3·S screen is optional and thermal only; whether to use S_PS (2·Sy) or add primary stresses needs your choice.
+- The 3·S screen is optional and thermal only; an S_PS can be typed. Whether to add primary stresses needs your choice.

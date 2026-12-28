@@ -35,7 +35,7 @@ function inputsHtml(c, states) {
   };
   const groups = Object.entries(activeTrunnionFields(c));
   const rows = groups.flatMap(([g, fields]) => [`<tr><th colspan="4">${esc(GROUP_TITLES[g])}</th></tr>`,
-    ...fields.map((f) => `<tr><td>${esc(f[1])}</td><td class="n">${esc(words(f))}</td><td>${esc(f[2])}</td><td>${esc(states[f[0]].text)}</td></tr>`)]);
+    ...fields.filter(([path]) => path !== 'design.Sps' || !isBlank(c.design.Sps)).map((f) => `<tr><td>${esc(f[1])}</td><td class="n">${esc(words(f))}</td><td>${esc(f[2])}</td><td>${esc(states[f[0]].text)}</td></tr>`)]);
   return `<h2>1. Inputs</h2>
 <table data-role="record-inputs"><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>
 ${rows.join('\n')}

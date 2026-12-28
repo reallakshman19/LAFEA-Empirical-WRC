@@ -217,6 +217,23 @@ test('the branch connection tab: moments checked to B31.3, with a verdict of the
   await expect(verdict).toContainText('139.9 MPa by ASME B31J-2017, which fails; 129.9 MPa by ASME B31J-2023, which passes');
   expect(await pressure.innerText(), 'the pressure verdict does not change').toBe(before);
 
+  // Values from the engineer's own copy of the code: the edition settles it, a typed limit is named, and cleared it is as before.
+  const codeBox = await tab.locator('[data-role="code-values"]').evaluate((g) => ({ over: g.scrollWidth - g.clientWidth, past: g.getBoundingClientRect().right - g.closest('.kit__card').getBoundingClientRect().right, least: Math.min(...[...g.querySelectorAll('input, select')].map((i) => i.getBoundingClientRect().width)) }));
+  expect(codeBox.over).toBeLessThanOrEqual(1);
+  expect(codeBox.past).toBeLessThan(0);
+  expect(codeBox.least).toBeGreaterThan(40);
+  await pick('moments.code.edition', '2023');
+  await expect(verdict).toHaveAttribute('data-status', 'PASS');
+  await expect(verdict).toContainText('ASME B31J-2023 factors, the edition you chose');
+  await type('moments.code.sustained', '0.9');
+  await expect(verdict).toHaveAttribute('data-status', 'FAIL');
+  await expect(verdict).toContainText('Typed by you, in place of the app\'s own: sustained limit 0.9 × Sh (1)');
+  await expect(tab.locator('[data-field="moments.code.sustained"] .kit__source')).toHaveText('Source: Typed');
+  await type('moments.code.sustained', '');
+  await pick('moments.code.edition', '');
+  await expect(verdict).toHaveAttribute('data-status', 'EDITION');
+  await expect(verdict).not.toContainText('Typed by you');
+
   // The range typed once: the button puts it in the fatigue screen, from zero.
   await tab.locator('[data-act="momentsToFatigue"]').click();
   const fatigue = tab.locator('[data-role="branch-fatigue"]');

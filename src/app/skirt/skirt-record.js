@@ -30,7 +30,7 @@ function inputsHtml(c, states) {
     return isBlank(v) ? '—' : shownValue(f, v);
   };
   const rows = Object.entries(SKIRT_FIELDS).flatMap(([g, fields]) => [`<tr><th colspan="4">${esc(GROUP_TITLES[g])}</th></tr>`,
-    ...fields.map((f) => `<tr><td>${esc(f[1])}</td><td class="n">${esc(words(f))}</td><td>${esc(f[2])}</td><td>${esc(states[f[0]].text)}</td></tr>`)]);
+    ...fields.filter(([path]) => path !== 'design.Sps' || !isBlank(c.design.Sps)).map((f) => `<tr><td>${esc(f[1])}</td><td class="n">${esc(words(f))}</td><td>${esc(f[2])}</td><td>${esc(states[f[0]].text)}</td></tr>`)]);
   return `<h2>1. Inputs</h2>
 <table data-role="record-inputs"><tr><th>Input</th><th>Value</th><th>Unit</th><th>Source</th></tr>
 ${rows.join('\n')}
@@ -65,10 +65,10 @@ function shellHtml(run) {
     step('3.1', 'Mean radius', 'R = Rsi + t / 2', `${fmt(s.radius, 1)} mm`, S.SHELL),
     step('3.2', 'Decay constant', 'β = [3(1 − ν²)]^¼ / √(R t)', `${fmt(s.beta, 4)} /mm`, S.SHELL),
     step('3.3', 'Axial bending, outside', 'the top held at R α (T − Ta) with no rotation, the skirt\'s free growth R α θ(x), α from Ta to T', `${fmt(s.topBending, 1)} MPa${s.semiInfinite ? '' : ' (rough: the skirt is short, β h below 3)'}`, S.SHELL),
-    ...(s.screen ? [step('3.4', 'Thermal range screen', 'bending / 3 S', `${fmt(s.screen.value, 1)} / ${fmt(s.screen.limit, 1)} = ${fmt(s.screen.ratio, 3)}`, S.SCREEN)] : []),
+    ...(s.screen ? [step('3.4', 'Thermal range screen', run.rangeWords === '3·S' ? 'bending / 3 S' : 'bending / S_PS, S_PS typed by the user', `${fmt(s.screen.value, 1)} / ${fmt(s.screen.limit, 1)} = ${fmt(s.screen.ratio, 3)}`, S.SCREEN)] : []),
   ];
   return `${head}${table('record-shell', rows)}${s.screen
-    ? `<p data-role="record-screen" class="${s.screen.pass ? 'pass' : 'fail'}">Thermal range alone: ${s.screen.pass ? 'within' : 'over'} 3·S. Add the primary stresses at the same place for a real check.</p>`
+    ? `<p data-role="record-screen" class="${s.screen.pass ? 'pass' : 'fail'}">Thermal range alone: ${s.screen.pass ? 'within' : 'over'} ${esc(run.rangeWords)}. Add the primary stresses at the same place for a real check.</p>`
     : '<p class="muted" data-role="record-screen">No allowable S given, so no screen against 3·S.</p>'}`;
 }
 

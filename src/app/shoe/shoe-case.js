@@ -145,7 +145,7 @@ export function normalizeShoeCase(raw) {
     },
     pressure: pick(r.pressure, d.pressure),
     chosen: Object.fromEntries(CHOSEN_KEYS.map((k) => [k, ['string', 'number'].includes(typeof r.chosen?.[k]) ? r.chosen[k] : ''])),
-    materials: { Sc: pick(m.Sc, d.materials.Sc), Sh: pick(m.Sh, d.materials.Sh), shoeS: pick(m.shoeS, d.materials.shoeS) },
+    materials: { Sc: pick(m.Sc, d.materials.Sc), Sh: pick(m.Sh, d.materials.Sh), shoeS: pick(m.shoeS, d.materials.shoeS), ...(typeof m.Sps === 'number' ? { Sps: m.Sps } : {}) }, // Sps: only once it is typed
     shoe: {
       type: SHOE_TYPES[s.type] ? s.type : d.shoe.type,
       webLength: pick(s.webLength, d.shoe.webLength),

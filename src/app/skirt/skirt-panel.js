@@ -44,6 +44,8 @@ export const SKIRT_BASIS = Object.freeze([
   'The 3·S screen: thermal stress is secondary, never primary (ASME, Criteria of the Code for Design by Analysis in Sections III and VIII Division 2, 1969); primary plus secondary stress is held to 3·S so the junction shakes down (the same document; Moss, Pressure Vessel Design Manual, Table 1-1, 3·S below 2·Fy). ASME VIII-2 Part 5 uses S_PS, the larger of 3·S and 2·Sy, with conditions; that text was not re-read here. Add the primary stresses at the same place for a real check.',
 ]);
 
+/** A typed limit of the case, or null when it is blank. */
+const limitOf = (hand, key) => (hand.case.design[key] === '' ? null : Number(hand.case.design[key]));
 const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
 const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '—');
 const f3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
@@ -179,7 +181,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
         ? `<table class="wrc__table" data-role="skirt-shell-table"><thead><tr><th>At the skirt's top</th><th>MPa</th></tr></thead><tbody>
           <tr><td>Axial bending, outside surface (rigid vessel)</td><td>${f1(shell.topBending)}</td></tr>
           <tr><td>Hoop (Poisson part of the bending)</td><td>${f1(shell.topHoop)}</td></tr>
-          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against 3·S = ${f1(shell.screen.limit)} (thermal range only)</td><td>${f2(shell.screen.ratio)} × 3·S: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
+          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against ${esc(result.rangeWords)} = ${f1(shell.screen.limit)} (thermal range only)</td><td>${f2(shell.screen.ratio)} × ${esc(result.rangeWords)}: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
           <p class="wrc__help">Mean radius ${f1(shell.radius)} mm; β = ${f4(shell.beta)} /mm, so the bending dies out within about ${f1(Math.PI / shell.beta)} mm.${shell.semiInfinite ? '' : ' The skirt is short (β·h below 3): the long-cylinder formula is rough.'}</p>`
         : `<p class="wrc__help" data-role="skirt-shell-refused">${result.shellReasons.map(esc).join(' ')}</p>`;
     }
@@ -228,11 +230,11 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       <tr><td>Axial bending, linearised across the wall at the skirt's top</td><td>${f1(c.top.axialBending)}</td><td>${f1(c.shellTopBending)}</td>${verdict('top-bending')}</tr>
       <tr><td>Membrane + bending stress intensity, half a wall below the top</td><td>${f1(c.half.mb)}</td><td>—</td>${verdict('half')}</tr>
       <tr><td>Highest stress intensity in the skirt (at a sharp corner: grows with the mesh)</td><td>${f1(c.peak.skirt)}</td><td>—</td>${verdict('peak-skirt')}</tr>
-      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ 3·S (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${verdict('screen')}</tr>` : ''}
+      ${c.screen ? `<tr data-role="skirt-fe-screen"><td>Thermal range screen: the larger of the two linearised intensities ÷ ${esc(hand.rangeWords)} (${f1(c.screen.limit)})</td><td>${f2(c.screen.ratio)}: ${c.screen.pass ? 'within' : 'over'}</td><td>${hand.shell?.screen ? f2(hand.shell.screen.ratio) : '—'}</td>${verdict('screen')}</tr>` : ''}
       ${[['shell', c.peak.shell], ['ring', c.peak.ring], ['head', c.peak.head]].map(([part, v]) => `<tr><td>Highest in the ${part}</td><td>${f1(v)}</td><td>—</td>${verdict(`peak-${part}`)}</tr>`).join('')}
       </tbody></table>
       <p class="wrc__help">Thermal (secondary) stress only. The linearised numbers are the ones to compare with a range limit; the corner peak is not converged by nature. FE ÷ shell estimate at the top: ${f2(c.top.axialBending / c.shellTopBending)}.</p>
-      ${categoriesHtml(skirtCategories(c.last, hand.case.design.S === '' ? null : Number(hand.case.design.S)), { verdictOf: () => judgedOf(study, skirtVerdictId()), judging })}
+      ${categoriesHtml(skirtCategories(c.last, limitOf(hand, 'S'), limitOf(hand, 'Sps')), { verdictOf: () => judgedOf(study, skirtVerdictId()), judging })}
       ${convergenceHtml(study, { judging })}
       ${junctionSvg(c.last)}`;
   }

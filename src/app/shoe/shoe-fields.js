@@ -2,7 +2,7 @@
  * The shoe form's fields and their words, shared by the panel (shoe-panel.js) and the report (shoe-report.js).
  */
 
-/** The form's fields: [path, label, unit, help]. */
+/** The form's fields: [path, label, unit, help, { required }]. */
 export const FIELDS = Object.freeze({
   pipe: [
     ['pipe.outsideDiameter', 'Outside diameter', 'mm'],
@@ -21,6 +21,7 @@ export const FIELDS = Object.freeze({
     ['materials.Sc', 'Sc, pipe cold allowable', 'MPa'],
     ['materials.Sh', 'Sh, pipe hot allowable', 'MPa'],
     ['materials.shoeS', 'Shoe material hot allowable', 'MPa'],
+    ['materials.Sps', 'Secondary limit S_PS of the pipe', 'MPa', 'For the stress categories of the shell FE only, in a thermal case. From your own copy of the code; blank takes 3·Sh.', { required: false }],
   ],
   shoe: [
     ['shoe.webLength', 'Web length L1 (along the pipe)', 'mm'],
