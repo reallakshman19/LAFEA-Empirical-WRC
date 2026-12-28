@@ -8,6 +8,9 @@
  */
 export const TABLE_5_6_SOURCE = 'ASME BPVC Section VIII Division 2, 2025 edition, Part 5, Table 5.6; rows confirmed by the owner 2026-12-22, their names not yet checked against the printed table';
 
+/** Where the limits at a pad's edge on the WRC 537 tab come from (the owner's choice of 2026-12-28), in the app's own words. */
+export const PAD_EDGE_SOURCE = 'ASME VIII-2, 2025 edition, Part 5, Table 5.6, the row for a shell near a nozzle, used at a pad\'s edge by analogy; not yet compared with the printed table';
+
 const row = (component, location, origin, membrane, bending) => Object.freeze({ component, location, origin, membrane, bending });
 export const TABLE_5_6_ROWS = Object.freeze({
   GENERAL_PRESSURE: row('Cylindrical or spherical shell', 'shell plate remote from discontinuities', 'internal pressure', 'PM', null),

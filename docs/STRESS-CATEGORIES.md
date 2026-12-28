@@ -39,11 +39,17 @@ Not classified: the nozzle neck (the shell FE has a near-rigid plug and no neck 
 | None set | Pm to S; PL to 1.5·S; PL + Pb + Q to S_PS |
 | Sustained | Pm to S; PL to 1.5·S; PL + Pb to 1.5·S |
 | Occasional | the same as sustained, times the factor k entered |
+| Sustained, at a pad's edge on the WRC 537 tab | Pm to S; PL to 1.5·S; PL + Pb + Q to S_PS |
+| Occasional, at a pad's edge on the WRC 537 tab | Pm to k·S; PL to k·1.5·S; PL + Pb + Q to S_PS, which k does not raise |
 | Operating | PL + Pb + Q to S_PS |
 | Skirt, thermal | Q to S_PS |
 
 - For a sustained or occasional load the shell bending counts as primary. That is **the app's conservative rule, not the
   table's**, and the page says so. It is the rule the WRC 537 tab already had.
+- **At a pad's edge the WRC 537 tab follows the table's row since 2026-12-28,** for WRC 537 and the shell FE alike: the owner's choice ("Use the
+  ASME limits"), asked because on case 1A of [WRC-TAB1-REVIEW.md](WRC-TAB1-REVIEW.md) WRC 537 passed and the FE failed. The row is used by analogy and **was not yet compared with the
+  printed table**; the tab and the report say so. Set "Load bending stress" to Pb to keep 1.5·S there. A nozzle, trunnion or lug where it meets the shell
+  (with a pad: shell and pad together), the pipe shoe tab, the Trunnion tab and the modeller keep the app's own rule. Section 6 has what it changes.
 - S_PS is the value entered, or 3·S. The code takes the larger of 3·S and 2·Sy, with conditions. Since 2026-12-28 it can be entered on the trunnion, shoe and
   skirt tabs as well (ADV/FEA-92); there it limits PL + Pb + Q or Q and nothing else, and the prints show it as typed.
 - Without S (or without k for an occasional load) the page shows INPUT_REQUIRED: stresses, no limits, no verdict.
@@ -151,3 +157,25 @@ passes only for a swing of up to 2 % ([MESH-SWINGS.md](MESH-SWINGS.md)). For any
 `scripts/lafea-stress-categories-check.mjs`, its falsifiers (20), and `scripts/wrc-nozzle-categories-check.mjs`, which
 holds the FE column of section 5 to 1 %. For section 6: `scripts/lafea-toe-categories-check.mjs`, its falsifiers (19), and
 `scripts/wrc-toe-section-fe-check.mjs` (about 20 s).
+
+## 6. The ASME limits at a pad's edge (2026-12-28)
+
+`scripts/wrc-pad-edge-limits-check.mjs`. No stress changes. The worst ratio before and after; the review's cases, and case 1A with its loads multiplied:
+
+| Case | WRC 537 before | now | shell FE before | now |
+|---|---|---|---|---|
+| 1A, sustained | passes, 0.89 | passes, 0.62 at the nozzle | **fails, 1.21** | **passes, 0.61** |
+| 1A, operating | passes, 0.62 | the same | passes, 0.88 | the same |
+| 1A, occasional | **fails, 1.23** | **passes, 0.89 at the nozzle** | fails, 1.79 | fails, 1.07 |
+| 1A × 1.2, sustained | passes, 1.00 | passes, 0.70 at the nozzle | **fails, 1.39** | **passes, 0.69** |
+| 1A × 1.2, occasional | fails, 1.42 | fails, 1.04 at the nozzle | fails, 2.09 | fails, 1.26 |
+| 1A × 1.5, sustained | **fails, 1.16** | **passes, 0.83 at the nozzle** | **fails, 1.65** | **passes, 0.83** |
+| 1A × 1.5, occasional | fails, 1.70 | fails, 1.25 at the nozzle | fails, 2.55 | fails, 1.53 |
+| 1A × 2, sustained | fails, 1.44 | fails, 1.04 at the nozzle | fails, 2.09 | fails, 1.05 |
+| 1B (no pad), all three | fails | the same | fails | the same |
+
+- **A pass can turn into a fail** only where the S_PS typed is under 1.5·S (under k·1.5·S for an occasional case). Case 1A with S_PS = 200 MPa: sustained 0.89 to 0.92, occasional 1.23 to 1.52.
+- **A case saved before** opens with its own inputs and is judged again, so it shows the new verdict. The file never held a verdict.
+- **The new passes of case 1A against the solid models** (`tools/calculix/solid/README.md`, section 7; the solid with its real pressure stress, over 1.5·S for the membrane and 3·S for the whole): sustained 0.39 and 0.55, occasional
+  0.44 (over k·1.5·S) and 0.85. Both pass.
+- **A pass close to the limits rests on less than before.** Held to 1.5·S with the bending in it, WRC 537 never passed a pad whose solid was over 3·S in the load mixes tried. Held to these limits it can: the same section has the shares and the sizes.

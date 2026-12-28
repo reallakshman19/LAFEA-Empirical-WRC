@@ -41,12 +41,21 @@ test('case 1A: the paste sits with the load cases and the untouched Case 1 goes;
   await expect(calc.locator('fieldset', { has: page.locator('[data-slot="caseTabs"]') }).locator('[data-role="loads-paste"]')).toHaveCount(1);
   await expect(paste.locator('[data-role="paste-done"]')).toContainText('The starting Case 1 of N1, never changed, is replaced.');
   await expect(calc.locator('.wrc__cases button[data-case]')).toHaveText(['Sustained', 'Operating', 'Occasional']);
-  // The review's own figures.
+  // The review's own stresses; the ratios with the ASME limits at the pad's edge (docs/STRESS-CATEGORIES.md, section 6).
   expect(await envelope(calc)).toEqual([
-    ['Sustained', 'Sustained', '183.38', 'Du pad edge', expect.any(String), '0.89 pass'],
+    ['Sustained', 'Sustained', '183.38', 'Du pad edge', expect.any(String), '0.62 pass'],
     ['Operating', 'Operating / expansion', '255.46', 'Du pad edge', expect.any(String), '0.62 pass'],
-    ['Occasional', 'Occasional', '304.77', 'Du pad edge', expect.any(String), '1.23 FAIL'],
+    ['Occasional', 'Occasional', '304.77', 'Du pad edge', expect.any(String), '0.89 pass'],
   ]);
+  const limits = calc.locator('[data-role="pad-edge-limits"]'); const total = calc.locator('.wrc__check tr[data-location="PAD_EDGE"]').last();
+  await calc.locator('.wrc__cases button[data-case="0"]').click();
+  await expect(total).toContainText('PL + Pb + Q, total (sustained, pad edge: ASME secondary limit)');
+  await expect(total).toContainText('414.0 (SPS = 3 S)');
+  await expect(limits).toContainText('not yet compared with the printed table');
+  await expect(limits).toContainText('A pass close to these limits is not proof');
+  await calc.locator('.wrc__cases button[data-case="1"]').click();
+  await expect(limits).toHaveCount(0); // an operating case is held to SPS as before
+  await calc.locator('.wrc__cases button[data-case="0"]').click();
 
   // Case 1B: another nozzle, moved, no pad, and every load up by 20 % with one number.
   await k('attachmentStation').fill('2500');

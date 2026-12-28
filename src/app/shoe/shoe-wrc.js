@@ -36,6 +36,7 @@ export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, press
     momentUnit: 'N·m',
     designPressure: Number(pressure) || 0,
     allowableS: allowable,
+    padEdgeLimits: 'APP', // the ASME limits at a pad's edge were chosen for the WRC 537 tab only (wrc-load-types.js)
     ...(loadType ? { loadType } : {}),
     loads: { P: W, Vc: WC, Vl: WL, Mc: (WC * Number(height)) / 1000, Ml: (WL * Number(height)) / 1000, Mt: 0 },
   };

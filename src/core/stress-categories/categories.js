@@ -8,7 +8,9 @@
  *  - OCCASIONAL:    the sustained limits times k;
  *  - OPERATING:     PL + Pb + Q ≤ S_PS.
  * Sustained and occasional loads count a mechanical load's bending as Pb, though the table's row calls it Q: the app's
- * own conservative rule, which the owner kept on 2026-12-22, and `rule` says so.
+ * own conservative rule, which the owner kept on 2026-12-22, and `rule` says so. With `bendingByRow` they follow the row instead:
+ * Pm ≤ S and PL ≤ 1.5·S (× k if occasional), PL + Pb + Q ≤ S_PS, which k does not raise. The WRC 537 tab asks for that at a
+ * pad's edge (the owner's choice of 2026-12-28), and nothing else does.
  * A thermal junction (membrane and bending both Q) has the range check alone: Q ≤ S_PS, whatever the load type.
  * S_PS is the user's value, else 3·S. The code takes the larger of 3·S and 2·Sy with conditions; Sy is not an input.
  */
@@ -21,11 +23,11 @@ const short = (k) => String(Number(k.toFixed(3)));
 
 /**
  * { junction (a JUNCTIONS key), sections: [{ id, label, section }], general: Pm or null, loadType, bendingClass 'Q' | 'PB'
- * (used with no load type), k, S, SPS (blank: 3·S), needs: other inputs still missing, in words } →
+ * (used with no load type), bendingByRow (sustained and occasional), k, S, SPS (blank: 3·S), needs: other inputs still missing, in words } →
  * { junction, rule, status 'CALCULATED' | 'INPUT_REQUIRED', missing, S, SPS, spsText, items, pass, worst }.
  * An item: { id, words, value, sectionId, surface, limit, limitText, ratio, pass }; without the inputs its limit is null.
  */
-export function stressCategories({ junction, sections, general = null, loadType = '', bendingClass = 'Q', k = 1, S = null, SPS = null, needs = [] }) {
+export function stressCategories({ junction, sections, general = null, loadType = '', bendingClass = 'Q', bendingByRow = false, k = 1, S = null, SPS = null, needs = [] }) {
   const j = JUNCTIONS[junction];
   if (!j) throw new RangeError(`Unknown junction ${junction}`);
   if (!LOAD_TYPES.includes(loadType)) throw new RangeError(`Unknown load type ${loadType}`);
@@ -59,6 +61,9 @@ export function stressCategories({ junction, sections, general = null, loadType 
   if (thermal) {
     items = [surface('Q', 'Q (membrane + bending)', sps, spsText)];
     rule = 'Membrane and bending are both secondary (Q), as the row has them.';
+  } else if (bendingByRow && (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL')) {
+    items = [...pm(), pl(), range()];
+    rule = `Bending is secondary (Q), as the row has it, for ${loadType === 'SUSTAINED' ? 'a sustained' : 'an occasional'} load too${loadType === 'OCCASIONAL' ? '; the factor k does not raise its limit' : ''}.`;
   } else if (loadType === 'SUSTAINED' || loadType === 'OCCASIONAL') {
     items = [...pm(), pl(), primary()];
     rule = `Bending is counted as primary (Pb) for ${loadType === 'SUSTAINED' ? 'a sustained' : 'an occasional'} load: the app's conservative rule, not the table's, which has it as Q.`;
