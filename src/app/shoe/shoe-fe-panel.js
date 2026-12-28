@@ -15,7 +15,7 @@ import { toeVerdictId } from '../convergence/series.js';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { shoeCategories } from '../stress-categories/shoe-categories.js';
 import { SHOE_FE_LIMITS } from './shoe-fe.js';
-import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison } from './shoe-fe-compare.js';
+import { feShoeFromCase, shoeFeCompareProblems, shoeFeComparison, shoeFeRunKey as runKey } from './shoe-fe-compare.js';
 import { mountFatigue } from '../fatigue/fatigue-card.js';
 import { judgedRanges } from '../fatigue/fatigue-ranges.js';
 import { shoeNotRead } from '../fatigue/not-read.js';
@@ -31,9 +31,6 @@ const NO_LOAD = 'zero';
 const caseLoads = (cases, id) => (id === NO_LOAD ? { name: 'no load', loads: { W: 0, WL: 0, WC: 0 } }
   : id !== undefined && id !== '' && cases[Number(id)] ? { name: cases[Number(id)].name, loads: Object.fromEntries(['W', 'WL', 'WC'].map((k) => [k, Number(cases[Number(id)][k]) || 0])) } : null);
 const caseChoiceHtml = (cases, s) => ['A', 'B'].map((k) => `<label class="wrc__row"><span>Load state ${k}</span><select data-fatigue="${k}.case"><option value="">Choose…</option><option value="${NO_LOAD}"${s[`${k}.case`] === NO_LOAD ? ' selected' : ''}>No load</option>${cases.map((c, i) => `<option value="${i}"${s[`${k}.case`] === String(i) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('');
-
-/** What the numbers shown depend on: the FE's shoe and the load cases; for the stress categories also the pressures and allowables. */
-const runKey = (c) => JSON.stringify({ shoe: feShoeFromCase(c), cases: c.cases.map(({ name, kind, W, WL, WC, pressure }) => ({ name, kind, W, WL, WC, pressure })), pressure: c.pressure, Sc: c.materials?.Sc, Sh: c.materials?.Sh, rules: c.criteria?.rules, cap: c.criteria?.cap });
 
 /** Where a hot spot was read, in words: the plate (or the pad), the side or end, the surface, and the toe position. */
 export function whereWords(row, shoe, L) {

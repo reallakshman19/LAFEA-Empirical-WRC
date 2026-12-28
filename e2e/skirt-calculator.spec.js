@@ -92,6 +92,7 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   // An S_PS typed from the engineer's own code takes its place, and says so; cleared, 3·S is back.
   await tab.locator('[data-sk="design.Sps"]').fill('190');
   await expect(tab.locator('[data-role="skirt-shell-screen"]')).toContainText('0.20 × S_PS, typed: within');
+  await expect(tab.locator('[data-role="skirt-verdict"]')).toContainText('0.20 × S_PS, typed (thermal range only)');
   await tab.locator('[data-sk="design.Sps"]').fill('');
   await expect(tab.locator('[data-role="skirt-shell-screen"]')).toContainText('0.09 × 3·S: within');
   await tab.getByRole('button', { name: 'Run the FE' }).click();
@@ -116,6 +117,12 @@ test('the vessel skirt tab: sources, hand check, fin and shell theory, limits an
   await expect(categories.locator('[data-role="category-table"] tbody tr')).toHaveCount(1);
   await expect(categories.locator('[data-category="Q"]')).toContainText('414.00 3 S');
   await expect(categories.locator('[data-category="Q"]')).toContainText('Within');
+  // A limit typed after the run is the one the FE is held to: the stresses do not depend on it, so no new run is asked for.
+  await tab.locator('[data-sk="design.Sps"]').fill('190');
+  await expect(tab.locator('[data-role="skirt-fe-screen"]')).toContainText('S_PS, typed (190.0)');
+  await expect(categories.locator('[data-category="Q"]')).toContainText('190.00');
+  await tab.locator('[data-sk="design.Sps"]').fill('');
+  await expect(tab.locator('[data-role="skirt-fe-screen"]')).toContainText('3·S (414.0)');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeHidden();
   await tab.locator('[data-sk="skirt.height"]').fill('3000');
   await expect(tab.locator('[data-role="skirt-fe-stale"]')).toBeVisible();

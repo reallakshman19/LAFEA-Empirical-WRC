@@ -21,7 +21,7 @@ import '../stress-categories/stress-categories.css';
 import { categoriesHtml } from '../stress-categories/category-view.js';
 import { skirtCategories, skirtVerdictId } from '../stress-categories/skirt-categories.js';
 import { SKIRT_CASE_KEY } from './skirt-lazy.js';
-import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, skirtFeComparison, withSkirtInput } from './skirt-case.js';
+import { DEFAULT_SKIRT_CASE, SKIRT_FIELDS, feSkirtInput, growthWithOwnAlpha, normalizeSkirtCase, runSkirtCase, screenWords, skirtFeComparison, withSkirtInput } from './skirt-case.js';
 import { SKIRT_HAND_LIMITS, finFraction } from './skirt-hand.js';
 import { SKIRT_FE_LIMITS } from './skirt-fe.js';
 import { skirtFeWaitsFor } from './skirt-needs.js';
@@ -169,7 +169,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
       $('[data-slot="shell"]').innerHTML = '';
     } else {
       const { workbook: w, fin, shell } = result;
-      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--ok" data-role="skirt-verdict">The skirt's average temperature is <strong>${f1(w.meanC)} °C</strong> by the workbook (fin theory ${f1(fin.meanC)} °C), so it grows <strong>${f3(w.growthMm)} mm</strong> over its ${f1(result.case.skirt.height)} mm.${shell ? ` With a rigid vessel, shell theory puts the axial bending at its top at up to ${f1(shell.topBending)} MPa${shell.screen ? `, ${f2(shell.screen.ratio)} × 3·S (thermal range only)` : ''}.` : ''}${w.beyondChart ? ' K·h/√t is past the end of the workbook\'s chart, so F is held at its last value.' : ''}</div>`;
+      $('[data-slot="verdict"]').innerHTML = `<div class="shoe__verdict shoe__verdict--ok" data-role="skirt-verdict">The skirt's average temperature is <strong>${f1(w.meanC)} °C</strong> by the workbook (fin theory ${f1(fin.meanC)} °C), so it grows <strong>${f3(w.growthMm)} mm</strong> over its ${f1(result.case.skirt.height)} mm.${shell ? ` With a rigid vessel, shell theory puts the axial bending at its top at up to ${f1(shell.topBending)} MPa${shell.screen ? `, ${esc(screenWords(result))} (thermal range only)` : ''}.` : ''}${w.beyondChart ? ' K·h/√t is past the end of the workbook\'s chart, so F is held at its last value.' : ''}</div>`;
       $('[data-slot="hand"]').innerHTML = `
         <table class="wrc__table" data-role="skirt-hand-table"><thead><tr><th>Method</th><th>K·h/√t</th><th>F</th><th>Average T'</th><th>Growth</th></tr></thead><tbody>
         <tr><td>The workbook (its chart, F rounded to 3 decimals)</td><td>${f2(w.chartParameter)}</td><td>${f4(w.F)}</td><td>${f2(w.meanC)} °C</td><td>${f3(w.growthMm)} mm</td></tr>
@@ -181,7 +181,7 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
         ? `<table class="wrc__table" data-role="skirt-shell-table"><thead><tr><th>At the skirt's top</th><th>MPa</th></tr></thead><tbody>
           <tr><td>Axial bending, outside surface (rigid vessel)</td><td>${f1(shell.topBending)}</td></tr>
           <tr><td>Hoop (Poisson part of the bending)</td><td>${f1(shell.topHoop)}</td></tr>
-          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against ${esc(result.rangeWords)} = ${f1(shell.screen.limit)} (thermal range only)</td><td>${f2(shell.screen.ratio)} × ${esc(result.rangeWords)}: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
+          ${shell.screen ? `<tr data-role="skirt-shell-screen"><td>Against ${esc(result.rangeWords)} = ${f1(shell.screen.limit)} (thermal range only)</td><td>${esc(screenWords(result))}: ${shell.screen.pass ? 'within' : 'over'}</td></tr>` : ''}</tbody></table>
           <p class="wrc__help">Mean radius ${f1(shell.radius)} mm; β = ${f4(shell.beta)} /mm, so the bending dies out within about ${f1(Math.PI / shell.beta)} mm.${shell.semiInfinite ? '' : ' The skirt is short (β·h below 3): the long-cylinder formula is rough.'}</p>`
         : `<p class="wrc__help" data-role="skirt-shell-refused">${result.shellReasons.map(esc).join(' ')}</p>`;
     }
@@ -205,18 +205,17 @@ export function mountSkirtCalculator(host, { worker: makeWorker } = {}) {
     else if (run.status === 'stopped') setStatus(run.results.length ? `Stopped after mesh ${run.results.length}: the numbers below are from mesh ${Math.min(run.results.length, SHOWN_MESHES)}, and their convergence is not judged.` : 'Stopped.');
     else setStatus(`Done in ${secs} s.`);
     if (!run.results.length) { showOver(''); out.innerHTML = ''; return; }
-    const hand = runSkirtCase(run.state);
+    // The FE does not depend on the limits: while the skirt is the run's, S and S_PS are the ones typed now.
+    const hand = run.key === runKey() && result?.ok ? result : runSkirtCase(run.state);
     if (!hand.ok) { out.innerHTML = ''; return; }
     const c = skirtFeComparison(shownResults(run.results), hand);
     const judging = running && run.levels.length > 2;
     const study = skirtConvergence(run.results);
     const verdict = (id) => verdictCell(judgedOf(study, id), { judging });
     if (run.key === runKey()) {
-      // The limit is the case's own as it stands now: the FE does not depend on it.
-      const now = skirtFeComparison(shownResults(run.results), result?.ok ? result : hand);
       showOver(feOverLimitHtml({
         role: 'skirt', check: 'the shell estimate', passes: Boolean(result?.shell?.screen?.pass), judging,
-        findings: now.screen && !now.screen.pass ? [{ what: 'Thermal range, linearised membrane + bending', ...now.screen, judged: judgedOf(study, 'screen') }] : [],
+        findings: c.screen && !c.screen.pass ? [{ what: 'Thermal range, linearised membrane + bending', ...c.screen, judged: judgedOf(study, 'screen') }] : [],
       }));
     } else showOver('');
     out.innerHTML = `<p class="wrc__help" data-role="skirt-fe-mesh">Mesh: ${run.results.map((x) => `${x.elements.toLocaleString('en')} elements (${x.geometry.nT} through each wall)`).join(', then ')}. Heat balance ${c.last.heat.balance.toExponential(1)}. MPa, °C, mm.</p>
