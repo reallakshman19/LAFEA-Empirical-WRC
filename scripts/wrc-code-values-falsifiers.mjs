@@ -41,7 +41,7 @@ export const FALSIFIERS = [
   one('the skirt asks for S beside a typed S_PS', 'core/stress-categories/categories.js', ' && !(thermal && positive(SPS))', ''),
   one('the skirt\'s record shows a blank S_PS', 'app/skirt/skirt-record.js', "path !== 'design.Sps' || !isBlank(c.design.Sps)", 'true'),
   one('the trunnion\'s record shows a blank S_PS', 'app/trunnion/trunnion-record.js', "path !== 'design.Sps' || !isBlank(c.design.Sps)", 'true'),
-  one('the shoe\'s case drops its S_PS', 'app/shoe/shoe-case.js', "Sps: pick(m.Sps, '')", "Sps: ''"),
+  one('the shoe\'s case drops its S_PS', 'app/shoe/shoe-case.js', '...(typeof m.Sps === \'number\' ? { Sps: m.Sps } : {})', ''),
   one('the shoe\'s S_PS is asked for', 'app/shoe/shoe-fields.js', '{ required: false }],', '{ required: true }],'),
   one('the shoe\'s record shows a blank S_PS', 'app/shoe/shoe-record.js', "!(path === 'materials.Sps' && blank(c.materials.Sps)) && ", ''),
   one('the shoe\'s report does not say what was typed', 'app/shoe/shoe-report.js', '${allowablesHtml(c)}', ''),

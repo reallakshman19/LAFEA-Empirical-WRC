@@ -144,7 +144,7 @@ const limit = (m, kind) => m.rows.find((r) => r.kind === kind).limit;
   const S = (Sps, kind) => shoeCategories({ ...DEFAULT_SHOE_CASE, materials: { ...DEFAULT_SHOE_CASE.materials, Sh: 100, Sps }, cases: [{ name: kind, kind, W: 10, WL: 0, WC: 0, pressure: '' }] }, shoeFe)[0];
   assert.deepEqual([items(S('', 'THERMAL')), items(S(280, 'THERMAL'))], [[['PLPBQ', 300]], [['PLPBQ', 280]]]); assert.deepEqual(items(S(280, 'SUSTAINED')), items(S('', 'SUSTAINED')), 'a sustained case has no range limit');
   assert.equal(S(0, 'THERMAL').status, 'INPUT_REQUIRED'); assert.equal(S(0, 'SUSTAINED').status, 'CALCULATED');
-  assert.equal(normalizeShoeCase({ materials: { Sc: 1, Sh: 2, shoeS: 3 } }).materials.Sps, '', 'a case saved before opens with it blank');
+  assert.deepEqual(normalizeShoeCase({ materials: { Sc: 1, Sh: 2, shoeS: 3, Sps: '' } }).materials, { Sc: 1, Sh: 2, shoeS: 3 }, 'blank, it is not in the case');
   const K = (design) => runSkirtCase({ ...DEFAULT_SKIRT_CASE, design: { ...DEFAULT_SKIRT_CASE.design, ...design } });
   near(K({ S: 138 }).rangeLimit, 414, '3·S'); assert.equal(K({ S: 138, Sps: 400 }).rangeLimit, 400); assert.equal(K({ Sps: 400 }).shell.screen.limit, 400, 'S_PS needs no S here'); assert.match(K({ Sps: 0 }).reasons.join(' '), /S_PS must be above zero, or blank/u);
   const sections = [0, 1].map(() => ({ membraneIntensity: 1, membranePlusBending: 2, axial: { membrane: 1, bending: 1 }, hoop: { membrane: 0, bending: 0 } }));
