@@ -11,7 +11,7 @@ import {
 } from './wrc-inputs.js';
 import {
   DEFAULT_CASE, EXAMPLE_CASES, FORCE_UNITS, MOMENT_UNITS, WRC_BETA_RANGE, WRC_COORDINATES, WRC_CURVE_END, WRC_CURVE_END_HELP, WRC_LOAD_DIRECTIONS, WRC_LOAD_DIRECTIONS_HELP, WRC_MAXIMUM_CURVES, WRC_MAXIMUM_CURVES_HELP, WRC_SHEAR_CHECK, WRC_SHEAR_CHECK_HELP, WRC_SHEAR_FACTOR_HELP, headRadiusFromInput, wrcTierText,
-  WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
+  WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PAD_EDGE_CAUTION, WRC_PAD_EDGE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, loadsToBase, wrcFeReference,
 } from './wrc-calc.js';
 import { buildWrcReportHtml } from './wrc-report.js';
@@ -226,7 +226,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
           <label class="wrc__row wrc__row--name"><span>Case name</span><input data-casename type="text" maxlength="60" aria-describedby="wrc-help-casename"></label>
           <p class="wrc__fieldhelp" id="wrc-help-casename">Shown in the envelope table and the report.</p>
           <label class="wrc__row"><span>Load type</span><select data-casetype aria-describedby="wrc-help-casetype">${Object.entries(WRC_LOAD_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          <p class="wrc__fieldhelp" id="wrc-help-casetype">Picks the code-check limits for this case (needs S). Not set: ${WRC_LOAD_TYPE_TEXT['']}. Sustained: ${WRC_LOAD_TYPE_TEXT.SUSTAINED}. Occasional: ${WRC_LOAD_TYPE_TEXT.OCCASIONAL}. Operating / expansion: ${WRC_LOAD_TYPE_TEXT.OPERATING}. The loads are still the whole case, with pressure added.</p>
+          <p class="wrc__fieldhelp" id="wrc-help-casetype">Picks the code-check limits for this case (needs S). Not set: ${WRC_LOAD_TYPE_TEXT['']}. Sustained: ${WRC_LOAD_TYPE_TEXT.SUSTAINED}. Occasional: ${WRC_LOAD_TYPE_TEXT.OCCASIONAL}. Operating / expansion: ${WRC_LOAD_TYPE_TEXT.OPERATING}. At a pad edge a sustained or occasional total is held to SPS instead, as ASME VIII-2 Table 5.6 has it. The loads are still the whole case, with pressure added.</p>
           <div class="wrc__units">
             <label>Force <select data-k="forceUnit" aria-describedby="wrc-help-loadunits"></select></label>
             <label>Moment <select data-k="momentUnit" aria-describedby="wrc-help-loadunits"></select></label>
@@ -262,7 +262,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
           <legend>Code check classification</legend>
           <label class="wrc__row"><span>Load bending stress</span>
             <select data-k="bendingClass" aria-describedby="wrc-help-bendingClass">${Object.entries(WRC_BENDING_CLASS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          <p class="wrc__help" id="wrc-help-bendingClass">Enter S to check Pm ≤ S, PL ≤ 1.5S and PL+Pb+Q ≤ SPS (ASME VIII-2 Part 5 categories). ASME VIII-2 Table 5.6 classes the shell bending from nozzle loads as Q; choose Pb to be conservative for sustained loads. This applies to load cases with no load type; a load type sets its own limits. Leave S blank for stresses only.</p>
+          <p class="wrc__help" id="wrc-help-bendingClass">Enter S to check Pm ≤ S, PL ≤ 1.5S and PL+Pb+Q ≤ SPS (ASME VIII-2 Part 5 categories). ASME VIII-2 Table 5.6 classes the shell bending from nozzle loads as Q; choose Pb to be conservative for sustained loads. This applies to load cases with no load type, and at a pad edge to sustained and occasional cases too; elsewhere a load type sets its own limits. Leave S blank for stresses only.</p>
         </fieldset>
         <fieldset class="wrc__group">
           <legend data-role="coordinate-legend">Between tabulated γ rows</legend>
@@ -1329,7 +1329,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       <h3 class="wrc__h">Code check: <span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'PASS' : 'FAIL'}</span>${first.loadType ? ` <small data-role="load-type">${escapeHtml(WRC_LOAD_TYPES[first.loadType])} case</small>` : ''}</h3>
       <table class="wrc__table wrc__check"><thead><tr><th>Category</th>${result.padded ? '<th>Location</th>' : ''}<th>Point</th><th>Stress</th><th>Limit</th><th>Ratio</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
-      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca)${first.items.some((i) => i.id === 'SHEAR') ? ', except τ, a shear stress' : ''}. PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>`;
+      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca)${first.items.some((i) => i.id === 'SHEAR') ? ', except τ, a shear stress' : ''}. PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>${result.locations.some((l) => l.result.codeCheck.byTable) ? `<p class="wrc__help" data-role="pad-edge-limits">${escapeHtml(WRC_PAD_EDGE_TEXT)} <strong>${escapeHtml(WRC_PAD_EDGE_CAUTION)}</strong></p>` : ''}`;
   }
 
   // Step L2 (decision 24): allowable loads and what to change. On demand: it runs the calculation a few hundred

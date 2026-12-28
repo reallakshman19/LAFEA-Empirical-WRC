@@ -5,7 +5,7 @@
  */
 import { sectionFromSurfaces, stressCategories, withMembrane } from '../../core/stress-categories/index.js';
 import { isRectangular, isTrunnion } from '../wrc/wrc-calc.js';
-import { loadTypeOf, occasionalFactor } from '../wrc/wrc-load-types.js';
+import { loadTypeOf, occasionalFactor, padEdgeByTable } from '../wrc/wrc-load-types.js';
 import { wrcPressureStress } from '../wrc/wrc-pressure.js';
 
 export const NOZZLE_SECTIONS = Object.freeze(['A', 'B', 'C', 'D']);
@@ -34,6 +34,7 @@ export function nozzleCategories({ input, reference, result }) {
       general: p.circumferential,
       loadType: loadTypeOf(input),
       bendingClass: input.bendingClass === 'PB' ? 'PB' : 'Q',
+      bendingByRow: junction === 'PAD_EDGE' && padEdgeByTable(input),
       k: occasionalFactor(input),
       S: value(input.allowableS),
       SPS: value(input.allowableSps),

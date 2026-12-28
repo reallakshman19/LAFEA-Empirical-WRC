@@ -39,7 +39,7 @@ function headRadiusRow(i, L, u) {
   return `<tr data-role="report-head-radius"><td>Worked out from the head (ASME VIII-2 4.3.7.1, L = D·(0.44·k + 0.02), k = D/(2h)): inside diameter / inside depth / k</td><td>D / h / k</td><td class="n">${L(hr.D, 2)} / ${L(hr.h, 2)} / ${hr.k.toFixed(3)}</td><td>${u.length}</td></tr>\n`;
 }
 import { scfMethod } from './wrc-scf.js';
-import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT } from './wrc-load-types.js';
+import { WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PAD_EDGE_CAUTION, WRC_PAD_EDGE_TEXT } from './wrc-load-types.js';
 import {
   FE_CONTOUR_CAPTION, FE_LUG_METHOD_NOTE, FE_ROUND_METHOD_NOTE, buildFeContourHtml, feEdgePeakText, feOnlyReasonText,
 } from './fe-contour.js';
@@ -174,7 +174,7 @@ function spreadLine(r) {
 function loadTypeLine(r) {
   const cc = r.locations[0]?.result.codeCheck;
   if (!cc?.loadType) return '';
-  return ` Load type: ${esc(WRC_LOAD_TYPES[cc.loadType])}, ${esc(WRC_LOAD_TYPE_TEXT[cc.loadType])}${cc.loadType === 'OCCASIONAL' ? ` with k = ${fmt(cc.k, 2)}` : ''}.`;
+  return ` Load type: ${esc(WRC_LOAD_TYPES[cc.loadType])}, ${esc(WRC_LOAD_TYPE_TEXT[cc.loadType])}${cc.loadType === 'OCCASIONAL' ? ` with k = ${fmt(cc.k, 2)}` : ''}.${r.locations.some((l) => l.result.codeCheck?.byTable) ? ` ${esc(WRC_PAD_EDGE_TEXT)} <b>${esc(WRC_PAD_EDGE_CAUTION)}</b>` : ''}`;
 }
 
 /** Step E4: the load types used and the occasional factor, in the design data (only when a case has a type). */
