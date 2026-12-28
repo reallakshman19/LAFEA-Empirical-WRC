@@ -87,6 +87,12 @@ test('the shell FE cross-check runs in the background and sits beside Kellogg', 
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeVisible();
   await sh.fill(was);
   await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
+  // So does an S_PS typed from the engineer's own code.
+  const sps = page.locator('#empirical-panel-SHOE [data-sk="materials.Sps"]');
+  await sps.fill('280');
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeVisible();
+  await sps.fill('');
+  await expect(section.locator('[data-role="shoe-fe-stale"]')).toBeHidden();
 
   // An edit after the run: both runs say they are out of date.
   await page.locator('#empirical-panel-SHOE [data-sk="shoe.weldLeg"]').fill('8');

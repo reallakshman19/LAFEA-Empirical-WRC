@@ -255,6 +255,9 @@ export function runSkirtCase(raw) {
   return { ...base, ok: true, reasons: [], workbook, fin, shell, shellReasons, rangeLimit, rangeWords: v.Sps > 0 ? 'S_PS, typed' : '3·S' };
 }
 
+/** The estimate's thermal range as a part of its limit, in words: "0.09 × 3·S", or of the S_PS typed. */
+export const screenWords = ({ shell, rangeWords }) => `${shell.screen.ratio.toFixed(2)} × ${rangeWords}`;
+
 /** The primary-plus-secondary range limit used for the screen: 3·S, unless S_PS is typed. */
 export const RANGE_FACTOR = 3;
 /** Thermal range against its limit: { value, limit, ratio, pass }. */

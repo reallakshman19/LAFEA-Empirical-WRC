@@ -92,3 +92,6 @@ export function shoeFeComparison(raw, results) {
     return { name: lc.name, kind: lc.kind, loads: kN, rows, cornerPeak: fe.at(-1).cornerPeak, level: last.level, problems: k.ok ? [] : k.reasons };
   });
 }
+
+/** What the numbers shown depend on: the FE's shoe and the load cases; for the stress categories also the pressures and allowables, S_PS with them. */
+export const shoeFeRunKey = (c) => JSON.stringify({ shoe: feShoeFromCase(c), cases: c.cases.map(({ name, kind, W, WL, WC, pressure }) => ({ name, kind, W, WL, WC, pressure })), pressure: c.pressure, Sc: c.materials?.Sc, Sh: c.materials?.Sh, Sps: c.materials?.Sps, rules: c.criteria?.rules, cap: c.criteria?.cap });
