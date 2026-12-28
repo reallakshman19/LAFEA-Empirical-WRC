@@ -70,7 +70,7 @@ function linear(matrix, right) {
 }
 
 /** Nodal stresses [xx, yy, zz, xy, yz, zx] of each step in a .frd file (fixed columns). */
-function nodalStress(file) {
+export function nodalStress(file) {
   const steps = []; let now = null;
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (line.startsWith(' -4')) { now = /STRESS/.test(line) ? new Map() : null; if (now) steps.push(now); }
