@@ -134,7 +134,7 @@ for (const signs of [[1, 1, 1, 1, 1], [-1, 1, -1, 1, -1], [-1, -1, -1, -1, 1]]) 
   near(nozzleWall({ ...pipe, designPressure: 4 }, turned).item.value, nozzleWall({ ...pipe, designPressure: 4 }, heavy).item.value, 1e-12, 'the other loads\' signs do not matter');
 }
 // The load type: k on an occasional case only.
-for (const [loadType, k, limit] of [['', 1.5, 118], ['SUSTAINED', 1.5, 118], ['OPERATING', 1.5, 118], ['OCCASIONAL', '', 1.2 * 118], ['OCCASIONAL', 1.33, 1.33 * 118]]) {
+for (const [loadType, k, limit] of [['', 1.5, 118], ['SUSTAINED', 1.5, 118], ['OPERATING', 1.5, 118], ['OCCASIONAL', '', 118], ['OCCASIONAL', 1.2, 1.2 * 118], ['OCCASIONAL', 1.33, 1.33 * 118]]) {
   near(nozzleWall({ ...pipe, loadType, occasionalFactor: k }, heavy).item.limit, limit, 1e-12, `the limit, ${loadType || 'no type'}`);
 }
 // A trunnion: no pressure; solid without a thickness; a pipe trunnion with one.
@@ -266,12 +266,13 @@ near(after.nozzleWall.item.value, w0.uncorroded.item.value, 1e-12, 'what was ann
 // By hand: Z = π(ro⁴ − ri⁴)/(4·ro) with ro = 109.55 and ri = 104.37.
 near(after.nozzleWall.bending, Math.hypot(13, 16) * 1e6 / (Math.PI * (109.55 ** 4 - 104.37 ** 4) / (4 * 109.55)), 1e-9, 'M/Z on the corroded wall');
 // Its three load cases, before and after: the review's own-wall figures (56.28, 83.36, 97.01 MPa), then with 3 mm taken off.
-const table = (attachmentCorrosion) => calculateWrc537Cases({ ...reviewed, attachmentCorrosion, loadCases: [
+const table = (attachmentCorrosion, occasionalFactor = 1.2) => calculateWrc537Cases({ ...reviewed, attachmentCorrosion, occasionalFactor, loadCases: [
   { name: 'Sustained', loadType: 'SUSTAINED', loads: { P: -12, Vl: 6, Vc: 4, Ml: 8, Mc: 6, Mt: 4 } },
   { name: 'Operating', loadType: 'OPERATING', loads: { P: -18, Vl: 9, Vc: 7, Ml: 14, Mc: 10, Mt: 6 } },
   { name: 'Occasional', loadType: 'OCCASIONAL', loads: heaviest }] }).cases.map((c) => c.result.nozzleWall.item);
 assert.deepEqual(table('').map((x) => [x.value.toFixed(2), x.ratio.toFixed(2)]), [['56.28', '0.41'], ['83.36', '0.60'], ['97.01', '0.59']]);
 assert.deepEqual(table(3).map((x) => [x.value.toFixed(2), x.ratio.toFixed(2)]), [['87.18', '0.63'], ['128.21', '0.93'], ['148.93', '0.90']]);
+assert.deepEqual([table('', 1), table(3, 1)].map((t) => t.map((x) => x.ratio.toFixed(2))), [['0.41', '0.60', '0.70'], ['0.63', '0.93', '1.08']], 'the same with k = 1, the app\'s own since 2026-12-29');
 assert.deepEqual(after.locations.map((l) => l.result.rows), before.locations.map((l) => l.result.rows), 'the shell of a cylinder is not touched');
 assert.match(uncorrodedText(w0, mm), /^The nozzle's wall is checked at its full 8\.18 mm: no corrosion allowance is entered for it, while the shell's is 3\.00 mm\. With that taken off it too, its ratio would be \d\.\d\d \((passes|FAILS)\), not \d\.\d\d\.$/u);
 assert.equal(uncorrodedText(after.nozzleWall, mm), '');

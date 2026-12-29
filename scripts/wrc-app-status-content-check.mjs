@@ -158,7 +158,8 @@ assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /St
 // Step E4 (decision 19): allowables by load type; no type keeps the old rule.
 {
   const { DEFAULT_CASE: dc, WRC_LOAD_TYPES: types } = await import('../src/app/wrc/wrc-calc.js');
-  assert.equal(dc.occasionalFactor, 1.2, 'the status page says k = 1.2 by default');
+  assert.equal(dc.occasionalFactor, 1, 'the status page says k = 1 unless typed');
+  assert.ok(DECISIONS_MADE.some((d) => /^2026-12-29: the WRC 537 calculator takes an occasional factor k of 1 unless another is typed/u.test(d)), 'and is recorded as made');
   assert.deepEqual(Object.keys(types), ['', 'SUSTAINED', 'OCCASIONAL', 'OPERATING']);
   assert.match(STATUS_TODAY.find((t) => t.area === 'WRC 537 calculator').text, /a load type per case \(sustained, occasional, operating; step E4\)/u);
   assert.match(KNOWN_ISSUES.find((i) => i.id === 'KI-08').what, /limits set by a load type per case \(step E4\)/u);

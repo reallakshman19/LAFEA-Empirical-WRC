@@ -5,12 +5,12 @@
  *     worked out here from the case's own Pm, PL and total stress intensity, and compared:
  *       not set     Pm ≤ S, PL ≤ 1.5S, PL+Pb+Q ≤ SPS (3S);
  *       sustained   Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S;
- *       occasional  the sustained limits × k (1.2 by default, and a typed k);
+ *       occasional  the sustained limits × k (typed here, 1.2 and 1.33; the app's own, 1, is in wrc-occasional-factor-check.mjs);
  *       operating   PL+Pb+Q ≤ SPS only.
  *  2. The default: a case with no type gives exactly the result from before (the items, the envelope, the
  *     reports, byte for byte); a type changes the code check only, never the stresses.
  *  3. The envelope takes the worst ratio over typed cases; a sphere and a pad's two locations follow the type.
- *  4. k: blank is 1.2; below 1 or not a number is refused, but only for an occasional case with S given.
+ *  4. k: blank is 1; below 1 or not a number is refused, but only for an occasional case with S given.
  *  5. Files and reports: the type is kept per load case through the vessel file and a units switch; an unknown
  *     type opens as not set; k is a shell key; the report shows the type column, the line per case and k.
  */
@@ -29,7 +29,7 @@ const check = (name, fn) => { fn(); passed += 1; console.log(`  ok  ${name}`); }
 const close = (a, b, tol, label) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${label}: ${a} vs ${b}`);
 const at = new Date('2026-12-06T00:00:00Z');
 const S = 40;
-const gamma5 = { ...DEFAULT_CASE, ...EXAMPLE_CASES.GAMMA5_ORACLE, designPressure: 5, allowableS: S };
+const gamma5 = { ...DEFAULT_CASE, ...EXAMPLE_CASES.GAMMA5_ORACLE, designPressure: 5, allowableS: S, occasionalFactor: 1.2 };
 const loads = { ...EXAMPLE_CASES.GAMMA5_ORACLE.loads };
 const withTypes = (base, types, extra = {}) => ({
   ...base, ...extra,
@@ -118,7 +118,7 @@ check('the envelope takes the worst ratio; a sphere and a pad follow the type', 
   assert.deepEqual(items(s.cases[0].result).map((x) => x.id), ['PM', 'PL', 'PLPB']);
   assert.deepEqual(items(s.cases[1].result).map((x) => x.id), ['PLPBQ']);
   const pad = { ...DEFAULT_CASE, ...EXAMPLE_CASES.PAD_36IN, allowableS: 138 };
-  const p = run(withTypes(pad, ['OCCASIONAL']));
+  const p = run(withTypes(pad, ['OCCASIONAL'], { occasionalFactor: 1.2 }));
   const locations = p.cases[0].result.locations;
   assert.equal(locations.length, 2);
   for (const l of locations) {
@@ -128,11 +128,11 @@ check('the envelope takes the worst ratio; a sphere and a pad follow the type', 
 });
 
 // 4. k -------------------------------------------------------------------------------------------------------------
-check('k: blank is 1.2; below 1 or not a number is refused only where it is used', () => {
-  assert.equal(DEFAULT_CASE.occasionalFactor, 1.2);
-  assert.equal(occasionalFactor({}), 1.2);
-  assert.equal(occasionalFactor({ occasionalFactor: '' }), 1.2);
-  assert.equal(items(run(withTypes(gamma5, ['OCCASIONAL'], { occasionalFactor: '' })).cases[0].result)[0].limit, 1.2 * S);
+check('k: blank is 1; below 1 or not a number is refused only where it is used', () => {
+  assert.equal(DEFAULT_CASE.occasionalFactor, 1);
+  assert.equal(occasionalFactor({}), 1);
+  assert.equal(occasionalFactor({ occasionalFactor: '' }), 1);
+  assert.equal(items(run(withTypes(gamma5, ['OCCASIONAL'], { occasionalFactor: '' })).cases[0].result)[0].limit, S);
   for (const k of [0.9, 0, -1, 'x']) {
     const r = run(withTypes(gamma5, ['OCCASIONAL', 'SUSTAINED'], { occasionalFactor: k }));
     assert.equal(r.cases[0].result.ok, false, `k = ${k}`);

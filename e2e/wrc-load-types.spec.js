@@ -15,7 +15,7 @@ test('a load type sets the code-check limits per case, is kept, and is in the re
   await calc.locator('[data-k="allowableS"]').fill('40');
   const type = calc.locator('[data-casetype]');
   await expect(type).toHaveValue('');
-  await expect(calc.locator('[data-k="occasionalFactor"]')).toHaveValue('1.2');
+  await expect(calc.locator('[data-k="occasionalFactor"]')).toHaveValue('1');
   const check = calc.locator('[data-slot="check"]');
   await expect(check.locator('h3')).toContainText('PASS');
   await expect(check).toContainText('SPS = 3 S');
@@ -28,8 +28,15 @@ test('a load type sets the code-check limits per case, is kept, and is in the re
 
   // Occasional: the same limits × k.
   await type.selectOption('OCCASIONAL');
+  await expect(check).toContainText('1 × 1.5 S');
+  await expect(check).toContainText('k = 1.00');
+  const note = check.locator('[data-role="occasional-factor"]');
+  await expect(note).toHaveCount(0);
+  // 1.2 typed: as before, and the check says what it does and whose rule it is.
+  await calc.locator('[data-k="occasionalFactor"]').fill('1.2');
   await expect(check).toContainText('1.2 × 1.5 S');
   await expect(check).toContainText('k = 1.20');
+  await expect(note).toContainText('raises the limits on S and 1.5S of this occasional case by 20 %');
 
   // A second case, operating: one row, PL + Pb + Q against SPS; the envelope shows the types.
   await calc.locator('[data-act="addCase"]').click();

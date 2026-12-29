@@ -38,7 +38,7 @@ Not classified: the nozzle neck (the shell FE has a near-rigid plug and no neck 
 |---|---|
 | None set | Pm to S; PL to 1.5·S; PL + Pb + Q to S_PS |
 | Sustained | Pm to S; PL to 1.5·S; PL + Pb to 1.5·S |
-| Occasional | the same as sustained, times the factor k entered |
+| Occasional | the same as sustained, times the factor k entered (section 9: 1 if blank on the WRC 537 tab) |
 | Sustained, at a pad's edge on the WRC 537 tab | Pm to S; PL to 1.5·S; PL + Pb + Q to S_PS |
 | Occasional, at a pad's edge on the WRC 537 tab | Pm to k·S; PL to k·1.5·S; PL + Pb + Q to S_PS, which k does not raise |
 | Operating | PL + Pb + Q to S_PS |
@@ -162,6 +162,8 @@ holds the FE column of section 5 to 1 %. For section 6: `scripts/lafea-toe-categ
 
 `scripts/wrc-pad-edge-limits-check.mjs`. No stress changes. The worst ratio before and after; the review's cases, and case 1A with its loads multiplied:
 
+The occasional rows are with k = 1.2, the app's own then; section 9 has them with 1.
+
 | Case | WRC 537 before | now | shell FE before | now |
 |---|---|---|---|---|
 | 1A, sustained | passes, 0.89 | passes, 0.62 at the nozzle | **fails, 1.21** | **passes, 0.61** |
@@ -179,3 +181,27 @@ holds the FE column of section 5 to 1 %. For section 6: `scripts/lafea-toe-categ
 - **The new passes of case 1A against the solid models** (`tools/calculix/solid/README.md`, section 7; the solid with its real pressure stress, over 1.5·S for the membrane and 3·S for the whole): sustained 0.39 and 0.55, occasional
   0.44 (over k·1.5·S) and 0.85. Both pass.
 - **A pass close to the limits rests on less than before.** Held to 1.5·S with the bending in it, WRC 537 never passed a pad whose solid was over 3·S in the load mixes tried. Held to these limits it can: the same section has the shares and the sizes.
+
+## 9. The occasional factor k (2026-12-29)
+
+`scripts/wrc-occasional-factor-check.mjs` and its falsifiers (13). On the WRC 537 tab an occasional case takes **k = 1 unless another is typed**, the owner's
+choice ("Draft it"). It was 1.2, the rule of ASME VIII-1 UG-23(d) for wind and seismic loads. NozzlePRO's release notes of August 2014, page 10, say
+the 2013 edition of VIII-2 uses 1 by default (Table 5.3), and that some readings of ASCE 7-10 allow 1.2. **That is a published description, not the printed table: compare
+Table 5.3 before relying on either.** No stress changes, and a typed 1.2 works as before.
+
+| Case (docs/WRC-TAB1-REVIEW.md) | WRC 537 tab with 1.2 | with 1 |
+|---|---|---|
+| 1A, occasional | **passes, 0.89** | **fails, 1.07** |
+| 1A, the nozzle's own wall checked with 3 mm of corrosion, occasional | **passes, 0.90** | **fails, 1.08** |
+| 1A, load bending set primary, occasional | fails, 1.23 | fails, 1.47 |
+| 1A × 0.9, occasional | passes, 0.82 | passes, 0.98 |
+| 1A × 1.2, occasional | fails, 1.04 | fails, 1.24 |
+| 1A × 1.5, occasional | fails, 1.25 | fails, 1.51 |
+| 1B, occasional | fails, 2.07 | fails, 2.48 |
+
+- **The rule behind the table:** an occasional case that passed at over 0.83 of a limit of S or 1.5·S now fails. A limit of S_PS never had k in it, so nothing moves where it governs.
+- **The shell FE at 1A's pad edge** keeps its verdict: 1.07 of S_PS, which fails with either. Its membrane goes from 0.44 to 0.53 of the limit.
+- **A case saved before keeps its 1.2.** The app wrote 1.2 into the box, so nearly every saved case holds it, and the app cannot tell whether anyone typed it. Its verdict does not change by itself:
+  the input's line, the check and the print say so. Only a file from before the box existed takes 1.
+- **Sustained and operating cases, and cases with no load type,** never used k.
+- **Not changed:** the pipe shoe tab's second opinion by WRC 537 keeps 1.2, as its pipe is held to B31.3's Sh; the Trunnion tab has no k; the Branch tab has B31.3's own 1.33; the modeller asks for k.

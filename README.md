@@ -380,7 +380,7 @@ This calculates WRC Bulletin 537 (2013) local stress in a **cylindrical shell** 
   shown as chips and in the report. They multiply both directions (conservative). r/T outside 0.04–3.5 is warned.
   `scripts/wrc-appendix-b-scf-check.mjs` checks it against a hand sheet and the printed chart.
 - **Load types (step E4):** each load case can be given a type that sets its code-check limits: Sustained
-  (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (the same × k, k = 1.2 by default) or Operating / expansion
+  (Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S), Occasional (the same × k, k = 1 unless another is typed; 1.2 until 2026-12-29) or Operating / expansion
   (PL+Pb+Q ≤ SPS). No type keeps the old rule. `scripts/wrc-load-types-check.mjs` checks the limits by hand. At a **pad's edge** a
   sustained or occasional total is held to SPS (ASME VIII-2 Table 5.6 by analogy, not yet compared with the printed table; the owner's
   choice of 2026-12-28), for WRC 537 and the shell FE; a pass close to it rests on less than before:

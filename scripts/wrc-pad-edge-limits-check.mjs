@@ -26,7 +26,7 @@ let passed = 0; const check = (name, run) => { run(); passed += 1; console.log(`
 const S = 138; const k = 1.2;
 const CASE_1A = {
   ...DEFAULT_CASE, shellOutsideDiameter: 1219, shellThickness: 16, corrosionAllowance: 3, cylinderLength: 6000, attachmentStation: 2000, attachmentOutsideDiameter: 219.1, attachmentThickness: 8.18,
-  padOutsideDiameter: 380, padThickness: 10, designPressure: 1.5, allowableS: S, forceUnit: 'kN', momentUnit: 'kN·m',
+  padOutsideDiameter: 380, padThickness: 10, designPressure: 1.5, allowableS: S, occasionalFactor: k, forceUnit: 'kN', momentUnit: 'kN·m',
   loadCases: [
     { name: 'Sustained', loadType: 'SUSTAINED', loads: { P: -12, Vl: 6, Vc: 4, Ml: 8, Mc: 6, Mt: 4 } },
     { name: 'Operating', loadType: 'OPERATING', loads: { P: -18, Vl: 9, Vc: 7, Ml: 14, Mc: 10, Mt: 6 } },
@@ -78,7 +78,7 @@ check('L4 a lug\'s pad, a trunnion\'s and a sphere\'s', () => {
   const trunnion = { ...DEFAULT_CASE, ...EXAMPLE_CASES.TRUNNION_10IN, padOutsideDiameter: 330, padThickness: 8, allowableS: S };
   const sphere = { ...DEFAULT_CASE, ...EXAMPLE_CASES.SPHERE_NOZZLE, allowableS: S, padThickness: 10 }; sphere.padOutsideDiameter = 1.5 * sphere.attachmentOutsideDiameter;
   for (const [name, c] of Object.entries({ lug, trunnion, sphere })) {
-    assert.deepEqual(items(one(c, 'OCCASIONAL'), 0, 'PAD_EDGE').map((x) => x[1]), [k * S, k * 1.5 * S, 3 * S].map((v) => Number(v.toFixed(6))), name);
+    assert.deepEqual(items(one({ ...c, occasionalFactor: k }, 'OCCASIONAL'), 0, 'PAD_EDGE').map((x) => x[1]), [k * S, k * 1.5 * S, 3 * S].map((v) => Number(v.toFixed(6))), name);
     assert.equal(items(one(c, 'SUSTAINED'), 0, 'JUNCTION').at(-1)[0], 'PLPB', `${name}, at the attachment`);
   }
 });

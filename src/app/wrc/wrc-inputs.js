@@ -8,6 +8,7 @@ import {
   WRC_SHEAR_FACTOR_HELP, WRC_SHELL_TYPES, WRC_TRUNNION_CONSTRUCTION, hasPad, isRectangular, isSphereShell, isTrunnion,
 } from './wrc-calc.js';
 import { NOZZLE_WALL_HELP } from './wrc-nozzle-wall.js';
+import { FORMER_OCCASIONAL_FACTOR } from './wrc-load-types.js';
 import { EXAMPLE_VESSELS, caseFor, normalizeCase, normalizeVessel } from './vessel-model.js';
 import { FORCE_KEYS, usesGlobal } from './vessel-axes.js';
 import { roundSig, toDisplay, unitSystem } from './wrc-units.js';
@@ -105,8 +106,8 @@ export const WRC_FIELDS = Object.freeze([
     help: 'ASME B31.3 allowables. Choosing one turns on the check of the attachment\'s own wall.' },
   { group: 'Allowables (optional)', key: 'nozzleAllowable', label: 'Allowable of the nozzle or trunnion', kind: 'stress', optional: true, blank: 'its own wall is not checked', only: 'ROUND TRUNNION',
     help: NOZZLE_WALL_HELP },
-  { group: 'Allowables (optional)', key: 'occasionalFactor', label: 'Occasional factor k', optional: true, blank: '1.2 is used',
-    help: 'For load cases of type Occasional: the sustained limits are multiplied by k. 1.2 is the usual value (ASME VIII-1 UG-23(d)); blank uses 1.2.' },
+  { group: 'Allowables (optional)', key: 'occasionalFactor', label: 'Occasional factor k', optional: true, blank: '1 is used',
+    help: 'For load cases of type Occasional: the limits on S and 1.5S are multiplied by k. ASME VIII-2 takes 1, by a published description. ASME VIII-1 UG-23(d) allows 1.2: type it if that is your code. Blank uses 1.' },
   { group: 'Allowables (optional)', key: 'shearCheck', label: 'Shear stress', select: WRC_SHEAR_CHECK, help: WRC_SHEAR_CHECK_HELP },
   { group: 'Allowables (optional)', key: 'shearFactor', label: 'Shear limit, × S', optional: true, blank: '0.6 is used', when: 'shearCheck ON', help: WRC_SHEAR_FACTOR_HELP },
 ]);
@@ -175,6 +176,9 @@ function besideShells(state, c, u) {
   return { ...state, text: `${state.text}; the shell's is ${shownIn('corrosionAllowance', shell, u)} ${u.length}` };
 }
 
+/** The occasional factor: 1.2 was the app's own until 2026-12-29, so a saved case can hold it without anyone having typed it. */
+const formerDefault = (state, c) => (Number(c.occasionalFactor) === FORMER_OCCASIONAL_FACTOR ? { ...state, text: 'Source: Typed, or filled in by the app before 29 December 2026' } : state);
+
 /** Where each input shown came from, by key: { state, text }, in the case's units. The method lists are left out. */
 export function wrcFieldStates(c) {
   const u = unitSystem(c);
@@ -189,7 +193,7 @@ export function wrcFieldStates(c) {
       example: shownIn(f.key, example.case[f.key], u), exampleName: example.name,
       note: f.choice ? db.note(f.key) : blank && f.blank ? `Blank: ${f.blank}` : '',
     });
-    return [f.key, f.key === 'attachmentCorrosion' ? besideShells(state, c, u) : state];
+    return [f.key, f.key === 'attachmentCorrosion' ? besideShells(state, c, u) : f.key === 'occasionalFactor' ? formerDefault(state, c) : state];
   }));
 }
 
