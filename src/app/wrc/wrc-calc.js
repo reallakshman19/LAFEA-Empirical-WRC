@@ -181,7 +181,7 @@ export const DEFAULT_CASE = Object.freeze({
   nozzleAllowable: '',
   bendingClass: 'Q',
   // Step E4: the factor on the sustained limits for load cases of type OCCASIONAL (shared by the shell).
-  occasionalFactor: 1.2,
+  occasionalFactor: 1,
   // OFF (the default) or ON: the shear alone against shearFactor·S (wrc-shear-check.js).
   shearCheck: 'OFF',
   shearFactor: 0.6,

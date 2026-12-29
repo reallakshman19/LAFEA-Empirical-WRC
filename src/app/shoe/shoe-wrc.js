@@ -11,6 +11,9 @@
 import { DEFAULT_CASE, calculateWrcAttachment } from '../wrc/wrc-calc.js';
 import { plateRectangles } from './shoe-weld.js';
 
+/** k of an occasional case here, as it was when the WRC 537 tab took 1.2 too: the pipe is held to B31.3's Sh, not to VIII-2, and the owner's choice of 2026-12-29 was for that tab. */
+const SHOE_OCCASIONAL_FACTOR = 1.2;
+
 /** The WRC 537 input for a shoe (lengths mm, loads N and N·m, stresses MPa). */
 export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, pressure = 0, allowable = '', loadType = '' }) {
   const rects = plateRectangles(plates);
@@ -36,6 +39,7 @@ export function wrcInputForShoe({ pipe, pad = null, plates, height, loads, press
     momentUnit: 'N·m',
     designPressure: Number(pressure) || 0,
     allowableS: allowable,
+    occasionalFactor: SHOE_OCCASIONAL_FACTOR,
     padEdgeLimits: 'APP', // the ASME limits at a pad's edge were chosen for the WRC 537 tab only (wrc-load-types.js)
     ...(loadType ? { loadType } : {}),
     loads: { P: W, Vc: WC, Vl: WL, Mc: (WC * Number(height)) / 1000, Ml: (WL * Number(height)) / 1000, Mt: 0 },

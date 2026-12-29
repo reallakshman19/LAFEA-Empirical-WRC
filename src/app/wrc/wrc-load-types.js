@@ -7,8 +7,9 @@
  *    (or PL + Pb <= 1.5 S when load bending is classed as primary);
  *  - SUSTAINED (weight + pressure): Pm <= S, PL <= 1.5 S, PL + Pb <= 1.5 S. The ASME VIII-2 Part 5 primary limits,
  *    with the load bending counted as primary;
- *  - OCCASIONAL (wind, seismic, relief): the sustained limits times k, the occasional factor (default 1.2, as
- *    ASME VIII-1 UG-23(d) allows and WRC programs use; editable, shared by the shell);
+ *  - OCCASIONAL (wind, seismic, relief): the sustained limits times k, the occasional factor (1 unless another is typed; shared
+ *    by the shell). It was 1.2 until 2026-12-29, as ASME VIII-1 UG-23(d) allows; a published description of ASME VIII-2 has 1
+ *    (the owner's choice: "Draft it"). A case saved before keeps the 1.2 it holds, and the check says so;
  *  - OPERATING (operating / expansion, with thermal): PL + Pb + Q <= SPS on the total, the secondary range, as the
  *    CAESAR II WRC summary checks it.
  * At a pad's edge a SUSTAINED or OCCASIONAL case follows the ASME table instead (owner, 2026-12-28): Pm and PL as above, and the
@@ -41,7 +42,9 @@ export const WRC_PAD_EDGE_CAUTION = 'A pass close to these limits is not proof: 
 /** Whether this input (one location's, or a case's) follows the ASME table at a pad's edge. */
 export const padEdgeByTable = (input) => input?.padEdgeLimits !== 'APP' && input?.bendingClass !== 'PB';
 
-export const DEFAULT_OCCASIONAL_FACTOR = 1.2;
+export const DEFAULT_OCCASIONAL_FACTOR = 1;
+/** The app's own k until 2026-12-29: still in the cases saved until then. */
+export const FORMER_OCCASIONAL_FACTOR = 1.2;
 
 /** The type of a load case; anything else (an old file, a blank) is '' (not set). */
 export function loadTypeOf(loadCase) {
@@ -55,6 +58,14 @@ export function occasionalFactor(input) {
   if (v === '' || v == null) return DEFAULT_OCCASIONAL_FACTOR;
   const n = Number(v);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** What a k above 1 does to an occasional case, whose rule it is, and why a saved case can hold one; '' for any other case. */
+export function occasionalFactorNote(type, k) {
+  if (type !== 'OCCASIONAL' || !(k > 1)) return '';
+  return `k = ${kText(k)} raises the limits on S and 1.5S of this occasional case by ${kText(100 * (k - 1))} %. ASME VIII-1 UG-23(d) allows 1.2 for wind and seismic loads. `
+    + 'ASME VIII-2 takes 1, by a published description of its 2013 edition; Table 5.3 is not yet compared with print. '
+    + 'The app filled in 1.2 until 29 December 2026, so a case saved before then can hold it without anyone having typed it.';
 }
 
 /** A blocked-reason text when this case needs k and k is not usable, else ''. */

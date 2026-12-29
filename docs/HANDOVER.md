@@ -789,7 +789,7 @@ Most of `src/` (490 modules) is extracted upstream code. **New code written here
 - **Owner's choices (2026-12-06), as proposed:**
   - not set: the old rule, so every older file and result is unchanged;
   - Sustained: Pm ≤ S, PL ≤ 1.5S, PL+Pb ≤ 1.5S (the load bending counted as primary);
-  - Occasional: those limits × k (ASME VIII-1 UG-23(d) practice, as WRC programs use), k = 1.2 editable;
+  - Occasional: those limits × k (ASME VIII-1 UG-23(d) practice, as WRC programs use), k = 1.2 editable (1 unless typed since 2026-12-29: STRESS-CATEGORIES.md, section 9);
   - Operating / expansion: PL+Pb+Q ≤ SPS only (the secondary range on the total, as the CAESAR II WRC summary).
 - **Limits:** k below 1 or not a number is refused, only for an occasional case with S entered.
 - **Code:** new `src/app/wrc/wrc-load-types.js` (pure: `WRC_LOAD_TYPES`, `WRC_LOAD_TYPE_TEXT`, `loadTypeOf`,

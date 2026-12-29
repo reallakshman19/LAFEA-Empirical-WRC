@@ -5,7 +5,7 @@
  * docs/AUDIT-AND-ROADMAP.md, docs/NEXT-PHASE-PLAN.md and scripts/known-upstream-failures.json.
  */
 
-export const STATUS_UPDATED = '2026-12-28';
+export const STATUS_UPDATED = '2026-12-29';
 
 export const STATUS_VISION = Object.freeze({
   title: 'Where this app is going',
@@ -330,6 +330,7 @@ export const DECISIONS_MADE = Object.freeze([
   '2026-12-20: Table G to Do/t 1000 and CS-2 from the values you supplied (II-D 2015 and 2019, on your judgement that they are public domain), and the UG-47 stayed plate check, benchmarked against a public external pressure example; then (2026-12-22) the Appendix 1-8 cone junction from your package, benchmarked against the code\'s Appendix L example (docs/EXTERNAL-PRESSURE-MORE.md).',
   '2026-12-20: the UG-28 code check on the same tab, from Table G and HA-5 typed in from a public Bentley article on your judgement that the numbers are public domain; checked against COMPRESS 2021, Bentley and engtool cases (docs/UG28-EXTERNAL-PRESSURE.md).',
   '2026-12-20: vessel skirt, on your go-ahead: the CRF workbook\'s skirt temperature check, fin and shell theory, and an axisymmetric FE with heat conduction, with benchmarks set beforehand (docs/SKIRT.md).',
+  '2026-12-29: the WRC 537 calculator takes an occasional factor k of 1 unless another is typed, on your word ("Draft it"). It was 1.2, the rule of ASME VIII-1 UG-23(d); a published description of ASME VIII-2 has 1, and Table 5.3 is not yet compared with print. A typed 1.2 works as before. A case saved before keeps the 1.2 it holds, and the check and the print now say so (docs/STRESS-CATEGORIES.md, section 9).',
   '2026-12-28: at a pad\'s edge the WRC 537 calculator holds sustained and occasional cases to the ASME limits, on your word ("Use the ASME limits"): the membrane to 1.5·S and the total to 3·S (or S_PS), for WRC 537 and the shell FE. The table\'s row is used by analogy and not yet compared with the printed page. No stress changes; a saved case is judged again when it opens (docs/STRESS-CATEGORIES.md, sections 3 and 6).',
   '2026-12-27: the last four usability fixes from the reviews of tabs 2 to 7, on your word ("Build all four"): Undo and Redo on tabs 3 to 7, a standard shoe that keeps the load cases you typed, FE run buttons that wait for their inputs, and tables that fit at 1440 px. No result moves (docs/TABS-2-TO-7-REVIEW.md, section 4).',
   '2026-12-27: the external pressure tab starts with a mill tolerance of 12.5 %, not 0 %, on your word ("Yes to all three"); a saved case keeps its own, so no saved result moves. A wall typed in metres is warned about there too, and then, on "Build it", each length that could pass a check in metres, such as the ring spacing (docs/EXTERNAL-PRESSURE.md).',

@@ -14,6 +14,7 @@ import {
   WRC_ATTACHMENT_TYPES, WRC_LOAD_TYPES, WRC_LOAD_TYPE_TEXT, WRC_PAD_EDGE_CAUTION, WRC_PAD_EDGE_TEXT, WRC_PRESSURE_METHODS, WRC_SCF_METHODS, WRC_TRUNNION_CONSTRUCTION, WRC_BENDING_CLASS, WRC_FE_MODE, WRC_GAMMA_GRID, WRC_SHELL_TYPES, WRC_TIER, WRC_TIER_TEXT,
   classifyGamma, deriveWrcGeometry, fmt, hasPad, isRectangular, isSphereShell, isTrunnion, loadsToBase, wrcFeReference,
 } from './wrc-calc.js';
+import { occasionalFactorNote } from './wrc-load-types.js';
 import { buildWrcReportHtml } from './wrc-report.js';
 import { buildVesselReportHtml } from './vessel-report.js';
 import { buildVesselSketchHtml, wrcVesselAdapter } from './vessel-sketch.js';
@@ -1329,7 +1330,7 @@ export function mountWrcCalculator(host, { vessel: start = storedVessel() } = {}
       <h3 class="wrc__h">Code check: <span class="${cc.pass ? 'wrc__ok' : 'wrc__bad'}">${cc.pass ? 'PASS' : 'FAIL'}</span>${first.loadType ? ` <small data-role="load-type">${escapeHtml(WRC_LOAD_TYPES[first.loadType])} case</small>` : ''}</h3>
       <table class="wrc__table wrc__check"><thead><tr><th>Category</th>${result.padded ? '<th>Location</th>' : ''}<th>Point</th><th>Stress</th><th>Limit</th><th>Ratio</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
-      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca)${first.items.some((i) => i.id === 'SHEAR') ? ', except τ, a shear stress' : ''}. PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>${result.locations.some((l) => l.result.codeCheck.byTable) ? `<p class="wrc__help" data-role="pad-edge-limits">${escapeHtml(WRC_PAD_EDGE_TEXT)} <strong>${escapeHtml(WRC_PAD_EDGE_CAUTION)}</strong></p>` : ''}`;
+      <caption>${U().stress}. S = ${S(first.S, 1)}, SPS = ${S(first.Sps, 1)}${first.loadType === 'OCCASIONAL' ? `, k = ${fmt(first.k, 2)}` : ''}.${first.loadType ? ` ${escapeHtml(WRC_LOAD_TYPES[first.loadType])}: ${escapeHtml(WRC_LOAD_TYPE_TEXT[first.loadType])}.` : ''} Stress intensity (Tresca)${first.items.some((i) => i.id === 'SHEAR') ? ', except τ, a shear stress' : ''}. PL is the membrane part: pressure, WRC membrane and shear.${result.padded ? ' Pm uses the wall at each location.' : ''} A screening check with your allowables, not a full code assessment.</caption></table>${occasionalFactorNote(first.loadType, first.k) ? `<p class="wrc__help" data-role="occasional-factor">${escapeHtml(occasionalFactorNote(first.loadType, first.k))}</p>` : ''}${result.locations.some((l) => l.result.codeCheck.byTable) ? `<p class="wrc__help" data-role="pad-edge-limits">${escapeHtml(WRC_PAD_EDGE_TEXT)} <strong>${escapeHtml(WRC_PAD_EDGE_CAUTION)}</strong></p>` : ''}`;
   }
 
   // Step L2 (decision 24): allowable loads and what to change. On demand: it runs the calculation a few hundred

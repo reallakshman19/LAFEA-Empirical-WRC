@@ -40,6 +40,8 @@ does it. It is not filled in by itself, because it would change results, and whe
 | Operating | 83.36 MPa, 0.60 | 128.21 MPa, 0.93 |
 | Occasional | 97.01 MPa, 0.59 | 148.93 MPa, 0.90 |
 
+The occasional row is with k = 1.2, the app's own then. With 1, its own since 2026-12-29, it is 0.70 and 1.08 (STRESS-CATEGORIES.md, section 9).
+
 ### The effort, counted as the review counts it
 
 A pick from a list is two clicks. "Now" is counted from the steps of `e2e/wrc-tab1-review.spec.js`, not timed with a person.

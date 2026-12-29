@@ -45,8 +45,13 @@ test('case 1A: the paste sits with the load cases and the untouched Case 1 goes;
   expect(await envelope(calc)).toEqual([
     ['Sustained', 'Sustained', '183.38', 'Du pad edge', expect.any(String), '0.62 pass'],
     ['Operating', 'Operating / expansion', '255.46', 'Du pad edge', expect.any(String), '0.62 pass'],
-    ['Occasional', 'Occasional', '304.77', 'Du pad edge', expect.any(String), '0.89 pass'],
+    ['Occasional', 'Occasional', '304.77', 'Du pad edge', expect.any(String), '1.07 FAIL'],
   ]);
+  // The occasional factor is 1 unless typed (section 9 there); with 1.2 typed the case passes as it did.
+  await expect(k('occasionalFactor')).toHaveValue('1');
+  await k('occasionalFactor').fill('1.2');
+  expect((await envelope(calc)).map((r) => r.at(-1))).toEqual(['0.62 pass', '0.62 pass', '0.89 pass']);
+  await k('occasionalFactor').fill('1');
   const limits = calc.locator('[data-role="pad-edge-limits"]'); const total = calc.locator('.wrc__check tr[data-location="PAD_EDGE"]').last();
   await calc.locator('.wrc__cases button[data-case="0"]').click();
   await expect(total).toContainText('PL + Pb + Q, total (sustained, pad edge: ASME secondary limit)');
@@ -71,7 +76,7 @@ test('case 1A: the paste sits with the load cases and the untouched Case 1 goes;
   await factor.press('Enter');
   await expect(note).toHaveText('Loads multiplied by 1.2: 3 load cases of N1. Undo takes it back.');
   await expect(factor).toHaveValue('');
-  expect((await envelope(calc)).map((r) => [r[2], r.at(-1)])).toEqual([['283.73', '1.37 FAIL'], ['419.78', '1.01 FAIL'], ['513.42', '2.07 FAIL']]);
+  expect((await envelope(calc)).map((r) => [r[2], r.at(-1)])).toEqual([['283.73', '1.37 FAIL'], ['419.78', '1.01 FAIL'], ['513.42', '2.48 FAIL']]);
   await expect(calc.locator('[data-load="P"]')).toHaveValue('-14.4');
   await calc.locator('[data-act="undo"]').click();
   await expect(calc.locator('[data-load="P"]')).toHaveValue('-12');
